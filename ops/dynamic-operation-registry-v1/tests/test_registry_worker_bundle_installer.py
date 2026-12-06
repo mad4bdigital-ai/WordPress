@@ -51,6 +51,27 @@ class RegistryBundleInstallerTests(unittest.TestCase):
         self.assertFalse(report['activation_ready'])
         self.assertEqual(calls,[m.WORKER_ROOT/'claimed-job-worker.py'])
 
+    def test_pinned_reader_detects_in_place_metadata_change(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            worker=Path(td)/'worker.py'
+            worker.write_text('def main(): pass\n')
+            original=os.fstat
+            seen={}
+            def changed(fd):
+                info=original(fd)
+                if info.st_ino==worker.stat().st_ino:
+                    seen[fd]=seen.get(fd,0)+1
+                    if seen[fd]>1:
+                        fields={name:getattr(info,name) for name in
+                                ('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns')}
+                        fields['st_mtime_ns']+=1
+                        return SimpleNamespace(**fields)
+                return info
+            with patch.object(m.os,'fstat',side_effect=changed):
+                with self.assertRaisesRegex(m.InstallDenied,'FILE_CHANGED'):
+                    m._pinned_worker_snapshot(worker)
+
     def test_dispatch_inventory_rejects_symlink_worker(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);active=root/'active.py';link=root/'linked.py'
