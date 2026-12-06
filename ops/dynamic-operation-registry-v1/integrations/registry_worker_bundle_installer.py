@@ -138,19 +138,30 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
     """Read-only original-worker path qualification; never installs or starts worker."""
     source=Path(source);root=Path(worker_root)
     inventory=check.preflight(source)
-    # Reopen only through a pinned descriptor and verify the exact preflight digest.
+    # Pin the source directory as well as the worker file after preflight.
     try:
-        fd=os.open(source/check.WORKER,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        directory_fd=os.open(source,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
         try:
-            info=os.fstat(fd)
-            named=(source/check.WORKER).lstat()
-            if (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1
-                or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
-                raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT')
-            with os.fdopen(os.dup(fd),'rb') as stream:
-                data=stream.read()
+            directory=os.fstat(directory_fd)
+            named=source.lstat()
+            if (directory.st_dev,directory.st_ino)!=(named.st_dev,named.st_ino):
+                raise InstallDenied('BUNDLE_WORKER_SOURCE_DIRECTORY_CHANGED')
+            fd=os.open(check.WORKER,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=directory_fd)
+            try:
+                info=os.fstat(fd)
+                named=os.stat(check.WORKER,dir_fd=directory_fd,follow_symlinks=False)
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1
+                    or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
+                    raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT')
+                with os.fdopen(os.dup(fd),'rb') as stream:
+                    data=stream.read()
+            finally:
+                os.close(fd)
+            named=source.lstat()
+            if (directory.st_dev,directory.st_ino)!=(named.st_dev,named.st_ino):
+                raise InstallDenied('BUNDLE_WORKER_SOURCE_DIRECTORY_CHANGED')
         finally:
-            os.close(fd)
+            os.close(directory_fd)
     except OSError as exc:
         raise InstallDenied('BUNDLE_WORKER_CHANGED_AFTER_PREFLIGHT') from exc
     if hashlib.sha256(data).hexdigest()!=inventory['files'][check.WORKER]:

@@ -24,6 +24,20 @@ class RegistryBundleInstallerTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.InstallDenied,'WORKER_CHANGED_AFTER_PREFLIGHT'):
                     m.qualify_worker_install(source,root)
 
+    def test_qualification_rejects_source_directory_replacement(self):
+        with tempfile.TemporaryDirectory() as td:
+            source=Path(td)/'source';shutil.copytree(BASE,source)
+            root=Path(td)/'worker';(root/'dynamic-operation-registry-v1').mkdir(parents=True)
+            original=m.check.preflight
+            def replace_after_preflight(path):
+                report=original(path)
+                source.rename(Path(td)/'old-source')
+                source.mkdir()
+                return report
+            with patch.object(m.check,'preflight',side_effect=replace_after_preflight):
+                with self.assertRaisesRegex(m.InstallDenied,'WORKER_CHANGED_AFTER_PREFLIGHT'):
+                    m.qualify_worker_install(source,root)
+
     def test_atomic_install_and_idempotence_in_isolated_parent(self):
         with tempfile.TemporaryDirectory() as td:
             target=Path(td)/'integrations'
