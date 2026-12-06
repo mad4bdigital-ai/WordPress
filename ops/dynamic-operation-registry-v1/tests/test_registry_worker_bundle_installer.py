@@ -11,6 +11,21 @@ spec=importlib.util.spec_from_file_location('registry_bundle_installer_test',BAS
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class RegistryBundleInstallerTests(unittest.TestCase):
+    def test_preflight_rejects_worker_without_bytecode_protection(self):
+        with tempfile.TemporaryDirectory() as td:
+            source=Path(td)/'source';shutil.copytree(BASE,source)
+            worker=source/m.check.WORKER
+            raw=worker.read_text().replace("[sys.executable,'-I','-B',str(DYNAMIC_METADATA_HELPER)",
+                                           "[sys.executable,'-I',str(DYNAMIC_METADATA_HELPER)")
+            worker.write_text(raw)
+            guard=source/m.check.GUARD
+            import hashlib
+            import re
+            guard.write_text(re.sub(r'guard.EXPECTED_NEW="[0-9a-f]{64}"',
+                'guard.EXPECTED_NEW="'+hashlib.sha256(worker.read_bytes()).hexdigest()+'"',guard.read_text()))
+            with self.assertRaisesRegex(RuntimeError,'BYTECODE_WRITES_NOT_DISABLED'):
+                m.check.preflight(source)
+
     def test_isolated_helper_import_does_not_create_bytecode(self):
         import subprocess
         import sys

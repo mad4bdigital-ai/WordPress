@@ -59,6 +59,12 @@ def preflight(base=BASE):
     for name in HELPERS:
         if source.count("'"+name+"'")!=1:
             raise RuntimeError('REGISTRY_BUNDLE_WORKER_HELPER_REFERENCE_INVALID:'+name)
+    # Source qualification must prevent the worker from recreating bytecode
+    # inside the exact-inventory installed helper directory.
+    for helper in ('DYNAMIC_METADATA_HELPER','DYNAMIC_DIGEST_HELPER',
+                   'DYNAMIC_GRANT_HELPER','DYNAMIC_EXECUTION_HELPER'):
+        if source.count("[sys.executable,'-I','-B',str("+helper+")")!=1:
+            raise RuntimeError('REGISTRY_BUNDLE_WORKER_BYTECODE_WRITES_NOT_DISABLED:'+helper)
     guard=contents[GUARD].decode('utf-8')
     if 'guard.EXPECTED_NEW="'+inventory[WORKER]+'"' not in guard:
         raise RuntimeError('REGISTRY_BUNDLE_WORKER_GUARD_DIGEST_MISMATCH')
