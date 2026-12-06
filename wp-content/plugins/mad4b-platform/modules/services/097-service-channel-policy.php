@@ -19,7 +19,26 @@ function service_channel_owner($key){
   'shared-vehicle-lines'=>'transportations',
   'visas'=>'visas','travel-visa'=>'visas'
  ];
- return is_string($key)?($types[$key]??null):null;
+ // Registered navigation services extend the legacy aliases without changing
+ // their ownership. Reject malformed and conflicting catalog entries.
+ if(!is_string($key)||$key==='')return null;
+ if(isset($types[$key]))return $types[$key];
+ if(!function_exists('product_navigation_registry'))return null;
+ $registry=product_navigation_registry();
+ if(!is_array($registry))return null;
+ $matched=null;
+ foreach($registry as $owner=>$entry){
+  if(!is_string($owner)||$owner===''||!is_array($entry))continue;
+  $postType=$entry['post_type']??null;
+  if(!is_string($postType)||$postType==='')continue;
+  if($key!==$owner&&$key!==$postType)continue;
+  // A catalog entry cannot override a historical owner or its CPT alias.
+  if(isset($types[$owner])&&$types[$owner]!==$owner)continue;
+  if(isset($types[$postType])&&$types[$postType]!==$owner)continue;
+  if($matched!==null&&$matched!==$owner)return null;
+  $matched=$owner;
+ }
+ return $matched;
 }
 function service_channel_mode($key){
  $owner=service_channel_owner($key);
