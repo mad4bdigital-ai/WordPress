@@ -476,6 +476,22 @@ with tempfile.TemporaryDirectory() as td:
     readback = root / "readback.json"
     output = root / "attestation.json"
     readback.write_text(json.dumps(attestation_fixture), encoding="utf-8")
+    # Test the optional legacy attestation builder with an explicit fixture policy.
+    # The active repository policy intentionally does not require this attestation.
+    fixture_policy = root / "legacy-attestation-policy.json"
+    legacy_policy = json.loads(Path(".github/mad4b-repository-governance-policy.json").read_text(encoding="utf-8"))
+    legacy_policy["ruleset_attestation"] = {
+        "scope": "owner_issue_comment",
+        "issue_title": "MAD4B Repository Governance Attestations",
+        "authorized_author_login": "mad4bdigital-ai",
+        "comment_marker": "MAD4B_RULESET_ATTESTATION",
+        "contract": "mad4b.repository-ruleset-attestation.v1",
+        "require_zero_bypass_actors": True,
+        "bind_ruleset_updated_at": True,
+        "bind_policy_sha256": True,
+        "bind_template_sha256": True,
+    }
+    fixture_policy.write_text(json.dumps(legacy_policy), encoding="utf-8")
     build_ok = subprocess.run(
         [
             "python3",
@@ -483,7 +499,7 @@ with tempfile.TemporaryDirectory() as td:
             "--readback",
             str(readback),
             "--policy",
-            ".github/mad4b-repository-governance-policy.json",
+            str(fixture_policy),
             "--template",
             ".github/mad4b-master-ruleset-template.json",
             "--repository",
