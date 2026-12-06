@@ -517,6 +517,26 @@ class CodeReleaseTests(unittest.TestCase):
                 release.load_backup(self.plan, self.receipts)
         self.assertGreaterEqual(calls, 2)
 
+    def test_backup_reader_rejects_path_group_identity_drift(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        path = release.backup_path(self.receipts, self.plan)
+        original = Path.lstat
+        def changed_path_group(candidate, *args, **kwargs):
+            metadata = original(candidate, *args, **kwargs)
+            if candidate == path:
+                fields = {name: getattr(metadata, name) for name in
+                          ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_gid')}
+                fields['st_gid'] += 1
+                return SimpleNamespace(**fields)
+            return metadata
+        with patch.object(Path, 'lstat', changed_path_group):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+
     def test_backup_reader_rejects_chmod_drift_after_open(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,
