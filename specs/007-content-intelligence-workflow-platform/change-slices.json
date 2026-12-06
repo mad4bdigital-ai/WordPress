@@ -11070,6 +11070,19 @@
       "path_globs": [
         "tests/mad4b-native-service-policy-apply-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1113-repository-governance-exact-source",
+      "semantic_unit": "Repository governance ruleset template, policy and their executable verification contracts.",
+      "revert_boundary": "Revert repository governance policy/template and matching verifier regressions together; do not change live GitHub rulesets or owner attestations.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/mad4b-master-ruleset-template.json",
+        ".github/mad4b-repository-governance-policy.json",
+        "tools/test_verify_repository_governance_attestation.py",
+        "tools/verify_repository_governance.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
