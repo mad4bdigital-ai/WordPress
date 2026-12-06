@@ -20,6 +20,22 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             candidate.write_text(active.read_text())
             self.assertEqual(m.worker_capability_gap(active,candidate),[])
 
+    def test_capability_inventory_rejects_symlink_worker(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real.py';link=root/'link.py'
+            real.write_text('def critical(): pass\n')
+            link.symlink_to(real)
+            with self.assertRaises(OSError):
+                m.worker_capability_gap(link,real)
+
+    def test_capability_inventory_rejects_group_writable_worker(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
+            active.write_text('def critical(): pass\n');candidate.write_text(active.read_text())
+            active.chmod(0o666)
+            with self.assertRaisesRegex(m.InstallDenied,'FILE_UNTRUSTED'):
+                m.worker_capability_gap(active,candidate)
+
     def test_active_worker_capability_inventory_blocks_unreviewed_replacement(self):
         import ast
         active=m.WORKER_ROOT/'claimed-job-worker.py'

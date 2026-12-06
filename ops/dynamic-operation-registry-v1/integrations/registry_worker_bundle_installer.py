@@ -145,12 +145,41 @@ def _trust_key_ready(path):
     except (OSError,ValueError):
         return False
 
+def _pinned_worker_functions(path):
+    """Read a worker through pinned directory/file descriptors, not a raced path."""
+    path=Path(path)
+    directory_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    try:
+        parent=os.fstat(directory_fd)
+        named_parent=path.parent.lstat()
+        if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=0 or parent.st_mode&0o022
+            or (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino)):
+            raise InstallDenied('BUNDLE_WORKER_CAPABILITY_PARENT_UNTRUSTED')
+        fd=os.open(path.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=directory_fd)
+        try:
+            info=os.fstat(fd)
+            named=os.stat(path.name,dir_fd=directory_fd,follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022
+                or info.st_nlink!=1 or (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino)):
+                raise InstallDenied('BUNDLE_WORKER_CAPABILITY_FILE_UNTRUSTED')
+            with os.fdopen(os.dup(fd),'rb') as stream:
+                data=stream.read()
+            named=os.stat(path.name,dir_fd=directory_fd,follow_symlinks=False)
+            if (info.st_dev,info.st_ino)!=(named.st_dev,named.st_ino):
+                raise InstallDenied('BUNDLE_WORKER_CAPABILITY_FILE_CHANGED')
+        finally:
+            os.close(fd)
+        named_parent=path.parent.lstat()
+        if (parent.st_dev,parent.st_ino)!=(named_parent.st_dev,named_parent.st_ino):
+            raise InstallDenied('BUNDLE_WORKER_CAPABILITY_PARENT_CHANGED')
+    finally:
+        os.close(directory_fd)
+    tree=ast.parse(data)
+    return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
+
 def worker_capability_gap(active,candidate):
-    """Fail closed if a proposed worker drops any top-level callable entrypoint."""
-    def names(path):
-        tree=ast.parse(Path(path).read_bytes())
-        return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
-    return sorted(names(active)-names(candidate))
+    """Reject a replacement which drops any top-level callable entrypoint."""
+    return sorted(_pinned_worker_functions(active)-_pinned_worker_functions(candidate))
 
 def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_KEY):
     """Read-only original-worker path qualification; never installs or starts worker."""
