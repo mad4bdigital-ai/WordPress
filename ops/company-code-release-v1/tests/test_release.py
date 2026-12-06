@@ -493,6 +493,30 @@ class CodeReleaseTests(unittest.TestCase):
         self.assertEqual(release.load_backup(self.plan, self.receipts)[
             'plan_sha256'], self.plan['plan_sha256'])
 
+    def test_backup_reader_rejects_group_drift_during_read(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        release.prepare_backup(self.plan, self.policy, self.receipts,
+                               runtime_check=lambda p, c: None)
+        original = os.fstat
+        calls = 0
+        def changed_group(fd):
+            nonlocal calls
+            metadata = original(fd)
+            calls += 1
+            if calls == 2:
+                fields = {name: getattr(metadata, name) for name in
+                          ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns',
+                           'st_ctime_ns', 'st_mode', 'st_uid', 'st_gid')}
+                fields['st_gid'] += 1
+                return SimpleNamespace(**fields)
+            return metadata
+        with patch.object(release.os, 'fstat', side_effect=changed_group):
+            with self.assertRaisesRegex(release.Denied,
+                                        'BACKUP_READ_CONCURRENT_DRIFT'):
+                release.load_backup(self.plan, self.receipts)
+        self.assertGreaterEqual(calls, 2)
+
     def test_backup_reader_rejects_chmod_drift_after_open(self):
         from unittest.mock import patch
         release.prepare_backup(self.plan, self.policy, self.receipts,
