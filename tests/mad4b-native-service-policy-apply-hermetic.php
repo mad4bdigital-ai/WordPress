@@ -8,6 +8,8 @@ $GLOBALS['rewrite_on_write']=false;
 $GLOBALS['lock_available']=true;
 $GLOBALS['lock_held']=false;
 $GLOBALS['cache_clears']=[];
+$GLOBALS['option_cache']=null;
+$GLOBALS['on_lock_acquired']=null;
 class ServicePolicyTestDb {
  public string $prefix='wp_';
  public function prepare($query,...$args){return json_encode([$query,$args]);}
@@ -15,17 +17,19 @@ class ServicePolicyTestDb {
   [$sql,$args]=json_decode($prepared,true);
   if(str_contains($sql,'GET_LOCK')){
    if(!$GLOBALS['lock_available']||$GLOBALS['lock_held'])return '0';
-   $GLOBALS['lock_held']=true;return '1';
+   $GLOBALS['lock_held']=true;
+   if(is_callable($GLOBALS['on_lock_acquired']))($GLOBALS['on_lock_acquired'])();
+   return '1';
   }
   if(str_contains($sql,'RELEASE_LOCK')){$GLOBALS['lock_held']=false;return '1';}
   throw new RuntimeException('unexpected sql');
  }
 }
 $GLOBALS['wpdb']=new ServicePolicyTestDb();
-function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;return true;}
+function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;if($group==='options')$GLOBALS['option_cache']=null;return true;}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
-function get_option($key,$default=[]){return $key==='service-activation'?$GLOBALS['settings']:$default;}
-function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
+function get_option($key,$default=[]){if($key!=='service-activation')return $default;if($GLOBALS['option_cache']===null)$GLOBALS['option_cache']=$GLOBALS['settings'];return $GLOBALS['option_cache'];}
+function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['option_cache']=$value;$GLOBALS['writes']++;return true;}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php';
 function check($condition,$label){if(!$condition)throw new RuntimeException($label);}
 check(service_policy_apply('properties','disabled','tour_only')['reason']==='forbidden','unauthorized write');
@@ -62,5 +66,16 @@ $conflict=service_policy_apply('properties','tour_only','disabled');
 check($conflict['applied']===false&&$conflict['reason']==='readback_mismatch','post-write rewrite not detected');
 check(!$GLOBALS['lock_held'],'readback mismatch leaked lock');
 $GLOBALS['rewrite_on_write']=false;
+// Emulate a second writer changing storage while this request waits for its lock.
+$GLOBALS['settings']['properties_channel_mode']='tour_only';
+$GLOBALS['option_cache']=['properties_channel_mode'=>'disabled'];
+$GLOBALS['on_lock_acquired']=static function(){
+ $GLOBALS['settings']['properties_channel_mode']='standalone_and_tour';
+};
+$stale=service_policy_apply('properties','disabled','tour_only');
+check($stale['reason']==='stale_plan','stale cached precondition accepted');
+check($GLOBALS['writes']===2,'stale cached precondition wrote');
+check(!$GLOBALS['lock_held'],'stale-plan leaked lock');
+$GLOBALS['on_lock_acquired']=null;
 check(!$GLOBALS['lock_held'],'lock leaked');
 echo "PASS guarded service apply, authorization, stale-plan rejection and readback\n";
