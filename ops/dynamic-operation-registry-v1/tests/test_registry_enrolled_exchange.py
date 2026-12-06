@@ -188,8 +188,9 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                     key.write_bytes(b'y'*32)
                 return fd
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'open',side_effect=replace):
-                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED') as failure:
                     m.verify_candidate_receipt(root,receipt)
+                self.assertIn('REGISTRY_QUALIFICATION_KEY_CHANGED',str(failure.exception.__cause__),repr(failure.exception.__cause__))
             self.assertTrue(swapped[0])
 
     def test_rejects_in_place_qualification_key_write_during_read(self):
@@ -201,11 +202,13 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                 data=original(fd,count)
                 if count==33 and not changed:
                     key.write_bytes(b'y'*32)
+                    os.utime(key,ns=(1_700_000_000_000_000_000,1_700_000_000_000_000_000))
                     changed.append(True)
                 return data
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'read',side_effect=mutate):
-                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED') as failure:
                     m.verify_candidate_receipt(root,receipt)
+                self.assertIn('REGISTRY_QUALIFICATION_KEY_CHANGED',str(failure.exception.__cause__),repr(failure.exception.__cause__))
             self.assertEqual(changed,[True])
 
     def test_rejects_qualification_key_parent_swap(self):
@@ -222,8 +225,9 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                     parent.mkdir(mode=0o700)
                 return fd
             with patch.object(m,'QUALIFIER_PUBLIC_KEY',key),patch.object(m.os,'open',side_effect=replace):
-                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED') as failure:
                     m.verify_candidate_receipt(root,receipt)
+                self.assertIn(str(failure.exception.__cause__),('REGISTRY_QUALIFICATION_KEY_PARENT_CHANGED','REGISTRY_QUALIFICATION_KEY_PARENT_UNTRUSTED'))
             self.assertTrue(swapped[0])
 
     def test_rejects_writable_qualification_key_parent(self):
