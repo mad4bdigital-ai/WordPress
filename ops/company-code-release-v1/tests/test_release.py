@@ -479,6 +479,7 @@ class CodeReleaseTests(unittest.TestCase):
         for number in ('NaN', 'Infinity', '-Infinity'):
             with self.subTest(number=number):
                 path.write_text('{"unexpected":' + number + '}')
+                path.chmod(0o600)
                 with self.assertRaisesRegex(release.Denied,
                                             'BACKUP_JSON_NONFINITE_NUMBER'):
                     release.load_backup(self.plan, self.receipts)
