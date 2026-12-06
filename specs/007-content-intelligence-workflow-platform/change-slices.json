@@ -10985,7 +10985,8 @@
         "ops/dynamic-operation-registry-v1/integrations/rehearse_registry_directory_exchange.py",
         "ops/dynamic-operation-registry-v1/integrations/rehearse_runtime_component_rollback.py",
         "ops/dynamic-operation-registry-v1/integrations/upgrade_company_code_release_html_cache_gate.py",
-        "ops/dynamic-operation-registry-v1/integrations/upgrade_company_code_release_provider_v12.py"
+        "ops/dynamic-operation-registry-v1/integrations/upgrade_company_code_release_provider_v12.py",
+        "ops/dynamic-operation-registry-v1/integrations/registry_recovery_journal.py"
       ]
     },
     {
@@ -11020,7 +11021,35 @@
         "ops/dynamic-operation-registry-v1/tests/test_runtime_component_parity_audit.py",
         "ops/dynamic-operation-registry-v1/tests/test_runtime_component_rollback.py",
         "ops/dynamic-operation-registry-v1/tests/test_worker_registry_import_ownership.py",
-        "ops/dynamic-operation-registry-v1/tests/test_registry_fenced_worker_behavior.py"
+        "ops/dynamic-operation-registry-v1/tests/test_registry_fenced_worker_behavior.py",
+        "ops/dynamic-operation-registry-v1/tests/test_registry_recovery_journal.py"
+      ]
+    },
+    {
+      "id": "pr1113-local-ci-gate-manifest",
+      "semantic_unit": "Non-authorizing local CI gate manifest defining exact-head repository test profiles and their source mapping.",
+      "revert_boundary": "Revert the local CI gate manifest with the runner and test-entry mapping it describes; it does not certify GitHub Actions, deployment or live runtime state.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tools/mad4b-local-ci-gates.json"
+      ]
+    },
+    {
+      "id": "pr1113-commercial-admin-automation-regression",
+      "semantic_unit": "Hermetic commercial admin automation regression for first-write CAS, authorization, append-only audit and bounded admin workflow.",
+      "revert_boundary": "Revert this hermetic test with the corresponding commercial admin automation contract; it must remain isolated from live WordPress options and publication.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1113-platform-event-schema-executor-regression",
+      "semantic_unit": "Hermetic platform event-schema executor regression for additive V1 migration and explicit new-table provisioning.",
+      "revert_boundary": "Revert this fixture with the matching event schema executor and storage-provider contract; fake database DDL must never be treated as production migration evidence.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
       ]
     }
   ],
