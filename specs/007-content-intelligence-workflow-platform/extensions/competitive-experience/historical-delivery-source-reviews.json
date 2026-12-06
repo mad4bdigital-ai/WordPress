@@ -204,6 +204,38 @@
       ],
       "review_rationale": "Final Feature 007 validator delegates existing G6/G9 immutable archive records to the same exact CI successor proof as the delivery fingerprint auditor. Historical records remain unchanged. Regression tests cover both entry points, incorrect hashes and lengths, and modified current bytes. CI only; no live or owner authority. PR-local successor: bounded immutable Git witness cache only, with independent reachability and exact-byte verification on each reuse, original all-ref search fallback, and no cached review decision. Regression covers corrupted and unreachable witnesses; no archive re-signing or additional execution authority.",
       "prior_source_blob_sha": "d8e5e16fbc1b5673de78080be0f152e4d2c82c81"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "f6582a1b7327343ea4da5cec00b0402d9239f0f4",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact HEAD Git blob reviewed against PR base f6c385e: documentation/build label only 0.4.142 -> 0.4.144; preserve prior historical reviews and immutable delivery SHA/bytes. CI-only; no runtime or owner authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "adf686f3f01f38c502621309d87e3db29694901c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact HEAD Git blob reviewed against PR base f6c385e: documentation/build label only 0.4.142 -> 0.4.144; preserve prior historical reviews and immutable delivery SHA/bytes. CI-only; no runtime or owner authorization."
     }
   ]
 }
