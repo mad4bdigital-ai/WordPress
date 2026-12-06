@@ -79,5 +79,12 @@ check($stale['reason']==='stale_plan','stale cached precondition accepted');
 check($GLOBALS['writes']===2,'stale cached precondition wrote');
 check(!$GLOBALS['lock_held'],'stale-plan leaked lock');
 $GLOBALS['on_lock_acquired']=null;
+// An invalid JetEngine option payload must never be silently replaced.
+$GLOBALS['settings']='malformed_option_payload';
+$GLOBALS['option_cache']=null;
+$invalid=service_policy_apply('properties','tour_only','disabled');
+check($invalid['reason']==='invalid_storage','malformed option payload accepted');
+check($GLOBALS['settings']==='malformed_option_payload','malformed option overwritten');
+check(!$GLOBALS['lock_held'],'invalid storage leaked lock');
 check(!$GLOBALS['lock_held'],'lock leaked');
 echo "PASS guarded service apply, authorization, stale-plan rejection and readback\n";
