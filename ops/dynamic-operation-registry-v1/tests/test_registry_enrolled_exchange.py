@@ -83,6 +83,34 @@ class RegistryEnrolledExchangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
                     m.verify_candidate_receipt(candidate,receipt)
 
+    def test_signed_receipt_rejects_unrelated_authority_key(self):
+        import base64
+        import hashlib
+        import json
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'enrolled';baseline.mkdir(mode=0o700)
+            names=('index.json','registry.py','admission.py','worker_adapter.py')
+            for name in names:
+                (candidate/name).write_bytes(('candidate-'+name).encode())
+                (baseline/name).write_bytes(('baseline-'+name).encode())
+            issuer=Ed25519PrivateKey.generate()
+            unrelated=Ed25519PrivateKey.generate()
+            public=root/'unrelated.pub'
+            public.write_bytes(unrelated.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw))
+            receipt={'contract':'mad4b.registry.candidate.v2',
+                     'candidate_path':str(candidate),
+                     'candidate_sha256':{name:hashlib.sha256((candidate/name).read_bytes()).hexdigest() for name in names},
+                     'enrolled_sha256':{name:hashlib.sha256((baseline/name).read_bytes()).hexdigest() for name in names}}
+            canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+            receipt['signature_ed25519']=base64.b64encode(issuer.sign(canonical)).decode()
+            with patch.object(m,'QUALIFIER_PUBLIC_KEY',public),patch.object(m,'ENROLLED',baseline):
+                with self.assertRaisesRegex(RuntimeError,'SIGNATURE_UNVERIFIED'):
+                    m.verify_candidate_receipt(candidate,receipt)
+
     def test_rejects_writable_candidate_directory(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
