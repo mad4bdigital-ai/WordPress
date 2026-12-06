@@ -24,6 +24,18 @@ import subprocess
 LEGACY_POLICY = json.loads(subprocess.check_output(
     ['git', 'show', 'HEAD:.github/mad4b-repository-governance-policy.json'], text=True
 ))
+# Exercise the historical opt-in contract without enabling it in the live policy.
+LEGACY_POLICY['ruleset_attestation'] = {
+    'scope': 'owner_issue_comment',
+    'issue_title': 'MAD4B Repository Governance Attestations',
+    'authorized_author_login': 'mad4bdigital-ai',
+    'comment_marker': 'MAD4B_RULESET_ATTESTATION',
+    'contract': 'mad4b.repository-ruleset-attestation.v1',
+    'require_zero_bypass_actors': True,
+    'bind_ruleset_updated_at': True,
+    'bind_policy_sha256': True,
+    'bind_template_sha256': True,
+}
 
 
 def sha256(path: Path) -> str:
