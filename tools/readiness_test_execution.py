@@ -42,6 +42,11 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php',
     # Existing offline featured principal and journal schema fixture.
     'wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php',
+    # Host identity signature and socket denial are self-contained, non-authorizing fixtures.
+    'wp-content/plugins/mad4b-site-control-plane/tests/host-identity-live-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/host-identity-socket-denial-runtime.php',
+    # Standalone Elementor trace contract uses in-file fail-on-assertion checks, not PHPUnit.
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php',
     # Reviewed source-owned, isolated PHP fixtures (no live WordPress bootstrap).
     'tests/firecrawl-control-plane-bridge-test.php',
     'tests/firecrawl-external-discovery-test.php',
@@ -745,6 +750,9 @@ EXACT_STANDALONE_RECEIPTS = {
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
     'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php': ('elementor-runtime-trace-contract: PASS (nested lifecycle, ordering, bounded claims, URL privacy)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/host-identity-live-runtime.php': ('PASS: 13 signed live Host identity, replay, cloning and denial checks',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/host-identity-socket-denial-runtime.php': ('PASS: configured Host socket denial with zero alternate-source fallback',),
     'wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php': ('PASS native provider states, Memcache availability and staging-only ephemeral acceptance',),
     'wp-content/plugins/mad4b-site-control-plane/tests/source-convergence-content-role-runtime.php': ('SOURCE_CONVERGENCE_CONTENT_TYPE_ROLE: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php': ('write ability grant observation: PASS', 'unrelated grant coverage classification: PASS'),
