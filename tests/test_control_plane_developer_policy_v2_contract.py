@@ -61,6 +61,21 @@ class DeveloperPolicyV2Review(unittest.TestCase):
                     self.assertIs(rows[0]['production_authorized'],False)
                     self.assertIs(rows[0]['live_evidence_required'],True)
                     continue
+                if name=='wp-content/plugins/mad4b-site-control-plane/tests/dynamic-skills-contract.py':
+                    # Verify the signed-era source and the exact additive seed
+                    # epoch assertions; do not repin the immutable PR808 record.
+                    historical=subprocess.run(
+                        ['git','-C',str(ROOT),'show','46c0c77b93:'+name],
+                        capture_output=True,check=True,timeout=20).stdout
+                    self.assertEqual(SHA(historical),digest)
+                    added=(b"# Current seed manifest and seeder must be one exact checkpointed epoch.\n"
+                           b"assert seed_manifest['contract'] == 'mad4b.skill-seed-manifest.v1'\n"
+                           b"assert seed_manifest['seed_version'] == 34\n"
+                           b"assert re.search(r'const\\s+SEED_VERSION\\s*=\\s*34\\s*;', seeder)\n"
+                           b"assert len({row['name'] for row in seed_manifest['skills']}) == len(seed_manifest['skills'])\n")
+                    self.assertEqual(current.count(added),1)
+                    self.assertEqual(current.replace(added,b'',1),historical)
+                    continue
                 if name=='wp-content/plugins/mad4b-site-control-plane/tests/developer-runtime-contract.py':
                     # Preserve the signed-era PR808 source pin; verify the exact
                     # later version-regex successor separately, without authorization.
