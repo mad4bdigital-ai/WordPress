@@ -195,6 +195,18 @@ def issue(candidate,enrolled,private_key,plan_store):
                 raise RuntimeError(error)
         canonical=json.dumps(receipt,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
         receipt['signature_ed25519']=base64.b64encode(private_key.sign(canonical)).decode()
+        # Parent identity and permissions must also survive the signing call.
+        for directory,original,fd,error in (
+            (candidate.parent,parent,candidate_parent_fd,'REGISTRY_QUALIFIER_CANDIDATE_CHANGED'),
+            (enrolled.parent,baseline_parent,baseline_parent_fd,'REGISTRY_QUALIFIER_BASELINE_CHANGED'),
+        ):
+            pinned=os.fstat(fd)
+            named=directory.lstat()
+            if (not stat.S_ISDIR(pinned.st_mode) or pinned.st_uid!=0 or pinned.st_mode&0o022
+                or any((info.st_dev,info.st_ino)!=(original.st_dev,original.st_ino)
+                       for info in (pinned,named))
+                or named.st_uid!=0 or named.st_mode&0o022):
+                raise RuntimeError(error)
         # A signer may be slow or invoke external code. Refuse to return a
         # receipt if any qualified component or directory changed while signing.
         for directory,original,fd,parent_fd,error in (

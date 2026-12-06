@@ -434,6 +434,39 @@ class ReceiptIssuerTests(unittest.TestCase):
                 finally:
                     (directory/'admission.py').write_bytes(b'pass\n')
 
+    def test_issuer_rejects_parent_permission_change_during_signing(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            candidate_parent=root/'candidate-parent';candidate_parent.mkdir(mode=0o700)
+            baseline_parent=root/'baseline-parent';baseline_parent.mkdir(mode=0o700)
+            candidate=candidate_parent/'candidate';candidate.mkdir(mode=0o700)
+            baseline=baseline_parent/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            class Session:
+                def __init__(self,*args): pass
+                def __enter__(self): return ({},lambda index,plans:{},None)
+                def __exit__(self,*args): return False
+            for directory,expected in ((candidate_parent,'CANDIDATE_CHANGED'),(baseline_parent,'BASELINE_CHANGED')):
+                signer=Mock()
+                def mutate(_):
+                    directory.chmod(0o777)
+                    return b'signature'
+                signer.sign.side_effect=mutate
+                try:
+                    with patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
+                        fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                        module_factory.return_value=fake
+                        spec_factory.return_value.loader.exec_module.return_value=None
+                        with self.assertRaisesRegex(RuntimeError,expected):
+                            m.issue(candidate,baseline,signer,root)
+                    signer.sign.assert_called_once()
+                finally:
+                    directory.chmod(0o700)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
