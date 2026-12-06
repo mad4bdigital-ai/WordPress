@@ -41,6 +41,8 @@ check(!$GLOBALS['lock_held']&&$GLOBALS['writes']===0,'lock failure mutated');
 $result=service_policy_apply('properties','disabled','tour_only');
 check($result['applied']&&$result['verified']&&$result['changed'],'apply readback');
 check($GLOBALS['writes']===1&&service_channel_mode('properties')==='disabled','persisted value');
+check(count(array_filter($GLOBALS['cache_clears'],static fn($v)=>$v==='options:service-activation'))>=2,'post-write cache not invalidated');
+
 check(in_array('options:service-activation',$GLOBALS['cache_clears'],true)&&in_array('options:alloptions',$GLOBALS['cache_clears'],true)&&in_array('options:notoptions',$GLOBALS['cache_clears'],true),'stale option cache not invalidated');
 $result=service_policy_apply('properties','disabled','disabled');
 check($result['applied']&&!$result['changed']&&$GLOBALS['writes']===1,'idempotency');
