@@ -154,6 +154,7 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   // Stable keyset pagination; bounded pages prevent runaway cron workloads.
   $subjects=[];
   $subjectModes=[];
+  $subjectRecords=[];
   $out['unique_commercial_subjects']=0;
   $out['unresolved_commercial_records']=0;
   $out['commercial_subject_identity_available']=class_exists('MAD4B_Commerce_Commercial_Admin_REST_V1',false);
@@ -179,6 +180,8 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
       if($mode==='')$mode='auto';
       if(!in_array($mode,['auto','approved','hold','rejected'],true))$mode='invalid';
       $subjectModes[$key][$mode]=($subjectModes[$key][$mode]??0)+1;
+      $subjectRecords[$key][]=['rate_id'=>(int)$id,'mode'=>$mode,
+       'language'=>$subject['translation_identity']['record_language']??null];
      }
     }else $out['unresolved_commercial_records']++;
     if($q['publish_candidate']){
@@ -203,7 +206,14 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   $out['unique_commercial_subjects']=count($subjects);
   $out['commercial_subject_state_conflicts']=0;
   $out['commercial_subject_invalid_modes']=0;
-  foreach($subjectModes as $modes){
+  $out['commercial_subject_conflict_details']=[];
+  $out['commercial_subject_conflict_details_truncated']=false;
+  foreach($subjectModes as $key=>$modes){
+   if(count($modes)>1||isset($modes['invalid'])){
+    if(count($out['commercial_subject_conflict_details'])<100)
+     $out['commercial_subject_conflict_details'][]=['subject_id'=>$key,'modes'=>$modes,'records'=>array_slice($subjectRecords[$key],0,100),'records_truncated'=>count($subjectRecords[$key])>100];
+    else $out['commercial_subject_conflict_details_truncated']=true;
+   }
    if(count($modes)>1)$out['commercial_subject_state_conflicts']++;
    if(isset($modes['invalid']))$out['commercial_subject_invalid_modes']++;
   }
