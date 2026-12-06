@@ -88,6 +88,23 @@ function service_policy_plan($key,$mode){
   'changed'=>$current!==$mode,'option'=>'service-activation',
   'field'=>$owner.'_channel_mode'];
 }
+/** Authorized option mutation; rejects stale plans and verifies readback. */
+function service_policy_apply($key,$mode,$expectedBefore){
+ $plan=service_policy_plan($key,$mode);
+ if(!$plan['valid'])return ['applied'=>false,'reason'=>$plan['reason']];
+ if(!function_exists('current_user_can')||!current_user_can('manage_options'))
+  return ['applied'=>false,'reason'=>'forbidden'];
+ if(!is_string($expectedBefore)||!in_array($expectedBefore,['standalone_and_tour','tour_only','disabled'],true)
+  ||$plan['before']!==$expectedBefore)return ['applied'=>false,'reason'=>'stale_plan'];
+ if(!$plan['changed'])return ['applied'=>true,'changed'=>false,'verified'=>true,'mode'=>$mode];
+ $settings=get_option('service-activation',[]);
+ if(!is_array($settings))return ['applied'=>false,'reason'=>'invalid_storage'];
+ $settings[$plan['field']]=$mode;
+ if(!update_option('service-activation',$settings))return ['applied'=>false,'reason'=>'write_failed'];
+ $actual=service_channel_mode($plan['owner']);
+ return ['applied'=>$actual===$mode,'changed'=>true,'verified'=>$actual===$mode,
+  'mode'=>$actual,'reason'=>$actual===$mode?null:'readback_mismatch'];
+}
 function service_channel_allowed($key,$channel){
  if(!in_array($channel,['standalone','tour_component','destination_discovery'],true))return false;
  $mode=service_channel_mode($key);
