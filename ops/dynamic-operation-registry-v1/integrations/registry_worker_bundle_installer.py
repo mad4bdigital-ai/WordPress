@@ -176,32 +176,36 @@ def _pinned_worker_snapshot(path):
         os.close(directory_fd)
     return data
 
+def _worker_gaps_from_snapshots(active_bytes,candidate_bytes):
+    """Calculate all structural gaps from exactly one pair of pinned byte snapshots."""
+    old=ast.parse(active_bytes);new=ast.parse(candidate_bytes)
+    def names(tree,classes=False):
+        kinds=(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if classes else (ast.FunctionDef,ast.AsyncFunctionDef)
+        return {n.name for n in tree.body if isinstance(n,kinds)}
+    def edges(tree):
+        return {n.name:{c.func.id for c in ast.walk(n)
+                if isinstance(c,ast.Call) and isinstance(c.func,ast.Name)}
+                for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))
+                and n.name in ('main','claim_authorized_job')}
+    original=edges(old);proposed=edges(new)
+    dispatch={name:sorted(calls-proposed.get(name,set())) for name,calls in original.items()
+              if calls-proposed.get(name,set())}
+    return (sorted(names(old)-names(new)),
+            sorted(names(old,True)-names(new,True)),dispatch)
+
 def _pinned_worker_functions(path,include_classes=False):
     tree=ast.parse(_pinned_worker_snapshot(path))
-    types=(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if include_classes else (ast.FunctionDef,ast.AsyncFunctionDef)
-    return {n.name for n in tree.body if isinstance(n,types)}
+    kinds=(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if include_classes else (ast.FunctionDef,ast.AsyncFunctionDef)
+    return {n.name for n in tree.body if isinstance(n,kinds)}
 
 def worker_entrypoint_gap(active,candidate):
-    """Pinned inventory including classes and functions."""
-    return sorted(_pinned_worker_functions(active,True)-_pinned_worker_functions(candidate,True))
+    return _worker_gaps_from_snapshots(_pinned_worker_snapshot(active),_pinned_worker_snapshot(candidate))[1]
 
 def worker_dispatch_gap(active,candidate):
-    """Require preserved direct dispatch edges from original worker entrypoints."""
-    def edges(path):
-        tree=ast.parse(_pinned_worker_snapshot(path))
-        result={}
-        for node in tree.body:
-            if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in ('main','claim_authorized_job'):
-                result[node.name]={call.func.id for call in ast.walk(node)
-                                   if isinstance(call,ast.Call) and isinstance(call.func,ast.Name)}
-        return result
-    original=edges(active);proposed=edges(candidate)
-    return {name:sorted(calls-proposed.get(name,set())) for name,calls in original.items()
-            if calls-proposed.get(name,set())}
+    return _worker_gaps_from_snapshots(_pinned_worker_snapshot(active),_pinned_worker_snapshot(candidate))[2]
 
 def worker_capability_gap(active,candidate):
-    """Reject a replacement which drops any top-level callable entrypoint."""
-    return sorted(_pinned_worker_functions(active)-_pinned_worker_functions(candidate))
+    return _worker_gaps_from_snapshots(_pinned_worker_snapshot(active),_pinned_worker_snapshot(candidate))[0]
 
 def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_KEY):
     """Read-only original-worker path qualification; never installs or starts worker."""
@@ -248,13 +252,13 @@ def qualify_worker_install(source=BASE,worker_root=WORKER_ROOT,trust_key=TRUST_K
     readiness=check.installed_readiness(target,source)
     active=root/'claimed-job-worker.py'
     try:
-        missing=worker_capability_gap(active,source/check.WORKER)
+        # Candidate bytes were already pinned and digest-checked above.
+        # Read the active worker once; never mix separate filesystem snapshots.
+        active_bytes=_pinned_worker_snapshot(active)
+        missing,missing_entrypoints,missing_dispatch=_worker_gaps_from_snapshots(active_bytes,data)
     except (OSError,SyntaxError,ValueError) as exc:
         raise InstallDenied('BUNDLE_WORKER_CAPABILITY_INVENTORY_UNAVAILABLE') from exc
-    # This structural gate is necessary but not sufficient: behavioral parity
-    # must be separately qualified before any production replacement.
-    missing_entrypoints=worker_entrypoint_gap(active,source/check.WORKER)
-    missing_dispatch=worker_dispatch_gap(active,source/check.WORKER)
+    # Structural parity is necessary, not proof of behavioral parity.
     trusted=_trust_key_ready(trust_key)
     return {'contract':'mad4b.registry.original-worker-install-qualification.v1',
             'target':expected,'source_qualified':inventory['ready_for_candidate_qualification'],

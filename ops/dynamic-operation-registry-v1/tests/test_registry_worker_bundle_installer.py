@@ -29,6 +29,28 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             candidate.write_text(active.read_text())
             self.assertEqual(m.worker_dispatch_gap(active,candidate),{})
 
+    def test_all_gaps_derive_from_single_snapshot_pair(self):
+        old=b'def main():\n    authorize()\nclass Gate: pass\ndef critical(): pass\n'
+        new=b'def main():\n    execute()\n'
+        capabilities,entrypoints,dispatch=m._worker_gaps_from_snapshots(old,new)
+        self.assertEqual(capabilities,['critical'])
+        self.assertEqual(entrypoints,['Gate','critical'])
+        self.assertEqual(dispatch,{'main':['authorize']})
+
+    def test_qualification_does_not_reopen_candidate_for_gap_checks(self):
+        import hashlib
+        original=m._pinned_worker_snapshot
+        calls=[]
+        def snapshot(path):
+            calls.append(Path(path))
+            if Path(path)==BASE/m.check.WORKER:
+                raise AssertionError('candidate source reopened during qualification')
+            return original(path)
+        with patch.object(m,'_pinned_worker_snapshot',side_effect=snapshot):
+            report=m.qualify_worker_install()
+        self.assertFalse(report['activation_ready'])
+        self.assertEqual(calls,[m.WORKER_ROOT/'claimed-job-worker.py'])
+
     def test_dispatch_inventory_rejects_symlink_worker(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);active=root/'active.py';link=root/'linked.py'
