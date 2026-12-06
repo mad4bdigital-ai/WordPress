@@ -40,6 +40,97 @@ class MultiEnvironmentCITest(unittest.TestCase):
         with self.assertRaises(ValueError):
             runner.resolve("commit", self.sha, "another/repository")
 
+    def test_partial_local_clone_failure_falls_back_to_exact_allowlisted_remote(self):
+        from unittest.mock import patch
+        calls = []
+        def fake_run(command, cwd=None, timeout=120):
+            calls.append((command, cwd))
+            if command[:2] == ["git", "clone"]:
+                return 128, "promisor remote cannot serve a missing blob"
+            if command[:2] == ["git", "init"]:
+                Path(command[-1]).mkdir(parents=True, exist_ok=True)
+                return 0, ""
+            if command[:3] == ["git", "remote", "add"]:
+                return 0, ""
+            if command[:2] == ["git", "fetch"]:
+                return 0, ""
+            if command[:2] == ["git", "checkout"]:
+                return 0, ""
+            if command[:2] == ["git", "rev-parse"]:
+                return 0, self.sha + "\n"
+            self.fail("unexpected git command: " + repr(command))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "source-repo"
+            repo.mkdir()
+            checkout = Path(tmp) / "isolated"
+            with patch.object(runner, "run", side_effect=fake_run):
+                source = runner.prepare_isolated_checkout(
+                    repo, checkout, "https://github.com/mad4bdigital-ai/WordPress.git",
+                    self.sha, self.sha)
+        self.assertEqual("direct_github_fallback_after_local_clone_failure", source)
+        fetches = [row[0] for row in calls if row[0][:2] == ["git", "fetch"]]
+        self.assertEqual(1, len(fetches))
+        self.assertEqual("https://github.com/mad4bdigital-ai/WordPress.git", fetches[0][-2])
+        self.assertEqual(self.sha, fetches[0][-1])
+        self.assertIn("--depth=" + str(runner.ISOLATED_HISTORY_DEPTH), fetches[0])
+        checkouts = [row[0] for row in calls if row[0][:2] == ["git", "checkout"]]
+        self.assertTrue(any(self.sha in command for command in checkouts))
+        self.assertEqual(["git", "rev-parse", "HEAD"], calls[-1][0])
+
+    def test_local_clone_success_does_not_fetch_again(self):
+        from unittest.mock import patch
+        calls = []
+        def fake_run(command, cwd=None, timeout=120):
+            calls.append(command)
+            if command[:2] == ["git", "clone"]:
+                Path(command[-1]).mkdir(parents=True, exist_ok=True)
+                return 0, ""
+            if command[:2] == ["git", "checkout"]:
+                return 0, ""
+            if command[:3] == ["git", "rev-parse", "--is-shallow-repository"]:
+                return 0, "false\n"
+            if command[:2] == ["git", "rev-parse"]:
+                return 0, self.sha + "\n"
+            self.fail("unexpected git command: " + repr(command))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "source-repo"
+            repo.mkdir()
+            with patch.object(runner, "run", side_effect=fake_run):
+                source = runner.prepare_isolated_checkout(
+                    repo, Path(tmp) / "isolated",
+                    "https://github.com/mad4bdigital-ai/WordPress.git", self.sha, self.sha)
+        self.assertEqual("local_git_transport", source)
+        self.assertFalse(any(command[:2] == ["git", "fetch"] for command in calls))
+
+    def test_shallow_local_clone_deepens_for_historical_provenance(self):
+        from unittest.mock import patch
+        calls = []
+        def fake_run(command, cwd=None, timeout=120):
+            calls.append(command)
+            if command[:2] == ["git", "clone"]:
+                Path(command[-1]).mkdir(parents=True, exist_ok=True)
+                return 0, ""
+            if command[:2] == ["git", "checkout"]:
+                return 0, ""
+            if command[:3] == ["git", "rev-parse", "--is-shallow-repository"]:
+                return 0, "true\n"
+            if command[:2] == ["git", "fetch"]:
+                return 0, ""
+            if command[:2] == ["git", "rev-parse"]:
+                return 0, self.sha + "\n"
+            self.fail("unexpected git command: " + repr(command))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "source-repo"
+            repo.mkdir()
+            with patch.object(runner, "run", side_effect=fake_run):
+                source = runner.prepare_isolated_checkout(
+                    repo, Path(tmp) / "isolated",
+                    "https://github.com/mad4bdigital-ai/WordPress.git", self.sha, self.sha)
+        self.assertEqual("local_git_transport_with_bounded_history_deepening", source)
+        fetches = [command for command in calls if command[:2] == ["git", "fetch"]]
+        self.assertEqual(1, len(fetches))
+        self.assertIn("--deepen=" + str(runner.ISOLATED_HISTORY_DEPTH), fetches[0])
+
     def test_site_types_are_not_assumed_docker(self):
         for target in ("hostinger", "wordpress_hosted", "wordpress_local"):
             with tempfile.TemporaryDirectory() as tmp:

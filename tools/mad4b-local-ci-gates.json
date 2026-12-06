@@ -178,6 +178,69 @@
       ]
     },
     {
+      "name": "release-channel-peer-admin-lifecycle",
+      "language": "php",
+      "file": "mcp-peer-admin-rest-lifecycle-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-self-update-readback",
+      "language": "php",
+      "file": "self-update-readback-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-auto-update-state",
+      "language": "php",
+      "file": "self-update-auto-update-state-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-self-update-pointer",
+      "language": "php",
+      "file": "self-update-pointer-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-candidate-drift-bootstrap",
+      "language": "php",
+      "file": "self-update-candidate-drift-bootstrap-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-runtime-restart-barrier",
+      "language": "php",
+      "file": "runtime-restart-barrier-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
+      "name": "release-channel-runtime-maintenance-lease",
+      "language": "php",
+      "file": "runtime-maintenance-lease-runtime.php",
+      "args": [],
+      "profiles": [
+        "extended"
+      ]
+    },
+    {
       "name": "runtime-release-set",
       "language": "python",
       "file": "runtime-release-set-contract.py",

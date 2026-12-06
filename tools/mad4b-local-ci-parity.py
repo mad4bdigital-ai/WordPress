@@ -24,6 +24,10 @@ REPO = "mad4bdigital-ai/WordPress"
 SHA = re.compile(r"^[a-f0-9]{40}$")
 REF = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$")
 TEST_ROOT = "wp-content/plugins/mad4b-site-control-plane/tests/"
+# G9's reviewed workflow predecessor is 2,421 commits behind the selected
+# source on the current integration line. Keep enough bounded ancestry for
+# exact Git-provenance fixtures while avoiding an unbounded full-history clone.
+ISOLATED_HISTORY_DEPTH = 3000
 DOCKER_IMAGES = {
     "php": "php:8.3-cli@sha256:aafe21201943a8a6e497ddfb471e2ce68ada76adede38c7d61fede8918b24319",
     "python": "python:3.11-slim",
@@ -51,6 +55,13 @@ BASELINE_GATE_SPECS = (
     ("staging-selector", "php", "staging-source-selector-runtime.php", (), ("core", "extended")),
     ("staging-upload-contract", "python", "self-update-staging-candidate-contract.py", (), ("core", "extended")),
     ("release-channel-contract", "python", "self-update-dual-channel-contract.py", (), ("core", "extended")),
+    ("release-channel-peer-admin-lifecycle", "php", "mcp-peer-admin-rest-lifecycle-runtime.php", (), ("extended",)),
+    ("release-channel-self-update-readback", "php", "self-update-readback-runtime.php", (), ("extended",)),
+    ("release-channel-auto-update-state", "php", "self-update-auto-update-state-runtime.php", (), ("extended",)),
+    ("release-channel-self-update-pointer", "php", "self-update-pointer-runtime.php", (), ("extended",)),
+    ("release-channel-candidate-drift-bootstrap", "php", "self-update-candidate-drift-bootstrap-runtime.php", (), ("extended",)),
+    ("release-channel-runtime-restart-barrier", "php", "runtime-restart-barrier-runtime.php", (), ("extended",)),
+    ("release-channel-runtime-maintenance-lease", "php", "runtime-maintenance-lease-runtime.php", (), ("extended",)),
     ("runtime-release-set", "python", "runtime-release-set-contract.py", (), ("extended",)),
     ("imp07-source", "python", "imp07-import-source-contract.py", (), ("core", "extended")),
     ("imp07-runtime", "php", "imp07-import-source-runtime.php", (), ("extended",)),
@@ -71,6 +82,58 @@ def run(cmd, cwd=None, timeout=120):
         return result.returncode, (result.stdout + "\n" + result.stderr)[-2500:]
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 125, type(exc).__name__ + ": " + str(exc)[:400]
+
+
+def prepare_isolated_checkout(repo, checkout, upstream, selected_ref, expected_sha):
+    """Build an exact disposable checkout without relying on a partial local clone.
+
+    A partial-clone source may not be able to serve promised blobs through its
+    local upload-pack process. In that case fetch the pinned ref directly from
+    the allowlisted GitHub origin into a fresh disposable repository.
+    """
+    code, output = run(["git", "clone", "--quiet", "--no-local", str(repo), str(checkout)], timeout=120)
+    source = "local_git_transport"
+    if code:
+        shutil.rmtree(checkout, ignore_errors=True)
+        code, output = run(["git", "init", "--quiet", str(checkout)], timeout=20)
+        if code:
+            raise ValueError("cannot initialize isolated checkout: " + output)
+        code, output = run(["git", "remote", "add", "origin", upstream], cwd=checkout, timeout=10)
+        if code:
+            raise ValueError("cannot configure trusted source remote: " + output)
+        code, output = run(["git", "fetch", "--quiet", "--no-tags",
+                            "--depth=" + str(ISOLATED_HISTORY_DEPTH),
+                            upstream, selected_ref], cwd=checkout, timeout=240)
+        if code:
+            raise ValueError("cannot fetch exact candidate from trusted GitHub origin: " + output)
+        source = "direct_github_fallback_after_local_clone_failure"
+    else:
+        code, output = run(["git", "checkout", "--quiet", "--detach", expected_sha], cwd=checkout)
+        if code:
+            code, output = run(["git", "fetch", "--no-tags",
+                                "--depth=" + str(ISOLATED_HISTORY_DEPTH),
+                                upstream, selected_ref], cwd=checkout, timeout=240)
+            if code:
+                raise ValueError("cannot fetch exact candidate into isolated checkout: " + output)
+            source = "direct_github_fallback_after_local_checkout_failure"
+    if source == "local_git_transport":
+        shallow_code, shallow = run(["git", "rev-parse", "--is-shallow-repository"], cwd=checkout)
+        if shallow_code:
+            raise ValueError("cannot inspect isolated Git history: " + shallow)
+        if shallow.strip() == "true":
+            code, output = run(["git", "fetch", "--quiet", "--no-tags",
+                                "--deepen=" + str(ISOLATED_HISTORY_DEPTH),
+                                upstream, selected_ref], cwd=checkout, timeout=240)
+            if code:
+                raise ValueError("cannot deepen exact candidate history: " + output)
+            source = "local_git_transport_with_bounded_history_deepening"
+    code, output = run(["git", "checkout", "--quiet", "--detach", expected_sha], cwd=checkout)
+    if code:
+        raise ValueError("fetched source differs from reviewed SHA: " + output)
+    code, output = run(["git", "rev-parse", "HEAD"], cwd=checkout)
+    if code or output.strip() != expected_sha:
+        raise ValueError("isolated commit identity mismatch")
+    return source
 
 
 def clean_reference(kind, ref):
@@ -359,36 +422,21 @@ def main(argv=None):
             raise ValueError("native PR code execution requires --allow-native-execution")
         report["runtime"] = runtime
         report["source_verified_before"] = True
+        origin_code, origin = run(["git", "remote", "get-url", "origin"], cwd=repo, timeout=10)
+        if origin_code:
+            raise ValueError("cannot resolve trusted Git remote")
+        upstream = origin.strip()
+        if not re.fullmatch(r"(?:https://github[.]com/|git@github[.]com:)" +
+                            r"mad4bdigital-ai/WordPress(?:[.]git)?", upstream):
+            raise ValueError("origin does not match the allowlisted repository")
+        selected_ref = ("refs/pull/" + args.source_reference + "/head"
+                        if args.source_type == "pull_request" else
+                        "refs/heads/" + args.source_reference
+                        if args.source_type == "branch" else args.expected_sha)
         with tempfile.TemporaryDirectory(prefix="mad4b-local-ci-") as temp:
             checkout = Path(temp) / "source"
-            code, output = run(["git", "clone", "--quiet", "--no-local", str(repo), str(checkout)], timeout=120)
-            if code:
-                raise ValueError("isolated checkout failed: " + output)
-            code, output = run(["git", "checkout", "--quiet", "--detach", args.expected_sha], cwd=checkout)
-            if code:
-                # V7 fetched its PR into a disposable checkout, not necessarily
-                # into the user's local repository. Fetch only into THIS clone.
-                origin_code, origin = run(["git", "remote", "get-url", "origin"], cwd=repo, timeout=10)
-                if origin_code:
-                    raise ValueError("cannot resolve trusted Git remote")
-                upstream = origin.strip()
-                if not re.fullmatch(r"(?:https://github[.]com/|git@github[.]com:)" +
-                                    r"mad4bdigital-ai/WordPress(?:[.]git)?", upstream):
-                    raise ValueError("origin does not match the allowlisted repository")
-                selected_ref = ("refs/pull/" + args.source_reference + "/head"
-                                if args.source_type == "pull_request" else
-                                "refs/heads/" + args.source_reference
-                                if args.source_type == "branch" else args.expected_sha)
-                code, output = run(["git", "fetch", "--no-tags", "--depth=1",
-                                    upstream, selected_ref], cwd=checkout, timeout=150)
-                if code:
-                    raise ValueError("cannot fetch exact candidate into isolated checkout: " + output)
-                code, output = run(["git", "checkout", "--quiet", "--detach", args.expected_sha], cwd=checkout)
-                if code:
-                    raise ValueError("fetched source differs from reviewed SHA: " + output)
-            code, output = run(["git", "rev-parse", "HEAD"], cwd=checkout)
-            if code or output.strip() != args.expected_sha:
-                raise ValueError("isolated commit identity mismatch")
+            report["checkout_source"] = prepare_isolated_checkout(
+                repo, checkout, upstream, selected_ref, args.expected_sha)
             choices, gate_manifest_sha = load_manifest(checkout, args.profile)
             report["tests"] = len(choices)
             report["gate_manifest_sha256"] = gate_manifest_sha
