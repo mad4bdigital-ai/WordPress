@@ -106,6 +106,13 @@ function service_policy_apply($key,$mode,$expectedBefore){
  if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)',$lock,5))!=='1')
   return ['applied'=>false,'reason'=>'lock_unavailable'];
  try{
+  // A competing request may have changed the option while this request
+  // waited for the lock. Discard the local option caches before re-reading.
+  if(function_exists('wp_cache_delete')){
+   wp_cache_delete('service-activation','options');
+   wp_cache_delete('alloptions','options');
+   wp_cache_delete('notoptions','options');
+  }
   $plan=service_policy_plan($validation['owner'],$mode);
   if($plan['before']!==$expectedBefore)return ['applied'=>false,'reason'=>'stale_plan'];
   if(!$plan['changed'])return ['applied'=>true,'changed'=>false,'verified'=>true,'mode'=>$mode];
