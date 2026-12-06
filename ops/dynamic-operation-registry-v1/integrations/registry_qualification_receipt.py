@@ -78,14 +78,14 @@ def issue(candidate,enrolled,private_key,plan_store):
             for key,value in digests.items()
         ):
             raise RuntimeError('REGISTRY_QUALIFIER_DISCOVERY_INVALID')
-    current=json.loads((enrolled/'index.json').read_bytes())
-    staged=json.loads((candidate/'index.json').read_bytes())
-    if current!=staged:
-        raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
-    # Capture file identities as well as bytes: same-content inode replacement
-    # must not silently become the generation being signed.
+    # Pin index snapshots before comparing; a direct Path.read_bytes() here
+    # could observe a different inode than the one later qualified.
     component_identities={name:(candidate/name).lstat() for name in NAMES}
     baseline_identities={name:(enrolled/name).lstat() for name in NAMES}
+    current=json.loads(_read_verified_component(enrolled/'index.json',baseline_identities['index.json'],'REGISTRY_QUALIFIER_BASELINE_CHANGED'))
+    staged=json.loads(_read_verified_component(candidate/'index.json',component_identities['index.json'],'REGISTRY_QUALIFIER_COMPONENT_CHANGED'))
+    if current!=staged:
+        raise RuntimeError('REGISTRY_QUALIFIER_INDEX_DRIFT')
     # The qualifier must not sign a generation that changed after discovery.
     # A publisher independently rechecks the same hashes under its swap fence.
     receipt={'contract':'mad4b.registry.candidate.v2',

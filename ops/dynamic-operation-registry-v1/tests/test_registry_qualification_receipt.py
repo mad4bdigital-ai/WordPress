@@ -217,6 +217,42 @@ class ReceiptIssuerTests(unittest.TestCase):
                     m._read_verified_component(path,expected,'REGISTRY_QUALIFIER_COMPONENT_CHANGED')
             self.assertEqual(changed,[True])
 
+    def test_issuer_rejects_index_inode_swap_during_snapshot(self):
+        from types import ModuleType
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);candidate=root/'candidate';candidate.mkdir(mode=0o700)
+            baseline=root/'baseline';baseline.mkdir(mode=0o700)
+            for name in m.NAMES:
+                (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
+                (baseline/name).write_bytes((candidate/name).read_bytes())
+            class Session:
+                def __init__(self,*args): pass
+                def __enter__(self): return ({},lambda index,plans:{},None)
+                def __exit__(self,*args): return False
+            original=m._read_verified_component
+            for directory,expected in ((candidate,'COMPONENT_CHANGED'),(baseline,'BASELINE_CHANGED')):
+                target=directory/'index.json';changed=[]
+                def swap_index(path,identity,error):
+                    data=original(path,identity,error)
+                    if path==target and not changed:
+                        target.rename(directory/'old-index.json')
+                        target.write_bytes(data)
+                        changed.append(True)
+                    return data
+                signer=Mock()
+                try:
+                    with patch.object(m,'_read_verified_component',swap_index),patch.object(m.importlib.util,'module_from_spec') as module_factory,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
+                        fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                        module_factory.return_value=fake
+                        spec_factory.return_value.loader.exec_module.return_value=None
+                        with self.assertRaisesRegex(RuntimeError,expected):
+                            m.issue(candidate,baseline,signer,root)
+                    self.assertEqual(changed,[True]);signer.sign.assert_not_called()
+                finally:
+                    target.unlink(missing_ok=True)
+                    (directory/'old-index.json').rename(target)
+
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td)
