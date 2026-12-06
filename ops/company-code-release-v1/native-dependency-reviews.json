@@ -243,5 +243,13 @@
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
     ]
+  },
+  "28c704138590736fd59cd093b462479ae0c1b455b4e78e5a0e7e001c7ef3cf80": {
+    "scope": "shared_runtime",
+    "reason": "service_policy_apply is restricted to authorized manage_options requests and known registry owners and modes; requires an expected prior value, serializes cooperating database writers with a MySQL advisory lock, rejects stale or malformed option state, preserves unrelated fields, and verifies fresh readback. Writers not participating in the lock remain outside its concurrency guarantee. No automatic activation or publication is granted.",
+    "tests": [
+      "tests/mad4b-native-service-policy-apply-hermetic.php",
+      "tests/mad4b-native-service-policy-hermetic.php"
+    ]
   }
 }

@@ -9844,6 +9844,7 @@
         "tests/mad4b-native-contact-presentation-loader-hermetic.php",
         "tests/mad4b-native-destination-activity-loader-hermetic.php",
         "tests/mad4b-native-presentation-loader-hermetic.php",
+        "tests/mad4b-native-service-policy-apply-hermetic.php",
         "tests/mad4b-native-service-policy-hermetic.php",
         "tests/mad4b-native-tour-gallery-loader-hermetic.php",
         "tests/mad4b-native-tour-layout-loader-hermetic.php",
