@@ -145,7 +145,7 @@ def _trust_key_ready(path):
     except (OSError,ValueError):
         return False
 
-def _pinned_worker_functions(path,include_classes=False):
+def _pinned_worker_snapshot(path):
     """Read a worker through pinned directory/file descriptors, not a raced path."""
     path=Path(path)
     directory_fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
@@ -174,8 +174,12 @@ def _pinned_worker_functions(path,include_classes=False):
             raise InstallDenied('BUNDLE_WORKER_CAPABILITY_PARENT_CHANGED')
     finally:
         os.close(directory_fd)
-    tree=ast.parse(data)
-    return {n.name for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if include_classes else (ast.FunctionDef,ast.AsyncFunctionDef))}
+    return data
+
+def _pinned_worker_functions(path,include_classes=False):
+    tree=ast.parse(_pinned_worker_snapshot(path))
+    types=(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef) if include_classes else (ast.FunctionDef,ast.AsyncFunctionDef)
+    return {n.name for n in tree.body if isinstance(n,types)}
 
 def worker_entrypoint_gap(active,candidate):
     """Pinned inventory including classes and functions."""
@@ -184,7 +188,7 @@ def worker_entrypoint_gap(active,candidate):
 def worker_dispatch_gap(active,candidate):
     """Require preserved direct dispatch edges from original worker entrypoints."""
     def edges(path):
-        tree=ast.parse(Path(path).read_bytes())
+        tree=ast.parse(_pinned_worker_snapshot(path))
         result={}
         for node in tree.body:
             if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in ('main','claim_authorized_job'):

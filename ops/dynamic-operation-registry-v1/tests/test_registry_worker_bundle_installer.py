@@ -29,6 +29,22 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             candidate.write_text(active.read_text())
             self.assertEqual(m.worker_dispatch_gap(active,candidate),{})
 
+    def test_dispatch_inventory_rejects_symlink_worker(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';link=root/'linked.py'
+            active.write_text('def main():\n    authorize()\n')
+            link.symlink_to(active)
+            with self.assertRaises(OSError):
+                m.worker_dispatch_gap(active,link)
+
+    def test_dispatch_inventory_rejects_group_writable_worker(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
+            active.write_text('def main():\n    authorize()\n')
+            candidate.write_text(active.read_text());candidate.chmod(0o666)
+            with self.assertRaisesRegex(m.InstallDenied,'FILE_UNTRUSTED'):
+                m.worker_dispatch_gap(active,candidate)
+
     def test_entrypoint_gap_includes_removed_classes(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);active=root/'active.py';candidate=root/'candidate.py'
