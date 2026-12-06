@@ -152,6 +152,10 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
    'generated_drafts'=>0,'manual_drafts'=>0,'publication_authorized'=>false,'publication_gate_blockers'=>[]];
   if(!class_exists('MAD4B_Commerce_Commercial_Qualification_V1',false))return $out;
   // Stable keyset pagination; bounded pages prevent runaway cron workloads.
+  $subjects=[];
+  $out['unique_commercial_subjects']=0;
+  $out['unresolved_commercial_records']=0;
+  $out['commercial_subject_identity_available']=class_exists('MAD4B_Commerce_Commercial_Admin_REST_V1',false);
   $before=PHP_INT_MAX;
   for($page=0;$page<50;$page++){
    global $wpdb;
@@ -164,6 +168,11 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
     $before=min($before,(int)$id);
     $q=MAD4B_Commerce_Commercial_Qualification_V1::evaluate((int)$id);
     $out['scanned']++;
+    if($out['commercial_subject_identity_available']){
+     $subject=MAD4B_Commerce_Commercial_Admin_REST_V1::commercial_subject_identity((int)$id);
+     if(is_wp_error($subject))$out['unresolved_commercial_records']++;
+     else $subjects[$subject['subject_id']]=true;
+    }else $out['unresolved_commercial_records']++;
     if($q['publish_candidate']){
      $out['draft_candidates']++;
      $gate=self::publication_gate((int)$id);
@@ -183,6 +192,8 @@ final class MAD4B_Commerce_Commercial_Automation_V1 {
   }
   // No publication, pricing mutation, or checkout grants without a verified
   // native publishing authority and independently validated commercial policy.
+  $out['unique_commercial_subjects']=count($subjects);
+  $out['commercial_subject_counts_complete']=$out['complete']&&$out['commercial_subject_identity_available']&&$out['unresolved_commercial_records']===0;
   update_option('mad4b_commercial_qualification_scan_receipt_v1',$out,false);
   return $out;
  }
