@@ -64,24 +64,26 @@ class ReceiptIssuerTests(unittest.TestCase):
             for name in m.NAMES:
                 (candidate/name).write_bytes(b'{}' if name=='index.json' else b'pass\n')
                 (baseline/name).write_bytes((candidate/name).read_bytes())
-            class Session:
-                def __init__(self,*args): pass
-                def __enter__(self):
-                    baseline_parent.chmod(0o777)
-                    return ({},lambda index,plans:{},None)
-                def __exit__(self,*args): return False
-            signer=Mock()
-            try:
-                from types import ModuleType
-                with patch.object(m.importlib.util,'module_from_spec') as loader_module,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
-                    fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
-                    loader_module.return_value=fake
-                    spec_factory.return_value.loader.exec_module.return_value=None
-                    with self.assertRaisesRegex(RuntimeError,'BASELINE_CHANGED'):
-                        m.issue(candidate,baseline,signer,root)
-                signer.sign.assert_not_called()
-            finally:
-                baseline_parent.chmod(0o700)
+            from types import ModuleType
+            for changed_parent,expected in ((candidate_parent,'CANDIDATE_CHANGED'),
+                                            (baseline_parent,'BASELINE_CHANGED')):
+                class Session:
+                    def __init__(self,*args): pass
+                    def __enter__(self):
+                        changed_parent.chmod(0o777)
+                        return ({},lambda index,plans:{},None)
+                    def __exit__(self,*args): return False
+                signer=Mock()
+                try:
+                    with patch.object(m.importlib.util,'module_from_spec') as loader_module,patch.object(m.importlib.util,'spec_from_file_location') as spec_factory:
+                        fake=ModuleType('isolated_registry_loader');fake.RegistrySession=Session
+                        loader_module.return_value=fake
+                        spec_factory.return_value.loader.exec_module.return_value=None
+                        with self.assertRaisesRegex(RuntimeError,expected):
+                            m.issue(candidate,baseline,signer,root)
+                    signer.sign.assert_not_called()
+                finally:
+                    changed_parent.chmod(0o700)
 
     def test_rejects_group_readable_baseline_before_import(self):
         with tempfile.TemporaryDirectory() as td:
