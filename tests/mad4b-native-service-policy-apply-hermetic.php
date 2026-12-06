@@ -25,7 +25,7 @@ $GLOBALS['wpdb']=new ServicePolicyTestDb();
 function wp_cache_delete($key,$group){$GLOBALS['cache_clears'][]=$group.':'.$key;return true;}
 function current_user_can($cap){return $cap==='manage_options'&&$GLOBALS['authorized'];}
 function get_option($key,$default=[]){return $key==='service-activation'?$GLOBALS['settings']:$default;}
-function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='tour_only';$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
+function update_option($key,$value){if($GLOBALS['throw_on_write'])throw new RuntimeException('simulated write failure');if($key!=='service-activation')throw new RuntimeException('wrong option');if($GLOBALS['rewrite_on_write'])$value['properties_channel_mode']='disabled';$GLOBALS['settings']=$value;$GLOBALS['writes']++;return true;}
 require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php';
 function check($condition,$label){if(!$condition)throw new RuntimeException($label);}
 check(service_policy_apply('properties','disabled','tour_only')['reason']==='forbidden','unauthorized write');
