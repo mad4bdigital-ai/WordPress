@@ -230,6 +230,21 @@ class RegistryBundleInstallerTests(unittest.TestCase):
             with patch.object(m.os,'open',side_effect=replace):
                 self.assertFalse(m._trust_key_ready(key))
 
+    def test_trust_key_rejects_inode_replacement_during_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);key=root/'pubkey';key.write_bytes(b'a'*32);key.chmod(0o600)
+            original=m.os.open;swapped=[False]
+            def replace(path,*args,**kwargs):
+                fd=original(path,*args,**kwargs)
+                if path==key.name and kwargs.get('dir_fd') is not None and not swapped[0]:
+                    swapped[0]=True
+                    key.rename(root/'old-key')
+                    key.write_bytes(b'b'*32);key.chmod(0o600)
+                return fd
+            with patch.object(m.os,'open',side_effect=replace):
+                self.assertFalse(m._trust_key_ready(key))
+            self.assertTrue(swapped[0])
+
     def test_trust_key_rejects_hardlinked_key(self):
         with tempfile.TemporaryDirectory() as td:
             key=Path(td)/'key';key.write_bytes(b'a'*32);key.chmod(0o600)
