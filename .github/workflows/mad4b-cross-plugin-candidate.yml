@@ -1,6 +1,13 @@
 name: MAD4B Cross Plugin Source Artifact Candidate
 
 on:
+  push:
+    branches:
+      - integration/unified-provider-legacy-cleanup-20261207
+    paths:
+      - 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+      - 'tools/dfsb-neutral/**'
+      - '.github/workflows/mad4b-cross-plugin-candidate.yml'
   pull_request:
     paths:
       - 'wp-content/plugins/**'
