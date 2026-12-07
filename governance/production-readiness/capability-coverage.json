@@ -32961,6 +32961,26 @@
       "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
       "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
       "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f4d57b667238efb744efc78df2a53e520709dfe8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/public-document-kernel-source-contract.py",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer — historical source-ancestry only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing bootstrap, provider registration and historical public kernel controls remain unchanged.",
+      "review_rationale": "Exact reconstructed predecessor source after peeling the canonical DFSB adapter swap; preserves ETG historical bootstrap and earlier certified ancestry, not a deployable release."
     }
   ],
   "code_change_rules": {
