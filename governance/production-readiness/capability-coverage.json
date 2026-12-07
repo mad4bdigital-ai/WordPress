@@ -31288,12 +31288,10 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "tests/test_control_plane_policy_governed_contract.py"
+        "tests/test_control_plane_bootstrap_version_successor.py"
       ],
       "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
-      "review_rationale": "Exact CI-only technical review of the existing Control Plane bootstrap version-only successor: plugin header and MAD4B_SCP_VERSION both advance from 0.4.142 to 0.4.143, with no change to runtime logic or permissions. Release marker and README aligned. This review does not authorize deployment, grant write access, or attest production acceptance.",
+      "review_rationale": "Exact CI-only technical review of the existing Control Plane bootstrap version-only successor: plugin header and MAD4B_SCP_VERSION both advance from 0.4.142 to 0.4.143, with no change to runtime logic or permissions. Release marker and README aligned. This review does not authorize deployment, grant write access, or attest production acceptance. Exact same-PR regression test is the only declared current-blob regression; unchanged baseline suites are independent gates.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
