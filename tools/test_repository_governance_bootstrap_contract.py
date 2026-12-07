@@ -9,6 +9,9 @@ release_verdict = Path(".github/workflows/mad4b-release-verdict.yml").read_text(
 repository_governance_workflow = Path(".github/workflows/mad4b-repository-governance.yml").read_text(encoding="utf-8")
 feature_boundary_root = Path(".github/workflows/mad4b-feature-boundary-root.yml").read_text(encoding="utf-8")
 
+if "python3 tools/test_repository_governance_bootstrap_contract.py" not in repository_governance_workflow:
+    raise SystemExit("governance workflow must execute its repository-scoped bootstrap contract")
+
 repair_bootstrap_required = [
     "Verify bounded governance-apply repair bootstrap",
     ".github/workflows/mad4b-feature-boundary-root.yml",
