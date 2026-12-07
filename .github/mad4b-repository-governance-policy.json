@@ -27,10 +27,12 @@
   "required_status_checks": {
     "contexts": [
       {
-        "context": "Repository release verdict"
+        "context": "Repository release verdict",
+        "integration_id": 0
       },
       {
-        "context": "Repository feature boundary"
+        "context": "Repository feature boundary",
+        "integration_id": 0
       }
     ],
     "strict_required_status_checks_policy": true,
