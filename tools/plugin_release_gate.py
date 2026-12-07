@@ -35,7 +35,7 @@ def version(ref, directory):
     return None, None
 def changed_plugins(base, head):
     paths = git("diff", "--name-only", "--diff-filter=ACDMRT", base, head, "--", str(ROOT)).splitlines()
-    return sorted({p.split("/")[2] for p in paths if len(p.split("/")) >= 4 and not p.endswith(".zip") and "/tests/" not in p})
+    return sorted({p.split("/")[2] for p in paths if len(p.split("/")) >= 4 and not p.endswith(".zip")})
 SOURCE_REGISTRY = "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json"
 
 def legacy_compatibility(base, head, slug):
