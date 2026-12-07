@@ -32839,6 +32839,109 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped governance and security controls remain applicable; source inventory discovery does not authorize write grants.",
       "review_rationale": "Reviewed exact source change: purpose-specific ability provider inventory was extracted into a non-authorizing discovery method, while Staging-only grant admission remains guarded by the existing environment branch. The same-PR regression tests passed (2/2), including source-mapped fail-closed exceptions and no fabricated Production grants; PHP syntax passed. This is CI source coverage only, not Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/adapter-registration-policy.json",
+      "source_blob_sha": "5286ba3633a9accbbd2bc16e2f1d7da1a67fa99f",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/dfsb-read-adapter-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
+      "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
+      "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "f8b9fcb1e9a17cc2b0f4d26f7d56850473366233",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "tests/dfsb-source-transition-readiness-regression.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
+      "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
+      "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "5eac507335600b4fc154484a00579d80e91781d1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/dfsb-read-adapter-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
+      "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
+      "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-write-adapter.php",
+      "source_blob_sha": "8250f3161e15d234476e1e155bd32495648b708c",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
+      "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
+      "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "251b0a35d80b9ab490e3dee8277bb5bcecb5efbf",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/dfsb-read-adapter-original-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source registration, provider isolation, rollback and release controls remain binding; no new authority is introduced.",
+      "review_rationale": "Exact-source review of neutral DFSB provider migration, retaining historical read aliases, guarded write rollback and existing trust policy; CI coverage only, pending live qualification.",
+      "execution_note": "Source fixture execution is independently enforced by CI; no production release authority."
     }
   ],
   "code_change_rules": {
