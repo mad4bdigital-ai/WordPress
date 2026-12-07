@@ -145,8 +145,8 @@ class ConsumerReadinessTests(unittest.TestCase):
 
     def test_removed_native_version_contract_is_detected(self):
         source = self.sources["read"].replace(
-            "const SUPPORTED_VERSION = '0.4.18';",
-            "const REMOVED_VERSION = '0.4.18';",
+            "const SUPPORTED_VERSION = '0.4.19';",
+            "const REMOVED_VERSION = '0.4.19';",
         )
         with self.assertRaises(ValueError):
             self.run_audit(read=source)

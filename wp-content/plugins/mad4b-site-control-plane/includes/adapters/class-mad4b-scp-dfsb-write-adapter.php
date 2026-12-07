@@ -24,7 +24,7 @@ final class MAD4B_SCP_DFSB_Write_Adapter extends MAD4B_SCP_Adapter_Base {
     protected function mutation_requires_certification(){return true;}
     protected function detect_plugin_version(){return defined('DFSB_VERSION')?(string)DFSB_VERSION:'';}
     public function is_available(){
-        return defined('DFSB_VERSION')&&'0.4.18'===DFSB_VERSION
+        return defined('DFSB_VERSION')&&'0.4.19'===DFSB_VERSION
                         &&class_exists('\DynamicFilterSEOBridge\Config\Configuration')
             &&class_exists('\DynamicFilterSEOBridge\Config\ProfileRegistry')
             &&class_exists('\DynamicFilterSEOBridge\Diagnostics\RuntimeInventory')

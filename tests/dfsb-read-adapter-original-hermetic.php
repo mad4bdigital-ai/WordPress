@@ -45,7 +45,7 @@ namespace DynamicFilterSEOBridge\Presentation {
 }
 namespace {
  define('ABSPATH',__DIR__.'/');
- define('DFSB_VERSION','0.4.18');
+ define('DFSB_VERSION','0.4.19');
  define('ETG_DFSB_VERSION','0.4.0-alpha.13');
  class WP_Error{
   private $code;
