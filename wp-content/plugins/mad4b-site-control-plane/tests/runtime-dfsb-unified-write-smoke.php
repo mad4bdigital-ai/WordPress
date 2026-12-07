@@ -46,7 +46,7 @@ namespace DynamicFilterSEOBridge\Presentation {
 namespace {
     require_once dirname(__DIR__, 2).'/dynamic-filter-seo-bridge/includes/Runtime/OptionMutationGate.php';
     define('ABSPATH',__DIR__);
-    define('DFSB_VERSION','0.4.18');
+    define('DFSB_VERSION','0.4.19');
     $GLOBALS['etg_test_env']='staging';
     $GLOBALS['etg_test_admin']=true;
     $GLOBALS['etg_test_context']=true;
