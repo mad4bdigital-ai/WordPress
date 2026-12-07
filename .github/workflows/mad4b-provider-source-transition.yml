@@ -5,6 +5,13 @@ on:
       - 'ops/provider-source-transition/**'
       - 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
       - '.github/workflows/mad4b-provider-source-transition.yml'
+  push:
+    branches:
+      - integration/unified-provider-legacy-cleanup-20261207
+    paths:
+      - 'ops/provider-source-transition/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - '.github/workflows/mad4b-provider-source-transition.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,8 +42,8 @@ jobs:
               audit = json.load(f)
           assert audit['source_only_audit'] and not audit['safe_to_cutover']
           assert not audit['new_write_authority']
-          assert not audit['legacy_read_version_compatible']
-          assert not audit['legacy_write_version_compatible']
+          assert audit['legacy_read_version_compatible']
+          assert audit['legacy_write_version_compatible']
           assert isinstance(audit['candidate_version_drift'], bool)
           assert audit['native_package_certification'] == 'pending'
           assert not audit['native_exact_package_evidence_present']
@@ -50,3 +57,15 @@ jobs:
           assert not p['mutation_allowed'] and not p['legacy_fallback_used']
           print('PROVIDER_NEUTRAL_SOURCE_TRANSITION: PASS')
           PY
+
+      - name: Verify unified DFSB governed adapter regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/etg-dfsb-adapter-contract.py
+          python3 wp-content/plugins/mad4b-site-control-plane/tests/etg-dfsb-write-contract.py
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-write-adapter.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/runtime-etg-dfsb-write-smoke.php

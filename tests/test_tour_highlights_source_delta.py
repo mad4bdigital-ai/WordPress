@@ -85,6 +85,35 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             self.assertIs(matches[0]['production_authorized'],False)
             self.assertTrue(matches[0]['live_evidence_required'])
 
+    def peel_reviewed_neutral_dfsb_successor(self, actual):
+        """Reverse only the exact-source-reviewed neutral adapter bootstrap.
+
+        This source-ancestry proof is not a runtime compatibility certificate.
+        The historical ETG bootstrap and immutable earlier reviews stay intact.
+        """
+        canonical=(
+            b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-adapter.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-write-adapter.php';\n"
+        )
+        if canonical not in actual:
+            return actual
+        self.assertEqual(actual.count(canonical),1,'neutral DFSB bootstrap must be unique')
+        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+        blob=hashlib.sha1(b'blob '+str(len(actual)).encode('ascii')+b'\0'+actual).hexdigest()
+        records=[r for r in coverage['reviewed_changes']
+                 if r['path']==MAIN and r['source_blob_sha']==blob]
+        self.assertEqual(len(records),1,'Neutral DFSB successor lacks exact-source CI review')
+        record=records[0]
+        self.assertEqual(record['status'],'reviewed_for_ci_only')
+        self.assertIs(record['production_authorized'],False)
+        self.assertIs(record['live_evidence_required'],True)
+        self.assertIn('tests/dfsb-read-adapter-original-hermetic.php',record['regression_tests'])
+        historical=(
+            b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php';\n"
+        )
+        return actual.replace(canonical,historical,1)
+
     def peel_reviewed_destination_route_successor(self, actual):
         """Peel only the reviewed route bootstrap and numeric release bump.
 
@@ -186,6 +215,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
 
         This is source ancestry only; never a release or site-owner approval.
         """
+        actual=self.peel_reviewed_neutral_dfsb_successor(actual)
         actual=self.peel_reviewed_destination_route_successor(actual)
         insertion=(
             b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-firecrawl-enrollment-client.php';\n"

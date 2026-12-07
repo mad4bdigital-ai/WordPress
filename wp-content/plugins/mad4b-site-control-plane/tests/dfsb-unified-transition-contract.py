@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Fail-closed source contract for the canonical DFSB writer transition."""
+import json
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]
+base = root / 'includes/adapters'
+read = (base / 'class-mad4b-scp-dfsb-adapter.php').read_text()
+write = (base / 'class-mad4b-scp-dfsb-write-adapter.php').read_text()
+boot = (root / 'mad4b-site-control-plane.php').read_text()
+policy = json.loads((root / 'config/adapter-registration-policy.json').read_text())
+certified = json.loads((root / 'config/certified-providers.json').read_text())['providers']
+checks = {
+    'canonical read boot': 'class-mad4b-scp-dfsb-adapter.php' in boot,
+    'canonical write boot': 'class-mad4b-scp-dfsb-write-adapter.php' in boot,
+    'no legacy write boot': "'includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php'" not in boot,
+    'reviewed read class': 'MAD4B_SCP_DFSB_Adapter' in policy['approved_classes'],
+    'reviewed write class': 'MAD4B_SCP_DFSB_Write_Adapter' in policy['approved_classes'],
+    'reviewed write hook': 'MAD4B_SCP_DFSB_Write_Adapter' in policy['registered_hook_classes'],
+    'canonical runtime version': "'0.4.19'===DFSB_VERSION" in write,
+    'canonical namespace': r'\DynamicFilterSEOBridge\Config\Configuration' in write,
+    'no staging hard gate': "'staging'===wp_get_environment_type()" not in write,
+    'central reversible context': 'MAD4B_SCP_Reversible_Adapter_Mutations::current_mutation_context()' in write,
+    'central undo': 'mad4b/mutation-undo' in write,
+    'mutation certification mandatory': 'protected function mutation_requires_certification(){return true;}' in write,
+    'no production authorization claim': "$result['production_allowed']=false;" in write,
+    'no uncertified canonical write': 'dfsb' not in certified,
+    'no legacy write registration': 'MAD4B_SCP_ETG_DFSB_Write_Adapter' not in policy['approved_classes'],
+    'legacy read ability preserved': "'etg-dfsb/' . $suffix" in read,
+}
+for name, ok in checks.items():
+    print(('PASS' if ok else 'FAIL') + ' ' + name)
+if not all(checks.values()):
+    raise SystemExit(1)

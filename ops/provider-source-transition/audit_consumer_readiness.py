@@ -7,11 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "wp-content/plugins/mad4b-site-control-plane"
 NEUTRAL = ROOT / "wp-content/plugins/dynamic-filter-seo-bridge"
-READ_ADAPTER = PLUGIN / "includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php"
+READ_ADAPTER = PLUGIN / "includes/adapters/class-mad4b-scp-dfsb-adapter.php"
 NEUTRAL_READ_ADAPTER = PLUGIN / "includes/adapters/class-mad4b-scp-dfsb-adapter.php"
 CONTROL_ENTRY = PLUGIN / "mad4b-site-control-plane.php"
 CAPABILITY_POLICY = PLUGIN / "config/provider-capability-contracts.json"
-WRITE_ADAPTER = PLUGIN / "includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php"
+WRITE_ADAPTER = PLUGIN / "includes/adapters/class-mad4b-scp-dfsb-write-adapter.php"
 REGISTRY = PLUGIN / "config/adapter-registration-policy.json"
 SKILLS = PLUGIN / "config/skill-provider-catalog.json"
 SOURCES = PLUGIN / "config/cross-plugin-sources.json"
@@ -31,7 +31,7 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
         r"const\s+SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "read adapter version"
     )
     legacy_write_version = matched(
-        r"['\"](0\.4\.0-alpha\.[^'\"]+)['\"]\s*===\s*ETG_DFSB_VERSION",
+        r"['\"]([^'\"]+)['\"]\s*===\s*DFSB_VERSION",
         write_source, "write adapter version",
     )
     canonical_version = matched(
@@ -58,15 +58,15 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
         and re.fullmatch(r"[0-9a-f]{64}", str(descriptor.get("artifact_sha256") or ""))
         and descriptor.get("artifact_version") == canonical_version
     )
-    read_class = "MAD4B_SCP_ETG_DFSB_Adapter"
-    write_class = "MAD4B_SCP_ETG_DFSB_Write_Adapter"
+    read_class = "MAD4B_SCP_DFSB_Adapter"
+    write_class = "MAD4B_SCP_DFSB_Write_Adapter"
     registered = set(registry.get("approved_classes", []))
     read_registered = read_class in registered
     write_registered = write_class in registered
     legacy_skills = (skills.get("packs") or {}).get("etg-dfsb")
     legacy_shadow = ("'etg_dfsb_settings' => 'dfsb_settings'" in mirror)
-    read_abilities = sorted(set(re.findall(r"'(etg-dfsb/[^']+)'", read_source)))
-    write_abilities = sorted(set(re.findall(r"'(etg-dfsb/[^']+)'", write_source)))
+    read_abilities = sorted(set(re.findall(r"'(etg-dfsb/[^']+)'", read_source)) | {"etg-dfsb/" + suffix for suffix in re.findall(r"^\s*'([a-z0-9-]+)'\s*=>\s*array\(", read_source, re.M)})
+    write_abilities = sorted(set(re.findall(r"'((?:etg-dfsb|dfsb)/[^']+)'", write_source)))
     return {
         "contract": "mad4b.provider-consumer-readiness.v1",
         "canonical_provider_id": "dynamic-filter-seo-bridge",

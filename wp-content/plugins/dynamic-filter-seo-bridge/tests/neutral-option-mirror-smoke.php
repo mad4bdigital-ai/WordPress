@@ -22,4 +22,20 @@ foreach($map as $old=>$new){
  check(Mirror::readNeutral('unknown','fallback')==='fallback','unknown identity rejected');
  check($writes===0,'neutral reads never write');
 }
-echo 'DFSB_OPTION_MIRROR_OBSERVATION: PASS (18 cases, no writes, no cutover)'.PHP_EOL;
+// Exercise the expand-phase write hook without granting neutral write authority.
+foreach ($map as $old=>$new) {
+ $state=[$old=>['revision'=>1]];$writes=0;$events=[];
+ Mirror::added($old,$state[$old]);
+ check($state[$new]===$state[$old] && $writes===1,'new legacy option mirrors once');
+ Mirror::updated($old,['revision'=>1],['revision'=>2]);
+ check($state[$new]===['revision'=>2] && $writes===2,'matching previous snapshot advances');
+ Mirror::updated($old,['revision'=>2],['revision'=>2]);
+ check($writes===2,'identical update is a no-op');
+ $state[$new]=['external'=>true];
+ Mirror::updated($old,['revision'=>2],['revision'=>3]);
+ check($state[$new]===['external'=>true] && $writes===2,'divergent neutral snapshot is not overwritten');
+ check($events===['dfsb/option-mirror-conflict'],'conflict emits observation');
+ Mirror::added($new,['neutral'=>true]);
+ check($writes===2,'neutral keys cannot become writers');
+}
+echo 'DFSB_OPTION_MIRROR_OBSERVATION: PASS (18 observation cases plus 3 write-hook families; no cutover)'.PHP_EOL;

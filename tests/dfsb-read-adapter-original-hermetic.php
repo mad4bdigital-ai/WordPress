@@ -45,7 +45,7 @@ namespace DynamicFilterSEOBridge\Presentation {
 }
 namespace {
  define('ABSPATH',__DIR__.'/');
- define('DFSB_VERSION','0.4.0-alpha.13');
+ define('DFSB_VERSION','0.4.19');
  define('ETG_DFSB_VERSION','0.4.0-alpha.13');
  class WP_Error{
   private $code;
@@ -105,14 +105,14 @@ namespace {
  $policy_file=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/config/adapter-registration-policy.json';
  $owner_policy=json_decode(file_get_contents($policy_file),true);
  dfsb_check(is_array($owner_policy)
-  &&in_array('MAD4B_SCP_ETG_DFSB_Adapter',$owner_policy['approved_classes'],true)
-  &&!in_array('MAD4B_SCP_DFSB_Adapter',$owner_policy['approved_classes'],true),
-  'Only the exact reviewed original ETG class, not the provider-neutral compatibility duplicate, can mount through the native Registry');
+  &&in_array('MAD4B_SCP_DFSB_Adapter',$owner_policy['approved_classes'],true)
+  &&!in_array('MAD4B_SCP_ETG_DFSB_Adapter',$owner_policy['approved_classes'],true),
+  'Only the reviewed neutral DFSB adapter, not the historical ETG class, may mount through the native Registry');
 
  dfsb_check($a->id()==='etg-dfsb' &&$a->is_available()===true
   &&$legacy->id()==='etg-dfsb' &&$legacy->is_available()===true
   &&get_class($legacy)!==get_class($a),
-  'Existing approved original ETG and unapproved provider-neutral adapters are distinct; neither can shadow each other');
+  'Historical ETG and reviewed neutral adapters remain distinct; neither can shadow the other');
  $names=$a->ability_names();
  dfsb_check($names['write']??[]===[] &&count($names['content'])===0
   &&count($names['admin'])===0,

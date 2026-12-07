@@ -44,20 +44,16 @@ class ConsumerReadinessTests(unittest.TestCase):
         self.assertTrue(result["legacy_write_class_reviewed"])
         self.assertTrue(result["legacy_read_skill_present"])
         self.assertTrue(result["legacy_option_mirror_present"])
-        self.assertNotEqual(
-            result["legacy_read_supported_version"], result["neutral_plugin_version"]
-        )
-        self.assertNotEqual(
-            result["legacy_write_supported_version"], result["neutral_plugin_version"]
-        )
-        self.assertFalse(result["legacy_read_version_compatible"])
-        self.assertFalse(result["legacy_write_version_compatible"])
+        self.assertEqual(result["legacy_read_supported_version"], result["neutral_plugin_version"])
+        self.assertEqual(result["legacy_write_supported_version"], result["neutral_plugin_version"])
+        self.assertTrue(result["legacy_read_version_compatible"])
+        self.assertTrue(result["legacy_write_version_compatible"])
 
     def test_legacy_ability_identifiers_still_inventory_only(self):
         result = current()
         self.assertIn("etg-dfsb/status", result["legacy_read_abilities"])
-        self.assertIn("etg-dfsb/slot-apply", result["legacy_write_abilities"])
-        self.assertIn("etg-dfsb/profile-apply", result["legacy_write_abilities"])
+        self.assertIn("dfsb/slot-apply", result["legacy_write_abilities"])
+        self.assertIn("dfsb/profile-apply", result["legacy_write_abilities"])
         self.assertFalse(result["new_write_authority"])
 
     def test_actual_entrypoint_consumers_follow_exact_includes(self):
@@ -67,11 +63,11 @@ class ConsumerReadinessTests(unittest.TestCase):
         entry = CONTROL_ENTRY.read_text(encoding="utf-8")
         neutral_path = str(NEUTRAL_READ_ADAPTER.relative_to(PLUGIN))
         includes = re.findall(r"require_once\s+MAD4B_SCP_DIR\s*\.\s*'([^']+)'", entry)
-        self.assertIn("MAD4B_SCP_ETG_DFSB_Adapter", rows)
-        self.assertTrue(rows["MAD4B_SCP_ETG_DFSB_Adapter"]["exact_class_reviewed"])
+        self.assertIn("MAD4B_SCP_DFSB_Adapter", rows)
+        self.assertTrue(rows["MAD4B_SCP_DFSB_Adapter"]["exact_class_reviewed"])
         if neutral_path in includes:
             self.assertIn("dfsb/status", rows["MAD4B_SCP_DFSB_Adapter"]["declared_identifiers"])
-            self.assertEqual(report["shared_provider_identity"], ["etg-dfsb"])
+            self.assertEqual(report["shared_provider_identity"], [])
             self.assertNotIn(neutral_path, report["unmounted_source_declarations"])
         else:
             self.assertNotIn("MAD4B_SCP_DFSB_Adapter", rows)
@@ -97,18 +93,18 @@ class ConsumerReadinessTests(unittest.TestCase):
     def test_even_matching_version_is_not_a_rollout_certificate(self):
         current_version = self.run_audit()["neutral_plugin_version"]
         before = "define( 'DFSB_VERSION', '" + current_version + "' );"
-        after = "define( 'DFSB_VERSION', '0.4.0-alpha.13' );"
+        after = "define( 'DFSB_VERSION', '0.0.0-test-drift' );"
         self.assertIn(before, self.sources["neutral"])
         neutral = self.sources["neutral"].replace(before, after)
         result = self.run_audit(neutral=neutral)
-        self.assertTrue(result["legacy_read_version_compatible"])
-        self.assertTrue(result["legacy_write_version_compatible"])
+        self.assertFalse(result["legacy_read_version_compatible"])
+        self.assertFalse(result["legacy_write_version_compatible"])
         self.assertFalse(result["new_write_authority"])
         self.assertFalse(result["safe_to_cutover"])
 
     def test_missing_reviewed_adapter_keeps_cutover_denied(self):
         reg = json.loads(json.dumps(self.sources["registry"]))
-        reg["approved_classes"].remove("MAD4B_SCP_ETG_DFSB_Write_Adapter")
+        reg["approved_classes"].remove("MAD4B_SCP_DFSB_Write_Adapter")
         result = self.run_audit(registry=reg)
         self.assertFalse(result["legacy_write_class_reviewed"])
         self.assertFalse(result["new_write_authority"])
@@ -149,8 +145,8 @@ class ConsumerReadinessTests(unittest.TestCase):
 
     def test_removed_native_version_contract_is_detected(self):
         source = self.sources["read"].replace(
-            "const SUPPORTED_VERSION = '0.4.0-alpha.13';",
-            "const REMOVED_VERSION = '0.4.0-alpha.13';",
+            "const SUPPORTED_VERSION = '0.4.19';",
+            "const REMOVED_VERSION = '0.4.19';",
         )
         with self.assertRaises(ValueError):
             self.run_audit(read=source)

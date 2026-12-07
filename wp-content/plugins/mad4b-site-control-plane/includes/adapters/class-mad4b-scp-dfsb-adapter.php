@@ -16,22 +16,38 @@ if ( ! class_exists( 'MAD4B_SCP_Object_Cache_Diagnostics' ) ) {
 
 final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	const CONTRACT = 'mad4b.etg-dfsb-read-adapter.v1';
-	const SUPPORTED_VERSION = '0.4.0-alpha.13';
+	const SUPPORTED_VERSION = '0.4.19';
+
+    const LEGACY_VERSION = '0.4.0-alpha.13';
+
+    private function service_namespace() {
+        // Prefer the reviewed neutral package. Never silently fall back to an
+        // obsolete provider when a neutral package is installed but drifting.
+        if ( defined('DFSB_VERSION') ) {
+            return self::SUPPORTED_VERSION === (string) DFSB_VERSION ? '\\DynamicFilterSEOBridge\\' : '';
+        }
+        return defined('ETG_DFSB_VERSION') && self::LEGACY_VERSION === (string) ETG_DFSB_VERSION
+            ? '\\ETG\\DynamicFilterSEOBridge\\' : '';
+    }
+
+    private function service_class($suffix) {
+        $namespace=$this->service_namespace();
+        return $namespace === '' ? '' : $namespace.$suffix;
+    }
 
 	public function id() { return 'etg-dfsb'; }
 	public function label() { return 'Dynamic Filter SEO Bridge'; }
 
-	public function is_available() {
-		return defined( 'DFSB_VERSION' )
-			&& self::SUPPORTED_VERSION === (string) DFSB_VERSION
-			&& class_exists( '\\DynamicFilterSEOBridge\\Bootstrap' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Config\\Configuration' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Config\\ProfileRegistry' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Diagnostics\\RuntimeInventory' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Diagnostics\\BuildIdentity' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Diagnostics\\InventoryProfilePlanner' )
-			&& class_exists( '\\DynamicFilterSEOBridge\\Presentation\\InventoryContentCatalog' );
-	}
+    public function is_available() {
+        $namespace=$this->service_namespace();
+        if ($namespace === '') return false;
+        foreach (array('Bootstrap','Config\\Configuration','Config\\ProfileRegistry',
+            'Diagnostics\\RuntimeInventory','Diagnostics\\BuildIdentity',
+            'Diagnostics\\InventoryProfilePlanner','Presentation\\InventoryContentCatalog') as $service) {
+            if (!class_exists($namespace.$service)) return false;
+        }
+        return true;
+    }
 
     public function ability_names() {
         $read = array();
@@ -76,7 +92,7 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	protected function detect_plugin_version() {
-		return defined( 'DFSB_VERSION' ) ? (string) DFSB_VERSION : '';
+		return defined('DFSB_VERSION') ? (string) DFSB_VERSION : (defined('ETG_DFSB_VERSION') ? (string) ETG_DFSB_VERSION : '');
 	}
 
 	protected function mutation_requires_certification() { return false; }
@@ -86,7 +102,7 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 			'provider' => 'etg-dfsb',
 			'label' => 'Dynamic Filter SEO Bridge',
 			'status' => $available ? 'read_only_compatible' : 'unavailable_or_version_drift',
-			'certified_version' => self::SUPPORTED_VERSION,
+			'certified_version' => $this->service_namespace() === '\\ETG\\DynamicFilterSEOBridge\\' ? self::LEGACY_VERSION : self::SUPPORTED_VERSION,
 			'installed_version' => $this->detect_plugin_version(),
 			'contract_mode' => 'read_only_non_authorizing_service_adapter',
 			'runtime_contract_ok' => (bool) $available,
@@ -97,8 +113,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function status() {
 		$status = parent::status();
 		$status['contract'] = self::CONTRACT;
-		$status['supported_bridge_version'] = self::SUPPORTED_VERSION;
-		$status['supported_etg_version'] = self::SUPPORTED_VERSION;
+		$status['supported_bridge_version'] = $this->service_namespace() === '\\ETG\\DynamicFilterSEOBridge\\' ? self::LEGACY_VERSION : self::SUPPORTED_VERSION;
+		$status['supported_etg_version'] = self::LEGACY_VERSION;
 		$status['version_compatible'] = $this->is_available();
 		$status['authority_mode'] = 'read_only_non_authorizing';
 		$status['mounted_surface'] = 'mad4b-read';
@@ -110,7 +126,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$status['native_evidence_projection'] = $this->native_evidence_read_abilities();
 		if ( $this->is_available() ) {
 			try {
-				$status['etg_readiness'] = \DynamicFilterSEOBridge\Bootstrap::instance()->readiness();
+				$dfsb_static_class = $this->service_class('Bootstrap');
+            $status['etg_readiness'] = $dfsb_static_class::instance()->readiness();
 			} catch ( Throwable $error ) {
 				$status['etg_readiness'] = array( 'available' => false, 'error' => 'readiness_unavailable' );
 			}
@@ -157,7 +174,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
         $guard = $this->guard_runtime();
         if ( is_wp_error( $guard ) ) return $guard;
         try {
-  $identity = \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();
+  $dfsb_static_class = $this->service_class('Diagnostics\BuildIdentity');
+            $identity = $dfsb_static_class::collect();
   if ( ! is_array( $identity ) ) return $this->runtime_error( 'build_identity_unavailable' );
   $identity['adapter_contract'] = self::CONTRACT;
   $identity['authorizing'] = false;
@@ -173,7 +191,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
+			$dfsb_service_class_1 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_1();
 			return array(
 				'contract' => self::CONTRACT,
 				'authorizing' => false,
@@ -193,7 +212,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$inventory = new \DynamicFilterSEOBridge\Diagnostics\RuntimeInventory();
+			$dfsb_service_class_2 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_2();
 			return $inventory->collect();
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'runtime_inventory_unavailable' );
@@ -204,8 +224,10 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
-			$registry = new \DynamicFilterSEOBridge\Config\ProfileRegistry( $config );
+			$dfsb_service_class_3 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_3();
+			$dfsb_service_class_4 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_4( $config );
 			$profiles = $registry->all();
 			return array(
 				'contract' => self::CONTRACT,
@@ -236,8 +258,10 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$taxonomies = array_values( array_unique( $taxonomies ) );
 		if ( '' === $post_type ) return new WP_Error( 'mad4b_etg_dfsb_post_type_required', 'A bounded post_type is required.' );
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
-			$registry = new \DynamicFilterSEOBridge\Config\ProfileRegistry( $config );
+			$dfsb_service_class_5 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_5();
+			$dfsb_service_class_6 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_6( $config );
 			return $registry->blueprint( $post_type, $taxonomies, $profile_id );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'profile_blueprint_unavailable' );
@@ -248,10 +272,14 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
-			$registry = new \DynamicFilterSEOBridge\Config\ProfileRegistry( $config );
-			$inventory = new \DynamicFilterSEOBridge\Diagnostics\RuntimeInventory();
-			$planner = new \DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner();
+			$dfsb_service_class_7 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_7();
+			$dfsb_service_class_8 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_8( $config );
+			$dfsb_service_class_9 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_9();
+			$dfsb_service_class_10 = $this->service_class('Diagnostics\InventoryProfilePlanner');
+            $planner = new $dfsb_service_class_10();
 			return $planner->plan( $inventory->collect(), $registry->all() );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'profile_plan_unavailable' );
@@ -269,11 +297,15 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = isset( $input['profile_id'] ) ? sanitize_key( (string) $input['profile_id'] ) : '';
 		if ( '' === $id ) return new WP_Error( 'mad4b_etg_profile_id_required', 'A Profile ID is required.' );
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
-			$profiles = new \DynamicFilterSEOBridge\Config\ProfileRegistry( $config );
-			$inventory = new \DynamicFilterSEOBridge\Diagnostics\RuntimeInventory();
+			$dfsb_service_class_11 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_11();
+			$dfsb_service_class_12 = $this->service_class('Config\ProfileRegistry');
+            $profiles = new $dfsb_service_class_12( $config );
+			$dfsb_service_class_13 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_13();
 			$snapshot = $inventory->collect();
-			$planner = new \DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner();
+			$dfsb_service_class_14 = $this->service_class('Diagnostics\InventoryProfilePlanner');
+            $planner = new $dfsb_service_class_14();
 			$plan = $planner->plan( $snapshot, $profiles->all() );
 			$proposal = isset( $plan['proposals'][ $id ] ) && is_array( $plan['proposals'][ $id ] ) ? $plan['proposals'][ $id ] : array();
 			if ( ! $proposal ) return new WP_Error( 'mad4b_etg_profile_not_found', 'No verified proposal exists for this Profile.' );
@@ -306,8 +338,9 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 			return new WP_Error( 'mad4b_etg_slot_plan_too_large', 'Slot planning payload exceeds bounded limits.' );
 		}
 		try {
-			if ( ! class_exists( '\DynamicFilterSEOBridge\Presentation\ContentSlotRegistry' ) ) return $this->runtime_error( 'slot_registry_unavailable' );
-			$slots = new \DynamicFilterSEOBridge\Presentation\ContentSlotRegistry();
+			if ( ! class_exists( $this->service_class('Presentation\ContentSlotRegistry') ) ) return $this->runtime_error( 'slot_registry_unavailable' );
+			$dfsb_service_class_15 = $this->service_class('Presentation\ContentSlotRegistry');
+            $slots = new $dfsb_service_class_15();
 			$proposed = $slots->normalize( $raw );
 			$id = (string) ( $proposed['id'] ?? '' );
 			if ( '' === $id || 0 === strpos( $id, 'etg_background_' ) ) {
@@ -347,30 +380,28 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new \DynamicFilterSEOBridge\Config\Configuration();
-			$registry = new \DynamicFilterSEOBridge\Config\ProfileRegistry( $config );
-			$inventory = new \DynamicFilterSEOBridge\Diagnostics\RuntimeInventory();
-			$catalog = new \DynamicFilterSEOBridge\Presentation\InventoryContentCatalog();
+			$dfsb_service_class_16 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_16();
+			$dfsb_service_class_17 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_17( $config );
+			$dfsb_service_class_18 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_18();
+			$dfsb_service_class_19 = $this->service_class('Presentation\InventoryContentCatalog');
+            $catalog = new $dfsb_service_class_19();
 			return $catalog->build( $inventory->collect(), $registry->all() );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'content_catalog_unavailable' );
 		}
 	}
 
-	private function guard_runtime() {
-		if ( ! defined( 'DFSB_VERSION' ) || ! class_exists( '\\DynamicFilterSEOBridge\\Bootstrap' ) ) {
-			return new WP_Error( 'mad4b_etg_dfsb_unavailable', 'Dynamic Filter SEO Bridge is not active.' );
-		}
-		if ( self::SUPPORTED_VERSION !== (string) DFSB_VERSION ) {
-			return new WP_Error(
-				'mad4b_etg_dfsb_version_drift',
-				'DFSB read adapter is pinned to the certified Alpha 13 service contract.',
-				array( 'supported_version' => self::SUPPORTED_VERSION, 'installed_version' => (string) DFSB_VERSION )
-			);
-		}
-		if ( ! $this->is_available() ) return $this->unavailable_error();
-		return true;
-	}
+    private function guard_runtime() {
+        if ($this->service_namespace() === '') {
+            return new WP_Error('mad4b_etg_dfsb_version_drift',
+                'No exact supported DFSB read-only provider runtime is active.');
+        }
+        if (!$this->is_available()) return $this->unavailable_error();
+        return true;
+    }
 
 	private function runtime_error( $code ) {
 		return new WP_Error( 'mad4b_etg_dfsb_' . sanitize_key( (string) $code ), 'DFSB read service is unavailable for this request.' );
