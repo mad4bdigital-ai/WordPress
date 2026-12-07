@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import urllib.request
+from datetime import datetime, timezone
 
 
 def gh_json(repository: str, path: str):
@@ -111,7 +112,17 @@ def validate_ruleset_attestation(
         "verified_readback": True,
     }
     for key, value in expected.items():
-        if attestation.get(key) != value:
+        actual = attestation.get(key)
+        if key == "ruleset_updated_at" and isinstance(actual, str) and isinstance(value, str):
+            try:
+                live_time = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                signed_time = datetime.fromisoformat(actual.replace("Z", "+00:00"))
+                if live_time.tzinfo is not None and signed_time.tzinfo is not None:
+                    if live_time.astimezone(timezone.utc) == signed_time.astimezone(timezone.utc):
+                        continue
+            except ValueError:
+                pass
+        if actual != value:
             raise SystemExit(
                 f"repository ruleset attestation is stale or mismatched: {key} "
                 f"expected={value!r} actual={attestation.get(key)!r}"

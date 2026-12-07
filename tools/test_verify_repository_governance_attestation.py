@@ -80,6 +80,12 @@ with tempfile.TemporaryDirectory() as td:
         template,
     )
     assert result["ruleset_id"] == 23968498
+    same_instant = dict(attestation)
+    same_instant["ruleset_updated_at"] = "2026-09-26T02:00:00+02:00"
+    assert mod.validate_ruleset_attestation(
+        json.dumps(same_instant), REPOSITORY, ruleset, LEGACY_POLICY, policy, template
+    )["ruleset_id"] == 23968498
+
 
     cases = {
         "wrong_scope": ("attestation_scope", "environment"),
