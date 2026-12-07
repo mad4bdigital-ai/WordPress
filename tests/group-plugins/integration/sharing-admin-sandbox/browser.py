@@ -53,8 +53,8 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':width,'height':1000})
   for n in (1,2,3):
    page.locator(f'input[name=abk_sim_travelers][value="{n}"]').check()
-   assert page.locator('[data-abk-value=total]').inner_text()==f'${n*150:.2f}'
-   assert page.locator('[data-abk-value=vacant]').inner_text()==str(3-n)
+   expect(page.locator('[data-abk-value=total]')).to_have_text(f'${n*150:.2f}', timeout=15000)
+   expect(page.locator('[data-abk-value=vacant]')).to_have_text(str(3-n), timeout=15000)
   page.screenshot(path=str(out/f'admin-simulator-{width}.png'),full_page=True)
   print('PASS native admin responsive',width)
  page.locator('[name=abk_end]').last.fill('2027-08-19');page.locator('[data-abk-rate-form] button').click()
