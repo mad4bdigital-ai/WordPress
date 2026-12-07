@@ -32984,7 +32984,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
-      "source_blob_sha": "e58cb5f69f1f8eb34342a2374d742a50147b7a55",
+      "source_blob_sha": "8be314cea22fb879e243da6da4ff1e8d1221b83b",
       "control_ids": [
         "GOVERNANCE-01",
         "MCP-01",
@@ -33000,7 +33000,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing read-only MCP policy and provider version isolation remain binding, no additional write authority.",
-      "review_rationale": "Exact neutral DFSB adapter now accepts the exact historical Alpha13 read service only when the neutral package is absent, with isolated legacy-only namespace regression and fail-closed version drift."
+      "review_rationale": "Exact Alpha13 and neutral read-only service routing uses PHP 7.4-compatible dynamic class variables, preserving legacy-only runtime compatibility and fail-closed version pin."
     }
   ],
   "code_change_rules": {

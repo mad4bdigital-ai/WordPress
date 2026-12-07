@@ -126,7 +126,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$status['native_evidence_projection'] = $this->native_evidence_read_abilities();
 		if ( $this->is_available() ) {
 			try {
-				$status['etg_readiness'] = ($this->service_class('Bootstrap'))::instance()->readiness();
+				$dfsb_static_class = $this->service_class('Bootstrap');
+            $status['etg_readiness'] = $dfsb_static_class::instance()->readiness();
 			} catch ( Throwable $error ) {
 				$status['etg_readiness'] = array( 'available' => false, 'error' => 'readiness_unavailable' );
 			}
@@ -173,7 +174,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
         $guard = $this->guard_runtime();
         if ( is_wp_error( $guard ) ) return $guard;
         try {
-  $identity = ($this->service_class('Diagnostics\BuildIdentity'))::collect();
+  $dfsb_static_class = $this->service_class('Diagnostics\BuildIdentity');
+            $identity = $dfsb_static_class::collect();
   if ( ! is_array( $identity ) ) return $this->runtime_error( 'build_identity_unavailable' );
   $identity['adapter_contract'] = self::CONTRACT;
   $identity['authorizing'] = false;
@@ -189,7 +191,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
+			$dfsb_service_class_1 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_1();
 			return array(
 				'contract' => self::CONTRACT,
 				'authorizing' => false,
@@ -209,7 +212,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$inventory = new ($this->service_class('Diagnostics\RuntimeInventory'))();
+			$dfsb_service_class_2 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_2();
 			return $inventory->collect();
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'runtime_inventory_unavailable' );
@@ -220,8 +224,10 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
-			$registry = new ($this->service_class('Config\ProfileRegistry'))( $config );
+			$dfsb_service_class_3 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_3();
+			$dfsb_service_class_4 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_4( $config );
 			$profiles = $registry->all();
 			return array(
 				'contract' => self::CONTRACT,
@@ -252,8 +258,10 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$taxonomies = array_values( array_unique( $taxonomies ) );
 		if ( '' === $post_type ) return new WP_Error( 'mad4b_etg_dfsb_post_type_required', 'A bounded post_type is required.' );
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
-			$registry = new ($this->service_class('Config\ProfileRegistry'))( $config );
+			$dfsb_service_class_5 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_5();
+			$dfsb_service_class_6 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_6( $config );
 			return $registry->blueprint( $post_type, $taxonomies, $profile_id );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'profile_blueprint_unavailable' );
@@ -264,10 +272,14 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
-			$registry = new ($this->service_class('Config\ProfileRegistry'))( $config );
-			$inventory = new ($this->service_class('Diagnostics\RuntimeInventory'))();
-			$planner = new ($this->service_class('Diagnostics\InventoryProfilePlanner'))();
+			$dfsb_service_class_7 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_7();
+			$dfsb_service_class_8 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_8( $config );
+			$dfsb_service_class_9 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_9();
+			$dfsb_service_class_10 = $this->service_class('Diagnostics\InventoryProfilePlanner');
+            $planner = new $dfsb_service_class_10();
 			return $planner->plan( $inventory->collect(), $registry->all() );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'profile_plan_unavailable' );
@@ -285,11 +297,15 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$id = isset( $input['profile_id'] ) ? sanitize_key( (string) $input['profile_id'] ) : '';
 		if ( '' === $id ) return new WP_Error( 'mad4b_etg_profile_id_required', 'A Profile ID is required.' );
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
-			$profiles = new ($this->service_class('Config\ProfileRegistry'))( $config );
-			$inventory = new ($this->service_class('Diagnostics\RuntimeInventory'))();
+			$dfsb_service_class_11 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_11();
+			$dfsb_service_class_12 = $this->service_class('Config\ProfileRegistry');
+            $profiles = new $dfsb_service_class_12( $config );
+			$dfsb_service_class_13 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_13();
 			$snapshot = $inventory->collect();
-			$planner = new ($this->service_class('Diagnostics\InventoryProfilePlanner'))();
+			$dfsb_service_class_14 = $this->service_class('Diagnostics\InventoryProfilePlanner');
+            $planner = new $dfsb_service_class_14();
 			$plan = $planner->plan( $snapshot, $profiles->all() );
 			$proposal = isset( $plan['proposals'][ $id ] ) && is_array( $plan['proposals'][ $id ] ) ? $plan['proposals'][ $id ] : array();
 			if ( ! $proposal ) return new WP_Error( 'mad4b_etg_profile_not_found', 'No verified proposal exists for this Profile.' );
@@ -323,7 +339,8 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		}
 		try {
 			if ( ! class_exists( $this->service_class('Presentation\ContentSlotRegistry') ) ) return $this->runtime_error( 'slot_registry_unavailable' );
-			$slots = new ($this->service_class('Presentation\ContentSlotRegistry'))();
+			$dfsb_service_class_15 = $this->service_class('Presentation\ContentSlotRegistry');
+            $slots = new $dfsb_service_class_15();
 			$proposed = $slots->normalize( $raw );
 			$id = (string) ( $proposed['id'] ?? '' );
 			if ( '' === $id || 0 === strpos( $id, 'etg_background_' ) ) {
@@ -363,10 +380,14 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$guard = $this->guard_runtime();
 		if ( is_wp_error( $guard ) ) return $guard;
 		try {
-			$config = new ($this->service_class('Config\Configuration'))();
-			$registry = new ($this->service_class('Config\ProfileRegistry'))( $config );
-			$inventory = new ($this->service_class('Diagnostics\RuntimeInventory'))();
-			$catalog = new ($this->service_class('Presentation\InventoryContentCatalog'))();
+			$dfsb_service_class_16 = $this->service_class('Config\Configuration');
+            $config = new $dfsb_service_class_16();
+			$dfsb_service_class_17 = $this->service_class('Config\ProfileRegistry');
+            $registry = new $dfsb_service_class_17( $config );
+			$dfsb_service_class_18 = $this->service_class('Diagnostics\RuntimeInventory');
+            $inventory = new $dfsb_service_class_18();
+			$dfsb_service_class_19 = $this->service_class('Presentation\InventoryContentCatalog');
+            $catalog = new $dfsb_service_class_19();
 			return $catalog->build( $inventory->collect(), $registry->all() );
 		} catch ( Throwable $error ) {
 			return $this->runtime_error( 'content_catalog_unavailable' );
