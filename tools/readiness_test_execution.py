@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Exact Alpha13 legacy-only service fixture; fake WordPress, no network or writes.
+    'tests/dfsb-alpha13-unified-read-hermetic.php',
     # DFSB unified writer fixture uses in-memory WordPress option/slot stubs.
     # Assertions require a journaled apply/rollback and reject direct writes,
     # including a simulated Production environment. No real site is loaded.
