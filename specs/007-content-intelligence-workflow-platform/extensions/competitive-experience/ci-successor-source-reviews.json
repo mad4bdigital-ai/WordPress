@@ -85,7 +85,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "fc04204a35d3025354930ed0f27a659dd4b7e302",
+      "source_blob_sha": "7b8476bbdd8c66a428016ba59ba474f3a1ed27e8",
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
@@ -97,11 +97,11 @@
         "SECURITY-01",
         "FEATURE007-CI"
       ],
-      "review_rationale": "CI-only successor review: original archival SHA and size verified against immutable Git ancestor; current Git blob bound to existing regression suite. No live acceptance or owner authority."
+      "review_rationale": "Exact current repository blob reviewed against immutable Feature 007 delivery manifest; inherited archival baseline remains unchanged. CI-only successor identity for release metadata/documentation, no production authority or live acceptance."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "4fcd37f6bda2e417344de1a77f13acc592a99a95",
+      "source_blob_sha": "6525f5ced0be870e7b56042a16506a4eca4f777b",
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
@@ -113,7 +113,7 @@
         "SECURITY-01",
         "FEATURE007-CI"
       ],
-      "review_rationale": "CI-only successor review: original archival SHA and size verified against immutable Git ancestor; current Git blob bound to existing regression suite. No live acceptance or owner authority."
+      "review_rationale": "Exact current repository blob reviewed against immutable Feature 007 delivery manifest; inherited archival baseline remains unchanged. CI-only successor identity for release metadata/documentation, no production authority or live acceptance."
     },
     {
       "path": ".github/workflows/feature-007-spec-ci.yml",
