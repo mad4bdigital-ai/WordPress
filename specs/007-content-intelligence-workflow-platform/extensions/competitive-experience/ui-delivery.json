@@ -68,11 +68,11 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "sha256": "b0bc9461ce148612b8e42a03d1ca9077e742d0a2f99e59856be1efc1d6a93515"
+      "sha256": "69ab6da5663c03e3b3af1e0427242baa79ab9c89bd75da7ea329706d31c2a625"
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "sha256": "5f18e34c113e08268d7ad93d03f760c2d239e5376f43ee1ba1b38383a5ab0ce5"
+      "sha256": "cdb875a093ff6fbb88b3e478db4324e6c8a802e7466734435b8d703e1fcf31cd"
     }
   ],
   "test_paths": [
