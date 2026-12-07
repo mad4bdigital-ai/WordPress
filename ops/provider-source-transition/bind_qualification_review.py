@@ -23,6 +23,12 @@ def bind(build, package_sha, proposal, audit, head, adapter_sha):
             raise ValueError("proposal must remain non-authorizing")
     if build.get("version") != audit.get("neutral_plugin_version") or audit.get("source_only_audit") is not True or audit.get("safe_to_cutover") is not False:
         raise ValueError("source audit mismatch")
+    if audit.get("new_write_authority") is not False or audit.get("native_package_certification") != "pending" or audit.get("native_exact_package_evidence_present") is not False:
+        raise ValueError("review audit must remain non-authorizing and uncertified")
+    if not isinstance(proposal.get("capability_count"), int) or isinstance(proposal.get("capability_count"), bool) or proposal["capability_count"] < 0:
+        raise ValueError("invalid proposal capability count")
+    if not isinstance(proposal.get("covered_names"), int) or isinstance(proposal.get("covered_names"), bool) or proposal["covered_names"] < proposal["capability_count"]:
+        raise ValueError("invalid proposal coverage count")
     return {"contract":"mad4b.dfsb.exact-qualification-review.v1", "source_sha":head, "version":build["version"], "package_sha256":package_sha, "adapter_source_sha256":adapter_sha, "fixture_descriptor_sha256":proposal["descriptor_sha256"], "proposal_sha256":digest(json.dumps(proposal,sort_keys=True,separators=(",", ":")).encode()), "proposed_capabilities":proposal["capability_count"], "covered_names":proposal["covered_names"], "state":"UNSIGNED_REVIEW_ONLY", "runtime_descriptor_generation_verified":False, "provider_certified":False, "runtime_admission_verified":False, "authorizing":False}
 
 def main():
