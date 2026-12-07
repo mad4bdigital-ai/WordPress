@@ -408,7 +408,8 @@ def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
     """
     # Release-marker and README successors require exact Git-bound source reviews;
     # the immutable UI archive is never rewritten for a version-only release.
-    if not isinstance(path, str) or not isinstance(digest_sha, str):
+    if (not isinstance(path, str) or not isinstance(digest_sha, str)
+            or (recorded_bytes is not None and type(recorded_bytes) is not int)):
         return False
     try:
         source = repo / path

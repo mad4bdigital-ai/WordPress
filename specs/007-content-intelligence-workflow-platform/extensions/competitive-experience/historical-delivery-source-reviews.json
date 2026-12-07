@@ -273,6 +273,23 @@
       "prior_source_blob_sha": "4d00297c47356bf5cef21a8edf84c9acb2b6cdd9"
     },
     {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+      "source_blob_sha": "da07bf384d5191e246e2e85cffae59b0c648780c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_feature007_inherited_source_review.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Reject non-integer archival byte counts before any successor path; immutable archive untouched, CI-only source review."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
       "source_blob_sha": "7b8476bbdd8c66a428016ba59ba474f3a1ed27e8",
       "status": "reviewed_for_ci_only",
@@ -287,7 +304,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
         "tests/test_feature007_inherited_source_review.py"
       ],
-      "review_rationale": "Exact repository Git successor after e27cc2d release metadata synchronization. Original UI archive remains immutable. CI-only review, no production or owner authorization."
+      "review_rationale": "Exact source identity of release metadata synchronized on PR #1132; historical UI delivery archive remains unchanged. CI-only, no production authority."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
@@ -304,7 +321,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
         "tests/test_feature007_inherited_source_review.py"
       ],
-      "review_rationale": "Exact repository Git successor after e27cc2d release metadata synchronization. Original UI archive remains immutable. CI-only review, no production or owner authorization."
+      "review_rationale": "Exact source identity of release metadata synchronized on PR #1132; historical UI delivery archive remains unchanged. CI-only, no production authority."
     }
   ]
 }
