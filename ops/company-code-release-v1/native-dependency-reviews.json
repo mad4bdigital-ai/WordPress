@@ -251,5 +251,26 @@
       "tests/mad4b-native-service-policy-apply-hermetic.php",
       "tests/mad4b-native-service-policy-hermetic.php"
     ]
+  },
+  "7c012a1869791933a9096292734eeacb738150488b51e5286becf8f5c88124fa": {
+    "scope": "shared_runtime",
+    "reason": "Canonical DFSB plugin bootstrap configuration and hook dependencies; neutral option-mirror hermetic regression proves historical storage continuity without publication or mutation.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
+    ]
+  },
+  "3b894b7bed0a8ec2c2dcad96b4f65e6dc227df71233f29958216e66e04182025": {
+    "scope": "shared_runtime",
+    "reason": "Canonical DFSB reversible write adapter dependency for mad4b_scp_dfsb_write_adapter::profile_apply; hermetic runtime checks certified mutation-context admission, disabled profile apply, journaled rollback and rejection of unjournaled changes. This review is CI-only, not production authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+    ]
+  },
+  "f56e8393b378d82349fb6f157379c6433e6ecd4a156792e2b306373d0651bd22": {
+    "scope": "shared_runtime",
+    "reason": "Canonical DFSB reversible write adapter dependency for mad4b_scp_dfsb_write_adapter::restore_reversible_state; hermetic runtime checks certified mutation-context admission, disabled profile apply, journaled rollback and rejection of unjournaled changes. This review is CI-only, not production authorization.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+    ]
   }
 }
