@@ -5,6 +5,7 @@ require_once __DIR__ . '/../class-mad4b-scp-elementor-native-template-parity.php
 require_once __DIR__ . '/../class-mad4b-scp-dynamic-expression-intelligence.php';
 require_once __DIR__ . '/../class-mad4b-scp-resource-dependency-identity.php';
 require_once __DIR__ . '/../class-mad4b-scp-language-authority.php';
+require_once __DIR__ . '/../class-mad4b-scp-elementor-control-discovery.php';
 
 final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	const ROOT_PARENT = '__root__';
@@ -14,7 +15,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function is_available() { return defined( 'ELEMENTOR_VERSION' ) || class_exists( '\\Elementor\\Plugin' ); }
 	public function ability_names() {
 		$names = array(
-			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/reconciliation-snapshot', 'elementor/plan-cross-site-reconciliation', 'elementor/font-css-origin-audit', 'elementor/plan-widget-settings', 'elementor/plan-dynamic-tag' ),
+			'read' => array( 'elementor/status', 'elementor/get-document', 'elementor/list-widgets', 'elementor/get-dynamic-tags', 'elementor/validate-document', 'elementor/compare-documents', 'elementor/reconciliation-snapshot', 'elementor/plan-cross-site-reconciliation', 'elementor/font-css-origin-audit', 'elementor/inspect-page-layer-stack', 'elementor/plan-widget-settings', 'elementor/plan-dynamic-tag' ),
 			'content' => array( 'elementor/update-widget-settings', 'elementor/clone-subtree', 'elementor/move-element', 'elementor/delete-element', 'elementor/set-dynamic-tag', 'elementor/set-etg-dynamic-tag' ),
 			'admin' => array(),
 		);
@@ -45,8 +46,21 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				'production_host' => array( 'type' => 'string', 'minLength' => 4, 'maxLength' => 253 ),
 			), array( 'production_host' ) )
 		);
+        $this->add_ability('elementor/inspect-page-layer-stack','Inspect Exact Page Layer Baseline','inspect_page_layer_stack',array($this,'can_edit_post'),$this->schema(array(
+            'post_id'=>array('type'=>'integer','minimum'=>1),
+            'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+            'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+            'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+            'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+        ),array('post_id','page_url','page_language','viewport_width','viewport_height')));
 		$this->add_ability( 'elementor/plan-widget-settings', 'Preview Exact Widget Control Patch', 'plan_widget_settings', array( $this, 'can_edit_post' ), $this->schema( array(
 			'post_id' => array( 'type' => 'integer', 'minimum' => 1 ), 'widget_id' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ), 'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'settings' => array( 'type' => 'object' ), 'remove_settings' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ), 'maxItems' => 20 ),
+            'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+            'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+            'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+            'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+            'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 		), array( 'post_id', 'widget_id', 'expected_sha256', 'settings' ) ) );
 		$post_schema = $this->schema( array( 'post_id' => array( 'type' => 'integer', 'minimum' => 1 ) ), array( 'post_id' ) );
         $this->add_ability('elementor/reconciliation-snapshot','Capture Native Reconciliation Snapshot','reconciliation_snapshot',array($this,'can_reconciliation_snapshot'),$post_schema);
@@ -89,6 +103,12 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 						'default' => array(),
 					),
 					'expected_sha256' => array( 'type' => 'string', 'minLength' => 64, 'maxLength' => 64 ),
+                    'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+                    'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+                    'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+                    'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+                    'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'widget_id', 'settings', 'expected_sha256' )
 			),
@@ -117,6 +137,12 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'target_index' => $index_schema,
 					'expected_source_sha256' => $sha_schema,
 					'expected_target_sha256' => $sha_schema,
+					'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+					'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'source_post_id', 'source_element_id', 'target_post_id', 'target_parent_id', 'target_index', 'expected_source_sha256', 'expected_target_sha256' )
 			),
@@ -135,6 +161,12 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'target_parent_id' => $parent_schema,
 					'target_index' => $index_schema,
 					'expected_sha256' => $sha_schema,
+					'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+					'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'element_id', 'target_parent_id', 'target_index', 'expected_sha256' )
 			),
@@ -151,6 +183,12 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 					'post_id' => array( 'type' => 'integer', 'minimum' => 1 ),
 					'element_id' => $element_id_schema,
 					'expected_sha256' => $sha_schema,
+					'page_url'=>array('type'=>'string','minLength'=>8,'maxLength'=>2048),
+					'page_language'=>array('type'=>'string','minLength'=>2,'maxLength'=>32),
+					'viewport_width'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'viewport_height'=>array('type'=>'integer','minimum'=>1,'maximum'=>16384),
+					'expected_layer_stack_sha256'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
+            'expected_scope_digest'=>array('type'=>'string','pattern'=>'^[a-f0-9]{64}$'),
 				),
 				array( 'post_id', 'element_id', 'expected_sha256' )
 			),
@@ -330,6 +368,14 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         return $id>0 && current_user_can('manage_options') && current_user_can('read_post',$id);
     }
 
+    public function inspect_page_layer_stack($input) {
+        if(!$this->can_edit_post($input))return new WP_Error('elementor_layer_inspection_denied');
+        return MAD4B_SCP_Presentation_Browser_Evidence_V1::find_page_layer_stack_baseline(
+            absint($input['post_id']),(string)($input['page_url']??''),(string)($input['page_language']??''),
+            (int)($input['viewport_width']??0),(int)($input['viewport_height']??0),null,
+            isset($input['expected_scope_digest'])?(string)$input['expected_scope_digest']:null);
+    }
+
 	public function status() {
 		$status = parent::status();
 		$status['native_abilities'] = array(
@@ -459,7 +505,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
             $widget=(string)($e['widgetType']??'');$type=(string)($e['elType']??'');
             $key=$type.':'.$widget;
             if(!array_key_exists($key,$cached)) $cached[$key]=$this->native_control_definitions($widget,$type);
-            $controls=$cached[$key];$settings=is_array($e['settings']??null)?$e['settings']:array();
+            $settings=is_array($e['settings']??null)?$e['settings']:array();
+            $controls=MAD4B_SCP_Elementor_Control_Discovery::with_observed_storage($cached[$key],array_keys($settings));
             foreach(array_keys($settings) as $name) {
                 $meta=self::describe_native_control($name,$controls,$settings,array());
                 $refs=self::describe_setting_references($name,$settings,array(),$registry,$manager);
@@ -750,6 +797,38 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	/** Read-only plan: native control discovery is evidence, never write authorization. */
+    private function layer_sensitive_changes($before,$after):array {
+        $collect=function($node,array $ancestry,array $path,array &$out)use(&$collect){
+            if(!is_array($node))return;
+            $id=is_string($node['id']??null)?$node['id']:'';
+            $scope=$id!==''?array_merge($ancestry,[$id]):$ancestry;
+            foreach($node as $key=>$value){
+                if(!is_string($key)&&!is_int($key))continue;
+                $name=(string)$key;
+                if(is_string($key)&&preg_match('/(?:^|[_-])(?:z[_-]?index|_?position|sticky|motion[_-]?fx|transform|opacity|blend[_-]?mode|isolation|contain|will[_-]?change|css[_-]?filters|custom[_-]?css|css[_-]?classes|css[_-]?id|overflow)(?:[_-]|$)/i',$name))
+                    $out[implode('>',array_merge($scope,$path,[$name]))]=$this->hash_value($value);
+                if(is_array($value))$collect($value,$scope,array_merge($path,[$name]),$out);
+            }
+        };
+        $left=[];$right=[];$collect($before,[],[],$left);$collect($after,[],[],$right);$changes=[];
+        foreach(array_unique(array_merge(array_keys($left),array_keys($right))) as $key)
+            if(($left[$key]??null)!==($right[$key]??null)){$changes[]=$key;if(count($changes)>=40)break;}
+        sort($changes,SORT_STRING);return $changes;
+    }
+
+    private function layer_stack_write_preflight(int $document_id,array $input,array $before,array $after,bool $force=false) {
+        $changes=$this->layer_sensitive_changes($before,$after);
+        if(!$changes&&!$force)return ['required'=>false,'state'=>'not_layer_sensitive','changed_controls'=>[],'authorizing'=>false];
+        foreach(['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256','expected_scope_digest'] as $key)
+            if(!array_key_exists($key,$input))return new WP_Error('mad4b_elementor_layer_context_required','A full-page route, language, viewport and exact baseline SHA-256 are required for this layer-sensitive change.',array('changed_controls'=>$changes,'required_fields'=>['page_url','page_language','viewport_width','viewport_height','expected_layer_stack_sha256','expected_scope_digest']));
+        $baseline=MAD4B_SCP_Presentation_Browser_Evidence_V1::find_page_layer_stack_baseline(
+            $document_id,(string)$input['page_url'],(string)$input['page_language'],
+            (int)$input['viewport_width'],(int)$input['viewport_height'],(string)$input['expected_layer_stack_sha256'],(string)$input['expected_scope_digest']);
+        if(is_wp_error($baseline))return new WP_Error('mad4b_elementor_layer_stack_hold',$baseline->get_error_message(),array('cause'=>$baseline->get_error_code(),'changed_controls'=>$changes));
+        return ['required'=>true,'state'=>'fresh_exact_full_page_baseline_matched','changed_controls'=>$changes,
+            'baseline'=>$baseline,'authorizing'=>false,'requires_post_write_browser_recheck'=>true];
+    }
+
 	public function plan_widget_settings( $input ) {
 		if ( ! $this->can_edit_post( $input ) ) return new WP_Error( 'mad4b_elementor_plan_denied', 'Editable document required.' );
 		if ( ! is_string( $input['widget_id'] ?? null ) || ! is_string( $input['expected_sha256'] ?? null ) || ! is_array( $input['settings'] ?? null ) ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Exact widget and settings required.' );
@@ -769,7 +848,7 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			$control = $widget->get_controls( $key );
 			if ( ! is_array( $control ) ) return new WP_Error( 'mad4b_elementor_plan_control_unregistered', 'Control not registered by native widget.' );
 			if ( array_key_exists( $key, $settings ) && ( in_array( $key, $remove, true ) || ! $this->safe_setting_value( $settings[$key] ) ) ) return new WP_Error( 'mad4b_elementor_plan_value_invalid', 'Conflicting or unsupported control value.' );
-			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => ! empty( $control['responsive'] ), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
+			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
 		}
 		$payload = wp_json_encode( array( 'settings' => $settings, 'remove_settings' => $remove ) );
 		if ( false === $payload || strlen( $payload ) > 65536 ) return new WP_Error( 'mad4b_elementor_plan_payload', 'Patch exceeds bounded settings contract.' );
@@ -777,9 +856,11 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$elements = $document['elements'];
 		if ( 1 !== $this->apply_widget_settings( $elements, $input['widget_id'], $settings, $remove, 0 ) ) return new WP_Error( 'mad4b_elementor_plan_cardinality', 'Target must exist exactly once.' );
 		$guard = MAD4B_SCP_Elementor_Native_Template_Parity::verify( $document['elements'], $elements ); if ( is_wp_error( $guard ) ) return $guard;
+        $layer_preflight=$this->layer_stack_write_preflight($id,$input,$document['elements'],$elements);
+        if(is_wp_error($layer_preflight))return $layer_preflight;
 		$encoded = wp_json_encode( $elements ); if ( false === $encoded || strlen( $encoded ) > 4194304 ) return new WP_Error( 'mad4b_elementor_plan_encode', 'Candidate exceeds document contract.' );
 		$policy = $this->validate_settings_policy( $target['widget_type'], $settings, $remove );
-		$plan = array( 'post_id' => $id, 'widget_id' => $input['widget_id'], 'widget_type' => $target['widget_type'], 'definition_sha256' => $document['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'changed' => $elements !== $document['elements'], 'controls' => $observations, 'bounded_policy_allows' => true === $policy, 'policy_blocker' => is_wp_error( $policy ) ? $policy->get_error_code() : null, 'provider_certified' => $this->exact_provider_certified(), 'write_qualified' => false, 'native_execution_performed' => false );
+		$plan = array( 'post_id' => $id, 'widget_id' => $input['widget_id'], 'widget_type' => $target['widget_type'], 'definition_sha256' => $document['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'changed' => $elements !== $document['elements'], 'controls' => $observations, 'bounded_policy_allows' => true === $policy, 'policy_blocker' => is_wp_error( $policy ) ? $policy->get_error_code() : null, 'provider_certified' => $this->exact_provider_certified(), 'layer_stack_preflight'=>$layer_preflight, 'write_qualified' => false, 'native_execution_performed' => false );
 		$plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
 		return $plan;
 	}
@@ -804,6 +885,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$elements = $document['elements'];
 		$mutated = $this->apply_widget_settings( $elements, (string) $input['widget_id'], $settings, $remove, 0 );
 		if ( 1 !== $mutated ) return new WP_Error( 'mad4b_elementor_widget_cardinality_changed', 'Target widget must exist exactly once.' );
+        $layer_preflight=$this->layer_stack_write_preflight($id,$input,$document['elements'],$elements);
+        if(is_wp_error($layer_preflight))return $layer_preflight;
 		$after = $this->persist_elements( $id, $elements, $document['sha256'] );
 		if ( is_wp_error( $after ) ) return $after;
 		$read_target = $this->widget_target( $after['elements'], (string) $input['widget_id'] );
@@ -812,8 +895,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 			if ( ! array_key_exists( $key, $read_target['settings'] ) || $this->hash_value( $read_target['settings'][ $key ] ) !== $this->hash_value( $value ) ) return new WP_Error( 'mad4b_elementor_readback_mismatch', 'Elementor setting readback does not match requested state.' );
 		}
 		foreach ( $remove as $key ) if ( array_key_exists( $key, $read_target['settings'] ) ) return new WP_Error( 'mad4b_elementor_delete_readback_mismatch', 'Elementor setting removal did not persist.' );
-		MAD4B_SCP_Audit::record( 'elementor/update-widget-settings', array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'set_keys' => array_keys( $settings ), 'removed_keys' => $remove, 'mode' => 'certified_governed_bounded_fallback' ) );
-		return array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_bounded_fallback', 'removed_settings' => $remove );
+		MAD4B_SCP_Audit::record( 'elementor/update-widget-settings', array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'set_keys' => array_keys( $settings ), 'removed_keys' => $remove, 'layer_stack_preflight'=>$layer_preflight, 'mode' => 'certified_governed_bounded_fallback' ) );
+		return array( 'post_id' => $id, 'widget_id' => (string) $input['widget_id'], 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_bounded_fallback', 'removed_settings' => $remove, 'layer_stack_preflight'=>$layer_preflight );
 	}
 
 
@@ -835,11 +918,13 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$elements = $target['elements'];
 		$inserted = $this->insert_element( $elements, $parent_id, $index, $source_element['element'] );
 		if ( 1 !== $inserted ) return new WP_Error( 'mad4b_elementor_clone_parent_cardinality', 'Target parent must exist exactly once.' );
+        $layer_preflight=$this->layer_stack_write_preflight($target_id,$input,$target['elements'],$elements,true);
+        if(is_wp_error($layer_preflight))return $layer_preflight;
 		$after = $this->persist_elements( $target_id, $elements, $target['sha256'] ); if ( is_wp_error( $after ) ) return $after;
 		$read = $this->element_target( $after['elements'], (string) $input['source_element_id'] ); if ( is_wp_error( $read ) ) return $read;
 		if ( $parent_id !== $read['parent_id'] || $index !== (int) $read['index'] || $this->hash_value( $source_element['element'] ) !== $this->hash_value( $read['element'] ) ) return new WP_Error( 'mad4b_elementor_clone_readback_mismatch', 'Cloned subtree readback does not match the exact source and requested location.' );
-		MAD4B_SCP_Audit::record( 'elementor/clone-subtree', array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'source_element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $target['sha256'], 'after_sha256' => $after['sha256'], 'subtree_sha256' => $this->hash_value( $source_element['element'] ), 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
+		MAD4B_SCP_Audit::record( 'elementor/clone-subtree', array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'source_element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $target['sha256'], 'after_sha256' => $after['sha256'], 'subtree_sha256' => $this->hash_value( $source_element['element'] ), 'layer_stack_preflight'=>$layer_preflight, 'mode' => 'certified_governed_structural_fallback' ) );
+		return array( 'source_post_id' => $source_id, 'target_post_id' => $target_id, 'element_id' => (string) $input['source_element_id'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback', 'layer_stack_preflight'=>$layer_preflight );
 	}
 
 	public function move_element( $input ) {
@@ -856,11 +941,13 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( 1 !== $count || ! is_array( $removed ) ) return new WP_Error( 'mad4b_elementor_move_cardinality', 'Element to move must exist exactly once.' );
 		$insert_guard = $this->validate_insert_target( $elements, $parent_id, $index ); if ( is_wp_error( $insert_guard ) ) return $insert_guard;
 		if ( 1 !== $this->insert_element( $elements, $parent_id, $index, $removed ) ) return new WP_Error( 'mad4b_elementor_move_parent_cardinality', 'Target parent must exist exactly once after removal.' );
+        $layer_preflight=$this->layer_stack_write_preflight($id,$input,$document['elements'],$elements,true);
+        if(is_wp_error($layer_preflight))return $layer_preflight;
 		$after = $this->persist_elements( $id, $elements, $document['sha256'] ); if ( is_wp_error( $after ) ) return $after;
 		$read = $this->element_target( $after['elements'], (string) $input['element_id'] ); if ( is_wp_error( $read ) ) return $read;
 		if ( $parent_id !== $read['parent_id'] || $index !== (int) $read['index'] || $this->hash_value( $removed ) !== $this->hash_value( $read['element'] ) ) return new WP_Error( 'mad4b_elementor_move_readback_mismatch', 'Moved element readback does not match the requested final location.' );
-		MAD4B_SCP_Audit::record( 'elementor/move-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
+		MAD4B_SCP_Audit::record( 'elementor/move-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'layer_stack_preflight'=>$layer_preflight, 'mode' => 'certified_governed_structural_fallback' ) );
+		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'target_parent_id' => $parent_id, 'target_index' => $index, 'updated' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback', 'layer_stack_preflight'=>$layer_preflight );
 	}
 
 	public function delete_element( $input ) {
@@ -872,11 +959,13 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$elements = $document['elements']; $removed = null; $old = array();
 		$count = $this->remove_element( $elements, (string) $input['element_id'], self::ROOT_PARENT, 0, $removed, $old );
 		if ( 1 !== $count ) return new WP_Error( 'mad4b_elementor_delete_cardinality', 'Element to delete must exist exactly once.' );
+        $layer_preflight=$this->layer_stack_write_preflight($id,$input,$document['elements'],$elements,true);
+        if(is_wp_error($layer_preflight))return $layer_preflight;
 		$after = $this->persist_elements( $id, $elements, $document['sha256'] ); if ( is_wp_error( $after ) ) return $after;
 		$read = $this->element_target( $after['elements'], (string) $input['element_id'] );
 		if ( ! is_wp_error( $read ) || 'mad4b_elementor_element_missing' !== $read->get_error_code() ) return new WP_Error( 'mad4b_elementor_delete_readback_mismatch', 'Deleted element is still present after mutation.' );
-		MAD4B_SCP_Audit::record( 'elementor/delete-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'deleted_subtree_sha256' => $this->hash_value( $removed ), 'mode' => 'certified_governed_structural_fallback' ) );
-		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'deleted' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback' );
+		MAD4B_SCP_Audit::record( 'elementor/delete-element', array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'from_parent_id' => $old['parent_id'], 'from_index' => $old['index'], 'before_sha256' => $document['sha256'], 'after_sha256' => $after['sha256'], 'deleted_subtree_sha256' => $this->hash_value( $removed ), 'layer_stack_preflight'=>$layer_preflight, 'mode' => 'certified_governed_structural_fallback' ) );
+		return array( 'post_id' => $id, 'element_id' => (string) $input['element_id'], 'deleted' => true, 'sha256' => $after['sha256'], 'cache_invalidation' => $after['cache_invalidation'], 'mode' => 'certified_governed_structural_fallback', 'layer_stack_preflight'=>$layer_preflight );
 	}
 
 	/** Preview the exact existing source-copy operation without admitting a write. */
@@ -1197,14 +1286,14 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         if (!is_object($manager)||!is_callable(array($manager,$method))) return array();
         $provider=$manager->$method($widget!==''?$widget:$element);
         if (!is_object($provider)||!is_callable(array($provider,'get_controls'))) return array();
-        $controls=$provider->get_controls();
-        return is_array($controls)?$controls:array();
+        return MAD4B_SCP_Elementor_Control_Discovery::definitions($provider);
     }
 
 	/** Provider metadata is advisory; it never establishes mutation or locale authority. */
 	private function describe_native_changes( array $changes, array $source, array $target, array $source_language, array $target_language ) {
         $controls = ($source['widget_type']===$target['widget_type'] && $source['el_type']===$target['el_type'])
             ? $this->native_control_definitions($target['widget_type'],$target['el_type']) : array();
+        $controls=MAD4B_SCP_Elementor_Control_Discovery::with_observed_storage($controls,array_column($changes,'setting'));
         $plugin=class_exists('\\Elementor\\Plugin',false)?\Elementor\Plugin::$instance:null;
 		$registry = MAD4B_SCP_Dynamic_Expression_Intelligence::registry();
 		$tag_manager = $plugin->dynamic_tags ?? null;
@@ -1239,6 +1328,30 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $result;
 	}
 
+    /** Field definition comparison is advisory and cannot prove storage or values. */
+    private static function compare_option_field_reference(array $source,array $target):array {
+        $state='unresolved';
+        if(($source['field_state']??null)==='definition_matched'&&($target['field_state']??null)==='definition_matched'
+            &&is_string($source['field_name']??null)&&$source['field_name']!==''
+            &&is_string($target['field_name']??null)&&$target['field_name']!==''
+            &&is_string($source['field_type']??null)&&$source['field_type']!==''
+            &&is_string($target['field_type']??null)&&$target['field_type']!==''){
+            $state=$source['field_name']!==$target['field_name']?'name_differs':
+                ($source['field_type']!==$target['field_type']?'type_differs':'definition_candidate_aligned');
+        }
+        $modes=['options_default','options_separate_prefixed','options_separate_unprefixed'];
+        $left=$source['storage_mode_candidate']??null;
+        $right=$target['storage_mode_candidate']??null;
+        $left=in_array($left,$modes,true)?$left:null;
+        $right=in_array($right,$modes,true)?$right:null;
+        $storageState='unresolved';
+        if($state==='definition_candidate_aligned'&&$left!==null&&$right!==null)
+            $storageState=$left===$right?'configuration_candidate_aligned':'configuration_differs';
+        return ['state'=>$state,'storage_comparison'=>['state'=>$storageState,
+            'source_mode'=>$left,'target_mode'=>$right],
+            'storage_verified'=>false,'value_verified'=>false,'write_qualified'=>false];
+    }
+
 	/** Join independently observed reference paths to semantic candidates. No mutation. */
 	public static function correlate_reference_candidates( array $evidence, array $matches ) {
 		$targets = array();
@@ -1266,7 +1379,19 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 				elseif ( (string) $candidate === (string) $observed[0]['local_id'] ) $state = 'semantic_candidate_aligned';
 				else $state = 'semantic_candidate_differs';
 			}
+            $fieldComparison=null;
+            if($ref['family']==='options_page'&&$state==='semantic_candidate_aligned'){
+                $fieldComparison=self::compare_option_field_reference($ref,$observed[0]);
+                $state=['unresolved'=>'option_field_identity_unresolved','name_differs'=>'option_field_name_differs',
+                    'type_differs'=>'option_field_type_differs','definition_candidate_aligned'=>'semantic_candidate_aligned'][$fieldComparison['state']];
+                if($state==='semantic_candidate_aligned'){
+                    $storageState=$fieldComparison['storage_comparison']['state'];
+                    if($storageState==='configuration_differs')$state='option_storage_configuration_differs';
+                    elseif($storageState==='unresolved')$state='option_storage_configuration_unresolved';
+                }
+            }
 			$rows[] = array( 'family' => $ref['family'], 'path' => $ref['path'], 'source_local_id' => $ref['local_id'], 'target_candidate_id' => $candidate, 'observed_target_ids' => array_column( $observed, 'local_id' ), 'state' => $state, 'write_qualified' => false );
+            if($fieldComparison!==null)$rows[count($rows)-1]['field_comparison']=$fieldComparison;
 		}
         foreach($targets as $path=>$refs) if(!isset($source_paths[$path])) {
             $ref=$refs[0];
@@ -1302,8 +1427,10 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		$registered = is_array( $definition );
 		return array(
 			'registered' => $registered,
+            'observed_storage_base' => $definition['mad4b_observed_storage_base'] ?? null,
+            'observed_storage_device' => $definition['mad4b_observed_storage_device'] ?? null,
 			'type' => $registered && is_string( $definition['type'] ?? null ) ? $definition['type'] : null,
-			'responsive' => $registered ? ! empty( $definition['responsive'] ) : null,
+			'responsive' => $registered ? MAD4B_SCP_Elementor_Control_Discovery::responsive($definition) : null,
 			'conditional' => $registered ? isset( $definition['condition'] ) || isset( $definition['conditions'] ) : null,
 			'dynamic_bound' => '__dynamic__' === $key || isset( $source['__dynamic__'][$key] ) || isset( $target['__dynamic__'][$key] ),
 			'global_bound' => '__globals__' === $key || isset( $source['__globals__'][$key] ) || isset( $target['__globals__'][$key] ),

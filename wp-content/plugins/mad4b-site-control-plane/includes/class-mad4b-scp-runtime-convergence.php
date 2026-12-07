@@ -1738,9 +1738,13 @@ final class MAD4B_SCP_Runtime_Convergence {
 	private static function schedule_resume( $not_before = 0 ) {
 		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) return false;
 		if ( ! function_exists( 'wp_next_scheduled' ) || ! function_exists( 'wp_schedule_single_event' ) ) return false;
-		$minimum = max( time() + 5, absint( $not_before ), self::maintenance_not_before() );
+		// The quiet window is an absolute barrier, not a sliding delay on
+		// every request. An existing due event at or after the barrier must
+		// remain runnable even during continuous traffic.
+		$barrier = max( absint( $not_before ), self::maintenance_not_before() );
+		$minimum = max( time() + 5, $barrier );
 		$next = wp_next_scheduled( self::CRON_HOOK );
-		if ( false !== $next && (int) $next >= $minimum ) return true;
+		if ( false !== $next && (int) $next >= $barrier ) return true;
 		// Preserve a previously queued event if scheduling the replacement fails.
 		// Clearing the entire hook first could silently lose the only recovery job.
 		$scheduled = wp_schedule_single_event( $minimum, self::CRON_HOOK, array(), true );
@@ -1750,7 +1754,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 			return true;
 		}
 		$next = wp_next_scheduled( self::CRON_HOOK );
-		return false !== $next && (int) $next >= $minimum;
+		return false !== $next && (int) $next >= $barrier;
 	}
 
 	private static function is_transient_error_code( $code ) {
@@ -1795,7 +1799,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 		elseif ( ! in_array( $checkpoint['state'] ?? '', array( 'pending_restart', 'pending_safe_phases' ), true ) )
 			$reason = 'checkpoint_state_not_scheduled';
 		elseif ( array_key_exists( 'automatic_retry_allowed', $checkpoint )
-			&& false === $checkpoint['automatic_retry_allowed'] )
+			&& true !== $checkpoint['automatic_retry_allowed'] )
 			$reason = 'checkpoint_automatic_retry_paused';
 		else
 			$reason = 'awaiting_independent_slo_ticket';

@@ -135,6 +135,112 @@ final class MAD4B_SCP_Truth_Projection {
 		);
 	}
 
+	/**
+	 * Diagnose the requested mounted Ability within an existing grant snapshot.
+	 * This is evidence only: it cannot substitute for live identity, exact grant,
+	 * candidate integrity, resource constraints or mutation authorization.
+	 */
+	public static function write_ability_grant_observation( array $plan, $ability ) {
+		$result = array(
+			'state' => 'not_observed',
+			'ability' => (string) $ability,
+			'provider' => '',
+			'exact_grant_observed' => null,
+			'global_snapshot_ready' => true === ( $plan['current_ready'] ?? null ),
+			'authorizing' => false,
+			'mutation_performed' => false,
+		);
+		if ( '' === $result['ability'] || ! is_array( $plan['rows'] ?? null ) ) return $result;
+		$matches = array_values( array_filter( $plan['rows'], static function ( $row ) use ( $ability ) {
+			return is_array( $row ) && ( $row['ability'] ?? null ) === $ability;
+		} ) );
+		if ( 1 !== count( $matches ) ) {
+			$result['state'] = empty( $matches ) ? 'ability_not_in_snapshot' : 'ambiguous_ability';
+			return $result;
+		}
+		$row = $matches[0];
+		$result['provider'] = is_string( $row['provider'] ?? null ) ? $row['provider'] : '';
+		$state = $row['grant_state'] ?? '';
+		if ( 'explicit_deny' === $state ) {
+			$result['state'] = 'explicit_deny';
+			$result['exact_grant_observed'] = false;
+			return $result;
+		}
+		if ( 'exact_current_environment' === $state && true === ( $row['mounted'] ?? null )
+			&& true === ( $row['exact_grant_present'] ?? null ) && '' !== $result['provider'] ) {
+			// A row can coexist with duplicate/broad/stale grants for the same
+			// ability. Expose those conflicts instead of suggesting a clean row.
+			foreach ( array( 'duplicate_exact_allow_grants', 'broad_environment_grants', 'stale_allow_grants', 'unreviewed_stale_allow_grants' ) as $field ) {
+				if ( ! is_array( $plan[$field] ?? null ) ) return $result;
+				foreach ( $plan[$field] as $conflict ) {
+					if ( ! is_array( $conflict ) || ! isset( $conflict['ability'] ) ) return $result;
+					if ( $conflict['ability'] === $ability ) {
+						$result['state'] = 'ability_grant_conflict';
+						return $result;
+					}
+				}
+			}
+			$result['state'] = 'exact_grant_observed';
+			$result['exact_grant_observed'] = true;
+			return $result;
+		}
+		if ( in_array( $state, array( 'unmounted', 'missing_exact_grant', 'broad_environment_grant' ), true ) ) {
+			$result['state'] = $state;
+			$result['exact_grant_observed'] = false;
+		}
+		return $result;
+	}
+
+	/**
+	 * Classify only a fully observed coverage gap in OTHER abilities.
+	 * This is not a grant or authorization decision. Unknown, inconsistent,
+	 * conflicting or shared-security evidence never qualifies.
+	 */
+	public static function unrelated_missing_write_grants_only( array $plan, $ability, $provider ) {
+		if ( ! is_string( $provider ) || '' === $provider || '' === $ability ) return false;
+		foreach ( array( 'eligible', 'persisted_ready', 'agent_present', 'subject_preflight_ready' ) as $field ) {
+			if ( true !== ( $plan[$field] ?? null ) ) return false;
+		}
+		if ( false !== ( $plan['current_ready'] ?? null ) || false !== ( $plan['breakglass_included'] ?? null )
+			|| array() !== ( $plan['subject_preflight_blockers'] ?? null ) ) return false;
+		$blockers = $plan['current_readiness_blockers'] ?? null;
+		if ( ! is_array( $blockers ) ) return false;
+		sort( $blockers, SORT_STRING );
+		if ( array( 'exact_write_grants_incomplete', 'exact_write_grants_missing' ) !== $blockers ) return false;
+		foreach ( array( 'stale_allow_grants_count', 'unreviewed_stale_allow_grants_count', 'broad_environment_grants_count', 'duplicate_exact_allow_grants_count', 'current_agent_wildcard_grants', 'global_registry_wildcard_grants' ) as $field ) {
+			if ( 0 !== ( $plan[$field] ?? null ) ) return false;
+		}
+		foreach ( array( 'stale_allow_grants', 'unreviewed_stale_allow_grants', 'broad_environment_grants', 'duplicate_exact_allow_grants' ) as $field ) {
+			if ( array() !== ( $plan[$field] ?? null ) ) return false;
+		}
+		$observation = self::write_ability_grant_observation( $plan, $ability );
+		if ( true !== $observation['exact_grant_observed'] || $provider !== $observation['provider'] ) return false;
+		$rows = $plan['rows'] ?? null;
+		$missing = $plan['exact_grants_missing'] ?? null;
+		if ( ! is_array( $rows ) || ! is_array( $missing ) || empty( $missing )
+			|| count( $rows ) !== ( $plan['write_tool_count'] ?? null )
+			|| count( $missing ) !== ( $plan['exact_grants_missing_count'] ?? null )
+			|| count( $rows ) - count( $missing ) !== ( $plan['exact_grants_existing'] ?? null ) ) return false;
+		$seen = array();
+		$gaps = array();
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
+				|| isset( $seen[$row['ability']] ) || ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+				|| true !== ( $row['mounted'] ?? null ) ) return false;
+			$seen[$row['ability']] = true;
+			if ( 'exact_current_environment' === ( $row['grant_state'] ?? null ) && true === ( $row['exact_grant_present'] ?? null ) ) continue;
+			if ( 'missing_exact_grant' !== ( $row['grant_state'] ?? null ) || false !== ( $row['exact_grant_present'] ?? null ) ) return false;
+			$gaps[$row['ability']] = $row['provider'];
+		}
+		foreach ( $missing as $gap ) {
+			if ( ! is_array( $gap ) || ! is_string( $gap['ability'] ?? null ) || $ability === $gap['ability']
+				|| 'missing_exact_grant' !== ( $gap['reason'] ?? null ) || ! isset( $gaps[$gap['ability']] )
+				|| $gaps[$gap['ability']] !== ( $gap['provider'] ?? null ) ) return false;
+			unset( $gaps[$gap['ability']] );
+		}
+		return empty( $gaps );
+	}
+
 	public static function candidate_binding_bound_ready( array $persisted, array $binding, $mismatch_blocker = 'runtime_authority_candidate_not_reconciled' ) {
 		$persisted_ready = ! empty( $persisted['ready'] );
 		$binding_required = ! empty( $binding['required'] );

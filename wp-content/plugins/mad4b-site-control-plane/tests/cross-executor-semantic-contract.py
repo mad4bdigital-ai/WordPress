@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import json
 import subprocess
-import tempfile
+from test_fixture_manager import FixtureManager
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -28,8 +29,8 @@ def iso(dt):
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-with tempfile.TemporaryDirectory() as td:
-    tmp = Path(td)
+with FixtureManager(Path(__file__).resolve().parents[1]) as fixtures:
+    tmp = fixtures.root
     wp = tmp / "wordpress"
     plugin = wp / "wp-content" / "plugins" / "mad4b-site-control-plane"
     plugin.mkdir(parents=True)
@@ -95,10 +96,33 @@ with tempfile.TemporaryDirectory() as td:
     )
     cli = json.loads(proc.stdout.strip())
 
+    # Host and container paths can name the same disposable fixture.
+    # Independently prove the PHP-side path and a fresh fixture identity;
+    # never accept basename equality or an unverified path translation.
+    identity = wp / "fixture-identity.txt"
+    identity.write_text(uuid.uuid4().hex, encoding="utf-8")
+    probe = wp / "fixture-identity.php"
+    probe.write_text(
+        "<?php echo json_encode(['root'=>realpath(__DIR__),"
+        "'sha256'=>hash_file('sha256', __DIR__.'/fixture-identity.txt')]);",
+        encoding="utf-8",
+    )
+    observed = subprocess.run(
+        ["php", str(probe)], check=True, capture_output=True,
+        text=True, timeout=10,
+    )
+    php_identity = json.loads(observed.stdout)
+    if (
+        host.get("wordpress_root") != str(wp.resolve(strict=True))
+        or php_identity.get("sha256") != hashlib.sha256(identity.read_bytes()).hexdigest()
+        or not php_identity.get("root")
+        or cli.get("wordpress_root") != php_identity["root"]
+    ):
+        raise SystemExit("cross-executor fixture identity or root mismatch")
+
     keys = [
         "contract",
         "operation_id",
-        "wordpress_root",
         "wp_config_present",
         "wp_config_sha256",
         "plugin_present",

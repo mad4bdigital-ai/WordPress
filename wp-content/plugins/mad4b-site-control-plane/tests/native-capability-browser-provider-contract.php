@@ -114,7 +114,7 @@ $evidence = array(
     )
 );
 $method = new ReflectionMethod( $c, 'canonical_json' );
-$method->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) { $method->setAccessible( true ); }
 native_expect( '{"items":[]}' === $method->invoke( null, array( 'items' => array() ) ),
     'empty PHP arrays must serialize as JSON lists for cross-language RSA signatures' );
 function native_sign( $evidence, $method, $private_pem ) {

@@ -52,6 +52,22 @@ $r=$c::discover_index_filter_consumers(array_replace($budget,['documents'=>2]));
 expect($r['inventory_truncated']&&!$r['coverage_complete']&&$r['documents_scanned']===2,'document budget explicit partial');
 $r=$c::discover_index_filter_consumers(array_replace($budget,['nodes'=>1]));
 expect($r['inventory_truncated']&&!$r['coverage_complete'],'node budget');
+
+$manager=\Elementor\Plugin::$instance->widgets_manager;
+\Elementor\Plugin::$instance->widgets_manager=new class {
+ public function get_widget_types(){return [
+  'split-filter'=>new class extends \Elementor\Jet_Smart_Filters_Base_Widget {
+   public function get_controls(){return [];}
+   public function get_stack(){return ['controls'=>['filter_id'=>['query'=>['post_type'=>'jet-smart-filters']],'content_provider'=>[]]];}
+  },
+  'other-type'=>new class extends \Elementor\Jet_Smart_Filters_Base_Widget {
+   public function get_controls(){return ['filter_id'=>['query'=>['post_type'=>'unrelated']]];}
+  },
+ ];}
+};
+$split=$c::authored_filter_consumer_references([$filter(42,'split-filter'),$filter(77,'other-type')]);
+expect($split['filter_ids']===[42]&&$split['native_contracts_available'],'shared native control discovery preserves split controls and exact filter type');
+\Elementor\Plugin::$instance->widgets_manager=$manager;
 $GLOBALS['allowed']=false;$before=$wpdb->reads;
 expect($c::discover_index_filter_consumers($budget)['state']==='UNRESOLVED'&&$wpdb->reads===$before,'administrative discovery only');
 echo "PRESENTATION_NATIVE_INDEX_FILTER_CONSUMERS: PASS native controls, zero result, transitive typed cycle, dynamic, unresolved and budgets\n";

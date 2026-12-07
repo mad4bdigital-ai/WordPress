@@ -44,6 +44,59 @@ final class MAD4B_SCP_Browser_Context_Coverage {
         }catch(Throwable $e){return $invalid;}
     }
 
+    /** Resolve semantic layout limits from the same native breakpoint plan.
+     * Additional active devices remain in the evidence matrix; unknown names
+     * are not guessed to be mobile or tablet. */
+    public static function responsive_limits(array $breakpoints): ?array {
+        $plan=self::from_breakpoints($breakpoints);
+        if(!$plan['complete'])return null;
+        $points=$plan['breakpoints'];$limits=[];$previous=0;
+        foreach(['mobile','mobile_extra','tablet','tablet_extra'] as $name){
+            if(!isset($points[$name])){
+                if($name==='mobile'||$name==='tablet')return null;
+                continue;
+            }
+            $point=$points[$name];
+            if($point['direction']!=='max'||$point['value']<=$previous)return null;
+            $previous=$point['value'];
+            $family=str_starts_with($name,'mobile')?'mobile':'tablet';
+            $limits[$family]=$previous;
+        }
+        return ['mobile_max'=>$limits['mobile'],'tablet_max'=>$limits['tablet'],
+            'mobile_query'=>'(max-width:'.$limits['mobile'].'px)',
+            'tablet_query'=>'(max-width:'.$limits['tablet'].'px)',
+            'breakpoint_digest'=>$plan['digest']];
+    }
+
+    public static function native_responsive_limits(): ?array {
+        $plan=self::native_plan();
+        return ($plan['complete']??false)===true?self::responsive_limits($plan['breakpoints']):null;
+    }
+
+    /** Planning only: never a performance certificate or runtime admission. */
+    public static function mobile_critical_css_plan(array $breakpoints,?int $cap=null): ?array {
+        $plan=self::from_breakpoints($breakpoints);
+        if(!$plan['complete'])return null;
+        $mobile=$plan['breakpoints']['mobile']??null;
+        if(!is_array($mobile)||$mobile['direction']!=='max')return null;
+        $native=$mobile['value'];$cap=$cap??$native;
+        // Keep the existing measured optimization envelope. Wider devices
+        // need an independently designed and qualified strategy.
+        if($native<480||$native>1100||$cap<480||$cap>$native)return null;
+        $widths=[320,390,414,$cap,$cap+1,$native,$native+1];
+        $widths=array_values(array_unique($widths));sort($widths,SORT_NUMERIC);
+        $result=['contract'=>'mad4b.mobile-critical-css.viewport-plan.v1',
+            'native_mobile_breakpoint'=>$native,'critical_cap_px'=>$cap,
+            'breakpoint_digest'=>$plan['digest'],'capture_widths'=>$widths,'qa_widths'=>$widths,
+            'authorizing'=>false,'performance_certified'=>false];
+        return $result+['digest'=>hash('sha256',wp_json_encode($result))];
+    }
+
+    public static function native_mobile_critical_css_plan(?int $cap=null): ?array {
+        $plan=self::native_plan();
+        return ($plan['complete']??false)===true?self::mobile_critical_css_plan($plan['breakpoints'],$cap):null;
+    }
+
     public static function device(array $viewport): string {
         return 'viewport-'.$viewport['width'].'x'.$viewport['height'];
     }

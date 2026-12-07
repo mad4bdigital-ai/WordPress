@@ -240,6 +240,8 @@ final class MAD4B_SCP_Ability_Contract_Inspector {
 			'execution_boundary' => isset( $mcp['mad4b_execution_boundary'] ) ? (string) $mcp['mad4b_execution_boundary'] : '',
 			'execution_provider' => null === $provider ? '' : (string) $provider,
 			'execution_boundary_verified' => $boundary_verified,
+			'permission_contract_observation' => is_callable( array( 'MAD4B_SCP_Governed_Ability_Census', 'permission_contract_observation' ) )
+				? MAD4B_SCP_Governed_Ability_Census::permission_contract_observation( $ability ) : null,
 			'execution_blocker' => $execution_blocker,
 			'label' => method_exists( $ability, 'get_label' ) ? self::bounded_metadata( $ability->get_label(), 160 ) : '',
 			'description' => method_exists( $ability, 'get_description' ) ? self::bounded_metadata( $ability->get_description(), 2048 ) : '',

@@ -92,6 +92,30 @@ class DynamicCapabilityApplyTests(unittest.TestCase):
         self.assertIn("OLD",self.target.read_text())
         self.assertFalse(list(self.receipts.glob("*.intent.json")))
 
+    def test_direct_host_valid_enrolled_plan_denies_missing_dispatch_before_write(self):
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostvalidproducer123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(release.Denied,
+                                        "CAPABILITY_ACCEPTANCE_PRODUCER_DISPATCH_NOT_ENROLLED"):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda *_: None,
+                    preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                    producer_check=lambda *_: {"producer_operations": [
+                        self.producer_manifest["operation_id"]]})
+        self.assertIn("OLD", self.target.read_text())
+        self.assertFalse(list(self.receipts.glob("*.intent.json")))
+
     def test_missing_provider_evidence_rolls_back_without_success(self):
         self.enroll()
         result = self.apply()
@@ -161,6 +185,196 @@ class DynamicCapabilityApplyTests(unittest.TestCase):
         self.assertFalse(result["original_313_receipt"])
         self.assertIsNone(result["acceptance_challenge"])
         self.assertIn("TARGET_CONTENT_DRIFT",result["failed_reason"])
+
+    def test_direct_host_accepts_exact_signed_provider_evidence(self):
+        if os.geteuid() != 0:
+            self.skipTest("root-private evidence fixture")
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        contract = release.capability_checks
+        def attest(plan, policy, receipts, nonce, started, challenge,
+                   postimage_sha256):
+            directory = receipts / "capability-acceptance"
+            directory.mkdir(mode=0o700)
+            payload = {
+                "contract": contract.EVIDENCE_CONTRACT,
+                "provider": "demo.capability",
+                "producer_operation_id":self.producer_manifest["operation_id"],
+                "plan_sha256": plan["plan_sha256"],
+                "git_commit": plan["git_commit"],
+                "site_uuid": plan["site_uuid"],
+                "apply_nonce": nonce,
+                "challenge": challenge,
+                "postimage_sha256": postimage_sha256,
+                "catalog_sha256": plan["capability_acceptance"]["catalog_sha256"],
+                "observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "results": [{"capability": "site.functional.parity",
+                             "id": "parity.smoke", "passed": True}],
+            }
+            payload["signature"] = base64.b64encode(
+                self.acceptance_sk.sign(contract.canonical(payload))).decode()
+            proof = directory / (nonce + ".demo.capability.json")
+            proof.write_text(json.dumps(payload))
+            proof.chmod(0o600)
+            return contract.verify_evidence(
+                plan, policy, receipts, nonce, started, challenge,
+                postimage_sha256)
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostsignedprovider123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            result = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda *_: None,
+                preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                producer_check=lambda *_: {"producer_operations": [
+                    self.producer_manifest["operation_id"]]},
+                produce_capabilities=attest)
+        self.assertEqual(result["state"], "APPLIED_VERIFIED", result)
+        self.assertFalse(result["broker_grant_signature_verified"])
+        self.assertFalse(result["original_313_receipt"])
+        self.assertIn("NEW", self.target.read_text())
+        self.assertEqual(len(result["acceptance_challenge"]), 64)
+        self.assertIn("demo.capability", result["capability_evidence_sha256"])
+
+    def test_direct_host_invalid_provider_signature_rolls_back(self):
+        if os.geteuid() != 0:
+            self.skipTest("root-private evidence fixture")
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        contract = release.capability_checks
+        def attest(plan, policy, receipts, nonce, started, challenge,
+                   postimage_sha256):
+            directory = receipts / "capability-acceptance"
+            directory.mkdir(mode=0o700)
+            payload = {
+                "contract": contract.EVIDENCE_CONTRACT,
+                "provider": "demo.capability",
+                "producer_operation_id":self.producer_manifest["operation_id"],
+                "plan_sha256": plan["plan_sha256"],
+                "git_commit": plan["git_commit"],
+                "site_uuid": plan["site_uuid"],
+                "apply_nonce": nonce,
+                "challenge": challenge,
+                "postimage_sha256": postimage_sha256,
+                "catalog_sha256": plan["capability_acceptance"]["catalog_sha256"],
+                "observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "results": [{"capability": "site.functional.parity",
+                             "id": "parity.smoke", "passed": True}],
+            }
+            payload["signature"] = base64.b64encode(
+                Ed25519PrivateKey.generate().sign(contract.canonical(payload))).decode()
+            proof = directory / (nonce + ".demo.capability.json")
+            proof.write_text(json.dumps(payload))
+            proof.chmod(0o600)
+            return None
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostinvalidsignature123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            result = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda *_: None,
+                preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                producer_check=lambda *_: {"producer_operations": [
+                    self.producer_manifest["operation_id"]]},
+                produce_capabilities=attest)
+        self.assertEqual(result["state"], "ROLLED_BACK", result)
+        self.assertFalse(result["original_313_receipt"])
+        self.assertFalse(result["broker_grant_signature_verified"])
+        self.assertIn("OLD", self.target.read_text())
+        self.assertIsNone(result["acceptance_challenge"])
+        self.assertIsNone(result["capability_evidence_sha256"])
+
+    def test_direct_host_replayed_challenge_evidence_rolls_back(self):
+        if os.geteuid() != 0:
+            self.skipTest("root-private evidence fixture")
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        contract = release.capability_checks
+        def attest(plan, policy, receipts, nonce, started, challenge,
+                   postimage_sha256):
+            directory = receipts / "capability-acceptance"
+            directory.mkdir(mode=0o700)
+            payload = {
+                "contract": contract.EVIDENCE_CONTRACT,
+                "provider": "demo.capability",
+                "producer_operation_id":self.producer_manifest["operation_id"],
+                "plan_sha256": plan["plan_sha256"],
+                "git_commit": plan["git_commit"],
+                "site_uuid": plan["site_uuid"],
+                "apply_nonce": nonce,
+                "challenge": "a" * 64,
+                "postimage_sha256": postimage_sha256,
+                "catalog_sha256": plan["capability_acceptance"]["catalog_sha256"],
+                "observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "results": [{"capability": "site.functional.parity",
+                             "id": "parity.smoke", "passed": True}],
+            }
+            payload["signature"] = base64.b64encode(
+                self.acceptance_sk.sign(contract.canonical(payload))).decode()
+            proof = directory / (nonce + ".demo.capability.json")
+            proof.write_text(json.dumps(payload))
+            proof.chmod(0o600)
+            return None
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostreplaychallenge123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            result = release.apply_release(
+                self.plan, self.policy, request, self.receipts,
+                authority_route="direct_host", runtime_check=lambda *_: None,
+                preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                producer_check=lambda *_: {"producer_operations": [
+                    self.producer_manifest["operation_id"]]},
+                produce_capabilities=attest)
+        self.assertEqual(result["state"], "ROLLED_BACK", result)
+        self.assertFalse(result["original_313_receipt"])
+        self.assertIn("OLD", self.target.read_text())
+        self.assertIsNone(result["acceptance_challenge"])
+        self.assertIsNone(result["capability_evidence_sha256"])
+
+    def test_direct_host_revoked_provider_blocks_before_write(self):
+        from unittest.mock import patch
+        self.enroll()
+        self.policy["direct_host_release"] = {
+            "enabled": True, "targets": {"demo:staging": {
+                "site_uuid": self.plan["site_uuid"],
+                "target_root": self.plan["target_root"],
+                "actions": ["apply"]}}}
+        self.policy["capability_acceptance"]["providers"]["demo.capability"]["enabled"] = False
+        request = {"contract": "mad4b.company-code-release.direct-request.v1",
+                   "action": "apply", "plan_sha256": self.plan["plan_sha256"],
+                   "nonce": "directhostrevokedprovider123456"}
+        with patch.object(release.os, "geteuid", return_value=0), \
+             patch.object(release, "trusted_config", side_effect=lambda path: self.policy):
+            with self.assertRaisesRegex(Exception, "PROVIDER_NOT_ENROLLED"):
+                release.apply_release(
+                    self.plan, self.policy, request, self.receipts,
+                    authority_route="direct_host", runtime_check=lambda *_: None,
+                    preflight_code=lambda *_: None, validate_code=lambda *_: None,
+                    producer_check=lambda *_: None,
+                    produce_capabilities=lambda *_: None)
+        self.assertIn("OLD", self.target.read_text())
+        self.assertFalse(list(self.receipts.glob("*.intent.json")))
 
     def test_registered_provider_revocation_invalidates_plan(self):
         self.enroll()

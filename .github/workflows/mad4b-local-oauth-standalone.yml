@@ -109,7 +109,7 @@ jobs:
             adapter: 'bundled-0.6.1'
           - wordpress: 'latest'
             php: '8.3'
-            adapter: 'target-0.7.0'
+            adapter: 'target-latest-certified'
 
     services:
       mysql:
@@ -171,11 +171,11 @@ jobs:
           EXPECTED_ADAPTER_VERSION=0.6.1
 
           if [[ "$ADAPTER_PROFILE" == target-* ]]; then
-            # Exact test version comes from the matrix label. The retired
+            # Exact test version comes from the certified catalog. The retired
             # target_adapter_version config key cannot override certified
             # Provider authority or silently select another archive.
             python3 tools/resolve-certified-mcp-adapter-profile.py \
-              --profile "$ADAPTER_PROFILE" > /tmp/mad4b-target-adapter.env
+              --profile auto-ci > /tmp/mad4b-target-adapter.env
             source /tmp/mad4b-target-adapter.env
             curl --fail --location --silent --show-error "$TARGET_URL" -o /tmp/mcp-adapter-target.zip
             test "$(stat -c '%s' /tmp/mcp-adapter-target.zip)" = "$TARGET_BYTES"
@@ -188,7 +188,7 @@ jobs:
           if [[ "$ADAPTER_PROFILE" == target-* ]]; then
             test -r "$WP_PATH/wp-content/plugins/mcp-adapter/vendor/autoload_packages.php"
             OBSERVED_AUTOLOAD_SHA="$(sha256sum "$WP_PATH/wp-content/plugins/mcp-adapter/vendor/autoload_packages.php" | awk '{print $1}')"
-            echo "MAD4B_TARGET_070_AUTOLOAD_PACKAGES_SHA256=$OBSERVED_AUTOLOAD_SHA"
+            echo "MAD4B_TARGET_AUTOLOAD_PACKAGES_SHA256=$OBSERVED_AUTOLOAD_SHA"
             if ! [[ "$TARGET_AUTOLOAD_SHA" =~ ^[a-f0-9]{64}$ ]]; then
               echo "::error::Exact certified $TARGET_VERSION vendor/autoload_packages.php SHA is missing from certified-provider-profiles.json; observed=$OBSERVED_AUTOLOAD_SHA"
               exit 1
@@ -566,10 +566,10 @@ jobs:
           PY
           done
 
-          # MCP Adapter 0.7.0 also supports the modern 2026-07-28 stateless
+          # The certified target must support the modern 2026-07-28 stateless
           # request envelope. Prove ChatGPT can discover and execute the same
           # recovery reads without initialize/session state.
-          if [ "$MAD4B_ADAPTER_PROFILE" = "target-0.7.0" ]; then
+          if [ "$MAD4B_ADAPTER_PROFILE" = "target-latest-certified" ]; then
             MODERN_META='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"mad4b-http-modern-ci","version":"1.0.0"}}'
             MODERN_LIST_META="$(curl --silent --show-error \
               --connect-timeout 2 --max-time 8 \

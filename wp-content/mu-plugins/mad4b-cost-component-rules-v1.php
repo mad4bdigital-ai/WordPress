@@ -17,13 +17,16 @@ final class MAD4B_Cost_Component_Rules_V1 {
   return is_object($r)&&method_exists($r,'get_args')?$r:null;
  }
  static function relationEndpoints($r):?array {
-  if(!is_object($r))return null;$a=$r->get_args();
+  if(!is_object($r)||!is_callable([$r,'get_args']))return null;$a=$r->get_args();
   if(!is_array($a))return null;$out=[];
   foreach(['parent','child'] as $side){
    $v=$a[$side.'_object']??'';
-   if(!is_string($v)||!preg_match('/^posts::([a-z0-9_-]+)$/D',$v,$m)||
-      !MAD4B_Cost_Source_Registry_V1::eligible('post_type',$m[1]))return null;
-   $out[$side]=$m[1];
+   if(!is_string($v))return null;
+   if(preg_match('/^posts::([a-z0-9_-]{1,20})$/D',$v,$m)){$kind='post_type';$slug=$m[1];}
+   elseif(preg_match('/^cct::([a-z0-9_-]{1,80})$/D',$v,$m)){$kind='cct';$slug=$m[1];}
+   else return null;
+   if(!MAD4B_Cost_Source_Registry_V1::eligible($kind,$slug))return null;
+   $out[$side]=$slug;$out[$side.'_kind']=$kind;
   }
   return $out;
  }
@@ -44,12 +47,13 @@ final class MAD4B_Cost_Component_Rules_V1 {
   if($rid===false||!in_array($dir,['children','parents'],true)||$fixed===false||$priority===false||$weight===false||
     !in_array($role,self::ROLES,true)||!in_array($mode,self::MODES,true)||
     !in_array($inclusion,self::INCLUSIONS,true)||!in_array($quantity,self::QUANTITIES,true)||
-    ($rowKey!==''&&$rep==='')||($rid&&($base['kind']!=='post_type'||$base['relation_field']!=='')))
+    ($rowKey!==''&&$rep==='')||($rid&&(!in_array($base['kind'],['post_type','cct'],true)||$base['relation_field']!=='')))
    return new WP_Error('cost_component_policy_invalid');
   if($rid){
    $ends=self::relationEndpoints(self::relation($rid));
-   $sourceSide=$dir==='children'?'child':'parent';
-   if(!$ends||$ends[$sourceSide]!==$base['slug'])return new WP_Error('cost_component_relation_endpoint_mismatch');
+   $sourceSide=$dir==='children'?'child':'parent';$productSide=$dir==='children'?'parent':'child';
+   if(!$ends||$ends[$sourceSide]!==$base['slug']||($ends[$sourceSide.'_kind']??null)!==$base['kind']||
+      ($ends[$productSide.'_kind']??null)!=='post_type')return new WP_Error('cost_component_relation_endpoint_mismatch');
   }
   return ['relation_id'=>$rid,'relation_direction'=>$dir,'repeater_field'=>$rep,'row_key_field'=>$rowKey,
     'component_key'=>$group,'component_role'=>$role,'selection_mode'=>$mode,'inclusion'=>$inclusion,
@@ -58,7 +62,9 @@ final class MAD4B_Cost_Component_Rules_V1 {
  static function linked(int $id,string $type,array $m):array|WP_Error {
   $r=self::relation((int)$m['relation_id']);$e=self::relationEndpoints($r);
   $child=$m['relation_direction']==='children';
-  if(!$e||$e[$child?'parent':'child']!==$type||$e[$child?'child':'parent']!==$m['slug'])
+  $productSide=$child?'parent':'child';$sourceSide=$child?'child':'parent';
+  if(!$e||$e[$productSide]!==$type||($e[$productSide.'_kind']??null)!=='post_type'||
+     $e[$sourceSide]!==$m['slug']||($e[$sourceSide.'_kind']??null)!==$m['kind'])
    return new WP_Error('cost_relation_scope_mismatch');
   $method=$child?'get_children':'get_parents';
   if(!method_exists($r,$method))return new WP_Error('cost_relation_provider_missing');
@@ -71,7 +77,16 @@ final class MAD4B_Cost_Component_Rules_V1 {
  static function values($raw,array $m,callable $read):array {
   if($m['repeater_field']==='')return [['row_key'=>null,'amount'=>$read($m['amount_field']),
     'currency'=>$m['currency_field']!==''?$read($m['currency_field']):$m['currency'],
-    'basis'=>$m['basis_field']!==''?$read($m['basis_field']):$m['basis']]];
+    'basis'=>$m['basis_field']!==''?$read($m['basis_field']):$m['basis'],
+    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?$read($m['field_map']['cost_role']['path']):null,
+    'document_ref'=>!empty($m['field_map']['document_ref']['path'])?$read($m['field_map']['document_ref']['path']):null,
+    'document_sha256'=>!empty($m['field_map']['document_sha256']['path'])?$read($m['field_map']['document_sha256']['path']):null,
+    'document_signature'=>!empty($m['field_map']['document_signature']['path'])?$read($m['field_map']['document_signature']['path']):null,
+    'document_key_id'=>!empty($m['field_map']['document_key_id']['path'])?$read($m['field_map']['document_key_id']['path']):null,
+    'supplier_ref'=>!empty($m['field_map']['supplier_ref']['path'])?$read($m['field_map']['supplier_ref']['path']):null,
+    'valid_from'=>!empty($m['field_map']['valid_from']['path'])?$read($m['field_map']['valid_from']['path']):null,
+    'valid_to'=>!empty($m['field_map']['valid_to']['path'])?$read($m['field_map']['valid_to']['path']):null,
+    'service_date'=>!empty($m['field_map']['service_date']['path'])?$read($m['field_map']['service_date']['path']):null]];
   if(!is_array($raw)||!$raw||count($raw)>100)return [['row_key'=>null,'amount'=>null,'currency'=>null,'basis'=>null,'issue'=>'repeater_missing_or_limit']];
   $out=[];$seen=[];
   foreach($raw as $i=>$row){
@@ -82,7 +97,16 @@ final class MAD4B_Cost_Component_Rules_V1 {
    if(!is_array($row))$row=[];
    $out[]=['row_key'=>(string)$k,'amount'=>$row[$m['amount_field']]??null,
     'currency'=>$m['currency_field']!==''?($row[$m['currency_field']]??null):$m['currency'],
-    'basis'=>$m['basis_field']!==''?($row[$m['basis_field']]??null):$m['basis']];
+    'basis'=>$m['basis_field']!==''?($row[$m['basis_field']]??null):$m['basis'],
+    'cost_role'=>!empty($m['field_map']['cost_role']['path'])?($row[$m['field_map']['cost_role']['path']]??null):null,
+    'document_ref'=>!empty($m['field_map']['document_ref']['path'])?($row[$m['field_map']['document_ref']['path']]??null):null,
+    'document_sha256'=>!empty($m['field_map']['document_sha256']['path'])?($row[$m['field_map']['document_sha256']['path']]??null):null,
+    'document_signature'=>!empty($m['field_map']['document_signature']['path'])?($row[$m['field_map']['document_signature']['path']]??null):null,
+    'document_key_id'=>!empty($m['field_map']['document_key_id']['path'])?($row[$m['field_map']['document_key_id']['path']]??null):null,
+    'supplier_ref'=>!empty($m['field_map']['supplier_ref']['path'])?($row[$m['field_map']['supplier_ref']['path']]??null):null,
+    'valid_from'=>!empty($m['field_map']['valid_from']['path'])?($row[$m['field_map']['valid_from']['path']]??null):null,
+    'valid_to'=>!empty($m['field_map']['valid_to']['path'])?($row[$m['field_map']['valid_to']['path']]??null):null,
+    'service_date'=>!empty($m['field_map']['service_date']['path'])?($row[$m['field_map']['service_date']['path']]??null):null];
   }
   return $out;
  }

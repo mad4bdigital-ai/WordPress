@@ -6,8 +6,8 @@
   "provider": "hostinger_pinned_read",
   "base_router_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
   "candidate_router_sha256": "c5e17259bc8c86b3b5705d551a6d22c3e7aadf0c0eb9097e562c38c054f99074",
-  "probe_sha256": "ab3d73af913e8d0b6438c5cc3560e954fb4571abf13331c4a148c9caaf84e248",
-  "provider_sha256": "33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c",
+  "probe_sha256": "92787ff9782bd874835ed9155f6cc8767a3d5e81306bc3b880af9a196d4c177c",
+  "provider_sha256": "44644333e5f94b3e6450b340b5605e7dde6c5196bba49ef1eb9ceff01156a616",
   "remote_registered": false,
   "runtime_installed": false,
   "policy_admission_required": true,
@@ -28,13 +28,13 @@
     {
       "source": "ops/company-reconcile/resource-inventory-v1/router-integration/pinned_resource_provider.py",
       "target": "pinned_resource_provider.py",
-      "sha256": "33d500e6bb5a4fdda15790c92b78b52c508e88285cdff63f08dd5961c292924c",
+      "sha256": "44644333e5f94b3e6450b340b5605e7dde6c5196bba49ef1eb9ceff01156a616",
       "requires_new_file_admission": true
     },
     {
       "source": "ops/company-reconcile/resource-inventory-v1/inventory-read.php",
       "target": "inventory-read.php",
-      "sha256": "ab3d73af913e8d0b6438c5cc3560e954fb4571abf13331c4a148c9caaf84e248",
+      "sha256": "92787ff9782bd874835ed9155f6cc8767a3d5e81306bc3b880af9a196d4c177c",
       "requires_new_file_and_format_admission": true
     },
     {
@@ -48,7 +48,7 @@
   "single_file_release": {
     "source": "ops/company-reconcile/resource-inventory-v1/router-integration/router.single.py",
     "target": "router.py",
-    "sha256": "e3868bf816d4780c522a8a4c9788e11cccab7901ed485e287e7a68191f355120",
+    "sha256": "407be10f7f326313e88d6564cfa855afa2041dca98d55058cd903aba69d66fe6",
     "expected_before_sha256": "558abcfc8b6ab0c1e1d151fc029de293a6b456b82f68df9924e28be61fcd8759",
     "requires_existing_owner_claim": true,
     "policy_admission_required": true,

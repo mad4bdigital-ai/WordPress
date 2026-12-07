@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import unittest
+import re
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -51,13 +52,57 @@ class AdaptiveSourceOwnership(unittest.TestCase):
    current=blob(r['source_commit'],p)
    self.assertEqual(hashlib.sha256(previous).hexdigest(),r['previous_sha256'])
    self.assertEqual(hashlib.sha256(current).hexdigest(),r['source_sha256'])
-   self.assertEqual((ROOT/p).read_bytes(),current)
    self.assertTrue((ROOT/r['regression']).is_file())
    if p==main:
     self.assertEqual(previous.replace(b'Version: 0.2.0',b'Version: 0.2.1',1),current)
+    pattern=rb'(?m)^( \* Version: )([0-9]+\.[0-9]+\.[0-9]+)$'
+    installed=(ROOT/p).read_bytes()
+    old_versions=re.findall(pattern,current)
+    new_versions=re.findall(pattern,installed)
+    self.assertEqual(len(old_versions),1)
+    self.assertEqual(len(new_versions),1)
+    self.assertGreaterEqual(tuple(map(int,new_versions[0][1].split(b'.'))),tuple(map(int,old_versions[0][1].split(b'.'))))
+    self.assertEqual(re.sub(pattern,rb'\g<1>VERSION',installed),re.sub(pattern,rb'\g<1>VERSION',current))
+   else:
+    self.assertEqual((ROOT/p).read_bytes(),current)
   theme_test=subprocess.run(['php',str(ROOT/reviewed[theme]['regression'])],cwd=ROOT,capture_output=True,text=True,timeout=45)
   self.assertEqual(theme_test.returncode,0,theme_test.stdout+'\n'+theme_test.stderr)
   self.assertIn('PASS: Theme Builder provider evidence (14 assertions)',theme_test.stdout)
+  expanded=json.loads((META.parent/'source-successor-review-20261203.json').read_text())
+  self.assertEqual(expanded['contract'],'mad4b.adaptive-source-expanded-review.v1')
+  self.assertEqual(expanded['review_scope'],'ci_source_only')
+  self.assertEqual(expanded['historical_source_commit'],successor['source_delta_commit'])
+  for flag in ('live_source_reverified','production_authorized','target_company_release_authorized','auto_promote_to_wayfatours'):
+   self.assertIs(expanded[flag],False)
+  entries={r['path']:r for r in expanded['files']}
+  self.assertEqual(len(entries),len(expanded['files']))
+  discovery='wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-presentation-discovery.php'
+  self.assertEqual(set(entries),{ADAPTIVE,discovery})
+  subprocess.check_call(['git','-C',str(ROOT),'merge-base','--is-ancestor',expanded['reviewed_source_commit'],'HEAD'])
+  for p,r in entries.items():
+   historical=blob(expanded['historical_source_commit'],p)
+   candidate=blob(expanded['reviewed_source_commit'],p)
+   self.assertEqual(git_blob_sha1(historical),r['historical_blob_sha1'])
+   self.assertEqual(git_blob_sha1(candidate),r['reviewed_blob_sha1'])
+   if p==ADAPTIVE:
+    # The checked-in source keeps the normalized blank line. The exact reviewed
+    # successor has two harmless spaces on that one blank line; accept only
+    # this precisely bounded whitespace delta, not generalized formatting drift.
+    reviewed_delta=(
+      b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n  \n  add_action('admin_post_mad4b_adaptive_presentation_scan'",
+      b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n\n  add_action('admin_post_mad4b_adaptive_presentation_scan'")
+    self.assertEqual(candidate.count(reviewed_delta[0]),1)
+    self.assertEqual(candidate.replace(*reviewed_delta,1),(ROOT/p).read_bytes())
+   elif p==discovery:
+    pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())
+    self.assertEqual(pagination['contract'],'mad4b.adaptive-document-pagination-review.v1')
+    self.assertEqual(pagination['path'],p)
+    self.assertEqual(pagination['previous_blob_sha1'],git_blob_sha1(candidate))
+    self.assertFalse(pagination['live_source_reverified'])
+    self.assertFalse(pagination['production_authorized'])
+    self.assertEqual(git_blob_sha1((ROOT/p).read_bytes()),pagination['candidate_blob_sha1'])
+   else:
+    self.assertEqual((ROOT/p).read_bytes(),candidate)
   for row in m['files']:
    path=ROOT/row['relative_path']
    self.assertTrue(path.is_file())
@@ -65,6 +110,7 @@ class AdaptiveSourceOwnership(unittest.TestCase):
    expected_baseline=row['canonical_source_sha256']
    if row['relative_path'] in successor['candidate_files']:
     candidate=successor['candidate_files'][row['relative_path']]
+    actual=blob(successor['source_delta_commit'],row['relative_path'])
     self.assertEqual(candidate['observed_live_master_sha256_at_capture'],expected_baseline)
     self.assertEqual(hashlib.sha256(actual).hexdigest(),candidate['git_candidate_source_sha256'])
     self.assertEqual(git_blob_sha1(actual),candidate['git_candidate_blob_sha1'])
@@ -73,12 +119,32 @@ class AdaptiveSourceOwnership(unittest.TestCase):
    elif row['relative_path'] in reviewed:
     review=reviewed[row['relative_path']]
     self.assertEqual(review['previous_sha256'],expected_baseline)
-    self.assertEqual(hashlib.sha256(actual).hexdigest(),review['source_sha256'])
+    self.assertEqual(hashlib.sha256(blob(review['source_commit'],row['relative_path'])).hexdigest(),review['source_sha256'])
+   elif row['relative_path'] in entries:
+    self.assertEqual(hashlib.sha256(blob(expanded['historical_source_commit'],row['relative_path'])).hexdigest(),expected_baseline)
    else:
     self.assertEqual(hashlib.sha256(actual).hexdigest(),expected_baseline)
    self.assertEqual(row['tours_dev_observed_sha256'],row['canonical_source_sha256'])
    self.assertFalse(row['auto_promote_to_wayfatours'])
   self.assertEqual(sum(row['wayfatours_parity']=='exact' for row in m['files']),2)
+
+ def test_expanded_discovery_behavior(self):
+  directory=ROOT/'wp-content/plugins/mad4b-adaptive-asset-intelligence/tests'
+  cases={
+   'cache-exclusion-inventory.php':'PASS exclusion counts',
+   'document-asset-dependencies.php':'PASS document widget dependencies',
+   'listing-inventory.php':'PASS ordinary, explicit',
+   'presentation-change-events.php':'PASS authored metadata',
+   'presentation-scan-integration.php':'PASS complete scan',
+   'transitive-asset-dependencies.php':'PASS native registry evidence',
+  }
+  for name,marker in cases.items():
+   with self.subTest(fixture=name):
+    result=subprocess.run(['php',str(directory/name)],cwd=ROOT,capture_output=True,text=True,timeout=45)
+    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+    self.assertIn(marker,result.stdout)
+    if name=='presentation-scan-integration.php':
+     self.assertIn('PASS document identity pagination and incomplete read preserve prior evidence',result.stdout)
 
  def test_adaptive_regression_retains_home_dependency_and_source_gates(self):
   src=(ROOT/'wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-asset-intelligence.php').read_text()

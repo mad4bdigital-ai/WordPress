@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from release_source_qualification import qualify_zip
 
 REPO = "mad4bdigital-ai/WordPress"
 TAG = "mad4b-site-control-plane-update-channel"
@@ -98,6 +99,13 @@ def list_ci(head):
             break
     return result
 
+def qualify_archive_python_sources(z):
+    """Use the shared bounded, non-executing release source qualifier."""
+    result = qualify_zip(z)
+    check(result.get("state") == "PASS", "Python source qualification failed")
+    return result
+
+
 def validate_zip(archive, receipt_path, expected_head, expected_digest):
     check(archive.is_file() and receipt_path.is_file(), "missing CI package files")
     check(not archive.is_symlink() and not receipt_path.is_symlink(), "symlink package input")
@@ -120,6 +128,7 @@ def validate_zip(archive, receipt_path, expected_head, expected_digest):
                   "\\" not in item.filename and not item.filename.endswith("/") and
                   ((item.external_attr >> 16) & 0o170000) == 0o100000 and
                   item.compress_type == zipfile.ZIP_STORED, "unsafe ZIP entry")
+        source_qualification = qualify_archive_python_sources(z)
         proof = json.loads(z.read("mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json"))
         check(proof.get("source_commit_sha") == expected_head, "embedded SHA mismatch")
         for key in ("build_fingerprint", "package_manifest_digest"):
@@ -129,6 +138,7 @@ def validate_zip(archive, receipt_path, expected_head, expected_digest):
         for row in rows:
             data = z.read("mad4b-site-control-plane/" + row["path"])
             check(sha(data) == row["sha256"] and len(data) == row["bytes"], "file hash mismatch")
+    receipt["source_qualification"] = source_qualification
     return receipt
 
 def build_manifest(receipt, head, run_id):
@@ -139,6 +149,8 @@ def build_manifest(receipt, head, run_id):
         source_commit_sha=head, archive_sha256=receipt["archive_sha256"],
         build_fingerprint=receipt["build_fingerprint"],
         package_manifest_digest=receipt["package_manifest_digest"],
+        source_qualification=receipt["source_qualification"],
+        source_qualification_sha256=sha(json.dumps(receipt["source_qualification"], sort_keys=True, separators=(",", ":")).encode()),
         size_bytes=receipt["archive_bytes"],
         package_url="https://github.com/" + REPO + "/releases/download/" +
                     TAG + "/mad4b-site-control-plane-" + head + ".zip",
@@ -171,6 +183,19 @@ def publish_assets(items, out):
     print("PUBLISHED_IMMUTABLE_STAGING_ASSETS=2 MASTER_POINTER_UNCHANGED")
 
 def self_test():
+    import io
+    with zipfile.ZipFile(io.BytesIO(), "w") as archive:
+        archive.writestr("pkg/good.py", "value = 1\n")
+        result = qualify_archive_python_sources(archive)
+        assert result["state"] == "PASS" and result["file_count"] == 1
+    with zipfile.ZipFile(io.BytesIO(), "w") as archive:
+        archive.writestr("pkg/bad.py", "def broken(:\n")
+        try:
+            qualify_archive_python_sources(archive)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid Python source must block publication")
     head = "a"*40
     template = dict(id=100, name="MAD4B Control Plane Package",
                     path=".github/workflows/mad4b-control-plane-package.yml",
@@ -190,8 +215,10 @@ def self_test():
             raise AssertionError("must fail closed")
     m = build_manifest({"control_plane_version":"0.4.0-rc.103",
                         "archive_sha256":"b"*64,"build_fingerprint":"c"*64,
-                        "package_manifest_digest":"d"*64,"archive_bytes":99},head,121)
+                        "package_manifest_digest":"d"*64,"archive_bytes":99,
+                        "source_qualification":{"contract":"mad4b.release-source-qualification.v1","state":"PASS","files":[]}},head,121)
     assert m["staging_candidate_certified"] and not m["production_authorized"]
+    assert len(m["source_qualification_sha256"]) == 64
     assert not m["published_from_master"] and not m["release_root_trust_verified"]
     print("STAGING_CI_PUBLISHER_SELFTEST_PASS")
 

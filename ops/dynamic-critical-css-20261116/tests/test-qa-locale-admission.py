@@ -61,6 +61,26 @@ check('incorrect five-width capture contract rejected',
       not wrongreport['accepted'] and len(wrongreport['held'])==2)
 check('Wayfa capture and QA both use four widths',report['expected_viewports']==[320,390,414,768])
 
+# Production Wayfa reads the current Elementor cap independently of QA.
+# Capture stays the same and QA has to exercise both sides of the active cap.
+cap=820
+wayfa_dynamic_widths=sorted(viewports|{cap,cap+1})
+wayfa_qa={'contract':'mad4b.mobile-critical.qa.v1',
+          'gates':{r['lang']:{'decision':'passed_evidence','adaptiveMaxWidth':cap,
+                             'widths':wayfa_dynamic_widths} for r in rows},
+          'results':[{'lang':r['lang'],'width':w,'pass':True,'fcpGain':200,'lcpReg':0}
+                     for r in rows for w in wayfa_dynamic_widths]}
+report,_=m.evaluate('wayfa',['fr','de'],wc,wayfa_qa,ws,cap)
+check('Wayfa admits the exact live cap and its adjacent viewport',
+      report['accepted']==['fr','de'] and report['expected_viewports']==wayfa_dynamic_widths)
+mismatched={**wayfa_qa,'gates':{
+    lang:{**gate,'adaptiveMaxWidth':cap-1} for lang,gate in wayfa_qa['gates'].items()}}
+report,_=m.evaluate('wayfa',['fr','de'],wc,mismatched,ws,cap)
+check('Wayfa rejects adaptive evidence measured for a different cap',not report['accepted'])
+missing={**wayfa_qa,'results':[row for row in wayfa_qa['results'] if row['width']!=cap+1]}
+report,_=m.evaluate('wayfa',['fr','de'],wc,missing,ws,cap)
+check('Wayfa requires the native stylesheet immediately above the active cap',not report['accepted'])
+
 # Source 599px mobile safety fallback: every width must be measured, and
 # the existing 767/768px Elementor edge still needs a passing result.
 full={320,390,414,599,600,767,768}

@@ -41,7 +41,7 @@ export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,prov
   signal?.throwIfAborted();return packet;
  }finally{signal?.removeEventListener('abort',abort);await close();}};
  const source=sourceUrl?await scan(sourceUrl):null;
- const target=await scan(targetUrl,{readPostGrant,expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedInteractions:source?.interaction_contract||[]});
+ const target=await scan(targetUrl,{readPostGrant,expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedLayerStack:source?.page_layer_stack_contract||null,expectedInteractions:source?.interaction_contract||[]});
  const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,trustedOrigins,fetchImpl,signal}):null;
  return {source,target,receipt};
 }

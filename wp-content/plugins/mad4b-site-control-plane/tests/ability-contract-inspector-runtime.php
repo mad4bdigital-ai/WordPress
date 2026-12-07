@@ -91,3 +91,29 @@ $third = MAD4B_SCP_Ability_Contract_Inspector::inspect( $name );
 $check( ! hash_equals( $second['classification_sha256'], $third['classification_sha256'] ), 'Semantic output contract change did not change classification identity.' );
 
 echo "PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection\n";
+
+/* Live permission provenance uses the original census; discovery never calls callbacks. */
+class WP_Ability extends InspectorFixture {
+ protected $permission_callback;
+ public function __construct($name,$callback){parent::__construct($name,'normal');$this->permission_callback=$callback;}
+}
+require __DIR__ . '/../includes/class-mad4b-scp-governed-ability-census.php';
+$GLOBALS['permission_calls']=0;
+$callback=static function($input=null){++$GLOBALS['permission_calls'];throw new RuntimeException('private callback execution');};
+$before= MAD4B_SCP_Governed_Ability_Census::permission_contract_observation(new InspectorFixture($name,'normal'));
+$check('not_observed'===$before['state']&&!$before['authorizing'],'Uninspectable ability is not a grant.');
+foreach (array('present'=>$callback,'missing'=>null,'invalid'=>'fixture_not_callable') as $case=>$permission) {
+ $GLOBALS['abilities'][$name]=new WP_Ability($name,$permission);
+ $observed=MAD4B_SCP_Ability_Contract_Inspector::inspect($name);
+ $check(!is_wp_error($observed),'Live callback observation failed: '.$case);
+ $evidence=$observed['permission_contract_observation'];
+ $check(false===$evidence['authorizing']&&false===$evidence['native_capabilities_inferred']&&true===$evidence['requires_exact_input_and_actor'],'Callback existence is not actor authorization: '.$case);
+ $check(($case==='present'?'callback_present':'callback_missing_or_invalid')===$evidence['state'],'Distinguish missing callback: '.$case);
+ $check(''===$evidence['callback_identity_sha256'],'Foreign callback source not disclosed: '.$case);
+ if($case==='present')$check('unverified_provider'===$evidence['callback_provenance'],'Foreign callback not treated as verified first party.');
+ $descriptor=MAD4B_SCP_Capability_Descriptor_Registry::describe($name);
+ $check($descriptor['permission_contract_observation']===$evidence,'Descriptor reuses inspector observation.');
+ $check($descriptor['descriptor_sha256']===$first_descriptor['descriptor_sha256'],'Diagnostic evidence does not invalidate existing signed structural descriptor.');
+}
+$check(0===$GLOBALS['permission_calls'],'Discovery must not invoke original permission callback.');
+echo "Native permission contract discovery: PASS\n";

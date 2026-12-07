@@ -24,6 +24,20 @@ require ABSPATH.'wp-settings.php';
 require_once ABSPATH.'wp-admin/includes/upgrade.php';
 global $wpdb;
 function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo 'PASS '.$name.PHP_EOL;}
+function fixture_native_cache_usable(){
+    $native=\LiteSpeed\Object_Cache::cls();
+    if(is_callable([$native,'usable']))return $native->usable()===true;
+    if(is_callable([$native,'test_connection']))return $native->test_connection()===true;
+    throw new RuntimeException('Unsupported native cache connection observation');
+}
+function fixture_native_cache_configured(){
+    $native=\LiteSpeed\Object_Cache::cls();
+    if(is_callable([$native,'configured']))return $native->configured()===true;
+    $path=WP_CONTENT_DIR.'/.litespeed_conf.dat';
+    if(!is_readable($path))return false;
+    $config=json_decode(file_get_contents($path),true);
+    return is_array($config)&&($config['object-kind']??false)===true&&($config['object-host']??'')==='/fixture-socket/redis.sock';
+}
 function explain($x){if(is_wp_error($x))throw new RuntimeException($x->get_error_code().':'.$x->get_error_message());}
 check($wpdb->get_var('SELECT DATABASE()')==='resource_fixture','isolated database identity');
 $phase=$argv[1]??'';
@@ -31,11 +45,11 @@ if(!in_array($phase,array('seed','warm','change','verify','outage','recover','re
 $provider=$argv[2]??'ci';
 if($provider==='litespeed'){
     check(defined('LSCWP_OBJECT_CACHE')&&class_exists('LiteSpeed\\Object_Cache'),'native LiteSpeed drop-in loaded');
-    check(\LiteSpeed\Object_Cache::cls()->configured(),'native backend configured');
+    check(fixture_native_cache_configured(),'native backend configured');
     if(in_array($phase,array('outage','delivery-outage'),true)){
-        check(!\LiteSpeed\Object_Cache::cls()->usable(),'fixture Redis socket unavailable to native provider');
+        check(!fixture_native_cache_usable(),'fixture Redis socket unavailable to native provider');
     }else{
-        check(wp_using_ext_object_cache()&&!defined('LITESPEED_OC_FAILURE')&&\LiteSpeed\Object_Cache::cls()->usable(),'native backend usable');
+        check(wp_using_ext_object_cache()&&!defined('LITESPEED_OC_FAILURE')&&fixture_native_cache_usable(),'native backend usable');
     }
 }else{
     check($provider==='ci'&&wp_using_ext_object_cache()&&defined('MAD4B_CI_REDIS_OBJECT_CACHE'),'disposable Redis drop-in loaded');

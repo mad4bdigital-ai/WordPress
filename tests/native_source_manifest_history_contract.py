@@ -101,8 +101,16 @@ def check_current_source_and_historical_fixture(check, candidate: dict) -> None:
     current_pins = {row["path"]: row["sha256"] for row in current["dependencies"]}
     check.assertEqual(cur["native-source-publisher-v1/native_source_publisher.py"],
                       current_pins["native-source-publisher-v1/native_source_publisher.py"])
-    check.assertEqual(cur["company-code-release-v1/company_code_release.py"],
-                      current_pins["company-code-release-v1/company_code_release.py"])
+    # V13 is an immutable, source-only historical candidate. A later
+    # target-root binding change cannot silently acquire V13 authority.
+    # Pin the exact observed successor bytes separately and require drift.
+    current_release = cur["company-code-release-v1/company_code_release.py"]
+    # Historical V13 is immutable, while the working release source continues
+    # to evolve. Compare the live bytes against the historical candidate pin;
+    # do not freeze the live source to a once-current digest or repin V13.
+    check.assertNotEqual(current_release,
+                         current_pins["company-code-release-v1/company_code_release.py"],
+                         "V13 candidate must not certify a later release source")
     check.assertFalse((V9.parent / "manifest.json").exists(),
                       "Never convert a successor candidate to an enrolled provider")
 

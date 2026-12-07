@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from release_source_qualification import qualify_zip_path
 
 import mad4b_standalone_build as canonical
 
@@ -225,6 +226,8 @@ def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
     ensure(archive.stat().st_size == data.get('archive_bytes'), 'candidate_archive_bytes_changed')
     ensure(sha256(archive) == data.get('archive_sha256'), 'candidate_archive_sha_changed')
     source_review = verify_registered_package_source(root, archive, receipt, commit)
+    source_qualification = qualify_zip_path(archive)
+    ensure(source_qualification.get('state') == 'PASS', 'candidate_python_source_qualification_failed')
     with zipfile.ZipFile(archive) as z:
         ensure(z.testzip() is None, 'candidate_archive_crc_invalid')
         provenance = json.loads(z.read('mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json'))
@@ -234,7 +237,8 @@ def verify_candidate_package(root: Path, commit: str, data: dict) -> dict:
                and header_version(z.read('mad4b-site-control-plane/mad4b-site-control-plane.php').decode('utf-8'))==expected_version,
                'artifact_version_not_exact_committed_source')
     return {'repo': root, 'commit': commit, 'bundle': bundle, 'archive': archive,
-            'report': report, 'receipt': receipt, 'index': data, 'git_package_byte_review':source_review}
+            'report': report, 'receipt': receipt, 'index': data, 'git_package_byte_review':source_review,
+            'source_qualification': source_qualification}
 
 
 def require_locked_snapshot(repo: Path, root: Path, commit: str, index_path: Path) -> None:
@@ -308,8 +312,15 @@ def package_identity_observation(source, commit, version, artifact):
     """
     receipt=source.get('receipt')
     review=source.get('git_package_byte_review')
-    ensure(isinstance(receipt,dict) and isinstance(review,dict),
+    qualification=source.get('source_qualification')
+    ensure(isinstance(receipt,dict) and isinstance(review,dict) and isinstance(qualification,dict),
            'verified_package_identity_unavailable')
+    ensure(qualification.get('contract')=='mad4b.release-source-qualification.v1'
+           and qualification.get('state')=='PASS'
+           and qualification.get('execution_authorized') is False
+           and qualification.get('behavior_verified') is False,
+           'release_source_qualification_receipt_invalid')
+    qualification_sha=hashlib.sha256(json.dumps(qualification,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     ensure(receipt.get('contract')=='mad4b.deterministic-control-plane-package.v1'
            and review.get('contract')=='mad4b.local-git-archive-byte-review.v1'
            and review.get('observation_only') is True
@@ -335,7 +346,8 @@ def package_identity_observation(source, commit, version, artifact):
             'version':version,'source_commit_sha':commit,'archive_sha256':artifact,
             'size_bytes':size,'build_fingerprint':receipt['build_fingerprint'],
             'package_manifest_digest':receipt['package_manifest_digest'],
-            'source_blob_matches':count,'observation_only':True,
+            'source_blob_matches':count,'source_qualification':qualification,
+            'source_qualification_sha256':qualification_sha,'observation_only':True,
             'release_certified':False,'authorizing':False}
 
 

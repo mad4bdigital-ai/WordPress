@@ -145,13 +145,16 @@ def verify_browser_successor(current):
             pass
         else:
             raise AssertionError("Unreviewed current bytes accepted: " + path)
+    # Prove the extraction against its immutable historical checkpoint.
+    # Current behavior changes are independently pinned by the exact-source
+    # review registry above; they are not part of the original extraction.
     bodies = []
     for path, (_, cls) in zip(BROWSER_PATHS, TRAITS):
-        text = current[path].decode("utf-8")
+        text = git_source(BROWSER_SPLIT, path).decode("utf-8")
         marker = "trait MAD4B_SCP_Content_Readiness_" + cls + "_Trait {\n"
         assert text.count(marker) == 1 and text.endswith("}\n")
         bodies.append(text.split(marker, 1)[1][:-2])
-    facade = current[SOURCE].decode("utf-8")
+    facade = git_source(BROWSER_SPLIT, SOURCE).decode("utf-8")
     original = git_source(BROWSER_BASE, SOURCE).decode("utf-8")
     assert reconstruct(facade, bodies) == original, "Browser extraction changes reviewed method bytes"
     altered = bodies[:]

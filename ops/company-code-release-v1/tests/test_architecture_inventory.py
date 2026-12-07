@@ -12,6 +12,41 @@ module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class InventoryTest(unittest.TestCase):
+
+    def test_legacy_asset_inventory_uses_exact_git_blobs_not_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            def git(*args):return subprocess.check_output(['git','-C',tmp,*args]).decode().strip()
+            git('init','-q');git('config','user.name','Test');git('config','user.email','test@example.invalid')
+            files={'mu-plugins/a.js':'same','mu-plugins/b.css':'old','mu-plugins/c.js':'unique',
+                   'plugins/example/assets/renamed.js':'same','plugins/example/assets/b.css':'new',
+                   'plugins/example/tests/c.js':'unique',
+                   'plugins/example/loader.php':'<?php // references a.js and renamed.js'}
+            for rel,value in files.items():
+                path=root/'wp-content'/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(value)
+            catalog=root/'ops/company-code-release-v1/catalog/mad4b-release-components.json'
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text('{"components":[{"id":"native","files":["wp-content/plugins/example/assets/renamed.js"]}]}')
+            git('add','.');git('commit','-qm','fixture');sha=git('rev-parse','HEAD')
+            (root/'wp-content/mu-plugins/a.js').write_text('dirty')
+            (root/'wp-content/plugins/example/loader.php').write_text('changed working tree')
+            result=module.legacy_asset_inventory(root,sha)
+            rows={pathlib.Path(r['path']).name:r for r in result['rows']}
+            self.assertEqual(rows['a.js']['classification'],'IDENTICAL_PLUGIN_ASSET_CANDIDATE')
+            self.assertEqual(rows['a.js']['identical_peers'],['wp-content/plugins/example/assets/renamed.js'])
+            self.assertEqual(rows['b.css']['classification'],'DIVERGENT_NAME_CANDIDATE')
+            self.assertEqual(rows['c.js']['classification'],'NO_PLUGIN_PEER_FOUND')
+            self.assertEqual(rows['a.js']['reference_discovery'],'LEXICAL_BASENAME_CANDIDATES')
+            self.assertEqual(rows['a.js']['references_by_basename']['a.js']['runtime_source_candidate'],['wp-content/plugins/example/loader.php'])
+            self.assertEqual(rows['a.js']['release_catalog_membership']['wp-content/plugins/example/assets/renamed.js'],['native'])
+            self.assertEqual(rows['a.js']['release_catalog_membership']['wp-content/mu-plugins/a.js'],[])
+            self.assertEqual(rows['a.js']['release_catalog_state'],'OBSERVED')
+            self.assertEqual(rows['c.js']['reference_discovery'],'NOT_SCANNED_NO_PEER')
+            self.assertFalse(result['removal_authorized'])
+            self.assertTrue(all(not r['removal_authorized'] for r in rows.values()))
+            with self.assertRaises(ValueError):module.legacy_asset_inventory(root,'HEAD')
+
+
     def test_exact_commit_and_blob_reuse(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp)
@@ -445,5 +480,37 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(result['items'][1]['state'],'TRANSITIVE_CALL_CANDIDATE')
             self.assertEqual(result['transitive_analysis']['graph_cache']['invalidated_fragments'],1)
             self.assertEqual(result['transitive_analysis']['graph_cache']['reused_fragments'],2)
+
+
+class RenameFingerprintTest(unittest.TestCase):
+    def test_callable_rename_fingerprint_preserves_literals_and_signature(self):
+        import json
+        tokenizer=pathlib.Path(module.__file__).with_name('architecture_source_tokens.php')
+        source=b'<?php function old(int $x): int {return $x+1;} function newer(int $x): int {/* comment */return $x + 1;} function changed(int $x): int {return $x+2;} function other(string $x): int {return $x+1;}'
+        rows=json.loads(subprocess.check_output(['php',str(tokenizer)],input=source))['evidence']
+        defs={r['literal']:r for r in rows if r['operation']=='php_function_definition'}
+        a=defs['old']; b=defs['newer']; key='callable_rename_token_sha256'
+        self.assertNotEqual(a['callable_token_sha256'],b['callable_token_sha256'])
+        self.assertEqual(a[key],b[key]);self.assertNotEqual(a[key],defs['changed'][key]);self.assertNotEqual(a[key],defs['other'][key])
+        from architecture_graph import build_graph
+        graph=build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':'wp-content/plugins/example/main.php','placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
+        e=next(e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['target']=='php_function:old')
+        self.assertEqual(e['evidence'][key],a[key])
+
+    def test_type_fingerprint_keeps_structure_and_parent(self):
+        import json
+        tokenizer=pathlib.Path(module.__file__).with_name('architecture_source_tokens.php')
+        source=b'<?php final class Old extends Base {private int $x=1; public function get():int{return $this->x;}} final class Newer extends Base {private int $x=1; public function get():int{return $this->x;}} final class Changed extends Base {private int $x=2; public function get():int{return $this->x;}} final class Other extends Different {private int $x=1; public function get():int{return $this->x;}} interface Shape {public function area():int;} trait Shared {public function get():int{return 1;}} enum Mode:string {case A="a";}'
+        rows=json.loads(subprocess.check_output(['php',str(tokenizer)],input=source))['evidence']
+        defs={r['literal']:r for r in rows if r['operation']=='php_class_definition'}
+        key='type_rename_token_sha256'
+        self.assertEqual(defs['old'][key],defs['newer'][key])
+        self.assertNotEqual(defs['old'][key],defs['changed'][key]);self.assertNotEqual(defs['old'][key],defs['other'][key])
+        self.assertNotEqual(defs['old']['type_token_sha256'],defs['newer']['type_token_sha256'])
+        for name in ('shape','shared','mode'):self.assertIn('type_token_sha256',defs[name])
+        from architecture_graph import build_graph
+        graph=build_graph({'source_commit':'a'*40,'gaps':[],'files':[{'path':'wp-content/plugins/example/main.php','placement':'wp-content/plugins/example','blob':'b'*40,'observations':rows}]},{'components':[]})
+        edge=next(e for e in graph['edges'] if e['relation']=='DEFINES_SYMBOL' and e['target']=='php_class:old')
+        self.assertEqual(edge['evidence'][key],defs['old'][key])
 
 if __name__=='__main__': unittest.main()

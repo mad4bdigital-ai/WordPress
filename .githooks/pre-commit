@@ -1,0 +1,10 @@
+#!/bin/sh
+# Validate the staged release candidate; do not edit files or stage changes.
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+if ! git rev-parse --verify --quiet 'refs/remotes/origin/master^{commit}' >/dev/null; then
+    echo 'Release preflight requires a locally available origin/master revision.' >&2
+    exit 1
+fi
+exec python3 tools/plugin_auto_version.py --base refs/remotes/origin/master --staged --check

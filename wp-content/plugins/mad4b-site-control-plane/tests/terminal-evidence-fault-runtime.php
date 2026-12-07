@@ -76,9 +76,11 @@ class MAD4B_SCP_Audit {
 				&& hash_equals( strtolower( (string) $attempt ), strtolower( (string) $entry['summary']['execution_attempt_sha256'] ) )
 				&& in_array( sanitize_key( (string) ( $entry['summary']['reason_code'] ?? '' ) ), array( 'execution_checkpoint', 'unified_execution_receipt_committed' ), true );
 		} ) );
+		$bound = count( $events ) >= $limit;
 		if ( count( $events ) > $limit ) $events = array_slice( $events, -$limit );
 		return array(
 			'events' => $events,
+			'scan_bound_reached' => $bound,
 			'chain_valid' => self::$chain_valid,
 			'head_consistent' => self::$head_consistent,
 		);
@@ -201,7 +203,7 @@ class MAD4B_SCP_Transport_Context {
     public static function bounded_write_dispatch_active_for($name){return self::$target===$name;}
 }
 MAD4B_SCP_Audit::reset();MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result,$evidence);
-$capture=new ReflectionMethod(MAD4B_SCP_Authorization::class,'capture_execution_callback_evidence');$capture->setAccessible(true);
+$capture=new ReflectionMethod(MAD4B_SCP_Authorization::class,'capture_execution_callback_evidence');if (PHP_VERSION_ID < 80100) $capture->setAccessible(true);
 $name=$claim['ability'];$put=static fn()=>$capture->invoke(null,$name,$result,$evidence);
 $take=static fn($value)=>MAD4B_SCP_Authorization::take_execution_callback_evidence($name,$value);
 $begin=static function()use($name){MAD4B_SCP_Authorization::begin_execution_callback_observation($name);MAD4B_SCP_Authorization::mark_execution_callback_started($name);};
@@ -217,4 +219,12 @@ MAD4B_SCP_Authorization::clear_execution_callback_observation($name);
 echo "SCOPED_RECEIPT_HANDOFF_CASES: 7/7 PASS\n";
 
 
+MAD4B_SCP_Audit::reset();
+$check(true===MAD4B_SCP_Authorization::finalize_execution_claim($claim,$result),'bounded fixture receipt created');
+$terminal=MAD4B_SCP_Audit::$events[1];
+$boundedAttempt=$terminal['summary']['execution_attempt_sha256'];
+MAD4B_SCP_Audit::$events=array_fill(0,50,$terminal);
+$bounded=MAD4B_SCP_Authorization::execution_attempt_state($boundedAttempt);
+$check($bounded['state']==='RECONCILING'&&!$bounded['terminal']&&!$bounded['blind_retry_allowed']&&$bounded['scan_bound_reached'],'bounded scan cannot certify terminal success');
+echo "AUDIT_SCAN_BOUND_CASE: PASS\n";
 echo "mad4b.terminal-evidence-fault.runtime.v2: PASS\n";

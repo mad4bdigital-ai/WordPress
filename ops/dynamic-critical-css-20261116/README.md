@@ -1,5 +1,40 @@
 # MAD4B dual-site dynamic Critical CSS certification
 
+### Repeat QA for a saved qualification
+
+Run from the operations directory with a job ID from the site's reports.
+
+```sh
+bash run-site.sh wayfa qa-resume <qualified-job-id>
+```
+
+The runner checks the exact candidate and current native CSS bundle before and
+after browser QA. For desktop it also compares the current Elementor Kit
+breakpoints with the saved plan. A new `qa-resume.*` directory holds the
+attempt, including any partial results. The input job stays read-only.
+Exit code 75 indicates a deferred browser slot. A recorded attempt can have
+quality holds. This mode produces diagnostic evidence only.
+
+The optional `lcp-trace <width>` profile times the LCP resource for a
+qualified desktop viewport. The `native-boundary` profile compares mobile
+delivery at the active Elementor mobile maximum and one pixel above it.
+Both profiles write separate evidence with publication eligibility disabled.
+
+The separate `fold-images <width>` profile inventories CSS image requests during
+LCP. It compares the native page and the qualified CSS at the same desktop
+viewport, then tries postponing only images observed below the fold in both.
+JetEngine card styles also supply background ownership while native lazy
+styles mask the computed image. The browser preserves font requests and
+measures visible typography. Held images resume when the hero request settles
+or the viewport moves. A fallback deadline uses the control hero timing.
+Reports include the control and the optional trial under a diagnostic contract.
+
+Use `qa-resume JOB_ID mobile-focus WIDTH` to run the same comparison for a
+qualified mobile width within the active Elementor mobile maximum. The
+report compares first paint, LCP, rendering delay, and first-screen fonts
+for each locale in the qualification.
+
+
 Both companies have the native option mad4b_perf_critical_css_v1=on.
 An option does not represent public admission: a changed LiteSpeed CSS SHA,
 Elementor source or source CSS epoch may invalidate earlier evidence.
@@ -1003,3 +1038,29 @@ identical CSS-combiner attempts while market coverage remains explicitly
 pending for the independent source-progress SLO. Only a single-currency site
 with no country-dependent WCML profile can close its source as
 `source_native_optimizer_unavailable` from the matching negative evidence.
+
+## Cross-engine responsive verification
+
+Use the site runner's responsive-plan mode to read the active Elementor Kit.
+The responsive-qa mode visits the widths on both sides of every enabled
+min/max breakpoint, using fresh contexts in Chromium, Firefox and WebKit.
+It checks the effective viewport, applied stylesheets and horizontal overflow,
+then reads the Kit again to detect changes during measurement.
+
+The host can use a matching QA image built from Dockerfile.responsive-playwright
+and tagged mad4b-responsive-playwright:1.64.1. MAD4B_RESPONSIVE_QA_IMAGE allows a
+preloaded QA image ID or versioned QA tag. MAD4B_LAYOUT_ENGINES accepts a
+comma-separated subset of chromium, firefox, webkit. A missing requested
+engine is reported as unavailable and prevents an overall layout pass.
+
+CSS coverage and controlled performance measurement use Playwright's Chromium
+path. The cross-engine layout report carries no authority to publish Critical
+CSS or replace that performance evidence.
+
+Wayfa mobile uses the active frontend Elementor Kit to select the media cap.
+The publisher keeps the installed v1 manifest format and matches each
+homepage locale to its current LiteSpeed stylesheet content. At and below the cap,
+critical rules are inline and the complete stylesheet loads without blocking
+first paint. The native stylesheet stays render-blocking above the cap.
+Qualification records the candidate first. Browser QA separately checks the
+phone widths and both sides of the active cap before public promotion.

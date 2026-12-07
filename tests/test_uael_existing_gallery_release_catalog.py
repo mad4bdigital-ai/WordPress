@@ -17,6 +17,26 @@ COMPONENT='mad4b-uael-tour-gallery-tabs'
 
 
 class ExactGalleryReleaseCAS(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The production planner requires a root-owned, non-writable Git
+        # source. CI checkout belongs to the runner even under sudo, so
+        # create an isolated root-owned source fixture without altering it.
+        cls.source_fixture=tempfile.TemporaryDirectory(prefix='mad4b-gallery-source-')
+        try:
+            cls.source_root=Path(cls.source_fixture.name)/'source'
+            subprocess.run(['git','-c',f'safe.directory={ROOT}', 'clone',
+                            '--quiet','--no-checkout','--shared',str(ROOT),
+                            str(cls.source_root)],check=True)
+            cls.source_root.chmod(0o755)
+        except BaseException:
+            cls.source_fixture.cleanup()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.source_fixture.cleanup()
+
     def setUp(self):
         self.files=['wp-content/mu-plugins/mad4b-uael-tour-gallery-addon.php',
                     'wp-content/mu-plugins/mad4b-uael-server-defer-v1.php']
@@ -33,7 +53,7 @@ class ExactGalleryReleaseCAS(unittest.TestCase):
             # SHA comparison and deterministic, non-mutating plan admission.
             dest.write_bytes(b'<?php /* previously deployed UAEL gallery */\n')
             self.preimages[f]=hashlib.sha256(dest.read_bytes()).hexdigest()
-        self.policy={'contract':core.POLICY_CONTRACT,'source_git_root':str(ROOT),
+        self.policy={'contract':core.POLICY_CONTRACT,'source_git_root':str(self.source_root),
             'targets':{'example-company:staging':{
                 'site_uuid':'e5e64bca-ed62-48d2-b2b3-dff693cd702a',
                 'origin':'https://example.invalid',

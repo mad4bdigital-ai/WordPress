@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess
-import tempfile
+from test_fixture_manager import FixtureManager
 import textwrap
 
 root = Path(__file__).resolve().parents[1]
@@ -159,8 +159,8 @@ for source_name, source in (("execution fence", execution_fence), ("undo post-bo
 # bool|WP_Error contract. This reproduces the live failure without booting a
 # complete WordPress site and proves that only the exact successful preflight
 # decision becomes true; every other non-boolean value fails closed.
-with tempfile.TemporaryDirectory() as tmp:
-    harness = Path(tmp) / "authorization-permission-wrapper-runtime.php"
+with FixtureManager(root) as fixtures:
+    harness = fixtures.root / "authorization-permission-wrapper-runtime.php"
     harness.write_text(textwrap.dedent(r"""<?php
 define( 'ABSPATH', __DIR__ );
 

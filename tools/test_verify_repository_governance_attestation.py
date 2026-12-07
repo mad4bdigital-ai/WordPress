@@ -18,6 +18,25 @@ SPEC.loader.exec_module(mod)
 
 REPOSITORY = "mad4bdigital-ai/WordPress"
 
+# The current live-backed policy does not require a ruleset owner attestation.
+# Keep the legacy attestation validator tests against the historical policy.
+import subprocess
+LEGACY_POLICY = json.loads(subprocess.check_output(
+    ['git', 'show', 'HEAD:.github/mad4b-repository-governance-policy.json'], text=True
+))
+# Exercise the historical opt-in contract without enabling it in the live policy.
+LEGACY_POLICY['ruleset_attestation'] = {
+    'scope': 'owner_issue_comment',
+    'issue_title': 'MAD4B Repository Governance Attestations',
+    'authorized_author_login': 'mad4bdigital-ai',
+    'comment_marker': 'MAD4B_RULESET_ATTESTATION',
+    'contract': 'mad4b.repository-ruleset-attestation.v1',
+    'require_zero_bypass_actors': True,
+    'bind_ruleset_updated_at': True,
+    'bind_policy_sha256': True,
+    'bind_template_sha256': True,
+}
+
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -56,11 +75,17 @@ with tempfile.TemporaryDirectory() as td:
         json.dumps(attestation),
         REPOSITORY,
         ruleset,
-        json.loads(policy.read_text(encoding="utf-8")),
+        LEGACY_POLICY,
         policy,
         template,
     )
     assert result["ruleset_id"] == 23968498
+    same_instant = dict(attestation)
+    same_instant["ruleset_updated_at"] = "2026-09-26T02:00:00+02:00"
+    assert mod.validate_ruleset_attestation(
+        json.dumps(same_instant), REPOSITORY, ruleset, LEGACY_POLICY, policy, template
+    )["ruleset_id"] == 23968498
+
 
     cases = {
         "wrong_scope": ("attestation_scope", "environment"),
@@ -84,7 +109,7 @@ with tempfile.TemporaryDirectory() as td:
                 json.dumps(bad),
                 REPOSITORY,
                 ruleset,
-                json.loads(policy.read_text(encoding="utf-8")),
+                LEGACY_POLICY,
                 policy,
                 template,
             )
@@ -98,7 +123,7 @@ with tempfile.TemporaryDirectory() as td:
             "",
             REPOSITORY,
             ruleset,
-            json.loads(policy.read_text(encoding="utf-8")),
+            LEGACY_POLICY,
             policy,
             template,
         )

@@ -163,10 +163,10 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	 *
 	 * effective() intentionally remains a cheap persisted/candidate predicate for
 	 * request-serving hotpaths. Explicit planning and mutation admission can afford
-	 * one bulk grant snapshot and must fail closed when the live grant inventory
-	 * has drifted after candidate binding.
+	 * one bulk grant snapshot. Only proven unrelated missing grants can be
+	 * isolated at exact-provider mutation admission; shared drift fails closed.
 	 */
-	public static function current_execution_readiness( $ability_name = '', $input = null ) {
+	public static function current_execution_readiness( $ability_name = '', $input = null, $exact_provider = '' ) {
 		$ability_name = trim( (string) $ability_name );
 		if ( self::CANDIDATE_BOOTSTRAP_ABILITY === $ability_name && self::candidate_bootstrap_allowed( $ability_name, $input ) ) {
 			return array(
@@ -208,12 +208,23 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		}
 		if ( ! $cheap_effective || ( ! empty( $binding['required'] ) && empty( $binding['match'] ) ) ) $blockers[] = 'runtime_authority_candidate_not_reconciled';
 		$blockers = array_values( array_unique( $blockers ) );
-		$ready = $cheap_effective && ! empty( $plan['current_ready'] ) && empty( $blockers );
+		$global_blockers = $blockers;
+		// Only the mutation admission caller supplies the provider after the live
+		// exact-grant check. Global status and all other callers keep zero-drift semantics.
+		$scoped_coverage_gap = $cheap_effective && '' !== $exact_provider
+			&& ( empty( $binding['required'] ) || ! empty( $binding['match'] ) )
+			&& class_exists( 'MAD4B_SCP_Truth_Projection' )
+			&& method_exists( 'MAD4B_SCP_Truth_Projection', 'unrelated_missing_write_grants_only' )
+			&& MAD4B_SCP_Truth_Projection::unrelated_missing_write_grants_only( $plan, $ability_name, $exact_provider );
+		if ( $scoped_coverage_gap ) $blockers = array_values( array_diff( $blockers, array( 'exact_write_grants_incomplete', 'exact_write_grants_missing' ) ) );
+		$ready = $cheap_effective && ( ! empty( $plan['current_ready'] ) || $scoped_coverage_gap ) && empty( $blockers );
 
 		return array(
 			'contract' => 'mad4b.governed-write-current-execution-readiness.v1',
 			'ready' => (bool) $ready,
-			'state' => $ready ? 'ready' : 'blocked_current_drift',
+			'state' => $ready ? ( $scoped_coverage_gap ? 'ready_with_unrelated_coverage_gap' : 'ready' ) : 'blocked_current_drift',
+			'global_readiness_blockers' => $global_blockers,
+			'unrelated_coverage_gap_observed' => $scoped_coverage_gap,
 			'candidate_bootstrap_exception' => false,
 			'cheap_effective' => (bool) $cheap_effective,
 			'persisted_ready' => ! empty( $plan['persisted_ready'] ),
@@ -229,6 +240,9 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				? 'review_exact_installed_candidate_before_binding'
 				: ( empty( $plan['current_ready'] ) ? 'review_exact_live_write_grants' : 'none' ),
 			'grant_rows_fingerprint' => isset( $plan['grant_rows_fingerprint'] ) ? (string) $plan['grant_rows_fingerprint'] : '',
+			'ability_grant_observation' => '' !== $ability_name && class_exists( 'MAD4B_SCP_Truth_Projection' )
+				&& method_exists( 'MAD4B_SCP_Truth_Projection', 'write_ability_grant_observation' )
+				? MAD4B_SCP_Truth_Projection::write_ability_grant_observation( $plan, $ability_name ) : null,
 			'blockers' => $blockers,
 			'read_only' => true,
 			'mutation_performed' => false,

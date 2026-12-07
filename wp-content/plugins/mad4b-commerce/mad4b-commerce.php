@@ -2,12 +2,20 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.10
+ * Version: 0.1.16
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
 require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
+// Commercial qualification and decisions are owned by MAD4B Commerce.
+add_action('plugins_loaded', static function (): void {
+    if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
+    foreach (['company-source-semantic-map-v1.php','company-commercial-automation-v1.php','company-commercial-admin-rest-v1.php','company-commercial-ability-v1.php'] as $file) {
+        require_once __DIR__.'/modules/compat/'.$file;
+    }
+}, 10);
+
 // Native plugin lane: preserve the original early MU owner if present.
 // All regular plugins are available at plugins_loaded, before the later
 // presentation and pricing fallback callbacks. No mode is selected here.
@@ -115,7 +123,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.10';
+ public const VERSION='0.1.16';
  public static function installed():bool {return true;}
 }
 
@@ -131,3 +139,7 @@ add_action('plugins_loaded',static function():void{
     require_once $loader;
     MAD4B_Native_Tour_Layout_Loader_V1::boot();
 },27);
+
+// Preserve the original tour-origin callback and its edit_post guard.
+require_once __DIR__.'/modules/presentation/native-tour-origin-loader.php';
+add_action('plugins_loaded',[MAD4B_Native_Tour_Origin_Loader_V1::class,'boot'],28);

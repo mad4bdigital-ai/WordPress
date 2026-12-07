@@ -266,7 +266,7 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
         }
 
         private function object_is_supported( string $mode, string $object_name ): bool {
-            return 'post' === $mode ? post_type_exists( $object_name ) : taxonomy_exists( $object_name );
+            return 'post' === $mode ? isset( $this->get_supported_post_types()[ $object_name ] ) : isset( $this->get_supported_taxonomies()[ $object_name ] );
         }
 
         private function normalize_meta_key( $raw ): string {
@@ -282,6 +282,20 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             }
 
             return $key;
+        }
+
+        /** Read back the native metadata API result; false can mean unchanged. */
+        private function persist_meta_value( string $mode, int $id, string $key, $value, bool $missing_only = false ): string {
+            if ( metadata_exists( $mode, $id, $key ) ) {
+                if ( $missing_only ) return 'skipped';
+                if ( get_metadata( $mode, $id, $key, true ) === $value ) return 'unchanged';
+            }
+            $result = $missing_only
+                ? add_metadata( $mode, $id, $key, wp_slash( $value ), true )
+                : update_metadata( $mode, $id, $key, wp_slash( $value ) );
+            if ( is_wp_error( $result ) ) return 'failed';
+            if ( ! metadata_exists( $mode, $id, $key ) || get_metadata( $mode, $id, $key, true ) !== $value ) return 'failed';
+            return 'verified';
         }
 
         private function handle_bulk_update( string $mode, string $object_name ): void {
@@ -309,7 +323,8 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             }
 
             $affected = 0;
-            $skipped  = 0;
+            $skipped = 0;
+            $outcomes = [ 'verified' => 0, 'unchanged' => 0, 'failed' => 0, 'skipped' => 0 ];
             foreach ( array_slice( array_unique( array_map( 'intval', $ids ) ), 0, $limit ) as $id ) {
                 if ( 'post' === $mode ) {
                     if ( ! $this->validate_post_target( $id, $object_name ) ) {
@@ -321,7 +336,7 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                         continue;
                     }
                     if ( ! $dry_run ) {
-                        $missing_only ? add_post_meta( $id, $meta_key, wp_slash( $meta_value ), true ) : update_post_meta( $id, $meta_key, wp_slash( $meta_value ) );
+                        $outcomes[ $this->persist_meta_value( 'post', $id, $meta_key, $meta_value, $missing_only ) ]++;
                     }
                     $affected++;
                 } else {
@@ -334,14 +349,15 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                         continue;
                     }
                     if ( ! $dry_run ) {
-                        $missing_only ? add_term_meta( $id, $meta_key, wp_slash( $meta_value ), true ) : update_term_meta( $id, $meta_key, wp_slash( $meta_value ) );
+                        $outcomes[ $this->persist_meta_value( 'term', $id, $meta_key, $meta_value, $missing_only ) ]++;
                     }
                     $affected++;
                 }
             }
 
             $message = sprintf( '%s completed. Matched items: %d. Skipped: %d. Limit: %d.', $dry_run ? 'Dry run' : 'Bulk operation', $affected, $skipped, $limit );
-            $this->redirect_with_notice( $mode, $object_name, $dry_run ? 'warning' : 'success', $message );
+            if ( ! $dry_run ) $message .= sprintf( ' Verified: %d. Unchanged: %d. Failed: %d. Concurrently skipped: %d.', $outcomes['verified'], $outcomes['unchanged'], $outcomes['failed'], $outcomes['skipped'] );
+            $this->redirect_with_notice( $mode, $object_name, $dry_run || $outcomes['failed'] ? 'warning' : 'success', $message );
         }
 
         private function handle_translation_sync( string $mode, string $object_name ): void {
@@ -365,24 +381,30 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
                 $this->redirect_with_notice( $mode, $object_name, 'error', 'Source term does not belong to this taxonomy.' );
             }
 
+            if ( ! metadata_exists( $mode, $source_id, $meta_key ) ) {
+                $this->redirect_with_notice( $mode, $object_name, 'error', 'Source meta does not exist; translation values were preserved.' );
+            }
             $source_value    = 'post' === $mode ? get_post_meta( $source_id, $meta_key, true ) : get_term_meta( $source_id, $meta_key, true );
             $translation_ids = $this->get_wpml_translation_ids( $mode, $object_name, $source_id );
             $synced          = 0;
+            $outcomes = [ 'verified' => 0, 'unchanged' => 0, 'failed' => 0, 'skipped' => 0 ];
 
             foreach ( $translation_ids as $translation_id ) {
                 if ( (int) $translation_id === (int) $source_id ) {
                     continue;
                 }
+                if ( 'post' === $mode ? ! $this->validate_post_target( (int) $translation_id, $object_name ) : ! $this->validate_term_target( (int) $translation_id, $object_name ) ) {
+                    continue;
+                }
                 if ( ! $dry_run ) {
-                    'post' === $mode
-                        ? update_post_meta( (int) $translation_id, $meta_key, wp_slash( $source_value ) )
-                        : update_term_meta( (int) $translation_id, $meta_key, wp_slash( $source_value ) );
+                    $outcomes[ $this->persist_meta_value( $mode, (int) $translation_id, $meta_key, $source_value ) ]++;
                 }
                 $synced++;
             }
 
             $message = sprintf( '%s completed. Translation targets: %d.', $dry_run ? 'Dry run' : 'WPML sync', $synced );
-            $this->redirect_with_notice( $mode, $object_name, $dry_run ? 'warning' : 'success', $message );
+            if ( ! $dry_run ) $message .= sprintf( ' Verified: %d. Unchanged: %d. Failed: %d.', $outcomes['verified'], $outcomes['unchanged'], $outcomes['failed'] );
+            $this->redirect_with_notice( $mode, $object_name, $dry_run || $outcomes['failed'] ? 'warning' : 'success', $message );
         }
 
         private function safe_limit( $raw ): int {
@@ -526,12 +548,25 @@ if ( ! class_exists( 'TripKlik_MU_Meta_Admin_Toolkit_Safe' ) ) {
             global $wpdb;
             $table        = $wpdb->prefix . 'icl_translations';
             $element_type = $this->get_wpml_element_type( $mode, $object_name );
-            $trid         = $wpdb->get_var( $wpdb->prepare( "SELECT trid FROM {$table} WHERE element_id = %d AND element_type = %s LIMIT 1", $source_id, $element_type ) );
+            $element_id   = $source_id;
+            if ( 'term' === $mode ) {
+                $term = get_term( $source_id, $object_name );
+                if ( ! ( $term instanceof WP_Term ) || is_wp_error( $term ) || empty( $term->term_taxonomy_id ) ) return [ $source_id ];
+                $element_id = (int) $term->term_taxonomy_id;
+            }
+            $trid         = $wpdb->get_var( $wpdb->prepare( "SELECT trid FROM {$table} WHERE element_id = %d AND element_type = %s LIMIT 1", $element_id, $element_type ) );
             if ( ! $trid ) {
                 return [ $source_id ];
             }
             $ids = $wpdb->get_col( $wpdb->prepare( "SELECT element_id FROM {$table} WHERE trid = %d AND element_type = %s", (int) $trid, $element_type ) );
-            return array_map( 'intval', is_array( $ids ) ? $ids : [ $source_id ] );
+            if ( ! is_array( $ids ) ) return [ $source_id ];
+            if ( 'term' === $mode ) {
+                $ids = array_map( static function( $ttid ) use ( $object_name ) {
+                    $term = get_term_by( 'term_taxonomy_id', (int) $ttid, $object_name );
+                    return $term instanceof WP_Term && $term->taxonomy === $object_name ? (int) $term->term_id : 0;
+                }, $ids );
+            }
+            return array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
         }
 
         private function expand_ids_to_translation_groups( string $mode, string $object_name, array $ids ): array {

@@ -3,6 +3,19 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const out=process.env.MAD4B_OUTPUT||'/out';
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const index=JSON.parse(fs.readFileSync(path.join(out,'capture-index.json'),'utf8'));
+const device={
+ 'mad4b.mobile-critical.capture.v1':'mobile',
+ 'mad4b.desktop-critical.capture.v1':'desktop',
+}[index.contract];
+if(!device||(index.device!==undefined&&index.device!==device)||(device==='desktop'&&index.device!==device))
+ throw Error('UNRECOGNIZED_CAPTURE_DEVICE');
+const {readPlan,sameWidths,assertPlan}=require('./desktop-breakpoint-plan');
+const viewportPlan=device==='desktop'?readPlan(out,index.host):null;
+if(viewportPlan)assertPlan(index.viewport_plan,viewportPlan);
+const VP=require('./viewport-plan');
+const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
+if(device==='desktop'&&plan)throw Error('MOBILE_PLAN_ON_DESKTOP');
+if(device==='mobile'){VP.bind(plan,index);if(plan)VP.complete(plan,index.widths);}
 function unionRanges(ranges){
  ranges=ranges.filter(x=>Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);
  let r=[];for(const x of ranges){let p=r.at(-1);if(p&&x.start<=p.end){p.end=Math.max(p.end,x.end)}else r.push({start:x.start,end:x.end});}return r;
@@ -43,6 +56,16 @@ function assemble(source,rangeSet){
   }
   return limit;
  }
+ function isNativeBackgroundGuard(header,start,end){
+  // Coverage can miss Elementor's suppression rules once the observer reveals
+  // the containers. Retain the native guard and its enclosing media queries.
+  if(!header.includes('.e-lazyloaded'))return false;
+  return /^\s*background-image\s*:\s*none\s*!\s*important\s*;?\s*$/i.test(source.slice(start,end))
+   && header.split(',').every(selector=>
+    /\.e-con\.e-parent(?![\w-])/.test(selector)
+    && /:not\(\s*\.e-lazyloaded\s*\)/.test(selector)
+    && /:not\(\s*\.e-no-lazyload\s*\)/.test(selector));
+ }
  function scan(start,limit){
   let result=[];
   for(let i=start;i<limit;){
@@ -62,7 +85,7 @@ function assemble(source,rangeSet){
    if(/^@(?:media|supports|container|layer|scope|document)\b/i.test(header)){
     const contents=scan(pos+1,end);
     if(contents.length){result.push(source.slice(i,pos+1)+contents.join('\n')+'}');atRules++;}
-   }else if(/^@font-face\b/i.test(header)||inUse(i,end+1)){
+   }else if(/^@font-face\b/i.test(header)||inUse(i,end+1)||isNativeBackgroundGuard(header,pos+1,end)){
     result.push(source.slice(i,end+1));selected++;
    }
    i=end+1;
@@ -81,6 +104,10 @@ for(const row of index.scenarios){
 }
 for(const [key,rows]of Object.entries(groups)){
  const [lang,cssFile]=key.split('|');
+ if(plan)VP.complete(plan,rows.map(r=>r.width));
+ if(viewportPlan&&!sameWidths(rows.map(row=>row.width),viewportPlan.widths)){
+    errors.push({lang,cssFile,reason:'incomplete desktop viewport cohort'});continue;
+ }
  const file=path.join(out,rows[0].css_text_file);
  const source=fs.readFileSync(file,'utf8');
  let allRanges=[];for(const row of rows) allRanges.push(...JSON.parse(fs.readFileSync(path.join(out,row.ranges_file),'utf8')));
@@ -99,12 +126,13 @@ for(const [key,rows]of Object.entries(groups)){
     errors.push({lang,cssFile,reason:'WCML country/currency changed between viewport captures'});continue;
  }
  if(pageIds.length!==1||docHash.length!==1||sourceHash.length!==1){errors.push({lang,cssFile,reason:'inconsistent viewport sources',pageIds,docHash,sourceHash});continue;}
- let item={lang,route:rows[0].uri,device:'mobile',widths:rows.map(r=>r.width),css_file:cssFile,...(resolvedCurrency.length?{resolved_currency:resolvedCurrency[0]}:{}),
+ let item={lang,route:rows[0].uri,device,widths:rows.map(r=>r.width),css_file:cssFile,...(resolvedCurrency.length?{resolved_currency:resolvedCurrency[0]}:{}),
     ...(resolvedMarket.length?{resolved_market:resolvedMarket[0]}:{}),source_sha:sourceHash[0],source_bytes:rows[0].source_bytes,page_id:pageIds[0],dom_sha:docHash[0],critical_file:outputFile,critical_sha:outHash,critical_bytes:Buffer.byteLength(css),stats,gate_status:'candidate'};
  candidates.push(item);
  console.log('ASSEMBLE_OK',JSON.stringify({lang,widths:item.widths,sourceCss:item.css_file,criticalKiB:Math.round(item.critical_bytes/1024),hash:outHash.slice(0,12)}));
 }
-const manifest={contract:'mad4b.mobile-critical.candidates.v1',host:index.host,captured_at:index.at,candidates,errors};
+const manifest={contract:'mad4b.'+device+'-critical.candidates.v1',device,host:index.host,captured_at:index.at,
+ ...(viewportPlan?{publish_eligible:false,viewport_plan:viewportPlan}:plan?{publish_eligible:false,viewport_plan:plan}:{}),candidates,errors};
 fs.writeFileSync(path.join(out,'candidates.json'),JSON.stringify(manifest,null,2));
 console.log('ASSEMBLE_DONE',JSON.stringify({candidates:candidates.length,errors:errors.length}));
 if(errors.length)process.exitCode=2;

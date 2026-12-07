@@ -23,6 +23,12 @@ final class MAD4B_SCP_Audit {
 
 	public static function record( $ability, array $summary, $status = 'ok', $join_transaction = false ) {
 		global $wpdb;
+		// Never implicitly commit an unrecognized caller transaction.
+		$join_transaction = (bool) $join_transaction || self::database_transaction_open();
+		if ( ! $join_transaction ) {
+			$safe = self::assert_standalone_transaction();
+			if ( is_wp_error( $safe ) ) return $safe;
+		}
 
 		$storage = self::storage_status();
 		if ( empty( $storage['ready'] ) ) {
@@ -39,10 +45,11 @@ final class MAD4B_SCP_Audit {
 		$summary_payload = self::summary_payload( $summary );
 		if ( is_wp_error( $summary_payload ) ) return $summary_payload;
 
-		$join_transaction = (bool) $join_transaction || self::database_transaction_open();
 		$owns_transaction = ! $join_transaction;
 
 		if ( $owns_transaction ) {
+			$safe = self::assert_standalone_transaction();
+			if ( is_wp_error( $safe ) ) return $safe;
 			$started = $wpdb->query( 'START TRANSACTION' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			if ( false === $started ) {
 				return new WP_Error( 'mad4b_audit_transaction_start_failed', 'Unable to start append-only audit transaction.', array( 'db_error' => $wpdb->last_error ) );
@@ -146,6 +153,19 @@ final class MAD4B_SCP_Audit {
 
 	public static function transaction_rolled_back() {
 		self::$pending_dispatch = array();
+	}
+
+	/** Standalone append must not terminate another transaction. Joined
+	 * callers retain their original explicit dispatch responsibilities. */
+	private static function assert_standalone_transaction() {
+		if ( ! class_exists( 'MAD4B_SCP_Database_Transaction_Guard' ) )
+			require_once __DIR__ . '/class-mad4b-scp-database-transaction-guard.php';
+		$state = MAD4B_SCP_Database_Transaction_Guard::assert_no_external_transaction();
+		if ( is_wp_error( $state ) ) return new WP_Error(
+			'mad4b_audit_unrecognized_transaction',
+			'Audit append requires a standalone transaction or an explicit joined transaction owner.'
+		);
+		return true;
 	}
 
 	private static function database_transaction_open() {
@@ -420,7 +440,7 @@ final class MAD4B_SCP_Audit {
 			),
 			ARRAY_A
 		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		if ( ! is_array( $rows ) ) return new WP_Error( 'mad4b_execution_attempt_audit_lookup_failed', 'Execution attempt audit lookup failed.', array( 'db_error' => $wpdb->last_error ) );
+		if ( $wpdb->last_error || ! is_array( $rows ) ) return new WP_Error( 'mad4b_execution_attempt_audit_lookup_failed', 'Execution attempt audit lookup failed.', array( 'db_error' => $wpdb->last_error ) );
 		$rows = array_reverse( $rows );
 		$events = array();
 		foreach ( $rows as $row ) {
@@ -432,13 +452,17 @@ final class MAD4B_SCP_Audit {
 			if ( ! in_array( $reason, array( 'execution_checkpoint', 'unified_execution_receipt_committed' ), true ) ) continue;
 			$events[] = $entry;
 		}
+		// A verified newer chain cannot certify a lookup from an older head.
+		$chain_valid = self::verify_chain();
+		$head_consistent = ! empty( $status['head_consistent'] ) && $status === self::storage_status();
 		return array(
 			'contract' => 'mad4b.execution-attempt-audit.v1',
 			'execution_attempt_sha256' => $attempt,
 			'chain' => self::CHAIN,
-			'chain_valid' => self::verify_chain(),
-			'head_consistent' => ! empty( $status['head_consistent'] ),
+			'chain_valid' => $chain_valid,
+			'head_consistent' => $head_consistent,
 			'count' => count( $events ),
+			'scan_bound_reached' => count( $rows ) >= $limit,
 			'events' => $events,
 			'read_only' => true,
 			'mutation_performed' => false,
@@ -456,7 +480,7 @@ final class MAD4B_SCP_Audit {
 		$head=self::storage_status();if(empty($head['ready'])||empty($head['head_initialized'])||$head['event_count']>=self::HIGH_VOLUME_THRESHOLD_EVENTS)return $out;
 		$lookup=self::execution_checkpoint_events($attempt,50);
 		if(is_wp_error($lookup)||empty($lookup['chain_valid'])||empty($lookup['head_consistent']))return $out;
-		if($lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
+		if(($lookup['scan_bound_reached']??true)||$lookup['count']>=50){$out['state']='RECEIPT_PROJECTION_BOUND_REACHED';return $out;}
 		$events=array_values(array_filter($lookup['events'],static fn($e)=>($e['summary']['reason_code']??null)==='unified_execution_receipt_committed'));
 		if(count($events)!==1){$out['state']=$events?'RECEIPT_PROJECTION_AMBIGUOUS':'RECEIPT_PROJECTION_NOT_FOUND';return $out;}
 		$e=$events[0];$s=$e['summary'];$r=$s['execution_receipt']??null;$sha=$s['execution_receipt_sha256']??null;
@@ -851,3 +875,13 @@ final class MAD4B_SCP_Audit {
 		}
 	}
 }
+
+// Register the native storage provider from its owning plugin.
+add_filter('mad4b/platform/event_storage_providers',static function($entries){
+ if(!is_array($entries)||!class_exists('MAD4B_SCP_Audit',false))return $entries;
+ $status=MAD4B_SCP_Audit::storage_status();
+ $entries[]=['id'=>'scp_audit','owner'=>'mad4b-site-control-plane',
+  'append_only'=>true,'join_transaction'=>true,
+  'ready'=>is_array($status)&&!empty($status['ready'])&&!empty($status['head_initialized'])];
+ return $entries;
+});

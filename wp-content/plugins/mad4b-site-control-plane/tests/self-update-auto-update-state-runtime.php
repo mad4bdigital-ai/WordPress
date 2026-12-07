@@ -71,7 +71,7 @@ final class MAD4B_SCP_Site_Profile {
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-self-update.php';
 
 $observe = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'wordpress_auto_update_state' );
-$observe->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $observe->setAccessible( true );
 $plugin = 'mad4b-site-control-plane/mad4b-site-control-plane.php';
 
 // Selected + WordPress-recognized metadata = enabled even when there is no
@@ -115,7 +115,7 @@ if ( ! empty( $state['effective_enabled'] ) || ! in_array( 'wordpress_plugin_aut
 }
 
 $environment_allowed = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'environment_allowed' );
-$environment_allowed->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $environment_allowed->setAccessible( true );
 $GLOBALS['mad4b_effective_environment'] = 'staging';
 $GLOBALS['mad4b_profile_write_allowed'] = true;
 if ( true !== $environment_allowed->invoke( null, false ) ) {
@@ -189,7 +189,7 @@ if ( empty( $links['mad4b_update_check'] ) ) {
 
 // Inspect metadata without an enrolled profile, without network or mutations.
 $local_observation = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'local_package_observation' );
-$local_observation->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $local_observation->setAccessible( true );
 $state = $local_observation->invoke( null );
 if ( 'root_unavailable' !== $state['provenance_file_state']
     || $state['site_profile_required_for_observation'] || $state['integrity_verified']

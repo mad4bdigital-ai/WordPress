@@ -48,6 +48,8 @@ final class MAD4B_SCP_Delegation_Mode {
     public static function authenticated_user( $identity ) {
         if ( self::DELEGATED !== self::mode_for_identity( $identity )
             || ( $identity['authenticated'] ?? null ) !== true ) return null;
+        if ( ! is_string( $identity['subject_fingerprint'] ?? null )
+            || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $identity['subject_fingerprint'] ) ) return null;
         $id = isset( $identity['wp_user_id'] ) ? absint( $identity['wp_user_id'] ) : 0;
         if ( $id < 1 || $id !== get_current_user_id()
             || ! class_exists( 'MAD4B_SCP_Policy' )
@@ -65,9 +67,11 @@ final class MAD4B_SCP_Delegation_Mode {
             if ( ! is_array( $mapped )
                 || ( $mapped['authenticated'] ?? null ) !== true
                 || $id !== (int) ( $mapped['wp_user_id'] ?? 0 )
-                || ! hash_equals( (string) ( $mapped['subject_fingerprint'] ?? '' ),
+                || ! is_string( $mapped['subject_fingerprint'] ?? null )
+                || ! hash_equals( $mapped['subject_fingerprint'],
                     (string) ( $identity['subject_fingerprint'] ?? '' ) ) ) return null;
-            if ( ! in_array( 'mad4b:read', $identity['token_scopes'] ?? array(), true ) ) return null;
+            if ( ! is_array( $identity['token_scopes'] ?? null )
+                || ! in_array( 'mad4b:read', $identity['token_scopes'], true ) ) return null;
         } elseif ( 'wp_app_password' === ( $identity['subject_type'] ?? '' )
             && 'wp_application_password' === ( $identity['auth_method'] ?? '' )
             && 'wordpress_application_password' === ( $identity['origin'] ?? '' ) ) {
@@ -79,7 +83,8 @@ final class MAD4B_SCP_Delegation_Mode {
             $verified = MAD4B_SCP_Application_Password_Agent_Bridge::verified_context();
             if ( ! is_array( $verified )
                 || $id !== (int) ( $verified['wp_user_id'] ?? 0 )
-                || ! hash_equals( (string) ( $verified['subject_fingerprint'] ?? '' ),
+                || ! is_string( $verified['subject_fingerprint'] ?? null )
+                || ! hash_equals( $verified['subject_fingerprint'],
                     (string) ( $identity['subject_fingerprint'] ?? '' ) ) ) return null;
         } else {
             return null;
@@ -157,8 +162,14 @@ final class MAD4B_SCP_Delegation_Mode {
      * excludes raw SQL, host commands, filesystem editing, secrets, release
      * control and breakglass operations.
      */
-    public static function native_write_abilities() {
-        return array(
+    /**
+     * One reviewed authority declaration, with independent execution lanes.
+     * Membership is structural, never an authorization result. Provider
+     * registration alone cannot expand the native principal execution set.
+     */
+    public static function native_principal_contracts() {
+        $contracts = array();
+        foreach ( array(
             'mad4b/content-job-create',
             'mad4b/content-job-transition',
             'mad4b/content-job-cancel',
@@ -172,14 +183,31 @@ final class MAD4B_SCP_Delegation_Mode {
             'mad4b/hub-executor-submit-keywords',
             'mad4b/hub-jetengine-consumer-configure',
             'mad4b/hub-jetengine-consumer-activate',
-            // Reviewed native WordPress reversible adapters. Their exact
-            // object permission, provider certification, schema and Journal
-            // gates remain enforced by Authorization and Mutation_Principal.
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => true, 'reversible_journal' => false );
+        foreach ( array(
+            'mad4b/content-create-post',
+            'mad4b/taxonomy-create-term',
+            'mad4b/taxonomy-set-object-terms',
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => false, 'reversible_journal' => true );
+        foreach ( array(
             'seo/update-meta',
             'media/update-metadata',
-            // Same exact reversible and WP-user-authorized media capability.
             'media/set-featured',
-        );
+        ) as $name ) $contracts[$name] = array( 'execution_boundary' => true, 'reversible_journal' => true );
+        return $contracts;
+    }
+
+    public static function native_write_abilities() {
+        return self::native_principal_abilities_for_lane( 'execution_boundary' );
+    }
+
+    public static function native_principal_abilities_for_lane( $lane ) {
+        if ( ! in_array( $lane, array( 'execution_boundary', 'reversible_journal' ), true ) ) return array();
+        $names = array();
+        foreach ( self::native_principal_contracts() as $name => $contract ) {
+            if ( true === ( $contract[$lane] ?? null ) ) $names[] = $name;
+        }
+        return $names;
     }
 
     /**

@@ -5,6 +5,9 @@
  */
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts',static function(){
- $file=WPMU_PLUGIN_DIR.'/header-control-appearance.css';
- wp_enqueue_style('header-control-appearance',plugins_url('header-control-appearance.css',(WPMU_PLUGIN_DIR.'/header-control-appearance.php')),[],(string)filemtime($file));
+ $root=dirname(__DIR__,2);
+ $asset='assets/presentation/header-control-appearance.css';
+ $file=$root.'/'.$asset;
+ if(!is_readable($file))return;
+ wp_enqueue_style('header-control-appearance',plugins_url($asset,$root.'/mad4b-platform.php'),[],hash_file('sha256',$file));
 },99);

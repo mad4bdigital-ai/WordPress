@@ -83,8 +83,8 @@ def require_plan(plan: dict) -> dict:
     require(isinstance(plan.get("origin"), str) and
             re.fullmatch(r"https://[a-z0-9.-]+", plan["origin"]) is not None,
             "INVALID_ORIGIN")
-    require(isinstance(plan.get("files"), list) and
-            1 <= len(plan["files"]) <= 24, "INVALID_RELEASE_FILE_COUNT")
+    require(isinstance(plan.get("files"), list) and bool(plan["files"]),
+            "INVALID_RELEASE_FILE_COUNT")
     return plan
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hermetic static safety regression for original MAD4B browser QA coordinator."""
 from pathlib import Path
-import subprocess,unittest
+import subprocess,tempfile,unittest
 ROOT=Path(__file__).resolve().parents[1]
 class TestCoordinator(unittest.TestCase):
  def test_shell_parses(self):
@@ -10,11 +10,40 @@ class TestCoordinator(unittest.TestCase):
  def test_global_lock_and_no_fd_collision(self):
   s=(ROOT/'qa-coordinator.sh').read_text()
   self.assertIn('/run/lock/mad4b-native-lazy-browser-global.lock',s)
-  self.assertIn('exec 199>',s)
-  self.assertIn('flock -w "$wait_sec" 199',s)
+  self.assertIn('flock --close -w "$wait_sec" -E "$lock_busy"',s)
+  self.assertIn('exec "$@"',s)
+  self.assertNotIn('exec 199>',s)
   self.assertIn('MAD4B_BROWSER_QA_DEFERRED_LOCK',s)
   self.assertNotIn('docker stop',s)
   self.assertNotIn('docker rm -f',s)
+ def test_flock_supervisor_does_not_pass_lock_to_children(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   lock=Path(tmp)/'slot.lock'
+   # While the foreground job is alive the lock must be busy. A
+   # background child sleeping past its exit must not extend ownership.
+   job='flock -n "$1" true; busy=$?; sleep 1 </dev/null >/dev/null 2>&1 & test "$busy" = 1'
+   r=subprocess.run(['flock','--close',str(lock),'bash','-c',job,'qa',str(lock)],timeout=3)
+   self.assertEqual(r.returncode,0)
+   r=subprocess.run(['flock','-n',str(lock),'true'],timeout=2)
+   self.assertEqual(r.returncode,0)
+ def test_manual_worker_argv_and_exit_status_in_isolated_slot(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   directory=Path(tmp)
+   lock=directory/'slot.lock'
+   load=directory/'loadavg'
+   load.write_text('0.00 0.00 0.00\n')
+   source=(ROOT/'qa-coordinator.sh').read_text()
+   source=source.replace('/run/lock/mad4b-native-lazy-browser-global.lock',str(lock))
+   source=source.replace('/proc/loadavg',str(load))
+   runner=directory/'coordinator.sh'
+   runner.write_text(source)
+   r=subprocess.run(['bash',str(runner),'manual','/usr/bin/timeout','2',
+                     'bash','-c','printf "<%s>\\n" "$1"; exit 42','worker','two words'],
+                    capture_output=True,text=True,timeout=5)
+   self.assertEqual(r.returncode,42,r.stderr)
+   self.assertIn('MAD4B_BROWSER_QA_ADMITTED job=manual',r.stdout)
+   self.assertIn('<two words>',r.stdout)
+   self.assertEqual(subprocess.run(['flock','-n',str(lock),'true'],timeout=2).returncode,0)
  def test_preserved_original_jobs(self):
   s=(ROOT/'qa-coordinator.sh').read_text()
   for mode in ['private-mobile-wayfa','frontend-wayfa','presentation','tour-story','manual']:

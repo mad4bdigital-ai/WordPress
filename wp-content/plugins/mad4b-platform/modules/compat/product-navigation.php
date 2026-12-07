@@ -146,12 +146,11 @@ add_filter('elementor/frontend/builder_content_data',function($data,$post_id){
     return $walk($data);
 },20,2);
 add_action('wp_enqueue_scripts',function(){
-    $legacy=WPMU_PLUGIN_DIR.'/product-navigation.css';
-    $portable=dirname(__DIR__,2).'/legacy-mu-tree/top-level-assets/product-navigation.css';
-    if(is_readable($legacy)) $url=plugins_url('product-navigation.css',WPMU_PLUGIN_DIR.'/product-navigation.php');
-    elseif(is_readable($portable)) $url=plugins_url('legacy-mu-tree/top-level-assets/product-navigation.css',dirname(__DIR__,2).'/mad4b-platform.php');
-    else return;
-    wp_enqueue_style('product-native-navigation',$url,[],'20261026.2');
+    $root=dirname(__DIR__,2);
+    $asset='assets/presentation/product-navigation.css';
+    $file=$root.'/'.$asset;
+    if(!is_readable($file)) return;
+    wp_enqueue_style('product-native-navigation',plugins_url($asset,$root.'/mad4b-platform.php'),[],hash_file('sha256',$file));
 });
 // Elementor output caching must never freeze a policy/language projection.
 add_filter('elementor/element/is_dynamic_content',function($dynamic,$raw){return $dynamic || str_contains($raw['settings']['_css_classes']??'','product-navigation-generated') || str_contains($raw['settings']['_css_classes']??'','product-native-navigation');},20,2);

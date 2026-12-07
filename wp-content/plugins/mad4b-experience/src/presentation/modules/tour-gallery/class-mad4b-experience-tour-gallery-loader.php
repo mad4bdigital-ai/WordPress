@@ -6,7 +6,7 @@ final class MAD4B_Experience_Tour_Gallery_Loader_V1 {
         foreach (['mad4b-tour-gallery-popup-layout.php',
             'mad4b-tour-gallery-popup-layout/frame-focus-tag.php',
             'mad4b-tour-gallery-popup-layout/frames.js'] as $file) {
-            if (!is_file(__DIR__.'/'.$file) || !is_readable(__DIR__.'/'.$file)) return false;
+            if (!is_file(__DIR__.'/'.$file) || !is_readable(__DIR__.'/'.$file) || is_link(__DIR__.'/'.$file)) return false;
         }
         return true;
     }

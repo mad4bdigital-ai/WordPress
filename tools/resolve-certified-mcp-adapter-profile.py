@@ -11,13 +11,20 @@ import json
 from pathlib import Path
 import re
 import shlex
-from urllib.parse import urlsplit
 
 SHA = re.compile(r"[a-f0-9]{64}\Z")
 TARGET = re.compile(r"target-(\d+\.\d+\.\d+)\Z")
 
 class ProfileDenied(ValueError):
     pass
+
+def official_adapter_urls(version: str) -> frozenset[str]:
+    """Match the exact official distributions accepted by release publication."""
+    return frozenset({
+        f'https://github.com/WordPress/mcp-adapter/releases/download/v{version}/mcp-adapter.zip',
+        f'https://downloads.wordpress.org/plugin/mcp-adapter.{version}.zip',
+    })
+
 
 def resolve(config: Path, label: str) -> dict[str, str]:
     match = TARGET.fullmatch(label)
@@ -43,9 +50,8 @@ def resolve(config: Path, label: str) -> dict[str, str]:
     if (not isinstance(archive_sha, str) or SHA.fullmatch(archive_sha) is None
             or not isinstance(autoload_sha, str) or SHA.fullmatch(autoload_sha) is None
             or type(archive_bytes) is not int or archive_bytes <= 0
-            or not isinstance(url, str) or len(url) > 2048
-            or urlsplit(url).scheme != 'https' or not urlsplit(url).hostname
-            or urlsplit(url).username or urlsplit(url).password):
+            or not isinstance(url, str)
+            or url not in official_adapter_urls(version)):
         raise ProfileDenied('EXACT_CERTIFIED_ADAPTER_DIGEST_OR_URL_INVALID')
     return {
         'TARGET_VERSION': version,

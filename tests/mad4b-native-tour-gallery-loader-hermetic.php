@@ -9,9 +9,25 @@ function do_action($h,...$args){$GLOBALS['events'][]=$h;}
 $case=$argv[1]??'native';
 $GLOBALS['hooks']=[];
 function add_action($hook,$callback,$priority=10,$args=1){$GLOBALS['hooks'][$hook][]=$callback;}
-function did_action($hook){return (int)($GLOBALS['case']==='late'&&$hook==='elementor/dynamic_tags/register');}
+function did_action($hook){return (int)(in_array($GLOBALS['case'],['late','bridge-late'],true)&&$hook==='elementor/dynamic_tags/register');}
 function check($ok,$message){if(!$ok)throw new \RuntimeException($message);}
-if($case==='existing')require $root.'/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php';
+$bridge=$root.'/modules/presentation/tour-gallery/mad4b-tour-gallery-popup-layout.php';
+if(in_array($case,['bridge-late','bridge-missing','bridge-mu-first'],true)){
+    $mu=dirname(WP_PLUGIN_DIR).'/mu-plugins/mad4b-tour-gallery-popup-layout.php';
+    require $mu;
+    require $bridge;
+    if($case==='bridge-mu-first'){
+        check(class_exists('MAD4B_JetEngine_Elementor_Frame_Focus_V2',false),'canonical owner loaded');
+        check(count($GLOBALS['hooks']['elementor/dynamic_tags/register']??[])===1,'single tag registration across both bridges');
+        check(count($GLOBALS['hooks']['wp_enqueue_scripts']??[])===2,'single gallery asset registration pair');
+    }else{
+        check(!class_exists('MAD4B_JetEngine_Elementor_Frame_Focus_V2',false),'partial or late component not loaded');
+        check(empty($GLOBALS['hooks']),'no premature hook registration');
+        check(($GLOBALS['events']??[])===['mad4b/tour_gallery/hold','mad4b/tour_gallery/hold'],'both compatibility holds observed');
+    }
+    echo "PASS $case\n";exit;
+}
+if($case==='existing')require $bridge;
 if($case==='native') {class MAD4B_Tour_Layout_Control_V1 {}}
 if($case==='standalone'){
     require $owner.'/class-mad4b-experience-tour-gallery-loader.php';

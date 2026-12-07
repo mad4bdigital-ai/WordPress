@@ -1,0 +1,32 @@
+[Unit]
+Description=MAD4B enrolled Staging Host identity signer (privilege-separated Unix socket)
+After=local-fs.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/mad4b-company-transport/host-runner-readonly-toursdev-v129/mad4b_host_identity_socket.py --profile /opt/mad4b-company-transport/host-runner-readonly-toursdev-v129/profile.json --socket /run/mad4b-host-runner/identity.sock --service-user mad4b-delegated-signer
+Restart=on-failure
+RestartSec=3
+UMask=0077
+RuntimeDirectory=mad4b-host-runner
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=CAP_CHOWN CAP_SETGID CAP_SETUID CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+AmbientCapabilities=CAP_CHOWN CAP_SETGID CAP_SETUID CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadOnlyPaths=/opt/mad4b-company-transport/host-runner-readonly-toursdev-v129
+ReadWritePaths=/run/mad4b-host-runner
+
+[Install]
+WantedBy=multi-user.target

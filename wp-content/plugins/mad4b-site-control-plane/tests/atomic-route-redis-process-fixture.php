@@ -34,6 +34,7 @@ foreach(['database-topology','database-transaction-guard','resource-constraint-s
 $guard=MAD4B_SCP_Database_Transaction_Guard::class;
 if($phase==='seed'){
  $installed=MAD4B_SCP_Schema::install_or_upgrade();
+ if(is_wp_error($installed))throw new RuntimeException('fixture schema install: '.$installed->get_error_code().': '.$installed->get_error_message());
  ck($installed===true,'original governance schema installed in fixture');
 }
 

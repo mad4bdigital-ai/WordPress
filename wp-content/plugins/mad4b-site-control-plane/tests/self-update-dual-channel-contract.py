@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import re
 
 root = Path("wp-content/plugins/mad4b-site-control-plane")
+
+def run_php_fixture(name):
+    fixture = root / "tests" / name
+    if not fixture.is_file():
+        raise SystemExit("required PHP lifecycle fixture missing: " + name)
+    # The Docker Local CI Python image has no PHP runtime. Each PHP fixture is
+    # also an explicit, pinned PHP-image gate; PHP-enabled CI retains execution.
+    if shutil.which("php"):
+        subprocess.run(["php", str(fixture)], check=True)
+
 self_update = (root / "includes" / "class-mad4b-scp-self-update.php").read_text(encoding="utf-8")
 continuation = (root / "includes" / "class-mad4b-scp-post-update-continuation.php").read_text(encoding="utf-8")
 peer_governance = (root / "includes" / "class-mad4b-scp-mcp-peer-governance.php").read_text(encoding="utf-8")
@@ -400,10 +411,9 @@ for marker in (
         raise SystemExit(f"durable update-attempt transport evidence missing: {marker}")
 
 
-subprocess.run(
-    ["php", str(root / "tests" / "mcp-peer-admin-rest-lifecycle-runtime.php")],
-    check=True,
-)
+peer_lifecycle_fixture = root / "tests" / "mcp-peer-admin-rest-lifecycle-runtime.php"
+if not peer_lifecycle_fixture.is_file():
+    raise SystemExit("MCP peer admin REST lifecycle PHP fixture missing; run its dedicated PHP gate")
 
 notice = self_update.split("public static function native_update_notice()", 1)[1].split("private static function redirect_native_result", 1)[0]
 for marker in (
@@ -813,10 +823,13 @@ for marker in (
 ):
     if marker not in readback_runtime:
         raise SystemExit(f"same-request self-update runtime regression fixture missing: {marker}")
-subprocess.run(["php", str(root / "tests" / "self-update-readback-runtime.php")], check=True)
-subprocess.run(["php", str(root / "tests" / "self-update-auto-update-state-runtime.php")], check=True)
-subprocess.run(["php", str(root / "tests" / "self-update-pointer-runtime.php")], check=True)
-subprocess.run(["php", str(root / "tests" / "self-update-candidate-drift-bootstrap-runtime.php")], check=True)
+for php_fixture in (
+    "self-update-readback-runtime.php",
+    "self-update-auto-update-state-runtime.php",
+    "self-update-pointer-runtime.php",
+    "self-update-candidate-drift-bootstrap-runtime.php",
+):
+    run_php_fixture(php_fixture)
 
 # Read-side plans remain directly projectable where operator action needs them.
 # Broad update status remains in the governed read/logical catalog so composite
@@ -1035,10 +1048,13 @@ for forbidden in ("pointer_contract_mismatch", "pointer_digest_invalid", "pointe
 for command in (
     ["python3", str(root / "tests" / "post-update-bottleneck-hardening-contract.py")],
     ["python3", str(root / "tests" / "schema-lifecycle-same-version-contract.py")],
-    ["php", str(root / "tests" / "runtime-restart-barrier-runtime.php")],
-    ["php", str(root / "tests" / "runtime-maintenance-lease-runtime.php")],
 ):
     subprocess.run(command, check=True)
+for php_fixture in (
+    "runtime-restart-barrier-runtime.php",
+    "runtime-maintenance-lease-runtime.php",
+):
+    run_php_fixture(php_fixture)
 
 print("mad4b.control-plane-self-update post-update bottleneck regressions: PASS")
 

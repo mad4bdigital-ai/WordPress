@@ -1,24 +1,37 @@
-"""Previous Italian LCP failure at 767 plus minor 768 FCP loss remains
+"""A 767px LCP failure plus minor 768px FCP loss remains
 eligible for an independent 599 test. Seven-width proof still mandatory."""
 import copy,importlib.util,json,pathlib,sys,tempfile
 D=pathlib.Path(sys.argv[1]);spec=importlib.util.spec_from_file_location('fallback',D/'safe-cap-fallback.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-orig=json.load(open('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/source/20261117T022240Z/verification.json'))
-candidate=json.load(open('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/source/20261117T022240Z/candidates.json'))
-state=json.load(open('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/source/20261117T022240Z/site.json'))
-selection=json.load(open('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/source/20261117T022240Z/selection.json'))
-trial=json.load(open('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116/source/safe-599-responsive-experiment-20261117/verification.json'))
+widths=sorted(m.PRIMARY)
+orig={'contract':'mad4b.mobile-critical.qa.v1',
+      'gates':{'it':{'decision':'hold','widths':widths,'adaptiveMaxWidth':767}},
+      'results':[
+          {'lang':'it','width':w,'pass':w not in (767,768),
+           'fcpGain':-150 if w==768 else 350,'lcpReg':900 if w==767 else 100,
+           'baseline':{'status':200,'lcp':3200},
+           'variant':{'status':200,'rewritten':True,'errors':[],'failedCss':[]}}
+          for w in widths
+      ],'tested':len(widths)}
+row={'lang':'it','route':'/it/','source_sha':'a'*64}
+candidate={'contract':'mad4b.mobile-critical.candidates.v1','host':'tours.dev.mad4b.com',
+           'candidates':[row]}
+state={'site_host':'tours.dev.mad4b.com','native_breakpoint':767}
+selection={'site':'source','routes':[{'locale':'it','route':'/it/',
+           'status':'needs_native_browser_qa','css_sha':row['source_sha']}]}
+full={'contract':'mad4b.mobile-critical.qa.v1',
+      'gates':{'it':{'decision':'passed_evidence','widths':sorted(m.SAFE),'adaptiveMaxWidth':599}},
+      'results':[{'lang':'it','width':w,'pass':True} for w in sorted(m.SAFE)],
+      'tested':len(m.SAFE)}
 n=0
 def ok(label,v):
  global n
  assert v,label;n+=1;print('PASS',label)
-ok('real Italian 767+768 QA eligible for independently measured 599px',
+ok('Italian 767+768 edge case eligible for independent 599px QA',
  m.qualifies_for_independent_599_trial(orig,'it'))
 rows=m.safe_candidates(orig,candidate,selection,state)
-ok('real Italian source CSS candidate selected without certifying',len(rows)==1 and rows[0]['lang']=='it')
-full=copy.deepcopy(trial);full['gates']={'it':full['gates']['it']}
-full['results']=[x for x in full['results'] if x['lang']=='it']
-ok('seven-width independent Italian result genuinely passing',set(x['width'] for x in full['results'])==m.SAFE and full['gates']['it']['decision']=='passed_evidence')
+ok('Italian source CSS candidate selected for a separate trial',len(rows)==1 and rows[0]['lang']=='it')
+ok('independent Italian fixture contains seven passing widths',set(x['width'] for x in full['results'])==m.SAFE and full['gates']['it']['decision']=='passed_evidence')
 def merge(primary,trial):
  with tempfile.TemporaryDirectory() as t:
   names=[pathlib.Path(t)/x for x in ('primary.json','trial.json','decision.json')]
@@ -26,7 +39,7 @@ def merge(primary,trial):
    p.write_text(json.dumps(data))
   return m.merge(*names)
 combined,accepted=merge(copy.deepcopy(orig),full)
-ok('independent seven-width proof eligible for real admission',accepted==['it'] and combined['gates']['it']['adaptiveMaxWidth']==599 and len(combined['results'])==7)
+ok('independent seven-width evidence eligible for admission',accepted==['it'] and combined['gates']['it']['adaptiveMaxWidth']==599 and len(combined['results'])==7)
 bad=copy.deepcopy(orig)
 next(x for x in bad['results'] if x['width']==768)['fcpGain']=-600
 ok('severe desktop FCP loss refuses fallback trial',not m.qualifies_for_independent_599_trial(bad,'it'))

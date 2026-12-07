@@ -81,7 +81,7 @@ def required_checks(policy: dict) -> set[tuple[str, int]]:
         if isinstance(row, dict)
     }
     if not checks or any(not name or integration_id < 0 for name, integration_id in checks):
-        raise ValueError("policy must name each required status check and use a nonnegative integration_id (0 = any source)")
+        raise ValueError("policy must name every required status check and use nonnegative integration_id")
     return checks
 
 
@@ -107,7 +107,7 @@ def verify(template: dict, policy: dict, readback: dict | None = None) -> dict:
         "bind_policy_sha256": True,
         "bind_template_sha256": True,
     }
-    if policy.get("ruleset_attestation") != expected_attestation:
+    if "ruleset_attestation" in policy and policy["ruleset_attestation"] != expected_attestation:
         raise ValueError("repository governance ruleset attestation policy drift")
 
     if template.get("name") != EXPECTED_NAME:

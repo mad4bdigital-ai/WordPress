@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import hashlib
+import re
+import stat
 from pathlib import Path
 from typing import Callable
 
@@ -18,6 +21,61 @@ capability_checks = release.capability_checks
 import original_313_code_release_contract as original
 import original_313_host_handler as handler
 
+
+
+TOURS_CENTRAL_SITE_UUID = "e5e64bca-ed62-48d2-b2b3-dff693cd702a"
+TOURS_CENTRAL_COMPANY = "tours-central"
+TOURS_CENTRAL_ENVIRONMENT = "staging"
+HTML_EPOCH_STATE = Path("/var/lib/mad4b/company-release-html-epoch/processed")
+HTML_RELEVANT = re.compile(r"^wp-content/(?:mu-plugins|plugins|themes)/.+\.(?:php|js|mjs)$", re.I)
+
+def require_html_cache_reconciled(plan: dict, receipt_path: Path, receipt: dict, *,
+                                  marker_root: Path = HTML_EPOCH_STATE) -> None:
+    """Gate Original313 readback on the exact host HTML-epoch reconciliation.
+
+    Other sites and non-HTML releases retain their existing independent flow.
+    A Tours.dev PHP/JS release cannot reach Original313 readback until the
+    timer's root-private marker binds the exact immutable receipt digest.
+    """
+    identity=(plan.get("company"),plan.get("environment"),plan.get("site_uuid"))
+    expected=(TOURS_CENTRAL_COMPANY,TOURS_CENTRAL_ENVIRONMENT,TOURS_CENTRAL_SITE_UUID)
+    if identity != expected:
+        return
+    files=plan.get("files")
+    if not isinstance(files,list):
+        raise handler.NotEnrolled("HTML_CACHE_RELEASE_FILE_LIST_INVALID")
+    needs_html=any(isinstance(row,dict) and isinstance(row.get("target"),str)
+                   and HTML_RELEVANT.fullmatch(row["target"]) for row in files)
+    if not needs_html:
+        return
+    marker=marker_root/(str(receipt.get("nonce", ""))+".json")
+    if marker_root.is_symlink() or not marker_root.is_dir():
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_NOT_RECORDED")
+    root_stat=marker_root.stat()
+    if root_stat.st_uid != 0 or stat.S_IMODE(root_stat.st_mode) & 0o077:
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_STORE_UNTRUSTED")
+    if marker.is_symlink() or not marker.is_file():
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_PENDING")
+    marker_stat=marker.stat()
+    if marker_stat.st_uid != 0 or stat.S_IMODE(marker_stat.st_mode) & 0o077 or marker_stat.st_size > 100_000:
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_MARKER_UNTRUSTED")
+    try:
+        proof=json.loads(marker.read_text())
+        actual=hashlib.sha256(receipt_path.read_bytes()).hexdigest()
+    except (OSError,ValueError):
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_PROOF_INVALID")
+    action=proof.get("action") if isinstance(proof,dict) else None
+    expected_files=sorted(row["target"] for row in plan["files"])
+    observed_files=proof.get("files") if isinstance(proof,dict) else None
+    if (proof.get("contract") != "mad4b.company-release-html-epoch-reconcile.v1"
+        or proof.get("nonce") != receipt.get("nonce")
+        or proof.get("plan_sha256") != receipt.get("plan_sha256")
+        or proof.get("receipt_sha256") != actual
+        or not isinstance(observed_files,list)
+        or sorted(observed_files) != expected_files
+        or not isinstance(action,dict)
+        or action.get("status") not in ("ROTATED_VERIFIED","ALREADY_CURRENT")):
+        raise handler.NotEnrolled("HTML_CACHE_RECONCILIATION_NOT_VERIFIED")
 
 def fresh_file_sha256(plan: dict) -> dict[str, str | None]:
     root = Path(plan["target_root"])
@@ -43,6 +101,7 @@ def independent_verify(
     php_check: Callable[[dict], None] = release.php_lint,
     fresh_read: Callable[[dict], dict] = fresh_file_sha256,
     receipt_read: Callable[[Path], dict] = handler.trusted_load,
+    cache_reconcile_check: Callable[[dict, Path, dict], None] = require_html_cache_reconciled,
 ) -> dict:
     # No metadata-based authorization. Original authority still checks
     # one actual Job and the original command SHA.
@@ -69,6 +128,7 @@ def independent_verify(
     # postimage drift. It must first finish a separately signed recovery.
     if receipt.get("state") != "APPLIED_VERIFIED":
         raise handler.NotEnrolled("INDEPENDENT_HOST_APPLY_NOT_VERIFIED")
+    cache_reconcile_check(plan, receipts / (nonce + ".json"), receipt)
     release.confirm_plan(plan, policy, expect_preimage=False)
     runtime_check(plan, policy)
     php_check(plan)

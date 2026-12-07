@@ -102,7 +102,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			);
 		}
 		$write_snapshot = self::write_snapshot( $plan );
-		$write_contracts = self::write_contract_fingerprint();
+		$write_contracts = self::write_contract_fingerprint( $contract_members );
 		if ( '' === $write_contracts ) return new WP_Error( 'mad4b_post_update_continuation_contract_unavailable', 'Exact write contracts must be observed before preparing update continuation.' );
 		$update_plan_sha256 = strtolower( trim( (string) $update_plan_sha256 ) );
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/', $update_plan_sha256 ) ) {
@@ -157,6 +157,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'actor' => $actor,
 			'write_snapshot' => $write_snapshot,
 			'write_contract_fingerprint' => $write_contracts,
+			'write_contract_members' => $contract_members,
 			'transport_snapshot' => $transport,
 			'previous_binding' => $previous_binding,
 			'authority_delta' => 'zero_required',
@@ -197,7 +198,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 	 * Persist exact previously approved grants, never inferred from an ability
 	 * catalog. This sealed snapshot is prepared BEFORE package replacement.
 	 */
-	private static function approved_grant_pairs( array $snapshot ) {
+	private static function approved_grant_pairs( array $snapshot, &$reusable = null ) {
+		$reusable = array();
 		if ( ! class_exists( 'MAD4B_SCP_Agent_Registry' ) ) return new WP_Error( 'mad4b_baseline_registry_unavailable', 'Grant registry unavailable.' );
 		$agent = MAD4B_SCP_Agent_Registry::get_agent_by_public_id( (string) ( $snapshot['agent_public_id'] ?? '' ) );
 		if ( is_wp_error( $agent ) || ! is_array( $agent ) || empty( $agent['id'] ) )
@@ -213,6 +215,10 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			$key = implode( "\0", $pair );
 			if ( isset( $seen[$key] ) ) return new WP_Error( 'mad4b_baseline_duplicate_grant', 'Duplicate grants cannot enter the approved baseline.' );
 			$seen[$key] = true; $pairs[] = $pair;
+			// The native grant creator uses v1 with empty resource constraints.
+			// Never interpret missing metadata or a constrained grant as equivalent.
+			if ( 'v1' === ( $row['resource_schema_version'] ?? null ) && is_string( $row['resource_constraints'] ?? null )
+				&& '[]' === trim( $row['resource_constraints'] ) ) $reusable[] = $pair;
 		}
 		usort( $pairs, static function ( $a, $b ) { return strcmp( implode( "\0", $a ), implode( "\0", $b ) ); } );
 		if ( count( array_filter( $pairs, static function ( $p ) { return 'mad4b-write' === $p['server_id']; } ) )
@@ -225,16 +231,53 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$baseline = get_option( self::BASELINE_OPTION, array() );
 		if ( ! self::baseline_valid( $baseline ) || ! isset( $baseline['approved_grants'] ) || ! is_array( $baseline['approved_grants'] ) ) return array();
 		$permit = self::read_permit();
-		if ( ! is_array( $permit ) || ! self::integrity_valid( $permit )
+		if ( ! self::permit_active( $permit ) || ! self::integrity_valid( $permit )
+			|| ! in_array( $permit['state'] ?? '', array( 'exact_readback_verified', 'pending_convergence' ), true )
 			|| ! isset( $permit['target_identity'], $permit['previous_binding'] )
 			|| ! is_array( $permit['target_identity'] ) || ! is_array( $permit['previous_binding'] )
 			|| ! self::identity_matches( $permit['previous_binding'], $baseline['previous_binding'] )
 			|| ! self::identity_matches( $permit['target_identity'], self::current_identity() )
 			|| ! self::continuation_release_valid( $permit ) ) return array();
+		$actor = $baseline['actor'] ?? array();
+		$user_id = (int) ( $actor['wp_user_id'] ?? 0 );
+		$user = $user_id > 0 ? get_userdata( $user_id ) : false;
+		if ( empty( $actor['oauth_attribution_complete'] ) || $actor !== ( $permit['actor'] ?? null )
+			|| ! $user || ! user_can( $user, 'manage_options' ) || ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id )
+			|| self::breakglass_enabled() || ! MAD4B_SCP_Site_Profile::write_enabled() ) return array();
+		// A historical allow is not proof that a missing grant was accidentally
+		// lost. A changed persisted grant set may be an intentional revocation.
+		// Keep the exact stored-record fence until an authenticated repair
+		// receipt distinguishes accidental loss from a deliberate change.
+		try {
+			$live_plan = MAD4B_SCP_Staging_Write_Authority::reconciliation_plan();
+		} catch ( Throwable $error ) {
+			return array();
+		}
+		$previous_records = $baseline['write_snapshot']['persisted_grant_records_fingerprint'] ?? null;
+		$current_records = is_array( $live_plan ) ? ( $live_plan['persisted_grant_records_fingerprint'] ?? null ) : null;
+		if ( ! is_string( $previous_records ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $previous_records )
+			|| ! is_string( $current_records ) || ! hash_equals( $previous_records, $current_records )
+			|| ( $baseline['write_snapshot']['agent_public_id'] ?? null ) !== ( $live_plan['agent_public_id'] ?? null ) ) return array();
+		$old_members = $baseline['write_contract_members'] ?? null;
+		$reuse = $baseline['unconstrained_grant_members'] ?? null;
+		if ( ! is_array( $old_members ) || ! is_array( $reuse ) || '' === self::write_contract_fingerprint( $live_members ) ) return array();
+		$transport = self::transport_snapshot();
+		if ( empty( $transport['inventory_ready'] ) || empty( $baseline['transport_snapshot']['fingerprint'] )
+			|| ! hash_equals( $baseline['transport_snapshot']['fingerprint'], $transport['fingerprint'] ) ) return array();
+		$eligible_pairs = array();
+		foreach ( $reuse as $pair ) {
+			if ( ! is_array( $pair ) || ! in_array( $pair, $baseline['approved_grants'], true ) ) return array();
+			$name = $pair['ability'];
+			// Transport contracts are not covered by the write-member digest.
+			// Until exact transport-member evidence exists, do not recreate them.
+			if ( 'mad4b-write' !== $pair['server_id'] || ! isset( $old_members[$name], $live_members[$name] )
+				|| ! hash_equals( $old_members[$name], $live_members[$name] ) ) continue;
+			$eligible_pairs[] = $pair;
+		}
 		return array(
 			'seal_verified' => true, 'captured_before_update' => true,
 			'audit_verified' => true,
-			'approved_grants' => $baseline['approved_grants'],
+			'approved_grants' => $eligible_pairs,
 			'site_uuid' => (string) ( $baseline['site']['site_uuid'] ?? '' ),
 			'profile_digest' => (string) ( $baseline['site']['profile_digest'] ?? '' ),
 			'agent_public_id' => (string) ( $baseline['write_snapshot']['agent_public_id'] ?? '' ),
@@ -258,7 +301,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			|| ! MAD4B_SCP_Staging_Write_Authority::effective() ) return new WP_Error( 'mad4b_authority_baseline_current_authority_required', 'A healthy exact candidate and unchanged grant inventory are required.' );
 		$actor = self::capture_actor();
 		$transport = self::transport_snapshot();
-		$contracts = self::write_contract_fingerprint();
+		$contracts = self::write_contract_fingerprint( $contract_members );
 		if ( empty( $transport['inventory_ready'] ) || '' === $contracts ) return new WP_Error( 'mad4b_authority_baseline_contract_unavailable', 'Exact transport and write contracts must be available.' );
 		if ( empty( $actor['oauth_attribution_complete'] ) ) {
 			$completed = self::read_permit();
@@ -291,12 +334,12 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( empty( $actor['oauth_attribution_complete'] ) ) return new WP_Error( 'mad4b_authority_baseline_actor_missing', 'Previously verified OAuth attribution is required; it cannot be inferred from an admin login.' );
 		$actor_user = get_userdata( (int) $actor['wp_user_id'] );
 		if ( ! $actor_user || ! user_can( $actor_user, 'manage_options' ) || ! MAD4B_SCP_Site_Profile::user_is_enrolled( (int) $actor['wp_user_id'] ) ) return new WP_Error( 'mad4b_authority_baseline_actor_revoked', 'The observed actor must still have enrolled administrator authority.' );
-		$approved_grants = self::approved_grant_pairs( $snapshot );
+		$approved_grants = self::approved_grant_pairs( $snapshot, $reusable_grants );
 		if ( is_wp_error( $approved_grants ) ) return $approved_grants;
-		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants,
+		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants, 'unconstrained_grant_members' => $reusable_grants,
 			'site' => array( 'site_uuid' => strtolower( MAD4B_SCP_Site_Profile::site_uuid() ), 'origin' => untrailingslashit( MAD4B_SCP_Site_Profile::current_origin() ), 'environment' => 'staging', 'profile_revision' => MAD4B_SCP_Site_Profile::revision(), 'profile_digest' => MAD4B_SCP_Site_Profile::profile_digest() ),
 			'actor' => $actor, 'previous_binding' => self::bounded_binding( $binding ), 'write_snapshot' => $snapshot, 'transport_snapshot' => $transport,
-			'write_contract_fingerprint' => $contracts, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
+			'write_contract_fingerprint' => $contracts, 'write_contract_members' => $contract_members, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
 		$baseline['seal'] = self::baseline_seal( $baseline );
 		$audit = self::audit( 'baseline-observed', array(), array( 'baseline_digest' => self::digest( $baseline ), 'previous_binding' => $baseline['previous_binding'], 'authorizing' => false ) );
 		if ( is_wp_error( $audit ) ) return $audit;
@@ -325,7 +368,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'state' => 'pending_convergence', 'classification' => self::CLASS_ZERO, 'classification_reasons' => array(), 'channel' => 'observed_manual_replacement',
 			'target_identity' => $target, 'release' => $release, 'site' => $baseline['site'], 'actor' => $baseline['actor'],
 			'previous_binding' => $baseline['previous_binding'], 'write_snapshot' => $baseline['write_snapshot'], 'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'baseline_digest' => self::digest( $baseline ),
+			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'write_contract_members' => $baseline['write_contract_members'] ?? null, 'baseline_digest' => self::digest( $baseline ),
 			'authority_delta' => 'zero_required', 'mutation_class' => 'candidate_binding_only', 'production_allowed' => false, 'breakglass_allowed' => false,
 			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL );
 		$permit['update_plan_sha256'] = self::digest( array( 'target' => $target, 'baseline_digest' => $permit['baseline_digest'] ) );
@@ -435,8 +478,12 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'write_snapshot' => $baseline['write_snapshot'],
 			'transport_snapshot' => $baseline['transport_snapshot'],
 			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
+			'write_contract_members' => $baseline['write_contract_members'] ?? null,
+			'approved_grants' => $baseline['approved_grants'] ?? null,
 		);
 		$delta = self::classify_current_delta( $preview );
+		$result['write_contract_delta'] = $delta['write_contract_delta'];
+		$result['selective_reconciliation_plan'] = $delta['selective_reconciliation_plan'];
 		$result['classification'] = isset( $delta['classification'] ) ? (string) $delta['classification'] : self::CLASS_HARD;
 		$result['reasons'] = isset( $delta['reasons'] ) && is_array( $delta['reasons'] )
 			? array_values( array_unique( array_map( 'sanitize_key', $delta['reasons'] ) ) )
@@ -475,22 +522,102 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			&& $baseline['expires_at'] - $baseline['captured_at'] <= self::BASELINE_TTL && hash_equals( self::baseline_seal( $baseline ), (string) $baseline['seal'] );
 	}
 
-	private static function write_contract_fingerprint() {
+	private static function write_contract_fingerprint( &$members = null ) {
+		$members = null;
 		if ( ! function_exists( 'wp_get_ability' ) || ! method_exists( 'MAD4B_SCP_Staging_Write_Authority', 'write_tools' ) ) return '';
 		$contracts = array();
-		foreach ( MAD4B_SCP_Staging_Write_Authority::write_tools() as $name ) {
-			$ability = wp_get_ability( $name );
-			foreach ( array( 'get_meta', 'get_input_schema', 'get_output_schema' ) as $method ) if ( ! is_object( $ability ) || ! is_callable( array( $ability, $method ) ) ) return '';
-			try {
+		try {
+			$names = MAD4B_SCP_Staging_Write_Authority::write_tools();
+			if ( ! is_array( $names ) ) return '';
+			foreach ( $names as $name ) {
+				if ( ! is_string( $name ) || '' === $name || isset( $contracts[ $name ] ) ) return '';
+				$ability = wp_get_ability( $name );
+				foreach ( array( 'get_meta', 'get_input_schema', 'get_output_schema' ) as $method ) if ( ! is_object( $ability ) || ! is_callable( array( $ability, $method ) ) ) return '';
 				$meta = $ability->get_meta();
 				if ( ! is_array( $meta ) ) return '';
 				$mcp = is_array( $meta['mcp'] ?? null ) ? $meta['mcp'] : array();
 				// Custom MAD4B metadata also carries authority and execution contracts.
 				unset( $mcp['label'], $mcp['description'] );
 				$contracts[ $name ] = array( 'input' => $ability->get_input_schema(), 'output' => $ability->get_output_schema(), 'annotations' => $meta['annotations'] ?? array(), 'governance' => $mcp );
-			} catch ( Throwable $error ) { return ''; }
+			}
+			if ( empty( $contracts ) ) return '';
+			$aggregate = self::digest( $contracts );
+			if ( '' === $aggregate ) return '';
+			$observed = array();
+			foreach ( $contracts as $name => $contract ) {
+				$hash = self::digest( $contract );
+				if ( '' === $hash ) return '';
+				$observed[$name] = $hash;
+			}
+			ksort( $observed, SORT_STRING );
+			$members = $observed;
+			return $aggregate;
+		} catch ( Throwable $error ) { return ''; }
+	}
+
+	/** Per-ability evidence is diagnostic only; legacy aggregate-only records remain valid. */
+	private static function write_contract_delta( $before, $after ) {
+		$result = array( 'state' => 'not_observed', 'added' => array(), 'removed' => array(), 'changed' => array(), 'unchanged_count' => null, 'authorizing' => false );
+		foreach ( array( $before, $after ) as $members ) {
+			if ( ! is_array( $members ) || empty( $members ) ) return $result;
+			foreach ( $members as $name => $hash ) {
+				if ( ! is_string( $name ) || '' === $name || ! is_string( $hash ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $hash ) ) return $result;
+			}
 		}
-		return empty( $contracts ) ? '' : self::digest( $contracts );
+		$result['state'] = 'observed';
+		$result['unchanged_count'] = 0;
+		foreach ( $before as $name => $hash ) {
+			if ( ! isset( $after[$name] ) ) $result['removed'][] = $name;
+			elseif ( ! hash_equals( $hash, $after[$name] ) ) $result['changed'][] = $name;
+			else ++$result['unchanged_count'];
+		}
+		foreach ( $after as $name => $hash ) if ( ! isset( $before[$name] ) ) $result['added'][] = $name;
+		foreach ( array( 'added', 'removed', 'changed' ) as $key ) sort( $result[$key], SORT_STRING );
+		return $result;
+	}
+
+	/** Read-only worklist; historical grants do not authorize restoration. */
+	private static function selective_reconciliation_plan( array $delta, $before, $after, $approved, $plan, $classification ) {
+		$result = array( 'state' => 'not_observed', 'rows' => array(), 'counts' => array(), 'authorizing' => false, 'mutation_performed' => false, 'automatic_execution_allowed' => false, 'shared_classification' => $classification );
+		if ( 'observed' !== ( $delta['state'] ?? null ) || ! is_array( $approved ) || ! is_array( $plan )
+			|| ! is_array( $plan['rows'] ?? null ) || count( $plan['rows'] ) !== count( $after )
+			|| count( $after ) !== ( $plan['write_tool_count'] ?? null ) ) return $result;
+		$prior = array();
+		foreach ( $approved as $pair ) {
+			if ( ! is_array( $pair ) || ! is_string( $pair['server_id'] ?? null ) ) return $result;
+			if ( 'mad4b-write' !== $pair['server_id'] ) continue;
+			$name = $pair['ability'] ?? null; $provider = $pair['provider'] ?? null;
+			if ( ! is_string( $name ) || ! isset( $before[$name] ) || isset( $prior[$name] )
+				|| ! is_string( $provider ) || '' === $provider ) return $result;
+			$prior[$name] = $provider;
+		}
+		if ( count( $prior ) !== count( $before ) ) return $result;
+		$live = array();
+		foreach ( $plan['rows'] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || ! isset( $after[$row['ability']] )
+				|| isset( $live[$row['ability']] ) || true !== ( $row['mounted'] ?? null )
+				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+				|| ! is_string( $row['grant_state'] ?? null ) ) return $result;
+			$live[$row['ability']] = $row;
+		}
+		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
+		sort( $names, SORT_STRING );
+		foreach ( $names as $name ) {
+			$old = $prior[$name] ?? null; $row = $live[$name] ?? null;
+			$provider = $row['provider'] ?? null; $grant = $row['grant_state'] ?? null;
+			if ( null === $row ) $action = 'review_retirement';
+			elseif ( 'explicit_deny' === $grant ) $action = 'preserve_deny';
+			elseif ( null === $old ) $action = 'evaluate_new_capability';
+			elseif ( $old !== $provider || ! hash_equals( $before[$name], $after[$name] ) ) $action = 'review_changed_contract';
+			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = 'retain_existing_grant';
+			elseif ( 'missing_exact_grant' === $grant && false === ( $row['exact_grant_present'] ?? null ) ) $action = 'review_missing_prior_grant';
+			else $action = 'review_grant_conflict';
+			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action );
+			$result['counts'][$action] = ( $result['counts'][$action] ?? 0 ) + 1;
+		}
+		ksort( $result['counts'], SORT_STRING );
+		$result['state'] = 'observed';
+		return $result;
 	}
 
 	public static function evaluate_and_rebind( $lease_token = '' ) {
@@ -626,8 +753,17 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$review = array();
 		if ( 'staging' !== ( class_exists( 'MAD4B_SCP_Site_Profile' ) ? sanitize_key( (string) MAD4B_SCP_Site_Profile::current_environment() ) : '' ) ) $hard[] = 'production_or_environment_changed';
 		if ( self::breakglass_enabled() ) $hard[] = 'breakglass_excluded';
-		if ( isset( $permit['write_contract_fingerprint'] ) && ( '' === self::write_contract_fingerprint()
-			|| ! hash_equals( (string) $permit['write_contract_fingerprint'], self::write_contract_fingerprint() ) ) ) $review[] = 'write_contract_changed';
+		// Read the registered contracts once per classification. Distinguish
+		// missing evidence from a proven change; neither admits continuation.
+		$previous_contracts = $permit['write_contract_fingerprint'] ?? '';
+		$current_contracts = self::write_contract_fingerprint( $current_members );
+		$contract_delta = self::write_contract_delta( $permit['write_contract_members'] ?? null, $current_members );
+		if ( ! is_string( $previous_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $previous_contracts )
+			|| ! is_string( $current_contracts ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $current_contracts ) ) {
+			$review[] = 'write_contract_evidence_unavailable';
+		} elseif ( ! hash_equals( $previous_contracts, $current_contracts ) ) {
+			$review[] = 'write_contract_changed';
+		}
 
 		$current_identity_result = self::current_identity();
 		$current_identity = is_wp_error( $current_identity_result ) ? array( 'available' => false ) : $current_identity_result;
@@ -697,6 +833,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'classification' => $classification,
 			'reasons' => array_values( array_unique( $reasons ) ),
 			'current_identity' => $current_identity,
+			'write_contract_delta' => $contract_delta,
+			'selective_reconciliation_plan' => self::selective_reconciliation_plan( $contract_delta, $permit['write_contract_members'] ?? null, $current_members, $permit['approved_grants'] ?? null, $plan, $classification ),
 			'transport_snapshot' => $transport,
 			'write_snapshot' => isset( $post ) ? $post : array(),
 		);

@@ -115,7 +115,8 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             'original_313_receipt_issued'=>false,
             'production_mutation'=>false];
     }
-    public static function check_exact(array $proof):array {
+    public static function check_exact(array $proof):array {return self::check_exact_internal($proof);}
+    private static function check_exact_internal(array $proof,?array &$trace=null):array {
         if(self::trust()===[])return self::deny('RECOVERY_FIRST_PARTY_ENROLLMENT_REQUIRED');
         $keys=array_keys($proof);$expected=self::FIELDS;
         sort($keys);sort($expected);
@@ -168,7 +169,11 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
           ||($old['environment']??null)!==$job['environment']
           ||($old['site_uuid']??null)!==$job['site_uuid'])
             return self::deny('RECOVERY_ORIGINAL_JOB_OR_PENDING_CHANGED');
-        $authority=MAD4B_Broker_Exact_SSH_Authority_V1::evaluate(
+        if($trace!==null){
+            $observed=MAD4B_Broker_Exact_SSH_Authority_V1::evaluate_observed($id,self::HOST,$proof['command_sha256']);
+            $trace=$observed['direct_option_reads'];
+            $authority=$observed['result'];
+        }else $authority=MAD4B_Broker_Exact_SSH_Authority_V1::evaluate(
             $id,self::HOST,$proof['command_sha256']);
         if(!is_array($authority)||($authority['contract']??null)!=='mad4b.broker-exact-ssh-authority.v1'
           ||($authority['verified']??null)!==true
@@ -230,7 +235,11 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             if(is_callable(['MAD4B_SCP_Site_Profile','observe_cached_record'])){
                 try{$profile_before=MAD4B_SCP_Site_Profile::observe_cached_record();}catch(Throwable $e){}
             }
-            $checked_again=self::check_exact($proof);
+            $trace=[];
+            $checked_again=self::check_exact_internal($proof,$trace);
+            $trace_review=MAD4B_Original313_Option_Storage_Readback_V1::compare_original312_reads($names,$first,$trace);
+            if(!$trace_review['direct_reads_matched'])
+                return self::deny($trace_review['state'])+['original312_direct_read_review'=>$trace_review];
             if($checked_again!==$checked)return self::deny('RECOVERY_STORAGE_AUTHORITY_CHANGED');
             $last=MAD4B_Original313_Option_Storage_Readback_V1::observe($names);
             $view_again=MAD4B_Original313_Option_Storage_Readback_V1::compare_wordpress_view($names,$last);
@@ -265,7 +274,7 @@ final class MAD4B_Original_313_Receipt_Recovery_Finalizer_V1 {
             $summary=MAD4B_Original313_Dependency_Summary_V1::summarize($storage,$view_again,$linked,$users,$provider,$profile_review);
             return $storage+['governance_dependencies_complete'=>false,'wordpress_option_view_review'=>$view_again,
                 'linked_storage_review'=>$linked,'user_storage_review'=>$users,'provider_runtime_review'=>$provider,
-                'profile_cache_review'=>$profile_review,'dependency_summary'=>$summary,'verified'=>false];
+                'profile_cache_review'=>$profile_review,'dependency_summary'=>$summary,'original312_direct_read_review'=>$trace_review,'verified'=>false];
         }catch(Throwable $e){return self::deny('RECOVERY_AUTHORITY_STORAGE_OBSERVATION_FAILED');}
     }
     /** Append-only proof; does not yet certify. The certificate is distinct. */

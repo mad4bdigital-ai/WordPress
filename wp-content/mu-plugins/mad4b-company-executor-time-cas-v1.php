@@ -276,6 +276,82 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
      * snapshot, exact signed metadata row, expected after-image and a replay
      * reservation all commit or all roll back. No REST or public write hook.
      */
+    /** Exact physical one-use reservation; no initialization or mutation.
+     * A local committed record is not an independent Original 313 receipt. */
+    public static function observe_job_evidence(string $job):?array {
+        global $wpdb;
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!self::eligible_actor()||!preg_match('/^[a-f0-9]{32}$/D',$job)
+            ||!is_callable([$guard,'assert_no_external_transaction'])
+            ||$guard::assert_no_external_transaction()!==true
+            ||!is_string($wpdb->options??null)||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->options)
+            ||$wpdb->options!==$wpdb->prefix.'options')return null;
+        $topology=MAD4B_SCP_Database_Topology::assert_write_ready(true);
+        if(is_wp_error($topology))return null;
+        $name='mad4b_executor_cas_once_'.$job;
+        $read=static function()use($wpdb,$name){
+            $rows=$wpdb->get_results($wpdb->prepare(
+                "SELECT option_name,autoload,CASE WHEN OCTET_LENGTH(option_value)<=4096 THEN option_value ELSE NULL END AS option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$name),ARRAY_A);
+            if($wpdb->last_error||!is_array($rows)||count($rows)!==1||
+                $rows[0]['option_name']!==$name||$rows[0]['autoload']!=='no'||
+                !is_string($rows[0]['option_value']))return null;
+            return $rows[0]['option_value'];
+        };
+        $raw=$read();
+        if($raw===null||$raw!==$read()||is_wp_error(MAD4B_SCP_Database_Topology::assert_same_writer($topology))||
+            $guard::assert_no_external_transaction()!==true)return null;
+        if(self::sha($raw))return ['state'=>'LEGACY_FENCE_OBSERVED','fence_sha256'=>$raw,'authorizing'=>false];
+        $row=json_decode($raw,true);
+        if(!is_array($row)||array_keys($row)!==['contract','job_id','resource_key','site_uuid','source_plan_sha256','before_sha256','after_sha256','fence_sha256','proof_sha256','cache_intent_sha256','local_precommit_evidence_sha256']
+            ||$row['contract']!=='mad4b.original-cas-job-evidence.v1'||$row['job_id']!==$job
+            ||!is_string($row['resource_key'])||!preg_match('/^wordpress[.]post:[1-9][0-9]{0,9}$/D',$row['resource_key'])
+            ||!wp_is_uuid($row['site_uuid'])||$row['site_uuid']!==(self::identity()['site_uuid']??null))return null;
+        foreach(['source_plan_sha256','before_sha256','after_sha256','fence_sha256','proof_sha256','cache_intent_sha256','local_precommit_evidence_sha256'] as $key)
+            if(!self::sha($row[$key]))return null;
+        if(!hash_equals($row['local_precommit_evidence_sha256'],hash('sha256',serialize([
+            'mad4b.original-cas-precommit-evidence.v1',$row['proof_sha256'],$row['before_sha256'],$row['after_sha256'],$row['cache_intent_sha256']
+        ]))))return null;
+        return ['state'=>'LOCAL_JOB_EVIDENCE_OBSERVED','record'=>$row,'authorizing'=>false];
+    }
+
+    /** Internal participant. Only the already verified signed executor calls
+     * this after source/cache persistence. Never begins or commits a transaction. */
+    private static function persist_owned_job_evidence(array $lease,array $proof,string $beforeSha,string $afterSha,string $intentEvidence):?string {
+        global $wpdb;
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        $id=(int)$proof['resource_id'];
+        $once='mad4b_executor_cas_once_'.$proof['original_job_id'];
+        // Local precommit evidence, not an Original 313 receipt.
+        $attemptEvidence=hash('sha256',serialize([
+            'mad4b.original-cas-precommit-evidence.v1',
+            hash('sha256',serialize($proof)),
+            $beforeSha,$afterSha,$intentEvidence
+        ]));
+        $record=wp_json_encode([
+            'contract'=>'mad4b.original-cas-job-evidence.v1',
+            'job_id'=>$proof['original_job_id'],'resource_key'=>'wordpress.post:'.$id,
+            'site_uuid'=>$proof['site_uuid'],'source_plan_sha256'=>$proof['source_plan_sha256'],
+            'before_sha256'=>$beforeSha,'after_sha256'=>$afterSha,
+            'fence_sha256'=>$proof['new_meta_value_sha256'],
+            'proof_sha256'=>hash('sha256',serialize($proof)),
+            'cache_intent_sha256'=>$intentEvidence,
+            'local_precommit_evidence_sha256'=>$attemptEvidence
+        ],JSON_UNESCAPED_SLASHES);
+        if(!is_string($record)||is_wp_error($guard::observe_owned_transaction($lease)))
+            return null;
+        $saved=$wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=BINARY %s AND autoload='no'",
+            $record,$once,$proof['new_meta_value_sha256']));
+        if($saved!==1||$wpdb->last_error||is_wp_error($guard::observe_owned_transaction($lease)))
+            return null;
+        $readback=$wpdb->get_results($wpdb->prepare(
+            "SELECT option_name,option_value,autoload FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$once),ARRAY_A);
+        if($wpdb->last_error||$readback!==[['option_name'=>$once,'option_value'=>$record,'autoload'=>'no']]||
+            is_wp_error($guard::observe_owned_transaction($lease)))
+            return null;
+        return $attemptEvidence;
+    }
+
     public static function apply_signed(array $proof,string $newValue):array {
         if(!self::eligible_actor())return self::hold('ORIGINAL_CLI_ADMIN_REQUIRED');
         $now=time();
@@ -323,6 +399,8 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
         if(!$intents)return self::hold('CAS_CACHE_DEPENDENCY_PREVIEW_UNAVAILABLE');
         $lease=$guard::begin('original_resource_cas',['outbox'],true);
         if(is_wp_error($lease))return self::hold('CAS_TRANSACTION_NOT_AVAILABLE');
+        $intentEvidence=null;
+        $attemptEvidence=null;
         $commitAttempted=false;
         $committed=false;
         $result=self::hold('EXECUTION_TRANSACTION_ABORTED');
@@ -402,9 +480,12 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
                                     }elseif(is_wp_error($guard::observe_owned_transaction($lease))||
                                         (MAD4B_SCP_Schema::wordpress_resource_storage_status()['observation_sha256']??null)!==$physical['observation_sha256']){
                                         $result=self::hold('CAS_TRANSACTION_WRITER_OR_STORAGE_CHANGED');
-                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents,$id,$generationBefore)){
+                                    }elseif(!$cache::persist_owned_route_intents($lease,$intents,$id,$generationBefore,$intentEvidence)){
                                         $result=self::hold('CAS_ATOMIC_CACHE_INTENT_FAILED');
                                     }else{
+                                        if(!self::sha($intentEvidence))throw new RuntimeException('CAS_ATOMIC_CACHE_EVIDENCE_UNAVAILABLE');
+                                        $attemptEvidence=self::persist_owned_job_evidence($lease,$proof,$old['before_sha256'],$after['before_sha256'],$intentEvidence);
+                                        if($attemptEvidence===null)throw new RuntimeException('CAS_JOB_EVIDENCE_PERSIST_FAILED');
                                         $commitAttempted=true;
                                         $commit=$guard::commit($lease);
                                         if($commit!==true){
@@ -455,6 +536,10 @@ final class MAD4B_Company_Executor_Time_CAS_V1 {
             }
             self::cache_reset($id);
             if($committed)wp_cache_delete($cache::OPTION,'options');
+        }
+        if($commitAttempted&&self::sha($attemptEvidence)){
+            $result['local_precommit_evidence_sha256']=$attemptEvidence;
+            $result['local_precommit_evidence_authorizing']=false;
         }
         return $result;
     }

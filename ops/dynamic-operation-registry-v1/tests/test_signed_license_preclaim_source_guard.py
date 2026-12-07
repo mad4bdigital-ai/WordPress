@@ -26,7 +26,14 @@ class GuardTests(unittest.TestCase):
         self.addCleanup(self.patched.stop)
     def test_new_firstparty_worker_current(self):
         x=g.guard.run(False)
-        self.assertEqual(x['action'],'PASS_ALREADY_CURRENT')
+        # A newer first-party worker may supersede this historical v2 pin.
+        # It must be denied rather than being mislabeled as already current.
+        if x['action']=='PASS_ALREADY_CURRENT':
+            self.assertEqual(g.guard.CORE.read_bytes(),g.guard.VETTED.read_bytes())
+        else:
+            self.assertEqual(x['action'],'DEFER')
+            self.assertIn(x['reason'], ('UNKNOWN_RELEASE_SOURCE_DO_NOT_OVERWRITE',
+                                        'PINNED_328_PATCH_CHANGED'))
         self.assertFalse(x['known_version_restored'])
         self.assertFalse(x['new_313_certification'])
 

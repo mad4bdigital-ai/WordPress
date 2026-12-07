@@ -38,20 +38,17 @@ final class MAD4B_SCP_Resource_Reference_Review {
 	}
 	public static function inspect(array $input=array()){
 		if(!current_user_can('manage_options'))return new WP_Error('reference_review_denied','Administrator required.');
+		$offset=$input['offset']??0;$limit=$input['limit']??50;
+		if(!is_int($offset)||$offset<0||!is_int($limit)||$limit<1||$limit>200||($offset>0&&!isset($input['review_sha256'])))return new WP_Error('reference_review_page_invalid','Review snapshot required.');
+		foreach(array('review_sha256','snapshot_sha256') as $field){
+			if(isset($input[$field])&&(!is_string($input[$field])||!preg_match('/^[a-f0-9]{64}$/D',$input[$field])))return new WP_Error('reference_review_page_invalid','Exact review or graph snapshot required.');
+		}
 		$args=array('include_diagnostics'=>true);
 		if(isset($input['snapshot_sha256']))$args['snapshot_sha256']=$input['snapshot_sha256'];
-		$graph=MAD4B_SCP_Resource_Dependencies::inspect($args);
+		$graph=MAD4B_SCP_Resource_Dependencies::reference_review_observation($args);
 		if(is_wp_error($graph))return $graph;
-		$known_ids=array();
-		foreach(array('query','relation','glossary','post_type','taxonomy','options_page','content_type','data_store') as $family){
-			$off=0;$sha=null;
-			do{
-				$page=MAD4B_SCP_Resource_Registry::inventory(array('family'=>$family,'offset'=>$off,'limit'=>200,'snapshot_sha256'=>$sha));
-				if(is_wp_error($page))return $page;
-				$sha=$page['snapshot_sha256'];$off=$page['next_offset'];
-				foreach($page['items'] as $r)$known_ids[$r['id']][]=$family;
-			}while(null!==$off);
-		}
+		if($graph['missing_families'])return new WP_Error('resource_family_unavailable','Native resource family unavailable or ambiguous.');
+		$known_ids=$graph['known_ids'];
 		$trees=array();$rows=array();$target_counts=array();$activity_counts=array();
 		foreach($graph['unresolved_references'] as $edge){
 			$activity='not_proven';$owner_status=null;
@@ -77,12 +74,10 @@ final class MAD4B_SCP_Resource_Reference_Review {
 			$activity_counts[$activity]=($activity_counts[$activity]??0)+1;
 		}
 		// Reobserve graph to reject changed owner/target state during review.
-		$confirm=MAD4B_SCP_Resource_Dependencies::inspect(array('snapshot_sha256'=>$graph['snapshot_sha256']));
+		$confirm=MAD4B_SCP_Resource_Dependencies::reference_review_observation(array('snapshot_sha256'=>$graph['snapshot_sha256']));
 		if(is_wp_error($confirm))return $confirm;
 		$sha=hash('sha256',serialize(array($graph['snapshot_sha256'],$rows)));
 		if(isset($input['review_sha256'])&&$sha!==$input['review_sha256'])return new WP_Error('reference_review_stale','Refresh reference review.');
-		$offset=$input['offset']??0;$limit=$input['limit']??50;
-		if(!is_int($offset)||$offset<0||!is_int($limit)||$limit<1||$limit>200||($offset>0&&!isset($input['review_sha256'])))return new WP_Error('reference_review_page_invalid','Review snapshot required.');
 		$items=array_slice($rows,$offset,$limit);
 		return array('contract'=>'mad4b.resource-reference-review.v1','graph_snapshot_sha256'=>$graph['snapshot_sha256'],'review_sha256'=>$sha,'total'=>count($rows),'target_states'=>$target_counts,'activity_states'=>$activity_counts,'items'=>$items,'next_offset'=>$offset+count($items)<count($rows)?$offset+count($items):null,'automatic_repair_qualified'=>false,'authorizing'=>false);
 	}

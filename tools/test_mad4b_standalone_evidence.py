@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Negative policy tests for observed, non-signing standalone native evidence."""
 import tempfile
+import shutil
 import subprocess
 from pathlib import Path
 import unittest
@@ -15,6 +16,42 @@ import zipfile
 
 
 class EvidencePolicyTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("php"), "PHP unavailable")
+    def test_isolated_zip_runtime_observation(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            archive = Path(temp) / "fixture.zip"
+            member = "mad4b-site-control-plane/includes/class-mad4b-scp-functional-gap-evidence.php"
+            for valid, expected in (("true", "PASS"), ("false", "FAIL")):
+                with self.subTest(valid=valid):
+                    with zipfile.ZipFile(archive, "w") as z:
+                        z.writestr(member, "<?php class MAD4B_SCP_Functional_Gap_Evidence {"
+                            " public static function package_integrity_status() { return ["
+                            "'valid'=>" + valid + ",'integrity_level'=>'self_consistent_package']; }}")
+                    self.assertEqual(native.isolated_zip_runtime_integrity(root, archive, "php"), expected)
+            self.assertEqual(native.isolated_zip_runtime_integrity(root, archive, "missing-php-fixture"), "BLOCKED")
+
+    @unittest.skipUnless(shutil.which("php"), "PHP unavailable")
+    def test_historical_target_without_fixture_manager(self):
+        runner_root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(dir=runner_root) as temp:
+            root = Path(temp)
+            archive = root / "fixture.zip"
+            self.assertFalse((root / native.build.PLUGIN / "tests/test_fixture_manager.py").exists())
+            with zipfile.ZipFile(archive, "w") as z:
+                z.writestr("mad4b-site-control-plane/includes/class-mad4b-scp-functional-gap-evidence.php",
+                    "<?php class MAD4B_SCP_Functional_Gap_Evidence {"
+                    " public static function package_integrity_status() { return ["
+                    "'valid'=>true,'integrity_level'=>'self_consistent_package']; }}")
+            self.assertEqual(native.isolated_zip_runtime_integrity(root, archive, "php"), "PASS")
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["fixture.zip"])
+
+    def test_isolated_zip_missing_fixture_owner_blocks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(native.importlib.util, "spec_from_file_location", return_value=None):
+                self.assertEqual(native.isolated_zip_runtime_integrity(root, root / "missing.zip", "php"), "BLOCKED")
+
     def test_states_fail_closed(self):
         self.assertEqual(native.status_from_checks([]), "BLOCKED")
         self.assertEqual(native.status_from_checks([{"state": "BLOCKED"}]), "BLOCKED")

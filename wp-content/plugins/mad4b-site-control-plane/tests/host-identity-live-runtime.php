@@ -18,6 +18,7 @@ function wp_json_encode( $value, $flags = 0 ) { return json_encode( $value, $fla
 final class MAD4B_SCP_Host_Bridge {
 	public static $test_target = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 	public static function target_fingerprint_readonly() { return self::$test_target; }
+	public static function target_fingerprint_enrolled_host_readonly() { return self::$test_target; }
 }
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-host-identity-live.php';
 function expect( $condition, $message ) {
@@ -99,6 +100,8 @@ $tampered = $proof;
 $tampered['invented_public_key'] = base64_encode( $test_public );
 expect( ! MAD4B_SCP_Host_Identity_Live::verify( $challenge, $tampered ), 'caller supplied key and fields denied' );
 expect( ! MAD4B_SCP_Host_Identity_Live::verify( $challenge, array() ), 'unsigned identity denied' );
+expect( null === MAD4B_SCP_Host_Identity_Live::attest_verifier_process( array( 'contract' => 'wrong' ) ),
+    'verifier process attestation rejects non-contract requests without a configured socket' );
 $missing = MAD4B_SCP_Host_Identity_Live::observe( $site );
 expect( ! $missing['verified'] && 'fresh_host_signature_missing_or_invalid' === $missing['state'], 'absent host adapter must fail closed' );
 $GLOBALS['host_identity_handler'] = function ( $c ) use ( $test_secret ) { return make_host_proof( $c, $test_secret ); };

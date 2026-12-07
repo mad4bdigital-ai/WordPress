@@ -95,6 +95,37 @@ class CertifiedMCPAdapterCI(unittest.TestCase):
                     with self.assertRaises(resolver.ProfileDenied):
                         resolver.resolve(target, 'target-0.7.0')
 
+    def test_release_source_urls_are_version_bound_and_exact(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            policy = json.loads((CONFIG / 'runtime-release-policy.json').read_text())
+            catalog = json.loads((CONFIG / 'certified-provider-profiles.json').read_text())
+            (target / 'runtime-release-policy.json').write_text(json.dumps(policy))
+            version = '0.7.1'
+            profile = catalog['providers']['mcp_adapter'][version]
+            accepted = (
+                f'https://github.com/WordPress/mcp-adapter/releases/download/v{version}/mcp-adapter.zip',
+                f'https://downloads.wordpress.org/plugin/mcp-adapter.{version}.zip',
+            )
+            rejected = (
+                'https://untrusted.invalid/mcp-adapter.zip',
+                'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.0/mcp-adapter.zip',
+                'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.0.zip',
+                accepted[0] + '?mirror=1',
+                accepted[1] + '#fragment',
+                accepted[1].replace('https://', 'https://user@'),
+                accepted[1].replace('wordpress.org/', 'wordpress.org:443/'),
+            )
+            for url in accepted + rejected:
+                with self.subTest(url=url):
+                    profile['package_url'] = url
+                    (target / 'certified-provider-profiles.json').write_text(json.dumps(catalog))
+                    if url in accepted:
+                        self.assertEqual(resolver.resolve(target, 'target-' + version)['TARGET_URL'], url)
+                    else:
+                        with self.assertRaises(resolver.ProfileDenied):
+                            resolver.resolve(target, 'target-' + version)
+
     def test_shell_output_is_exactly_quoted_assignments_without_execution(self):
         result = subprocess.run([sys.executable, str(SCRIPT), '--profile', 'target-0.7.0'],
                                 capture_output=True, text=True, check=True)

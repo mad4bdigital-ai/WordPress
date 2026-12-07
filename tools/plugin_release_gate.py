@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from release_source_qualification import qualify_git_paths
 
 VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\s*$")
 RAW_VERSION = re.compile(r"(?im)^\s*\*\s*Version:\s*(\S+)\s*$")
@@ -74,9 +75,88 @@ def legacy_compatibility(base, head, slug):
     except (KeyError, TypeError, ValueError, subprocess.CalledProcessError):
         return None
 
+# Only literal, conventional release declarations in the main entrypoint
+# and explicitly labeled release metadata. Do not rewrite dependency
+# versions, asset hashes, build identities, historical notes or manifests.
+ENTRY_RELEASE = re.compile(r"""(?m)^[ \t]*(?:define\([ \t]*['"](?P<symbol>[A-Z][A-Z0-9_]*_VERSION)['"][ \t]*,[ \t]*['"](?P<literal>[^'"]+)['"][ \t]*\)|(?:public[ \t]+)?const[ \t]+(?P<class_symbol>VERSION)[ \t]*=[ \t]*['"](?P<class_literal>[^'"]+)['"])[ \t]*;""")
+BUILD_RELEASE = re.compile(r"(?m)^release=([^\r\n]+)$")
+README_RELEASE = re.compile(r"(?m)^(?:Current plugin version: \*\*([^*\r\n]+)\*\*\.|The current numeric source candidate `([^`\r\n]+)`)")
+
+def release_declarations(source, pattern):
+    """Identify literal declarations and their exact value spans."""
+    result = {}
+    for m in pattern.finditer(source):
+        if pattern is ENTRY_RELEASE:
+            name = m.group("symbol") or m.group("class_symbol")
+            group = "literal" if m.group("symbol") else "class_literal"
+        else:
+            name = "release"
+            group = next(i for i in range(1,len(m.groups())+1) if m.group(i) is not None)
+        if name in result:
+            raise ValueError("ambiguous release declaration: "+name)
+        result[name] = (m.group(group), m.span(group))
+    return result
+
+def synchronize_release_text(before, after, old, current, target, pattern):
+    """Reuse exact previously version-bound literals, not equal-looking guesses.
+
+    A new entrypoint can bind literals equal to its current header. Existing
+    entrypoints bind only declarations observed equal to the base header.
+    Explicit build/readme release labels are intrinsically version-bound.
+    """
+    previous = release_declarations(before or "",pattern)
+    observed = release_declarations(after,pattern)
+    edits = []
+    for name,(value,span) in observed.items():
+        bound = (pattern is not ENTRY_RELEASE or
+                 (name in previous and previous[name][0] == old) or
+                 (name not in previous and value == current))
+        if bound and value != target:
+            edits.append((span,target))
+    for (start,end),value in sorted(edits,reverse=True):
+        after = after[:start]+value+after[end:]
+    return after
+
+def release_file_plan(base, head, slug, old, current, target, main, read_current=None):
+    """Return only actual edits; all inputs are exact revision paths."""
+    prefix = str(ROOT / slug)
+    paths = set(files_at(head,prefix))
+    old_paths = set(files_at(base,prefix))
+    read_current = read_current or (lambda path: git("show",f"{head}:{path}"))
+    candidates = [(main,ENTRY_RELEASE)]
+    for name,pattern in (("MAD4B-RUNTIME-BUILD.txt",BUILD_RELEASE),
+                         ("README.md",README_RELEASE),("readme.md",README_RELEASE)):
+        path = prefix+"/"+name
+        if path in paths:
+            candidates.append((path,pattern))
+    changes = []
+    for path,pattern in candidates:
+        raw = read_current(path)
+        before = git("show",f"{base}:{path}") if path in old_paths else ""
+        revised = synchronize_release_text(before,raw,old,current,target,pattern)
+        if pattern is ENTRY_RELEASE:
+            revised,count = re.subn(r"(?m)^(\s*\*\s*Version:[ \t]*)\S+",lambda m:m.group(1)+target,revised,count=1)
+            if count != 1:
+                raise ValueError("missing version header: "+slug)
+        if revised != raw:
+            changes.append((path,revised))
+    return changes
+
+def qualify_python_sources(base, head, slugs):
+    """Qualify exact changed Python blobs without executing project code."""
+    if not slugs:
+        return qualify_git_paths(Path.cwd(), head, [])
+    changed = git("diff", "--name-only", "--diff-filter=ACMRT", base, head,
+                  "--", *(str(ROOT / slug) for slug in slugs)).splitlines()
+    return qualify_git_paths(Path.cwd(), head, changed)
+
 def assess(base, head):
     rows, failures, legacy = [], [], []
-    for slug in changed_plugins(base, head):
+    slugs = changed_plugins(base, head)
+    source_qualification = qualify_python_sources(base, head, slugs)
+    if source_qualification.get("state") != "PASS":
+        failures.append("changed plugin Python source qualification: " + source_qualification.get("reason", "not passed"))
+    for slug in slugs:
         directory = str(ROOT / slug)
         old, _ = version(base, directory)
         new, main = version(head, directory)
@@ -91,7 +171,9 @@ def assess(base, head):
         elif old and (historical_parts(old) is None or historical_parts(new) <= historical_parts(old)):
             failures.append(f"{slug}: version must increase ({old} -> {new})")
         rows.append({"slug": slug, "previous": old, "version": new, "main_file": main})
-    return {"schema_version": 1, "base": base, "head": head, "plugins": rows, "legacy_compatibility": legacy, "failures": failures, "passed": not failures}
+    return {"schema_version": 1, "base": base, "head": head, "plugins": rows,
+            "legacy_compatibility": legacy, "source_qualification": source_qualification,
+            "failures": failures, "passed": not failures}
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--base", required=True)
@@ -99,6 +181,17 @@ def main():
     p.add_argument("--output", required=True)
     a = p.parse_args()
     result = assess(a.base, a.head)
+    for row in result["plugins"]:
+        if not row["main_file"] or not version_from(" * Version: " + (row["version"] or "")):
+            continue
+        try:
+            changes = release_file_plan(a.base,a.head,row["slug"],row["previous"],
+                                        row["version"],row["version"],row["main_file"])
+            result["failures"].extend(f"{row['slug']}: release metadata out of sync: {path}"
+                                      for path,_ in changes)
+        except ValueError as exc:
+            result["failures"].append(f"{row['slug']}: {exc}")
+    result["passed"] = not result["failures"]
     Path(a.output).write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
     return 0 if result["passed"] else 1

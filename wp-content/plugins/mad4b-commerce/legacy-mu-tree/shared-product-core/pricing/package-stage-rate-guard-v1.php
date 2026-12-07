@@ -23,7 +23,9 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
      * the native explicit scope and related Unit relation.
      */
     public static function costRateScope(int $rate,array $receipt,array $selectedUnits):array {
-        if(get_post_type($rate)!=='property-rates')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['valid'=>false,'scope'=>null,'reason'=>'native_entity_map_unavailable'];
+        if(get_post_type($rate)!==$map['rate_post_type'])
             return ['valid'=>false,'scope'=>null,'reason'=>'rate_post_type_invalid'];
         $linked=(int)get_post_meta($rate,'prop_related_unit_id',true);
         $kind=(string)get_post_meta($rate,'mad4b_rate_scope_v1',true);
@@ -187,7 +189,9 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
     }
     private static function propertyEligibilityInSourceLocale(int $property, int $tier, array $scope,
         string $kind): array {
-        if (get_post_type($property) !== 'properties')
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
+        if(!is_array($map))return ['eligible'=>false,'reason'=>'native_entity_map_unavailable'];
+        if (get_post_type($property) !== $map['property_post_type'])
             return ['eligible'=>false,'reason'=>'invalid_property_type'];
         if (get_post_status($property) !== 'publish')
             return ['eligible'=>false,'reason'=>'property_not_published'];
@@ -428,6 +432,15 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $window=class_exists('MAD4B_Stay_Layered_Pricing_V1',false)?MAD4B_Stay_Layered_Pricing_V1::effectiveRateWindow($rate):['valid'=>false];
                 if(empty($window['valid'])||$window['start']>$first||$window['end']<$last)$flag('stage_supplier_rate_period_uncovered');
                 if(($receipt['basis']??null)!==$basis)$flag('stage_receipt_rate_basis_mismatch');
+                // Bind exact unit amount and meal plan to the live cost Rate.
+                $minor=null;
+                if((is_string($amount)||is_int($amount)||is_float($amount))&&preg_match('/^([0-9]{1,7})(?:\.([0-9]{1,2}))?$/D',(string)$amount,$m))
+                    $minor=(int)$m[1]*100+(int)str_pad($m[2]??'',2,'0');
+                if($minor===null||$minor<1||$minor!==($receipt['cost_minor']??null))$flag('stage_supplier_receipt_rate_value_mismatch');
+                $boardTerm=get_term($board,'board-type');
+                $mealCode=$boardTerm instanceof WP_Term?MAD4B_Package_Cost_Receipt_Gate_V1::boardCode($boardTerm->slug):null;
+                if($mealCode===null||$mealCode!==($receipt['meal_plan']??null))$flag('stage_supplier_receipt_meal_plan_mismatch');
+
                 $ctx=['tour_id'=>$tour,'stage_key'=>$original['stage_key']??'','kind'=>$original['lodging_kind']??'','currency'=>$currency,'service_date'=>$first,'last_service_date'=>$last,'adults'=>$adults,'children'=>0,'infants'=>0,'property_id'=>$selected,'unit_ids'=>$units,'rate_id'=>$rate,'rate_amount'=>(string)$amount,'rate_basis'=>$basis,'rate_board_term_id'=>$board];
                 $supplier=MAD4B_Package_Company_Supplier_V1::resolve($tour,$original,array_replace($saved,['supplier_cost_receipt'=>$receipt]));
                 $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$scope,$window,$supplier,$selected,$units,$board,(string)$amount,$basis]));
@@ -539,7 +552,9 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
         $datesOK = $from!=='' && $to!=='' &&
             preg_match('/^20\d{2}-\d{2}-\d{2}$/D',$from) &&
             preg_match('/^20\d{2}-\d{2}-\d{2}$/D',$to) &&
-            $from<=$to;
+            $from<=$to &&
+            checkdate((int)substr($from,5,2),(int)substr($from,8,2),(int)substr($from,0,4)) &&
+            checkdate((int)substr($to,5,2),(int)substr($to,8,2),(int)substr($to,0,4));
         if (!$datesOK) $block('travel_date_window_missing');
         $dayCount=(int)($plan['tour_days']??0);
         $nightCount=(int)($plan['tour_nights']??0);
@@ -678,18 +693,22 @@ final class MAD4B_Package_Stage_Rate_Guard_V1 {
                 $stage['property_standard_cost_fallback_allowed']=true;
                 if($selected && $units){
                     global $wpdb;
-                    $table=$wpdb->prefix.'jet_rel_default';
+                    $map=function_exists('abk_entity_map')?abk_entity_map():null;
+                    $table=is_array($map)?$wpdb->prefix.($map['relation_table_suffix']??''):'';
+                    $mapValid=is_array($map)&&!empty($map['relation_id'])&&!empty($map['unit_post_type'])&&preg_match('/^[A-Za-z0-9_]+$/D',$table);
+                    if(!$mapValid)$flag('stage_native_entity_map_unavailable');
                     foreach($units as $unit){
-                        if(get_post_type($unit)!=='units' ||
+                        if(!$mapValid)continue;
+                        if(get_post_type($unit)!==$map['unit_post_type'] ||
                             get_post_status($unit)!=='publish' ||
                             !in_array($unit,$eligible[$selected]??[],true)) {
                             $flag('stage_unit_not_in_original_property_candidate');continue;
                         }
                         $relation=(int)$wpdb->get_var($wpdb->prepare(
                             "SELECT COUNT(*) FROM {$table} WHERE rel_id=%d AND parent_object_id=%d AND child_object_id=%d",
-                            223,$selected,$unit));
+                            (int)$map['relation_id'],$selected,$unit));
                         $receipt=get_post_meta($unit,'_mad4b_room_source_receipt_v1',true);
-                        if($relation<1||!is_array($receipt)||
+                        if($relation!==1||!is_array($receipt)||
                             (int)($receipt['property_id']??0)!==$selected)
                             $flag('stage_unit_property_relation_unverified');
                         if((int)get_post_meta($unit,'unit_max_occupancy',true)<1)

@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import re
 import subprocess
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
@@ -11,27 +12,75 @@ OLD='aad979f9979f061a046407f6a6263f33e970f9bcf2f0b6fd8347199a38f72ebf'
 BASE='a05abada55acb87d112d60606b51cef8b82a4af9'
 
 class CacheForwardParity(unittest.TestCase):
-    def test_candidate_pinned_from_reviewed_live_source(self):
-        raw=(ROOT/REL).read_bytes()
-        # Pin the reviewed current runtime by its Git blob identity, not by
-        # reconstructing an obsolete PHP 7.4 compatibility-only delta.
-        # Any future runtime edit requires an explicit source review.
-        actual_blob=subprocess.check_output(
-            ['git','hash-object',str(ROOT/REL)],cwd=ROOT,text=True
-        ).strip()
+    def test_immutable_reviewed_live_source(self):
+        # Preserve the original exact historical receipt; never replace its
+        # blob with bytes from a later release.
         prior=subprocess.check_output(['git','cat-file','blob','fe14f4671536baa37989f0dc2dbb46f15ffbbe67'],cwd=ROOT)
         self.assertIn(b"const VERSION='1.0.16'",prior)
-        successor=subprocess.check_output(['git','show','2f679f017a8a56027b426b631cd1a6e0d06f13bf:'+str(REL)],cwd=ROOT)
-        self.assertEqual(actual_blob,'8ca72c7cb961117abbb4aa514764120481212a16')
-        self.assertEqual(raw,successor)
-        self.assertIn(b"const VERSION='1.0.17'",raw)
-        self.assertIn(b"str_starts_with((string)($a['parent_object']??''),'posts::')",raw)
-        self.assertIn(b"str_starts_with((string)($a['child_object']??''),'posts::')",raw)
-        self.assertIn(b"str_starts_with((string)($a['child_object']??''),'cct::')",raw)
-        self.assertIn(b'tour-rates',raw)
-        self.assertIn(b'home_impact_preview',raw)
-        self.assertIn(b'metadata_changes_public_html',raw)
-        self.assertIn(b'wcmlc|mad4b_date_',raw)
+        successor_ref='2f679f017a8a56027b426b631cd1a6e0d06f13bf:'+str(REL)
+        successor=subprocess.check_output(['git','show',successor_ref],cwd=ROOT)
+        historical_blob=subprocess.check_output(['git','rev-parse',successor_ref],cwd=ROOT,text=True).strip()
+        self.assertEqual(historical_blob,'8ca72c7cb961117abbb4aa514764120481212a16')
+        self.assertIn(b"const VERSION='1.0.17'",successor)
+        self.assertIn(b'wcmlc|mad4b_date_',successor)
+
+    def test_candidate_source_review_and_forward_contract(self):
+        # Separate source review for the expanded 1.0.21 candidate:
+        # generation identity codec, owned transaction participant, bounded
+        # namespace reads and presentation invalidation. This is not a live
+        # provider certification; actual behavior fixtures remain mandatory.
+        raw=(ROOT/REL).read_bytes()
+        reviewed_ref='31050e9f10c4a6ecdcc2c9d554d8cac01a3d2ed3'
+        actual_blob=subprocess.check_output(['git','hash-object',str(ROOT/REL)],cwd=ROOT,text=True).strip()
+        # Keep the previously reviewed candidate immutable. Its successor is
+        # separate exact source evidence, not a live/provider certification.
+        historical_ref=reviewed_ref+':'+str(REL)
+        historical=subprocess.check_output(['git','show',historical_ref],cwd=ROOT)
+        self.assertEqual(subprocess.check_output(['git','rev-parse',historical_ref],cwd=ROOT,text=True).strip(),
+                         '064334d9ccc4d2c401e17760004d79cad39a3e90')
+        self.assertNotIn(b'private static function observe_option_intent_readback',historical)
+        successor_ref='e4652d350323d16b00bb028a33a7cc2f7a2ef03e:'+str(REL)
+        self.assertEqual(subprocess.check_output(['git','rev-parse',successor_ref],cwd=ROOT,text=True).strip(),
+                         'fe1a24bfe4fbe2c2f563c2e400e708b53c935b4e')
+        # 1.0.22 requires the active owner to observe absence after targeted
+        # deletion. This is a source identity, separate from provider proof.
+        # Historical 1.0.22 receipt stays immutable; current CAS readback
+        # recovery is an independently reviewed exact source successor.
+        self.assertEqual(subprocess.check_output(['git','rev-parse',
+                         '3f24a05cfba:{}'.format(REL)],cwd=ROOT,text=True).strip(),
+                         'c8486fdc870099ed5474725cbdabd5e63fc169e8')
+        self.assertEqual(actual_blob,'4b156da9e4e7521d5460c1935290618ce8e83dd1')
+        self.assertIn(b'private static function invalidate_object_key(',raw)
+        # Observations stay private, bounded, revision-bound and non-authorizing.
+        # The separate real WordPress/MariaDB/Memcached fixture exercised the
+        # option-outbox phases in isolated execution receipt
+        # 5a04573fb58948dab58094666f39e237; no live provider acceptance claimed.
+        for method in (b'recover_supported_object_intents',b'observe_option_intent_readback'):
+            self.assertEqual(raw.count(method+b'('),1)
+            self.assertIn(b'private static function '+method+b'(',raw)
+        for marker in (b'OBJECT_READBACK_PENDING',b'READBACK_DRIFT_OBSERVED',
+                       b"'independent_provider_receipt_verified'=>false",
+                       b"'delayed_fill_excluded'=>false",b"'release_qualified'=>false",
+                       b"$deletion['connection']===$cid",
+                       b'self::generation_row($key,false,\'options\')!==$expected'):
+            self.assertIn(marker,raw)
+        codec=REL.parent/'generation-identity.php'
+        self.assertEqual(subprocess.check_output(['git','hash-object',str(ROOT/codec)],cwd=ROOT,text=True).strip(),
+                         'fa9db13f88b0baacff69676e3c1b4c0f76c3b3dd')
+        header=(ROOT/REL.parent.parent/'mad4b-cache-lifecycle.php').read_bytes()
+        version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)'",raw)
+        self.assertIsNotNone(version)
+        self.assertIn(b'Version: '+version.group(1),header)
+        self.assertGreaterEqual(tuple(map(int,version.group(1).split(b'.'))),(1,0,17))
+        for marker in (
+            b"str_starts_with((string)($a['parent_object']??''),'posts::')",
+            b"str_starts_with((string)($a['child_object']??''),'posts::')",
+            b"str_starts_with((string)($a['child_object']??''),'cct::')",
+            b'tour-rates',b'home_impact_preview',b'metadata_changes_public_html',b'wcmlc|mad4b_date_',
+            b'advance_owned_generation',b'observe_lease_continuity',
+            b'lease_termination_state',b'observe_presentation_document_change',
+        ):
+            self.assertIn(marker,raw)
 
     def test_prior_git_delta_retained_in_forward_candidate(self):
         new=(ROOT/REL).read_bytes()
@@ -50,7 +99,7 @@ class CacheForwardParity(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         payload=json.loads(result.stdout)
         self.assertEqual(payload['state'],'PASS')
-        self.assertEqual(payload['count'],10)
+        self.assertEqual(payload['count'],13)
         self.assertFalse(payload['staging_modified'])
         self.assertFalse(payload['wordpress_database_modified'])
 

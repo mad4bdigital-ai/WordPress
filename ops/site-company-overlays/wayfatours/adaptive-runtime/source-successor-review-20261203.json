@@ -1,0 +1,24 @@
+{
+  "contract": "mad4b.adaptive-source-expanded-review.v1",
+  "review_scope": "ci_source_only",
+  "historical_source_commit": "2ed4a8c557bc2e92d832af957a36c387c97e8753",
+  "reviewed_source_commit": "9fb45e2778a909c34e020e6d7ef545d0b9c18f74",
+  "live_source_reverified": false,
+  "production_authorized": false,
+  "target_company_release_authorized": false,
+  "auto_promote_to_wayfatours": false,
+  "files": [
+    {
+      "path": "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-asset-intelligence.php",
+      "historical_blob_sha1": "e6422d6665e9733f6a20dc06ee86f667cd490e3d",
+      "reviewed_blob_sha1": "e7df1540fec578327df3588d8a335b7422928a45",
+      "review": "Authored presentation and publication events, shared-document refresh, per-request deduplication, original queue and epoch ownership."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-presentation-discovery.php",
+      "historical_blob_sha1": "ea8869f37650222cb0968f473ee11a462d0850de",
+      "reviewed_blob_sha1": "7bc78d26f619d8b84a6ca5ca419f840bb2ec65e8",
+      "review": "Published listing discovery, authored cache exclusions, typed document and registered asset dependency closure, explicit missing/cyclic dependencies, no automatic asset removal or runtime admission."
+    }
+  ]
+}

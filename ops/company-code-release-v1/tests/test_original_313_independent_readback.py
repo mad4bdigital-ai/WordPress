@@ -1,9 +1,11 @@
 """Independent original 313 source-only file readback and denial paths."""
+import os
 import pathlib
 import sys
 import tempfile
 import unittest
 from unittest import mock
+from types import SimpleNamespace
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 import company_code_release as release
 import original_313_host_handler as handler
@@ -63,6 +65,114 @@ class Independent313Tests(unittest.TestCase):
                             p.name.endswith(".intent.json") else
                             self.receipt if receipt is None else receipt),
                     )
+
+    def require_with_test_owned_marker(self, plan, receipt_path, receipt, marker_root):
+        # CI fixtures are owned by the runner, while production markers must
+        # be root-owned. Simulate the production ownership metadata without
+        # weakening the production verifier or changing filesystem ownership.
+        real_stat = pathlib.Path.stat
+        def root_owned_stat(path, *args, **kwargs):
+            result = real_stat(path, *args, **kwargs)
+            if path == marker_root or path.parent == marker_root:
+                fields = list(result)
+                fields[4] = 0  # st_uid
+                return os.stat_result(fields)
+            return result
+        with mock.patch.object(pathlib.Path, "stat", autospec=True,
+                               side_effect=root_owned_stat):
+            return independent.require_html_cache_reconciled(
+                plan, receipt_path, receipt, marker_root=marker_root)
+
+    def require_with_root_owned_marker_store(self, plan, receipt_path, receipt, marker_root):
+        """Model root-owned production evidence without weakening the production check."""
+        real_stat = pathlib.Path.stat
+
+        def root_owned_stat(path, *args, **kwargs):
+            observed = real_stat(path)
+            if path == marker_root or path.parent == marker_root:
+                return SimpleNamespace(st_uid=0, st_mode=observed.st_mode,
+                                       st_size=observed.st_size)
+            return observed
+
+        with mock.patch.object(pathlib.Path, "stat", autospec=True,
+                               side_effect=root_owned_stat):
+            return independent.require_html_cache_reconciled(
+                plan, receipt_path, receipt, marker_root=marker_root)
+
+    def tours_plan(self):
+        p=dict(self.plan)
+        p.update(company=independent.TOURS_CENTRAL_COMPANY,
+                 environment=independent.TOURS_CENTRAL_ENVIRONMENT,
+                 site_uuid=independent.TOURS_CENTRAL_SITE_UUID)
+        p["files"]=[dict(self.plan["files"][0],target="wp-content/plugins/demo/module.php")]
+        return p
+
+    def test_tours_html_release_waits_for_epoch_reconciliation_marker(self):
+        p=self.tours_plan()
+        receipt={**self.receipt,"nonce":self.grant["nonce"]}
+        receipt_path=self.dir/(self.grant["nonce"]+".json")
+        receipt_path.write_text(__import__("json").dumps(receipt));receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_PENDING"):
+            self.require_with_test_owned_marker(p,receipt_path,receipt,marker_root)
+
+    def test_tours_html_release_accepts_exact_verified_epoch_marker(self):
+        import hashlib,json
+        p=self.tours_plan();receipt={**self.receipt,"nonce":self.grant["nonce"]}
+        receipt_path=self.dir/(self.grant["nonce"]+".json")
+        raw=json.dumps(receipt).encode();receipt_path.write_bytes(raw);receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        marker={"contract":"mad4b.company-release-html-epoch-reconcile.v1",
+                "nonce":self.grant["nonce"],"receipt_sha256":hashlib.sha256(raw).hexdigest(),
+                "plan_sha256":receipt["plan_sha256"],
+                "files":["wp-content/plugins/demo/module.php"],
+                "action":{"status":"ROTATED_VERIFIED"}}
+        mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
+        self.require_with_test_owned_marker(p,receipt_path,receipt,marker_root)
+
+    def test_tours_css_only_release_does_not_wait_for_html_epoch(self):
+        import json
+        p=self.tours_plan();p["files"]=[dict(p["files"][0],target="wp-content/uploads/elementor/css/post-1.css")]
+        receipt_path=self.dir/(self.grant["nonce"]+".json");receipt_path.write_text(json.dumps(self.receipt));receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
+
+    def test_tours_release_rejects_marker_for_different_plan(self):
+        import json,hashlib
+        p=self.tours_plan();receipt_path=self.dir/(self.grant["nonce"]+".json")
+        raw=json.dumps(self.receipt).encode();receipt_path.write_bytes(raw);receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        marker={"contract":"mad4b.company-release-html-epoch-reconcile.v1",
+                "nonce":self.grant["nonce"],"receipt_sha256":hashlib.sha256(raw).hexdigest(),
+                "plan_sha256":"0"*64,"files":["wp-content/plugins/demo/module.php"],
+                "action":{"status":"ROTATED_VERIFIED"}}
+        mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
+        with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
+
+    def test_tours_release_rejects_marker_with_incomplete_file_coverage(self):
+        import json,hashlib
+        p=self.tours_plan();receipt_path=self.dir/(self.grant["nonce"]+".json")
+        raw=json.dumps(self.receipt).encode();receipt_path.write_bytes(raw);receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        marker={"contract":"mad4b.company-release-html-epoch-reconcile.v1",
+                "nonce":self.grant["nonce"],"receipt_sha256":hashlib.sha256(raw).hexdigest(),
+                "plan_sha256":self.receipt["plan_sha256"],"files":[],
+                "action":{"status":"ROTATED_VERIFIED"}}
+        mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
+        with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
+
+    def test_tours_release_rejects_marker_for_different_receipt(self):
+        import json
+        p=self.tours_plan();receipt_path=self.dir/(self.grant["nonce"]+".json");receipt_path.write_text(json.dumps(self.receipt));receipt_path.chmod(0o600)
+        marker_root=self.dir/"processed";marker_root.mkdir(mode=0o700)
+        marker={"contract":"mad4b.company-release-html-epoch-reconcile.v1",
+                "nonce":self.grant["nonce"],"receipt_sha256":"0"*64,
+                "action":{"status":"ROTATED_VERIFIED"}}
+        mp=marker_root/(self.grant["nonce"]+".json");mp.write_text(json.dumps(marker));mp.chmod(0o600)
+        with self.assertRaisesRegex(handler.NotEnrolled,"HTML_CACHE_RECONCILIATION_NOT_VERIFIED"):
+            self.require_with_test_owned_marker(p,receipt_path,self.receipt,marker_root)
 
     def test_valid_independent_readback_still_waits_for_original_313(self):
         result=self.call()

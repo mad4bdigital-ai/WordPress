@@ -62,5 +62,39 @@ foreach([['public, no-store'],['private, no-store, s-maxage=60'],['private'],['p
  verify($class::classify_render_isolation($headers,['private-context'])['isolated']===false,'UNSAFE_RESPONSE_NOT_ISOLATED');
 verify($class::classify_render_isolation(['private, no-store'],[])['isolated']===false,'MISSING_POLICY');
 $cases['render_isolation']='PASS';
+// Source-only generation identity and planning checks. No DB or cache writes.
+$codec=MAD4B_Cache_Generation_Identity_V1::class;
+$g1=str_repeat('a',64);$g2=str_repeat('b',64);
+$keys=[
+ $codec::key(7,'post_meta',$g1),
+ $codec::key(7,'term_meta',$g1),
+ $codec::key(7,'post_meta',$g2),
+ $codec::key('7','options',$g1),
+ $codec::key('fixture_table_7','jet_engine_custom_tables',$g1),
+];
+verify(!in_array(null,$keys,true)&&count(array_unique($keys))===5,'GENERATION_SCOPE_ALIAS');
+verify($keys[0]===$codec::key(7,'post_meta',$g1),'GENERATION_IDENTITY_UNSTABLE');
+verify($codec::option_name(7,'post_meta')==='mad4b_cache_resource_generation_v1_post_meta_7','LEGACY_HEAD_IDENTITY_CHANGED');
+$cases['generation_scope_isolation']='PASS';
+foreach([[0,'post_meta',$g1],['7','post_meta',$g1],[7,'arbitrary_group',$g1],
+ ['mad4b_cache_lifecycle_routes_v1','options',$g1],
+ ['mad4b_cache_resource_generation_v1_post_meta_7','options',$g1],
+ ['bad key','options',$g1],['table_0','jet_engine_custom_tables',$g1],
+ [7,'term_meta','invalid']] as [$id,$group,$generation]){
+ verify($codec::key($id,$group,$generation)===null,'INVALID_GENERATION_ACCEPTED');
+}
+$cases['generation_invalid_scope']='PASS';
+$plan=$class::preview_object_dependencies([
+ ['group'=>'post_meta','key'=>7,'scope'=>'native_metadata_object'],
+ ['group'=>'post_meta','key'=>7,'scope'=>'native_metadata_object'],
+ ['group'=>'term_meta','key'=>7,'scope'=>'native_metadata_object'],
+ ['group'=>'options','key'=>'alloptions','scope'=>'shared_bucket'],
+ ['group'=>'options','key'=>'fixture_option','scope'=>'individual_option'],
+ ['group'=>'options','key'=>'mad4b_cache_lifecycle_routes_v1','scope'=>'individual_option'],
+ ['group'=>'options','key'=>'notoptions','scope'=>'individual_option'],
+]);
+verify(count($plan['objects'])===4&&$plan['rejected']===2,'OBJECT_PLAN_DEDUP_OR_RESERVED_SCOPE');
+verify($plan['authorizing']===false&&$plan['persist_qualified']===false,'OBJECT_PLAN_UNEXPECTED_AUTHORITY');
+$cases['object_dependency_projection']='PASS';
 echo json_encode(['state'=>'PASS','cases'=>$cases,'count'=>count($cases),
  'staging_modified'=>false,'wordpress_database_modified'=>false],JSON_THROW_ON_ERROR);

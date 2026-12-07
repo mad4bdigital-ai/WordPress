@@ -1,0 +1,2627 @@
+{
+  "schema_version": 1,
+  "kind": "execution-plan",
+  "source_document": "docs/unified-closure-pr1107-20261202.md",
+  "source_commit": "4794d14a30f907a70100b32fea97112656c98451",
+  "baseline_parent_sha": "98924b9aab5194cdb8ea9776bf6a0044d07334d0",
+  "branch": "integration/unified-closure-1107-20261202",
+  "parent_pr": 1107,
+  "tracking_pr": 1113,
+  "initial_state": "PLANNED_NOT_CERTIFIED",
+  "rules": {
+    "checkpoint_is_group_not_barrier": true,
+    "dispatch": "Evaluate dependency verification and current scope, then resource and conflict admission; reuse Registry where qualified. A graph-ready task is not automatically authorized.",
+    "verification": "Require exact candidate/scope and independent readback; no historical PASS inheritance.",
+    "on_head_change": "Revalidate affected evidence; preserve historical receipts.",
+    "completion": "Every required task verified, no unresolved mandatory dependencies; defer optional work explicitly with reason, scope and acceptance authority.",
+    "evidence_fields": [
+      "candidate_sha",
+      "tree_sha",
+      "task_id",
+      "scope",
+      "provider_versions",
+      "native_owner",
+      "changed_paths",
+      "preconditions",
+      "test_invocation",
+      "result_counts",
+      "observed_at",
+      "receipt_digest",
+      "independent_readback",
+      "failure",
+      "next_action"
+    ],
+    "states": [
+      "OPEN",
+      "RUNNING",
+      "BLOCKED",
+      "VERIFIED",
+      "DEFERRED_WITH_REASON"
+    ]
+  },
+  "checkpoints": [
+    {
+      "id": "CP0",
+      "task_ids": [
+        "C00",
+        "C01",
+        "C02"
+      ]
+    },
+    {
+      "id": "CP1",
+      "task_ids": [
+        "D01",
+        "D02",
+        "D04",
+        "O01",
+        "B01"
+      ]
+    },
+    {
+      "id": "CP2",
+      "task_ids": [
+        "T01",
+        "T02",
+        "T03",
+        "T04"
+      ]
+    },
+    {
+      "id": "CP3",
+      "task_ids": [
+        "L01",
+        "L03",
+        "L04"
+      ]
+    },
+    {
+      "id": "CP4",
+      "task_ids": [
+        "A01",
+        "A02",
+        "O02",
+        "D03",
+        "E01",
+        "E02",
+        "B02",
+        "B03",
+        "B04",
+        "B05",
+        "B06",
+        "X01",
+        "X02",
+        "L02"
+      ]
+    }
+  ],
+  "required_by_release_dependency_closure": [
+    "C00",
+    "C01",
+    "D01",
+    "O01",
+    "C02",
+    "D02",
+    "D04",
+    "E02",
+    "B01",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "L01",
+    "L03",
+    "L04"
+  ],
+  "tasks": [
+    {
+      "id": "C00",
+      "priority": "P0",
+      "depends_on": [],
+      "acceptance": "Freeze candidate baseline; compare parent/child ancestry, inventory all worktrees read-only and reconcile concurrent commits; preserve untracked work; identify exact changed behavior.",
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "0ed769ccc7bfa96cf65c80cdaa8ef2ee408abf27",
+          "observed_parent_sha": "7a50e003cec82bfb056fdad6be9bd524c2efcac9",
+          "scope": "VPS workspaces within /opt/mad4b-company-transport and /tmp, depth 2",
+          "receipt_ids": [
+            "82497d9141094ee1aed5b9469f434cd3",
+            "5685f6aa57a1430787a5492f1cb2a6a1",
+            "9dfa479e351e4229be31aa32fb3096f9"
+          ],
+          "result_counts": {
+            "valid_workspaces": 48,
+            "tracked_dirty": 11,
+            "parent_commits_merged": 2,
+            "merge_conflicts": 0,
+            "disk_used_percent": 89,
+            "swap_used_mib": 7303,
+            "swap_total_mib": 8191
+          },
+          "next_action": "Classify remaining dirty workspaces and skipped markers by ancestry and semantic difference; preserve untracked files."
+        },
+        {
+          "candidate_sha": "bf623f69167ff5156b6d72f87eb1641d7e1ada7e",
+          "scope": "Historical tracked worktree changes; exact patch and normalized block comparison; source review",
+          "receipt_ids": [
+            "e38196df8d284b0982b86d9b91c0029e",
+            "f1771ffcf2254bbc9331f736ae1ad8ed",
+            "ff74763b5f7a46a9a89fb3bc42f25983",
+            "5b694001cc45471592d13b4f9d83a88d",
+            "39a96e7899e74fc0a34062e298d1cf37"
+          ],
+          "result_counts": {
+            "exact_patch_instances": 68,
+            "absorbed_exact": 31,
+            "applicable_but_already_covered": 1,
+            "diverged_instances": 36,
+            "diverged_unique_paths": 23,
+            "normalized_comparison_instances": 42,
+            "all_added_blocks_present": 25,
+            "some_added_blocks_present": 13,
+            "no_added_block_match": 4,
+            "unreadable_git_markers": 9
+          },
+          "source_review": [
+            {
+              "path": "specs/007-content-intelligence-workflow-platform/change-slices.json",
+              "finding": "Existing route preview trait registered in pr1107-capability-admission-part-10; no duplicate change slice."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-experience/mad4b-experience.php",
+              "finding": "Historical 1.2.10 superseded by 1.2.14; no downgrade."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-experience/src/presentation/bootstrap.php",
+              "finding": "Both header-context-assets and elementor-css-revision registered in current MODULES, plus newer modules; do not restore old list."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php",
+              "finding": "Current pricing wrapper delegates to generalized shared_provider_root and selected_shared_root; provider-group preflight, complete group and no legacy/portable mixing preserved in source. Runtime test outstanding."
+            },
+            {
+              "path": "tests/company-executor-time-cas-offline.php",
+              "finding": "Historical patch adds assertion null handling and failure-only diagnostics; current behavior verification pending."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/drive-scan-continuation-runtime.php",
+              "finding": "Historical patch removes ReflectionMethod setAccessible calls without PHP <8.1 compatibility guard; do not blindly apply; current behavior verification pending."
+            }
+          ],
+          "blocker": "Readiness evaluation and later focused runtime test invocation rejected by execution safety check; no bypass attempted. Full runtime and semantic review outstanding.",
+          "next_action": "Review remaining divergent browser and recovery callables; run admitted isolated fixtures when available; preserve 8 orphaned worktrees and one repository without HEAD. No deletion or blind historical patch."
+        },
+        {
+          "candidate_sha": "665283561d19ce485f5b0221b1add2144af4afe4",
+          "scope": "Source-only historical Browser/Content Readiness reconciliation; no new functional execution claimed",
+          "receipt_ids": [
+            "67fc83a97e8249fd85e8d5b45c3aae9f",
+            "d9e938b14106499f97f72bc15778e99c"
+          ],
+          "result_counts": {
+            "historical_callable_declarations": 32,
+            "current_callable_declarations_found": 32,
+            "readiness_callables_relocated_to_traits": 12,
+            "native_render_binding": 7,
+            "browser_evidence": 8,
+            "resource_dependencies": 5,
+            "old_ci_fixture_registrations_found": 7,
+            "fixture_registrations_missing": 0
+          },
+          "source_review": [
+            {
+              "component": "Content Readiness facade",
+              "finding": "All six trait requires and use declarations present; historical freshness/retry/watchdog/init hooks still registered; 12 historical callable declarations present across events and cache receipts traits.",
+              "blob": "4e4c899ae8ec6c4eef536a89d9aae49b0cabd41d"
+            },
+            {
+              "component": "Cache receipts",
+              "finding": "Historical origin acknowledgment, generation binding, full origin counts, timing, retry persistence and queue scope preserved in reviewed source. ack_browser_recheck additionally requires repair lease receipt and Elementor freshness. No blind restoration.",
+              "blob": "b56d6060b83596f0dad78bdac536bde95fa80609"
+            },
+            {
+              "component": "Browser events",
+              "finding": "Freshness marker and queue generation preservation present; old dependency scope retained and sitewide overflow keeps native index repair.",
+              "blob": "d5357a34190f698f616fd5d05799ef6746296596"
+            },
+            {
+              "component": "Browser dispatch",
+              "finding": "Repair lease receipt function exists and current JS runner includes heartbeat, expiry, cancellation signal and release handling; source evidence only.",
+              "blob": "f7b4146b792478fd5f3d45ed44a63b6d963e1c27"
+            },
+            {
+              "component": "Resource dependencies",
+              "finding": "Native filter registry and typed reverse graph discovery functions present. Inventory remains non-authorizing and incomplete by design."
+            },
+            {
+              "component": "Browser fixtures",
+              "finding": "Seven historical CI test registrations remain present. Current fixture sources contain raw HTML, alignment, render decisions, hierarchy, stale progress, repair budget and lease tests. Presence is not execution."
+            },
+            {
+              "component": "CAS offline fixture",
+              "finding": "Historical null-safe assertion and failure-only diagnostic are present; no restoration required at source level."
+            },
+            {
+              "component": "Drive scan fixture",
+              "finding": "Current ReflectionMethod calls condition setAccessible on PHP_VERSION_ID < 80100; historical unconditional removal would break older PHP support. No restoration."
+            }
+          ],
+          "next_action": "Remaining exact-source reconciliation: other governance/recovery historical differences and untracked meaningful files; full fresh behavior tests and readiness evaluation remain unverified. Keep historical workspaces unchanged."
+        },
+        {
+          "candidate_sha": "22a9d88897597f32ddbf1b7059cbecc72603ff8f",
+          "scope": "Current GitHub governance and recovery sources; historical VPS diff/untracked inventory request refused",
+          "result_counts": {
+            "reviewed_capabilities": 526,
+            "reviewed_changes": 1062,
+            "batch78_paths_registered_in_change_slices": 5,
+            "batch78_paths_missing_from_change_slices": 0,
+            "changed_runtime_source_blobs_without_exact_existing_review": 1
+          },
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "source_blob_sha": "138cde07d02f08b3df1e3a6bc19ab511ff59c80e",
+              "reviewed_predecessor_blob": "bf84e3db75fcb2135c44781ae701389ecd87931e",
+              "finding": "Restored batch78 typed lease observation has new exact source blob; prior review does not certify it. Earlier targeted fixtures passed at 0ed769ccc7; subsequent changes through 22a9d8889759 affected only execution documentation."
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/runtime-update-recovery-contract.py",
+              "finding": "Current source includes standalone recovery fixtures with CLI extension selection for context and Drive scans. Historical patch comparison remains pending."
+            },
+            {
+              "path": "tests/readiness-seven-original-p0-source-review.py",
+              "finding": "Existing exact-blob source review contract retained; historical patch comparison remains pending."
+            }
+          ],
+          "blocker": "VPS historical governance diff/untracked inventory request denied by execution safety checks. No bypass attempted. Untracked source inventory not certified."
+        },
+        {
+          "candidate_sha": "9cdab92110160910896c08440d2cc715041a80ba",
+          "observed_parent_sha": "eef2d95da4689d6519b4604d858bc0267a61cd77",
+          "scope": "Fast-forward ref update to two-parent merge using exact Git tree entries from parent, disjoint changed paths verified",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 6,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 7
+          },
+          "independent_readback": "GitHub compare against parent shows all seven original child paths and zero behind. Parent tree modes and blob hashes preserved.",
+          "next_action": "Revalidate affected Platform ownership and readiness; no runtime result inferred."
+        },
+        {
+          "candidate_sha": "3662b4cfdccca3b5c2985ef2f52fad87cd5fa78f",
+          "observed_parent_sha": "a2c6b28b21dfb31a5a4d141a6567c6c5e9283bfd",
+          "result_counts": {
+            "parent_commits_advanced": 1,
+            "parent_paths_changed": 7
+          },
+          "blocker": "Parent integration attempted but tool call budget exceeded; merge/ref update not confirmed.",
+          "next_action": "Re-read current refs before integrating parent; inspect destination hierarchy tags extraction and preserve all child paths."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "tree_sha": "789cc133918304d7997655dd0ac2b11fba30978d",
+          "observed_parent_sha": "a2c6b28b21dfb31a5a4d141a6567c6c5e9283bfd",
+          "scope": "Exact Git tree synchronization of disjoint parent changes; previous incomplete attempt recovered",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 7,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub compare verified zero behind parent and original eight child paths; seven parent blob modes verified via parent recursive tree.",
+          "next_action": "Preserve this synchronized baseline; historical untracked workspace inventory and full C02 execution remain unresolved."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "tree_sha": "e55443f4bf508cc154074a22af7a05a2353d7959",
+          "observed_parent_sha": "c28a9995870017b6c0c6e7f9b7eaeadd051c1e6c",
+          "scope": "Parent native taxonomy archive ownership synchronization; exact Git blob modes preserved and disjoint changes verified",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 9,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub comparison against parent confirmed zero behind and all eight child paths preserved.",
+          "next_action": "Historical untracked inventory and original exact-head fixture verification remain unresolved."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "observed_parent_sha": "c28a9995870017b6c0c6e7f9b7eaeadd051c1e6c",
+          "scope": "Independent branch comparison after concurrently integrated taxonomy archive ownership changes",
+          "result_counts": {
+            "behind_parent": 0,
+            "ahead_parent": 17,
+            "child_paths": 8,
+            "parent_change_paths_since_previous_checkpoint": 9
+          },
+          "independent_readback": "PR 1113 mergeable=true, draft=true; GitHub compare shows no divergence from current parent. No additional merge needed.",
+          "next_action": "Preserve synchronized baseline; remaining historical untracked inventory not resolved."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "tree_sha": "c4d958aaacb9be0a6a3ac32beee3890cac78561e",
+          "observed_parent_sha": "064c5fdfd9f9167e9c9fb7c6423608952a084440",
+          "scope": "Disjoint exact-blob parent synchronization",
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 2,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 8
+          },
+          "independent_readback": "GitHub compare confirms parent ancestry, eight child paths retained; mergeable reported false at last observation despite ancestry; no conflict diagnosis inferred.",
+          "next_action": "Preserve synchronized baseline; historical workspace inventory still outstanding."
+        },
+        {
+          "candidate_sha": "89e95e579a267986ce974216bef52cc598009c8f",
+          "tree_sha": "91918591146557ea85b749608aa34dc790b81f31",
+          "observed_parent_sha": "34b1a12e77ed73f5f709ac4a24d607bb524da393",
+          "scope": "Exact Git tree merge of parent Cloud Cron additions; no site deployment or scheduler enablement",
+          "result_counts": {
+            "parent_commits_integrated": 16,
+            "parent_paths_integrated": 10,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 10
+          },
+          "independent_readback": "GitHub compare confirmed zero behind parent and all ten existing child paths. Non-force ref update succeeded.",
+          "receipt_ids": [
+            "56b25d1c67864ba3a3f73cceb879ce60"
+          ],
+          "blocker": "VPS fast-forward submitted; two internal errors while retrieving receipt prevent confirming checkout update.",
+          "next_action": "Confirm VPS exact checkout before any further tests; preserve source and historical evidence."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "receipt_ids": [
+            "56b25d1c67864ba3a3f73cceb879ce60",
+            "8652d0a61927459abcc370ac29b0e1ab"
+          ],
+          "scope": "Confirmed both previous and current VPS fast-forward receipts exit 0; parent observation hardening synchronized",
+          "result_counts": {
+            "new_parent_files": 3,
+            "overlap": 0
+          }
+        },
+        {
+          "candidate_sha": "33cc8ff70edeeceb55f89f2cb3782f5690232ad9",
+          "tree_sha": "ab3f202af52160c08ba96f4e7d7515ab72e1a9e8",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Disjoint parent synchronization and exact tracked VPS fast-forward",
+          "receipt_ids": [
+            "0573b7976407416ead87fb8d5ec5c5c4"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 2,
+            "parent_paths_integrated": 2,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 11
+          },
+          "independent_readback": "GitHub compare and VPS git diff confirm 11 child paths and exact synchronized HEAD. Historical untracked workspace classification remains open."
+        },
+        {
+          "candidate_sha": "2231d8a017fe2c39b383cb61eb7b47cdea131971",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Expanded historical workspace inventory across /opt/mad4b-company-transport, /tmp, /var/tmp and registered Git worktrees; preserved all originals",
+          "receipt_ids": [
+            "146b580e9f3842f7b441822c30582db9",
+            "4c4da2da80a542dd83d186f725a5b59c",
+            "d2fc6be0a1174f6eb9241c3e62257848",
+            "f81f2ff376de406ebef89c55f38ffab2"
+          ],
+          "result_counts": {
+            "workspace_markers": 80,
+            "valid_heads": 71,
+            "invalid_heads": 9,
+            "tracked_dirty_workspaces": 15,
+            "untracked_instances": 7665,
+            "exact_candidate_instances": 6240,
+            "other_untracked_instances": 251,
+            "unresolved_source_like_instances": 1174,
+            "unique_path_blob_pairs": 738,
+            "cache_pairs": 325,
+            "artifact_pairs": 162,
+            "source_candidate_pairs": 251,
+            "site_control_plane_pairs": 229,
+            "largest_historical_workspace_pairs": 217,
+            "disk_used_percent": 74
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:52aa7a541c661777cd37836c50956f2992b6596ac97461b6ccaf9eb48e039b41",
+          "blocker": "Full ancestor object traversal timed out (exit 124); local-only object presence probe failed. No ancestry proof claimed. Cache/artifact path classification is not deletion authority; 251 candidate pairs still require provenance/semantic comparison, nine invalid HEADs and 15 tracked-dirty workspaces preserved.",
+          "next_action": "Compare relevant source candidate blobs in bounded path-level groups against historical commits and current behavior, prioritizing 217 pairs from repeated historical recovery package. No blanket restore or deletion."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "observed_parent_sha": "ba68f1c5e06bf546918781eb71d914a1d2d441cf",
+          "tree_sha": "31055c82396a70ae883259e6281eddd5ceb23447",
+          "scope": "Parent release catalog synchronization and historical source candidate provenance check",
+          "receipt_ids": [
+            "6e384107fb3440b8bae6546aee2bbdfb",
+            "d054460106a146bd89eb0d56f05276bb",
+            "5aae339b181c4b8eafb4cf1cbad08ae3"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 3,
+            "overlap": 0,
+            "behind_parent": 0,
+            "child_paths_preserved": 11,
+            "source_candidate_pairs_checked_against_workspace_head": 251,
+            "exact_workspace_head_matches": 0
+          },
+          "independent_readback": "GitHub compare confirms ancestry and unchanged child path set; exact tracked VPS fast-forward. Candidate blobs untracked at their respective workspace HEAD, which does not establish historical absence or defect.",
+          "blocker": "Historical provenance still unresolved; broader archive/inventory request refused by execution safety checks, not retried.",
+          "next_action": "Compare candidate source semantics against reviewed current blobs and historical commits in bounded path groups; preserve originals."
+        },
+        {
+          "candidate_sha": "e5e0e4474fe212978becdef730703fac1ee1c5de",
+          "scope": "Historical candidate path-level textual triage without deleting or restoring originals",
+          "receipt_ids": [
+            "d4acbadac917485eb4ec5154d302f70b",
+            "41c4d3e4fe4e4815a63ad3b376410c35"
+          ],
+          "result_counts": {
+            "source_pairs": 251,
+            "normalized_equal": 1,
+            "old_line_multiset_contained": 65,
+            "semantic_review_required": 161,
+            "missing_current_path": 24
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:76688c1ba506e8b136144977283407d7f0ea45e284f8999932249c429a9ab8a2",
+          "independent_readback": "Historical recovery package version 0.4.130 versus candidate 0.4.142. Line multiset containment is advisory, not behavioral equivalence; missing paths require ownership and replacement review.",
+          "next_action": "Review 24 absent paths for successor owner/fixtures and 161 semantic deltas. Do not treat 65 line-containment cases as accepted behavior."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Candidate replacement-owner discovery for all 24 missing historical source paths",
+          "receipt_ids": [
+            "6765d4c9d8b64975abfc78d265a75c52"
+          ],
+          "result_counts": {
+            "missing_path_pairs_examined": 24
+          },
+          "artifact_directory": "/tmp/pr1113-workspace-inventory-cj_vm0ha",
+          "receipt_digest": "sha256:88392c0b2298a1e4ee8a2fe7db0fa7cd0676ba576e48cef8cadf4b3a97e9df03",
+          "independent_readback": "Name-token matching and declaration symbol hits identify possible portfolio host evidence ownership transfer, Experience brand context, FCP observability and provider shared-meta parity. No candidate accepted solely on similarity. Four paths have no filename candidates at chosen threshold.",
+          "next_action": "Read exact old/new behaviors and verify owner transfer and replacement tests; examine unmatched CIMD, skills paging and commerce policy files."
+        },
+        {
+          "candidate_sha": "8caa08525e054c1f1fcb21e69926047a6b56e2f7",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Parent integration and current historical host evidence owner regression",
+          "receipt_ids": [
+            "90e04e7516f24a7abab6058297843f00",
+            "2ac07a641ad1461ea51c0217f52ce9c4"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 2,
+            "parent_paths_integrated": 4,
+            "child_paths_preserved": 13,
+            "behind_parent": 0,
+            "resource_host_evidence_assertions_pass": 13,
+            "css_revision_assertions_pass": 14
+          },
+          "independent_readback": "Disjoint changed paths and exact two-parent tree, GitHub comparison and VPS fast-forward; current Portfolio Manager host evidence regression passed, historical equivalence still requires old/new source comparison.",
+          "next_action": "Review remaining missing-path successors and semantic deltas."
+        },
+        {
+          "candidate_sha": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "scope": "Historical missing path ownership and recovered Skill paging regression",
+          "receipt_ids": [
+            "868087012ff24e31974874557319e8d7",
+            "6c471c2076464758a19cb2f89c7cc72f",
+            "28ed5e3e74e94284a77ffcdf1a3eb323",
+            "c808f00b4ca240bc85d8ca6d75f4074d"
+          ],
+          "result_counts": {
+            "host_evidence_assertions_pass": 13,
+            "policy_ownership_modes_pass": 5,
+            "other_current_regression_suites_pass": 4,
+            "recovered_skill_paging_assertions_pass": 19,
+            "synthetic_skill_records": 501,
+            "skill_pages": 6
+          },
+          "fix_commit": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "independent_readback": "Historical host evidence source and test moved from SCP to Portfolio Manager; source diff and current tests confirm historical report identity and additional metadata. CompanyPolicyDisplay and CompanyPolicyNarrative functional successor is CompanyPolicyLibraryCore, legacy Platform loader and canonical bootstrap; 5 ownership/availability modes pass, no historical duplicate restored. FCP GET and provider field inventory current successors pass; reconnect suite passes with PHP 8.5 Reflection deprecation warnings; precise CIMD historical assertions not yet all independently reconciled. Brand Context old/new textual similarity .972, current missing-owner proof test pass, not complete functional equivalence. Recovered site-neutral Skill list paging test against actual ability with synthetic registry; 501 unique records over six pages, legacy list and six external abilities preserved. Registry intermittent internal errors occurred, subsequent independent read/tests succeeded; uncertain earlier request not replayed. Historical 161 semantic and other missing path candidates still open.",
+          "next_action": "Integrate recovered paging regression in owned CI wrapper, reconcile exact CIMD assertions and policy revision semantics; review remaining historical paths and tracked changes."
+        },
+        {
+          "candidate_sha": "f1bd95d29ede5c95978225e9312583167429e651",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Disjoint parent Feature 007 inherited source review integration",
+          "receipt_ids": [
+            "e68d1ef51b9247cd94c11ad09b1e6ab3"
+          ],
+          "result_counts": {
+            "parent_commits_integrated": 1,
+            "parent_paths_integrated": 3,
+            "feature007_regressions_pass": 8
+          },
+          "independent_readback": "GitHub compare showed disjoint paths, exact two-parent tree applied nonforce; VPS fast-forward and original eight Feature 007 tests pass."
+        },
+        {
+          "candidate_sha": "08e5803068a2ee492eab346ea8e6456a9b30bbcf",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Published parent PR #1107 merged; unified closure retargeted to master",
+          "fix_commit": "1527e45d38df1046e66047865e1d1bfc8d17eee4",
+          "result_counts": {
+            "behind_master": 0,
+            "ahead_master": 92,
+            "changed_paths": 37,
+            "source_changes_from_parent_merge": 0
+          },
+          "independent_readback": "PR #1107 merged at 05a63ba5, master merge tree 37dfd0caa69040c8ac4deef381aa48f800a51634 identical to previous parent tree. Integrated merge commit retaining exact child tree via nonforce CAS; PR #1113 base changed to master, remains draft. Historical inventory still open."
+        },
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Registered and historical local worktree convergence; exact local release workflow recovery",
+          "receipt_ids": [
+            "e3df9b426db54f47acfa5a540aa846e5",
+            "e3bff1f936bf4b77ad59c4b6428c5eb3",
+            "0b68574c9ad44d6ba9d83215cad361db",
+            "b74b7035f9b145da877b0d38374cbb7e",
+            "d8ff8ef0755f4ac19d6064c5502c893d",
+            "d8bdf0e9669946538ea434773945eb45",
+            "72c314b85b59480680b4fc8cfef5ee63",
+            "14dbbd038f8e4925898b51c05417f113",
+            "db120aae4cb047ee9a939fc9023200b5",
+            "296bbbef80364603af992e6b2c433452"
+          ],
+          "fix_commits": [
+            "877978a469e51958f784495a185a39f66959db53",
+            "1949c608c7d014386b26d0735a56f500026089e0"
+          ],
+          "result_counts": {
+            "registered_worktrees": 34,
+            "registered_worktree_heads_integrated": 34,
+            "local_commit_recovered": 1,
+            "local_commit_paths_reviewed": 16,
+            "historical_provider_modes_pass": 18,
+            "workspace_scope_paths": 84,
+            "valid_workspace_paths": 71,
+            "unresolved_workspace_paths": 9,
+            "missing_workspace_paths": 4,
+            "dirty_workspaces": 16,
+            "tracked_change_instances": 92,
+            "tracked_exact": 27,
+            "tracked_reverse_patch_matches": 8,
+            "tracked_diverged": 54,
+            "tracked_forward_candidates": 3,
+            "untracked_instances": 14745,
+            "untracked_exact_source": 6241,
+            "untracked_excluded_generated_or_sensitive": 7760,
+            "untracked_non_source_extension": 33,
+            "untracked_nonregular_or_large": 1,
+            "untracked_source_candidate_instances": 710,
+            "distinct_untracked_source_pairs": 260,
+            "additional_untracked_pairs_since_old_inventory": 9,
+            "release_adapter_gate_cases_pass": 10
+          },
+          "artifact_directory": "/tmp/pr1113-local-convergence-s4p88fu_",
+          "artifact_hashes": {
+            "tracked_convergence_jsonl": "ba10e0825342933d9092b6374853b4e5e69d25c3cd806e965cb6406056f6ff04",
+            "untracked_jsonl": "658ffa48bddc142a95d803c68d095eea616fabd72a2b4eab634ac0f6b7d5e1f6"
+          },
+          "independent_readback": "Registered worktree heads initially 33/34 ancestors or self, one local-only f1a2e821 commit 16 paths. Reviewed exact files and newer successors, current original 18 loader/service/projection modes passed. Preserved current source tree in nonforce two-parent merge 877978a; GitHub verifies local commit ancestry. Tracked/untracked scope combines registered and previous audit paths, not proof of every directory on host. 54 divergent tracked instances need semantic review, 3 forward candidates: release verdict recovered and tested; email preview slice already mapped in current slice; readiness runner eight proposed standalone tests only four pass standalone, four require WP context; do not admit all eight. 260 distinct untracked pairs remain inventory candidates, not all new work; 9 extra after newer source changes. Initial broad audit timed out; later bounded tracked and untracked sweeps completed. Local release patch committed 4baf4ca, direct SSH push failed timeout then publickey; exact two local Git blobs published using authorized GitHub connector, remote tree equals local 15ec6a475e3a6e3705eac0bde562751cff50b48d. No old trees deleted, no production changes. VPS checkout remains local release commit, not fast-forwarded to equivalent remote commit.",
+          "next_action": "Reconcile divergent tracked and distinct untracked source candidates by owner and exact behavior, inspect unregistered/local-only refs and unresolved paths, preserve evidence before cleanup; synchronize VPS local/remote equivalent trees without losing local commit."
+        },
+        {
+          "candidate_sha": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Historical source semantic successor review and recovery of verified local readiness runner entries",
+          "receipt_ids": [
+            "7959cb6ecb6e41509c00205cefa3dfc9",
+            "b2c9593d7a7548b1a83a9fcb9825db00",
+            "732f2a8828ba408ebebad8e570cc509a"
+          ],
+          "fix_commit": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "result_counts": {
+            "standalone_recovered": 4,
+            "additional_skills_regression_registered": 1,
+            "standalone_mapped_executions_pass": 5,
+            "wordpress_context_fixtures_excluded_from_standalone": 4,
+            "asset_revision_assertions_pass": 14,
+            "concurrent_native_travel_date_assertions_pass": 24
+          },
+          "independent_readback": "Preserved local exact-tree release commit under recovery/pr1113-local-release-4baf4caa; clean VPS switched to exact published checkpoint, then fast-forwarded through two concurrently published Commerce travel-date commits and own readiness runner change. Reviewed historical Content Readiness missing additions against current browser-events and cache-receipts traits; original component observation, render binding, native events/cache recovery/watchdog/lease/heartbeat, dependency order, JS browser runtime diagnostic and browser impact suites all pass. Historical CSS revision source/test pair superseded by current CSS+JS local authored/generated assets implementation; native module registration retained and 14 assertions pass. No browser execution or complete semantic equivalence of all 54 divergent instances claimed. Recovered four standalone entries from local runtime-kind patch plus previously recovered Skills paging; exact runner self-test and actual command_for + has_assertion_pass checks all pass. Four original resource cases require WordPress bootstrap and are intentionally not admitted as bare PHP; need real contextual execution. Email preview trait already mapped in current change slices. Historical source candidates and unresolved roots remain open; no source tree deletion.",
+          "next_action": "Finish exact per-patch semantic disposition and review 260 unique untracked source pairs, prioritize remaining brand/policy ownership, browser runner edge cases and native resource WordPress fixtures. Verify independent local refs and invalid worktree recovery."
+        },
+        {
+          "candidate_sha": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Brand and company policy historical owner reconciliation, recovered missing dependency regression",
+          "receipt_ids": [
+            "21687f03cfc64b398badbbcb3f6d1c58",
+            "d5d108a28c764014a9afa664d2283531",
+            "4d741704b2ce42d08ee2cd7916798f7c",
+            "6b136379d46847b0b851ea4b5a6feb42"
+          ],
+          "fix_commit": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "result_counts": {
+            "historical_tracked_instances_reviewed": 8,
+            "brand_display_modes_pass": 4,
+            "brand_profile_modes_pass": 9,
+            "policy_provider_modes_pass": 8,
+            "policy_library_ownership_modes_pass": 5,
+            "native_presentation_asset_assertions_pass": 14,
+            "new_missing_policy_provider_mode": 1,
+            "distinct_untracked_pairs": 260,
+            "untracked_scp_pairs": 236
+          },
+          "independent_readback": "Compared local brand and policy dirty patches with current canonical Experience company-brand-context.php and Commerce Composition CompanyPolicyLibraryCore.php. Existing native/legacy adapter and full brand profile suites cover actual ownership, signed preview rejection, local configuration, load order and absent package. Historical policy display/narrative split superseded by one canonical owner; recovered missing-provider case into original provider suite and CI, asserting exact three missing dependencies, single nonmutating hold and no controls or writes. Current source manifest not overwritten with historical digest data. 26 independent ownership modes and 14 native presentation asset assertions passed. Concurrently published Platform asset owner changes synchronized and tested. No full semantic disposition of all tracked instances or untracked pairs; source grouping from prior immutable inventory shows 236/260 SCP; no live mutation or old tree deletion.",
+          "next_action": "Review 236 SCP untracked candidates in source-owner groups, confirm historical source manifest parity and exact runtime contracts; resolve other remaining tracked differences, invalid worktrees and original WP-context resource tests."
+        },
+        {
+          "candidate_sha": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "SCP historical source triage and restored exact post-verification CIMD identity regression",
+          "receipt_ids": [
+            "56f5545eca3244cc99b70fa7b1882976",
+            "20675d2f2ce74f719db02f98448e6815",
+            "4d9c2e1d7f834e0eb41c4bad09048eb3",
+            "650deeb2024e401c89fc60456baf4ceb",
+            "4800379f58414ff19da0a89998113c3c"
+          ],
+          "fix_commit": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "result_counts": {
+            "scp_distinct_pairs_triaged": 236,
+            "from_recovery_workspace": 220,
+            "old_lines_contained": 58,
+            "semantic_review": 160,
+            "absent_current_path_before_recovery": 18,
+            "existing_paths_with_missing_function_names": 12,
+            "recovered_test_paths": 1,
+            "cimd_assertions_pass": 14,
+            "other_suites_pass": 2
+          },
+          "artifact_directory": "/tmp/pr1113-local-convergence-s4p88fu_",
+          "artifact_hashes": {
+            "scp_current_triage_json": "d392cc99e604778e77e108736a9890d694a16ed6f5b2320146ff5d1879d858db"
+          },
+          "independent_readback": "Verified historical local bytes against inventory blob IDs; all 236 triaged, not equivalent. Located former authorization callback observation and resource provider methods in current owner traits; email preview trait identified. Native index calculation/reconciliation two historical diffs only PHP8 union type declarations; current compatible signatures preserved. Fixture executor current successor uses targeted dependencies/generation, durable retry and origin barrier; no rollback to broad invalidation. Restored original missing CIMD regression adapted to current verified_context client_id, no obsolete verified_client_id property. Actual owner functions exercised in isolated synthetic post-verification state, 14 assertions pass including foreign URL, scope and reset; no cryptographic token verification or real authentication claimed. CI connection-governance workflow now invokes test. Reconnect and connection contract pass, historical PHP 8.5 Reflection deprecation remains in reconnect test. Source review skill consulted. No production source or authorization change. Remaining missing historical paths and other semantic differences not closed by triage.",
+          "next_action": "Review transaction guard/restore epoch/durable execution and native cache historical semantics, recover useful missing regressions without reviving outdated owners; execute WP-context resource cases. Reconcile remaining source pairs and invalid worktrees."
+        },
+        {
+          "candidate_sha": "08efa9538e9c4098194161590f8385342e6ff1a1",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Historical owned transaction continuity behavior recovery",
+          "receipt_ids": [
+            "bf953021e7164587a80568560f14a651",
+            "d035aa14db504e0f902a88fc0c525976",
+            "7e606d08697f4decbe280b2c640aa478",
+            "358c91c8e72e42448ad4dab21e530dce"
+          ],
+          "fix_commits": [
+            "1108522c4c34ade6e9525828bbb8dfeed283a54d",
+            "08efa9538e9c4098194161590f8385342e6ff1a1"
+          ],
+          "result_counts": {
+            "native_mixed_provider_pass": 684,
+            "standalone_replacement_cases_pass": 2,
+            "total_pass_markers": 686,
+            "actual_replacement_assertions_pass": 12,
+            "concurrent_presentation_modes_pass": 4
+          },
+          "independent_readback": "Historical guard had a persistent transaction marker absent in current implementation. Restored marker at begin and release/recreate continuity checks, with permanent loss flag and clear_owned reset, preserving topology/storage/isolation checks. Actual MariaDB same-connection replacement: both commit and rollback rejected, foreign transaction remains active until fixture cleans it up. Existing mixed provider original suite passes; standalone model fixed to clear savepoints on transaction replacement. No live database mutation. Concurrent platform loader update 7bdaec88 integrated and four original modes passed. Durable execution and restore epoch contracts and restore epoch runtime passed, but historical pending claim observer, physical restore epoch observation, lease termination evidence and audit standalone preflight still require semantic/caller review. No wholesale restoration. Packages built in prior batch are no longer exact current source for changed plugins; rebuild required before release.",
+          "next_action": "Review audit transaction ownership, durable pending claim and restore epoch physical evidence with current callers, run broader guard regressions and native cache paths. Recover remaining historical regressions; verify complete CI and rebuild final packages."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "C01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Recover batch 78 at /tmp/mad4b-behavior-dispatch.MeFcNQ: compare remote-operation-parity, content-job-transaction-fault-runtime, delegation-owner-original-hermetic, enrollment-dispatch-runtime, managed-skills-heartbeat-runtime with candidate; apply only unabsorbed changes with regression tests (70 additions/7 deletions historical). No blind patch.",
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "0ed769ccc7bfa96cf65c80cdaa8ef2ee408abf27",
+          "scope": "Recovered batch 78 from cb3b3d4bb121844475126c26cb5253f0be0dadff; original preserved",
+          "receipt_ids": [
+            "633fd8c48f1b4411802e8229a81a0f04",
+            "54eb412129b242b2b63fe2f25293a5b7",
+            "e323cdcb32a349aba0cb12875137dd18",
+            "b37edd40501444bfab02d12d776f986e"
+          ],
+          "result_counts": {
+            "files": 5,
+            "additions": 70,
+            "deletions": 7,
+            "php_lint_pass": 5,
+            "functional_suites_pass": 4,
+            "delegation_cases": 56
+          },
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "independent_readback": "git ls-remote confirmed candidate; targeted test receipts exit 0",
+          "next_action": "Focused recovery passed; verify C00 and readiness/version coverage before closing. Full CI not certified."
+        },
+        {
+          "candidate_sha": "5d8d10f526681c8804d602a4612eb1f5ec14da9d",
+          "scope": "Batch 78 recovered source and current successor exact-head regression revalidation",
+          "receipt_ids": [
+            "7795070e51ba42078a4b2e9509b5aa56",
+            "5f254f4a6af34ae7accd2af565f481f9"
+          ],
+          "result_counts": {
+            "original_suites_pass": 4,
+            "delegation_cases": 56,
+            "failures": 0
+          },
+          "independent_readback": "Both Registry jobs completed exit 0; ContentJob stderr consists of expected synthetic rollback diagnostics for revoked authority and stale checkpoint.",
+          "next_action": "C01 acceptance evidence complete; retain RUNNING until prerequisite C00 is formally resolved."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "C02",
+      "priority": "P0",
+      "depends_on": [
+        "C00",
+        "C01"
+      ],
+      "acceptance": "Reproduce prior source coverage and targeted behavior tests, including the 8 batch-61 candidates and cache receipts/browser dispatch/events/impact/alerts; inspect each moved callable and facade parity. Recompute immutable PR base and coverage.",
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "665283561d19ce485f5b0221b1add2144af4afe4",
+          "scope": "Preparatory source mapping for C02 (not execution or acceptance)",
+          "result_counts": {
+            "historical_browser_callables_located": 32,
+            "old_ci_fixture_registrations_found": 7
+          },
+          "blocker": "C00/C01 not accepted; prior evaluation and runtime invocation safety refusals remain recorded.",
+          "next_action": "After dependency closure, execute admitted exact-head coverage and targeted fixture suite; never replace result with source declaration counts."
+        },
+        {
+          "candidate_sha": "04f8bb3291403b796365d689fa9990630fe3b0f6",
+          "scope": "Regression test source extension only",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+          ],
+          "test_blob_sha": "872adfdcea52403a5934f1830485a9b2e37e2f6f",
+          "runtime_source_blob_sha": "138cde07d02f08b3df1e3a6bc19ab511ff59c80e",
+          "result_counts": {
+            "new_scenarios": 3,
+            "executed_new_scenarios": 0
+          },
+          "next_action": "Execute admitted PHP fixture against this source; record actual results; then review new source blob under existing controls. Do not update governance coverage or infer authorization until evidence is available."
+        },
+        {
+          "candidate_sha": "e034378476192a5b921d3b3186e221f2b41ec286",
+          "scope": "Five-axis source review and atomic single-observation lease fix; source-only verification",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+            "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+            "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+          ],
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "sha": "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php",
+              "sha": "9ae46b7ee073aa40b5cf52c616be6d6c5e9f9c12"
+            }
+          ],
+          "source_review": {
+            "finding": "Separate get_option reads could combine timing metadata from first record with validity and expiry from second record; possible diagnostic inconsistency during concurrent update or option filtering.",
+            "fix": "Canonical lease status optionally returns typed timestamps from its single record. Default shape unchanged; consumer requests diagnostics and no longer separately reads the lock. No change to authorization, acquisition, renewal, CAS or release policy.",
+            "checks": {
+              "default_status_unchanged": true,
+              "single_read_opt_in": true,
+              "changing_read_fixture": true,
+              "original_shape_fixture": true
+            },
+            "review_skill": "https://github.com/addyosmani/agent-skills/blob/main/skills/code-review-and-quality/SKILL.md"
+          },
+          "tests": "Added changing-read and original default-shape regression checks; not executed in this turn.",
+          "blocker": "Fresh CI runs absent at last observed head; runtime evidence not obtained. Do not certify exact source coverage.",
+          "next_action": "Run isolated existing and new fixtures on exact candidate; review both modified source blobs under existing controls; re-evaluate readiness and release package eligibility."
+        },
+        {
+          "candidate_sha": "3662b4cfdccca3b5c2985ef2f52fad87cd5fa78f",
+          "scope": "Local isolated reproduction of selected lease and reconciliation source methods read from GitHub; manually assembled harness, not full repository fixture or exact-blob checkout",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "result_counts": {
+            "focused_assertions_pass": 7,
+            "focused_assertions_fail": 0,
+            "syntax_pass": 1,
+            "negative_mutation_detected": 1
+          },
+          "test_invocation": "php -l check.php; php check.php; php mutation.php (extra option read)",
+          "receipt_digest": "sha256:92d1f02c1a5fb4f29abf3ad0ade4564019c0a8c1f7d11a320ecdd4c726e386be",
+          "mutation_result": {
+            "exit": 255,
+            "assertion": "single option observation",
+            "sha256": "411ba8ee18063502ce5b02316c2192c29a34521343b20df9863c4ad8243612ca"
+          },
+          "independent_readback": "No full checkout verification or live runtime acceptance. Do not certify source coverage on this reduced fixture.",
+          "next_action": "Execute repository fixture against current exact source in authorized runner, then assess coverage review."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "scope": "Exact source review inventory only; no new runtime assertions executed",
+          "result_counts": {
+            "new_lease_source_blobs_pending_review": 2,
+            "source_review_entries_for_new_lease_blobs": 0
+          },
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "source_blob_sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75",
+              "prior_reviewed_blob": "cc9c3b2051e8287a51e9d3b082963af1906b495c"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+              "source_blob_sha": "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f",
+              "prior_reviewed_blob": "bf84e3db75fcb2135c44781ae701389ecd87931e"
+            }
+          ],
+          "blocker": "No full repository fixture or exact-head CI execution observed in this turn. Prior reduced-harness results are not independently reproduced here. Do not treat them as certification.",
+          "next_action": "Execute original fixture in approved runner, review exact source blobs only after actual evidence; no governance relaxation."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "scope": "CI trigger diagnosis and historical run verification",
+          "result_counts": {
+            "functional_runs_at_previous_head": 0,
+            "historical_branch_runs": 2,
+            "historical_reaper_runs": 2,
+            "full_fixture_runs_this_turn": 0
+          },
+          "historical_runs": [
+            46926689660,
+            46926070394
+          ],
+          "source_review": "Company runtime workflow is path-filtered; stacked child delta contains only closure docs and managed-skills/recovery source/tests, so inherited native presentation changes need explicit eligible execution or parent CI. Production Readiness Matrix declares unfiltered pull_request. Reaper source excludes matching current head; actual reason for missing functional runs remains unconfirmed.",
+          "next_action": "Use an authorized exact-head runner or existing workflow_dispatch entrypoint when available; validate original lease fixtures, then add technical source reviews. Do not manipulate checks or mark PASS from historical reaper jobs."
+        },
+        {
+          "candidate_sha": "b719be3dbf26204111f484af6de5531a8d0f6ba1",
+          "scope": "Exact complete canonical lease source and original maintainability domain fixture, run locally with WordPress in-memory stubs; no full repository or live runtime acceptance.",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-managed-skills-lease.php",
+              "sha": "8b038a7ae93e3497a2d42ed6851c8adffeb82a75"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization-target-fingerprint.php",
+              "sha": "f37dbd6cda93b0674e6a6779116e9a8560298e2d"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-site-control-plane/tests/maintainability-domain-service-runtime.php",
+              "sha": "22e6ca94470e5d86ba1081dd142f4dfa10dde27a"
+            }
+          ],
+          "result_counts": {
+            "direct_assertions_pass": 14,
+            "original_repository_fixture_pass": 1,
+            "expanded_repository_fixture_pass": 1,
+            "new_persistent_assertions": 6,
+            "exact_source_reviews_registered": 1,
+            "remaining_lease_source_reviews": 1
+          },
+          "test_invocation": "php -l <each source>; php verify.php; php tests/maintainability-domain-service-runtime.php (original and expanded)",
+          "receipt_digest": "sha256:003e6c4aa840bf24b054c85878f10a33b23149b56b992f0e6ef1793af4ed37fe",
+          "direct_harness_receipt_digest": "sha256:d940df37c2bfa44087efa86fb01eb10f39c36be2ba641ba55e38a3d4c1154120",
+          "independent_readback": "git hash-object matched all three complete source/test files; updated test blob matched local tested file after GitHub upload; exact review record fetched from b719be3d with production_authorized=false.",
+          "review_commit": "b719be3dbf26204111f484af6de5531a8d0f6ba1",
+          "test_commit": "74bd97fcdb082b96bda53a87114f6d691b6119f9",
+          "next_action": "Execute complete Remote Operation Parity source and original heartbeat fixture; review its exact blob a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f if successful. Full readiness matrix still required."
+        },
+        {
+          "candidate_sha": "e7a077f69c983999942bb485258ec0acf160c515",
+          "scope": "Complete original repository files and fixtures at exact VPS checkout. No shortened harness or live site mutation.",
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "receipt_ids": [
+            "91121ce3cc864e6992da9b8d6ba38e64",
+            "69ef41bca14147a9871a31e12cf902c3",
+            "02fd18b48b154766a8baaacf2d446014",
+            "4e46a89ff6154af9b661f9a0940bad14"
+          ],
+          "source_blobs": [
+            "8b038a7ae93e3497a2d42ed6851c8adffeb82a75",
+            "a4adde96f11aecdb7cf85dbd2ca3b0a16ce2397f"
+          ],
+          "fixture_blob": "9ae46b7ee073aa40b5cf52c616be6d6c5e9f9c12",
+          "result_counts": {
+            "original_fixture_suites_pass": 3,
+            "php_lint_pass": 1,
+            "git_blob_hashes_verified": 3,
+            "identified_lease_source_reviews_registered": 2,
+            "remaining_identified_lease_source_gaps": 0
+          },
+          "independent_readback": "All four Registry receipts completed exit 0. GitHub exact review records for both blobs independently read back with production_authorized=false; review count 1064.",
+          "review_commit": "42d7f5301dda6889fcd661c27587df648b087229",
+          "next_action": "Evaluate remaining historical source coverage and full readiness matrix on exact updated candidate; no release authorization inferred."
+        },
+        {
+          "candidate_sha": "5ca362afee3dab1f58cb49a71ace277ad1f7fe30",
+          "scope": "Targeted source verification, not full readiness matrix",
+          "result_counts": {
+            "native_loader_mode_invocations_pass": 41,
+            "identified_lease_source_gaps_remaining": 0
+          },
+          "receipt_ids": [
+            "2198b6ec4c21497ca75a151ab4cb9041",
+            "fb4a7492ca934fb7b97967bfa548aa12"
+          ],
+          "next_action": "Assess remaining historical workspace gaps and exact readiness evaluation before closure."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Targeted behavior fixture verification",
+          "result_counts": {
+            "new_invocations_pass": 105,
+            "cumulative_company_runtime_invocations_pass": 160
+          },
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "next_action": "Run complete exact-head readiness matrix; historical source coverage inventory remains outstanding."
+        },
+        {
+          "candidate_sha": "89e95e579a267986ce974216bef52cc598009c8f",
+          "scope": "Cloud Cron inherited source inventory",
+          "result_counts": {
+            "added_source_paths": 10,
+            "discovered_hermetic_test_methods": 16,
+            "executed_new_tests": 0
+          },
+          "source_review": "Cloud Cron README describes external wake-up, native WP event ownership, HTTP delivery distinct from callback completion, and health review with nonempty site set and actual 24-hour observation; dispatch and observation fixtures contain eight test methods each. No deployment or runtime acceptance inferred.",
+          "next_action": "Run original Cloud Cron offline suite alongside remaining baseline reconciliation and readiness after confirming exact checkout."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "receipt_ids": [
+            "4b93a7acf48844529a56d7390d8a25ae",
+            "543918860fc740939a9595b0d9f44eda"
+          ],
+          "result": "FAIL_UNCOVERED_CHANGES",
+          "result_counts": {
+            "changed_paths": 10,
+            "impacted_files": 7,
+            "coverage_gaps": 1,
+            "new_capabilities": 0,
+            "controls_unchanged": 171
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-d26f3905",
+          "failure": "same_pr_behavior_regression_missing for class-mad4b-scp-remote-operation-parity.php: exact review references both heartbeat fixture and native principal diagnostic fixture; gate requires every referenced test to be changed in same PR; second fixture unchanged.",
+          "fix_commit": "6a36efc4535d972ab43254b7630a045a01c89c24",
+          "fix_test_blob": "ae3f31c1ac78bdbfeefbf3ef837d02c0d7d3bd46",
+          "next_action": "Execute expanded native principal/lease diagnostic fixture and original heartbeat fixture on exact updated checkout, then re-evaluate readiness; runner submission returned internal error, so no new pass claimed. Preserve gate and historical reviews."
+        },
+        {
+          "candidate_sha": "5d8d10f526681c8804d602a4612eb1f5ec14da9d",
+          "observed_parent_sha": "f56c1ce1b3b779c8d909b1dba4e547426f456d1c",
+          "scope": "Exact-head source coverage gate and both original companion regression fixtures. Full C02 behavioral acceptance still requires remaining batch-61 browser/cache fixtures; C00 historical workspace inventory also remains pending.",
+          "receipt_ids": [
+            "7795070e51ba42078a4b2e9509b5aa56",
+            "5c9d8dc1382c4bd5a1adef3d1b0b4480",
+            "f537c3742fcf4e20a15a81114644b310"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "changed_paths": 11,
+            "impacted_files": 7,
+            "reviewed_behavior_changes": 2,
+            "coverage_gaps": 0,
+            "sources_requiring_review": 0,
+            "controls_unchanged": 171,
+            "companion_regression_suites_pass": 2
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-5d8d10f5",
+          "independent_readback": "Exact-head and base in coverage-gaps JSON match the tested checkout. Gate exit 0; non-authorizing and no independent owner approval. Previous same_pr_behavior_regression_missing resolved without changing gate.",
+          "next_action": "Run remaining batch-61 original browser/cache fixtures, complete historical inventory, then full CI and release gates."
+        },
+        {
+          "candidate_sha": "33cc8ff70edeeceb55f89f2cb3782f5690232ad9",
+          "observed_parent_sha": "835f3adfdf5d5a0f6fee3fca0ca2eafaaef43ca4",
+          "scope": "Exact-head dynamic source coverage and focused native browser/cache/lease offline regressions",
+          "receipt_ids": [
+            "0573b7976407416ead87fb8d5ec5c5c4",
+            "8f17142b22b84b92b828a9ae4ef6c524",
+            "ad8f75114b9d499ab3d5752904588df9",
+            "fa82893242e54d15a64c18a523e5f8a0",
+            "f07404e5c4c249d0914bdace61829969"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "provider_versions": {
+            "php": "8.5.12",
+            "node": "24.22.1"
+          },
+          "result_counts": {
+            "changed_paths": 11,
+            "impacted_files": 7,
+            "reviewed_behavior_changes": 2,
+            "coverage_gaps": 0,
+            "sources_requiring_review": 0,
+            "controls_unchanged": 171,
+            "companion_lease_suites_pass": 2,
+            "focused_browser_cache_invocations_pass": 14,
+            "destination_activity_modes_pass": 5,
+            "python_syntax_pass": 1
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-33cc8ff7.DYlALd",
+          "receipt_digest": "sha256:a03ff8103704f821d2d454897ce540a70a18735f722461137c15a889d13c88d3",
+          "independent_readback": "Gap artifact matches exact head/base; zero uncovered items and no independent approval or production authorization. Offline fixture jobs exit 0; no live provider acceptance.",
+          "next_action": "Complete C00 historical workspace classification and remaining real mixed-version provider and browser integration. Keep C02 RUNNING until prerequisites and full acceptance are verified."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "observed_parent_sha": "ba68f1c5e06bf546918781eb71d914a1d2d441cf",
+          "scope": "Exact candidate immutable source coverage reevaluation after parent release catalog change",
+          "receipt_ids": [
+            "5c51b6c395db488394f5b68e6ce75025"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "coverage_gaps": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-72c36ee3.4IQvVx",
+          "receipt_digest": "sha256:447f4e4c6a4bbce3d4347f5f23691123c78ab1097b6a930bea0ce4e617884853",
+          "independent_readback": "JSON exact head/base and zero uncovered; non-authorizing; no independent owner approval."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Readiness after launcher remediation",
+          "result": "NOT_VERIFIED",
+          "blocker": "Exact-head readiness request refused by execution safety checks; no bypass.",
+          "next_action": "Obtain exact-head readiness evidence through approved workflow before marking C02 complete."
+        },
+        {
+          "candidate_sha": "bb130e209f04e185889c3ef6efc1326e5c1fe13b",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact candidate coverage reevaluation",
+          "receipt_ids": [
+            "8f2403e02b17497eb330d3ee11a5a3de",
+            "b60e7ba39d78417b87d830680e4cc756"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "coverage_gaps": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-bb130e20.gpcpPy",
+          "receipt_digest": "sha256:431e5c4684dbbbccc5c989a16ca2db823187625884830c93971d046ca13c8d29",
+          "independent_readback": "Exact head/base and zero uncovered, authorizing false, production_authorized false; runtime native absence failure remains independent blocker."
+        },
+        {
+          "candidate_sha": "ee749554066210929d081688382d7385f999407f",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact source review and behavior regression closure for native cache diagnostics",
+          "receipt_ids": [
+            "f3e484e6261b42fa971b90850d80ed2c",
+            "da156bb5e24d44b88c319ffce12be4a3",
+            "320954507de5422a9396045de8541bb4",
+            "aa94e45c06f14954bdbc2d52510c5aee",
+            "be63935931624892a1e7817a9202bdb3"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "initial_missing_exact_source_review": 1,
+            "subsequent_missing_same_pr_regression": 1,
+            "final_uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-ee749554.SPBHUX",
+          "independent_readback": "Exact source review entry added at 6a8aa612; explicit missing semantics and invalid-owner hermetic tests at ee749554 pass. Exact head/base JSON confirms nonauthorizing PASS_COVERAGE_ONLY. Full runtime and owner approval not established."
+        },
+        {
+          "candidate_sha": "e766b594654f65f739346b2b7579518d70b0a514",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact-head readiness coverage after native cache recovery ordering fix",
+          "receipt_ids": [
+            "17f1d438466f420887705d90a313408c"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "artifact_directory": "/tmp/pr1113-readiness-e766b594.4UEJJm",
+          "independent_readback": "Evaluator completed exit 0; coverage only, not release authority. Provider acceptance remains separate."
+        },
+        {
+          "candidate_sha": "37dcb8cbe7d97aefab47e1d09a7175505e1a375f",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact-head coverage following resource fixture setup and provider-optional correction",
+          "receipt_ids": [
+            "b48f1210b32647a08ef9f526bfff8941"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-37dcb8cb.5zk1Gv",
+          "independent_readback": "Exact candidate and parent, authorizing false, production_authorized false, owner approval absent."
+        },
+        {
+          "candidate_sha": "5686e50e45488450a73b686420f053912f21d6a0",
+          "observed_parent_sha": "5d5b6009d5c34bee58c5c78b2a222be763845c73",
+          "scope": "Exact coverage after default provider provisioning and observer source review",
+          "receipt_ids": [
+            "1fb52ed2005e4fd0a676f8c555fbaea8",
+            "8c115374cd5649dc9e34b25bf85fdd74"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "initial_missing_exact_source_review": 1,
+            "final_uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-5686e50.VxCyYG",
+          "independent_readback": "Exact candidate/base coverage passes after recorded technical review; no production authorization or independent approval."
+        },
+        {
+          "candidate_sha": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head coverage after native initialization fix",
+          "receipt_ids": [
+            "aa9d5ecd12cb40d3914291db5cdd4d52"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-bed42f30.fycojv",
+          "independent_readback": "Exact base/head, no uncovered, authorizing false, owner approval absent. No live changes."
+        },
+        {
+          "candidate_sha": "d1d273f3486cf20a90a03473d44d1660d9c221dc",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head readiness after native lifecycle and provider profile changes",
+          "receipt_ids": [
+            "edd9e0f5dd5d41d9933de1ccd25fe086"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-d1d273f3.sFbE4P",
+          "independent_readback": "Exact base/head, no uncovered; GitHub workflows queued/pending/in progress on this candidate, no final CI acceptance or owner approval."
+        },
+        {
+          "candidate_sha": "bcc6714e5f974d99d335f89aa7f0858596f20ee8",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head source coverage after native presentation fixture",
+          "receipt_ids": [
+            "922891fe764c4ac18c4bad6c51da2138"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-bcc6714e.XdkS8l",
+          "independent_readback": "Exact candidate/base evaluator exit 0, no production authorization or independent owner approval."
+        },
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact source and new service coverage plus same-PR regression mapping",
+          "receipt_ids": [
+            "1633d824fcc44da3a4b54ed657a180f1",
+            "4b83c9435f2d4fcb89afe37d0c2c4d33",
+            "167807e0141344988d1f39a399736301"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "initial_uncovered": 4,
+            "intermediate_same_pr_mapping_gaps": 3,
+            "final_uncovered": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-25cc6751.wP3Osd",
+          "independent_readback": "Mapped exact source hashes and current standalone changed tests; independent native runner evidence retained outside hermetic mapping. Final exact-head/base evaluator exit 0, no authorization or owner approval."
+        },
+        {
+          "candidate_sha": "edb5e0c97a33363fc54967adaad7e1c3c0e48495",
+          "observed_parent_sha": "4aec3a6ae1f161463721ef00fa766e1621d91eda",
+          "scope": "Exact-head readiness coverage and CI YAML verification",
+          "receipt_ids": [
+            "b901d465a79f4d95a4680a640815c224"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-edb5e0c9.v0J0k3",
+          "independent_readback": "Exact head and base, production_authorized false, authorizing false, independent owner approval absent."
+        },
+        {
+          "candidate_sha": "08e5803068a2ee492eab346ea8e6456a9b30bbcf",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact readiness against merged master and CI lifecycle gate",
+          "receipt_ids": [
+            "7eb702a8511b4da0999f32d2ae7f4188"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-08e58030.vZu8C0",
+          "independent_readback": "Exact master/head, workflow YAML parsed, no production authorization or independent approval. GitHub workflow snapshot: {\"pending\":21,\"queued\":16,\"in_progress\":10,\"success\":4}"
+        },
+        {
+          "candidate_sha": "52f8cdac87f6156dd2f717dfe95629b6dfbbb76d",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact master readiness after numeric successor review",
+          "receipt_ids": [
+            "29d394c85e204e9b82fd8b6220878b8d"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-52f8cdac.2cjsD8",
+          "independent_readback": "Exact bootstrap source review matched prior blob, current changed regression passed. Production_authorized false; GitHub workflow snapshot {\"queued\":41,\"pending\":14,\"success\":6,\"in_progress\":8}"
+        },
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Coverage evaluated on local identical-tree release candidate",
+          "receipt_ids": [
+            "296bbbef80364603af992e6b2c433452"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "local_evaluated_sha": "4baf4caafc7efa964b81fdaaee928429a86e8e1e",
+          "tree_sha": "15ec6a475e3a6e3705eac0bde562751cff50b48d",
+          "artifact_directory": "/tmp/pr1113-readiness-local-release.3jre9Z",
+          "independent_readback": "Local SHA differs from GitHub candidate but exact full tree equal; exact remote-head evaluation still pending. No release or owner authorization."
+        },
+        {
+          "candidate_sha": "f4a9e4f769e058afcb742bba0e40a7dc1ef7ba97",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact remote head readiness after recovered runner entries and concurrent Commerce changes",
+          "receipt_ids": [
+            "732f2a8828ba408ebebad8e570cc509a"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-f4a9e4f7.mkMTwL",
+          "independent_readback": "Exact published head/base evaluated on synchronized VPS. No owner approval or production authorization. CI snapshot {\"pending\":2,\"queued\":53,\"success\":11,\"in_progress\":6}"
+        },
+        {
+          "candidate_sha": "0c660cd9328274e7210b6dff1656620985e4dd6a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact master readiness after recovered policy dependency regression",
+          "receipt_ids": [
+            "6b136379d46847b0b851ea4b5a6feb42"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-0c660cd9.ygQdJb",
+          "independent_readback": "Exact remote candidate tested on synchronized VPS; no owner approval or production authorization."
+        },
+        {
+          "candidate_sha": "1008a9ad062f2e603ed78baae1904007c50f131a",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact readiness after recovered historical CIMD regression",
+          "receipt_ids": [
+            "4800379f58414ff19da0a89998113c3c"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-1008a9ad.73vcNm",
+          "independent_readback": "Exact published candidate and master tested; production_authorized false, no independent owner approval."
+        },
+        {
+          "candidate_sha": "08efa9538e9c4098194161590f8385342e6ff1a1",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Exact source review after recovered transaction continuity and concurrent platform update",
+          "receipt_ids": [
+            "358c91c8e72e42448ad4dab21e530dce"
+          ],
+          "result": "PASS_COVERAGE_ONLY",
+          "result_counts": {
+            "uncovered_count": 0
+          },
+          "artifact_directory": "/tmp/pr1113-readiness-08efa953.IAxZVu",
+          "independent_readback": "Exact published candidate/master evaluated; no independent approval or authorization."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP0",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Data safety: actual JetEngine last-row deletion vs absent payload, explicit delete, legacy value retention, reorder, separate storage; transactional primary/derived writes and rollback under hook failures/concurrent edits, distributed cache, stale readback; test REST/direct meta/WooCommerce/custom storage; never silently coerce.",
+      "status": "RUNNING",
+      "evidence": [
+        {
+          "candidate_sha": "2231d8a017fe2c39b383cb61eb7b47cdea131971",
+          "scope": "Preparatory offline synthetic transaction guard and ContentJob fault matrix, not real JetEngine persistence acceptance",
+          "receipt_ids": [
+            "3a435cc89ed04a29933ecaa28c019ff3"
+          ],
+          "result_counts": {
+            "original_suites_pass": 2,
+            "exit_code": 0
+          },
+          "independent_readback": "Database transaction guard and synthetic BEGIN/COMMIT/revocation/brand-revision and read faults passed. Expected synthetic rollback diagnostics on stderr. Isolated native repeater runner located; no live data mutated.",
+          "next_action": "Inspect original isolated WordPress repeater runner and execute against dedicated test database; verify actual last-row deletion, legacy preservation, ordering and rollback."
+        },
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "scope": "Original JetEngine row option PHP and JS offline suites and real-engine fixture preflight",
+          "receipt_ids": [
+            "43c4d5d66af844f784a43e235c4977ca",
+            "6e384107fb3440b8bae6546aee2bbdfb",
+            "d054460106a146bd89eb0d56f05276bb",
+            "7389cfa05a6c476d96159af9344a1d5b"
+          ],
+          "result_counts": {
+            "offline_suites_pass": 3,
+            "native_real_engine_fixtures_run": 0
+          },
+          "independent_readback": "Legacy reorder, explicit clear, unsupported storage preservation, provider offline, multi-select/checkbox/radio, duplicate metadata and preflight checks pass; JS reports 12+12 assertions. Pinned local PHP/MariaDB images present. Authentic native-post-meta.php missing from inspected input locations, not replaced with stubs.",
+          "next_action": "Locate reviewed provider archive/source through authorized artifact inventory; run original isolated native save fixture, then real mixed-version and remaining data safety acceptance."
+        },
+        {
+          "candidate_sha": "e5e0e4474fe212978becdef730703fac1ee1c5de",
+          "scope": "Authentic JetEngine native repeater save fixture in disposable WordPress/MariaDB Docker runtime, no live data or network",
+          "receipt_ids": [
+            "c45600730c3a4a01a0548c46580c80af",
+            "b14ad35de3c74f6784810bde363c95b8"
+          ],
+          "provider_versions": {
+            "jetengine": "3.8.15",
+            "mariadb": "11.8.9",
+            "php": "8.5"
+          },
+          "result_counts": {
+            "archive_files_materialized": 1806,
+            "native_fixture_assertions_pass": 20,
+            "assertions_fail": 0,
+            "exit_code": 0
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/jet-engine.zip",
+              "sha256": "9f7d2711deb0d2b9dac5d07d0bd96000e7bcd698a3614454f53b534e94935e97"
+            },
+            {
+              "path": "framework/post-meta/cherry-x-post-meta.php",
+              "sha256": "1f84c735873dc90fe0060c88c696cadb738cf35104062aa55e4b2e62bb2d9a83"
+            }
+          ],
+          "independent_readback": "Original runner uses native Cherry_X_Post_Meta copied as native-post-meta.php. Explicit last-row clear, absent input retention, real SQL rollback, projection readback and collision protections all pass. Mixed-version and real concurrent/provider-specific custom storage acceptance remains open."
+        },
+        {
+          "candidate_sha": "617120232f5b031306c00c3a42a2473bcfb8234b",
+          "scope": "Native definition/settings fixture launcher permission root cause; source-only remediation not verified",
+          "receipt_ids": [
+            "0db33bbf0cef497f922b79763d43b349",
+            "49162b497fc0491e8a7c6e86fc755044"
+          ],
+          "result_counts": {
+            "launcher_files_changed": 2,
+            "verified_fixed_runs": 0
+          },
+          "failure": "Definition fixture loaded native providers then PHP require failed permission denied. Checkout directory modes 0700 and file 0600, unprivileged container UID 33 cannot read directly mounted package.",
+          "fix_commit": "617120232f5b031306c00c3a42a2473bcfb8234b",
+          "changed_paths": [
+            "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-definition-executor-fixture.sh",
+            "wp-content/plugins/mad4b-site-control-plane/tests/run-jetengine-settings-executor-fixture.sh"
+          ],
+          "source_review": "Stage includes in disposable package directory and grant read/traverse only to fixture copy; preserve original checkout modes, readonly mount, no network, unprivileged user. No change to live authorization or runtime. Consulted upstream addyosmani debugging-and-error-recovery skill.",
+          "blocker": "Post-fix VPS synchronization and original fixture rerun request refused by execution safety checks; no bypass. Definition/settings acceptance and new-head coverage not yet verified.",
+          "next_action": "Run both original fixtures on exact fixed head using approved runner; confirm original checkout permissions, then re-evaluate coverage and provider matrix."
+        },
+        {
+          "candidate_sha": "f63749b725273a62d8b1acaf6deb6a1a7813aa2a",
+          "scope": "Verify permission remediation on original private checkout and real native JetEngine 3.8.15 with isolated WordPress/MariaDB",
+          "receipt_ids": [
+            "02d72743c08c4111a8ba02118e14ef9a",
+            "2e999ee438cf4424b669bf28f5c91a7f",
+            "5b57eb45715c4dc9bb02dc24869dce0f",
+            "391ada7962bf4690a861a5a767a775b0"
+          ],
+          "result_counts": {
+            "native_definition_assertions_pass": 255,
+            "native_settings_assertions_pass": 119,
+            "failed": 0,
+            "definition_contexts": 7,
+            "field_types": 21,
+            "settings_and_modules": 19
+          },
+          "independent_readback": "Both original runners exit 0; definition receipt recovered without replay. Exact rollback, stale rejection, nested field save, idempotency, option value preservation and protected settings passed. Checkout directory modes 0700 and adapter file 0600 preserved, tracked worktree clean. Prior launcher failure resolved. Native repeater 20 assertions on earlier head, cumulative 394. No live data or production authorization.",
+          "next_action": "Complete real concurrency, distributed cache, custom storage and mixed provider version acceptance; no claim D01 or D04 fully closed."
+        },
+        {
+          "candidate_sha": "9761de71ba32bf9c3e73d77f71e06528149b8782",
+          "scope": "Isolated cache concurrency and original atomic route integration with real Redis/MariaDB",
+          "receipt_ids": [
+            "7663d4e3f43e4f838fe11c94630677a2",
+            "0dc73d17722841e48207f3feb9845a33",
+            "8a411f0b4ea34dddb270fd0a178054d3",
+            "0aa0cd03e2d345c7aadf7ff7f3b259dc",
+            "bf16d9df28a74385a3b563876777e46d",
+            "a47980d9a5cc4f669428d3983b7dbc3e",
+            "86c2bdbf1f224ddf906136dd3e5f40dd"
+          ],
+          "result_counts": {
+            "query_cache_context_assertions_pass": 138,
+            "atomic_route_assertions_pass": 126,
+            "atomic_route_phases_pass": 13,
+            "successful_suite_exit_codes": 2
+          },
+          "fix_commits": [
+            "0dcfc4b3640e99ef6698751b331c4729501871f7",
+            "82a2c694587f4f1935612070e9386fe3193fe6fb",
+            "9761de71ba32bf9c3e73d77f71e06528149b8782"
+          ],
+          "independent_readback": "Query fixture passed on 0dcfc4b after readonly staging of includes and tests. Redis original schema initially failed with mad4b_resource_contracts_missing, fixed by staging existing config directory, not bypassing guard. Atomic route on 9761de7 passed all phases with real database and fixture Redis adapter; native LiteSpeed/LSMCD provider and mixed versions not qualified. Launcher original file modes restored. No production data touched.",
+          "next_action": "Test remaining Redis phases and native cache provider, verify historical memcached parity paths, complete real concurrent JetEngine custom-storage acceptance."
+        },
+        {
+          "candidate_sha": "bb130e209f04e185889c3ef6efc1326e5c1fe13b",
+          "scope": "Distributed cache real independent PHP process fixtures, typed metadata and route delivery on 44f6b89; packaged LiteSpeed 7.8.1 with JetEngine 3.8.15, Redis and MariaDB on bb130e2",
+          "receipt_ids": [
+            "247ebea6157f4d548a81621e68610212",
+            "b788a406bdb746759df31bcd00b5ce2e",
+            "a6eb90be6af548fba0010b7d86df31f3",
+            "aa952c1cfeab46719918a0d3fe30902b",
+            "e649c5cce2124f3da0e155d89ddb3d18",
+            "f239e5d3f0534044b27d8b9e72c8134e",
+            "8206e62f593c4f2aa9b2bd7dd4a567f1",
+            "5b948d9c0ba54dc1a6216f19c8e2ca0d"
+          ],
+          "result_counts": {
+            "typed_meta_assertions_pass": 31,
+            "route_delivery_assertions_pass": 43,
+            "litespeed_native_assertions_pass": 179,
+            "litespeed_phases_pass": 12,
+            "outage_scenarios": 2,
+            "native_absence_fixture_failed": 1
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/litespeed-cache.zip",
+              "sha256": "4d0427332929dd67067ef6ea8e2d8f9cbaebbbef34ced57aca6c917b950cf3fc"
+            },
+            {
+              "path": "src/object-cache-wp.cls.php",
+              "sha256": "e30e1fceaee05f06ba085fe65a1c32c6324448c621a3bbe892434bfbfc7b25bd"
+            }
+          ],
+          "fix_commit": "bb130e209f04e185889c3ef6efc1326e5c1fe13b",
+          "independent_readback": "Source-based fixture discovery .php vs .dat config and supported usable/test_connection APIs; original vendor unmodified. 179 assertions verify actual LiteSpeed drop-in with real Redis, outage, replay and independent readback; 31+43 earlier fixture assertions. Native absence fixture fails at cross-request hit because current runtime observer requires exact reviewed implementation hashes and older observation APIs; source confirms mismatch. No relaxation of absence verification. LSMCD backend and generation race not qualified.",
+          "next_action": "Design native provider observation compatibility through positive read semantics and explicit capability evidence without equating unavailable/miss; test native absence and generation race on real provider. Complete historical ownership and mixed provider coverage."
+        },
+        {
+          "candidate_sha": "ee749554066210929d081688382d7385f999407f",
+          "scope": "Native cache observation contract discovery and packaged LiteSpeed 7.8.1 isolated generation race",
+          "receipt_ids": [
+            "a20c700f12254d6e9803820abf4e1c98",
+            "a0ca66b932034682b10e93ebf380f726",
+            "0329d506a1fc4b858a6102baf00b14a8",
+            "43ef3fde4b6740d0892142e0b6fd9520",
+            "205714d504b94cb7ae1c30a011858ffd",
+            "be63935931624892a1e7817a9202bdb3"
+          ],
+          "result_counts": {
+            "unqualified_provider_negative_assertions_pass": 17,
+            "generation_race_experimental_assertions_pass": 132,
+            "generation_race_phases": 14,
+            "original_diagnostics_suite_pass": 1
+          },
+          "fix_commits": [
+            "e2ed55e9adb9f906921f1ddbd2b269111e992c44",
+            "e8f6bada73d23e9ee4fe296232f1bc78375fe611",
+            "ee749554066210929d081688382d7385f999407f"
+          ],
+          "independent_readback": "Reviewed 7.8.1 native get: false on disabled/bypassed/disconnected/missing; no last_get_missed etc. Dynamic method discovery emits explicit PROVIDER_MISS_SEMANTICS_UNQUALIFIED; legacy reviewed pins and positive absence gate unchanged. Negative fixture independently observes actual hit, deletion, outage and pending intent retained after restoration. Generation race uses existing test-only key seam and isolated synthetic triggers; reproduces stale ordinary writer before experimental writer closure, all 132 assertions pass. No production provider binding or trigger installation; positive native absence remains unqualified on packaged 7.8.1. No LSMCD real backend tested.",
+          "next_action": "Develop provider-owned exact read outcome and generation binding contract with independent behavioral qualification; no false miss acknowledgement. Review native API coverage, ordinary writers and actual provider compatibility. Continue historical reconciliation."
+        },
+        {
+          "candidate_sha": "e766b594654f65f739346b2b7579518d70b0a514",
+          "scope": "Existing owner consolidation and single forced read cache recovery",
+          "receipt_ids": [
+            "c3fbe1b08f724f43b8282d2548b750b5",
+            "481b16dc1acc42659e5d99e906409815",
+            "9351840e5d834a13b35cce20cc426400",
+            "09c0435a938246eb92e947d13b735d3f",
+            "eb6d70eb9cf24b85849b2d3590e9cc6e",
+            "7ffdaefecf62498a83f99509146a167c"
+          ],
+          "result_counts": {
+            "ledger_assertions_pass": 41,
+            "new_ordering_regression_assertions": 3,
+            "unqualified_provider_assertions_pass": 17,
+            "atomic_route_assertions_pass": 126
+          },
+          "fix_commits": [
+            "34e1c92b7ace6ae191d77c36ab0c9cc0201c7530",
+            "e766b594654f65f739346b2b7579518d70b0a514"
+          ],
+          "independent_readback": "Existing generation, transaction guard, native observer and ledger retained. Preliminary generic forced reads removed before qualified native observer on core and custom metadata paths; generic/local fallback retains original positive checks. Hermetic first-read-only observer confirms ordering; actual packaged LiteSpeed negative fixture and Redis atomic-route pass. Initial hermetic run exposed missing current_user_can stub, fixed to model unauthenticated timer. Positive native absence for packaged 7.8.1, actual native custom storage recovery ordering, and production generation binding remain unqualified. Consulted upstream addyosmani API and interface design skill, no separate engine or schema created.",
+          "next_action": "Qualify provider-owned distinct native read outcome; test exact custom metadata path and current real provider versions. Keep unsupported providers pending and review all writer ownership before production binding."
+        },
+        {
+          "candidate_sha": "37dcb8cbe7d97aefab47e1d09a7175505e1a375f",
+          "scope": "Real isolated WordPress/MariaDB JetEngine 3.8.15 native resource group and custom storage integration with request-local WordPress cache",
+          "receipt_ids": [
+            "17a59cf2e4e045f28701c5a19ddf6943",
+            "e2627203dfb14b9eb6c7afabaabe15fd",
+            "7fc8911e56014826803fc43f89da566c",
+            "cb5eaddbb0174a28a79a1875bf56263f"
+          ],
+          "result_counts": {
+            "successful_assertions": 591,
+            "completed_suite_exit_code": 0
+          },
+          "fix_commits": [
+            "eee1c7ef376e2867768b56a230d75179451d60c4",
+            "37dcb8cbe7d97aefab47e1d09a7175505e1a375f"
+          ],
+          "independent_readback": "Original resource group runner staged includes/config/tests in readonly disposable package. First run passed 495 checks then failed an unconditional WooCommerce observer expectation because provider absent. Provider presence now explicitly checked; absent WooCommerce scenario recorded SKIP rather than acceptance. Full native JetEngine fixture completes with 591 checks, actual row/cardinality locking, atomic generation and durable custom intent, local recovery, audit/history and original writer effect checkpoints. No distributed backend used in this suite, no WooCommerce or JetFormBuilder coverage inferred. Real shared custom recovery still requires qualified native absence; Memcached/LSMCD fixture image unavailable in local inventory.",
+          "next_action": "Qualify exact provider-owned read outcome with real shared cache, test original mixed-provider fixtures with actual WooCommerce and JFB and resolve historical ownership inventory. No live mutation."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D02",
+      "priority": "P0",
+      "depends_on": [
+        "D01"
+      ],
+      "acceptance": "Resolve Property Unit Type (legacy query/model), Tour Extras Type (missing query ID); discover actual providers/relations/query/option schemas, effective choices and identity; verify UI->native persistence->readback; unresolved remains blocked.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "D03",
+      "priority": "P1",
+      "depends_on": [
+        "D01",
+        "D02"
+      ],
+      "acceptance": "Inspect six nonstandard fields (tour_origin_address_lat/lng/place_id, selected_tour, trans_dropoff_id, trans_pickup_id); implement radio, checkbox array/boolean map, posts single/multiple, nested repeaters and multilevel context, custom storage/option-source discovery; preserve old/new formats, glossary/query/relation semantic identity.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "D04",
+      "priority": "P0",
+      "depends_on": [
+        "D01"
+      ],
+      "acceptance": "Provider compatibility matrix for actual JetEngine 3.8.15.2/3.9.0, Elementor 4.3.5/4.4.0, WPML 4.9.5/4.9.7 and relevant WC/WCML; discover versions dynamically; test native mixed-version contracts in isolated WordPress/MariaDB/browser.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "4fa028babdcf0966b5bc2f856efce0d750646429",
+          "scope": "Packaged provider availability inventory",
+          "receipt_ids": [
+            "868087012ff24e31974874557319e8d7",
+            "e2627203dfb14b9eb6c7afabaabe15fd"
+          ],
+          "independent_readback": "Git-tracked archives JetEngine, JetFormBuilder, Elementor, Elementor Pro, LiteSpeed, SitePress and WPML string translation found. No tracked standalone WooCommerce archive/core or local Memcached/LSMCD fixture image established; WooCommerce mixed runtime not accepted. JetFormBuilder archive found but not executed this batch.",
+          "next_action": "Materialize exact available vendor packages and obtain approved WooCommerce test dependency; qualify real mixed provider matrix."
+        },
+        {
+          "candidate_sha": "5686e50e45488450a73b686420f053912f21d6a0",
+          "scope": "Default mixed native provider provisioning and real isolated resource binding fixture",
+          "receipt_ids": [
+            "833eb126f8e44af38be60617f928c238",
+            "67747ae98eb44e96ada34d3def980c26",
+            "14ea74b6f4ae4773aaf20471c26d735c",
+            "db1d6674b6364188bc8a12d8d25007b4"
+          ],
+          "result_counts": {
+            "woocommerce_files": 5489,
+            "jetformbuilder_files": 1829,
+            "initial_assertions_before_failure": 567,
+            "final_assertions_pass": 665,
+            "jfb_actions": 14,
+            "wc_store_declarations": 21,
+            "skipped_markers": 0
+          },
+          "fix_commits": [
+            "e76e8448497ddc61c0ff40ac39debd7da20eabca",
+            "3f88f99fde1580b879b4d3692362577040cef054"
+          ],
+          "provider_archives": [
+            {
+              "slug": "woocommerce",
+              "version": "11.2.2",
+              "source": "https://downloads.wordpress.org/plugin/woocommerce.11.2.2.zip",
+              "sha256": "a4746183efd951de5837396aad119f7cf508f06cb699ccb590a01cada4c44932",
+              "archive_path": "/tmp/pr1113-provider-archives.rfzkBH/woocommerce.11.2.2.zip"
+            },
+            {
+              "slug": "jetformbuilder",
+              "version": "3.6.3.1",
+              "sha256": "87764b02a98622957087f3b0e947078d712e98c93d4770970d356214fd22e527"
+            }
+          ],
+          "independent_readback": "Default profile mixed, missing required packages provisioned via common helper used by readiness workflow, optional explicit jetengine-only profile. Existing supplied fixture versions retained for compatibility testing. Official downloaded Woo archive pinned and extracted, not committed as binary; both providers materialized in disposable /tmp/pr1113-native-provider.YtgqZm. Verified native WC_Post_Data method; exact reviewed 11.2.2 hash added while retaining previous pin and commerce restrictions. Final original mixed suite exits 0 with 665 checks, 14 JFB actions, 21 WC declarations, CPT/HPOS, ActionScheduler_HybridStore, custom transactional cache recovery in local cache mode. Fixture emits initial missing sessions/webhooks table and filesystem logging warnings; clean initialization and real shared cache remain open.",
+          "next_action": "Correct isolated WooCommerce bootstrap order and logging setup; expand actual mixed provider matrix to Elementor/WPML and shared Redis/Memcached/LSMCD. No live installation."
+        },
+        {
+          "candidate_sha": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "scope": "Native mixed provider initialization and preliminary Elementor/WPML regression",
+          "receipt_ids": [
+            "e389cce738f64f70bed761d90d9a3131",
+            "d173380f0b924b8a800459b95cd8c2b1"
+          ],
+          "fix_commit": "bed42f309b6d19f38d2e6b81d564a5092ac0b90b",
+          "result_counts": {
+            "mixed_provider_assertions_pass": 667,
+            "new_native_table_readiness_assertions": 2,
+            "woocommerce_warning_lines": 0,
+            "remaining_jetformbuilder_warning_lines": 2,
+            "additional_hermetic_suites_pass": 3
+          },
+          "independent_readback": "Native WC_Install::create_tables now precedes WC init, sessions and webhooks checked physically; original runner uses isolated entrypoint and tmpfs uploads; no vendor source modifications. Mixed suite exits 0 and no prior WooCommerce warnings. Two warnings remain in JFB style-manager.php 25/26, module loader returns false; root cause cross-provider module registration requires further review. Elementor site-neutral and two WPML suites pass hermetic; Elementor widget-plan script requires initialized WP and was not executed as acceptance (standalone exit 1). Real Elementor/WPML native mixed runtime still not provisioned. PHP 8.5 reflection deprecation persists in site-neutral test.",
+          "next_action": "Investigate JFB framework module discovery against actual JetEngine provider, preserve native initialization; provision native Elementor/WPML fixtures, run actual shared cache and historical reconciliation."
+        },
+        {
+          "candidate_sha": "d1d273f3486cf20a90a03473d44d1660d9c221dc",
+          "scope": "Native Cherry X provider lifecycle and shared presentation package provisioning",
+          "receipt_ids": [
+            "13434a31afe44905922ae3a2ba6bab26",
+            "be9f8e2c2bda448ea08ce2d4a56d4ed0",
+            "daf18c1e36544c2db358be98fcea212c",
+            "8ea71f25583f455d82cfd569561216be",
+            "b32561b33bb248dd9c97097dc20ba836",
+            "0191b38286ff4c8f8c68fbe2012adabf"
+          ],
+          "fix_commits": [
+            "63d8aaa02750559da002293a2a7860626d9d8790",
+            "facb98e76dc083c899d3f68eb5a52aadb8f5049b",
+            "5a78e4d0089ae4a29593365f460687e37b417b77",
+            "d1d273f3486cf20a90a03473d44d1660d9c221dc"
+          ],
+          "result_counts": {
+            "mixed_provider_assertions_pass": 672,
+            "jfb_actions": 16,
+            "wc_store_declarations": 21,
+            "php_warning_lines": 0,
+            "presentation_packages_materialized": 4,
+            "all_profile_packages": 6
+          },
+          "independent_readback": "Actual loaders register all versions and select same native style module before JFB after_setup_theme initialization, then JE init. Intermediate runs exposed premature native Maps Listings handler calls; final order corrects without disabling hooks or changing vendor code. Final suite on 5a78e4d exit 0 with no runtime warnings. Shared helper supports presentation/all profiles, mixed remains default for resource fixture. New disposable root materialized four presentation archives, repeated preparation did not extract again, all profile six packages, unknown profile rejected. Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6, String Translation 3.5.3 extracted but native boot not yet tested. Local cache only in full mixed runtime.",
+          "next_action": "Build and run actual isolated Elementor/WPML fixture with native document and translation resources; integrate into original CI. Shared custom storage and LSMCD remain open."
+        },
+        {
+          "candidate_sha": "bcc6714e5f974d99d335f89aa7f0858596f20ee8",
+          "scope": "Native Elementor/WPML isolated installation, admin schema and six-language document save",
+          "receipt_ids": [
+            "ca58ac0d98e146d592e236be4f506da1",
+            "c3a09584463a452dbcd6f07168be7a0c",
+            "2e148e6aadd84f0ab3330b1f99e2a216",
+            "b73e37db3c84438b8f8b32c0b12caa6e",
+            "d992970ae57a438e9e4678734e634813",
+            "aa27019c72f1478da9b5dbaab6c4ab01"
+          ],
+          "fix_commits": [
+            "ab1492728a5622bc67746d81dabba2803fb87b37",
+            "46fe651f393c76727a6f32a69f4881f9a59bfb29",
+            "a1bd135b87bcdd87af15d2e5861a129dc231f2ca",
+            "669d4e47902b0104b4cf79d952d684cc195bbb67",
+            "818c9304d924716900acc975d77ddd3c1712b932",
+            "bcc6714e5f974d99d335f89aa7f0858596f20ee8"
+          ],
+          "result_counts": {
+            "assertions_pass": 66,
+            "native_providers_activated": 4,
+            "active_languages": 6,
+            "localized_documents_saved": 6,
+            "physical_translation_rows": 6,
+            "string_schema_tables_verified": 3,
+            "final_php_warnings": 0
+          },
+          "independent_readback": "Original packaged Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and ST 3.5.3 installed/activated through native WordPress on a fresh isolated MariaDB. Native WPML initial language migration, active language configuration and original subscription capability discovery; no entitlement override. Native admin setup creates String Translation tables. Per-control lookup observes modern split style controls; responsive metadata is_responsive or legacy responsive. Six native draft pages saved with localized heading and align_mobile, joined to one actual trid and physically verified. Earlier failures identified missing setup, schema and 128 MiB PHP memory; bounded 384 MiB PHP/512 MiB container final run exits 0 without PHP diagnostics. Dynamic capability only (not actual dynamic tag save/render); no production adapter changes or full browser/CSS acceptance, no live mutation.",
+          "next_action": "Extend native fixture to actual dynamic tag storage/render, CSS generation/readback and separate-process persistence; review MAD4B adapter split style and responsive metadata handling, wire original CI, and test presentation plus JetEngine in a shared lifecycle."
+        },
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "scope": "Native provider discovery compatibility for Elementor 4.1.4 and WPML 4.9.6",
+          "receipt_ids": [
+            "7376add33365488eb16c66d573843a0f",
+            "d37f8c0cdfb24e2a9f7c31ada1c1292d",
+            "f1ba577c95514142b763770949a178ac"
+          ],
+          "fix_commits": [
+            "a8d528b09cf6f0cf980e610d8621106c89ece01f",
+            "72c9c0581a3bad941e3af2799b4ceb4744296ec2"
+          ],
+          "result_counts": {
+            "total_assertions_pass": 148,
+            "native_provider_assertions_pass": 70,
+            "hermetic_assertions_pass": 78,
+            "php_runtime_warnings": 0,
+            "production_mutations": 0
+          },
+          "independent_readback": "Read native get_controls and get_stack controls/style_controls without deprecated active-only get_style_controls. Preserve canonical definitions and device restrictions. Recognize modern is_responsive, legacy responsive, and only observed stored keys associated with active breakpoint; explicit native definitions win; unknown and recursive aliases rejected. Snapshot and comparison share discovery; listing schema reports original native definitions. Native exact control planning and write authority remain unchanged. Actual Elementor 4.1.4+WPML six languages fixture checks real split style registry and responsive aliases; hermetic listing and original reconciliation consumers confirm translated content/brand preservation and no unregistered write admission. Upstream code-review-and-quality consulted; not independent approval. Actual dynamic tag render, physical CSS parity and browser checks remain open.",
+          "next_action": "Exercise actual native dynamic tag persistence/render and CSS regeneration per language with independent process readback; wire fixture to CI; expand actual mixed JetEngine/presentation runtime and historical source reconciliation."
+        },
+        {
+          "candidate_sha": "edb5e0c97a33363fc54967adaad7e1c3c0e48495",
+          "scope": "Native multilingual physical CSS and post-title dynamic tag save/render across independent PHP processes",
+          "receipt_ids": [
+            "d1bfa177ff0445d5a0e54076b5f4213c",
+            "b901d465a79f4d95a4680a640815c224"
+          ],
+          "fix_commits": [
+            "0fc2d267bbd29f4b0dc164f97c09b4e4cac8762f",
+            "edb5e0c97a33363fc54967adaad7e1c3c0e48495"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 169,
+            "independent_phases": 5,
+            "language_documents": 6,
+            "physical_css_files": 6,
+            "verified_css_digests": 6,
+            "rendered_native_dynamic_tags": 6,
+            "php_runtime_errors": 0
+          },
+          "independent_readback": "Original Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and String Translation 3.5.3. Save actual dynamic post-title binding and explicit fallback sentinel, six localized native draft pages, scoped color/alignment/media rules and external CSS files generated by native CSS owner in separate network-disabled PHP process. Independent readback checks per-language file SHA256, native DB CSS metadata, exact binding, rendered widget-specific DOM title, no CSS change after render. Writable uploads are confined to disposable fixture directory shared across phases; original checkout and live sites untouched. CI matrix now requires successful readback marker and no PHP warnings/fatals or DB errors; YAML parsed locally, full GitHub CI not yet certified. No browser screenshot/computed style, JetEngine dynamic tag, production provider write qualification or live parity established.",
+          "next_action": "Test native CSS invalidation/regeneration after actual document style changes across processes with unrelated language files preserved; browser visual/computed style and native mixed JetEngine presentation acceptance."
+        },
+        {
+          "candidate_sha": "08e5803068a2ee492eab346ea8e6456a9b30bbcf",
+          "scope": "Original Elementor adapter persistence, document-scoped CSS invalidation and native regeneration across independent PHP processes",
+          "receipt_ids": [
+            "4a28c5fbbf8441a0aeb161b0c46289c3",
+            "7eb702a8511b4da0999f32d2ae7f4188"
+          ],
+          "fix_commits": [
+            "5b12ec3bbad4bb5f72ee3d0dc742ed71a5c5b4f6",
+            "08e5803068a2ee492eab346ea8e6456a9b30bbcf"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 222,
+            "additional_assertions": 53,
+            "independent_phases": 8,
+            "changed_language_documents": 1,
+            "unrelated_language_documents_preserved": 5,
+            "php_errors": 0
+          },
+          "independent_readback": "Original adapter persistence primitive invoked via ReflectionMethod only in disposable fixture, not public admission. Exact preimage CAS rejects stale input, no-op preserves CSS, real Spanish style changes invalidate physical target CSS and metadata, native generation creates new digest and CSS rules, subsequent process verifies unchanged digest. Other five language documents, metadata and CSS hashes preserved throughout. No vendor source, live sites or authorization changes. CI requires both readback and lifecycle completion markers. Browser visual parity, public governed write acceptance, concurrent writers and shared cache not certified.",
+          "next_action": "Exercise browser computed styles and native mixed presentation/JetEngine integration; review historical source inventory and remaining release gates."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "O01",
+      "priority": "P0",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Prove company independence from Central and mixed-version load ordering; dynamically locate code/data/runtime/package owner vs consumer, inspect conflicts and bridges; no premature removal.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "9cdab92110160910896c08440d2cc715041a80ba",
+          "scope": "Parent source synchronization, not task closure",
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/company-brand-dynamic-tags.php",
+              "blob": "b77470bd2a991c10ee92a258773d56311773badc",
+              "finding": "Native brand dynamic-tag registration extracted; legacy compatibility module requires same file, native loader checks existing context and registration phase."
+            },
+            {
+              "path": "tests/mad4b-native-presentation-loader-hermetic.php",
+              "blob": "f385824e2321db7a3dc432fe01e76ef35426f889",
+              "finding": "Native brand explicit/existing-owner fixture cases present; not executed in this turn."
+            }
+          ],
+          "next_action": "Verify isolated native load ordering, duplicate registration and mixed versions at candidate."
+        },
+        {
+          "candidate_sha": "5eb9e62962332ab4f1e77b46bc95aae93036a15b",
+          "scope": "Native destination hierarchy tag ownership; source review only",
+          "source_review": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/destination-hierarchy-dynamic-tags.php",
+              "source_blob_sha": "8c6e665181954e022bf2db3eca786290fda5ad2e",
+              "finding": "Two native tags reuse destination activation and existing presentation owner where available; legacy registry module and native loader converge on extracted source."
+            },
+            {
+              "path": "ops/company-code-release-v1/catalog/mad4b-release-components.json",
+              "finding": "Extracted tag file is included under mad4b-platform-native-presentation-module-owner."
+            },
+            {
+              "path": "specs/007-content-intelligence-workflow-platform/change-slices.json",
+              "finding": "Dedicated pr1107-native-destination-hierarchy-tags slice includes source and fixture."
+            },
+            {
+              "path": "tests/mad4b-native-destination-hierarchy-tags-hermetic.php",
+              "source_blob_sha": "0d8f6f4db9e967c120ae18106587c5fb3a51cb00",
+              "finding": "Existing source covers native, disabled, conflict, router and late modes; native checks for two tags, idempotence, hierarchy labels, hidden/inactive destinations, no context and no commercial/template hooks. Not executed here."
+            }
+          ],
+          "next_action": "Confirm fixture enrollment across applicable CI lanes and run all modes on exact candidate; test legacy/native coexistence and mixed versions."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "scope": "Two exact source blobs copied into isolated local PHP harness; original full loader/fixture not executed",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
+              "sha": "5df4ba1419446ec3c46af48188d4affc8a0d97a5"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+              "sha": "f0afefdad7df466f651050e89b9e2f2f090960dc"
+            }
+          ],
+          "test_invocation": "php -l each exact source and local check.php; php check.php with synthetic WordPress/Elementor stubs, direct require of two source files",
+          "result_counts": {
+            "source_blobs_verified": 2,
+            "syntax_pass": 3,
+            "assertions_pass": 13,
+            "assertions_fail": 0
+          },
+          "assertions": [
+            "native tag",
+            "term name",
+            "parent name",
+            "description",
+            "availability",
+            "no sale authority",
+            "original eligible query",
+            "disabled service",
+            "unknown taxonomy denied",
+            "missing context denied",
+            "no legacy query or template hooks",
+            "zero eligible count",
+            "escaped term name"
+          ],
+          "receipt_digest": "sha256:32a5a186e9f27c09a35c83e7e42f0adc51bfab50811ba1cf79d7b0be61cd564c",
+          "harness_digest": "sha256:f1c2614c9c133a9ecf519db59f51552601da432338b90733e62d9b2a31ea43a5",
+          "independent_readback": "git hash-object matched both repository blobs; adapter SHA256 matched provider-plan value 0c7239d8d34e3af83a0c1ca6e37187edbebe72447f0927784c7c38869ccc2e20. No native WordPress or loader admission certification.",
+          "next_action": "Run full original fixture in each mode and live mixed-version acceptance; static taxonomy registry still finite and not a dynamic discovery certification."
+        },
+        {
+          "candidate_sha": "303727f6007a1941e506f6b2da1ec3549cda7ac2",
+          "scope": "Local reduced PHP harness for native taxonomy archive presentation; exact repository fixture, tag module, archive adapter; selected loader method and provider resolution methods reproduced, not full file or full repository checkout.",
+          "provider_versions": {
+            "php": "8.4.24"
+          },
+          "source_blobs": [
+            {
+              "path": "tests/mad4b-native-taxonomy-archive-tag-hermetic.php",
+              "sha": "463a032a82a0ea28cb843349996366535df9757b"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-platform/modules/presentation/taxonomy-archive-dynamic-tag.php",
+              "sha": "5df4ba1419446ec3c46af48188d4affc8a0d97a5"
+            },
+            {
+              "path": "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-taxonomy-archive-v1.php",
+              "sha": "f0afefdad7df466f651050e89b9e2f2f090960dc"
+            }
+          ],
+          "test_invocation": "php tests/mad4b-native-taxonomy-archive-tag-hermetic.php MODE (native, disabled, conflict, router, inactive, late); local reduced harness, no network or live WP",
+          "result_counts": {
+            "modes_pass": 6,
+            "assertions_pass": 17,
+            "assertions_fail": 0,
+            "exact_blob_files": 3,
+            "partial_source_files": 2,
+            "php_lint_pass": 3
+          },
+          "receipt_digest": "sha256:1a9e3b8bed2199f82173dea2a1a3f36e2740f015149054132c5cccc0deed6153",
+          "independent_readback": "Local git hash-object equals GitHub source blobs for three complete files; six PHP processes returned zero; no full-repository or WordPress integration execution.",
+          "next_action": "Execute full exact repository fixture plus mixed-version integration; retain O01 OPEN."
+        },
+        {
+          "candidate_sha": "0236c3e348541aacebceba4aee8ab3c355885200",
+          "scope": "Parent CI fixture enrollment and package source registration, not execution",
+          "changed_paths": [
+            ".github/workflows/mad4b-company-runtime-capability-contract.yml",
+            "ops/company-code-release-v1/catalog/mad4b-release-components.json"
+          ],
+          "source_blobs": [
+            "0b056c6fcec4dfc5d9e754777a70aa9a0108a280",
+            "9dc20d71ae474e27e8019dc8a135059021d1c0c8"
+          ],
+          "result_counts": {
+            "hierarchy_modes": 3,
+            "destination_tag_modes": 5,
+            "taxonomy_tag_modes": 6,
+            "php_matrix_versions": 2,
+            "planned_fixture_invocations": 28,
+            "executed_fixture_invocations_this_turn": 0
+          },
+          "next_action": "Obtain exact-head functional CI evidence; no live acceptance inferred."
+        },
+        {
+          "candidate_sha": "e7a077f69c983999942bb485258ec0acf160c515",
+          "scope": "Original complete repository hierarchy and taxonomy presentation hermetic fixtures on synchronized VPS checkout; not live WP/Elementor or mixed-version certification",
+          "receipt_ids": [
+            "260625b54cf04918ba34fee2fc29c48a"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "fixture_files": 3,
+            "mode_invocations_pass": 14,
+            "pass_lines": 72,
+            "exit_code": 0
+          },
+          "independent_readback": "Completed Registry job stdout contains 72 PASS lines and no stderr; exact HEAD and clean tracked state preflight passed.",
+          "next_action": "Run original native brand and shared provider fixture modes, then mixed-version native provider integration. Keep O01 OPEN."
+        },
+        {
+          "candidate_sha": "5ca362afee3dab1f58cb49a71ace277ad1f7fe30",
+          "scope": "Original native presentation loader fixture all 41 modes from Company Runtime Capability Contract workflow on exact repository checkout; PHP 8.5 VPS, not mixed-version/live WP certification",
+          "receipt_ids": [
+            "70d6865c70764a89842b9819c540c297",
+            "2198b6ec4c21497ca75a151ab4cb9041",
+            "fb4a7492ca934fb7b97967bfa548aa12"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "native_brand_modes_pass": 6,
+            "native_shared_modes_pass": 6,
+            "shared_provider_modes_pass": 4,
+            "other_native_loader_modes_pass": 25,
+            "total_mode_invocations_pass": 41,
+            "exit_code": 0
+          },
+          "independent_readback": "Both test jobs completed exit 0, empty stderr. Exact HEAD and clean tracked state preflights succeeded. Combined output includes legacy redirect, canonical rate, geography, semantic activity, asset/lifecycle ownership and all brand/provider checks.",
+          "next_action": "Run remaining Company Runtime Capability Contract fixture groups and mixed-version native integration; keep O01 OPEN pending dependency and live qualification."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Remaining Company Runtime Capability Contract functional fixture groups, PHP 8.5.12 exact tracked checkout; no live integration or PHP 8.3 claim",
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "company_core_parity_pass": 1,
+            "tour_layout_ownership_pass": 1,
+            "tour_layout_loader_modes_pass": 3,
+            "rate_authoring_modes_pass": 6,
+            "company_capability_modes_pass": 16,
+            "global_offer_owner_modes_pass": 4,
+            "component_price_loader_modes_pass": 7,
+            "presentation_projection_modes_pass": 34,
+            "native_service_policy_pass": 1,
+            "booking_form6_modes_pass": 32,
+            "total_new_invocations_pass": 105,
+            "prior_native_presentation_invocations_pass": 55,
+            "cumulative_invocations_pass": 160
+          },
+          "independent_readback": "Three functional jobs completed exit 0. Python parity test wrote normal unittest OK to stderr; other two jobs empty stderr. Preflight exact HEAD and clean tracked checkout. Prior 55 modes tested on earlier source-identical checkout; intervening commit only execution ledger.",
+          "next_action": "Complete PHP syntax receipt 31a42bb8e1b74e5c8b9ad974a78a0f38 (last observed running, 61 successful lint lines, subsequent status read failed internally). Execute exact readiness matrix and actual provider-version integration. Do not mark full CI or live certification."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "O02",
+      "priority": "P1",
+      "depends_on": [
+        "O01"
+      ],
+      "acceptance": "Reclassify 206 multi-location resources, 20 registrations, 16 multiwriters; resolve harmful overlaps and ownership claims, Central-only vs company code, keep justified bridges; distinguish 27,461 unresolved elements from confirmed bugs. Remove legacy only after consumer readback; dynamically expand discovery.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "A01",
+      "priority": "P1",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Improve semantic PHP resolution, dynamic dispatch/callables, conditional dependencies, REST/Abilities/reflection, runtime/test ownership and source graph correlation; triage 1,663 unresolved API placements and 2,791 unbound operations; re-analyze dependency impact after moves.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "A02",
+      "priority": "P2",
+      "depends_on": [
+        "A01"
+      ],
+      "acceptance": "Composer autoload/classmaps, AST as compatible, persistent graph frontier/resume, adaptive budget, full reflection data flow, assertion-to-behavior mapping, runtime branch and whole-repo coverage. Do not equate lack of static proof with defect.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "E01",
+      "priority": "P1",
+      "depends_on": [
+        "D04",
+        "O01"
+      ],
+      "acceptance": "Elementor effective Theme Builder conditions, dynamic tags/listings/query dependency mapping; classify nine fingerprint differences and 465 external providers by real package and contracts; compare native render and browser.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "25cc6751aac68415b56318765d67b3dddf846d0c",
+          "scope": "Native Elementor combined/split controls and modern responsive storage evidence shared by original Elementor Adapter and Listing Intelligence",
+          "receipt_ids": [
+            "7376add33365488eb16c66d573843a0f",
+            "d37f8c0cdfb24e2a9f7c31ada1c1292d",
+            "f1ba577c95514142b763770949a178ac"
+          ],
+          "fix_commits": [
+            "a8d528b09cf6f0cf980e610d8621106c89ece01f",
+            "72c9c0581a3bad941e3af2799b4ceb4744296ec2"
+          ],
+          "result_counts": {
+            "total_assertions_pass": 148,
+            "native_provider_assertions_pass": 70,
+            "hermetic_assertions_pass": 78,
+            "php_runtime_warnings": 0,
+            "production_mutations": 0
+          },
+          "independent_readback": "Read native get_controls and get_stack controls/style_controls without deprecated active-only get_style_controls. Preserve canonical definitions and device restrictions. Recognize modern is_responsive, legacy responsive, and only observed stored keys associated with active breakpoint; explicit native definitions win; unknown and recursive aliases rejected. Snapshot and comparison share discovery; listing schema reports original native definitions. Native exact control planning and write authority remain unchanged. Actual Elementor 4.1.4+WPML six languages fixture checks real split style registry and responsive aliases; hermetic listing and original reconciliation consumers confirm translated content/brand preservation and no unregistered write admission. Upstream code-review-and-quality consulted; not independent approval. Actual dynamic tag render, physical CSS parity and browser checks remain open.",
+          "next_action": "Exercise actual native dynamic tag persistence/render and CSS regeneration per language with independent process readback; wire fixture to CI; expand actual mixed JetEngine/presentation runtime and historical source reconciliation."
+        },
+        {
+          "candidate_sha": "edb5e0c97a33363fc54967adaad7e1c3c0e48495",
+          "scope": "Native multilingual physical CSS and post-title dynamic tag save/render across independent PHP processes",
+          "receipt_ids": [
+            "d1bfa177ff0445d5a0e54076b5f4213c",
+            "b901d465a79f4d95a4680a640815c224"
+          ],
+          "fix_commits": [
+            "0fc2d267bbd29f4b0dc164f97c09b4e4cac8762f",
+            "edb5e0c97a33363fc54967adaad7e1c3c0e48495"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 169,
+            "independent_phases": 5,
+            "language_documents": 6,
+            "physical_css_files": 6,
+            "verified_css_digests": 6,
+            "rendered_native_dynamic_tags": 6,
+            "php_runtime_errors": 0
+          },
+          "independent_readback": "Original Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and String Translation 3.5.3. Save actual dynamic post-title binding and explicit fallback sentinel, six localized native draft pages, scoped color/alignment/media rules and external CSS files generated by native CSS owner in separate network-disabled PHP process. Independent readback checks per-language file SHA256, native DB CSS metadata, exact binding, rendered widget-specific DOM title, no CSS change after render. Writable uploads are confined to disposable fixture directory shared across phases; original checkout and live sites untouched. CI matrix now requires successful readback marker and no PHP warnings/fatals or DB errors; YAML parsed locally, full GitHub CI not yet certified. No browser screenshot/computed style, JetEngine dynamic tag, production provider write qualification or live parity established.",
+          "next_action": "Test native CSS invalidation/regeneration after actual document style changes across processes with unrelated language files preserved; browser visual/computed style and native mixed JetEngine presentation acceptance."
+        },
+        {
+          "candidate_sha": "08e5803068a2ee492eab346ea8e6456a9b30bbcf",
+          "scope": "Original Elementor adapter persistence, document-scoped CSS invalidation and native regeneration across independent PHP processes",
+          "receipt_ids": [
+            "4a28c5fbbf8441a0aeb161b0c46289c3",
+            "7eb702a8511b4da0999f32d2ae7f4188"
+          ],
+          "fix_commits": [
+            "5b12ec3bbad4bb5f72ee3d0dc742ed71a5c5b4f6",
+            "08e5803068a2ee492eab346ea8e6456a9b30bbcf"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 222,
+            "additional_assertions": 53,
+            "independent_phases": 8,
+            "changed_language_documents": 1,
+            "unrelated_language_documents_preserved": 5,
+            "php_errors": 0
+          },
+          "independent_readback": "Original adapter persistence primitive invoked via ReflectionMethod only in disposable fixture, not public admission. Exact preimage CAS rejects stale input, no-op preserves CSS, real Spanish style changes invalidate physical target CSS and metadata, native generation creates new digest and CSS rules, subsequent process verifies unchanged digest. Other five language documents, metadata and CSS hashes preserved throughout. No vendor source, live sites or authorization changes. CI requires both readback and lifecycle completion markers. Browser visual parity, public governed write acceptance, concurrent writers and shared cache not certified.",
+          "next_action": "Exercise browser computed styles and native mixed presentation/JetEngine integration; review historical source inventory and remaining release gates."
+        },
+        {
+          "candidate_sha": "52f8cdac87f6156dd2f717dfe95629b6dfbbb76d",
+          "scope": "Browser runtime availability and test planning",
+          "independent_readback": "Consulted upstream addyosmani browser-testing-with-devtools skill. VPS PATH did not resolve Chromium/Chrome or Node Playwright/Puppeteer packages; no dedicated Chrome DevTools connector found. Existing repository browser acceptance tools discovered; no browser execution or visual acceptance claimed. Priority switched to actual failed version/package CI gate.",
+          "next_action": "Locate approved existing isolated browser runtime or use repository CI browser fixture, then verify native computed styles and screenshots; mixed JetEngine/presentation still pending."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "E02",
+      "priority": "P1",
+      "depends_on": [
+        "D02",
+        "D04"
+      ],
+      "acceptance": "WPML field policies, translation-group identity and localized resource references, no fake translations or raw ID copies.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "edb5e0c97a33363fc54967adaad7e1c3c0e48495",
+          "scope": "Native multilingual physical CSS and post-title dynamic tag save/render across independent PHP processes",
+          "receipt_ids": [
+            "d1bfa177ff0445d5a0e54076b5f4213c",
+            "b901d465a79f4d95a4680a640815c224"
+          ],
+          "fix_commits": [
+            "0fc2d267bbd29f4b0dc164f97c09b4e4cac8762f",
+            "edb5e0c97a33363fc54967adaad7e1c3c0e48495"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 169,
+            "independent_phases": 5,
+            "language_documents": 6,
+            "physical_css_files": 6,
+            "verified_css_digests": 6,
+            "rendered_native_dynamic_tags": 6,
+            "php_runtime_errors": 0
+          },
+          "independent_readback": "Original Elementor 4.1.4, Pro 4.1.2, WPML 4.9.6 and String Translation 3.5.3. Save actual dynamic post-title binding and explicit fallback sentinel, six localized native draft pages, scoped color/alignment/media rules and external CSS files generated by native CSS owner in separate network-disabled PHP process. Independent readback checks per-language file SHA256, native DB CSS metadata, exact binding, rendered widget-specific DOM title, no CSS change after render. Writable uploads are confined to disposable fixture directory shared across phases; original checkout and live sites untouched. CI matrix now requires successful readback marker and no PHP warnings/fatals or DB errors; YAML parsed locally, full GitHub CI not yet certified. No browser screenshot/computed style, JetEngine dynamic tag, production provider write qualification or live parity established.",
+          "next_action": "Test native CSS invalidation/regeneration after actual document style changes across processes with unrelated language files preserved; browser visual/computed style and native mixed JetEngine presentation acceptance."
+        },
+        {
+          "candidate_sha": "08e5803068a2ee492eab346ea8e6456a9b30bbcf",
+          "scope": "Original Elementor adapter persistence, document-scoped CSS invalidation and native regeneration across independent PHP processes",
+          "receipt_ids": [
+            "4a28c5fbbf8441a0aeb161b0c46289c3",
+            "7eb702a8511b4da0999f32d2ae7f4188"
+          ],
+          "fix_commits": [
+            "5b12ec3bbad4bb5f72ee3d0dc742ed71a5c5b4f6",
+            "08e5803068a2ee492eab346ea8e6456a9b30bbcf"
+          ],
+          "result_counts": {
+            "native_assertions_pass": 222,
+            "additional_assertions": 53,
+            "independent_phases": 8,
+            "changed_language_documents": 1,
+            "unrelated_language_documents_preserved": 5,
+            "php_errors": 0
+          },
+          "independent_readback": "Original adapter persistence primitive invoked via ReflectionMethod only in disposable fixture, not public admission. Exact preimage CAS rejects stale input, no-op preserves CSS, real Spanish style changes invalidate physical target CSS and metadata, native generation creates new digest and CSS rules, subsequent process verifies unchanged digest. Other five language documents, metadata and CSS hashes preserved throughout. No vendor source, live sites or authorization changes. CI requires both readback and lifecycle completion markers. Browser visual parity, public governed write acceptance, concurrent writers and shared cache not certified.",
+          "next_action": "Exercise browser computed styles and native mixed presentation/JetEngine integration; review historical source inventory and remaining release gates."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "B01",
+      "priority": "P0",
+      "depends_on": [
+        "C02",
+        "D04"
+      ],
+      "acceptance": "Authenticated Browser-to-REST lifecycle: dispatch, lease, heartbeat, event, completion, cancellation, stale lease/recovery, independent normalization, conflicting and replayed evidence, cache receipt and origin freshness. Native real provider integration.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP1",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "B02",
+      "priority": "P1",
+      "depends_on": [
+        "C02",
+        "A01"
+      ],
+      "acceptance": "Reconcile source-discovered, runtime-observed and qualification-registry contracts in class-mad4b-scp-native-policy-contracts.php. Explicit statuses DISCOVERED_NOT_OBSERVED, OBSERVED_NOT_REGISTERED, REGISTERED_NOT_DISCOVERED, SOURCE_DRIFT, CONTRACT_VERSION_MISMATCH, QUALIFICATION_UNSUPPORTED, QUALIFIED. Require scoped proof; classify unknown rather than assume.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B03",
+      "priority": "P1",
+      "depends_on": [
+        "B02",
+        "E01"
+      ],
+      "acceptance": "Dynamic policy graph owner->hook/config/query->transformation->listing/page->cache/evidence; distinguish causal proven edges from co-location. Expand browser evidence version/contract ID/type with independent PHP validation, compatibility, unknown-contract rejection; term AJAX/direct Load More cumulative policy coverage on actual Chromium/JetSmartFilters, stale/cancel/empty/multiple providers.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B04",
+      "priority": "P1",
+      "depends_on": [
+        "B03"
+      ],
+      "acceptance": "Extend semantic validation beyond supported post/taxonomy/numeric meta/relations; qualify additional meta/SQL/provider shapes only with safe native evidence, no arbitrary SQL execution. Verify currency/language/market-sensitive cache partitioning with actual provider contexts and dynamic contract extension.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B05",
+      "priority": "P1",
+      "depends_on": [
+        "B02",
+        "B03"
+      ],
+      "acceptance": "Root cause classification: QUERY_ERROR, SELECTOR_MISMATCH, POLICY_MISMATCH, MEMBERSHIP_DIFFERS, ORDER_DIFFERS, STALE_RESPONSE, CACHE_CONTEXT_MISMATCH, RENDER_BINDING_MISMATCH, SOURCE_DRIFT, UNRESOLVED. Require independent evidence. Extend class-mad4b-scp-presentation-behavior-plan.php to produce owner, dependencies, ordered native remediation, scope, pre/postconditions and verification.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "B06",
+      "priority": "P1",
+      "depends_on": [
+        "B05",
+        "D02",
+        "O01"
+      ],
+      "acceptance": "Execute supported native repair through existing Query/Elementor/Structural Localization/Taxonomy-WPML/Cache/Company Release/Native Executor/SSH adapters. Verify readback, invalidate stale evidence, recheck affected contexts; demonstrate closed-loop repair for real isolated defect with failed and partial cases.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "T01",
+      "priority": "P0",
+      "depends_on": [
+        "C02",
+        "D01",
+        "D04",
+        "O01",
+        "B01"
+      ],
+      "acceptance": "Re-run focused PHP 7.4 lint and supported modern PHP, real WordPress/MariaDB/Chromium integration and provider contract tests on candidate. Include data loss/rollback/concurrency, full browser lifecycle, actual company independence; incorporate required tests into existing CI.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Focused Company Runtime contract fixtures on PHP 8.5.12; additional PHP versions and real integration still outstanding",
+          "receipt_ids": [
+            "c7bb1296885749e98a15d815759b2d0c",
+            "263be432315c41e69551a2101a2c272c",
+            "700adcd3601e4764ab39003660bbf837",
+            "f6a1d5a762bf4f7db4fd089cb9ac3d85"
+          ],
+          "provider_versions": {
+            "php": "8.5.12"
+          },
+          "result_counts": {
+            "company_core_parity_pass": 1,
+            "tour_layout_ownership_pass": 1,
+            "tour_layout_loader_modes_pass": 3,
+            "rate_authoring_modes_pass": 6,
+            "company_capability_modes_pass": 16,
+            "global_offer_owner_modes_pass": 4,
+            "component_price_loader_modes_pass": 7,
+            "presentation_projection_modes_pass": 34,
+            "native_service_policy_pass": 1,
+            "booking_form6_modes_pass": 32,
+            "total_new_invocations_pass": 105,
+            "prior_native_presentation_invocations_pass": 55,
+            "cumulative_invocations_pass": 160
+          },
+          "independent_readback": "Three functional jobs completed exit 0. Python parity test wrote normal unittest OK to stderr; other two jobs empty stderr. Preflight exact HEAD and clean tracked checkout. Prior 55 modes tested on earlier source-identical checkout; intervening commit only execution ledger.",
+          "next_action": "Complete PHP syntax receipt 31a42bb8e1b74e5c8b9ad974a78a0f38 (last observed running, 61 successful lint lines, subsequent status read failed internally). Execute exact readiness matrix and actual provider-version integration. Do not mark full CI or live certification."
+        },
+        {
+          "candidate_sha": "baf4690975460e1c2b462d71096c056d1bb8cba9",
+          "scope": "Follow-up readback for previously submitted PHP lint",
+          "receipt_ids": [
+            "31a42bb8e1b74e5c8b9ad974a78a0f38"
+          ],
+          "result_counts": {
+            "observed_successful_lint_lines": 100
+          },
+          "result": "INTERRUPTED",
+          "blocker": "No completed exit status; do not equate partial stdout with total file coverage.",
+          "next_action": "Complete lint through bounded batches with durable counts, after runner is confirmed healthy."
+        },
+        {
+          "candidate_sha": "d26f39050974ecf13d28a7b839ebece7ab006703",
+          "receipt_ids": [
+            "9d39a7eec1fa400ca7e362f00aec175c",
+            "c4cf9712f02e4270b8a829206cd31e65"
+          ],
+          "scope": "Exact tracked checkout; complete shared-product-core recursive PHP lint with bounded four workers and original Cloud Cron offline fixtures",
+          "result_counts": {
+            "php_files_pass": 155,
+            "php_files_fail": 0,
+            "cloud_cron_tests_pass": 20,
+            "cloud_cron_tests_fail": 0
+          },
+          "next_action": "PHP 8.3 and live integrations remain outstanding."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T02",
+      "priority": "P0",
+      "depends_on": [
+        "T01"
+      ],
+      "acceptance": "Stabilize final candidate; inspect and resolve actual current CI failures: Site Control Plane PHP 7.4 lint; Dynamic Skills tenant certification; Feature 007 Spec Quality baseline ancestry; MCP Client Compatibility lint/install; Dynamic Filter SEO Operational PR boundary; Local OAuth Standalone exact adapter install; Unified Source Nonregression; Feature 007 Hybrid Audit dependencies/PHP provisioning; Release Verdict exact-head attestation; Production Readiness Matrix immutable base/coverage. Also Feature Boundary Root, Runtime Integration, Adapter Coverage, Browser Acceptance Core, package gates and all required checks. Cancelled/skipped/missing not PASS. Reuse legitimate current evidence, do not change gates simply to pass.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "fab98244da88565586ce536db38909d695ba8e40",
+          "scope": "GitHub pull_request workflow snapshot before parent synchronization",
+          "result_counts": {
+            "workflows_returned": 22,
+            "success": 22,
+            "failed": 0,
+            "pending": 0,
+            "mapped_regression_tests_pass": 3
+          },
+          "run_ids": [
+            46937240653,
+            46937239434,
+            46937241323
+          ],
+          "independent_readback": "Production Readiness job log confirms PASS_COVERAGE_ONLY and PASS_ALL_MAPPED_TESTS 3/3. New synchronized head initially returned zero workflow/check runs; not a full CI or release verdict.",
+          "next_action": "Revalidate required checks on final candidate; T02 remains OPEN."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T03",
+      "priority": "P0",
+      "depends_on": [
+        "T02"
+      ],
+      "acceptance": "Build dynamically discovered 15 currently eligible numeric-version packages from one immutable source candidate; verify ZIP integrity, manifest, file-level source parity, dependency order, activation/uninstall compatibility, rollback and native smoke; ETG legacy compatibility only (not separate release package). Bind all receipts to exact SHA.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "72c36ee3f97f9da659fc9d221f8a18ff03a40bb4",
+          "scope": "Preparatory original company code release catalog unit suite, not package build or release",
+          "receipt_ids": [
+            "5aae339b181c4b8eafb4cf1cbad08ae3"
+          ],
+          "result_counts": {
+            "unit_tests_pass": 141,
+            "unit_tests_fail": 0,
+            "json_valid": 2
+          },
+          "independent_readback": "unittest exit 0, 141 tests in 34.576s. No ZIP build or deployment; T03 remains OPEN."
+        },
+        {
+          "candidate_sha": "52f8cdac87f6156dd2f717dfe95629b6dfbbb76d",
+          "observed_parent_sha": "05a63ba523ea81ed769bf044db30d6a0d8f41159",
+          "scope": "Numeric version gate root cause and exact-source changed plugin packages",
+          "receipt_ids": [
+            "628608ab5d4b45b89b5064514875f4d6",
+            "f85dd203477a42608e7c429897c206ae",
+            "29d394c85e204e9b82fd8b6220878b8d"
+          ],
+          "fix_commits": [
+            "0512baa4cefa74f5c1927f00109f0b3eaaee7a74",
+            "ff7987cee482261df7eedbcfd7ea936f1582ce49",
+            "52f8cdac87f6156dd2f717dfe95629b6dfbbb76d"
+          ],
+          "result_counts": {
+            "version_gate_unit_tests_pass": 7,
+            "version_successor_tests_pass": 5,
+            "destination_regressions_pass": 7,
+            "cache_ledger_assertions_pass": 41,
+            "changed_packages_built": 2,
+            "tracked_files_verified": 2375,
+            "reconciliation_files_verified": 35
+          },
+          "artifact_directory": "/tmp/pr1113-packages-52f8cdac.Mpop45",
+          "packages": [
+            {
+              "slug": "mad4b-cache-lifecycle",
+              "version": "1.0.18",
+              "files": 10,
+              "bytes": 53730,
+              "sha256": "c73b912e3a3c0a0703633f0f9683d0900d615491c22a6435529a8e4f3e5f8ce4"
+            },
+            {
+              "slug": "mad4b-site-control-plane",
+              "version": "0.4.143",
+              "files": 2365,
+              "bytes": 8520799,
+              "sha256": "26acd0010598a23ae7c8aa7941cc16a27e49d1162710e8bf4357c3634b083bab"
+            }
+          ],
+          "independent_readback": "GitHub workflow 46981502004 job 143823535660 failed numeric version increase. Both headers/constants/build identity updated, no gate relaxation. Existing successor test extended, initial regex interpolation syntax failure fixed and rerun. All packaged entries independently compared against exact Git blob IDs and ZIP integrity; reconciliation parity 35/35. Changed-plugin package set only, not complete release portfolio, no live install or promotion."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "T04",
+      "priority": "P0",
+      "depends_on": [
+        "T03"
+      ],
+      "acceptance": "Confirm actual final Release Verdict and required owner attestation for candidate; re-evaluate if head changes. Child PR back into parent after review; refresh parent CI on exact resulting SHA, verify gates/attestation then parent PR #1107 to master; confirm final master ancestry and rebuild/requalify if tree differs. No automatic merge from this plan.",
+      "status": "OPEN",
+      "evidence": [
+        {
+          "candidate_sha": "1949c608c7d014386b26d0735a56f500026089e0",
+          "scope": "Recovered local MCP Adapter release source artifact validation",
+          "receipt_ids": [
+            "14dbbd038f8e4925898b51c05417f113"
+          ],
+          "fix_commit": "1949c608c7d014386b26d0735a56f500026089e0",
+          "result_counts": {
+            "positive_cases": 2,
+            "negative_cases": 8
+          },
+          "independent_readback": "Current certified catalog has 0.7.0 GitHub release and 0.7.1 WordPress.org official URL. Recovered original local patch verifies exact embedded policy/catalog, exact profile URL/size/digest, approved source shape and actual kit archive bytes. Existing publish gate retained; regression executes only validation fragment with synthetic archive payloads. No actual release published."
+        }
+      ],
+      "blocker": null,
+      "checkpoint": "CP2",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L01",
+      "priority": "P0",
+      "depends_on": [
+        "T04"
+      ],
+      "acceptance": "Authorized controlled release to All Royal first, then qualified Central/Wayfa/ETG (Wo Vacation where applicable) and other approved targets according to dependencies and scope; discover actual packages/provider capabilities, no Central-only plugins on company sites. Record pre/post versions, hashes, activation, origin cache, browser and rollback readback.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L02",
+      "priority": "P1",
+      "depends_on": [
+        "L01"
+      ],
+      "acceptance": "Qualify readers for All Royal Production, ETG Production and Tourism Almallah Production; do not infer health from four qualified environments.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "L03",
+      "priority": "P0",
+      "depends_on": [
+        "L01",
+        "D02",
+        "E02"
+      ],
+      "acceptance": "Cross-site semantic mapping of JetEngine fields/options/glossary/query/relation/Elementor/WPML identities, propagate three already-confirmed Central fixes and two newly resolved references only after preflight and per-site independent readback; apply to each authorized target with local context and no blind ID copy.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "L04",
+      "priority": "P0",
+      "depends_on": [
+        "L01",
+        "L03"
+      ],
+      "acceptance": "Site-specific acceptance: real provider queries/listings/filters/pagination, language/currency/cache isolation, actual editor save/rollback, Browser Worker and origin purge; verify plugin fingerprint and operational scope. Document unsupported/unqualified sites separately.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP3",
+      "required_by_release_dependency_closure": true
+    },
+    {
+      "id": "X01",
+      "priority": "P1",
+      "depends_on": [
+        "C00"
+      ],
+      "acceptance": "Cross-repo orchestration discovery, contract and integration (below); WordPress owns domain semantics, transport owns durable execution.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    },
+    {
+      "id": "X02",
+      "priority": "P1",
+      "depends_on": [
+        "X01"
+      ],
+      "acceptance": "Integrate existing orchestrator for independent readbacks and bounded authorized native tasks; prove partial acceptance, resume, conflict, retry, cancellation, telemetry and receipt idempotency. Transport failure does not imply domain failure; do not make orchestrator a universal prerequisite for native operations.",
+      "status": "OPEN",
+      "evidence": [],
+      "blocker": null,
+      "checkpoint": "CP4",
+      "required_by_release_dependency_closure": false
+    }
+  ],
+  "initial_graph_ready": [
+    "C00"
+  ]
+}

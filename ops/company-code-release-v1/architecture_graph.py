@@ -77,7 +77,11 @@ def build_graph(inventory, catalog, portability=None):
                     unresolved_symbols+=1; continue
                 symbol=node('php_'+observation['symbol_kind'],observation['literal'])
                 if observation['edge']=='DEFINES_SYMBOL':
-                    edge(source,symbol,'DEFINES_SYMBOL',**provenance)
+                    edge(source,symbol,'DEFINES_SYMBOL',**provenance,
+                         callable_token_sha256=observation.get('callable_token_sha256'),
+                         callable_rename_token_sha256=observation.get('callable_rename_token_sha256'),
+                         type_token_sha256=observation.get('type_token_sha256'),
+                         type_rename_token_sha256=observation.get('type_rename_token_sha256'))
                     if not test_candidate:
                         symbol_definitions[symbol].add(source)
                         definition_receipts.append((source,symbol,observation,provenance))

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Package Hotel Stage Cost Preview
  * Description: Native Pricing Lab stage-key pricing context; read-only, no duplicate rate store or Rate writer.
- * Version: 1.0.0
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Package_Hotel_Stage_Cost_Preview_V1',false)){
@@ -14,7 +14,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
         return $d&&$d->format('Y-m-d')===$value?$d:null;
     }
     private static function number($raw,int $min,int $max):?int {
-        if(!is_scalar($raw)||is_bool($raw))return null;
+        if(!is_int($raw)&&!is_string($raw))return null;
         $v=filter_var($raw,FILTER_VALIDATE_INT,
             ['options'=>['min_range'=>$min,'max_range'=>$max]]);
         return $v===false?null:(int)$v;
@@ -45,6 +45,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             'per_person_night'=>$adults*$nights,
             default=>null,
         };
+        if($factor!==null&&!is_finite($amount*$factor))return ['amount'=>null,'reason'=>'invalid_cost_dimensions'];
         if($factor===null)return ['amount'=>null,'reason'=>'source_cost_basis_requires_review'];
         return ['amount'=>round($amount*$factor,2),'factor'=>$factor,
             'reason'=>'preliminary_cost_not_supplier_approved'];
@@ -82,8 +83,10 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
         return self::date($start)&&self::date($end)&&$start<=$end?[$start,$end]:null;
     }
     private static function sourceRate(int $property,int $unit,string $start,string $last,
-        string $currency,string $occupancy='',string $meal=''):array {
-        $rates=get_posts(['post_type'=>'property-rates',
+        string $currency,string $occupancy='',string $meal='',?array $map=null):array {
+        $map=$map??(function_exists('abk_entity_map')?abk_entity_map():null);
+        if(!is_array($map))return ['status'=>'native_entity_map_unavailable','rate_id'=>null];
+        $rates=get_posts(['post_type'=>$map['rate_post_type'],
             'post_status'=>['publish','draft','pending'],
             'fields'=>'ids','posts_per_page'=>201,'no_found_rows'=>true,
             'suppress_filters'=>true,
@@ -92,7 +95,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
         $matches=['unit'=>[],'property'=>[]];
         foreach($rates as $raw){
             $rate=(int)$raw;
-            if(get_post_status($rate)!=='publish')continue;
+            if(get_post_type($rate)!==$map['rate_post_type']||get_post_status($rate)!=='publish')continue;
             if(get_post_meta($rate,'_booking_experience_qa_pricing_fixture',true)||
                 get_post_meta($rate,'_mad4b_is_test_data',true)||
                 preg_match('/\bQA\s+ONLY\b/i',(string)get_the_title($rate)))continue;
@@ -128,7 +131,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             if(count($matches[$scope])===1){
                 $rate=$matches[$scope][0];
                 return ['status'=>'preliminary_cost_reference','rate_id'=>$rate,
-                    'scope'=>$scope,'basis'=>$basis,
+                    'scope'=>$scope,'basis'=>(string)get_post_meta($rate,'prop_price_unit',true),
                     'occupancy'=>$occupancy,'meal_plan'=>$meal,
                     'amount'=>(float)get_post_meta($rate,'base_amount',true),
                     'currency'=>$currency,
@@ -143,6 +146,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
     public static function extendReport(array $report,int $tour,int $tier):array {
         if(!current_user_can('commerce_manage_pricing')||!current_user_can('edit_post',$tour))return $report;
         $ctx=self::context();
+        $map=function_exists('abk_entity_map')?abk_entity_map():null;
         $bindings=get_post_meta($tour,'_mad4b_package_stay_verified_room_program_links_v1',true);
         $index=[];
         foreach((array)($bindings['bindings']??[]) as $b)
@@ -176,6 +180,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                 'status'=>'review_required','reason'=>'start_date_required',
                 'source'=>'not_selected','rate_id'=>null,'preliminary_cost'=>null,
                 'supplier_cost_receipt_verified'=>false,'commercially_approved'=>false];
+            if(!is_array($map)){$item['reason']='native_entity_map_unavailable';$items[]=$item;continue;}
             if(!$ctx['start']||!$ctx['rooms']||!$ctx['adults']||$ctx['children']===null||
                 $ctx['infants']===null||$ctx['currency']===''){
                 $item['reason']=$ctx['start']?'invalid_party_rooms_or_currency':'start_date_required';
@@ -209,7 +214,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             $candidateCosts=[];
             foreach(array_slice((array)($row['candidates']??[]),0,30) as $candidate){
                 $pid=(int)($candidate['id']??$candidate['property_id']??0);
-                if($pid<=0||get_post_type($pid)!=='properties'||
+                if($pid<=0||get_post_type($pid)!==$map['property_post_type']||
                     get_post_status($pid)!=='publish')continue;
                 if(class_exists('MAD4B_Package_Seasonal_Assignment_V1',false)){
                     $season=MAD4B_Package_Seasonal_Assignment_V1::decision($tour,$key,$tier,
@@ -218,7 +223,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                     if(empty($season['eligible']))continue;
                 }
                 $source=self::sourceRate($pid,0,$item['from'],$item['to'],
-                    $ctx['currency'],$occupancy,$meal);
+                    $ctx['currency'],$occupancy,$meal,$map);
                 if(($source['status']??'')!=='preliminary_cost_reference')continue;
                 $cost=self::math((string)$source['basis'],(float)$source['amount'],
                     $nights,$ctx['rooms'],$ctx['adults'],$ctx['children'],$ctx['infants']);
@@ -266,7 +271,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             $eligibleIds=array_values(array_map('intval',array_map(
                 static fn($c)=>(int)($c['id']??$c['property_id']??0),
                 (array)($row['candidates']??[]))));
-            if(!in_array($property,$eligibleIds,true)||get_post_type($property)!=='properties'||
+            if(!in_array($property,$eligibleIds,true)||get_post_type($property)!==$map['property_post_type']||
                 get_post_status($property)!=='publish'){
                 $item['reason']='selected_property_not_eligible_for_destination_tier';$items[]=$item;continue;
             }
@@ -283,7 +288,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                 $items[]=$item;continue;
             }
             if($unit>0){
-                // Original relation 223 and exact stage Property must agree.
+                // The mapped native relation and exact stage Property must agree.
                 $eligibleUnits=[];
                 foreach((array)($row['candidates']??[]) as $candidate){
                     if((int)($candidate['id']??$candidate['property_id']??0)===$property){
@@ -295,11 +300,12 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                     }
                 }
                 global $wpdb;
-                $relTable=$wpdb->prefix.'jet_rel_default';
+                if(empty($map['relation_id'])||empty($map['unit_post_type'])||!preg_match('/^[A-Za-z0-9_]+$/D',$wpdb->prefix.($map['relation_table_suffix']??''))){$item['reason']='native_entity_map_unavailable';$items[]=$item;continue;}
+                $relTable=$wpdb->prefix.$map['relation_table_suffix'];
                 $linked=(int)$wpdb->get_var($wpdb->prepare(
                     "SELECT COUNT(*) FROM {$relTable} WHERE rel_id=%d AND parent_object_id=%d AND child_object_id=%d",
-                    223,$property,$unit));
-                if(get_post_type($unit)!=='units'||get_post_status($unit)!=='publish'||
+                    (int)$map['relation_id'],$property,$unit));
+                if(get_post_type($unit)!==$map['unit_post_type']||get_post_status($unit)!=='publish'||
                    !in_array($unit,$eligibleUnits,true)||$linked!==1){
                     $item['reason']='selected_unit_parent_or_status_unverified';$items[]=$item;continue;
                 }
@@ -318,7 +324,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
                 $items[]=$item;continue;
             }
             $chosen=self::sourceRate($property,$unit,$item['from'],$item['to'],
-                $ctx['currency'],$occupancy,$meal);
+                $ctx['currency'],$occupancy,$meal,$map);
             $item['rate_id']=$chosen['rate_id']??null;
             $item['source']=$chosen['scope']??'none';
             if(($chosen['status']??'')!=='preliminary_cost_reference'){
@@ -407,7 +413,7 @@ final class MAD4B_Package_Hotel_Stage_Cost_Preview_V1 {
             'profit_applied_to_existing_selling_rates'=>false,
             'contract'=>self::CONTRACT,
             'status'=>$duplicate?'duplicate_stage_keys_review_required':
-                ($ctx['start']?'read_only_reference_costs':'travel_date_required'),
+                (!is_array($map)?'native_entity_map_unavailable':($ctx['start']?'read_only_reference_costs':'travel_date_required')),
             'start_date'=>$ctx['start']?$ctx['start']->format('Y-m-d'):null,
             'currency'=>$ctx['currency'],'rooms'=>$ctx['rooms'],'adults'=>$ctx['adults'],
             'children'=>$ctx['children'],'infants'=>$ctx['infants'],

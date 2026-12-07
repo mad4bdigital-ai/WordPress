@@ -250,15 +250,22 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
     // Ignore whitespace/comments, retain token kinds and literal bytes.
     // Attributes and other file-level context remain separate review concerns.
     $finishCallable=static function($scope,$end)use(&$out,$tokens){
-        if(($scope['kind']??null)!=='function'||!isset($scope['definition_index'],$scope['start_index']))return;
+        if(!in_array($scope['kind']??null,['function','class'],true)||!isset($scope['definition_index'],$scope['start_index']))return;
         $index=$scope['definition_index'];$start=$scope['start_index'];
         if($end<$start||$out[$index]['literal']!==$scope['name'])return;
         $material=[];
         for($k=$start;$k<=$end;$k++){
             $token=$tokens[$k];$material[]=is_array($token)?[token_name($token[0]),$token[1]]:$token;
         }
-        $out[$index]['callable_token_sha256']=hash('sha256',serialize($material));
-        $out[$index]['callable_extent']='LEXICAL_TOKEN_CANDIDATE';
+        $prefix=$scope['kind']==='class'?'type':'callable';
+        $out[$index][$prefix.'_token_sha256']=hash('sha256',serialize($material));
+        // Only the declaration identifier is normalized; recursive calls,
+        // parameter names, types, modifiers and literals remain significant.
+        if(isset($scope['name_index'])&&$end>$scope['name_index']&&($tokens[$end]??null)==='}') {
+            $material[$scope['name_index']-$start]=['T_STRING','@declaration'];
+            $out[$index][$prefix.'_rename_token_sha256']=hash('sha256',serialize($material));
+        }
+        $out[$index][$prefix.'_extent']='LEXICAL_TOKEN_CANDIDATE';
     };
     for ($i=0,$n=count($tokens);$i<$n;$i++) {
         $t=$tokens[$i]; $next=$tokens[$i+1]??null; $prev=$tokens[$i-1]??null;
@@ -326,6 +333,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
             if ($isName($next)&&$next[0]===T_STRING && !(is_array($prev)&&$prev[0]===T_NEW)) {
                 $symbol=$qualify($next[1],$namespace);
                 $emit('php_class_definition','DEFINES_SYMBOL',$t[2],$symbol,['symbol_kind'=>strtolower($t[1]),'scope_depth'=>$depth,'lexical_guards'=>$guards[$i]??[]]);
+                $definitionIndex=count($out)-1;
                 $parent=null;
                 if($t[0]===T_CLASS&&is_array($tokens[$i+2]??null)&&$tokens[$i+2][0]===T_EXTENDS)
                     $parent=$resolveName($tokens[$i+3]??null,'class');
@@ -341,7 +349,12 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                         break;
                     }
                 }
-                $pending=['kind'=>'class','name'=>$symbol];
+                $start=$i;
+                $modifiers=[T_FINAL,T_ABSTRACT];
+                if(defined('T_READONLY'))$modifiers[]=T_READONLY;
+                while($start>0&&is_array($tokens[$start-1])&&in_array($tokens[$start-1][0],$modifiers,true))--$start;
+                $pending=['kind'=>'class','name'=>$symbol,'definition_index'=>$definitionIndex,
+                          'start_index'=>$start,'name_index'=>$i+1];
             } elseif (is_array($prev)&&$prev[0]===T_NEW) {
                 $pending=['kind'=>'class','name'=>null];
             }
@@ -399,6 +412,7 @@ function architecture_symbols(array $tokens, array $operations, array $guards, a
                 while($start>0&&is_array($tokens[$start-1])&&in_array($tokens[$start-1][0],[T_PUBLIC,T_PROTECTED,T_PRIVATE,T_STATIC,T_FINAL,T_ABSTRACT],true))--$start;
                 $pending['definition_index']=$definitionIndex;
                 $pending['start_index']=$start;
+                $pending['name_index']=$j;
             }
             continue;
         }

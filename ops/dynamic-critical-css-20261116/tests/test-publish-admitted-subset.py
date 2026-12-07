@@ -52,6 +52,19 @@ with tempfile.TemporaryDirectory() as t:
   else:assert r.returncode!=0,(label,r.stdout,r.stderr)
   cases.append(label);print('PASS',label)
  check('only fully passing language is promoted',True)
+ # Scope rejection is mandatory even with an otherwise valid locale subset.
+ for label, candidate_change, qa_change in [
+  ('planned candidate cannot enter legacy publication', {'viewport_plan':{}}, {}),
+  ('nonpublishable candidate cannot enter legacy publication', {'publish_eligible':False}, {}),
+  ('planned QA cannot enter legacy publication', {}, {'contract':'mad4b.mobile-critical.qa.planned.v1'}),
+  ('desktop evidence cannot enter mobile publication', {'device':'desktop'}, {}),
+  ('nonpublishable QA cannot enter legacy publication', {}, {'publish_eligible':False}),
+ ]:
+  dump('candidates.json',{**cand,**candidate_change});dump('verification.json',{**qa,**qa_change})
+  result=subprocess.run([sys.executable,'-O',str(pub)],env=env,capture_output=True,text=True,timeout=10)
+  assert result.returncode!=0 and 'CCSS_NONPUBLISHABLE_EVIDENCE_SCOPE' in result.stderr,(label,result.stderr)
+  cases.append(label);print('PASS',label)
+ dump('candidates.json',cand);dump('verification.json',qa)
  dump('admitted-candidates.json',{**cand,'candidates':[rows[0],rows[1]]})
  check('uncertified sibling cannot ride on passing QA',False)
  dump('admitted-candidates.json',{**cand,'candidates':[dict(rows[0],critical_sha=h(b'fake'))]})
@@ -65,4 +78,41 @@ with tempfile.TemporaryDirectory() as t:
  env['MAD4B_CSS_ADMITTED_CANDIDATES']='admitted-candidates.json'
  env['MAD4B_CSS_NATIVE_V1_COMPAT']='1'
  check('legacy native v1 cannot use adaptive subset publication',False)
+ env['MAD4B_CSS_NATIVE_V1_COMPAT']='0'
+ env['MAD4B_CSS_ADMITTED_CANDIDATES']='admitted-candidates.json'
+ (out/'admitted-candidates.json').write_text(json.dumps({**cand,'candidates':[rows[0]]}))
+ env['MAD4B_DRY_RUN']='0'
+ target=root/'mad4b-critical-css-v1/manifest.json'
+ preimage=target.read_bytes()
+ concurrent=json.dumps({**manifest,'other_publisher':True}).encode()
+ driver="""import fcntl, pathlib, runpy, sys, os
+os.getloadavg=lambda: (0,0,0)
+original=fcntl.flock
+def competing_publish(fd, operation):
+    original(fd, operation)
+    pathlib.Path(sys.argv[2]).write_bytes(bytes.fromhex(sys.argv[3]))
+fcntl.flock=competing_publish
+runpy.run_path(sys.argv[1],run_name='__main__')
+"""
+ result=subprocess.run([sys.executable,'-c',driver,str(pub),str(target),concurrent.hex()],
+  env=env,capture_output=True,text=True,timeout=10)
+ assert result.returncode!=0 and 'CONCURRENT_MANIFEST_CHANGE' in result.stderr,result
+ assert target.read_bytes()==concurrent
+ assert not (root/'litespeed/.mad4b-asset-retention').exists()
+ cases.append('concurrent manifest')
+ print('PASS stale generation preserves the newer manifest and writes no assets')
+ target.write_bytes(preimage)
+ driver="import os,runpy,sys; os.getloadavg=lambda:(0,0,0); runpy.run_path(sys.argv[1],run_name='__main__')"
+ result=subprocess.run([sys.executable,'-c',driver,str(pub)],
+  env=env,capture_output=True,text=True,timeout=10)
+ assert result.returncode==0,(result.stdout,result.stderr)
+ source=rows[0]
+ entry=json.loads(target.read_text())['entries'][source['source_sha']]
+ assert entry['variants']['/|en|mobile']['critical_sha']==source['critical_sha']
+ retained=root/'litespeed/.mad4b-asset-retention/css'/source['css_file']
+ assert h(retained.read_bytes())==source['source_sha'] and retained.stat().st_mode&0o777==0o644
+ assert h((target.parent/source['critical_file']).read_bytes())==source['critical_sha']
+ assert (out/'manifest-before-promotion.json').read_bytes()==preimage
+ cases.append('retained full stylesheet')
+ print('PASS matching native and critical assets are retained before manifest commit')
  print('PASS %d/%d publisher source and QA admission constraints'%(len(cases),len(cases)))

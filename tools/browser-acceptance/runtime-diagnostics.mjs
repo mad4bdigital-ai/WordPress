@@ -38,6 +38,41 @@ export function compareLayoutContract(expected,actual){
  if(typeof x.overlap==='boolean'&&typeof y.overlap==='boolean'&&!x.overlap)result.push({component:x.id,kind:'layout_overlap',status:y.overlap?'failed':'passed'});
  }return result;
 }
+export function comparePageLayerStack(expected,actual){
+ const unknown=[{component:'page',kind:'page_layer_stack_baseline_missing',status:'unknown'}];
+ const valid=x=>x&&x.contract==='mad4b.page-layer-stack.v1'&&x.complete===true&&typeof x.page_key==='string'&&Array.isArray(x.layers)&&Array.isArray(x.relations);
+ if(!valid(expected)||!valid(actual)||expected.page_key!==actual.page_key||expected.language!==actual.language||!expected.language||expected.viewport?.width!==actual.viewport?.width||expected.viewport?.height!==actual.viewport?.height)return unknown;
+ const result=[],before=new Map(),after=new Map();
+ for(const row of expected.layers){if(!row||typeof row.key!=='string'||before.has(row.key))return unknown;before.set(row.key,row);}
+ for(const row of actual.layers){if(!row||typeof row.key!=='string'||after.has(row.key))return unknown;after.set(row.key,row);}
+ const protectedRoles=new Set(['header','navigation','booking','dialog','modal','sticky_navigation','sticky','fixed']);
+ for(const [key,row] of before){const next=after.get(key);if(!next){if(protectedRoles.has(row.role))result.push({component:key,kind:'page_layer_owner_missing',status:'failed'});continue;}
+  if(row.position!==next.position||row.role!==next.role||JSON.stringify(row.context_path)!==JSON.stringify(next.context_path))result.push({component:key,kind:'page_stacking_context_changed',status:'failed'});
+ }
+ const relKey=x=>x.front+'|'+x.back,current=new Map(actual.relations.map(x=>[relKey(x),x]));
+ const currentLayers=new Map(actual.layers.map(x=>[x.key,x]));
+ const intersects=(a,b)=>a&&b&&a.left<b.right-8&&a.right>b.left+8&&a.top<b.bottom-8&&a.bottom>b.top+8;
+ for(const relation of expected.relations){const k=relKey(relation);if(current.has(k))continue;const reverse=relation.back+'|'+relation.front;if(current.has(reverse)){result.push({component:relation.front,kind:'page_layer_order_regression',status:'failed'});continue;}if(intersects(currentLayers.get(relation.front)?.bounds,currentLayers.get(relation.back)?.bounds))result.push({component:relation.front,kind:'page_layer_order_unresolved',status:'unknown'});}
+ for(const relation of actual.relations){if(!after.has(relation.front)||!before.has(relation.back)||before.has(relation.front))continue;const protectedOwner=before.get(relation.back);if(!protectedRoles.has(protectedOwner.role))continue;const newRole=after.get(relation.front).role,oldRole=protectedOwner.role;const intentionalHigher=(['dialog','modal'].includes(newRole)&&!['dialog','modal'].includes(oldRole))||(newRole==='booking'&&['sticky_navigation','sticky','fixed','content'].includes(oldRole))||(['header','navigation'].includes(newRole)&&['sticky_navigation','sticky','fixed','content'].includes(oldRole))||(['sticky_navigation','sticky'].includes(newRole)&&oldRole==='content');if(!intentionalHigher)result.push({component:relation.front,kind:'new_layer_occludes_priority_owner',status:'failed'});}
+ const dedup=new Map();for(const row of result)dedup.set([row.component,row.kind].join('|'),row);
+ return [...dedup.values()].sort((a,b)=>a.component.localeCompare(b.component)||a.kind.localeCompare(b.kind));
+}
+// Capture page-wide stacking, not a detached template's local z-index values.
+export function collectPageLayerStack(maxLayers=600){
+ const clean=s=>String(s||'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80);
+ const createsContext=(e,cs)=>cs.position==='fixed'||cs.position==='sticky'||(cs.zIndex!=='auto'&&(['absolute','relative'].includes(cs.position)||['flex','grid'].includes(getComputedStyle(e.parentElement||e).display)))||Number(cs.opacity)<1||cs.transform!=='none'||cs.filter!=='none'||cs.perspective!=='none'||cs.isolation==='isolate'||cs.mixBlendMode!=='normal'||/(paint|layout|strict|content)/.test(cs.contain)||cs.willChange.split(',').some(x=>['transform','opacity','filter','perspective'].includes(x.trim()));
+ const identityCache=new WeakMap(),identityCounts=new Map(),identity=(e,i)=>{if(identityCache.has(e))return identityCache.get(e);const doc=e.closest('[data-elementor-id]')?.getAttribute('data-elementor-id');const id=e.getAttribute('data-id');let key;if(doc&&id){const post=e.closest('.jet-listing-grid__item')?.getAttribute('data-post-id');const objectId=typeof post==='string'&&/^[1-9][0-9]{0,14}$/.test(post)?post:'page';const base=[doc,id,objectId].join(':');const ordinal=(identityCounts.get(base)||0)+1;identityCounts.set(base,ordinal);key='elementor:'+clean(doc)+':'+clean(id)+':'+objectId+':'+ordinal;}else if(e.id)key='id:'+clean(e.id)+':'+i;else{const role=e.getAttribute('role')||e.tagName.toLowerCase(),classes=[...e.classList].sort().slice(0,3).map(clean).join('.');key='landmark:'+clean(role+'-'+classes)+':'+i;}identityCache.set(e,key);return key;};
+ const roleOf=(e,cs)=>{if(e.matches('[role=dialog],[aria-modal=true],dialog,.elementor-popup-modal,.dialog-widget'))return e.matches('dialog,[role=dialog],[aria-modal=true]')?'dialog':'modal';if(e.matches('header,[role=banner],.elementor-location-header'))return 'header';if(e.matches('nav,[role=navigation],.elementor-location-nav'))return 'navigation';if(e.matches('[id*=booking i],[class*=booking i],[data-booking]'))return 'booking';if(cs.position==='sticky'&&e.matches('[class*=nav i],[class*=menu i],[class*=toc i],[role=navigation],[data-sticky]'))return 'sticky_navigation';if(cs.position==='sticky')return 'sticky';if(cs.position==='fixed')return 'fixed';return 'content';};
+ const all=[...document.querySelectorAll('body *')],rows=[],elToKey=new Map(),contextMemo=new WeakMap(),ordinal=new WeakMap();
+ all.forEach((e,i)=>ordinal.set(e,i));
+ const pool=all.filter(e=>{const cs=getComputedStyle(e);return e.matches('.elementor-element[data-id],header,nav,main,article,[role=banner],[role=navigation],[role=main],[role=dialog],[aria-modal=true],dialog,.site-content,.elementor-location-header,.elementor-location-footer,.elementor-location-single,.elementor-location-archive,.elementor-popup-modal,.dialog-widget,.elementor-sticky,[data-sticky],form,[data-booking]')||cs.position==='sticky'||cs.position==='fixed'||createsContext(e,cs);});
+ const candidates=pool.slice(0,Math.max(1,Math.min(1000,maxLayers)));
+ const contextPath=e=>{const path=[];let p=e.parentElement;while(p){const cs=getComputedStyle(p);if(createsContext(p,cs)){if(!contextMemo.has(p))contextMemo.set(p,identity(p,ordinal.get(p)||0));path.unshift(contextMemo.get(p));}p=p.parentElement;}return ['page-root',...path];};
+ candidates.forEach((e,i)=>{const cs=getComputedStyle(e),r=e.getBoundingClientRect();const key=identity(e,i);if(elToKey.has(e))return;elToKey.set(e,key);const zi=cs.zIndex==='auto'?'auto':String(Number.parseInt(cs.zIndex,10));rows.push({key,role:roleOf(e,cs),position:cs.position,z_index:zi,context_path:contextPath(e),sticky_top:cs.position==='sticky'?cs.top:'',visible:!!(r.width&&r.height&&cs.display!=='none'&&cs.visibility!=='hidden'),bounds:{left:Math.round(r.left+scrollX),top:Math.round(r.top+scrollY),right:Math.round(r.right+scrollX),bottom:Math.round(r.bottom+scrollY)}});});
+ const relations=[];for(let i=0;i<candidates.length&&relations.length<1200;i++){const a=candidates[i],ak=elToKey.get(a);if(!ak)continue;const ar=a.getBoundingClientRect();for(let j=i+1;j<candidates.length&&relations.length<1200;j++){const b=candidates[j],bk=elToKey.get(b);if(!bk||a.contains(b)||b.contains(a))continue;const br=b.getBoundingClientRect(),left=Math.max(ar.left,br.left),right=Math.min(ar.right,br.right),top=Math.max(ar.top,br.top),bottom=Math.min(ar.bottom,br.bottom);if(right-left<8||bottom-top<8)continue;const hit=document.elementFromPoint((left+right)/2,(top+bottom)/2);if(!hit)continue;const aFront=a===hit||a.contains(hit),bFront=b===hit||b.contains(hit);if(aFront!==bFront)relations.push({front:aFront?ak:bk,back:aFront?bk:ak});}}
+ const renderedDocuments=[],renderedDocumentSet=new Set();let renderedDocumentsComplete=true;for(const node of document.querySelectorAll('[data-elementor-id]')){const raw=node.getAttribute('data-elementor-id')||'';if(!/^[1-9][0-9]{0,14}$/.test(raw)){renderedDocumentsComplete=false;continue;}const id=Number(raw);if(!Number.isSafeInteger(id)||id<1){renderedDocumentsComplete=false;continue;}renderedDocumentSet.add(id);}renderedDocuments.push(...[...renderedDocumentSet].sort((a,b)=>a-b));return {contract:'mad4b.page-layer-stack.v1',complete:pool.length<=maxLayers&&rows.length===pool.length,total_layers:Math.min(pool.length,10000),page_key:location.pathname,language:document.documentElement.lang||'',viewport:{width:innerWidth,height:innerHeight},rendered_documents:renderedDocuments,rendered_documents_complete:renderedDocumentsComplete,layers:rows,relations};
+}
+
 export function compareInteractionContract(expected,actual){
  const result=[];for(const x of expected){const matches=actual.filter(v=>v.id===x.id&&v.kind===x.kind);if(x.status!=='passed')continue;const y=matches.length===1?matches[0]:null;result.push({component:x.id,kind:x.kind+'_runtime_regression',status:y&&['passed','failed'].includes(y.status)?y.status:'unknown'});}return result;
 }
@@ -148,7 +183,7 @@ export function collectComponentInstances(maxInstances=1000){
  }
  return {contract:'mad4b.presentation-component-observation.v1',complete:rows.length===nodes.length&&rows.every(x=>x.identity_complete),total:nodes.length,instances:rows};
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant}){
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,expectedLayerStack=null,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
  const postPolicy=createDiagnosticPostPolicy({target:target.href,grant:readPostGrant,env});
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
@@ -200,7 +235,11 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   for(const check of checks)out.add('dom',check.kind,check.component,check.status);
   const interactions=probeInteractions?await observeLocalInteractions(page):[];
   for(const check of compareInteractionContract(expectedInteractions,interactions))out.add('widget',check.kind,check.component,check.status);
+  const pageLayerStack=await page.evaluate(collectPageLayerStack,600);
+  const layerChecks=comparePageLayerStack(expectedLayerStack,pageLayerStack);
+  for(const check of layerChecks)out.add('layout',check.kind,check.component,check.status);
   const componentInstances=await page.evaluate(collectComponentInstances,1000);
+  componentInstances.page_layer_stack=pageLayerStack;
   const observedContext=await page.evaluate(()=>({language:document.documentElement.lang||null,viewport:{width:innerWidth,height:innerHeight}}));
   componentInstances.context={...observedContext,phase:probeInteractions?'post_interaction_observation':'initial_observation'};
   componentInstances.raw_html=await observeRawHTML(page,rawHTML);
@@ -312,6 +351,6 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   else if(ajaxState.state==='network_complete')out.add('ajax','ajax_network_failure','page','passed');
   if(ajaxState.pending||ajaxState.blocked)out.add('ajax','ajax_lifecycle_unresolved','page','unknown');
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:alignment?.receipt_bound?componentInstances.raw_html.native_source.evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:alignment?.receipt_bound?componentInstances.raw_html.native_source.evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,page_layer_stack_contract:pageLayerStack,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

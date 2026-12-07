@@ -26,7 +26,7 @@ function get_locale(){return 'en_US';}
 function get_the_ID(){return 0;}
 function get_post_type($id){return false;}
 function get_option($key,$default=false){return $key==='mad4b-company-policy-library'?[
-    'booking_approval'=>'approved','booking_revision'=>'local-1','booking_en'=>'Local terms for {{company_name}}.',
+    'booking_approval'=>'approved','booking_revision'=>array_key_exists('fixture_revision',$GLOBALS)?$GLOBALS['fixture_revision']:'local-1','booking_en'=>'Local terms for {{company_name}}.',
     'commerce_advance_mode'=>'percent','commerce_advance_percent'=>'25',
 ]:$default;}
 function get_bloginfo($key){return 'Fixture Company';}
@@ -73,6 +73,17 @@ try{
             check(count($GLOBALS['shortcodes'][$tag]??[])===1,'single shortcode owner: '.$tag);
         $html=mad4b_company_policy_html('booking');
         check(str_contains($html,'Local terms for Fixture Company.'),'local approved narrative preserved');
+        foreach([null,false,true,0,1,1.5,[],['approved'],new stdClass(),''," \t\n"] as $revision){
+            $GLOBALS['fixture_revision']=$revision;
+            $n=MAD4B_Customer_Policy_Control::narrative('booking');
+            check($n===['html'=>'','source'=>'unconfigured'],'non-string or empty revision must not approve narrative');
+        }
+        foreach(['local-1','0',' review-2 '] as $revision){
+            $GLOBALS['fixture_revision']=$revision;
+            $n=MAD4B_Customer_Policy_Control::narrative('booking');
+            check($n['source']==='company'&&$n['revision']===$revision,'exact valid text revision preserved');
+        }
+        unset($GLOBALS['fixture_revision']);
         $snapshot=MAD4B_Customer_Policy_Control::snapshot(0);
         check($snapshot['booking_confirmed']===false&&$snapshot['final_trip_total']===null,'no booking authorization');
         if($mode==='provider-missing'){

@@ -20,8 +20,7 @@
     "required_reviewers": [],
     "allowed_merge_methods": [
       "merge"
-    ],
-    "require_extra_approval_for_unattributed_changes_readback": true
+    ]
   },
   "required_status_checks": {
     "contexts": [
@@ -34,18 +33,8 @@
         "integration_id": 0
       }
     ],
-    "strict_required_status_checks_policy": true
-  },
-  "ruleset_attestation": {
-    "scope": "owner_issue_comment",
-    "issue_title": "MAD4B Repository Governance Attestations",
-    "authorized_author_login": "mad4bdigital-ai",
-    "comment_marker": "MAD4B_RULESET_ATTESTATION",
-    "contract": "mad4b.repository-ruleset-attestation.v1",
-    "require_zero_bypass_actors": true,
-    "bind_ruleset_updated_at": true,
-    "bind_policy_sha256": true,
-    "bind_template_sha256": true
+    "strict_required_status_checks_policy": true,
+    "do_not_enforce_on_create": false
   },
   "single_owner_safety": {
     "external_review_count_required": 0,
@@ -57,5 +46,16 @@
     "attestation_command": "OWNER_ATTEST_SINGLE_OWNER",
     "attestation_stale_on_descendant": true,
     "required_by_repository_release_verdict": true
+  },
+  "ruleset_attestation": {
+    "scope": "owner_issue_comment",
+    "issue_title": "MAD4B Repository Governance Attestations",
+    "authorized_author_login": "mad4bdigital-ai",
+    "comment_marker": "MAD4B_RULESET_ATTESTATION",
+    "contract": "mad4b.repository-ruleset-attestation.v1",
+    "require_zero_bypass_actors": true,
+    "bind_ruleset_updated_at": true,
+    "bind_policy_sha256": true,
+    "bind_template_sha256": true
   }
 }

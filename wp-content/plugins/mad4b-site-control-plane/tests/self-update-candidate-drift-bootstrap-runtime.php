@@ -77,7 +77,7 @@ function check( $condition, $message ) {
 }
 function bootstrap_policy() {
 	$method = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'bootstrap_candidate_drift_policy' );
-	$method->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 	return $method->invoke( null );
 }
 function setup_clean_candidate_drift() {

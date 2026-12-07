@@ -188,10 +188,6 @@ jobs:
               --plugins-dir "$JE_ROOT/wp-content/plugins" --slug "$slug"
           done
           python3 wp-content/plugins/mad4b-site-control-plane/tests/materialize-packaged-plugin.py \
-            --archive wp-content/plugins/jetformbuilder.zip \
-            --plugins-dir "$JE_ROOT/wp-content/plugins" --slug jetformbuilder \
-            --entry-file jet-form-builder.php
-          python3 wp-content/plugins/mad4b-site-control-plane/tests/materialize-packaged-plugin.py \
             --archive wp-content/plugins/jet-engine-sub-query-main.zip \
             --plugins-dir "$JE_ROOT/wp-content/plugins" --slug jet-engine-sub-query-main \
             --entry-file jet-engine-sub-query.php
@@ -201,12 +197,7 @@ jobs:
           # The native Query fixture additionally loads WooCommerce. Pin the
           # public WordPress.org release to the locally tested major version.
           # Only the disposable fixture tree is populated, never live content.
-          curl --fail --location --silent --show-error \
-            https://downloads.wordpress.org/plugin/woocommerce.11.2.2.zip \
-            -o /tmp/mad4b-readiness-woocommerce-11.2.2.zip
-          python3 wp-content/plugins/mad4b-site-control-plane/tests/materialize-packaged-plugin.py \
-            --archive /tmp/mad4b-readiness-woocommerce-11.2.2.zip \
-            --plugins-dir "$JE_ROOT/wp-content/plugins" --slug woocommerce
+          bash wp-content/plugins/mad4b-site-control-plane/tests/prepare-resource-fixture-providers.sh "$JE_ROOT/wp-content/plugins"
           test -f "$JE_ROOT/wp-content/plugins/woocommerce/woocommerce.php"
           test -f "$JE_ROOT/wp-content/plugins/jetformbuilder/jet-form-builder.php"
           test -f "$JE_ROOT/wp-content/plugins/jet-engine-sub-query-main/jet-engine-sub-query.php"
@@ -222,6 +213,19 @@ jobs:
           [[ "$PHP_ID" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "MAD4B_JE_MARIADB_IMAGE_ID=$DB_ID" >> "$GITHUB_ENV"
           echo "MAD4B_JE_PHP_IMAGE_ID=$PHP_ID" >> "$GITHUB_ENV"
+      - name: Verify native multilingual presentation and independent CSS readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/production-readiness
+          receipt=artifacts/production-readiness/native-presentation-runtime.log
+          bash wp-content/plugins/mad4b-site-control-plane/tests/run-native-presentation-provider-fixture.sh "$MAD4B_JETENGINE_FIXTURE_WORDPRESS_ROOT" 2>&1 | tee "$receipt"
+          grep -Fx 'FIXTURE_PRESENTATION_READBACK_COMPLETE' "$receipt"
+          grep -Fx 'FIXTURE_PRESENTATION_LIFECYCLE_COMPLETE' "$receipt"
+          if grep -E 'PHP (Fatal error|Warning|Parse error)|WordPress database error' "$receipt"; then
+            echo 'Native presentation runtime emitted errors' >&2
+            exit 1
+          fi
       - name: Verify standalone MAD4B portfolio activation in both environments
         shell: bash
         run: |

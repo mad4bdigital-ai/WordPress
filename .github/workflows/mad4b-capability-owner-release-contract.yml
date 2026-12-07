@@ -45,7 +45,7 @@ jobs:
         run: python -m unittest discover -s ops/company-code-release-v1/tests -p "test_architecture_*.py" -v
       - name: Company policy capability provider regression
         run: |
-          for mode in inactive canonical-first platform-first partial external late-inactive late-canonical; do
+          for mode in inactive canonical-first platform-first partial external late-inactive late-canonical missing; do
             php tests/mad4b-company-policy-provider-hermetic.php "$mode" || exit 1
           done
       - name: Shared local media owner handoff
@@ -61,26 +61,30 @@ jobs:
       - name: Dynamic capability admission and signed functional evidence
         run: |
           python -m py_compile ops/company-code-release-v1/capability_acceptance.py
-          for spec in test_dynamic_capability_acceptance.py test_dynamic_capability_apply.py; do
-            python -m unittest discover \
-              -s ops/company-code-release-v1/tests \
-              -p "$spec" -v
-          done
+          python -m unittest discover -s ops/company-code-release-v1/tests -p test_dynamic_capability_acceptance.py -v
+          # Hosted ephemeral runner: exercise the real root-owned Git fixture
+          # without relaxing production source ownership checks.
+          sudo "$(command -v python)" -m unittest discover -s ops/company-code-release-v1/tests -p test_dynamic_capability_apply.py -v
       - name: Source provider manifest and immutable dependency closure
         run: |
           python -m unittest discover -s ops/company-code-release-v1/tests -p test_source_provider_manifest_pinning.py -v
       - name: Original release owner+dependency+CAS+rollback regression
         run: |
-          python -m unittest discover \
+          sudo "$(command -v python)" -m unittest discover \
             -s ops/company-code-release-v1/tests \
             -p test_release.py -v
       - name: Original 313 hermetic grant and readback contracts
         run: |
-          for spec in test_original_313_contract.py test_original_313_independent_readback.py test_original_313_full_cycle.py; do
+          for spec in test_original_313_contract.py test_original_313_independent_readback.py; do
             python -m unittest discover \
               -s ops/company-code-release-v1/tests \
               -p "$spec" -v
           done
+          # Full-cycle fixture validates root-owned source repositories; keep
+          # the production UID=0 policy and run this hermetic suite as root.
+          sudo "$(command -v python)" -m unittest discover \
+            -s ops/company-code-release-v1/tests \
+            -p test_original_313_full_cycle.py -v
       - name: Native WordPress owner-hook observer contract (PHP)
         run: |
           php -l ops/company-code-release-v1/runtime_owner_observer.php

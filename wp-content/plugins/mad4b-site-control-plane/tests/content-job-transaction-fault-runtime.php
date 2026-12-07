@@ -50,7 +50,7 @@ class MAD4B_SCP_Audit {
     public static function transaction_committed(){self::$committed++;}
 }
 class Mock_Fault_DB {
-    public $last_error='',$inserts=[],$queries=[],$fail_begin=false,$fail_commit=false,$fail_rollback=false;
+    public $event_read_fault=false,$event_rows=[],$last_error='',$inserts=[],$queries=[],$fail_begin=false,$fail_commit=false,$fail_rollback=false;
     public function query($sql){
         $this->queries[]=$sql;
         if($sql==='START TRANSACTION' && $this->fail_begin)return false;
@@ -61,7 +61,13 @@ class Mock_Fault_DB {
     public function insert($table,$data){$this->inserts[]=[$table,$data];return 1;}
     public function prepare($sql,...$args){return $sql;}
     public function get_var($sql){return '';}
-    public function get_results($sql,$mode){return $this->last_error!==''?null:[];}
+    public function get_results($sql,$mode){
+        if(strpos($sql,'wp_events')!==false){
+            if($this->event_read_fault){$this->last_error='fixture history query failure';return null;}
+            return $this->event_rows;
+        }
+        return $this->last_error!==''?null:[];
+    }
     public function get_row($sql,$mode){
         foreach($this->inserts as [$table,$row])if($table==='wp_jobs')return $row;
         return null;
@@ -145,4 +151,15 @@ $job=MAD4B_SCP_Content_Jobs::get_job(['job_id'=>'11111111-2222-4333-8444-5555555
 assert_pass(is_wp_error($job)&&$job->get_error_code()==='mad4b_content_job_read_unverified','failed job read not missing job');
 $invalid=MAD4B_SCP_Content_Jobs::mcp_provider_preflight(['provider_id'=>'a/b']);
 assert_pass(is_wp_error($invalid)&&$invalid->get_error_code()==='mad4b_content_job_provider_invalid','malformed provider ID not normalized');
+$wpdb=fresh_db();$r=MAD4B_SCP_Content_Jobs::create_job($input);
+assert_pass(!is_wp_error($r),'fixture job for history');
+$job_input=['job_id'=>$r['job']['job_id'],'limit'=>1];
+$history=MAD4B_SCP_Content_Jobs::get_events($job_input);
+assert_pass(is_array($history)&&$history['history_read_verified']&&$history['count']===0&&!$history['limit_reached'],'verified empty history');
+$wpdb->event_rows=[['sequence'=>1]];
+$history=MAD4B_SCP_Content_Jobs::get_events($job_input);
+assert_pass($history['history_read_verified']&&$history['count']===1&&$history['limit_reached'],'bounded history is not claimed complete');
+$wpdb->event_read_fault=true;
+$history=MAD4B_SCP_Content_Jobs::get_events($job_input);
+assert_pass(is_wp_error($history)&&$history->get_error_code()==='mad4b_content_job_events_unverified'&&$history->get_error_data()['history_complete']===false,'event query failure is not empty history');
 echo "PASS ContentJob read fault distinctions\n";

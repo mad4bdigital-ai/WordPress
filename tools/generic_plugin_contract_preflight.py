@@ -3,6 +3,7 @@ Inputs are observations, not signed claims. Never dispatch or authorize.
 """
 import hashlib
 import ast
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -107,6 +108,21 @@ def observe_atomic_source_scope(repo, commit, plugin, environment):
     return observation
 
 
+def review_binding(package, target, uuid, destination):
+    """Content-addressed review observation only, not a signed execution plan."""
+    require(package.get("release_registered") is False and package.get("installation_authorized") is False,
+            "REVIEW_PACKAGE_NOT_UNSIGNED")
+    require(exact_digest(package.get("archive_sha256")) and exact_digest(package.get("source_tree_sha256")),
+            "REVIEW_PACKAGE_IDENTITY_INVALID")
+    body = {"contract":"mad4b.generic-package-target-review.v1", "plugin":package["plugin"],
+            "version":package["source_version"], "source_commit_sha":package["source_commit_sha"],
+            "source_tree_sha256":package["source_tree_sha256"], "archive_sha256":package["archive_sha256"],
+            "archive_bytes":package["archive_bytes"], "target":target, "site_uuid":uuid,
+            "destination":destination, "destination_observed":destination is not None,
+            "source_review_only":True, "execution_authorized":False, "authorizing":False}
+    return {**body,"review_sha256":hashlib.sha256(json.dumps(body,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()}
+
+
 def contract_preflight(repo, plugin, commit, review_version, target, uuid, resolver_result, archive=None):
     package=package_preflight(repo,plugin,commit,review_version,archive)
     destination=validate_scope(target,uuid,resolver_result)
@@ -123,6 +139,7 @@ def contract_preflight(repo, plugin, commit, review_version, target, uuid, resol
             "package":package,"target":target,"site_uuid":uuid,"destination":destination,
             "destination_observation_state":resolver_result.get("state","UNKNOWN"),
             "atomic_source_scope":atomic_scope,
+            "package_target_review":review_binding(package,target,uuid,destination),
             "blockers":(["ORIGINAL_DESTINATION_NOT_ESTABLISHED"] if destination is None else [])+scope_blockers+
               ["ORIGINAL_RELEASE_REGISTRATION_REQUIRED","ORIGINAL_EXECUTION_AUTHORIZATION_REQUIRED",
                "ORIGINAL_INDEPENDENT_READBACK_REQUIRED"],

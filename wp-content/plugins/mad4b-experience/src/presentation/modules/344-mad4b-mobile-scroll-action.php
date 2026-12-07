@@ -11,15 +11,30 @@ final class MAD4B_Mobile_Scroll_Action {
   return self::scope()&&!is_admin()&&!is_preview()
    &&is_post_type_archive('tours-and-activities');
  }
+ public static function responsive_limits():?array {
+  $owner='MAD4B_SCP_Browser_Context_Coverage';
+  return is_callable([$owner,'native_responsive_limits'])?$owner::native_responsive_limits():null;
+ }
+ public static function enhancement_ready():bool {
+  if(!self::archive()||self::responsive_limits()===null||!function_exists('wp_add_inline_script'))return false;
+  $base=MAD4B_Presentation_Experience::asset_path('');
+  return is_readable($base.'mad4b-mobile-scroll-action-viewport-v2.js')
+   &&is_readable($base.'mad4b-mobile-scroll-action.css');
+ }
  public static function assets():void {
-  if(!self::archive())return;
+  if(!self::enhancement_ready())return;
   $base=MAD4B_Presentation_Experience::asset_path('');
   foreach(['css','js'] as $type) {
    $name=$type==='js' ? 'mad4b-mobile-scroll-action-viewport-v2.js' : 'mad4b-mobile-scroll-action.css';$file=$base.$name;
    if(!is_readable($file))continue;
    $url=MAD4B_Presentation_Experience::asset_url($name);
    if($type==='css')wp_enqueue_style('mad4b-mobile-scroll-action',$url,[],(string)filemtime($file));
-   else wp_enqueue_script('mad4b-mobile-scroll-action',$url,[],(string)filemtime($file),['in_footer'=>true]);
+   else {
+    $limits=self::responsive_limits();
+    if($limits===null||!function_exists('wp_add_inline_script'))continue;
+    wp_enqueue_script('mad4b-mobile-scroll-action',$url,[],(string)filemtime($file),['in_footer'=>true]);
+    wp_add_inline_script('mad4b-mobile-scroll-action','window.MAD4BMobileDockResponsive='.wp_json_encode($limits,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';','before');
+   }
   }
  }
  public static function no_optimize(string $tag,string $handle,string $src):string {

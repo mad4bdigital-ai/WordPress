@@ -60,14 +60,37 @@ final class MAD4B_SCP_Capability_Descriptor_Registry {
 	}
 
 	/** Live descriptive metadata only; not part of the signed descriptor binding. */
-	public static function native_principal_observation( $name ) {
+	public static function native_principal_observation( $name, $live = null ) {
 		$provider = 'MAD4B_SCP_Delegation_Mode';
 		if ( ! is_callable( array( $provider, 'native_write_abilities' ) ) || ! is_callable( array( $provider, 'selected_mode' ) ) ) return null;
 		if ( ! in_array( $name, $provider::native_write_abilities(), true ) ) return null;
+		// Reuse the Inspector observation; never recurse through describe() or
+		// infer an execution grant from registered names or presentation metadata.
+		$state = 'not_observed';
+		$blocker = 'native_live_contract_unavailable';
+		if ( is_array( $live ) && $name === ( $live['ability_name'] ?? null ) ) {
+			$state = 'blocked';
+			$blocker = 'native_live_contract_ineligible';
+			if ( true === ( $live['readonly_declared'] ?? null ) && false === ( $live['readonly'] ?? null )
+				&& false === ( $live['breakglass'] ?? null )
+				&& in_array( $live['classification'] ?? '', array( 'write', 'content', 'admin' ), true ) ) {
+				if ( true === ( $live['execution_eligible'] ?? null ) && true === ( $live['execution_boundary_verified'] ?? null )
+					&& in_array( $live['execution_lane'] ?? '', array( 'write', 'content', 'admin' ), true )
+					&& is_string( $live['execution_provider'] ?? null ) && '' !== $live['execution_provider']
+					&& '' === ( $live['execution_blocker'] ?? null ) ) {
+					$state = 'observed'; $blocker = '';
+				} elseif ( is_string( $live['execution_blocker'] ?? null ) && '' !== $live['execution_blocker'] ) {
+					$blocker = $live['execution_blocker'];
+				}
+			}
+		}
 		return array(
 			'provider' => 'wordpress_native_principal',
 			'principal_mode' => $provider::selected_mode(),
 			'scope' => 'local_wordpress_only',
+			'live_contract_state' => $state,
+			'live_contract_blocker' => $blocker,
+			'execution_provider' => 'observed' === $state ? $live['execution_provider'] : null,
 			'actor_and_operation_revalidation_required' => true,
 			'authorizing' => false,
 		);
@@ -136,7 +159,7 @@ final class MAD4B_SCP_Capability_Descriptor_Registry {
 		// live execution checks. A descriptor is structural evidence, not authority.
 		$row['authority_snapshot_is_grant'] = false;
 		$row['authority_revalidation_required'] = true;
-		$row['native_principal_observation'] = self::native_principal_observation( $name );
+		$row['native_principal_observation'] = self::native_principal_observation( $name, $row );
 		return $row;
 	}
 }

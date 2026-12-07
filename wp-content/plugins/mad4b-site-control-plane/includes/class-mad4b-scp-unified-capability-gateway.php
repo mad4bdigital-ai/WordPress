@@ -588,7 +588,7 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			|| ! is_callable( array( $profile, 'origin_enrolled' ) )
 			|| true !== $profile::origin_enrolled()
 			|| ! function_exists( 'wp_get_ability' ) || ! is_object( wp_get_ability( $name ) ) ) return $execution;
-		$native = $registry::native_principal_observation( $name );
+		$native = $registry::native_principal_observation( $name, $row );
 		if ( ! is_array( $native ) || ( $native['authorizing'] ?? null ) !== false
 			|| ( $native['scope'] ?? null ) !== 'local_wordpress_only'
 			|| ! in_array( $row['classification'] ?? '', array( 'write', 'content', 'admin' ), true )
@@ -597,13 +597,21 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			|| ! in_array( $row['execution_lane'] ?? '', array( 'write', 'content', 'admin', 'none' ), true ) ) return $execution;
 		$site = MAD4B_SCP_Ability_Contract_Inspector::site_binding();
 		if ( empty( $site['site_uuid'] ) || empty( $site['origin'] ) || empty( $site['environment'] ) ) return $execution;
-		$candidate = ( $native['principal_mode'] ?? '' ) === 'delegated_user'
+		$candidate = 'observed' === ( $native['live_contract_state'] ?? null )
+			&& ( $native['principal_mode'] ?? '' ) === 'delegated_user'
 			&& ( $execution['state'] ?? '' ) === 'governed_dispatch'
 			&& ( $execution['dispatch_tool'] ?? '' ) === 'mad4b/write-execute';
-		$blocker = $candidate ? '' : (string) ( $execution['blocker'] ?? 'native_principal_mode_not_active' );
+		$blocker = '';
+		if ( ! $candidate ) {
+			$blocker = (string) ( $execution['blocker'] ?? '' );
+			if ( '' === $blocker && 'observed' !== ( $native['live_contract_state'] ?? null ) )
+				$blocker = (string) ( $native['live_contract_blocker'] ?? '' );
+			if ( '' === $blocker ) $blocker = 'delegated_user' !== ( $native['principal_mode'] ?? null )
+				? 'native_principal_mode_not_active' : 'native_canonical_dispatch_unavailable';
+		}
 		if ( ! $candidate && is_callable( array( 'MAD4B_SCP_Servers', 'blocked_write_tools' ) ) ) {
 			foreach ( MAD4B_SCP_Servers::blocked_write_tools() as $blocked ) {
-				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) ) {
+				if ( ( $blocked['ability'] ?? null ) === $name && is_string( $blocked['reason'] ?? null ) && '' !== $blocked['reason'] ) {
 					$blocker = $blocked['reason'];
 					break;
 				}
@@ -614,6 +622,8 @@ final class MAD4B_SCP_Unified_Capability_Gateway {
 			'ability_name' => $name,
 			'site_binding' => $site,
 			'principal_mode' => $native['principal_mode'] ?? null,
+			'live_contract_state' => $native['live_contract_state'] ?? 'not_observed',
+			'execution_provider' => $native['execution_provider'] ?? null,
 			'state' => $candidate ? 'TARGET_NATIVE_PROVIDER_CANDIDATE' : 'TARGET_NATIVE_PROVIDER_NOT_ELIGIBLE',
 			'dispatch_tool' => $candidate ? $execution['dispatch_tool'] : null,
 			'blocker' => $blocker,

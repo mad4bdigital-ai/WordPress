@@ -92,6 +92,86 @@ def enrich_archive(document,key,evidence,option_bundle=None,policy=None):
     out['historical_observation_reused']=True
     return {**out,'review_sha256':digest(out)}
 
+def structural_diagnostic_summary(tables):
+    # Count existing advisory observations, not live column data or ownership.
+    common=('OBSERVED_MATCH','OBSERVED_DIFFERENCES','IDENTITY_UNRESOLVED','TABLE_PAIR_NOT_OBSERVED')
+    specs={'columns':('column_review',('OBSERVED_COLUMN_MATCH','OBSERVED_COLUMN_DIFFERENCES',
+                                    'COLUMN_IDENTITY_UNRESOLVED','TABLE_PAIR_NOT_OBSERVED')),
+           'indexes':('index_review',common),'constraints':('constraint_review',common),
+           'keys':('key_review',common)}
+    result={}
+    for family,(key,states) in specs.items():
+        counts=collections.Counter()
+        for row in tables:
+            if key not in row:
+                state='NOT_OBSERVED'
+            else:
+                observed=row[key]
+                state=(observed['state'] if isinstance(observed,dict)
+                       and observed.get('state') in states
+                       and observed.get('complete_schema_verified') is False else 'INVALID_OBSERVATION')
+            counts[state]+=1
+        result[family]=dict(counts)
+    result['complete_schema_verified']=False
+    return result
+
+
+def field_inventory_summary(report):
+    # Use the same scoped evidence interpretation as provider review. A
+    # gap linked to two checks is counted in each check, not as two fields.
+    from provider_review import field_review_by_check
+    checks=[row['check'] for row in report['checks']
+            if isinstance(row.get('check'),str)]
+    grouped=field_review_by_check(report,checks)
+    return {'checks':{name:{'state':entry['state'],'gap_count':len(entry['items']),
+                'reason_counts':dict(collections.Counter(x['reason'] for x in entry['items'])),
+                'side_counts':dict(collections.Counter(x['side'] for x in entry['items']))}
+            for name,entry in grouped.items()},
+            'field_mapping_verified':False,'authorizing':False}
+
+
+def dependency_diagnostic_summary(census):
+    from database_resource_catalog import dependency_review_index
+    result={}
+    for side in ('source','target'):
+        state,distances=dependency_review_index(census,side)
+        result[side]={'state':state,
+            'seed_count':sum(d==0 for d in distances.values()) if state=='OBSERVED' else None,
+            'direct_dependent_count':sum(d==1 for d in distances.values()) if state=='OBSERVED' else None,
+            'indirect_dependent_count':sum(d>1 for d in distances.values()) if state=='OBSERVED' else None}
+    result['dependency_closure_verified']=False
+    result['authorizing']=False
+    return result
+
+
+def catalog_conflict_summary(tables):
+    # Preserve reported diagnostics even on target-only tables. Absence
+    # of a reported conflict is not evidence of complete storage coverage.
+    result={'tables_with_reported_conflicts':0,'tables_without_reported_conflicts':0,
+            'tables_not_observed':0,'tables_with_invalid_observations':0,
+            'preserve_target_only_with_conflicts':0,
+            'conflict_coverage_verified':False,'ownership_verified':False,'authorizing':False}
+    reasons=collections.Counter()
+    for row in tables:
+        if 'review_reasons' not in row:
+            result['tables_not_observed']+=1
+            continue
+        values=row['review_reasons']
+        if (not isinstance(values,list) or any(not isinstance(x,str) or not re.fullmatch('[A-Z][A-Z_0-9]{0,95}',x) for x in values)
+                or len(set(values))!=len(values)):
+            result['tables_with_invalid_observations']+=1
+            continue
+        if not values:
+            result['tables_without_reported_conflicts']+=1
+            continue
+        result['tables_with_reported_conflicts']+=1
+        if row.get('schema_state')=='PRESERVE_TARGET_ONLY':
+            result['preserve_target_only_with_conflicts']+=1
+        reasons.update(values)
+    result['reason_counts']=dict(sorted(reasons.items()))
+    return result
+
+
 def evidence_summary(document):
     """Bounded metadata projection of an existing report; no live read or dispatch."""
     if (document.get('contract')!=CONTRACT or document.get('read_only') is not True
@@ -154,6 +234,31 @@ def evidence_summary(document):
                         if v is not None and (type(v) is not int or v<0):raise ValueError('INVALID_DEFINITION_COUNT')
                         row[k]=v
                     item['definition_families'].append(row)
+                projection=obs.get('native_dependency_projection')
+                if projection is not None:
+                    references=projection.get('option_reference_review')
+                    if (projection.get('contract')!='mad4b.native-inventory-dependency-projection.v1'
+                        or projection.get('read_only') is not True
+                        or any(projection.get(k) is not False for k in
+                               ('authorizing','mutation_performed','automatic_projection_complete','effective_option_domains_verified'))
+                        or not isinstance(references,dict)
+                        or references.get('contract')!='mad4b.native-option-reference-review.v1'
+                        or references.get('read_only') is not True
+                        or any(references.get(k) is not False for k in ('authorizing','mutation_performed'))):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_EVIDENCE_INVALID')
+                    rows_ref=references.get('rows')
+                    if not isinstance(rows_ref,list) or any(not isinstance(x,dict)
+                        or not isinstance(x.get('state'),str) or not re.fullmatch('[A-Z_]{1,96}',x['state'])
+                        or x.get('mutation_eligible') is not False
+                        or x.get('effective_domain_verified',False) is not False for x in rows_ref):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_ROW_INVALID')
+                    counts=dict(collections.Counter(x['state'] for x in rows_ref))
+                    if counts!=references.get('counts'):
+                        raise ValueError('NATIVE_OPTION_REFERENCE_COUNT_MISMATCH')
+                    item['native_option_reference_summary']={'reference_count':len(rows_ref),
+                        'state_counts':counts,'reference_review_sha256':digest(references),
+                        'effective_option_domains_verified':False,'authorizing':False}
+                item['field_inventory_summary']=field_inventory_summary(r)
                 item['resource_review_sha256']=digest(r)
                 item['check_states']=dict(collections.Counter(x['state'] for x in r['checks']))
             metadata=entry.get('database_metadata')
@@ -186,6 +291,9 @@ def evidence_summary(document):
                 if counts!=catalog['state_counts']:raise ValueError('SCHEMA_CATALOG_COUNT_MISMATCH')
                 item['schema_summary']={'table_count':len(tables),'state_counts':counts,
                     'schema_state_counts':dict(collections.Counter(actual.values())),
+                    'structural_diagnostics':structural_diagnostic_summary(c['tables']),
+                    'dependency_diagnostics':dependency_diagnostic_summary(c),
+                    'conflict_diagnostics':catalog_conflict_summary(tables),
                     'evidence_channels':sorted(catalog['evidence_sha256']),
                     'missing_evidence_channels':catalog['missing_evidence_channels'],
                     'census_sha256':digest(c),'catalog_sha256':digest(catalog),'ownership_verified':False}
@@ -354,6 +462,7 @@ def main():
     parser.add_argument('--schema-evidence',action='append',default=[],metavar='KIND=FILE')
     parser.add_argument('--option-bundle',type=Path)
     parser.add_argument('--option-policy',type=Path)
+    parser.add_argument('--native-dependency-bundle',type=Path,help='Attach a scoped native-owner dependency observation; planning only')
     outputs=parser.add_mutually_exclusive_group()
     outputs.add_argument('--summary',action='store_true',help='Project metadata counts from the resulting unified review; never a live operation catalog')
     outputs.add_argument('--host-observation',action='store_true',help='Prepare host evidence event from the completed live review; no publication')
@@ -362,6 +471,12 @@ def main():
     selector.add_argument('--all-environments',action='store_true')
     parser.add_argument('--environment',choices=('staging','production'))
     args=parser.parse_args()
+    if args.native_dependency_bundle and (args.all_environments or args.host_observation or not args.company or not args.environment):
+        parser.error('native dependency bundle requires exact company/environment and no publication')
+    def with_dependencies(result):
+        if not args.native_dependency_bundle:return result
+        from dependency_plan import attach_native_dependency_plan
+        return attach_native_dependency_plan(result,args.company+':'+args.environment,json.loads(args.native_dependency_bundle.read_text()))
     if args.archive:
         if args.preflight or args.all_environments or args.host_observation or not args.company or not args.environment:
             parser.error('archive mode requires exact company/environment only')
@@ -376,6 +491,7 @@ def main():
         if not evidence:parser.error('at least one original schema evidence channel required')
         def load(path):return json.loads(path.read_text()) if path else None
         result=enrich_archive(load(args.archive),args.company+':'+args.environment,evidence,load(args.option_bundle),load(args.option_policy))
+        result=with_dependencies(result)
         print(json.dumps(evidence_summary(result) if args.summary else result,sort_keys=True))
         return
     if not args.preflight or args.schema_evidence or args.option_bundle or args.option_policy:
@@ -398,6 +514,6 @@ def main():
         if key not in registry or key==SOURCE:raise ValueError('EXACT_REGISTERED_TARGET_REQUIRED')
         reports,coverage=observe_fleet(registry,[key])
     if source_observation()!=before:raise ValueError('SOURCE_CHANGED_DURING_RESOURCE_REVIEW')
-    result=combine(before['development_head'],registry,reports,code,coverage)
+    result=with_dependencies(combine(before['development_head'],registry,reports,code,coverage))
     print(json.dumps(output_review(result,registry,args.host_observation,args.summary),sort_keys=True))
 if __name__=='__main__':main()

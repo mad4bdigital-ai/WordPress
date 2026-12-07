@@ -104,7 +104,9 @@ class MAD4B_SCP_Self_Update {
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-runtime-release-set.php';
 function check( $ok, $why ) { if ( ! $ok ) throw new RuntimeException( $why ); }
 function invoke( $name, ...$args ) {
-    $m = new ReflectionMethod( 'MAD4B_SCP_Runtime_Release_Set', $name ); $m->setAccessible( true );
+    $m = new ReflectionMethod( 'MAD4B_SCP_Runtime_Release_Set', $name );
+    // PHP 8.1+ reflection methods are invokable without setAccessible().
+    if ( PHP_VERSION_ID < 80100 ) $m->setAccessible( true );
     return $m->invokeArgs( null, $args );
 }
 $GLOBALS['pair'] = array( 'control_plane' => array( 'version' => '1.0.0', 'source_commit_sha' => str_repeat( 'a', 40 ),

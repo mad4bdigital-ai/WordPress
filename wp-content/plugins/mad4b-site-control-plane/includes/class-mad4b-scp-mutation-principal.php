@@ -26,6 +26,15 @@ final class MAD4B_SCP_Mutation_Principal {
             || !class_exists('MAD4B_SCP_Agent_Registry',false))
             return new WP_Error('mad4b_principal_nhi_unverified',
                 'Original registered non-human identity proof is required.');
+        // A failed delegated-user check is not an independent principal.
+        // This applies equally to mutation creation and NHI-owned undo.
+        if ( in_array( $identity['subject_type'], array( 'oauth', 'wp_app_password' ), true ) ) {
+            if ( ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+                || ! method_exists( 'MAD4B_SCP_Delegation_Mode', 'mode_for_identity' )
+                || MAD4B_SCP_Delegation_Mode::INDEPENDENT !== MAD4B_SCP_Delegation_Mode::mode_for_identity( $identity ) )
+                return new WP_Error( 'mad4b_principal_delegated_identity_required',
+                    'Delegated WordPress credentials cannot fall back to independent Agent authority.' );
+        }
         try {
             $agent = MAD4B_SCP_Agent_Registry::resolve_agent($identity);
         } catch (Throwable $error) {
@@ -41,17 +50,9 @@ final class MAD4B_SCP_Mutation_Principal {
     }
 
     public static function allowed_native_abilities() {
-        return array(
-            'mad4b/content-create-post',
-            'mad4b/taxonomy-create-term',
-            'mad4b/taxonomy-set-object-terms',
-            // The original WP principal may perform only these exact reversible
-            // SEO/media mutations, with its own per-object capabilities and undo.
-            'seo/update-meta',
-            'media/update-metadata',
-            // Exact CAS featured-media operation, via native reversible journal.
-            'media/set-featured',
-        );
+        if ( ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+            || ! method_exists( 'MAD4B_SCP_Delegation_Mode', 'native_principal_abilities_for_lane' ) ) return array();
+        return MAD4B_SCP_Delegation_Mode::native_principal_abilities_for_lane( 'reversible_journal' );
     }
 
     public static function fingerprint( $site_uuid, $user_id ) {
@@ -62,13 +63,18 @@ final class MAD4B_SCP_Mutation_Principal {
         global $wpdb;
         if ( ! class_exists( 'MAD4B_SCP_Schema' ) ) return false;
         $tables = MAD4B_SCP_Schema::tables();
-        $table = $tables['mutations'];
+        $table = $tables['mutations'] ?? null;
+        if ( ! is_string( $table ) || '' === $table ) return false;
         $rows = $wpdb->get_results( 'SHOW COLUMNS FROM `' . esc_sql( $table ) . '`', ARRAY_A );
-        if ( ! is_array( $rows ) ) return false;
+        if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) return false;
         $fields = array();
-        foreach ( $rows as $row ) $fields[ $row['Field'] ] = $row;
+        foreach ( $rows as $row ) {
+            if ( ! is_array( $row ) || ! is_string( $row['Field'] ?? null )
+                || '' === $row['Field'] || isset( $fields[ $row['Field'] ] ) ) return false;
+            $fields[ $row['Field'] ] = $row;
+        }
         return isset( $fields['principal_type'], $fields['agent_id'], $fields['wp_user_id'] )
-            && 'YES' === (string) $fields['agent_id']['Null'];
+            && 'YES' === ( $fields['agent_id']['Null'] ?? null );
     }
 
     public static function resolve( $identity, $ability, $input = array() ) {

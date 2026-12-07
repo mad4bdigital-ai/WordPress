@@ -1,0 +1,13 @@
+{
+  "contract": "mad4b.navigation.legacy-compatibility-freeze.v1",
+  "source_commit": "932e04bf647c0a72c46115552ae06edd247912d8",
+  "component": "mad4b-navigation-lazy-immutable-v1",
+  "files": {
+    "wp-content/mu-plugins/mad4b-navigation-lazy-listings.php": "6d3faa0b32966da39570f1cb857c811fb07fa15eb0342dfa2f5767bff5cbab27",
+    "wp-content/mu-plugins/mad4b-navigation-lazy-listings/navigation.ea09566dff9a.js": "ea09566dff9a2a5bf9dbf2449cfdafd5023548f70ce6e4d0b4b8ee0736946654"
+  },
+  "state": "frozen-compatibility-source",
+  "automatic_regeneration": false,
+  "runtime_migration_verified": false,
+  "deployment_authorized": false
+}

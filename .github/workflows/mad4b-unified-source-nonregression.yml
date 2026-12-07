@@ -135,7 +135,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_dynamic_readiness_rest_ability_owner.py' -v
           python3 -m unittest discover -s tests -p 'test_servers_single_owner_convergence.py' -v
           python3 -m unittest discover -s tools -p 'test_mad4b_standalone_build.py' -v
-          python3 -m unittest discover -s ops/company-code-release-v1/tests -p 'test_dynamic_capability*.py' -q
+          sudo -n -E "$(command -v python3)" -m unittest discover -s ops/company-code-release-v1/tests -p 'test_dynamic_capability*.py' -q
           # The actual Registry requires a root-owned, non-writable enrolled
           # directory; the test creates an EPHEMERAL candidate under /tmp.
           # Execute this isolated test as root rather than spoofing ownership
@@ -146,7 +146,9 @@ jobs:
           # Current real signed host readback is enforced separately by
           # Production Readiness/Release Verdict, not synthesized here.
           python3 -m unittest discover -s tests -p 'test_ci_portable_native_source_partition.py' -q
-          python3 ops/native-source-publisher-v1/ci_portable_native_tests.py
+          # Portable source fixtures now require root-owned Git roots; preserve
+          # the production trust check instead of weakening source validation.
+          sudo -n -E "$(command -v python3)" ops/native-source-publisher-v1/ci_portable_native_tests.py
           # Source-only V7 incident reviewer: test signature scope and CAS
           # without executing any live incident closure or signing helper.
           python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_original305*.py' -q
@@ -165,6 +167,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_cache_lifecycle_forward_source_v22.py' -q
           php ops/cache-lifecycle-rate-404-20261116/tests/test-rate-routing.php wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php
           php tests/cache-lifecycle-forward-source-v22.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
           # Tours.dev canonical Adaptive source; Wayfatours remains on
           # a separately reviewed 2-file release HOLD (no auto-deploy).
           python3 -m unittest discover -s tests -p 'test_adaptive_asset_canonical_source_parity.py' -q

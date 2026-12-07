@@ -55,7 +55,7 @@ function shared_product_booking_v2_validate($payload) {
  if($date!==null && (!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!DateTimeImmutable::createFromFormat('!Y-m-d',$date)||DateTimeImmutable::createFromFormat('!Y-m-d',$date)->format('Y-m-d')!==$date))return new WP_Error('booking_v2_date_invalid');
  $q=$payload['quantities']??null;$unit_fields=['persons','rooms','cabins','vehicles','days','trips','tables'];
  if(!is_array($q)||!$q||array_diff(array_keys($q),$unit_fields))return new WP_Error('booking_v2_quantities');
- foreach($q as $v)if(filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999]])===false)return new WP_Error('booking_v2_quantity_invalid');
+ foreach($q as $v)if((!is_int($v)&&!is_string($v))||filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>999]])===false)return new WP_Error('booking_v2_quantity_invalid');
  $persons=(int)($q['persons']??0);if($persons<1||$persons>999)return new WP_Error('booking_v2_persons_invalid');
  // Booking choice is independent of the multi-valued Private/Group/Mixed taxonomy.
  $booking_mode=$payload['booking_mode']??null;
@@ -401,6 +401,14 @@ function shared_product_booking_v2_preview($payload) {
   $mad4b_lm_quote=['schema_version'=>2,'tour_id'=>$c['tour_id'],'currency'=>$currency,'total'=>round($total,2),'lines'=>$lines,'availability_status'=>'not_checked_price_only','inventory_required_for_price'=>false,'checkout_ready'=>false,'status'=>'preview_only_not_cart_authority','schedule_decision'=>$eligibility??null,'age_policy_receipt'=>$c['age_policy_receipt'],'policy_rate_selection_receipt'=>$c['policy_rate_selection_receipt']??null];
   return function_exists('shared_product_last_minute_quote_adjust_v1') ? shared_product_last_minute_quote_adjust_v1($mad4b_lm_quote,$c) : $mad4b_lm_quote;
  }
+ // The native Rate strategy is authoritative. The existing base/composite
+ // evaluator supports rate_occupancy only; other strategies must not silently
+ // fall back to occupancy prices in this read-only preview.
+ if(!function_exists('shared_product_resolve_strategy'))return new WP_Error('booking_v2_strategy_provider_unavailable');
+ $strategy=shared_product_resolve_strategy($c['rate_id']);
+ if(is_wp_error($strategy))return $strategy;
+ if($c['quantities']['persons']<$strategy['minimum_travelers']||$c['quantities']['persons']>$strategy['maximum_travelers'])return new WP_Error('booking_v2_strategy_traveler_bounds');
+ if(($strategy['strategy']??null)!=='rate_occupancy')return new WP_Error('strategy_evaluator_not_certified');
  $date=$c['travel_date'];
  if($date!==null){
   $start=(int)get_post_meta($c['rate_id'],'tour_rate_start_date',true);
@@ -416,7 +424,7 @@ function shared_product_booking_v2_preview($payload) {
  if($protectedInBase < -0.009)return new WP_Error('booking_v2_component_allocation_invalid');
  $lines=[['kind'=>'base','tour_id'=>$c['tour_id'],'rate_id'=>$c['rate_id'],'source'=>'rate',
      'amount'=>(float)$base['total'],'currency'=>$currency,
-     'last_minute_protected_amount'=>max(0,$protectedInBase)]];
+     'last_minute_protected_amount'=>max(0,$protectedInBase),'unit'=>$base['unit'],'quantity'=>$base['unit_quantity']]];
  $sum=(float)$base['total'];
  $private_base=null;
  if($c['booking_mode']==='private'){

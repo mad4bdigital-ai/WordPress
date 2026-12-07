@@ -77,10 +77,14 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         }
         $unitId=(int)($receipt['unit_id']??0);
         if ($kind==='hotel'||$kind==='resort') {
+            $map=function_exists('abk_entity_map')?abk_entity_map():null;
+            if(is_wp_error($map))$fail('receipt_native_entity_map_invalid');
+            $propertyType=is_array($map)?$map['property_post_type']:'properties';
+            $unitType=is_array($map)?$map['unit_post_type']:'units';
             if ((int)($receipt['property_id']??0)<1 ||
                 (int)($receipt['property_id']??0)!==(int)($context['property_id']??0) ||
-                get_post_type((int)($receipt['property_id']??0))!=='properties' ||
-                ($unitId>0&&(get_post_type($unitId)!=='units'||
+                get_post_type((int)($receipt['property_id']??0))!==$propertyType ||
+                ($unitId>0&&(get_post_type($unitId)!==$unitType||
                 !in_array($unitId,array_map('intval',(array)($context['unit_ids']??[])),true))))
                 $fail('receipt_room_property_unit_mismatch');
             if (!in_array($receipt['meal_plan']??null,['BB','HB','FB','AI','SAI','RO'],true))
@@ -179,6 +183,10 @@ final class MAD4B_Package_Cost_Receipt_Gate_V1 {
         // must explicitly verify a signed, tenant-scoped approval; default is DENY.
         if (!isset($receipt['approval_ref']) || !is_string($receipt['approval_ref']) ||
             trim($receipt['approval_ref'])==='') $fail('receipt_approval_reference_missing');
+        if (($context['requires_generic_cost_source_evidence']??false)===true
+            && (!class_exists('MAD4B_Cost_Source_Qualification_V1',false)
+                || !MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($receipt,$context)))
+            $fail('receipt_generic_cost_evidence_binding_invalid');
         $trusted=apply_filters('mad4b/package-cost-receipt/verify-authority',false,$receipt,$context);
         if ($trusted!==true) $fail('receipt_signed_authority_unverified');
         return ['qualified'=>!$errors,'blockers'=>array_values($errors),'contract'=>self::CONTRACT];

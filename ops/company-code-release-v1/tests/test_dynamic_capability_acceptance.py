@@ -119,6 +119,20 @@ class DynamicAcceptanceTest(unittest.TestCase):
             cap.verify_producer_enrollment(
                 plan,self.policy,registry_factory=lambda:Registry(fake))
 
+    def test_producer_manifest_digest_drift_denied_before_execution(self):
+        class Registry:
+            def resolve(self, operation):
+                return self.manifest
+
+        registry = Registry()
+        registry.manifest = dict(self.manifest)
+        registry.manifest["version"] = "unexpected-upgrade"
+        plan = {"capability_acceptance": self.snapshot}
+        with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                    "PRODUCER_MANIFEST_DRIFT"):
+            cap.verify_producer_enrollment(
+                plan, self.policy, registry_factory=lambda: registry)
+
     def test_signed_provider_payload_runs_in_unprivileged_ci(self):
         now=dt.datetime.now(dt.timezone.utc)
         payload={
@@ -157,6 +171,12 @@ class DynamicAcceptanceTest(unittest.TestCase):
             "postimage_sha256":payload["postimage_sha256"],
         }
         cap.verify_provider_payload(signed(payload),**kwargs)
+        for malformed_time in (None, 42, "not-a-timestamp", "2026-99-99T00:00:00Z"):
+            malformed=dict(payload, observed_at=malformed_time)
+            with self.subTest(observed_at=malformed_time):
+                with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                            "EVIDENCE_TIME_INVALID"):
+                    cap.verify_provider_payload(signed(malformed), **kwargs)
         tampered=signed(payload)
         tampered["results"][0]["passed"]=False
         with self.assertRaisesRegex(cap.AcceptanceDenied,"CHECKS_NOT_PROVEN"):
@@ -171,6 +191,16 @@ class DynamicAcceptanceTest(unittest.TestCase):
             wrong_signing_key.sign(cap.canonical(payload))).decode()
         with self.assertRaisesRegex(cap.AcceptanceDenied,"SIGNATURE_INVALID"):
             cap.verify_provider_payload(forged,**kwargs)
+
+    def test_malformed_postimage_time_fails_closed(self):
+        plan={"capability_acceptance":self.snapshot}
+        for malformed in (None, 17, "invalid-date", "2026-99-99T00:00:00Z"):
+            with self.subTest(postimage_verified_at=malformed):
+                with self.assertRaisesRegex(cap.AcceptanceDenied,
+                                            "POSTIMAGE_TIME_INVALID"):
+                    cap.verify_evidence(plan, self.policy, Path("/unused"),
+                                        "example_nonce_12345678", malformed,
+                                        "c"*64, "d"*64)
 
     def test_root_private_signed_provider_evidence(self):
         with tempfile.TemporaryDirectory() as temp:

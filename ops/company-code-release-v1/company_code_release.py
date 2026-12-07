@@ -8,6 +8,7 @@ grant bound to the company, environment, site UUID and immutable release plan.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import base64
 import datetime as dt
 import fcntl
@@ -148,9 +149,61 @@ def profile_exact_release_files(plugin: str, profile: dict) -> set[str]:
 
 def safe_regular(path: Path, *, max_size: int = 4_000_000) -> bytes:
     no_link(path)
-    fail_if(not path.is_file(), "MISSING_REGULAR_FILE")
-    fail_if(path.stat().st_size > max_size, "FILE_SIZE_LIMIT")
-    return path.read_bytes()
+    # Open without following the leaf symlink, then validate the opened inode.
+    # Bounded reads prevent growth after stat() from bypassing memory limits.
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(opened.st_size > max_size, "FILE_SIZE_LIMIT")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            content = stream.read(max_size + 1)
+        fail_if(len(content) > max_size, "FILE_SIZE_LIMIT")
+        return content
+    finally:
+        os.close(fd)
+
+
+def digest_regular_stream(path: Path, *, max_size: int) -> tuple[str, int]:
+    """Hash a bounded regular file without materializing its full contents."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(opened.st_size > max_size, "FILE_SIZE_LIMIT")
+        h = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            while True:
+                chunk = stream.read(min(1_048_576, max_size - total + 1))
+                if not chunk:
+                    break
+                total += len(chunk)
+                fail_if(total > max_size, "FILE_SIZE_LIMIT")
+                h.update(chunk)
+        after = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("FILE_READ_CONCURRENT_DRIFT") from exc
+        identity = lambda st: (st.st_dev, st.st_ino, st.st_size,
+                               st.st_mtime_ns, st.st_ctime_ns,
+                               st.st_mode, st.st_uid, st.st_gid)
+        fail_if(total != opened.st_size or identity(opened) != identity(after)
+                or (current.st_dev, current.st_ino, current.st_mode,
+                    current.st_uid, current.st_gid) !=
+                (opened.st_dev, opened.st_ino, opened.st_mode,
+                 opened.st_uid, opened.st_gid), "FILE_READ_CONCURRENT_DRIFT")
+        return h.hexdigest(), total
+    finally:
+        os.close(fd)
 
 
 def trusted_config(path: Path) -> dict:
@@ -189,8 +242,12 @@ def git_bytes(repo: Path, commit: str, relative: str) -> bytes:
     tree_line = run(["git", "-C", str(repo), "ls-tree", commit, "--", rel]).decode()
     fail_if(not tree_line.startswith(("100644 blob ", "100755 blob ")),
             "GIT_SOURCE_MUST_BE_REGULAR_FILE")
+    # Query immutable Git object size before loading its bytes into memory.
+    size = int(run(["git", "-C", str(repo), "cat-file", "-s",
+                    commit + ":" + rel]).strip())
+    fail_if(size > 4_000_000, "SOURCE_ARTIFACT_TOO_LARGE")
     data = run(["git", "-C", str(repo), "show", commit + ":" + rel])
-    fail_if(len(data) > 4_000_000, "SOURCE_ARTIFACT_TOO_LARGE")
+    fail_if(len(data) != size, "SOURCE_ARTIFACT_SIZE_DRIFT")
     return data
 
 
@@ -219,7 +276,7 @@ def registered_component_files(component: dict) -> list[str]:
             not re.fullmatch(r"mad4b-[a-z0-9-]{3,90}", component["id"]),
             "RELEASE_COMPONENT_INVALID")
     files = component["files"]
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24 or
+    fail_if(not isinstance(files, list) or not files or
             any(not isinstance(x, str) for x in files),
             "RELEASE_COMPONENT_FILES_INVALID")
     files = [exact_relative(x) for x in files]
@@ -253,7 +310,33 @@ def registered_component_files(component: dict) -> list[str]:
     return files
 
 
-def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[str]:
+def bound_source_root(entry: dict, policy: dict) -> Path:
+    """Resolve a target's immutable source repository, falling back globally.
+
+    A per-target override is configuration, not authority: it must be a
+    root-owned, non-writable Git worktree whose exact commit is later pinned
+    into the plan. Canonical central-source mode remains single-root only.
+    """
+    configured = entry.get("source_git_root", policy.get("source_git_root"))
+    fail_if(not isinstance(configured, str) or not configured.startswith("/"),
+            "TARGET_SOURCE_GIT_ROOT_INVALID")
+    path = Path(configured)
+    no_link(path)
+    info = path.stat()
+    fail_if(not path.is_dir() or info.st_uid != 0 or info.st_mode & 0o022,
+            "TARGET_SOURCE_GIT_ROOT_NOT_TRUSTED")
+    resolved = path.resolve(strict=True)
+    actual = Path(run(["git", "-C", str(resolved), "rev-parse", "--show-toplevel"],
+                      timeout=15).decode().strip()).resolve()
+    fail_if(actual != resolved, "TARGET_SOURCE_GIT_ROOT_NOT_REPOSITORY_ROOT")
+    if policy.get("source_identity_mode") is not None:
+        fail_if(resolved != Path(policy["source_git_root"]).resolve(),
+                "TARGET_SOURCE_ROOT_CONFLICTS_WITH_CENTRAL_SOURCE_IDENTITY")
+    return resolved
+
+
+def registered_release_targets(policy: dict, entry: dict, commit: str,
+                               source_repo: Path | None = None) -> set[str]:
     """Resolve per-company deployable modules from a Git-committed catalog.
 
     Merely being under mu-plugins is not authority: each target must be explicitly
@@ -270,7 +353,8 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
     fail_if(not isinstance(catalog_path, str) or
             catalog_path != "ops/company-code-release-v1/catalog/mad4b-release-components.json",
             "RELEASE_CATALOG_NOT_CANONICAL")
-    catalog = json.loads(git_bytes(Path(policy["source_git_root"]), commit, catalog_path))
+    source_repo = source_repo or bound_source_root(entry, policy)
+    catalog = json.loads(git_bytes(source_repo, commit, catalog_path))
     fail_if(not isinstance(catalog, dict) or
             catalog.get("contract") != "mad4b.company-release-components.v1" or
             sorted(catalog) != ["components", "contract"],
@@ -290,7 +374,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
                 "DUPLICATE_RELEASE_COMPONENT")
         registered_components.add(component["id"])
         files = component.get("files")
-        fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24,
+        fail_if(not isinstance(files, list) or not files,
                 "RELEASE_COMPONENT_FILES_INVALID")
         # First-party registered MU components may own direct child JS/CSS,
         # but only after checking an exact matching root PHP loader inside the
@@ -352,7 +436,7 @@ def registered_release_targets(policy: dict, entry: dict, commit: str) -> set[st
                                    "/mad4b-portability.json")
                     try:
                         profile=json.loads(git_bytes(
-                            Path(policy["source_git_root"]), commit, manifest_path))
+                            source_repo, commit, manifest_path))
                     except (ValueError, TypeError) as exc:
                         raise Denied("PORTABLE_PLUGIN_PROFILE_INVALID") from exc
                     fail_if(not isinstance(profile,dict) or
@@ -705,7 +789,7 @@ def canonical_source_module(name):
             info=item.stat()
             fail_if(info.st_uid!=0 or info.st_mode&0o022,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
         fail_if(not path.is_file() or path.stat().st_size>2_000_000,'CANONICAL_SOURCE_MODULE_UNTRUSTED')
-        raw=path.read_bytes()
+        raw=safe_regular(path, max_size=2_000_000)
         fail_if(digest(raw)!=expected,'CANONICAL_SOURCE_DEPENDENCY_DRIFT:'+filename)
         sources[filename]=raw
     modules={}
@@ -724,14 +808,15 @@ def canonical_source_module(name):
         modules[module_name]=module
     return modules[name]
 
-def current_plan_source(spec,policy):
+def current_plan_source(spec,policy,entry):
     if policy.get("source_identity_mode") is None:return None
     fail_if(policy.get("source_identity_mode")!=SOURCE_IDENTITY_MODE,"SOURCE_IDENTITY_MODE_INVALID")
+    source_repo=bound_source_root(entry,policy)
     observation=canonical_source_module("central_source_identity").observe()
-    fail_if(observation.get("authorizing") is not False or observation.get("repository_path")!=policy.get("source_git_root") or observation.get("resolved_commit")!=spec.get("git_commit"),"CENTRAL_SOURCE_SELECTION_MISMATCH")
+    fail_if(observation.get("authorizing") is not False or observation.get("repository_path")!=str(source_repo) or observation.get("resolved_commit")!=spec.get("git_commit"),"CENTRAL_SOURCE_SELECTION_MISMATCH")
     return {k:observation[k] for k in ("repository_id","source_site_uuid","integration_ref","resolved_commit","git_tree_oid","source_manifest_sha256","source_generation")}
 
-def verify_plan_source(plan,policy):
+def verify_plan_source(plan,policy,entry):
     if policy.get("source_identity_mode") is None:
         fail_if("source_identity" in plan,"CANONICAL_SOURCE_POLICY_REQUIRED")
         return
@@ -743,7 +828,8 @@ def verify_plan_source(plan,policy):
     fail_if(not isinstance(identity,dict),"HISTORICAL_PLAN_REQUIRES_ORIGINAL_MIGRATION")
     reader=canonical_source_module("canonical_source_read")
     repo=reader.repository()
-    fail_if(str(repo)!=policy["source_git_root"] or str(repo)!=plan.get("git_root"),"CANONICAL_REPOSITORY_MISMATCH")
+    expected_repo=bound_source_root(entry,policy)
+    fail_if(str(repo)!=str(expected_repo) or str(repo)!=plan.get("git_root"),"CANONICAL_REPOSITORY_MISMATCH")
     fail_if(identity.get("repository_id")!=policy.get("canonical_repository_id") or identity.get("source_site_uuid")!=policy.get("canonical_source_site_uuid") or identity.get("resolved_commit")!=plan.get("git_commit"),"CANONICAL_SOURCE_IDENTITY_MISMATCH")
     fail_if(reader.git(repo,"rev-parse",plan["git_commit"]+"^{tree}").decode().strip()!=identity.get("git_tree_oid"),"CANONICAL_SOURCE_TREE_MISMATCH")
     for row in plan["files"]:
@@ -755,15 +841,17 @@ def make_plan(spec: dict, policy: dict) -> dict:
     company, env = spec.get("company"), spec.get("environment")
     entry = target_binding(policy, company, env)
     fail_if(spec.get("site_uuid") != entry["site_uuid"], "SITE_UUID_DRIFT")
-    selected_identity = current_plan_source(spec,policy)
-    repo = Path(policy["source_git_root"])
+    repo = bound_source_root(entry, policy)
+    selected_identity = current_plan_source(spec,policy,entry)
     root = Path(entry["root"])
     fail_if(not root.is_dir() or not repo.is_dir(), "ROOT_NOT_AVAILABLE")
     no_link(root)
     files = spec.get("files")
-    fail_if(not isinstance(files, list) or not 1 <= len(files) <= 24,
+    # File count is constrained by signed plan and bounded journal/backup
+    # capacity at apply time, not an arbitrary catalog-era count ceiling.
+    fail_if(not isinstance(files, list) or not files,
             "INVALID_RELEASE_FILE_COUNT")
-    allowlist = registered_release_targets(policy, entry, spec["git_commit"])
+    allowlist = registered_release_targets(policy, entry, spec["git_commit"], repo)
     checks = spec.get("acceptance_checks", ["wp_boot"])
     fail_if(not isinstance(checks, list) or len(checks) < 1 or
             len(checks) > len(ALLOWED_ACCEPTANCE_CHECKS) or
@@ -792,7 +880,7 @@ def make_plan(spec: dict, policy: dict) -> dict:
         dest = root / target
         no_link(dest)
         fail_if(dest.exists() and not dest.is_file(), "NON_FILE_TARGET")
-        old = dest.read_bytes() if dest.exists() else None
+        old = safe_regular(dest, max_size=BACKUP_MAX_BYTES) if dest.exists() else None
         old_digest = digest(old) if old is not None else None
         fail_if(before != old_digest, "TARGET_PREIMAGE_MISMATCH:" + target)
         baseline = dest.stat() if old is not None else None
@@ -848,13 +936,14 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
     stored.pop("changed_count", None)
     fail_if(digest(canonical(stored)) != plan.get("plan_sha256"),
             "PLAN_TAMPERED")
-    verify_plan_source(plan,policy)
     entry = target_binding(policy, plan["company"], plan["environment"])
+    verify_plan_source(plan,policy,entry)
+    expected_source_root = bound_source_root(entry, policy)
     fail_if(entry["site_uuid"] != plan.get("site_uuid") or
             entry["origin"] != plan.get("origin") or
             entry["container"] != plan.get("container") or
             str(Path(entry["root"]).resolve()) != plan.get("target_root") or
-            str(Path(policy["source_git_root"]).resolve()) != plan.get("git_root"),
+            str(expected_source_root) != plan.get("git_root"),
             "PLAN_SCOPE_CHANGED")
     catalog_at_plan = plan.get("release_catalog")
     # Plans signed before catalog enrollment remain limited to the explicit
@@ -864,7 +953,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
     else:
         fail_if(catalog_at_plan != entry.get("release_catalog"),
                 "RELEASE_CATALOG_BINDING_DRIFT")
-        allowlist = registered_release_targets(policy, entry, plan["git_commit"])
+        allowlist = registered_release_targets(policy, entry, plan["git_commit"], expected_source_root)
     if "capability_acceptance" in plan:
         expected_acceptance = capability_checks.snapshot(
             plan["files"], policy, Path(plan["git_root"]),
@@ -911,7 +1000,7 @@ def confirm_plan(plan: dict, policy: dict, *, expect_preimage: bool) -> None:
         fail_if(digest(fresh) != row["source_sha256"], "SOURCE_COMMIT_DRIFT")
         target_file = Path(plan["target_root"]) / target
         no_link(target_file)
-        actual = digest(target_file.read_bytes()) if target_file.is_file() else None
+        actual = digest_regular_stream(target_file, max_size=BACKUP_MAX_BYTES)[0] if target_file.is_file() else None
         if expect_preimage is None:
             # Only a separately signed rollback may inspect a mixed state
             # recorded by a durable interrupted-apply intent.
@@ -986,10 +1075,11 @@ def transaction_workspace(plan: dict, receipt_dir: Path) -> Path:
     return workspace
 
 
-def atomic_write(path: Path, data: bytes, mode: int = 0o644,
+def atomic_write(path: Path, data: bytes | Iterable[bytes], mode: int = 0o644,
                  *, preserve_existing_mode: bool = False,
                  workspace: Path | None = None,
-                 transaction_nonce: str | None = None) -> None:
+                 transaction_nonce: str | None = None,
+                 exclusive_create: bool = False) -> None:
     """Atomic replacement without silently changing tenant file ownership.
 
     Existing company-owned plugin files often belong to www-data, while the
@@ -1026,16 +1116,29 @@ def atomic_write(path: Path, data: bytes, mode: int = 0o644,
                         temporary.st_gid != previous.st_gid):
                     os.fchown(stream.fileno(), previous.st_uid, previous.st_gid)
             os.fchmod(stream.fileno(), desired_mode)
-            stream.write(data)
+            chunks = (data,) if isinstance(data, bytes) else data
+            for chunk in chunks:
+                fail_if(not isinstance(chunk, bytes), "ATOMIC_WRITE_CHUNK_INVALID")
+                stream.write(chunk)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(name, path)
+        if exclusive_create:
+            try:
+                os.link(name, path, follow_symlinks=False)
+            except FileExistsError as exc:
+                raise Denied("ATOMIC_TARGET_ALREADY_EXISTS") from exc
+        else:
+            os.replace(name, path)
         fsync_parent_directory(path)
         if stage != path.parent:
             fsync_parent_directory(Path(name))
     finally:
         if os.path.exists(name):
             os.unlink(name)
+            # An exclusive publish creates and removes a second hard link.
+            # Persist its removal too, not just the destination publication.
+            if exclusive_create:
+                fsync_parent_directory(Path(name))
 
 
 def native_target_readback(company: str, environment: str) -> dict:
@@ -1162,7 +1265,7 @@ def assert_target_preimage(root: Path, row: dict) -> None:
     path = root / row["target"]
     no_link(path)
     fail_if(path.exists() and not path.is_file(), "JIT_TARGET_NOT_REGULAR")
-    actual = digest(safe_regular(path)) if path.is_file() else None
+    actual = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
     fail_if(actual != row["expected_before_sha256"],
             "TARGET_JIT_PREIMAGE_DRIFT:" + row["target"])
     if row.get("expected_before_mode") is not None and path.is_file():
@@ -1245,53 +1348,334 @@ def backup_path(receipt_dir: Path, plan: dict) -> Path:
     return receipt_dir / (plan["plan_sha256"] + ".backup.json")
 
 
+# Fail before allocating backup payloads or modifying targets. This keeps the
+# existing 100 MB recovery reader contract intact until a streaming format lands.
+BACKUP_MAX_BYTES = 100_000_000
+
+
+def preflight_backup_capacity(plan: dict, receipt_dir: Path) -> int:
+    root = Path(plan["target_root"])
+    estimate = 256
+    for row in plan["files"]:
+        target = root / row["target"]
+        no_link(target)
+        try:
+            metadata = target.lstat()
+        except FileNotFoundError:
+            size = 0
+        else:
+            fail_if(not stat.S_ISREG(metadata.st_mode),
+                    "BACKUP_TARGET_NOT_REGULAR")
+            size = metadata.st_size
+        # Base64 expands to 4 * ceil(size / 3), plus conservative JSON metadata.
+        estimate += 4 * ((size + 2) // 3) + 1024 + len(row["target"].encode())
+        fail_if(estimate > BACKUP_MAX_BYTES, "BACKUP_CAPACITY_EXCEEDED")
+    from shutil import disk_usage
+    free = disk_usage(receipt_dir).free
+    fail_if(free < estimate * 2, "BACKUP_DISK_SPACE_INSUFFICIENT")
+    return estimate
+
+
+def iter_regular_base64_chunks(path: Path, *, expected_sha256: str,
+                               max_size: int) -> Iterable[bytes]:
+    """Encode a pinned regular preimage in 3-byte-aligned bounded chunks."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        metadata = os.fstat(fd)
+        fail_if(not stat.S_ISREG(metadata.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(metadata.st_size > max_size, "BACKUP_CAPACITY_EXCEEDED")
+        total = 0
+        hasher = hashlib.sha256()
+        pending = b""
+        with os.fdopen(fd, "rb", closefd=False) as source:
+            while True:
+                chunk = source.read(786_432)
+                if not chunk:
+                    break
+                total += len(chunk)
+                fail_if(total > max_size, "BACKUP_CAPACITY_EXCEEDED")
+                hasher.update(chunk)
+                aligned = pending + chunk
+                complete = len(aligned) - len(aligned) % 3
+                if complete:
+                    yield base64.b64encode(aligned[:complete])
+                pending = aligned[complete:]
+        if pending:
+            yield base64.b64encode(pending)
+        final_meta = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("PREPARE_PREIMAGE_CHANGED") from exc
+        fail_if(total != metadata.st_size or
+                (current.st_dev, current.st_ino, current.st_mode,
+                 current.st_uid, current.st_gid) !=
+                (metadata.st_dev, metadata.st_ino, metadata.st_mode,
+                 metadata.st_uid, metadata.st_gid) or
+                (final_meta.st_dev, final_meta.st_ino, final_meta.st_size,
+                 final_meta.st_mtime_ns, final_meta.st_ctime_ns,
+                 final_meta.st_mode, final_meta.st_uid, final_meta.st_gid) !=
+                (metadata.st_dev, metadata.st_ino, metadata.st_size,
+                 metadata.st_mtime_ns, metadata.st_ctime_ns,
+                 metadata.st_mode, metadata.st_uid, metadata.st_gid) or
+                hasher.hexdigest() != expected_sha256,
+                "PREPARE_PREIMAGE_CHANGED")
+    finally:
+        os.close(fd)
+
+
+def assert_private_backup_file(path: Path) -> None:
+    """Existing recovery evidence must never be readable by other users."""
+    no_link(path)
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError as exc:
+        raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
+    fail_if(not stat.S_ISREG(metadata.st_mode) or
+            metadata.st_uid != os.geteuid() or
+            stat.S_IMODE(metadata.st_mode) & 0o077,
+            "BACKUP_FILE_NOT_PRIVATE")
+
+
 def prepare_backup(plan: dict, policy: dict, receipt_dir: Path,
                    *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
     """Private durable recovery evidence, before any target changes."""
     assert_pinned_receipt_directory(policy, receipt_dir)
     confirm_plan(plan, policy, expect_preimage=True)
     runtime_check(plan, policy)
-    backup = {"contract": "mad4b.company-code-release.backup.v1",
-              "plan_sha256": plan["plan_sha256"], "files": []}
+    estimated_backup_bytes = preflight_backup_capacity(plan, receipt_dir)
+    from shutil import disk_usage
+    fail_if(disk_usage(receipt_dir).free < max(estimated_backup_bytes * 2, 1),
+            "BACKUP_DISK_SPACE_INSUFFICIENT")
     root = Path(plan["target_root"])
-    for row in plan["files"]:
-        target = root / row["target"]
-        old = target.read_bytes() if target.is_file() else None
-        entry = {"target": row["target"], "sha256": row["expected_before_sha256"],
-                 "mode": stat.S_IMODE(target.stat().st_mode) if old is not None else None,
-                 "bytes_b64": base64.b64encode(old).decode() if old is not None else None}
-        fail_if((digest(old) if old is not None else None) != entry["sha256"],
-                "PREPARE_PREIMAGE_CHANGED")
-        backup["files"].append(entry)
-    blob = canonical(backup) + b"\n"
     path = backup_path(receipt_dir, plan)
+    # Keep the canonical v1 JSON wire format without materializing source bytes,
+    # encoded payloads, or the complete backup document in memory.
+    def backup_chunks() -> Iterable[bytes]:
+        yield b'{"contract":"mad4b.company-code-release.backup.v1","files":['
+        for index, row in enumerate(plan["files"]):
+            if index:
+                yield b','
+            target = root / row["target"]
+            no_link(target)
+            present = target.is_file()
+            yield b'{"bytes_b64":'
+            if present:
+                yield b'"'
+                yield from iter_regular_base64_chunks(
+                    target, expected_sha256=row["expected_before_sha256"],
+                    max_size=BACKUP_MAX_BYTES)
+                yield b'"'
+            else:
+                fail_if(row["expected_before_sha256"] is not None,
+                        "PREPARE_PREIMAGE_CHANGED")
+                yield b'null'
+            metadata = target.stat() if present else None
+            mode = stat.S_IMODE(metadata.st_mode) if metadata is not None else None
+            fail_if(mode != row["expected_before_mode"],
+                    "PREPARE_PREIMAGE_CHANGED")
+            if metadata is not None and row.get("expected_before_uid") is not None:
+                fail_if((metadata.st_uid, metadata.st_gid) !=
+                        (row["expected_before_uid"], row["expected_before_gid"]),
+                        "PREPARE_PREIMAGE_CHANGED")
+            yield b',"mode":' + canonical(mode)
+            yield b',"sha256":' + canonical(row["expected_before_sha256"])
+            yield b',"target":' + canonical(row["target"]) + b'}'
+        yield b'],"plan_sha256":' + canonical(plan["plan_sha256"]) + b'}\n'
+
+    backup_hasher = hashlib.sha256()
+    backup_size = 0
+    def checked_chunks() -> Iterable[bytes]:
+        nonlocal backup_size
+        for chunk in backup_chunks():
+            backup_size += len(chunk)
+            fail_if(backup_size > BACKUP_MAX_BYTES,
+                    "BACKUP_CAPACITY_EXCEEDED")
+            backup_hasher.update(chunk)
+            yield chunk
+
     if path.exists():
-        fail_if(safe_regular(path, max_size=100_000_000) != blob,
+        # Validate the would-be backup even when a prior durable copy exists.
+        for _ in checked_chunks():
+            pass
+        assert_private_backup_file(path)
+        stored_sha, stored_size = digest_regular_stream(
+            path, max_size=BACKUP_MAX_BYTES)
+        fail_if(stored_size != backup_size or
+                stored_sha != backup_hasher.hexdigest(),
                 "PREPARED_BACKUP_MISMATCH")
     else:
-        atomic_write(path, blob, 0o600)
+        try:
+            atomic_write(path, checked_chunks(), 0o600, exclusive_create=True)
+        except Denied as exc:
+            if str(exc) != "ATOMIC_TARGET_ALREADY_EXISTS":
+                raise
+            # A competing publisher may have won the atomic link race.
+            # Admit only byte-identical, bounded evidence; never overwrite it.
+            assert_private_backup_file(path)
+            stored_sha, stored_size = digest_regular_stream(
+                path, max_size=BACKUP_MAX_BYTES)
+            fail_if(stored_size != backup_size or
+                    stored_sha != backup_hasher.hexdigest(),
+                    "PREPARED_BACKUP_MISMATCH")
     return {"contract": RECEIPT_CONTRACT, "state": "PREPARED",
-            "plan_sha256": plan["plan_sha256"], "backup_sha256": digest(blob),
+            "plan_sha256": plan["plan_sha256"],
+            "backup_sha256": backup_hasher.hexdigest(),
             "files": len(plan["files"]), "target_mutated": False}
+
+
+def iter_backup_base64_chunks(encoded: str, *,
+                              expected_sha256: str | None = None) -> Iterable[bytes]:
+    """Yield bounded decoded v1 backup chunks, verifying before atomic replace."""
+    fail_if(not isinstance(encoded, str) or len(encoded) % 4,
+            "BACKUP_ENCODING_INVALID")
+    fail_if(len(encoded) > 4 * ((BACKUP_MAX_BYTES + 2) // 3),
+            "BACKUP_CAPACITY_EXCEEDED")
+    decoded_total = 0
+    hasher = hashlib.sha256()
+    for offset in range(0, len(encoded), 1_048_576):
+        try:
+            chunk = base64.b64decode(encoded[offset:offset + 1_048_576],
+                                     validate=True)
+            decoded_total += len(chunk)
+            fail_if(decoded_total > BACKUP_MAX_BYTES,
+                    "BACKUP_CAPACITY_EXCEEDED")
+            hasher.update(chunk)
+            yield chunk
+        except (ValueError, TypeError, base64.binascii.Error) as exc:
+            raise Denied("BACKUP_ENCODING_INVALID") from exc
+    if expected_sha256 is not None:
+        fail_if(hasher.hexdigest() != expected_sha256,
+                "BACKUP_DIGEST_INVALID")
+
+
+def digest_backup_base64_stream(encoded: str, *, max_size: int) -> str:
+    """Validate and hash a v1 backup payload without decoding it all at once."""
+    fail_if(not isinstance(encoded, str), "BACKUP_ENCODING_INVALID")
+    # Reject impossible encoded lengths before allocating decoded chunks.
+    fail_if(len(encoded) % 4 != 0, "BACKUP_ENCODING_INVALID")
+    fail_if(len(encoded) > 4 * ((max_size + 2) // 3),
+            "BACKUP_CAPACITY_EXCEEDED")
+    hasher = hashlib.sha256()
+    total = 0
+    # Four-character alignment ensures each chunk can be decoded separately.
+    for offset in range(0, len(encoded), 1_048_576):
+        try:
+            decoded = base64.b64decode(encoded[offset:offset + 1_048_576],
+                                       validate=True)
+        except (ValueError, TypeError, base64.binascii.Error) as exc:
+            raise Denied("BACKUP_ENCODING_INVALID") from exc
+        total += len(decoded)
+        fail_if(total > max_size, "BACKUP_CAPACITY_EXCEEDED")
+        hasher.update(decoded)
+    return hasher.hexdigest()
+
+
+def read_stable_backup_json(path: Path) -> bytearray:
+    """Read bounded v1 JSON, refusing concurrent inode modification."""
+    no_link(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except (OSError, ValueError) as exc:
+        raise Denied("MISSING_REGULAR_FILE") from exc
+    try:
+        before = os.fstat(fd)
+        fail_if(not stat.S_ISREG(before.st_mode), "MISSING_REGULAR_FILE")
+        fail_if(before.st_uid != os.geteuid() or
+                stat.S_IMODE(before.st_mode) & 0o077,
+                "BACKUP_FILE_NOT_PRIVATE")
+        fail_if(before.st_size > BACKUP_MAX_BYTES, "FILE_SIZE_LIMIT")
+        contents = bytearray()
+        with os.fdopen(fd, "rb", closefd=False) as source:
+            while True:
+                chunk = source.read(min(1_048_576, BACKUP_MAX_BYTES - len(contents) + 1))
+                if not chunk:
+                    break
+                fail_if(len(contents) + len(chunk) > BACKUP_MAX_BYTES,
+                        "FILE_SIZE_LIMIT")
+                contents.extend(chunk)
+        after = os.fstat(fd)
+        try:
+            current = path.lstat()
+        except FileNotFoundError as exc:
+            raise Denied("BACKUP_READ_CONCURRENT_DRIFT") from exc
+        fail_if(len(contents) != before.st_size or
+                (before.st_dev, before.st_ino, before.st_size,
+                 before.st_mtime_ns, before.st_ctime_ns,
+                 before.st_mode, before.st_uid, before.st_gid) !=
+                (after.st_dev, after.st_ino, after.st_size,
+                 after.st_mtime_ns, after.st_ctime_ns,
+                 after.st_mode, after.st_uid, after.st_gid) or
+                (current.st_dev, current.st_ino, current.st_size,
+                 current.st_mtime_ns, current.st_ctime_ns,
+                 current.st_mode, current.st_uid, current.st_gid) !=
+                (before.st_dev, before.st_ino, before.st_size,
+                 before.st_mtime_ns, before.st_ctime_ns,
+                 before.st_mode, before.st_uid, before.st_gid),
+                "BACKUP_READ_CONCURRENT_DRIFT")
+        return contents
+    finally:
+        os.close(fd)
 
 
 def load_backup(plan: dict, receipt_dir: Path) -> dict:
     path = backup_path(receipt_dir, plan)
-    contents = safe_regular(path, max_size=100_000_000)
-    backup = json.loads(contents)
+    contents = read_stable_backup_json(path)
+    def reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict:
+        result = {}
+        for key, value in pairs:
+            fail_if(key in result, "BACKUP_JSON_DUPLICATE_KEY")
+            result[key] = value
+        return result
+
+    def reject_nonfinite_json_number(value: str) -> None:
+        raise Denied("BACKUP_JSON_NONFINITE_NUMBER")
+
+    try:
+        backup = json.loads(contents,
+                            object_pairs_hook=reject_duplicate_json_keys,
+                            parse_constant=reject_nonfinite_json_number)
+    except (ValueError, UnicodeDecodeError, RecursionError) as exc:
+        raise Denied("BACKUP_JSON_INVALID") from exc
+    fail_if(not isinstance(backup, dict), "BACKUP_JSON_INVALID")
     fail_if(backup.get("contract") != "mad4b.company-code-release.backup.v1" or
             backup.get("plan_sha256") != plan["plan_sha256"],
             "BACKUP_PLAN_MISMATCH")
-    found = {item["target"]: item for item in backup["files"]}
-    fail_if(len(found) != len(plan["files"]) or
+    entries = backup.get("files")
+    fail_if(not isinstance(entries, list) or
+            any(not isinstance(item, dict) or
+                not isinstance(item.get("target"), str) for item in entries),
+            "BACKUP_FILE_SET_MISMATCH")
+    found = {item["target"]: item for item in entries}
+    fail_if(len(found) != len(entries) or
+            len(found) != len(plan["files"]) or
             set(found) != {x["target"] for x in plan["files"]},
             "BACKUP_FILE_SET_MISMATCH")
     for row in plan["files"]:
         b = found[row["target"]]
-        original = (base64.b64decode(b["bytes_b64"], validate=True)
+        fail_if(b.get("sha256") != row["expected_before_sha256"] or
+                (b.get("bytes_b64") is None) !=
+                (row["expected_before_sha256"] is None),
+                "BACKUP_DIGEST_INVALID")
+        fail_if((b.get("mode") is None) != (b.get("bytes_b64") is None) or
+                (b.get("mode") is not None and
+                 (not isinstance(b["mode"], int) or
+                  isinstance(b["mode"], bool) or
+                  not 0 <= b["mode"] <= 0o7777)),
+                "BACKUP_MODE_INVALID")
+        # The signed plan pins the preimage mode as well as its bytes.
+        # A backup with a different valid mode must not silently restore it.
+        fail_if(b.get("mode") != row.get("expected_before_mode"),
+                "BACKUP_MODE_DRIFT")
+        observed = (digest_backup_base64_stream(b["bytes_b64"],
+                                                max_size=BACKUP_MAX_BYTES)
                     if b["bytes_b64"] is not None else None)
-        fail_if((digest(original) if original is not None else None) !=
-                row["expected_before_sha256"], "BACKUP_DIGEST_INVALID")
+        fail_if(observed != row["expected_before_sha256"],
+                "BACKUP_DIGEST_INVALID")
     return backup
 
 
@@ -1302,7 +1686,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
     for row in plan["files"]:
         path = root / row["target"]
         no_link(path)
-        actual = digest(path.read_bytes()) if path.is_file() else None
+        actual = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
         fail_if(actual not in (row["source_sha256"],
                                row["expected_before_sha256"]),
                 "ROLLBACK_CONCURRENT_DRIFT:" + row["target"])
@@ -1310,7 +1694,7 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
         backup_item = records[row["target"]]
         path = root / row["target"]
         no_link(path)
-        current = digest(safe_regular(path)) if path.is_file() else None
+        current = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0] if path.is_file() else None
         fail_if(current not in (row["source_sha256"],
                                 row["expected_before_sha256"]),
                 "ROLLBACK_JIT_CONCURRENT_DRIFT:" + row["target"])
@@ -1325,15 +1709,48 @@ def restore_backup(plan: dict, backup: dict, *, workspace: Path,
                 fail_if((current_meta.st_uid, current_meta.st_gid) !=
                         (row["expected_before_uid"], row["expected_before_gid"]),
                         "ROLLBACK_JIT_OWNER_DRIFT:" + row["target"])
-        content = (base64.b64decode(backup_item["bytes_b64"], validate=True)
-                   if backup_item["bytes_b64"] is not None else None)
-        if content is None:
+        encoded = backup_item["bytes_b64"]
+        if encoded is None:
             if path.is_file():
                 path.unlink()
                 fsync_parent_directory(path)
         else:
-            atomic_write(path, content, backup_item["mode"], workspace=workspace,
+            atomic_write(path, iter_backup_base64_chunks(
+                encoded, expected_sha256=row["expected_before_sha256"]),
+                         backup_item["mode"], workspace=workspace,
                          transaction_nonce=transaction_nonce)
+
+# Journals can contain every target path of a large signed release.
+# Keep a bounded read independent of the small registry metadata limit.
+RELEASE_JOURNAL_MAX_BYTES = 2_000_000
+
+
+def preflight_release_journal_capacity(plan: dict, nonce: str) -> None:
+    """Size a complete prospective intent before preparing recovery evidence.
+
+    A fixed overhead estimate can reject a valid release or underestimate a
+    long identity. Use the same canonical encoder as the durable writer.
+    """
+    intent = {
+        "contract": "mad4b.company-code-release.intent.v1",
+        "state": "APPLY_STARTED", "plan_sha256": plan["plan_sha256"],
+        "company": plan["company"], "environment": plan["environment"],
+        "site_uuid": plan["site_uuid"], "nonce": nonce,
+        "backup_sha256": "f" * 64,
+        "files": [row["target"] for row in plan["files"]],
+        "at": "9999-12-31T23:59:59.999999+00:00",
+    }
+    fail_if(len(canonical(intent)) + 1 > RELEASE_JOURNAL_MAX_BYTES,
+            "RELEASE_JOURNAL_CAPACITY_EXCEEDED")
+
+
+def persist_release_intent(path: Path, intent: dict) -> None:
+    """Never persist a journal that the recovery scanner cannot read."""
+    blob = canonical(intent) + b"\n"
+    fail_if(len(blob) > RELEASE_JOURNAL_MAX_BYTES,
+            "RELEASE_JOURNAL_CAPACITY_EXCEEDED")
+    atomic_write(path, blob, 0o600)
+
 
 def apply_intent_path(receipt_dir: Path, nonce: str) -> Path:
     fail_if(not NONCE.fullmatch(nonce), "INVALID_APPLY_NONCE")
@@ -1350,7 +1767,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     possible: list[dict] = []
     for path in sorted(receipt_dir.glob("*.intent.json")):
         try:
-            item = json.loads(safe_regular(path, max_size=100_000))
+            item = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
         except (TypeError, ValueError) as exc:
             raise Denied("CORRUPT_APPLY_INTENT") from exc
         if item.get("plan_sha256") != plan["plan_sha256"]:
@@ -1366,7 +1783,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
                 "APPLY_INTENT_IDENTITY_DRIFT")
         terminal = receipt_dir / (item["nonce"] + ".json")
         if terminal.exists():
-            status = json.loads(safe_regular(terminal, max_size=100_000))
+            status = json.loads(safe_regular(terminal, max_size=RELEASE_JOURNAL_MAX_BYTES))
             fail_if(status.get("contract") != RECEIPT_CONTRACT or
                     status.get("plan_sha256") != plan["plan_sha256"] or
                     status.get("nonce") != item["nonce"],
@@ -1382,7 +1799,7 @@ def open_apply_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     for receipt_file in receipt_dir.glob("*.json"):
         if receipt_file.name.endswith((".backup.json", ".intent.json")):
             continue
-        report = json.loads(safe_regular(receipt_file, max_size=100_000))
+        report = json.loads(safe_regular(receipt_file, max_size=RELEASE_JOURNAL_MAX_BYTES))
         if (report.get("contract") == RECEIPT_CONTRACT and
                 report.get("state") == "RECOVERY_ROLLBACK_VERIFIED" and
                 report.get("plan_sha256") == plan["plan_sha256"]):
@@ -1400,7 +1817,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     possible=[]
     for path in sorted(receipt_dir.glob("*.rollback-intent.json")):
         try:
-            item=json.loads(safe_regular(path,max_size=100_000))
+            item=json.loads(safe_regular(path,max_size=RELEASE_JOURNAL_MAX_BYTES))
         except (TypeError,ValueError) as exc:
             raise Denied("CORRUPT_ROLLBACK_INTENT") from exc
         if item.get("plan_sha256") != plan["plan_sha256"]:
@@ -1416,7 +1833,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
                 "ROLLBACK_INTENT_IDENTITY_DRIFT")
         terminal=receipt_dir/(item["nonce"]+".json")
         if terminal.exists():
-            record=json.loads(safe_regular(terminal,max_size=100_000))
+            record=json.loads(safe_regular(terminal,max_size=RELEASE_JOURNAL_MAX_BYTES))
             fail_if(record.get("contract")!=RECEIPT_CONTRACT or
                     record.get("nonce")!=item["nonce"] or
                     record.get("plan_sha256")!=plan["plan_sha256"],
@@ -1431,7 +1848,7 @@ def open_rollback_intents(plan: dict, receipt_dir: Path) -> list[dict]:
     for receipt_file in receipt_dir.glob("*.json"):
         if receipt_file.name.endswith((".backup.json", ".intent.json")):
             continue
-        record=json.loads(safe_regular(receipt_file,max_size=100_000))
+        record=json.loads(safe_regular(receipt_file,max_size=RELEASE_JOURNAL_MAX_BYTES))
         if (record.get("contract")==RECEIPT_CONTRACT and
                 record.get("plan_sha256")==plan["plan_sha256"] and
                 record.get("state") in ("ROLLBACK_VERIFIED",
@@ -1458,7 +1875,7 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
         if path.name.endswith((".backup.json", ".intent.json",
                                 ".rollback-intent.json")):
             continue
-        record = json.loads(safe_regular(path, max_size=100_000))
+        record = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
         nonce = record.get("nonce")
         plan_sha = record.get("plan_sha256")
         fail_if(record.get("contract") != RECEIPT_CONTRACT or
@@ -1487,7 +1904,7 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
     ):
         for path in sorted(receipt_dir.glob("*" + suffix)):
             try:
-                item = json.loads(safe_regular(path, max_size=100_000))
+                item = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
             except (TypeError, ValueError) as exc:
                 raise Denied("RELEASE_JOURNAL_INTENT_CORRUPT") from exc
             nonce = item.get("nonce")
@@ -1499,10 +1916,10 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
                     not isinstance(sha, str) or not HEX_SHA.fullmatch(sha) or
                     path.name != nonce + suffix or
                     not isinstance(files, list) or
-                    not 1 <= len(files) <= 24 or
+                    not files or
+                    any(not isinstance(f, str) for f in files) or
                     len(files) != len(set(files)) or
-                    any(not isinstance(f, str) or exact_relative(f) != f
-                        for f in files),
+                    any(exact_relative(f) != f for f in files),
                     "RELEASE_JOURNAL_INTENT_INVALID")
             key = (sha, nonce)
             terminal = receipts.get(key)
@@ -1531,6 +1948,194 @@ def overlapping_unresolved_transactions(plan: dict, receipt_dir: Path) -> list[d
     return conflicts
 
 
+def direct_host_wp_boot_observation(plan: dict, policy: dict) -> dict:
+    """Read-only native WP bootstrap observation; never an independent 313 proof."""
+    checks = plan.get("acceptance_checks", [])
+    fail_if(not isinstance(checks, list) or checks != ["wp_boot"],
+            "DIRECT_WP_BOOT_EXACT_CHECK_REQUIRED")
+    binding = target_binding(policy, plan["company"], plan["environment"])
+    fail_if(binding["site_uuid"] != plan["site_uuid"] or
+            binding["root"] != plan["target_root"],
+            "DIRECT_WP_BOOT_TARGET_BINDING_MISMATCH")
+    # The PHP expression is fixed first-party code; no plan-provided code is run.
+    php = ("echo 'MAD4B_BOOT_OBSERVATION:'.wp_json_encode(array("
+           "'home'=>(string)get_option('home'),"
+           "'loaded'=>did_action('wp_loaded')));")
+    output = run(["docker", "exec", "-u", "www-data", binding["container"],
+                  "wp", "--path=/var/www/html", "--skip-themes", "eval", php],
+                 timeout=60)
+    prefix = b"MAD4B_BOOT_OBSERVATION:"
+    rows = [line[len(prefix):] for line in output.splitlines()
+            if line.startswith(prefix)]
+    fail_if(len(rows) != 1, "DIRECT_WP_BOOT_OBSERVATION_MISSING")
+    try:
+        observed = json.loads(rows[0])
+    except (ValueError, TypeError) as exc:
+        raise Denied("DIRECT_WP_BOOT_OBSERVATION_INVALID") from exc
+    fail_if(not isinstance(observed, dict) or
+            observed.get("home", "").rstrip("/") != binding["origin"].rstrip("/") or
+            type(observed.get("loaded")) is not int or observed["loaded"] < 1,
+            "DIRECT_WP_BOOT_OBSERVATION_MISMATCH")
+    return {"contract": "mad4b.company-code-release.direct-boot-observation.v1",
+            "state": "OBSERVED", "observation_only": True,
+            "independent_verification": False,
+            "original_313_receipt": False,
+            "evidence_sha256": digest(canonical(observed))}
+
+
+@contextmanager
+def exclusive_release_lock(receipt_dir: Path, *, busy_reason: str = "RELEASE_LOCK_BUSY"):
+    """Use the same verified inode for every release admission and mutation."""
+    lock = receipt_dir / ".company-code-release.lock"
+    no_link(lock)
+    try:
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600)
+    except OSError as exc:
+        raise Denied("RELEASE_LOCK_OPEN_DENIED") from exc
+    try:
+        opened = os.fstat(fd)
+        fail_if(not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or
+                opened.st_uid != os.geteuid() or
+                stat.S_IMODE(opened.st_mode) & 0o022,
+                "RELEASE_LOCK_UNTRUSTED")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Denied(busy_reason) from exc
+        try:
+            current = lock.lstat()
+        except OSError as exc:
+            raise Denied("RELEASE_LOCK_INODE_CHANGED") from exc
+        fail_if((current.st_dev, current.st_ino) !=
+                (opened.st_dev, opened.st_ino), "RELEASE_LOCK_INODE_CHANGED")
+        yield
+    finally:
+        os.close(fd)
+
+
+def direct_host_release_preflight(plan: dict, policy: dict, receipt_dir: Path,
+                                  *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
+                                  preflight_code: Callable[[dict], None] = preflight_candidate_php,
+                                  producer_check: Callable = capability_checks.verify_producer_enrollment) -> dict:
+    """Host-side read-only admission, never an Apply grant or 313 receipt.
+
+    An explicit direct executor must still establish operator authority,
+    lock ownership, independent evidence and the original rollback contract.
+    """
+    fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
+    assert_pinned_receipt_directory(policy, receipt_dir)
+    # Share the exact transaction lock used by Apply and Rollback. Without it,
+    # a preflight can report a clean plan during another writer's mutation.
+    with exclusive_release_lock(receipt_dir, busy_reason="DIRECT_PREFLIGHT_RELEASE_LOCK_BUSY"):
+        confirm_plan(plan, policy, expect_preimage=True)
+        runtime_check(plan, policy)
+        # Mirror Apply's backup feasibility checks before advertising readiness.
+        # No backup bytes are written by this read-only preflight.
+        backup_estimated_bytes = preflight_backup_capacity(plan, receipt_dir)
+        # Apply uses atomic same-device renames from this private workspace.
+        # Reject incompatible mount layouts before promising preflight readiness.
+        transaction_workspace(plan, receipt_dir)
+        # Validate immutable candidate PHP in the tenant's PHP runtime before
+        # reporting preflight success, exactly as the Apply path does.
+        preflight_code(plan)
+        # A registered provider is not proof of signed acceptance. Check its
+        # first-party enrollment before reporting readiness when required.
+        if plan.get("capability_acceptance", {}).get("checks"):
+            producer_check(plan, policy)
+        fail_if(bool(open_apply_intents(plan, receipt_dir)), "UNRESOLVED_APPLY_INTENT")
+        fail_if(bool(open_rollback_intents(plan, receipt_dir)), "UNRESOLVED_ROLLBACK_INTENT")
+        fail_if(bool(overlapping_unresolved_transactions(plan, receipt_dir)),
+                "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
+    return {"contract": "mad4b.company-code-release.direct-host-preflight.v1",
+            "state": "PRECHECK_PASS", "plan_sha256": plan["plan_sha256"],
+            "operation_authorized": False, "production_mutated": False,
+            "backup_estimated_bytes": backup_estimated_bytes,
+            "independent_acceptance_required": bool(
+                plan.get("capability_acceptance", {}).get("checks")),
+            "execution_blockers": (["DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED"] +
+                (["INDEPENDENT_CAPABILITY_ACCEPTANCE_NOT_VERIFIED"]
+                 if plan.get("capability_acceptance", {}).get("checks") else [])),
+            "independent_acceptance_verified": False}
+
+
+
+def verify_direct_host_authority(plan: dict, policy: dict, action: str) -> dict:
+    """Check explicit root-policy direct authority; never impersonate a Broker grant.
+
+    This is only an admission primitive. No target write is permitted until
+    a separate direct executor preserves the complete journal/rollback flow.
+    """
+    fail_if(os.geteuid() != 0, "DIRECT_HOST_ROOT_REQUIRED")
+    fail_if(action not in ("apply", "rollback"), "DIRECT_HOST_ACTION_INVALID")
+    checked_policy(policy)
+    # A caller-supplied policy object cannot authorize a root-host operation.
+    # The fixed root-owned policy is the sole source of direct authority.
+    fail_if(policy != trusted_config(POLICY_PATH),
+            "DIRECT_HOST_POLICY_NOT_PINNED")
+    scope = policy.get("direct_host_release")
+    fail_if(not isinstance(scope, dict) or scope.get("enabled") is not True,
+            "DIRECT_HOST_AUTHORITY_NOT_ENABLED")
+    target_key = plan.get("company", "") + ":" + plan.get("environment", "")
+    allowed = scope.get("targets")
+    fail_if(not isinstance(allowed, dict) or
+            not isinstance(allowed.get(target_key), dict),
+            "DIRECT_HOST_TARGET_NOT_AUTHORIZED")
+    binding = allowed[target_key]
+    fail_if(binding.get("site_uuid") != plan.get("site_uuid") or
+            binding.get("target_root") != plan.get("target_root") or
+            not isinstance(binding.get("actions"), list) or
+            action not in binding["actions"],
+            "DIRECT_HOST_SCOPE_MISMATCH")
+    fail_if(target_key not in policy["targets"] or
+            policy["targets"][target_key].get("site_uuid") != plan.get("site_uuid") or
+            policy["targets"][target_key].get("root") != plan.get("target_root"),
+            "DIRECT_HOST_REGISTRY_BINDING_MISMATCH")
+    # Policy scope is necessary but never sufficient: bind the authority
+    # observation to the immutable Git plan and current target CAS state.
+    confirm_plan(plan, policy, expect_preimage=(action == "apply"))
+    return {"contract": "mad4b.company-code-release.direct-authority.v1",
+            "state": "HOST_POLICY_SCOPE_VERIFIED", "action": action,
+            "plan_sha256": plan["plan_sha256"],
+            "broker_grant_signature_verified": False,
+            "original_313_receipt": False, "operation_executed": False}
+
+
+def verify_release_authority(plan: dict, policy: dict, authority: dict,
+                             action: str, *, route: str = "broker") -> dict:
+    """Normalize the two authorities without claiming either is a 313 receipt.
+
+    A direct route must be opted into explicitly by the caller; malformed
+    Broker grants never fall back to host authority.
+    """
+    fail_if(not isinstance(authority, dict), "RELEASE_AUTHORITY_INVALID")
+    if route == "broker":
+        verify_grant(plan, policy, authority, action)
+        return {"route": "broker", "nonce": authority["nonce"],
+                "broker_grant_signature_verified": True,
+                "original_313_receipt": False}
+    fail_if(route != "direct_host", "RELEASE_AUTHORITY_ROUTE_INVALID")
+    fail_if(authority.get("contract") !=
+            "mad4b.company-code-release.direct-request.v1" or
+            authority.get("action") != action or
+            authority.get("plan_sha256") != plan.get("plan_sha256") or
+            not isinstance(authority.get("nonce"), str) or
+            not NONCE.fullmatch(authority["nonce"]),
+            "DIRECT_HOST_REQUEST_INVALID")
+    verify_direct_host_authority(plan, policy, action)
+    return {"route": "direct_host", "nonce": authority["nonce"],
+            "broker_grant_signature_verified": False,
+            "original_313_receipt": False}
+
+
+def verified_postimage_digests(plan: dict) -> dict[str, str]:
+    """Bound provider evidence reads by the signed release byte contract."""
+    root = Path(plan["target_root"])
+    return {row["target"]: digest_regular_stream(
+        root / row["target"], max_size=BACKUP_MAX_BYTES)[0]
+        for row in plan["files"]}
+
+
 def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
                   validate_code: Callable[[dict], None] = php_lint,
@@ -1538,14 +2143,14 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   validate_capabilities: Callable =
                       capability_checks.verify_evidence,
                   producer_check: Callable = capability_checks.verify_producer_enrollment,
-                  produce_capabilities: Callable | None = None
+                  produce_capabilities: Callable | None = None,
+                  authority_route: str = "broker"
                   ) -> dict:
-    """Apply only after external authority. Roll back automatically on any failure."""
-    verify_grant(plan, policy, grant, "apply")
+    """Apply only after explicit authority. Roll back automatically on failure."""
+    authority = verify_release_authority(plan, policy, grant, "apply",
+                                         route=authority_route)
     assert_pinned_receipt_directory(policy, receipt_dir)
-    lock = receipt_dir / ".company-code-release.lock"
-    with open(lock, "a+") as lockfile:
-        fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
         intent_path = apply_intent_path(receipt_dir, grant["nonce"])
         fail_if(nonce_path.exists() or intent_path.exists(),
@@ -1558,6 +2163,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 "OVERLAPPING_UNRESOLVED_RELEASE_TRANSACTION")
         confirm_plan(plan, policy, expect_preimage=True)
         runtime_check(plan, policy)
+        preflight_release_journal_capacity(plan, grant["nonce"])
         prepared = prepare_backup(plan, policy, receipt_dir,
                                   runtime_check=runtime_check)
         backup = load_backup(plan, receipt_dir)
@@ -1585,7 +2191,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "files": [row["target"] for row in plan["files"]],
             "at": dt.datetime.now(dt.timezone.utc).isoformat(),
         }
-        atomic_write(intent_path, canonical(intent) + b"\n", 0o600)
+        persist_release_intent(intent_path, intent)
         root = Path(plan["target_root"])
         changed = []
         postimage_verified_at = None
@@ -1616,8 +2222,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             # postimage and boot verification. A pre-signed acceptance from a
             # previous execution is never valid for this release instance.
             if plan.get("capability_acceptance", {}).get("checks"):
-                observed = {row["target"]: digest(safe_regular(
-                    root / row["target"])) for row in plan["files"]}
+                observed = verified_postimage_digests(plan)
                 postimage_sha256 = capability_checks.postimage_fingerprint(
                     plan, observed)
                 challenge = secrets.token_hex(32)
@@ -1644,8 +2249,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                 # Detect independent modifications while a Provider is observing
                 # the website. JIT checks alone do not protect this later window.
                 confirm_plan(plan, policy, expect_preimage=False)
-                after = {row["target"]: digest(safe_regular(
-                    root / row["target"])) for row in plan["files"]}
+                after = verified_postimage_digests(plan)
                 fail_if(capability_checks.postimage_fingerprint(plan, after) !=
                         postimage_sha256,
                         "CAPABILITY_ACCEPTANCE_POSTIMAGE_CHANGED")
@@ -1686,7 +2290,7 @@ def apply_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "capability_evidence_sha256": (
                 provider_evidence_sha256 if state == "APPLIED_VERIFIED" else None),
             # Signature verification is NOT an original Broker/313 receipt.
-            "broker_grant_signature_verified": True,
+            "broker_grant_signature_verified": authority["broker_grant_signature_verified"],
             "broker_receipt_verified": False,
             "original_313_receipt": False,
             "at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -1717,7 +2321,7 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
                 info = path.lstat()
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                     continue
-                observed = digest(safe_regular(path))
+                observed = digest_regular_stream(path, max_size=BACKUP_MAX_BYTES)[0]
                 if observed not in allowed:
                     continue
                 # Confirm exact original recovery linkage, not only the name.
@@ -1743,7 +2347,7 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
                 os.rename(path, destination)
                 fsync_parent_directory(path)
                 fsync_parent_directory(destination)
-                fail_if(digest(safe_regular(destination)) != observed,
+                fail_if(digest_regular_stream(destination, max_size=BACKUP_MAX_BYTES)[0] != observed,
                         "WORKSPACE_ARCHIVE_READBACK_MISMATCH")
                 atomic_write(archive / "archive-receipt.json",
                              canonical({**record, "state": "ARCHIVED_VERIFIED"}) + b"\n", 0o600)
@@ -1755,12 +2359,13 @@ def archive_recovered_workspace(plan: dict, receipt_dir: Path, recovery: dict,
 
 
 def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
-                     *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding) -> dict:
-    """Separate signed Broker rollback. Reject a conflicting live edit."""
-    verify_grant(plan, policy, grant, "rollback")
+                     *, runtime_check: Callable[[dict, dict], None] = assert_runtime_binding,
+                     authority_route: str = "broker") -> dict:
+    """Explicitly authorized rollback; reject a conflicting live edit."""
+    authority = verify_release_authority(plan, policy, grant, "rollback",
+                                         route=authority_route)
     assert_pinned_receipt_directory(policy, receipt_dir)
-    with open(receipt_dir / ".company-code-release.lock", "a+") as lockfile:
-        fcntl.flock(lockfile, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_release_lock(receipt_dir):
         nonce_path = receipt_dir / (grant["nonce"] + ".json")
         intent_path = rollback_intent_path(receipt_dir, grant["nonce"])
         fail_if(nonce_path.exists() or intent_path.exists(), "GRANT_ALREADY_USED")
@@ -1771,7 +2376,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
         for path in receipt_dir.glob("*.json"):
             if path.name.endswith(".backup.json"):
                 continue
-            receipt = json.loads(safe_regular(path, max_size=100_000))
+            receipt = json.loads(safe_regular(path, max_size=RELEASE_JOURNAL_MAX_BYTES))
             if (receipt.get("plan_sha256") == plan["plan_sha256"] and
                     receipt.get("state") == "APPLIED_VERIFIED"):
                 found_previous = True
@@ -1791,9 +2396,9 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
         runtime_check(plan, policy)
         backup = load_backup(plan, receipt_dir)
         if pending:
-            blob = safe_regular(backup_path(receipt_dir, plan),
-                                max_size=100_000_000)
-            fail_if(pending[0].get("backup_sha256") != digest(blob),
+            backup_sha, _ = digest_regular_stream(
+                backup_path(receipt_dir, plan), max_size=BACKUP_MAX_BYTES)
+            fail_if(pending[0].get("backup_sha256") != backup_sha,
                     "APPLY_INTENT_BACKUP_CHANGED")
         workspace = transaction_workspace(plan, receipt_dir)
         # The signed rollback itself can be interrupted while restoring a
@@ -1804,15 +2409,15 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
             "state":"ROLLBACK_STARTED","plan_sha256":plan["plan_sha256"],
             "company":plan["company"],"environment":plan["environment"],
             "site_uuid":plan["site_uuid"],"nonce":grant["nonce"],
-            "backup_sha256":digest(safe_regular(
-                backup_path(receipt_dir,plan),max_size=100_000_000)),
+            "backup_sha256":digest_regular_stream(
+                backup_path(receipt_dir,plan),max_size=BACKUP_MAX_BYTES)[0],
             "files":[row["target"] for row in plan["files"]],
             "at":dt.datetime.now(dt.timezone.utc).isoformat(),
         }
         for earlier in interrupted_rollbacks:
             fail_if(earlier.get("backup_sha256") != intent["backup_sha256"],
                     "ROLLBACK_INTENT_BACKUP_CHANGED")
-        atomic_write(intent_path,canonical(intent)+b"\n",0o600)
+        persist_release_intent(intent_path, intent)
         restore_backup(plan, backup, workspace=workspace,
                        transaction_nonce=grant["nonce"])
         confirm_plan(plan, policy, expect_preimage=True)
@@ -1826,6 +2431,7 @@ def rollback_release(plan: dict, policy: dict, grant: dict, receipt_dir: Path,
                   "git_commit": plan["git_commit"],
                   "plan_sha256": plan["plan_sha256"], "nonce": grant["nonce"],
                   "files": [x["target"] for x in plan["files"]],
+                  "broker_grant_signature_verified": authority["broker_grant_signature_verified"],
                   "original_313_receipt": False,
                   "at": dt.datetime.now(dt.timezone.utc).isoformat()}
         atomic_write(nonce_path, canonical(result) + b"\n", 0o600)
@@ -1847,7 +2453,7 @@ def workspace_recovery_index(receipt_dir: Path) -> dict:
     for path in sorted(receipt_dir.glob("*.json")):
         if path.name.endswith((".backup.json", ".intent.json", ".rollback-intent.json")):
             continue
-        receipt = parse_json(path, 100_000)
+        receipt = parse_json(path, RELEASE_JOURNAL_MAX_BYTES)
         if receipt.get("contract") != RECEIPT_CONTRACT or receipt.get("state") not in (
                 "ROLLBACK_VERIFIED", "RECOVERY_ROLLBACK_VERIFIED"):
             continue
@@ -1877,7 +2483,7 @@ def workspace_recovery_match(receipt_dir: Path, intent: dict, operation: str,
     for receipt in index.get((operation, intent["nonce"]), []):
         fail_if(any(receipt.get(key) != intent.get(key) for key in scope)
                 or receipt["nonce"] == intent["nonce"], "RECOVERY_RECEIPT_SCOPE_DRIFT")
-        rollback = parse_json(rollback_intent_path(receipt_dir, receipt["nonce"]), 100_000)
+        rollback = parse_json(rollback_intent_path(receipt_dir, receipt["nonce"]), RELEASE_JOURNAL_MAX_BYTES)
         fail_if(rollback.get("contract") != "mad4b.company-code-release.rollback-intent.v1"
                 or rollback.get("state") != "ROLLBACK_STARTED"
                 or rollback.get("nonce") != receipt["nonce"]
@@ -1886,8 +2492,9 @@ def workspace_recovery_match(receipt_dir: Path, intent: dict, operation: str,
                 "RECOVERY_INTENT_SCOPE_DRIFT")
         backup_sha = intent.get("backup_sha256")
         fail_if(not isinstance(backup_sha, str) or not HEX_SHA.fullmatch(backup_sha)
-                or digest(safe_regular(receipt_dir / (intent["plan_sha256"] + ".backup.json"),
-                                       max_size=100_000_000)) != backup_sha,
+                or digest_regular_stream(
+                    receipt_dir / (intent["plan_sha256"] + ".backup.json"),
+                    max_size=BACKUP_MAX_BYTES)[0] != backup_sha,
                 "RECOVERY_BACKUP_IDENTITY_DRIFT")
         matched.append(receipt)
     fail_if(len(matched) > 1, "AMBIGUOUS_RECOVERY_RECEIPTS")
@@ -1946,7 +2553,7 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                     continue
                 fail_if(len(candidates) != 1, "AMBIGUOUS_RESIDUE_INTENT")
                 intent_path, contract, start, terminal_states = candidates[0]
-                intent = parse_json(intent_path, 100_000)
+                intent = parse_json(intent_path, RELEASE_JOURNAL_MAX_BYTES)
                 keys = ("plan_sha256", "company", "environment", "site_uuid", "nonce", "files")
                 files = intent.get("files")
                 fail_if(intent.get("contract") != contract or intent.get("state") != start
@@ -1955,15 +2562,16 @@ def transaction_workspace_status(policy: dict, receipt_dir: Path) -> dict:
                         or not HEX_SHA.fullmatch(intent["plan_sha256"])
                         or any(not isinstance(intent.get(key), str) or not intent[key]
                                for key in ("company", "environment", "site_uuid"))
-                        or not isinstance(files, list) or not 1 <= len(files) <= 24
-                        or any(not isinstance(f, str) or exact_relative(f) != f for f in files)
-                        or len(set(files)) != len(files), "RESIDUE_INTENT_INVALID")
+                        or not isinstance(files, list) or not files
+                        or any(not isinstance(f, str) for f in files)
+                        or len(set(files)) != len(files)
+                        or any(exact_relative(f) != f for f in files), "RESIDUE_INTENT_INVALID")
                 row["plan_sha256"] = intent["plan_sha256"]
                 row["operation"] = "apply" if start == "APPLY_STARTED" else "rollback"
                 row["state"] = "INTERRUPTED_TRANSACTION_REVIEW"
                 terminal_path = receipt_dir / (nonce + ".json")
                 if terminal_path.exists() or terminal_path.is_symlink():
-                    terminal = parse_json(terminal_path, 100_000)
+                    terminal = parse_json(terminal_path, RELEASE_JOURNAL_MAX_BYTES)
                     fail_if(terminal.get("contract") != RECEIPT_CONTRACT
                             or any(terminal.get(key) != intent.get(key) for key in keys),
                             "RESIDUE_TERMINAL_IDENTITY_DRIFT")
@@ -2041,7 +2649,8 @@ def release_admission_doctor(
                                          plan["company"], plan["environment"])
                 state["host_policy_installed_and_pinned"] = (
                     binding["site_uuid"] == plan.get("site_uuid") and
-                    binding["root"] == plan.get("target_root")
+                    binding["root"] == plan.get("target_root") and
+                    str(bound_source_root(binding, live_policy)) == plan.get("git_root")
                 )
         except (Denied, OSError, KeyError, ValueError):
             pass
@@ -2121,7 +2730,30 @@ def release_admission_doctor(
     # Scope the legacy HOLD and its prerequisites to the actual release
     # executor. A native user session is a separate authority context, not
     # evidence of a signed Broker grant or of a supported deployment route.
+    # Direct host authority is a distinct prospective execution route, not
+    # an implicit Broker grant or an Original 313 completion receipt.
+    # Diagnostics never authorize or mutate; signed capability acceptance
+    # remains a separate requirement when present in the immutable plan.
+    direct_blockers = []
+    if not state["git_plan_verified"]:
+        direct_blockers.append("GIT_PLAN_OR_TARGET_PREIMAGE_UNVERIFIED")
+    if not state["original_runtime_binding_verified"]:
+        direct_blockers.append("RUNTIME_BINDING_UNVERIFIED")
+    if not state["host_policy_installed_and_pinned"]:
+        direct_blockers.append("PINNED_HOST_RELEASE_POLICY_NOT_ENROLLED")
+    if plan.get("capability_acceptance", {}).get("checks"):
+        direct_blockers.append("INDEPENDENT_CAPABILITY_ACCEPTANCE_REQUIRED")
+    direct_blockers.append("DIRECT_HOST_EXPLICIT_REQUEST_NOT_PROVIDED")
     state["authority_contexts"] = {
+        "direct_host_release": {
+            "state": "HOLD_DIRECT_HOST_AUTHORITY",
+            "blockers": direct_blockers,
+            "broker_grant_required_by_route": False,
+            "independent_acceptance_required": bool(
+                plan.get("capability_acceptance", {}).get("checks")),
+            "operation_authorized": False,
+            "original_313_receipt_verified": False,
+        },
         "native_user_release": {
             "state": "EXECUTION_PROVIDER_NOT_VERIFIED",
             "user_session_verified": False,
@@ -2146,11 +2778,14 @@ def parse_json(file: Path, max_size: int = 2_000_000) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("plan", "doctor", "prepare", "readback", "apply", "rollback", "live-staging-plan", "workspace-status"))
+    parser.add_argument("action", choices=("plan", "doctor", "prepare", "direct-preflight", "readback", "apply", "rollback", "live-staging-plan", "workspace-status"))
     parser.add_argument("--request", type=Path)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--policy", type=Path, default=POLICY_PATH)
     parser.add_argument("--grant", type=Path)
+    parser.add_argument("--direct-request", type=Path)
+    parser.add_argument("--authority-route", choices=("broker", "direct_host"),
+                        default="broker")
     parser.add_argument("--receipts", type=Path)
     args = parser.parse_args()
 
@@ -2167,7 +2802,7 @@ def main() -> int:
         meta=module_path.lstat()
         fail_if(not stat.S_ISREG(meta.st_mode) or meta.st_uid != 0 or
                 stat.S_IMODE(meta.st_mode) & 0o022 or
-                hashlib.sha256(module_path.read_bytes()).hexdigest() != "fae30fd53b945663c28c421b8e1956a8266964116fe7101b13b49d6173295e76",
+                digest_regular_stream(module_path, max_size=2_000_000)[0] != "fae30fd53b945663c28c421b8e1956a8266964116fe7101b13b49d6173295e76",
                 "LIVE_SOURCE_PREVIEW_HELPER_NOT_PINNED")
         spec=importlib.util.spec_from_file_location("_mad4b_live_staging_preview",module_path)
         fail_if(spec is None or spec.loader is None, "LIVE_SOURCE_PREVIEW_UNAVAILABLE")
@@ -2204,15 +2839,28 @@ def main() -> int:
         return 0
     fail_if(os.geteuid() != 0, "HOST_OPERATOR_ROOT_REQUIRED")
     fail_if(args.receipts is None, "PRIVATE_RECEIPT_DIRECTORY_REQUIRED")
+    if args.action == "direct-preflight":
+        fail_if(args.grant is not None, "DIRECT_PREFLIGHT_REJECTS_BROKER_GRANT")
+        result = direct_host_release_preflight(plan, policy, args.receipts)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.action == "prepare":
         result = prepare_backup(plan, policy, args.receipts)
         print(json.dumps(result))
         return 0
-    fail_if(args.grant is None, "BROKER_GRANT_REQUIRED")
-    grant = parse_json(args.grant)
-    result = (apply_release(plan, policy, grant, args.receipts)
+    if args.authority_route == "direct_host":
+        fail_if(args.grant is not None or args.direct_request is None,
+                "DIRECT_HOST_EXCLUSIVE_REQUEST_REQUIRED")
+        grant = parse_json(args.direct_request)
+    else:
+        fail_if(args.direct_request is not None, "BROKER_REJECTS_DIRECT_REQUEST")
+        fail_if(args.grant is None, "BROKER_GRANT_REQUIRED")
+        grant = parse_json(args.grant)
+    result = (apply_release(plan, policy, grant, args.receipts,
+                            authority_route=args.authority_route)
               if args.action == "apply" else
-              rollback_release(plan, policy, grant, args.receipts))
+              rollback_release(plan, policy, grant, args.receipts,
+                               authority_route=args.authority_route))
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["state"] in ("APPLIED_VERIFIED", "ROLLBACK_VERIFIED") else 3
 

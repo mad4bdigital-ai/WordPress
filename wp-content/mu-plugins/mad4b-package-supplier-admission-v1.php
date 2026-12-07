@@ -359,6 +359,37 @@ final class MAD4B_Package_Supplier_Admission_V1 {
         if(!MAD4B_Package_Company_Supplier_V1::receiptIdentityMatches($receipt,$supplier))return new WP_Error('daily_service_supplier_mismatch');
         $ctx=['tour_id'=>$tour,'stage_key'=>$key,'kind'=>'daily_service','currency'=>$currency,'service_date'=>$line['service_date'],'last_service_date'=>$line['service_date'],'adults'=>$adults,'children'=>0,'infants'=>0,'nationality'=>$nationality,'source_id'=>$id,'source_kind'=>$ref['source_kind'],'source_type'=>$ref['source_type'],'source_identity'=>$ref['identity'],'mapping_key'=>$ref['mapping_key'],'day_key'=>$row['day_key'],'basis'=>$basis,'quantity'=>$qty,'unit_cost_minor'=>intdiv($unit,100),'quantity_unit'=>['per_person'=>'person','per_group'=>'group','per_day'=>'day','per_item'=>'item'][$basis]];
         $ctx['source_evidence_sha256']=hash('sha256',wp_json_encode([$tier,$departure,$review['source_hash'],$review['revision'],$daily::current($tour,0),$row,$line,$supplier]));
+        // Bind registry evidence from its exact native row into the supplier receipt context.
+        $registry=MAD4B_Cost_Source_Registry_V1::class;
+        if(!class_exists($registry,false))return new WP_Error('daily_service_cost_registry_unavailable');
+        $mappingKey=(string)($ref['mapping_key']??'');$mapping=$registry::mappings()[$mappingKey]??null;
+        if(!is_array($mapping)||($mapping['kind']??null)!==($ref['source_kind']??null)||($mapping['slug']??null)!==($ref['source_type']??null))
+            return new WP_Error('daily_service_cost_mapping_identity_invalid');
+        $candidateRows=$registry::rows($tour,'tours-and-activities');
+        $sourceMatches=array_values(array_filter($candidateRows,static function($candidate)use($mappingKey,$id,$ref){
+            $value=$candidate['value']??[];
+            return ($candidate['source']??null)==='registry:'.$mappingKey
+                &&(int)($value['entity_id']??0)===$id
+                &&($value['row_key']??null)===($ref['source_row_key']??null);
+        }));
+        if(count($sourceMatches)!==1)return new WP_Error('daily_service_cost_source_evidence_ambiguous');
+        $sourceValue=$sourceMatches[0]['value']??[];$evidenceQualification=$sourceValue['evidence']??null;
+        $sourceEvidence=is_array($evidenceQualification)?($evidenceQualification['source_evidence']??null):null;
+        if(!is_array($evidenceQualification)||!is_array($sourceEvidence))return new WP_Error('daily_service_cost_supplier_evidence_missing');
+        $candidate=['entity_id'=>$id,'owner_id'=>$tour,'owner_type'=>'tours-and-activities',
+            'row_key'=>$sourceValue['row_key']??null,'supplier_stage_key'=>$key,'amount'=>$sourceValue['amount']??null,
+            'currency'=>$sourceValue['currency']??null,'basis'=>$sourceValue['basis']??null,
+            'cost_role'=>$sourceValue['cost_role_raw']??null,
+            'document_ref'=>$sourceEvidence['evidence_ref']??null,'document_sha256'=>$sourceEvidence['document_sha256']??null,
+            'document_signature'=>$sourceEvidence['document_signature']??null,'document_key_id'=>$sourceEvidence['document_key_id']??null,
+            'supplier_ref'=>$sourceEvidence['supplier_ref']??null,'valid_from'=>$sourceEvidence['valid_from']??null,
+            'valid_to'=>$sourceEvidence['valid_to']??null,'service_date'=>$sourceEvidence['service_date']??null];
+        $bound=MAD4B_Cost_Source_Qualification_V1::bindCommercialReceipt($receipt,$ctx,
+            $mapping+['mapping_key'=>$mappingKey],$candidate,$evidenceQualification);
+        if(is_wp_error($bound))return new WP_Error('daily_service_generic_supplier_evidence_unverified',
+            'The registry source cannot enter the supplier receipt flow without independently verified supplier evidence and an exact signed cost claim.',
+            ['source_error'=>$bound->get_error_code()]);
+        $ctx=$bound['context'];
         $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;$validation=$gate::validate($receipt,$ctx);
         if($request){
             if($validation['blockers']!==['receipt_signed_authority_unverified'])return new WP_Error('daily_service_receipt_source_unqualified','Original service receipt validation failed',['blockers'=>$validation['blockers']]);

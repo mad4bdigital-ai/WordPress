@@ -129,16 +129,16 @@ final class MAD4B_SCP_Optional_Governance {
         $raw = function_exists( 'get_option' ) ? get_option( self::OPTION, null ) : null;
         $new_install = null === $raw;
         if ( $new_install ) $raw = array();
-        if ( ! is_array( $raw ) || ( isset( $raw['contract'] ) && $raw['contract'] !== self::CONTRACT ) )
+        if ( ! is_array( $raw ) || ( array_key_exists( 'contract', $raw ) && $raw['contract'] !== self::CONTRACT ) )
             return new WP_Error( 'mad4b_optional_options_invalid', 'Optional governance configuration is malformed.' );
-        $revision = isset( $raw['revision'] ) ? $raw['revision'] : 0;
+        $revision = array_key_exists( 'revision', $raw ) ? $raw['revision'] : 0;
         if ( ! is_int( $revision ) || $revision < 0 ) return new WP_Error( 'mad4b_optional_revision_invalid', 'Policy revision is invalid.' );
-        $saved = isset( $raw['modes'] ) ? $raw['modes'] : array();
+        $saved = array_key_exists( 'modes', $raw ) ? $raw['modes'] : array();
         if ( ! is_array( $saved ) ) return new WP_Error( 'mad4b_optional_modes_invalid', 'Saved modes are invalid.' );
         $modes = array();
         $effective_modes = array();
         foreach ( $definitions as $id => $row ) {
-            $mode = isset( $saved[$id] ) ? $saved[$id] :
+            $mode = array_key_exists( $id, $saved ) ? $saved[$id] :
                 ( $new_install ? self::$catalog_default_mode : 'inherit' );
             if ( ! in_array( $mode, array( 'inherit', 'enforced', 'advisory', 'off' ), true ) )
                 return new WP_Error( 'mad4b_optional_mode_invalid', 'An optional setting is invalid.' );
@@ -359,67 +359,72 @@ final class MAD4B_SCP_Optional_Governance {
             require_once __DIR__ . '/class-mad4b-scp-managed-skills-lease.php';
         $token = MAD4B_SCP_Managed_Skills_Lease::acquire( self::LOCK, 120 );
         if ( is_wp_error( $token ) ) return $token;
-        $failure = '';
-        $prior_loaded = false;
-        $write_started = false;
-        $next = null;
         try {
-            $current = self::state();
-            if ( is_wp_error( $current ) || $current['revision'] !== $revision
-                || ! hash_equals( $current['definitions_sha256'], $fingerprint ) )
-                throw new RuntimeException( 'Optional policy changed under lock. Review a fresh plan.' );
-            // A complete no-op does not need an audit event, Write action or
-            // revision increment. The currently held lock still gives an exact
-            // stable readback for admin and remote callers.
-            if ( $current['modes'] == $modes ) {
+            $result = ( static function () use ( $modes, $revision, $fingerprint, $token ) {
+                $failure = '';
+                $prior_loaded = false;
+                $write_started = false;
+                $next = null;
+                try {
+                    $current = self::state();
+                    if ( is_wp_error( $current ) || $current['revision'] !== $revision
+                        || ! hash_equals( $current['definitions_sha256'], $fingerprint ) )
+                        throw new RuntimeException( 'Optional policy changed under lock. Review a fresh plan.' );
+                    // A complete no-op does not need an audit event, Write action or
+                    // revision increment. The currently held lock still gives an exact
+                    // stable readback for admin and remote callers.
+                    if ( $current['modes'] == $modes ) {
+                        return array( 'contract' => self::CONTRACT . '.receipt.v1',
+                            'revision' => $revision, 'policy_snapshot_sha256' => self::signature( $modes ),
+                            'readback_verified' => true, 'audit_recorded' => false,
+                            'advisory_preferences_saved' => false, 'no_change' => true,
+                            'authority_created' => false, 'production_authorized' => false );
+                    }
+                    $old_raw = get_option( self::OPTION, null );
+                    $prior_loaded = true;
+                    $event = array( 'previous_revision' => $revision, 'next_revision' => $revision + 1,
+                        'definitions_sha256' => $fingerprint, 'modes_sha256' => self::signature( $modes ),
+                        'scope' => 'operator_advisory_only' );
+                    $requested = MAD4B_SCP_Audit::record( 'mad4b/optional-governance-requested', $event, 'ok' );
+                    if ( is_wp_error( $requested ) )
+                        throw new RuntimeException( 'Requested-option audit failed. Settings were not applied.' );
+                    // Re-fence under the source-owned CAS lease after the audit.
+                    // A timed-out request cannot write after another caller reclaimed it.
+                    $fence = MAD4B_SCP_Managed_Skills_Lease::refresh( self::LOCK, 120, $token );
+                    if ( is_wp_error( $fence ) || true !== $fence )
+                        throw new RuntimeException( 'Optional settings lease lost before persistence; no write attempted.' );
+                    $next = array( 'contract' => self::CONTRACT,
+                        'revision' => $revision + 1, 'modes' => $modes );
+                    $write_started = true;
+                    update_option( self::OPTION, $next, false );
+                    if ( get_option( self::OPTION, null ) !== $next )
+                        throw new RuntimeException( 'Optional settings failed persisted readback.' );
+                    $applied = MAD4B_SCP_Audit::record( 'mad4b/optional-governance-applied', $event, 'ok' );
+                    if ( is_wp_error( $applied ) )
+                        throw new RuntimeException( 'Applied policy audit failed; attempting preference rollback.' );
+                } catch ( Throwable $e ) {
+                    $failure = $e->getMessage();
+                    if ( $prior_loaded && $write_started ) {
+                        // Compare the exact recorded post-write state before reverting.
+                        // Never restore a stale snapshot over a newer writer.
+                        $restored = MAD4B_SCP_Managed_Skills_Lease::compensate_optional_governance_option(
+                            $token, $next, $old_raw );
+                        if ( ! $restored || get_option( self::OPTION, null ) !== $old_raw )
+                            $failure = 'Policy outcome uncertain: CAS rollback was not verified; investigate option and audit before retrying.';
+                    }
+                }
+                if ( '' !== $failure )
+                    return new WP_Error( 'mad4b_optional_persist_failed', $failure );
                 return array( 'contract' => self::CONTRACT . '.receipt.v1',
-                    'revision' => $revision, 'policy_snapshot_sha256' => self::signature( $modes ),
-                    'readback_verified' => true, 'audit_recorded' => false,
-                    'advisory_preferences_saved' => false, 'no_change' => true,
-                    'authority_created' => false, 'production_authorized' => false );
-            }
-            $old_raw = get_option( self::OPTION, null );
-            $prior_loaded = true;
-            $event = array( 'previous_revision' => $revision, 'next_revision' => $revision + 1,
-                'definitions_sha256' => $fingerprint, 'modes_sha256' => self::signature( $modes ),
-                'scope' => 'operator_advisory_only' );
-            $requested = MAD4B_SCP_Audit::record( 'mad4b/optional-governance-requested', $event, 'ok' );
-            if ( is_wp_error( $requested ) )
-                throw new RuntimeException( 'Requested-option audit failed. Settings were not applied.' );
-            // Re-fence under the source-owned CAS lease after the audit.
-            // A timed-out request cannot write after another caller reclaimed it.
-            $fence = MAD4B_SCP_Managed_Skills_Lease::refresh( self::LOCK, 120, $token );
-            if ( is_wp_error( $fence ) || true !== $fence )
-                throw new RuntimeException( 'Optional settings lease lost before persistence; no write attempted.' );
-            $next = array( 'contract' => self::CONTRACT,
-                'revision' => $revision + 1, 'modes' => $modes );
-            $write_started = true;
-            update_option( self::OPTION, $next, false );
-            if ( get_option( self::OPTION, null ) !== $next )
-                throw new RuntimeException( 'Optional settings failed persisted readback.' );
-            $applied = MAD4B_SCP_Audit::record( 'mad4b/optional-governance-applied', $event, 'ok' );
-            if ( is_wp_error( $applied ) )
-                throw new RuntimeException( 'Applied policy audit failed; attempting preference rollback.' );
-        } catch ( Throwable $e ) {
-            $failure = $e->getMessage();
-            if ( $prior_loaded && $write_started ) {
-                // Compare the exact recorded post-write state before reverting.
-                // Never restore a stale snapshot over a newer writer.
-                $restored = MAD4B_SCP_Managed_Skills_Lease::compensate_optional_governance_option(
-                    $token, $next, $old_raw );
-                if ( ! $restored || get_option( self::OPTION, null ) !== $old_raw )
-                    $failure = 'Policy outcome uncertain: CAS rollback was not verified; investigate option and audit before retrying.';
-            }
+                    'revision' => $revision + 1, 'policy_snapshot_sha256' => self::signature( $modes ),
+                    'readback_verified' => true, 'audit_recorded' => true,
+                    'advisory_preferences_saved' => true, 'authority_created' => false,
+                    'production_authorized' => false );
+            } )();
         } finally {
-            MAD4B_SCP_Managed_Skills_Lease::release( self::LOCK, $token );
+            $lease_release = MAD4B_SCP_Managed_Skills_Lease::release( self::LOCK, $token );
         }
-        if ( '' !== $failure )
-            return new WP_Error( 'mad4b_optional_persist_failed', $failure );
-        return array( 'contract' => self::CONTRACT . '.receipt.v1',
-            'revision' => $revision + 1, 'policy_snapshot_sha256' => self::signature( $modes ),
-            'readback_verified' => true, 'audit_recorded' => true,
-            'advisory_preferences_saved' => true, 'authority_created' => false,
-            'production_authorized' => false );
+        return MAD4B_SCP_Managed_Skills_Lease::attach_release_evidence( $result, $lease_release );
     }
 
 
@@ -486,7 +491,8 @@ final class MAD4B_SCP_Optional_Governance {
             $submitted['modes'], $submitted['revision'], $submitted['definitions_sha256'] );
         if ( is_wp_error( $result ) )
             wp_send_json_error( array( 'code'=>$result->get_error_code(),
-                'message'=>$result->get_error_message() ), 409 );
+                'message'=>$result->get_error_message(),
+                'lease_release'=>is_array($result->get_error_data()) ? ($result->get_error_data()['lease_release'] ?? null) : null ), 409 );
         $after = self::state();
         if ( is_wp_error( $after ) || $after['revision'] !== $result['revision'] ) {
             wp_send_json_error( array( 'code'=>'mad4b_optional_view_unverified',
@@ -497,6 +503,7 @@ final class MAD4B_SCP_Optional_Governance {
                 ? 'Already current. No options changed.' : 'Optional advisory settings saved and verified.',
             'changed'=>empty( $result['no_change'] ),
             'audit_recorded'=>! empty( $result['audit_recorded'] ),
+            'lease_release'=>$result['lease_release'] ?? null,
             'persistence_verified'=>true, 'readback'=>array( 'revision'=>$after['revision'] ),
             'view_readback'=>self::view_snapshot( $after ),
             'authority_created'=>false, 'production_authorized'=>false,

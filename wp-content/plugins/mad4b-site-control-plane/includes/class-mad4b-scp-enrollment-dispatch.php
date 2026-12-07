@@ -611,16 +611,16 @@ final class MAD4B_SCP_Enrollment_Dispatch {
         // Invalid or unreadable lock evidence must not appear as an idle worker.
         $lock_active = false !== $lease['active'];
 		return self::managed_skills_preflight_from_signals( array(
-			'staging_profile_ready' => ! empty( $profile['authority_ready'] )
-				&& 'staging' === ( isset( $profile['environment'] ) ? (string) $profile['environment'] : '' ),
-			'skills_enabled' => ! empty( $profile['skills_enabled'] ),
-			'editor_enabled' => $skills_available && MAD4B_SCP_Skill_Registry::editor_enabled(),
+			'staging_profile_ready' => true === ( $profile['authority_ready'] ?? null )
+				&& 'staging' === ( $profile['environment'] ?? null ),
+			'skills_enabled' => true === ( $profile['skills_enabled'] ?? null ),
+			'editor_enabled' => $skills_available && true === MAD4B_SCP_Skill_Registry::editor_enabled(),
 			'registry_available' => $skills_available,
 			'remote_services_available' => class_exists( 'MAD4B_SCP_Skill_Seeder', false )
 				&& class_exists( 'MAD4B_SCP_Skill_Provider_Discovery', false )
 				&& class_exists( 'MAD4B_SCP_Skill_Runtime_Certification', false ),
 			'no_active_lock' => ! $lock_active,
-			'current_build_identity_ready' => ! empty( $runtime['identity_ready'] ),
+			'current_build_identity_ready' => true === ( $runtime['identity_ready'] ?? null ),
 		) );
 	}
 
@@ -707,14 +707,15 @@ final class MAD4B_SCP_Enrollment_Dispatch {
 			return array(
 				'contract' => 'mad4b.enrollment-checkpoint-handoff.v1',
 				'state' => isset( $raw['state'] ) ? sanitize_key( (string) $raw['state'] ) : 'unverified',
-				'current_identity' => ! empty( $raw['checkpoint_identity_current'] ),
-				'checkpoint_ready' => ! empty( $raw['ready'] ),
+				'current_identity' => true === ( $raw['checkpoint_identity_current'] ?? null ),
+				'checkpoint_ready' => true === ( $raw['ready'] ?? null ),
 				'operation_id' => isset( $checkpoint['operation_id'] ) ? (string) $checkpoint['operation_id'] : '',
 				'stage' => isset( $checkpoint['stage'] ) ? sanitize_key( (string) $checkpoint['stage'] ) : '',
 				'seed_cursor' => isset( $checkpoint['seed_cursor'] ) ? (int) $checkpoint['seed_cursor'] : null,
-				'lock_active' => ! empty( $raw['lock']['active'] ),
-				'resume_eligible_after_fresh_permission' => ! empty( $raw['resume_eligible_after_fresh_permission'] ),
-				'normal_batch_pause' => ! empty( $raw['normal_batch_pause'] ),
+				'lock_active' => is_bool( $raw['lock']['active'] ?? null ) ? $raw['lock']['active'] : null,
+				'lock_state' => is_string( $raw['lock']['state'] ?? null ) ? $raw['lock']['state'] : 'UNVERIFIED',
+				'resume_eligible_after_fresh_permission' => true === ( $raw['resume_eligible_after_fresh_permission'] ?? null ),
+				'normal_batch_pause' => true === ( $raw['normal_batch_pause'] ?? null ),
 				'blind_retry_allowed' => false,
 				'next_action' => isset( $raw['next_action'] ) ? sanitize_key( (string) $raw['next_action'] ) : 'inspect_exact_checkpoint',
 				'read_only' => true, 'mutation_performed' => false,

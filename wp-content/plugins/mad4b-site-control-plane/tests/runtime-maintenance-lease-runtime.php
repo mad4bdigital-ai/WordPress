@@ -15,7 +15,7 @@ function absint( $v ){ return abs( (int) $v ); }
 function get_option( $k, $d = false ){ return array_key_exists( $k, $GLOBALS['mad4b_test_options'] ) ? $GLOBALS['mad4b_test_options'][ $k ] : $d; }
 function add_option( $k, $v, $deprecated = '', $autoload = null ){ if ( array_key_exists( $k, $GLOBALS['mad4b_test_options'] ) ) return false; $GLOBALS['mad4b_test_options'][$k]=$v; return true; }
 function update_option( $k, $v, $autoload = null ){ if(array_key_exists($k,$GLOBALS['mad4b_test_options'])&&serialize($GLOBALS['mad4b_test_options'][$k])===serialize($v))return false; $GLOBALS['mad4b_test_options'][$k]=$v; return true; }
-function delete_option( $k ){ unset( $GLOBALS['mad4b_test_options'][$k] ); return true; }
+function delete_option( $k ){ if (($GLOBALS['mad4b_test_delete_failure'] ?? '') === $k) return false; unset( $GLOBALS['mad4b_test_options'][$k] ); return true; }
 function wp_generate_uuid4(){ static $n=0; ++$n; return sprintf( '11111111-1111-4111-8111-%012d', $n ); }
 
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-runtime-maintenance-lease.php';
@@ -66,7 +66,10 @@ ok( true === $refresh_same_second, 'same-second no-op refresh must preserve veri
 $wrong = MAD4B_SCP_Runtime_Maintenance_Lease::refresh( 'wrong-token', 'runtime_convergence' );
 ok( is_wp_error( $wrong ) && 'mad4b_runtime_maintenance_lease_lost' === $wrong->get_error_code(), 'stale token must be fenced' );
 
-MAD4B_SCP_Runtime_Maintenance_Lease::release( $token, 'runtime_convergence' );
+$release = MAD4B_SCP_Runtime_Maintenance_Lease::release( $token, 'runtime_convergence' );
+ok( 'LEASE_RELEASE_REPORTED' === $release['state'] && count($release['sources']) === 3, 'release reports all three CAS readbacks' );
+ok( !$release['worker_termination_verified'] && !$release['operation_effect_verified'] && !$release['authorizing'] && !$release['automatic_retry_allowed'], 'release is not proof of worker termination or effects' );
+ok( false === strpos( serialize( $release ), $token ), 'release receipt does not expose token' );
 ok( false === get_option( MAD4B_SCP_Runtime_Maintenance_Lease::OPTION, false ), 'shared lease must be released' );
 foreach ( MAD4B_SCP_Runtime_Maintenance_Lease::legacy_options() as $option ) ok( false === get_option( $option, false ), 'legacy fence must be released' );
 
@@ -74,6 +77,19 @@ $schema = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'schema_lifecycle' );
 ok( is_string( $schema ) && '' !== $schema, 'next owner must acquire after verified release' );
 MAD4B_SCP_Runtime_Maintenance_Lease::release( $schema, 'schema_lifecycle' );
 
+$leaseClass = MAD4B_SCP_Runtime_Maintenance_Lease::class;
+$partialToken = $leaseClass::acquire('partial_release');
+ok(is_string($partialToken), 'partial release fixture acquired');
+$failedOption = $leaseClass::legacy_options()[0];
+$GLOBALS['mad4b_test_delete_failure'] = $failedOption;
+$partial = $leaseClass::release($partialToken,'partial_release');
+ok($partial['state']==='LEASE_RELEASE_UNVERIFIED' && $partial['sources'][$failedOption]==='CAS_DELETE_UNCONFIRMED','partial release cannot report success');
+ok(get_option($failedOption,false)['token']===$partialToken,'failed deletion retained exact fence');
+ok($leaseClass::status()['active'],'retained fence still blocks next worker');
+unset($GLOBALS['mad4b_test_delete_failure']);
+$leaseClass::release($partialToken,'partial_release');
+ok($leaseClass::release($partialToken,'partial_release')['state']==='NO_LEASE_RECORD_OBSERVED','absent record distinguished from successful release');
+ok($leaseClass::release('','partial_release')['state']==='LEASE_RELEASE_UNVERIFIED','empty token rejected');
 // An old worker may not delete or refresh a newer generation that reused the
 // same option names after the old worker lost ownership.
 $old = MAD4B_SCP_Runtime_Maintenance_Lease::acquire( 'old_worker' );
@@ -89,7 +105,8 @@ $new_record = array(
 );
 $GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Maintenance_Lease::OPTION ] = $new_record;
 foreach ( MAD4B_SCP_Runtime_Maintenance_Lease::legacy_options() as $option ) $GLOBALS['mad4b_test_options'][ $option ] = $new_record;
-MAD4B_SCP_Runtime_Maintenance_Lease::release( $old, 'old_worker' );
+$foreignRelease = MAD4B_SCP_Runtime_Maintenance_Lease::release( $old, 'old_worker' );
+ok( 'FOREIGN_GENERATION_PRESERVED' === $foreignRelease['state'], 'foreign generation is not reported as released' );
 ok( $new_token === get_option( MAD4B_SCP_Runtime_Maintenance_Lease::OPTION, array() )['token'], 'stale owner deleted newer shared lease' );
 $stale_refresh = MAD4B_SCP_Runtime_Maintenance_Lease::refresh( $old, 'old_worker' );
 ok( is_wp_error( $stale_refresh ) && 'mad4b_runtime_maintenance_lease_lost' === $stale_refresh->get_error_code(), 'stale owner refreshed newer shared lease' );

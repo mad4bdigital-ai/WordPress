@@ -3,8 +3,8 @@
   "installed_by_first_party": false,
   "providers": [
     {
-      "manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.json",
-      "sha256": "b66fbe8d4b9b0cbdae77fb0f6563410511b7715da2f544a40da2eec864a2d3d7"
+      "manifest": "dynamic-operation-registry-v1/providers/company.code.release/manifest.v13.CANDIDATE.json",
+      "sha256": "44e143ceb7bb14962bdc90e7bca7a9359ea3f351e4bae7bffd78ab4cf22cf699"
     }
   ],
   "source_preview_only": true,

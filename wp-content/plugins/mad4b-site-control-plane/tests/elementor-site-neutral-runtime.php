@@ -36,7 +36,7 @@ if ( in_array( 'elementor/set-etg-dynamic-tag', $a->registered_names, true )
     || in_array( 'elementor/set-etg-dynamic-tag', $a->ability_names()['content'], true ) )
     throw new \RuntimeException( 'Absent optional provider leaked its writer into the generic catalog' );
 $method = new \ReflectionMethod( $a, 'allowed_dynamic_tag_name' );
-$method->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 function neutral_check( $ok, $why ) { if ( ! $ok ) throw new \RuntimeException( $why ); }
 $manager = \Elementor\Plugin::$instance->dynamic_tags;
 foreach ( $manager->registered as $name ) {
@@ -72,7 +72,7 @@ neutral_check( in_array( 'elementor/set-etg-dynamic-tag', $a->registered_names, 
 $settings = MAD4B_SCP_Elementor_Bridge_Compatibility::settings( 'etg-filter-title', array() );
 neutral_check( is_array( $settings ) && 'yes' === $settings['live_update'], 'Optional provider settings drifted' );
 $build = new \ReflectionMethod( $a, 'build_elementor_dynamic_tag' );
-$build->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $build->setAccessible( true );
 $tag = $build->invoke( $a, 7, 'element1', 'title', 'etg-filter-title', $settings );
 neutral_check( is_string( $tag ) && 'etg-filter-title' === $method->invoke( $a, $tag ), 'Optional registered tag roundtrip failed' );
 echo "ELEMENTOR_SITE_NEUTRAL: PASS (retail, education, services, registered exact source and site denial)\n";

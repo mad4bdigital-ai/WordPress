@@ -19,7 +19,12 @@ class PurposeSpecificRuntimeReview(unittest.TestCase):
         items=data["operations"]
         self.assertEqual(len(items),16)
         source=SOURCE.read_text()
-        block=source.split("$staging_reviewed = array(",1)[1].split("\n\t\t\t);",1)[0]
+        # Source-owned discovery is environment-neutral; grants remain separately gated.
+        marker="public static function discover_purpose_specific_ability_providers() {"
+        self.assertEqual(source.count(marker),1)
+        block=source.split(marker,1)[1].split("\n\t}",1)[0]
+        self.assertIn("return array(",block)
+        self.assertIn("$staging_reviewed = self::discover_purpose_specific_ability_providers();",source)
         original=dict(re.findall(r"'([a-z][\w/-]+)'\s*=>\s*'([a-z\w_-]+)'",block))
         reviewed={}
         for x in items:

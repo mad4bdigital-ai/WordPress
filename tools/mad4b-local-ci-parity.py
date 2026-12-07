@@ -24,9 +24,16 @@ REPO = "mad4bdigital-ai/WordPress"
 SHA = re.compile(r"^[a-f0-9]{40}$")
 REF = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$")
 TEST_ROOT = "wp-content/plugins/mad4b-site-control-plane/tests/"
+# G9's reviewed workflow predecessor is 2,421 commits behind the selected
+# source on the current integration line. Keep enough bounded ancestry for
+# exact Git-provenance fixtures while avoiding an unbounded full-history clone.
+ISOLATED_HISTORY_DEPTH = 3000
 DOCKER_IMAGES = {
     "php": "php:8.3-cli@sha256:aafe21201943a8a6e497ddfb471e2ce68ada76adede38c7d61fede8918b24319",
-    "python": "python:3.11-slim",
+    # The Python contract includes exact Git ancestry checks; slim Python lacks
+    # Git, so use a digest-pinned Microsoft devcontainer image with Python 3.11
+    # and Git preinstalled. Execution remains read-only, network-none and capless.
+    "python": "mcr.microsoft.com/devcontainers/python@sha256:cbd8462c5f978ee054c1ef2f3493033c2efbe56c7b51a7ed32439d76b19b3636",
 }
 # Named gates, not the complete GitHub Actions job graph. Fail closed on coverage.
 # Test selection is exclusively the reviewed gates manifest in the exact SHA.
@@ -51,6 +58,13 @@ BASELINE_GATE_SPECS = (
     ("staging-selector", "php", "staging-source-selector-runtime.php", (), ("core", "extended")),
     ("staging-upload-contract", "python", "self-update-staging-candidate-contract.py", (), ("core", "extended")),
     ("release-channel-contract", "python", "self-update-dual-channel-contract.py", (), ("core", "extended")),
+    ("release-channel-peer-admin-lifecycle", "php", "mcp-peer-admin-rest-lifecycle-runtime.php", (), ("extended",)),
+    ("release-channel-self-update-readback", "php", "self-update-readback-runtime.php", (), ("extended",)),
+    ("release-channel-auto-update-state", "php", "self-update-auto-update-state-runtime.php", (), ("extended",)),
+    ("release-channel-self-update-pointer", "php", "self-update-pointer-runtime.php", (), ("extended",)),
+    ("release-channel-candidate-drift-bootstrap", "php", "self-update-candidate-drift-bootstrap-runtime.php", (), ("extended",)),
+    ("release-channel-runtime-restart-barrier", "php", "runtime-restart-barrier-runtime.php", (), ("extended",)),
+    ("release-channel-runtime-maintenance-lease", "php", "runtime-maintenance-lease-runtime.php", (), ("extended",)),
     ("runtime-release-set", "python", "runtime-release-set-contract.py", (), ("extended",)),
     ("imp07-source", "python", "imp07-import-source-contract.py", (), ("core", "extended")),
     ("imp07-runtime", "php", "imp07-import-source-runtime.php", (), ("extended",)),
@@ -71,6 +85,58 @@ def run(cmd, cwd=None, timeout=120):
         return result.returncode, (result.stdout + "\n" + result.stderr)[-2500:]
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 125, type(exc).__name__ + ": " + str(exc)[:400]
+
+
+def prepare_isolated_checkout(repo, checkout, upstream, selected_ref, expected_sha):
+    """Build an exact disposable checkout without relying on a partial local clone.
+
+    A partial-clone source may not be able to serve promised blobs through its
+    local upload-pack process. In that case fetch the pinned ref directly from
+    the allowlisted GitHub origin into a fresh disposable repository.
+    """
+    code, output = run(["git", "clone", "--quiet", "--no-local", str(repo), str(checkout)], timeout=120)
+    source = "local_git_transport"
+    if code:
+        shutil.rmtree(checkout, ignore_errors=True)
+        code, output = run(["git", "init", "--quiet", str(checkout)], timeout=20)
+        if code:
+            raise ValueError("cannot initialize isolated checkout: " + output)
+        code, output = run(["git", "remote", "add", "origin", upstream], cwd=checkout, timeout=10)
+        if code:
+            raise ValueError("cannot configure trusted source remote: " + output)
+        code, output = run(["git", "fetch", "--quiet", "--no-tags",
+                            "--depth=" + str(ISOLATED_HISTORY_DEPTH),
+                            upstream, selected_ref], cwd=checkout, timeout=240)
+        if code:
+            raise ValueError("cannot fetch exact candidate from trusted GitHub origin: " + output)
+        source = "direct_github_fallback_after_local_clone_failure"
+    else:
+        code, output = run(["git", "checkout", "--quiet", "--detach", expected_sha], cwd=checkout)
+        if code:
+            code, output = run(["git", "fetch", "--no-tags",
+                                "--depth=" + str(ISOLATED_HISTORY_DEPTH),
+                                upstream, selected_ref], cwd=checkout, timeout=240)
+            if code:
+                raise ValueError("cannot fetch exact candidate into isolated checkout: " + output)
+            source = "direct_github_fallback_after_local_checkout_failure"
+    if source == "local_git_transport":
+        shallow_code, shallow = run(["git", "rev-parse", "--is-shallow-repository"], cwd=checkout)
+        if shallow_code:
+            raise ValueError("cannot inspect isolated Git history: " + shallow)
+        if shallow.strip() == "true":
+            code, output = run(["git", "fetch", "--quiet", "--no-tags",
+                                "--deepen=" + str(ISOLATED_HISTORY_DEPTH),
+                                upstream, selected_ref], cwd=checkout, timeout=240)
+            if code:
+                raise ValueError("cannot deepen exact candidate history: " + output)
+            source = "local_git_transport_with_bounded_history_deepening"
+    code, output = run(["git", "checkout", "--quiet", "--detach", expected_sha], cwd=checkout)
+    if code:
+        raise ValueError("fetched source differs from reviewed SHA: " + output)
+    code, output = run(["git", "rev-parse", "HEAD"], cwd=checkout)
+    if code or output.strip() != expected_sha:
+        raise ValueError("isolated commit identity mismatch")
+    return source
 
 
 def clean_reference(kind, ref):
@@ -195,6 +261,36 @@ def docker_ready():
     return code == 0
 
 
+def observe_gate_command(cmd, source, timeout):
+    """Full-stream digests for completed gates; bounded diagnostic text only."""
+    started = time.monotonic()
+    try:
+        result = subprocess.run(cmd, cwd=str(source), capture_output=True,
+                                timeout=timeout, check=False)
+        stdout, stderr = result.stdout, result.stderr
+        combined = (stdout.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+                    + "\n" + stderr.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n"))
+        # Preserve the legacy bounded output digest for existing report readers.
+        legacy = combined[-2500:]
+        return {"state": "PASS" if result.returncode == 0 else "FAIL",
+                "exit_code": result.returncode, "output_sha256": sha256(legacy.encode()),
+                "output_tail": legacy[-1000:], "output_digest_scope": "legacy_tail_2500_chars",
+                "execution_evidence": {"contract": "mad4b.local-ci-gate-observation.v1",
+                    "complete": True, "authorizing": False,
+                    "duration_ms": round((time.monotonic() - started) * 1000),
+                    "stdout": {"sha256": sha256(stdout), "bytes": len(stdout)},
+                    "stderr": {"sha256": sha256(stderr), "bytes": len(stderr)}}}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        message = type(exc).__name__ + ": " + str(exc)[:400]
+        return {"state": "FAIL", "exit_code": 125,
+                "output_sha256": sha256(message.encode()), "output_tail": message[-1000:],
+                "output_digest_scope": "legacy_diagnostic",
+                "execution_evidence": {"contract": "mad4b.local-ci-gate-observation.v1",
+                    "complete": False, "authorizing": False,
+                    "duration_ms": round((time.monotonic() - started) * 1000),
+                    "reason": type(exc).__name__}}
+
+
 def execute_test(runtime, source, kind, args, timeout):
     if runtime == "docker":
         image = DOCKER_IMAGES[kind]
@@ -214,9 +310,7 @@ def execute_test(runtime, source, kind, args, timeout):
         if executable is None:
             return {"state": "NOT_RUN", "reason": "native_runtime_missing:" + kind}
         cmd = [executable, *args]
-    code, output = run(cmd, cwd=source, timeout=timeout)
-    return {"state": "PASS" if code == 0 else "FAIL", "exit_code": code,
-            "output_sha256": sha256(output.encode()), "output_tail": output[-1000:]}
+    return observe_gate_command(cmd, source, timeout)
 
 
 def inspect_site_evidence(path, expected_host, expected_sha):
@@ -331,36 +425,21 @@ def main(argv=None):
             raise ValueError("native PR code execution requires --allow-native-execution")
         report["runtime"] = runtime
         report["source_verified_before"] = True
+        origin_code, origin = run(["git", "remote", "get-url", "origin"], cwd=repo, timeout=10)
+        if origin_code:
+            raise ValueError("cannot resolve trusted Git remote")
+        upstream = origin.strip()
+        if not re.fullmatch(r"(?:https://github[.]com/|git@github[.]com:)" +
+                            r"mad4bdigital-ai/WordPress(?:[.]git)?", upstream):
+            raise ValueError("origin does not match the allowlisted repository")
+        selected_ref = ("refs/pull/" + args.source_reference + "/head"
+                        if args.source_type == "pull_request" else
+                        "refs/heads/" + args.source_reference
+                        if args.source_type == "branch" else args.expected_sha)
         with tempfile.TemporaryDirectory(prefix="mad4b-local-ci-") as temp:
             checkout = Path(temp) / "source"
-            code, output = run(["git", "clone", "--quiet", "--no-local", str(repo), str(checkout)], timeout=120)
-            if code:
-                raise ValueError("isolated checkout failed: " + output)
-            code, output = run(["git", "checkout", "--quiet", "--detach", args.expected_sha], cwd=checkout)
-            if code:
-                # V7 fetched its PR into a disposable checkout, not necessarily
-                # into the user's local repository. Fetch only into THIS clone.
-                origin_code, origin = run(["git", "remote", "get-url", "origin"], cwd=repo, timeout=10)
-                if origin_code:
-                    raise ValueError("cannot resolve trusted Git remote")
-                upstream = origin.strip()
-                if not re.fullmatch(r"(?:https://github[.]com/|git@github[.]com:)" +
-                                    r"mad4bdigital-ai/WordPress(?:[.]git)?", upstream):
-                    raise ValueError("origin does not match the allowlisted repository")
-                selected_ref = ("refs/pull/" + args.source_reference + "/head"
-                                if args.source_type == "pull_request" else
-                                "refs/heads/" + args.source_reference
-                                if args.source_type == "branch" else args.expected_sha)
-                code, output = run(["git", "fetch", "--no-tags", "--depth=1",
-                                    upstream, selected_ref], cwd=checkout, timeout=150)
-                if code:
-                    raise ValueError("cannot fetch exact candidate into isolated checkout: " + output)
-                code, output = run(["git", "checkout", "--quiet", "--detach", args.expected_sha], cwd=checkout)
-                if code:
-                    raise ValueError("fetched source differs from reviewed SHA: " + output)
-            code, output = run(["git", "rev-parse", "HEAD"], cwd=checkout)
-            if code or output.strip() != args.expected_sha:
-                raise ValueError("isolated commit identity mismatch")
+            report["checkout_source"] = prepare_isolated_checkout(
+                repo, checkout, upstream, selected_ref, args.expected_sha)
             choices, gate_manifest_sha = load_manifest(checkout, args.profile)
             report["tests"] = len(choices)
             report["gate_manifest_sha256"] = gate_manifest_sha

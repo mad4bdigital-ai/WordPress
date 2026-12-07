@@ -5,7 +5,7 @@ defined('ABSPATH') || exit;
  * Install a module by adding modules/{slug}/module.php; no hard-coded loader changes.
  */
 final class MAD4B_JetEngine_Core_V1 {
-    const VERSION = '1.0.6';
+    const VERSION = '1.0.7';
     const OPTION = 'mad4b_jetengine_module_flags_v1';
     private static string $root = '';
     private static array $modules = [];

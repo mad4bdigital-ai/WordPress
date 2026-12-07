@@ -9,9 +9,12 @@ final class MAD4B_SCP_Query_Cache_Source_Resolution {
         foreach($providers as $family=>$rows)foreach($rows as $row){
             $slug=$row['slug']??null;
             if(!is_string($slug)||$slug==='')continue;
-            $fields=maybe_unserialize($row['meta_fields']??array());
-            if(!is_array($fields))continue;
-            $idx['owners'][$slug][]=array('family'=>$family,'id'=>(string)$row['id'],'fields'=>$fields,'sha256'=>hash('sha256',serialize($row)));
+            $fields=maybe_unserialize($row['meta_fields']??null);
+            // A readable identity with an unreadable definition must remain
+            // in the owner index: dropping it can create a false unique match.
+            $id=$row['id']??null;
+            $id=(is_int($id)||is_string($id))&&preg_match('/^[1-9][0-9]*$/D',(string)$id)?(string)$id:null;
+            $idx['owners'][$slug][]=array('family'=>$family,'id'=>$id,'fields'=>is_array($fields)?$fields:null,'sha256'=>hash('sha256',serialize($row)));
         }
         foreach($relations as $row){
             $a=maybe_unserialize($row['args']??array());
@@ -36,9 +39,13 @@ final class MAD4B_SCP_Query_Cache_Source_Resolution {
         $owners=$index['owners'][$slug]??array();
         if(count($owners)!==1)return array_replace($result,array('state'=>$owners?'ambiguous_owner':'missing_owner'));
         $owner=$owners[0];
+        if(!is_string($owner['id']??null)||!preg_match('/^[1-9][0-9]*$/D',$owner['id']))
+            return array_replace($result,array('state'=>'owner_identity_unresolved'));
+        if(!is_array($owner['fields']??null))
+            return array_replace($result,array('state'=>'owner_definition_unobserved'));
         $matches=array_values(array_filter($owner['fields'],static fn($f)=>is_array($f)&&($f['name']??null)===$field));
         if(count($matches)!==1)return array_replace($result,array('state'=>$matches?'ambiguous_field':'missing_field'));
-        if(($matches[0]['type']??null)!=='repeater')return array_replace($result,array('state'=>'field_type_mismatch'));
+        if(($matches[0]['type']??null)!=='repeater'||($matches[0]['object_type']??'field')!=='field')return array_replace($result,array('state'=>'field_type_mismatch'));
         $event=array('post_type'=>'post_meta','taxonomy'=>'term_meta')[$owner['family']]??null;
         return array_replace($result,array('state'=>$event?'repeater_definition_matched':'owner_event_review','owner_family'=>$owner['family'],'owner_id'=>$owner['id'],'owner_slug'=>$slug,'field'=>$field,'definition_sha256'=>$owner['sha256'],'field_sha256'=>hash('sha256',serialize($matches[0])),'event_candidate'=>$event?array('kind'=>$event,'key'=>$field,'owner_slug'=>$slug,'owner_context_required'=>true):null));
     }

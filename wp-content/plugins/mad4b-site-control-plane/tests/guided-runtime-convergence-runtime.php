@@ -3,8 +3,43 @@
 define( 'ABSPATH', '/' );
 function add_action( $name, $callback, $priority = 10 ) { return true; }
 function sanitize_text_field( $value ) { return (string) $value; }
+function get_option( $name, $default = false ) { return $GLOBALS['guided_options'][$name] ?? $default; }
+function absint( $value ) { return abs( (int) $value ); }
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function wp_next_scheduled( $hook ) { return $GLOBALS['guided_event'] ?? false; }
+function wp_schedule_single_event( $when, $hook, $args = array(), $wp_error = false ) {
+    $GLOBALS['guided_schedule_calls'][] = $when;
+    if ( ! empty( $GLOBALS['guided_schedule_fail'] ) ) return false;
+    $GLOBALS['guided_event'] = $when;
+    return true;
+}
+function wp_unschedule_event( $when, $hook, $args = array(), $wp_error = false ) {
+    $GLOBALS['guided_unschedule_calls'][] = $when;
+    return true;
+}
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-runtime-convergence.php';
 function assert_guided( $condition, $reason ) { if ( ! $condition ) { fwrite( STDERR, "FAIL: " . $reason . PHP_EOL ); exit(1); } }
+$schedule = new ReflectionMethod( 'MAD4B_SCP_Runtime_Convergence', 'schedule_resume' );
+if ( PHP_VERSION_ID < 80100 ) $schedule->setAccessible( true );
+$GLOBALS['guided_options'] = array();
+$GLOBALS['guided_schedule_calls'] = array();
+$GLOBALS['guided_unschedule_calls'] = array();
+$GLOBALS['guided_event'] = time() - 10;
+assert_guided( $schedule->invoke( null ) === true, 'already due event stays runnable' );
+assert_guided( count( $GLOBALS['guided_schedule_calls'] ) === 0, 'traffic does not postpone due convergence' );
+$barrier = time() + 60;
+$GLOBALS['guided_options'][MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION] = array( 'resume_not_before' => $barrier );
+$early = $GLOBALS['guided_event'];
+assert_guided( $schedule->invoke( null ) === true, 'event before absolute restart barrier replaced' );
+assert_guided( $GLOBALS['guided_event'] === $barrier, 'replacement respects restart barrier' );
+assert_guided( $GLOBALS['guided_unschedule_calls'] === array( $early ), 'only old event removed after replacement' );
+assert_guided( $schedule->invoke( null ) === true && count( $GLOBALS['guided_schedule_calls'] ) === 1, 'eligible event preserved on later request' );
+$GLOBALS['guided_event'] = $early;
+$GLOBALS['guided_schedule_fail'] = true;
+assert_guided( $schedule->invoke( null ) === false, 'failed replacement does not attest readiness' );
+assert_guided( $GLOBALS['guided_event'] === $early && count( $GLOBALS['guided_unschedule_calls'] ) === 1, 'failed replacement preserves previous event' );
+unset( $GLOBALS['guided_options'], $GLOBALS['guided_event'], $GLOBALS['guided_schedule_fail'] );
+
 $old = array( 'state' => 'pending_manual_resume', 'target_identity' => array( 'source_commit_sha' => str_repeat( 'a', 40 ) ) );
 $new = array( 'source_commit_sha' => str_repeat( 'b', 40 ) );
 $v = MAD4B_SCP_Runtime_Convergence::checkpoint_operator_state( $old, $new, array() );

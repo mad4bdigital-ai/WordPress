@@ -24,13 +24,14 @@ for token in (
     "($check['status']??null)!=='passed'",
     "public static function browser_impact_candidates($id, $cursor=0, $limit=100):array",
     "'elementor_display_conditions_not_verified'",
-    "'scope_digest'=>hash('sha256'",
+    "$scope_digest=hash('sha256'",
     "current_user_can('manage_options')",
     "if($impact['complete'])",
     "for($offset=0;$offset<$impact['total'];$offset+=250)",
     "MAD4B_SCP_Browser_Context_Coverage::record(",
     "if($batch['scope_digest']!==$impact['scope_digest']",
-    "'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers",
+    "'conditions'=>$conditions,'nodes'=>$nodes,",
+    "'blockers'=>$blockers,",
     "!isset($u['query'])",
     "$cursor=$impact['next_cursor']??null",
     "$next<=$cursor",
@@ -44,6 +45,10 @@ for token in (
         assert token in s, token
 subprocess.run(['php', '-l', str(source)], check=True, capture_output=True, text=True)
 print('browser-recheck-impact-contract: PASS')
+
+impact_trait = (source.parent / "trait-mad4b-scp-content-readiness-browser-impact.php").read_text(encoding="utf-8")
+assert "$id,$urls,$viewport_plan['viewports'],$direct_invocation_candidates,$scope_digest" in impact_trait, "rendered consumer join must inspect the full route inventory, not the current cursor page slice"
+assert "discover_rendered_template_consumers" in impact_trait and "coverage_complete'=>false" in (source.parent / "class-mad4b-scp-presentation-browser-evidence.php").read_text(encoding="utf-8")
 
 assert "if($page>2000)" not in s, "fixed inventory cap must not truncate silently"
 

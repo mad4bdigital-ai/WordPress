@@ -17,6 +17,42 @@ if(defined('MAD4B_COMMERCE_RUNTIME_ENABLED'))throw new RuntimeException('unexpec
 if(!defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && Presentation_Policy_Context_v1::decide('tours','archive','offer')['allowed'])throw new RuntimeException('unexpected offer permission');
 echo 'PASS native service policy; no MU tree'.PHP_EOL;
 
+// Registry-backed owners are discoverable but never implicitly activated.
+add_filter('product_navigation_registry',static function($rows){
+ $rows['activities']=['post_type'=>'activity-items','label'=>'Activities'];
+ return $rows;
+});
+if(service_channel_owner('activity-items')!=='activities'||service_channel_owner('activities')!=='activities')throw new RuntimeException('dynamic service owner missing');
+if(service_channel_mode('activity-items')!=='disabled'||service_channel_allowed('activity-items','tour_component'))throw new RuntimeException('dynamic owner auto-activated');
+if(service_channel_owner('tour-rates')!=='tours')throw new RuntimeException('legacy owner changed');
+add_filter('product_navigation_registry',static function($rows){
+ $rows['conflicting']=['post_type'=>'activity-items','label'=>'Conflict'];
+ return $rows;
+});
+if(service_channel_owner('activity-items')!==null)throw new RuntimeException('ambiguous owner accepted');
+if(service_channel_owner('tours-and-activities')!=='tours')throw new RuntimeException('legacy owner overridden');
+echo 'PASS registry service ownership and conflict denial'.PHP_EOL;
+$known=service_policy_read('properties');
+if($known['owner']!=='properties'||$known['mode']!=='tour_only'||$known['channels']['standalone']||!$known['channels']['tour_component'])throw new RuntimeException('read contract drift');
+$unknown=service_policy_read('unregistered');
+if($unknown['recognized']||$unknown['owner']!==null||$unknown['mode']!=='disabled'||$unknown['channels']!==[])throw new RuntimeException('unknown read contract drift');
+$dynamic=service_policy_read('activities');
+if(!$dynamic['recognized']||$dynamic['mode']!=='disabled')throw new RuntimeException('dynamic read contract drift');
+echo 'PASS read-only service policy contract'.PHP_EOL;
+$valid=service_policy_validate('properties','tour_only');
+if(!$valid['valid']||$valid['owner']!=='properties')throw new RuntimeException('valid mode rejected');
+if(service_policy_validate('properties','invalid')['reason']!=='invalid_mode')throw new RuntimeException('invalid mode accepted');
+if(service_policy_validate('unregistered','tour_only')['reason']!=='unknown_service')throw new RuntimeException('unknown service accepted');
+$unchanged=service_policy_plan('properties','tour_only');
+if(!$unchanged['valid']||$unchanged['changed']||$unchanged['field']!=='properties_channel_mode')throw new RuntimeException('idempotent plan drift');
+$changed=service_policy_plan('properties','disabled');
+if(!$changed['changed']||$changed['before']!=='tour_only'||$changed['after']!=='disabled')throw new RuntimeException('plan diff drift');
+if(service_channel_mode('properties')!=='tour_only')throw new RuntimeException('planning mutated storage');
+echo 'PASS service policy validation and read-only planning'.PHP_EOL;
+
+
+
+
 require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-runtime-behavior.php';
 $c='MAD4B_SCP_Presentation_Runtime_Behavior';
 $ctx=['complete'=>true,'context_digest'=>'context'];

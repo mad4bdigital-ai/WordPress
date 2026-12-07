@@ -28,6 +28,10 @@ on:
       - 'wp-content/plugins/mad4b-platform/modules/services/272-mad4b-hub-dedup-typed.php'
       - 'tests/native-destination-hierarchy-hermetic.php'
       - 'tests/mad4b-native-presentation-loader-hermetic.php'
+      - 'tests/mad4b-native-dtag-probe-hermetic.php'
+      - 'tests/mad4b-meta-admin-toolkit-hermetic.php'
+      - 'wp-content/plugins/mad4b-platform/modules/services/tripklik-mu-meta-admin-toolkit.php'
+      - 'wp-content/plugins/mad4b-platform/modules/diagnostics/elementor-dtag-probe.php'
       - 'tests/mad4b-native-destination-hierarchy-tags-hermetic.php'
       - 'tests/mad4b-native-taxonomy-archive-tag-hermetic.php'
       - 'tests/mad4b-native-destination-activity-loader-hermetic.php'
@@ -45,6 +49,8 @@ on:
       - 'tests/mad4b-global-offer-owner-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/100-global-offers-lab.php'
       - 'tests/mad4b-native-component-price-loader-hermetic.php'
+      - 'tests/mad4b-tour-origin-sync-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/tour-origin-sync.php'
       - 'tests/mad4b-native-service-policy-hermetic.php'
       - 'tests/mad4b-presentation-projection-native-hermetic.php'
       - 'tests/mad4b-booking-v2-form6-readonly-hermetic.php'
@@ -93,14 +99,23 @@ jobs:
                 php tests/mad4b-company-runtime-capability-hermetic.php "$mode" "$policy" | grep -q "\"passed\":true"
               done
             done
-            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin canonical_hub_geography semantic_activity_style shared-provider-portable shared-provider-commerce shared-provider-disabled shared-provider-no-router shared-asset-portable shared-asset-feed native-shared-explicit native-shared-unconfigured native-shared-disabled native-shared-inactive-commerce native-shared-commerce native-shared-late native-lifecycle-explicit native-lifecycle-existing native-lifecycle-disabled native-lifecycle-presentation native-lifecycle-conflict native-lifecycle-inactive-commerce native-lifecycle-router native-lifecycle-late shared-asset-native shared-asset-conflict shared-asset-protected shared-asset-qa native-brand-explicit native-brand-unconfigured native-brand-conflict native-brand-missing native-brand-existing native-brand-late; do
+            for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin canonical_hub_geography semantic_activity_style shared-provider-portable shared-provider-commerce shared-provider-disabled shared-provider-no-router shared-asset-portable shared-asset-feed native-shared-explicit native-shared-unconfigured native-shared-disabled native-shared-inactive-commerce native-shared-commerce native-shared-late native-lifecycle-explicit native-lifecycle-existing native-lifecycle-disabled native-lifecycle-presentation native-lifecycle-conflict native-lifecycle-inactive-commerce native-lifecycle-router native-lifecycle-late shared-asset-native shared-asset-conflict shared-asset-protected shared-asset-qa native-brand-explicit native-brand-unconfigured native-brand-conflict native-brand-missing native-brand-existing native-brand-late native-compat-independent native-compat-existing native-compat-partial native-compat-late native-compat-no-jetengine native-tags-independent native-tags-legacy native-tags-partial native-tags-late native-tags-no-deps native-services-independent native-services-existing native-services-partial native-services-late native-services-no-deps; do
               php tests/mad4b-native-presentation-loader-hermetic.php "$mode"
             done
             for mode in commerce-first legacy-first existing-cpt presentation; do
               php tests/mad4b-global-offer-owner-hermetic.php "$mode"
             done
-            for mode in presentation commerce disabled conflict missing partial late; do
+            for mode in presentation commerce disabled conflict missing partial late legacy-first property-native property-legacy; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"
+            done
+            for mode in native legacy disabled frontend router late hook-only class-only; do
+              php tests/mad4b-meta-admin-toolkit-hermetic.php "$mode"
+            done
+            for mode in native legacy disabled missing late filter-late router partial; do
+              php tests/mad4b-native-dtag-probe-hermetic.php "$mode"
+            done
+            for mode in native legacy disabled inactive conflict partial late router hook-only commerce; do
+              php tests/mad4b-tour-origin-sync-hermetic.php "$mode"
             done
             for mode in appearance presentation existing partial disabled commerce conflict root-portable root-legacy root-partial root-link root-missing root-invalid root-asset-portable root-asset-legacy root-asset-link diagnostic-unloaded diagnostic-loaded phase-plan-source phase-loader-portable phase-loader-legacy phase-loader-admin phase-loader-cli phase-loader-cron phase-loader-disabled phase-loader-conflict phase-loader-partial phase-loader-missing-provider phase-loader-missing-related-reader phase-loader-missing-context-reader phase-loader-missing-plan phase-loader-missing-phase phase-loader-drift phase-loader-legacy-conflict; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
@@ -118,7 +133,7 @@ jobs:
               php tests/mad4b-native-destination-activity-loader-hermetic.php "$mode"
             done
             php tests/mad4b-native-service-policy-hermetic.php
-            for mode in commerce presentation presentation_unadmitted disabled presentation_portable presentation_unadmitted_portable presentation_partial_legacy presentation_partial pickup-portable pickup-legacy pickup-existing pickup-partial rate-parent-portable rate-parent-legacy rate-parent-existing rate-parent-no-language rate-asset-legacy rate-asset-portable rate-asset-unrelated selection-asset-portable stay-provider-portable stay-provider-legacy stay-provider-existing stay-provider-partial stay-provider-presentation stay-provider-disabled stay-provider-conflict selection-asset-unadmitted selection-asset-conflict selection-asset-protected selection-asset-qa form-scope-discovery; do
+            for mode in commerce presentation presentation_unadmitted disabled presentation_portable presentation_unadmitted_portable presentation_partial_legacy presentation_partial presentation_native_with_unused_legacy pickup-portable pickup-legacy pickup-existing pickup-partial rate-parent-portable rate-parent-legacy rate-parent-existing rate-parent-no-language rate-asset-legacy rate-asset-portable rate-asset-unrelated selection-asset-portable stay-provider-portable stay-provider-legacy stay-provider-existing stay-provider-partial stay-provider-presentation stay-provider-disabled stay-provider-conflict selection-asset-unadmitted selection-asset-conflict selection-asset-protected selection-asset-qa form-scope-discovery provider-native-partial; do
               php tests/mad4b-booking-v2-form6-readonly-hermetic.php "$mode" | grep -q "\"passed\":true"
             done
             find wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core -name "*.php" -type f -exec php -l {} \; >/dev/null

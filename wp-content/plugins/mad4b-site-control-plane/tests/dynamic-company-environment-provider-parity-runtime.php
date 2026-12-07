@@ -99,6 +99,17 @@ $staging_specific=[
 ];
 parity_assert(count($shared_exact)===68 && count($staging_specific)===16,'counts');
 $c='MAD4B_SCP_Staging_Write_Grant_Reconciliation';
+// Discovery must expose the same source-owned inventory in every environment,
+// while environment-specific grant eligibility remains unchanged.
+foreach (array('development', 'staging', 'production') as $environment) {
+    $GLOBALS['parity_environment'] = $environment;
+    $discovered = $c::discover_purpose_specific_ability_providers();
+    ksort($discovered);
+    $expected = $staging_specific;
+    ksort($expected);
+    parity_assert($discovered === $expected, 'Purpose-specific discovery parity '.$environment);
+}
+$GLOBALS['parity_environment'] = 'staging';
 $stage=$c::allowed_ability_providers();
 $GLOBALS['parity_environment']='production';
 $prod=$c::allowed_ability_providers();

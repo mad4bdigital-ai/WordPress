@@ -21,9 +21,6 @@ function shared_product_booking_configuration_quote($rate_id,$audience,$occupanc
    ['domain'=>'tour','product_id'=>$tour,'rate_id'=>(int)$rate_id],(int)($quantities['persons']??0));
   if(is_wp_error($age_receipt))return $age_receipt;
  }
- $unit=shared_product_resolve_price_unit($rate_id);if(is_wp_error($unit))return $unit;
- $base=shared_product_quote_snapshot($rate_id,$audience,$occupancy);if(is_wp_error($base))return $base;
- $extended=shared_product_unit_extended_amount($base['display_amount'],$unit['unit'],$quantities);if(is_wp_error($extended))return $extended;
  $options=$selection['options']??[];
  if(!is_array($options)||array_diff(array_keys($options),['travelers','optional_rate_ids','guide_language','transportation','visual_selection']))return new WP_Error('booking_invalid_options');
  $visual=$options['visual_selection']??[];
@@ -43,6 +40,9 @@ function shared_product_booking_configuration_quote($rate_id,$audience,$occupanc
   }
  }
  $composite=shared_product_composite_quote($rate_id,$audience,$occupancy,$options);if(is_wp_error($composite))return $composite;
+ // One base snapshot and unit decision per configuration, owned by the original composite provider.
+ $base=$composite['base_quote'];$unit=$composite['base_price_unit'];
+ $extended=shared_product_unit_extended_amount($base['display_amount'],$unit['unit'],$quantities);if(is_wp_error($extended))return $extended;
  // Composite quote base represents one pricing unit. Extend only the base; child options are quoted independently.
  $total=round($extended['amount']+(float)$composite['optional_total']+(float)$composite['modifiers_total'],2);
  if($total<=0)return new WP_Error('booking_invalid_total');

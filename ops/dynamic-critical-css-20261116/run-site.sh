@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Site-scoped, permanently scheduled native critical-CSS recertification.
-# Source drift retains native CSS until paired Chromium checks pass again.
+# Site-scoped Critical CSS qualification and post-qualification browser QA.
 set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SITE="$1"
+MODE=${2:-mobile}
 ROOT=/opt/mad4b-company-provisioning
-TOOLS="$ROOT/worktrees/pr814-converged-local-20261115/ops/dynamic-critical-css-20261116"
+TOOLS="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 OUT="$ROOT/reports/dynamic-critical-css-20261116"
 IMAGE=mad4b-firecrawl-playwright:20261107-lifecycle-v3
 case "$SITE" in
@@ -22,21 +22,36 @@ case "$SITE" in
    HOST=wayfatours.com;ENVIRONMENT=production
    WP=/opt/wayfa-rebuild-20261102/site-copy/wp-content
    PHP=php-guxhp9y6vgh7oouuw8plxrlr;MANIFEST_VERSION=1
-   CONSUMER_SHA=cdb55bd9ab6a86df26483450e33cf0bbc91296940db51102dde082fdb839db5b
+   # Wayfa already serves this shared runtime. Its v1 manifest still uses
+   # the existing no-preload, low-priority delivery policy.
+   CONSUMER_SHA=75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794
    QA_WIDTHS=320,390,414,768
    CSS_PRIORITY=low;CSS_PRELOAD=0;ADAPTIVE_MAX=0
    ;;
  *) echo 'INVALID_SITE: allowed source or wayfa' >&2; exit 2;;
 esac
-mkdir -p "$OUT/$SITE"
-exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
-if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
-test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
-test "$(sha256sum "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"|cut -d' ' -f1)" = "$CONSUMER_SHA" ||
-  { echo "HOLD $SITE live native consumer drift";exit 5; }
-test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
-test -r "$TOOLS/tools/verify.js" && test -r "$TOOLS/tools/publish.py"
-STATE="$OUT/$SITE/current-site.json"
+record_wayfa_elementor_profile(){
+  local state="$1"
+  local plan="$state.elementor.json"
+  bash "$TOOLS/run-site.sh" "$SITE" responsive-plan > "$plan"
+  python3 - "$state" "$plan" "$HOST" <<'WAYFA_PROFILE'
+import json,sys
+from pathlib import Path
+state_file,plan_file=map(Path,sys.argv[1:3])
+state=json.loads(state_file.read_text())
+plan=json.loads(plan_file.read_text())
+assert plan['site_host']==state['site_host']==sys.argv[3]
+assert plan['kit_id']==state['runtime_versions']['active_kit']
+mobile=next(row for row in plan['breakpoints'] if row['name']=='mobile')
+assert mobile['direction']=='max' and 480<=mobile['value']<=1100
+state.update(native_breakpoint=mobile['value'],breakpoint_digest=plan['sha256'])
+pending=state_file.with_suffix('.tmp')
+pending.write_text(json.dumps(state)+'\n')
+pending.replace(state_file)
+WAYFA_PROFILE
+}
+observe_site_state(){
+ local state="$1"
 docker exec "$PHP" wp --allow-root eval '
  $home=strtolower((string)wp_parse_url(home_url("/"),PHP_URL_HOST));
  $langs=(array)(get_option("icl_sitepress_settings",[])["active_languages"]??[]);
@@ -45,20 +60,16 @@ docker exec "$PHP" wp --allow-root eval '
  foreach((array)get_option("mad4b_adaptive_asset_job_queue_v1",[]) as $job)
    if(!empty($job["home_css_dependency"]))
      $last=max($last,(int)($job["updated"]??0));
- $bp=null;
- if(class_exists("Elementor\\Plugin",false)){
-   $manager=\Elementor\Plugin::$instance->breakpoints??null;
-   if(is_object($manager)&&method_exists($manager,"get_breakpoints")){
-     $all=$manager->get_breakpoints();
-     $bp=$all["mobile"]->get_value()??null;
-   }
- }
+ $owner="MAD4B_SCP_Browser_Context_Coverage";
+ $plan=is_callable([$owner,"native_mobile_critical_css_plan"])?$owner::native_mobile_critical_css_plan():null;
+ $bp=$plan["native_mobile_breakpoint"]??null;
  echo wp_json_encode([
   "contract"=>"mad4b.critical-css.site-source.v1","site_host"=>$home,
   "environment"=>wp_get_environment_type(),
   "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off"),
   "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
   "native_breakpoint"=>$bp,
+  "breakpoint_digest"=>$plan["breakpoint_digest"]??null,
   "wpml_languages"=>$langs,
   "default_language"=>(string)(get_option("icl_sitepress_settings",[])["default_language"]??""),
   "last_home_impact_at"=>$last,
@@ -71,19 +82,68 @@ docker exec "$PHP" wp --allow-root eval '
     "active_kit"=>(int)get_option("elementor_active_kit",0)
   ]
  ],JSON_UNESCAPED_SLASHES),"\n";
-' 2>"$OUT/$SITE/wpcli-stderr.log" > "$STATE"
+' > "$state"
+if [[ "$SITE" == wayfa ]];then
+  record_wayfa_elementor_profile "$state"
+fi
+}
+case "$MODE" in
+ site-state)
+   state_dir=$(mktemp -d)
+   trap 'rm -f -- "$state_dir/site.json" "$state_dir/site.json.elementor.json" "$state_dir/site.tmp"; rmdir -- "$state_dir"' EXIT
+   observe_site_state "$state_dir/site.json"
+   cat "$state_dir/site.json"
+   exit
+   ;;
+ desktop-plan|responsive-plan)
+   docker exec "$PHP" wp --allow-root eval "$(sed '1d' "$TOOLS/tools/export-elementor-breakpoints.php")" \
+     | node "$TOOLS/tools/desktop-breakpoint-plan.js" "$HOST"
+   exit
+   ;;
+ desktop-qualify|desktop-qa|responsive-qa)
+   exec bash "$TOOLS/run-desktop-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "$MODE"
+   ;;
+ qa-resume)
+   MAD4B_RESUME_WIDTHS="$QA_WIDTHS" MAD4B_RESUME_PRIORITY="$CSS_PRIORITY" \
+     MAD4B_RESUME_PRELOAD="$CSS_PRELOAD" MAD4B_RESUME_ADAPTIVE_MAX="$ADAPTIVE_MAX" \
+     exec bash "$TOOLS/run-qualified-qa.sh" "$SITE" "$HOST" "$WP" "$OUT" "$IMAGE" "${3:-}" "${4:-}" "${5:-}"
+   ;;
+ mobile) ;;
+ *) echo 'INVALID_MODE: allowed mobile, site-state, responsive-plan, desktop-plan, responsive-qa, desktop-qualify, desktop-qa or qa-resume' >&2; exit 2;;
+esac
+mkdir -p "$OUT/$SITE"
+exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
+if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
+test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
+test "$(sha256sum "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"|cut -d' ' -f1)" = "$CONSUMER_SHA" ||
+  { echo "HOLD $SITE live native consumer drift";exit 5; }
+test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
+test -r "$TOOLS/tools/verify.js" && test -r "$TOOLS/tools/publish.py"
+STATE="$OUT/$SITE/current-site.json"
+observe_site_state "$STATE" 2>"$OUT/$SITE/wpcli-stderr.log"
 python3 - "$STATE" "$HOST" "$ENVIRONMENT" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
 assert x['contract']=='mad4b.critical-css.site-source.v1'
 assert x['site_host']==sys.argv[2] and x['environment']==sys.argv[3]
 assert x['critical_css']=='on' and int(x['css_epoch'])>0
-assert x['native_breakpoint']==767
+bp=x['native_breakpoint']
+assert type(bp) is int and (bp==767 if sys.argv[3]=='staging' else 480<=bp<=1100)
 assert isinstance(x['wpml_languages'],list) and x['default_language'] in x['wpml_languages']
 assert 1<=len(x['wpml_languages'])==len(set(x['wpml_languages']))<=20
 assert all(__import__('re').fullmatch(r'[a-z]{2}',v) for v in x['wpml_languages'])
 print('SITE_SOURCE_TRUSTED',x['site_host'],x['css_epoch'],x['wpml_languages'])
 PY
+QA_CAP_ARGS=()
+if [[ "$SITE" == wayfa ]];then
+  read -r ADAPTIVE_MAX QA_WIDTHS < <(python3 - "$STATE" <<'WIDTHS'
+import json,sys
+cap=json.load(open(sys.argv[1]))['native_breakpoint']
+print(cap,','.join(str(w) for w in sorted({320,390,414,768,cap,cap+1})))
+WIDTHS
+)
+  QA_CAP_ARGS=("$ADAPTIVE_MAX")
+fi
 python3 - "$STATE" "$OUT/$SITE/epoch-current.json" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
@@ -146,7 +206,9 @@ print('CSS_IDLE_ADMISSION',f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2
 if load>limit:sys.exit(3)
 EARLY_LOAD
 then
- echo "HOLD $SITE CPU pressure; native CSS retained, next timer will retry"
+ echo "HOLD $SITE CPU pressure; next timer will retry"
+ GATE_STATUS=pending
+ GATE_REASON=browser_cpu_pressure
  exit 0
 fi
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -212,7 +274,7 @@ if (len(routes)==2 and {r['locale'] for r in routes}=={'en','es'}
                    'host':'wayfatours.com','errors':[],'candidates':rows},f)
 CACHE_PROOFS
  if [[ -s "$JOB/cache-recovery-inventory.json" ]];then
-   if python3 "$TOOLS/wayfa-home-cache-refresh.py"       "$WP/mad4b-critical-css-v1/manifest.json"       "$JOB/cache-recovery-inventory.json"       "/opt/wayfa-rebuild-20261102/stack/nginx.conf"       "/opt/mad4b-company-provisioning/ops/dynamic-critical-css-20261116"       > "$JOB/cache-recovery.log" 2>&1;then
+   if python3 "$TOOLS/wayfa-home-cache-refresh.py" --origin       "$WP/mad4b-critical-css-v1/manifest.json"       "$JOB/cache-recovery-inventory.json"       "$WP"   > "$JOB/cache-recovery.log" 2>&1;then
       if ! probe_public en,es observed > "$JOB/probe-after-cache.log" 2>&1;then
        echo "HOLD wayfa mobile cache renewed but Chromium readback failed"
        exit 0
@@ -268,26 +330,6 @@ READY
  then GATE_STATUS=ready;GATE_REASON=certified;fi
  exit 0
 fi
-# Never measure LCP/FCP against a CPU-saturated VPS. The test browser is
-# CPU-throttled, but unrelated root tasks can still bias real response times.
-# Source capture or certification under this load could admit a regression.
-if ! python3 - <<'LOAD_GUARD'
-import os,sys
-cpus=os.cpu_count() or 1
-load=os.getloadavg()[0]
-limit=max(4.0,cpus*1.75)
-if load>limit:
- print('HOLD: high VPS load prevents trustworthy browser QA',
-       f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
- sys.exit(3)
-print('QA_LOAD_OK',f'load1={load:.2f}',f'cores={cpus}')
-LOAD_GUARD
-then
- echo "HOLD $SITE: browser QA deferred until resource contention ends"
- GATE_STATUS=pending
- GATE_REASON=host_cpu_busy
- exit 0
-fi
 echo "CAPTURE $SITE $LANGS"
 browser_step(){
  local file="$1"
@@ -327,8 +369,31 @@ assert set(r['lang'] for r in x['candidates'])==set(desired)
 assert all(r['widths']==[320,390,414,768] and r['source_bytes']>16000 for r in x['candidates'])
 print('CAPTURE_SOURCES_STABLE',[r['source_sha'][:12] for r in x['candidates']])
 PY
+if ! node "$TOOLS/tools/candidate-qualification.js" "$JOB" "$HOST" "$WP/litespeed/css";then
+ echo "HOLD $SITE Critical CSS source qualification failed"
+ exit 0
+fi
+# Never measure LCP/FCP against a CPU-saturated VPS. The test browser is
+# CPU-throttled, but unrelated root tasks can still bias real response times.
+if ! python3 - <<'LOAD_GUARD'
+import os,sys
+cpus=os.cpu_count() or 1
+load=os.getloadavg()[0]
+limit=max(4.0,cpus*1.75)
+if load>limit:
+ print('HOLD: high VPS load prevents trustworthy browser QA',
+       f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
+ sys.exit(3)
+print('QA_LOAD_OK',f'load1={load:.2f}',f'cores={cpus}')
+LOAD_GUARD
+then
+ echo "CCSS_QUALITY_PENDING $SITE: browser QA deferred until resource contention ends"
+ GATE_STATUS=pending
+ GATE_REASON=host_cpu_busy
+ exit 0
+fi
 browser_step verify.js > "$JOB/browser-qa.log" 2>&1 ||
-   { echo "HOLD $SITE Chromium paired CSS QA failed";tail -4 "$JOB/browser-qa.log";exit 0;}
+   { echo "CCSS_QUALITY_INCOMPLETE $SITE Chromium paired CSS QA failed";tail -4 "$JOB/browser-qa.log";exit 0;}
 # Self-heal 767px-only LCP regression without changing Elementor. A
 # narrower submobile cap is an independent seven-width Chromium
 # experiment, not a permission to reuse the failed 767px certificate.
@@ -341,7 +406,8 @@ if [[ "$SITE" == source ]];then
    SAFE_LANGS=$(cat "$JOB/safe-cap/batch.txt")
    if [[ -n "$SAFE_LANGS" ]];then
      echo "SOURCE_SAFE_CAP_599_CHROMIUM_PROBE $SAFE_LANGS"
-     if timeout 1800 docker run --rm --user 0:0        --memory=1024m --cpus=1.3 --pids-limit=250        --security-opt=no-new-privileges        -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"        -e NODE_PATH=/usr/src/app/node_modules        -e MAD4B_OUTPUT=/out/safe-cap        -e "MAD4B_SOURCE_SITE=https://$HOST"        -e "MAD4B_QA_LANGS=$SAFE_LANGS"        -e MAD4B_QA_WIDTHS=320,390,414,599,600,767,768        -e MAD4B_CSS_PRIORITY=high -e MAD4B_CSS_PRELOAD=1        -e MAD4B_CSS_ADAPTIVE_MAX=599        -e MAD4B_HERO_900_CANDIDATE=0        -e MAD4B_FIRST_CITY_DEFER_CANDIDATE=0        "$IMAGE" node /tools/verify.js > "$JOB/safe-cap-chromium-qa.log" 2>&1;then
+     if node "$TOOLS/tools/candidate-qualification.js" "$JOB/safe-cap" "$HOST" "$WP/litespeed/css" &&
+        timeout 1800 docker run --rm --user 0:0        --memory=1024m --cpus=1.3 --pids-limit=250        --security-opt=no-new-privileges        -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"        -e NODE_PATH=/usr/src/app/node_modules        -e MAD4B_OUTPUT=/out/safe-cap        -e "MAD4B_SOURCE_SITE=https://$HOST"        -e "MAD4B_QA_LANGS=$SAFE_LANGS"        -e MAD4B_QA_WIDTHS=320,390,414,599,600,767,768        -e MAD4B_CSS_PRIORITY=high -e MAD4B_CSS_PRELOAD=1        -e MAD4B_CSS_ADAPTIVE_MAX=599        -e MAD4B_HERO_900_CANDIDATE=0        -e MAD4B_FIRST_CITY_DEFER_CANDIDATE=0        "$IMAGE" node /tools/verify.js > "$JOB/safe-cap-chromium-qa.log" 2>&1;then
        if ! python3 "$TOOLS/safe-cap-fallback.py" merge          "$JOB/verification-primary-767.json" "$JOB/safe-cap/verification.json"          "$JOB/safe-cap/decision.json" "$JOB/verification.json"          > "$JOB/safe-cap-merge.log" 2>&1;then
          echo "HOLD source narrower fallback proof invalid; original QA restored"
          cp "$JOB/verification-primary-767.json" "$JOB/verification.json"
@@ -359,7 +425,7 @@ fi
 # A failed French candidate must not block an independently passing German
 # candidate, nor keep untouched Arabic/Italian candidates out of the queue.
 python3 "$TOOLS/coverage-queue.py" record  "$JOB/selection.json" "$STATE" "$PROGRESS" "$JOB/batch.txt"  "$JOB/verification.json" none
-if ! python3 "$TOOLS/qa-admission.py" "$SITE"  "$JOB/batch.txt" "$JOB/candidates.json" "$JOB/verification.json"  "$JOB/selection.json" "$JOB/locale-admission.json"  "$JOB/admitted-candidates.json";then
+if ! python3 "$TOOLS/qa-admission.py" "$SITE"  "$JOB/batch.txt" "$JOB/candidates.json" "$JOB/verification.json"  "$JOB/selection.json" "$JOB/locale-admission.json"  "$JOB/admitted-candidates.json" "${QA_CAP_ARGS[@]}";then
  echo "HOLD $SITE no fully certified language in batch; fair queue advances"
  exit 0
 fi
@@ -386,17 +452,12 @@ if ! python3 "$TOOLS/verify-source-revision.py"  "$JOB/admitted-candidates.json"
  exit 0
 fi
 AFTER="$JOB/site-after.json"
-docker exec "$PHP" wp --allow-root eval '
- echo wp_json_encode([
- "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
- "site_host"=>(string)wp_parse_url(home_url("/"),PHP_URL_HOST),
- "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off")
- ],JSON_UNESCAPED_SLASHES),"\n";
-' 2>"$JOB/wpcli-after-stderr.log" > "$AFTER"
+observe_site_state "$AFTER" 2>"$JOB/wpcli-after-stderr.log"
 if ! python3 - "$STATE" "$AFTER" "$HOST" <<'PY'
 import json,sys
 before,after=map(lambda x:json.load(open(x)),sys.argv[1:3])
-assert before['css_epoch']==after['css_epoch'], 'CSS EPOCH CHANGED DURING QA'
+for key in ('css_epoch','native_breakpoint','breakpoint_digest','critical_css_dirty_generation'):
+    assert before[key]==after[key], key+' changed during QA'
 assert after['site_host']==sys.argv[3] and after['critical_css']=='on'
 PY
 then
@@ -413,7 +474,8 @@ publish_step(){
  local DRY="$1"
  local COMPAT=0
  if [[ "$MANIFEST_VERSION" -eq 1 ]];then COMPAT=1;fi
- env MAD4B_CSS_NATIVE_V1_COMPAT="$COMPAT" MAD4B_WP_CONTENT="$WP" MAD4B_OUTPUT="$JOB" \
+ env MAD4B_CSS_NATIVE_V1_COMPAT="$COMPAT" MAD4B_CSS_LEGACY_ADAPTIVE="$COMPAT" \
+   MAD4B_WP_CONTENT="$WP" MAD4B_OUTPUT="$JOB" \
    MAD4B_TARGET_HOST="$HOST" MAD4B_CSS_EPOCH="$EPOCH" \
    MAD4B_CSS_LEGACY_CONSUMER_SHA256="$CONSUMER_SHA" \
    MAD4B_CSS_ADAPTIVE_CONSUMER_SHA256="$CONSUMER_SHA" \
@@ -459,16 +521,39 @@ READBACK
  fi
 fi
 # On Wayfatours only, rotate the EN/ES home FastCGI key after a fresh
-# content-addressed v1 Critical CSS certificate publishes. Browser QA
-# success alone is not sufficient: verify exact final assets are readable
-# by PHP and preserve the prior Nginx config until nginx -t passes.
+# content-addressed v1 Critical CSS certificate publishes. Verify PHP can
+# read the assets and use the native origin generation owner for EN/ES.
 if [[ "$SITE" == wayfa ]];then
- if ! python3 "$TOOLS/wayfa-home-cache-refresh.py"     "$WP/mad4b-critical-css-v1/manifest.json"     "$JOB/candidates.json"     "/opt/wayfa-rebuild-20261102/stack/nginx.conf"     "/opt/mad4b-company-provisioning/ops/dynamic-critical-css-20261116"     > "$JOB/home-cache-release.log" 2>&1;then
+ if ! python3 "$TOOLS/wayfa-home-cache-refresh.py" --origin     "$WP/mad4b-critical-css-v1/manifest.json"     "$JOB/candidates.json"     "$WP"   > "$JOB/home-cache-release.log" 2>&1;then
   echo "HOLD wayfa: certificate published; home FastCGI cache refresh pending"
   tail -4 "$JOB/home-cache-release.log"
+  GATE_STATUS=pending
+  GATE_REASON=post_publish_cache_refresh_pending
   exit 0
  fi
+ GATE_STATUS=pending
+ GATE_REASON=post_publish_public_readback_pending
+ mkdir -m 700 "$JOB/released"
+ if ! probe_public "$LOCALES" released > "$JOB/public-release-probe.log" 2>&1;then
+  echo 'HOLD wayfa: public mobile readback unavailable after cache refresh'
+  exit 0
+ fi
+ python3 "$TOOLS/assess.py" "$SITE" "$WP" "$STATE" "$JOB/released" > "$JOB/released-selection.json"
+ if ! python3 - "$JOB/released-selection.json" "$ADMITTED_LANGS" "$ADAPTIVE_MAX" <<'WAYFA_READBACK'
+import json,sys
+rows=json.load(open(sys.argv[1]))['routes']
+admitted=set(sys.argv[2].split(','))
+assert rows and all(row['status']=='certified_active' for row in rows)
+assert admitted<={row['locale'] for row in rows if row.get('critical_cap_px')==int(sys.argv[3])}
+WAYFA_READBACK
+ then
+  echo 'HOLD wayfa: public mobile response did not adopt the expected CSS'
+  exit 0
+ fi
+ GATE_STATUS=ready
+ GATE_REASON=certified
+else
+ GATE_STATUS=pending
+ GATE_REASON=post_publish_public_readback_pending
 fi
-GATE_STATUS=pending
-GATE_REASON=post_publish_public_readback_pending
 echo "CERTIFIED $SITE $ADMITTED_LANGS epoch=$EPOCH manifest=$(sha256sum "$WP/mad4b-critical-css-v1/manifest.json"|cut -d' ' -f1)"

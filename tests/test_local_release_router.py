@@ -432,8 +432,6 @@ class SelectedSourceRouterTests(unittest.TestCase):
             with self.assertRaises(router.RouteBlocked):router.main()
             observe.assert_not_called()
 
-if __name__ == '__main__':
-    unittest.main(verbosity=2)
 
 def package_identity_fixture(commit='a'*40,digest='c'*64):
     return {'receipt':{'contract':'mad4b.deterministic-control-plane-package.v1',
@@ -441,6 +439,9 @@ def package_identity_fixture(commit='a'*40,digest='c'*64):
                         'control_plane_version':'0.4.130','archive_bytes':100,
                         'manifest_file_count':2,'build_fingerprint':'d'*64,
                         'package_manifest_digest':'e'*64},
+            'source_qualification':{'contract':'mad4b.release-source-qualification.v1','state':'PASS',
+                                   'execution_authorized':False,'behavior_verified':False,
+                                   'file_count':1,'total_bytes':9,'files':[{'path':'src.py','sha256':'f'*64,'bytes':9,'syntax':'PASS'}]},
             'git_package_byte_review':{'contract':'mad4b.local-git-archive-byte-review.v1',
                          'source_commit_sha':commit,'archive_sha256':digest,
                          'source_blob_matches':2,'observation_only':True,
@@ -453,6 +454,8 @@ class PackageIdentityObservationTests(unittest.TestCase):
         self.assertEqual(result['source_blob_matches'],2)
         self.assertEqual(result['size_bytes'],100)
         self.assertEqual(result['package_manifest_digest'],'e'*64)
+        self.assertEqual(result['source_qualification']['state'],'PASS')
+        self.assertEqual(len(result['source_qualification_sha256']),64)
         self.assertFalse(result['authorizing'])
         self.assertFalse(result['release_certified'])
 
@@ -469,6 +472,8 @@ class PackageIdentityObservationTests(unittest.TestCase):
             ('git_package_byte_review','release_authorized',True),
             ('git_package_byte_review','observation_only',False),
             ('git_package_byte_review','deployment_performed',True),
+            ('source_qualification','state','FAIL'),
+            ('source_qualification','execution_authorized',True),
         ):
             with self.subTest(section=section,key=key):
                 fixture=package_identity_fixture()
@@ -568,3 +573,6 @@ class SelectedReaderTimeoutTests(unittest.TestCase):
             run.return_value.stdout='invalid'
             with self.assertRaisesRegex(router.RouteBlocked,'central_source_observation_response_invalid'):
                 router.selected_source_status()
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
