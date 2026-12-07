@@ -253,6 +253,24 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Reviewed current Git fixture assertions for absolute maintenance barrier and automatic checkpoint retry denial; immutable G8 archive verified through original Git history; CI-only exact source review, no production authorization."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+      "source_blob_sha": "83eb3a7ce4a4c27fb41031e856de313ea023241c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "review_rationale": "Exact source review of two added explanatory comments on immutable historical delivery successor handling, compared with reviewed 4d00297c47356bf5cef21a8edf84c9acb2b6cdd9. No executable logic or authorization change. Historical archives unchanged; inherited-source and historical successor regression tests remain mandatory; CI-only, no live or owner authority.",
+      "prior_source_blob_sha": "4d00297c47356bf5cef21a8edf84c9acb2b6cdd9"
     }
   ]
 }
