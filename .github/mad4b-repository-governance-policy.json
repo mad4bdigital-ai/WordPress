@@ -27,11 +27,11 @@
     "contexts": [
       {
         "context": "Repository release verdict",
-        "integration_id": 0
+        "integration_id": 15368
       },
       {
         "context": "Repository feature boundary",
-        "integration_id": 0
+        "integration_id": 15368
       }
     ],
     "strict_required_status_checks_policy": true
