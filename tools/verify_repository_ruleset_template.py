@@ -80,8 +80,8 @@ def required_checks(policy: dict) -> set[tuple[str, int]]:
         for row in rows
         if isinstance(row, dict)
     }
-    if not checks or any(not name or integration_id < 1 for name, integration_id in checks):
-        raise ValueError("policy must pin every required status check to a positive integration_id")
+    if not checks or any(not name or integration_id < 0 for name, integration_id in checks):
+        raise ValueError("policy must name each required status check and use a nonnegative integration_id (0 = any source)")
     return checks
 
 
