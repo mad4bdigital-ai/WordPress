@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py
+          python3 tools/test_repository_governance_bootstrap_contract.py
 
       - name: Verify repository governance bootstrap is retired
         shell: bash
