@@ -165,42 +165,6 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "G9 validator current source has an exact Git successor review. Historic base sha256 and byte length are checked against the correct immutable ancestor, along with negative tamper, foreign path, forged hash and wrong length evidence. No live acceptance."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "0609676991c7c202ad9fa16501785c72f42ea9e0",
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "tests/test_control_plane_bootstrap_version_successor.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "review_rationale": "PR #1128 exact Git blob CI-only successor: Control Plane 0.4.143 version/readme release marker reconciled against existing immutable Feature 007 UI delivery archive; historical hashes remain unchanged. Version-only regression and historic delivery contract retained. No owner, deployment or live acceptance authority."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "fa856674ec7c41f20d47cb8804720872d1fb2ed2",
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "tests/test_control_plane_bootstrap_version_successor.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "review_rationale": "PR #1128 exact Git blob CI-only successor: Control Plane 0.4.143 version/readme release marker reconciled against existing immutable Feature 007 UI delivery archive; historical hashes remain unchanged. Version-only regression and historic delivery contract retained. No owner, deployment or live acceptance authority."
     }
   ]
 }
