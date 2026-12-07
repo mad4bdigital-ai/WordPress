@@ -204,6 +204,57 @@
       ],
       "review_rationale": "Final Feature 007 validator delegates existing G6/G9 immutable archive records to the same exact CI successor proof as the delivery fingerprint auditor. Historical records remain unchanged. Regression tests cover both entry points, incorrect hashes and lengths, and modified current bytes. CI only; no live or owner authority. PR-local successor: bounded immutable Git witness cache only, with independent reachability and exact-byte verification on each reuse, original all-ref search fallback, and no cached review decision. Regression covers corrupted and unreachable witnesses; no archive re-signing or additional execution authority.",
       "prior_source_blob_sha": "d8e5e16fbc1b5673de78080be0f152e4d2c82c81"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "0609676991c7c202ad9fa16501785c72f42ea9e0",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact 0.4.143 release-version-only successor reviewed against the 0.4.142 source. Historical UI delivery evidence remains immutable. Current Git blob and independent regression tests are mandatory; CI-only review grants no production or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "fa856674ec7c41f20d47cb8804720872d1fb2ed2",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact 0.4.143 release-version-only successor reviewed against the 0.4.142 source. Historical UI delivery evidence remains immutable. Current Git blob and independent regression tests are mandatory; CI-only review grants no production or owner authority."
+    },
+    {
+      "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
+      "source_blob_sha": "83eb3a7ce4a4c27fb41031e856de313ea023241c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_feature007_inherited_source_review.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Clarify the exact Git-bound CI review boundary for version-only release-marker and README successors. Immutable delivery archives remain unchanged; existing negative-path tests and inherited source review tests retain authority. No production authorization."
     }
   ]
 }
