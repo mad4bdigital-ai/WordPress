@@ -31692,14 +31692,14 @@
       "regression_tests": [
         "tests/test_control_plane_bootstrap_version_successor.py"
       ],
-      "owner_role": "Repository technical source review and isolated CI regression; no owner approval",
-      "review_rationale": "Exact bootstrap reconstruction from 0.4.143 to 0.4.142 matches previously reviewed blob 3d0cb4b16510f182f539aa2eb44eef37b6aee9b3. Header, runtime constant, build evidence and README agree. Cache Lifecycle header and runtime version also agree. Five successor tests and seven destination tests passed, PHP lint passed. No behavior or authorization changes in version-only bootstrap.",
+      "owner_role": "Repository technical review and isolated CI regression execution; no site-owner attestation",
+      "review_rationale": "Exact CI-only technical review of the existing Control Plane bootstrap version-only successor: plugin header and MAD4B_SCP_VERSION both advance from 0.4.142 to 0.4.143, with no change to runtime logic or permissions. Release marker and README aligned. This review does not authorize deployment, grant write access, or attest production acceptance. Exact same-PR regression test is the only declared current-blob regression; unchanged baseline suites are independent gates.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing controls cover exact version successor, no new authority.",
-      "execution_note": "Receipt f85dd203477a42608e7c429897c206ae exit 0; version gate and cache ledger receipt 628608ab5d4b45b89b5064514875f4d6: those steps passed, overall exit 1 due missing exact review now addressed."
+      "coverage_reuse_rationale": "Existing mapped controls cover the reviewed behavior; no new permission or live approval is inferred.",
+      "execution_note": "Version-only change inspected against prior 0.4.142 bootstrap; exact-head GitHub regression must pass before merge. No live-site mutation."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-database-transaction-guard.php",
