@@ -33,6 +33,10 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # DFSB unified writer fixture uses in-memory WordPress option/slot stubs.
+    # Assertions require a journaled apply/rollback and reject direct writes,
+    # including a simulated Production environment. No real site is loaded.
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php',
     # Reviewed hermetic fixtures: exact paths, no WordPress bootstrap or sudo.
     'tests/authorization-recovery-bounded-audit-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php',
