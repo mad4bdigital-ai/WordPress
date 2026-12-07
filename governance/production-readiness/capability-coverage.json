@@ -10473,6 +10473,25 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/elementor-runtime-trace-contract.php"
       ],
       "review_rationale": "Request-local Elementor hook tracing records nested document invocation and bounded evidence while explicitly avoiding claims about DOM visibility, complete consumer discovery, PHP call sites or execution authority."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-write-adapter.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical source reviewer — CI only",
+      "review_rationale": "New neutral DFSB reversible write adapter retains mutation certification, journaled undo, and denied direct writes; isolated runtime fixture verifies guarded profile application and rollback. No production admission.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP execution, security and governance controls cover this adapter; no new authorization plane."
     }
   ],
   "lifecycle": [],
