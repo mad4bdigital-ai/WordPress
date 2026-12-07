@@ -382,6 +382,7 @@
         "specs/007-content-intelligence-workflow-platform/implementation-closure.json",
         "specs/007-content-intelligence-workflow-platform/implementation-closure.md",
         "specs/007-content-intelligence-workflow-platform/post-merge-capability-fabric-closure.json",
+        "specs/007-content-intelligence-workflow-platform/validate_spec.py",
         "tests/authorization-recovery-bounded-audit-hermetic.php",
         "tests/browser-context-coverage-hermetic.php",
         "tests/cache-lifecycle-forward-source-v22.php",
