@@ -16,7 +16,7 @@ checks = {
     'reviewed read class': 'MAD4B_SCP_DFSB_Adapter' in policy['approved_classes'],
     'reviewed write class': 'MAD4B_SCP_DFSB_Write_Adapter' in policy['approved_classes'],
     'reviewed write hook': 'MAD4B_SCP_DFSB_Write_Adapter' in policy['registered_hook_classes'],
-    'canonical runtime version': "'0.4.18'===DFSB_VERSION" in write,
+    'canonical runtime version': "'0.4.19'===DFSB_VERSION" in write,
     'canonical namespace': r'\DynamicFilterSEOBridge\Config\Configuration' in write,
     'no staging hard gate': "'staging'===wp_get_environment_type()" not in write,
     'central reversible context': 'MAD4B_SCP_Reversible_Adapter_Mutations::current_mutation_context()' in write,
