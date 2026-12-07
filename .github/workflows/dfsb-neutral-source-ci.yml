@@ -1,6 +1,12 @@
 name: DFSB Neutral Source Integrity (unsigned candidate)
 
 on:
+  push:
+    branches:
+      - integration/unified-provider-legacy-cleanup-20261207
+    paths:
+      - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
+      - '.github/workflows/dfsb-neutral-source-ci.yml'
   pull_request:
     paths:
       - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
