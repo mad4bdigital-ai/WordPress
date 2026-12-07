@@ -406,6 +406,8 @@ def matches_immutable_delivery_source(repo: Path, path: str, digest_sha: object,
     Historical manifests are authoritative and never re-signed. All other
     sources remain strict-current-byte checks; synthetic repos get no escape.
     """
+    # Release-marker and README successors require exact Git-bound source reviews;
+    # the immutable UI archive is never rewritten for a version-only release.
     if not isinstance(path, str) or not isinstance(digest_sha, str):
         return False
     try:
