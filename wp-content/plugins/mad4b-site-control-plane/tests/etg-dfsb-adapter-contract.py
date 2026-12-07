@@ -85,7 +85,8 @@ for forbidden in (
 ):
     require(forbidden not in adapter, 'forbidden write/side-channel primitive: ' + forbidden)
 
-require("includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php" in bootstrap, 'adapter bootstrap require missing')
+require("includes/adapters/class-mad4b-scp-dfsb-adapter.php" in bootstrap, 'canonical adapter bootstrap require missing')
+require("includes/adapters/class-mad4b-scp-etg-dfsb-adapter.php" not in bootstrap, 'legacy read adapter must not be bootstrapped')
 require("mad4b_scp_register_adapters" in adapter, 'adapter registry hook missing')
 
 families = {item.get('id'): item for item in catalog.get('families', []) if isinstance(item, dict)}

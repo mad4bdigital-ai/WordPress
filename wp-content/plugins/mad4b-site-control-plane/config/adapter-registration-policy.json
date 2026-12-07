@@ -17,8 +17,8 @@
     "MAD4B_SCP_Drop_Ins_Adapter",
     "MAD4B_SCP_Dynamic_Content_Adapter",
     "MAD4B_SCP_Dynamic_Recovery_Adapter",
-    "MAD4B_SCP_ETG_DFSB_Adapter",
-    "MAD4B_SCP_ETG_DFSB_Write_Adapter",
+    "MAD4B_SCP_DFSB_Adapter",
+    "MAD4B_SCP_DFSB_Write_Adapter",
     "MAD4B_SCP_Elementor_Adapter",
     "MAD4B_SCP_FluentForms_Adapter",
     "MAD4B_SCP_Full_Content_Operations_Adapter",
@@ -81,7 +81,7 @@
     "MAD4B_SCP_Firecrawl_Research_Adapter"
   ],
   "registered_hook_classes": [
-    "MAD4B_SCP_ETG_DFSB_Adapter",
+    "MAD4B_SCP_DFSB_Adapter",
     "MAD4B_SCP_Acceptance_Target_Adapter",
     "MAD4B_SCP_Native_Provider_Bridge_Adapter",
     "MAD4B_SCP_Provider_Canary_Adapter",
@@ -104,7 +104,7 @@
     "MAD4B_SCP_JetEngine_Features_Registration_Diagnostics_Adapter",
     "MAD4B_SCP_JetEngine_Features_API_Branch_Diagnostics_Adapter",
     "MAD4B_SCP_JetEngine_REST_Lifecycle_Diagnostics_Adapter",
-    "MAD4B_SCP_ETG_DFSB_Write_Adapter",
+    "MAD4B_SCP_DFSB_Write_Adapter",
     "MAD4B_SCP_IndexFlow_Routes_Adapter"
   ],
   "hook_contract": "hooks_may_register_only_exact_reviewed_trusted_bundle_classes",

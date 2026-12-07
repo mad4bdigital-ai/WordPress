@@ -10,9 +10,10 @@ policy=json.loads((root/'config/adapter-registration-policy.json').read_text())
 def must(ok,reason):
     if not ok: raise SystemExit("FAIL "+reason)
 must("'content' => array()" in read and "'admin' => array()" in read,"original read adapter changed scope")
-must("class-mad4b-scp-etg-dfsb-write-adapter.php" in boot,"writer not bootstrapped")
+must("class-mad4b-scp-dfsb-write-adapter.php" in boot,"canonical writer not bootstrapped")
+must("class-mad4b-scp-etg-dfsb-write-adapter.php" not in boot,"legacy writer still bootstrapped")
 name='MAD4B_SCP_ETG_DFSB_Write_Adapter'
-must(name in policy['approved_classes'] and name in policy['registered_hook_classes'],"writer lacks explicit reviewed registration")
+must(name not in policy['approved_classes'] and name not in policy['registered_hook_classes'],"legacy writer must not be registered")
 for fragment in (
     "protected function mutation_requires_certification(){return true;}",
     "'staging'===wp_get_environment_type()",
