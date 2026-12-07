@@ -364,7 +364,7 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( self::SUPPORTED_VERSION !== (string) DFSB_VERSION ) {
 			return new WP_Error(
 				'mad4b_etg_dfsb_version_drift',
-				'DFSB read adapter is pinned to the certified Alpha 13 service contract.',
+				'DFSB read adapter requires the exact supported neutral service version; inspect installed build identity before package reconciliation.',
 				array( 'supported_version' => self::SUPPORTED_VERSION, 'installed_version' => (string) DFSB_VERSION )
 			);
 		}
