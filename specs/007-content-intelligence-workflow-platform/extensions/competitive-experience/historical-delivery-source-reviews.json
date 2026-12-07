@@ -271,6 +271,40 @@
       ],
       "review_rationale": "Exact source review of two added explanatory comments on immutable historical delivery successor handling, compared with reviewed 4d00297c47356bf5cef21a8edf84c9acb2b6cdd9. No executable logic or authorization change. Historical archives unchanged; inherited-source and historical successor regression tests remain mandatory; CI-only, no live or owner authority.",
       "prior_source_blob_sha": "4d00297c47356bf5cef21a8edf84c9acb2b6cdd9"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "7b8476bbdd8c66a428016ba59ba474f3a1ed27e8",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "review_rationale": "Exact repository Git successor after e27cc2d release metadata synchronization. Original UI archive remains immutable. CI-only review, no production or owner authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "6525f5ced0be870e7b56042a16506a4eca4f777b",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_feature007_inherited_source_review.py"
+      ],
+      "review_rationale": "Exact repository Git successor after e27cc2d release metadata synchronization. Original UI archive remains immutable. CI-only review, no production or owner authorization."
     }
   ]
 }
