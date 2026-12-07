@@ -321,3 +321,7 @@ Git-reviewed PR base (not runtime deployment authorization): `0ea378f2b5874a4681
 ## Derived reviewed repository parent
 
 Git-reviewed PR base (not runtime deployment authorization): `f6c385e8806b52b970894cd46e12e005a75f4fc3`
+
+## Current PR base review (not historical release baseline)
+
+Current reviewed PR base: `002f5c29e40d65d5d61b5730ca39fd0133ac8a67`. Historical closure baselines above remain unchanged; this does not authorize production deployment.

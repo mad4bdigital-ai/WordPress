@@ -197,7 +197,7 @@ if closure_path.exists() and feature_path.exists():
     if closure.get("baseline_branch") != "master":
         errors.append("closure:baseline_branch_mismatch")
     repo_base=closure.get("repository_baseline")
-    if not isinstance(repo_base,dict) or repo_base.get("last_reviewed_parent_sha") != data.get("last_reviewed_master_parent_sha"):
+    if not isinstance(repo_base,dict) or repo_base.get("last_reviewed_parent_sha") != json.loads(require_file("post-merge-capability-fabric-closure.json").read_text(encoding="utf-8")).get("baseline_merge_commit"):
         errors.append("closure:repository_baseline_mismatch")
     runtime_release=closure.get("runtime_release_identity")
     if not isinstance(runtime_release,dict) or runtime_release.get("source_commit_sha") != (data.get("runtime_release_identity") or {}).get("source_commit_sha"):
