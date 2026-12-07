@@ -4,8 +4,8 @@
   "reviewed_base_sha": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 5452,
-  "changed_paths_sha256": "24328827ffa1c2d3606b9535fc4191bdba195ef4bd3cebe764739181b15ca82d",
+  "changed_file_count": 709,
+  "changed_paths_sha256": "a0b5dc07970429f657a1627b7a9a437dca83b5d7964dde3f95613b639390015f",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -9521,7 +9521,8 @@
       "path_globs": [
         "specs/007-content-intelligence-workflow-platform/feature.json",
         "specs/007-content-intelligence-workflow-platform/implementation-closure.json",
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-delivery.json"
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/validate_spec.py"
       ]
     },
     {
