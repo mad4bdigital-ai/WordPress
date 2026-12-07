@@ -40,6 +40,14 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         version=version_fields(data)[0].group(1)
         self.assertGreaterEqual(tuple(map(int,version.split(b'.'))),(0,4,139))
         self.assertEqual(replace_version(data,b'0.4.139'),reviewed)
+    def test_current_0143_exact_version_only_successor(self):
+        data=SOURCE.read_bytes()
+        self.assertEqual(blob(data),'bec87ece8e8699317ed61a1f09622e4a488e35a5')
+        self.assertEqual(version_fields(data)[0].group(1),b'0.4.143')
+        self.assertEqual(blob(replace_version(data,b'0.4.142')),'3d0cb4b16510f182f539aa2eb44eef37b6aee9b3')
+        self.assertEqual(replace_version(data,b'0.4.142'),subprocess.check_output(
+            ['git','cat-file','blob','3d0cb4b16510f182f539aa2eb44eef37b6aee9b3'],cwd=ROOT))
+
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
         self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)
