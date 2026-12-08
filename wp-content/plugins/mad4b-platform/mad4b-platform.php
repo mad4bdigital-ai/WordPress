@@ -169,3 +169,6 @@ add_action('plugins_loaded',static function():void{
 
 // Native owner for the former JetEngine carousel MU presentation hook.
 require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php';
+
+// Native tour share first-paint presentation owner.
+require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
