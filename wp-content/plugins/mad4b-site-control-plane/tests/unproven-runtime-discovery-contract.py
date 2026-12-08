@@ -2,6 +2,7 @@
 """Regression: stale self-update must not disable authenticated read discovery."""
 from pathlib import Path
 import subprocess
+import tempfile
 
 source = Path(__file__).resolve().parents[1] / "includes/class-mad4b-scp-reconnect-hardening.php"
 s = source.read_text()
@@ -47,5 +48,8 @@ $GLOBALS['read']=true;$grace['missing_build_provenance']=false;
 verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"wrong checkpoint allowed");
 echo "unproven-runtime-discovery-contract: PASS\n";
 """
-subprocess.run(["php", "--", str(source)], input=fixture, text=True, check=True)
+with tempfile.TemporaryDirectory() as tmp:
+    fixture_path = Path(tmp) / "fixture.php"
+    fixture_path.write_text(fixture)
+    subprocess.run(["php", str(fixture_path), str(source)], text=True, check=True)
 print("unproven-runtime-discovery-contract: PASS")
