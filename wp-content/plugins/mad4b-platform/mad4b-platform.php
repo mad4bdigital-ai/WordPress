@@ -228,3 +228,5 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-neutral-admin
 // Native asset hooks; asset files remain in MU assets directory.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-first-root-expanded.php';
 require_once __DIR__.'/modules/presentation/mu-batch/385-mad4b-scrolltop-hero-parity.php';
+
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-faq-brand-kit-style.php';
