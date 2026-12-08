@@ -49,11 +49,12 @@ $GLOBALS['opts']['mad4b_scp_runtime_convergence_v1']=$checkpoint;
 $r=MAD4B_SCP_Runtime_Convergence::retire_superseded_manual_checkpoint();
 if(($r['state']??'')!=='maintenance_fence_active_or_unverified')throw new Exception('active lease not fenced');
 if(!isset($GLOBALS['opts']['mad4b_scp_runtime_convergence_v1']))throw new Exception('checkpoint removed under active lease');
-echo "runtime-checkpoint-retirement-contract: PASS\\n";
+echo "runtime-checkpoint-retirement-contract: PASS\n";
 """
 # The PHP runner and test fixture share no temporary filesystem.
-php = "define('ABSPATH','/fixture/');\\n" + source + "\\n" + fixture
-run = subprocess.run(["php"], input="<?php\\n" + php, text=True, capture_output=True, check=False)
-assert run.returncode == 0, run.stderr + run.stdout\nassert "runtime-checkpoint-retirement-contract: PASS" in run.stdout, run.stdout
+php = "define('ABSPATH','/fixture/');\n" + source + "\n" + fixture
+run = subprocess.run(["php"], input="<?php\n" + php, text=True, capture_output=True, check=False)
+assert run.returncode == 0, run.stderr + run.stdout
+assert "runtime-checkpoint-retirement-contract: PASS" in run.stdout, run.stdout
 assert not run.stderr.strip(), run.stderr
 print("runtime-checkpoint-retirement-contract: PASS")
