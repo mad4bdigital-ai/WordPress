@@ -11,7 +11,7 @@ from pathlib import Path
 REQUIRED_ROUTES = ('/tours-and-activities/', '/tours-and-activities/nile-cruise-luxor-to-aswan-5-days/')
 
 
-def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, jet_search=None, facet_navigation=None, facet_destinations=None):
+def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, jet_search=None, facet_navigation=None, facet_destinations=None, facet_contract=None):
     checks = {}
     for path in REQUIRED_ROUTES:
         item = archive.get('comparisons', {}).get(path, {})
@@ -52,6 +52,13 @@ def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, 
         item.get('reference', {}).get('tour_links') == item.get('variant', {}).get('tour_links') and
         item.get('reference', {}).get('link_digest') == item.get('variant', {}).get('link_digest')
         for item in routes.values())
+    # This scoped contract qualifies the mega-menu only. AJAX elsewhere stays blocked.
+    checks['facets:interaction_contract'] = bool(facet_contract) and (
+        facet_contract.get('status') == 'PASS' and
+        facet_contract.get('scope') == 'mad4b-tour-query-mega-menu-only' and
+        facet_contract.get('mechanism') == 'permalink-navigation' and
+        facet_contract.get('global_ajax_waived') is False and
+        bool(facet_contract.get('checks')) and all(facet_contract['checks'].values()))
     checks['search:jet_search_result_identity'] = bool(jet_search) and (
         jet_search.get('status') == 'PASS' and jet_search.get('result_identity_parity') is True
         and jet_search.get('reference', {}).get('items', 0) > 0
@@ -77,6 +84,7 @@ def main():
     p.add_argument('--jet-search', type=Path)
     p.add_argument('--facet-navigation', type=Path)
     p.add_argument('--facet-destinations', type=Path)
+    p.add_argument('--facet-contract', type=Path)
     args = p.parse_args()
     def load(path): return json.loads(path.read_text())
     report = evaluate(load(args.archive), load(args.browser), load(args.preferences),
@@ -84,7 +92,8 @@ def main():
                       media=load(args.media) if args.media else None,
                       jet_search=load(args.jet_search) if args.jet_search else None,
                       facet_navigation=load(args.facet_navigation) if args.facet_navigation else None,
-                      facet_destinations=load(args.facet_destinations) if args.facet_destinations else None)
+                      facet_destinations=load(args.facet_destinations) if args.facet_destinations else None,
+                      facet_contract=load(args.facet_contract) if args.facet_contract else None)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'status': report['status'], 'passed': report['passed'],

@@ -76,3 +76,17 @@ class FacetEvidenceTest(unittest.TestCase):
                  'variant': {'http': '500', 'tour_links': 2, 'link_digest': 'a'}}
         result = module.evaluate({}, {}, {}, facet_destinations={'routes': {'/day-tours/': route}})
         self.assertFalse(result['checks']['facets:filtered_destination_parity'])
+
+class ScopedFacetContractTest(unittest.TestCase):
+    def test_scoped_contract_cannot_waive_global_ajax(self):
+        contract={'status':'PASS','scope':'mad4b-tour-query-mega-menu-only',
+                  'mechanism':'permalink-navigation','global_ajax_waived':False,
+                  'checks':{'php:anchor_navigation':True}}
+        result=module.evaluate({}, {}, {}, facet_contract=contract)
+        self.assertTrue(result['checks']['facets:interaction_contract'])
+        self.assertIn('filters:ajax_result_parity',result['blockers'])
+    def test_forged_global_waiver_is_rejected(self):
+        contract={'status':'PASS','scope':'mad4b-tour-query-mega-menu-only',
+                  'mechanism':'permalink-navigation','global_ajax_waived':True,
+                  'checks':{'php:anchor_navigation':True}}
+        self.assertFalse(module.evaluate({}, {}, {}, facet_contract=contract)['checks']['facets:interaction_contract'])
