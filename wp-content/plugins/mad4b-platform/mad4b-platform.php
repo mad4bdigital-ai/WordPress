@@ -259,3 +259,10 @@ require_once __DIR__.'/modules/presentation/mu-batch/445-mad4b-header-select-laz
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php';
 
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php';
+
+// Isolated parity-qualified MU batch; load only after MU retirement.
+if (!is_file(WPMU_PLUGIN_DIR.'/402-wayfa-safe-elementor-css-segments.php')) require_once __DIR__.'/modules/presentation/mu-batch/402-wayfa-safe-elementor-css-segments.php';
+if (!is_file(WPMU_PLUGIN_DIR.'/409-mad4b-tour-visibility-recovery.php')) require_once __DIR__.'/modules/presentation/mu-batch/409-mad4b-tour-visibility-recovery.php';
+if (!is_file(WPMU_PLUGIN_DIR.'/410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
+if (!is_file(WPMU_PLUGIN_DIR.'/412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
+if (!is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
