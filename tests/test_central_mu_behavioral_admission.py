@@ -50,3 +50,15 @@ class IndependentEvidenceTest(unittest.TestCase):
         self.assertTrue(result['checks']['assets:runtime_registry_parity'])
         self.assertFalse(result['checks']['media:archive_availability_and_hash_parity'])
         self.assertFalse(result['release_authorized'])
+
+class JetSearchIndependentGateTest(unittest.TestCase):
+    def test_jet_search_pass_does_not_waive_filter_ajax(self):
+        signature = {'items': 22, 'post_count': 22, 'normalized_link_digest': 'abc'}
+        result = module.evaluate({}, {}, {}, jet_search={
+            'status': 'PASS', 'result_identity_parity': True,
+            'reference': signature, 'variant': dict(signature)})
+        self.assertTrue(result['checks']['search:jet_search_result_identity'])
+        self.assertIn('filters:ajax_result_parity', result['blockers'])
+
+    def test_missing_jet_search_is_hold(self):
+        self.assertIn('search:jet_search_result_identity', module.evaluate({}, {}, {})['blockers'])

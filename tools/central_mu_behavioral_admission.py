@@ -11,7 +11,7 @@ from pathlib import Path
 REQUIRED_ROUTES = ('/tours-and-activities/', '/tours-and-activities/nile-cruise-luxor-to-aswan-5-days/')
 
 
-def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None):
+def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, jet_search=None):
     checks = {}
     for path in REQUIRED_ROUTES:
         item = archive.get('comparisons', {}).get(path, {})
@@ -38,6 +38,12 @@ def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None):
     checks['commercial:approved_market_save'] = api.get('approved_market_save_pass') is True
     checks['commercial:price_revalidation'] = api.get('price_revalidation_pass') is True
     checks['filters:ajax_result_parity'] = api.get('ajax_filter_result_parity_pass') is True
+    # Jet Search is a separate REST endpoint, not JetSmartFilters. Never use
+    # search-result parity to waive the filter AJAX requirement.
+    checks['search:jet_search_result_identity'] = bool(jet_search) and (
+        jet_search.get('status') == 'PASS' and jet_search.get('result_identity_parity') is True
+        and jet_search.get('reference', {}).get('items', 0) > 0
+        and jet_search.get('reference') == jet_search.get('variant'))
     checks['editor:authenticated_draft_preview'] = api.get('authenticated_draft_preview_pass') is True
     # Missing independent evidence is a blocker; never assume prior parity.
     checks['assets:runtime_registry_parity'] = bool(runtime_assets) and runtime_assets.get('runtime_parity_verified') is True
@@ -56,11 +62,13 @@ def main():
         p.add_argument('--' + arg, type=Path, required=True)
     p.add_argument('--runtime-assets', type=Path)
     p.add_argument('--media', type=Path)
+    p.add_argument('--jet-search', type=Path)
     args = p.parse_args()
     def load(path): return json.loads(path.read_text())
     report = evaluate(load(args.archive), load(args.browser), load(args.preferences),
                       runtime_assets=load(args.runtime_assets) if args.runtime_assets else None,
-                      media=load(args.media) if args.media else None)
+                      media=load(args.media) if args.media else None,
+                      jet_search=load(args.jet_search) if args.jet_search else None)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'status': report['status'], 'passed': report['passed'],
