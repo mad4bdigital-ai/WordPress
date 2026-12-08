@@ -44,7 +44,16 @@ verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"
 $GLOBALS['logged']=true;$GLOBALS['read']=false;
 verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"no-read allowed");
 $GLOBALS['read']=true;$grace['missing_build_provenance']=false;
-verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"wrong checkpoint allowed");
+verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"unverified checkpoint allowed");
+$grace['exact_runtime_identity_match']=true;
+verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===true,"current checkpoint diagnostics denied");
+foreach(['mad4b-write-execute','mad4b-read-execute','mad4b-enrollment-execute'] as $tool){
+  verify($m->invoke(null,new Request($tool),$grace,true)===false,"current checkpoint execution allowed: ".$tool);
+}
+$grace['state']='blocked';
+verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===true,"blocked checkpoint diagnostics denied");
+$grace['active']=false;
+verify($m->invoke(null,new Request('mad4b-tool-discover'),$grace,true)===false,"inactive checkpoint exception allowed");
 echo "unproven-runtime-discovery-contract: PASS\n";
 """
 # PHP may run in a different container/filesystem than the Python test runner.
