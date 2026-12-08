@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Fail-closed behavioral evidence gate for isolated Central MU -> Native batches.
+
+Never mutates WordPress, Git, or the runtime. A rendered page is not AJAX parity;
+a registered script is not proof that a browser executed it.
+"""
+import argparse
+import json
+from pathlib import Path
+
+REQUIRED_ROUTES = ('/tours-and-activities/', '/tours-and-activities/nile-cruise-luxor-to-aswan-5-days/')
+
+
+def evaluate(archive, browser, preferences, *, require_complete=False):
+    checks = {}
+    for path in REQUIRED_ROUTES:
+        item = archive.get('comparisons', {}).get(path, {})
+        for key in ('status_equal', 'filter_markers_equal', 'filter_widgets_equal',
+                    'tour_links_equal', 'script_handles_equal'):
+            checks[f'render:{path}:{key}'] = item.get(key) is True
+        modes = archive.get('modes', {})
+        checks[f'render:{path}:http_200_both'] = all(
+            modes.get(mode, {}).get(path, {}).get('status') == '200'
+            for mode in ('reference', 'variant'))
+    for mode in ('reference', 'variant'):
+        page = browser.get(mode, {})
+        checks[f'browser:{mode}:no_js_errors'] = page.get('page_errors') == []
+        checks[f'browser:{mode}:market_panel'] = page.get('market_panel', {}).get('pass') is True
+        checks[f'browser:{mode}:menu'] = page.get('menu_click', {}).get('open_close_pass') is True
+        checks[f'browser:{mode}:zero_local_resource_failures'] = page.get('stats', {}).get('failed') == 0
+        checks[f'browser:{mode}:script_executed'] = all(
+            root.get('init') == '1' for root in page.get('market_script_state', {}).get('roots', [])) and bool(
+            page.get('market_script_state', {}).get('roots'))
+    api = preferences.get('reference_and_native', {})
+    checks['api:state_http_200'] = api.get('state_route_http') == 200
+    checks['api:reject_missing_origin'] = api.get('country_apply_without_origin_http') == 403
+    # No synthetic assertion of functional market save, AJAX, or draft preview.
+    checks['commercial:approved_market_save'] = api.get('approved_market_save_pass') is True
+    checks['commercial:price_revalidation'] = api.get('price_revalidation_pass') is True
+    checks['filters:ajax_result_parity'] = api.get('ajax_filter_result_parity_pass') is True
+    checks['editor:authenticated_draft_preview'] = api.get('authenticated_draft_preview_pass') is True
+    blocking = [key for key, passed in checks.items() if not passed]
+    return {'schema': 'central-mu-behavioral-admission.v1', 'checks': checks,
+            'passed': sum(checks.values()), 'total': len(checks), 'blockers': blocking,
+            'release_authorized': not blocking, 'retirement_authorized': False,
+            'mutations': 'none', 'status': 'PASS' if not blocking else 'HOLD'}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    for arg in ('archive', 'browser', 'preferences', 'output'):
+        p.add_argument('--' + arg, type=Path, required=True)
+    args = p.parse_args()
+    def load(path): return json.loads(path.read_text())
+    report = evaluate(load(args.archive), load(args.browser), load(args.preferences))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2) + '\n')
+    print(json.dumps({'status': report['status'], 'passed': report['passed'],
+                      'total': report['total'], 'blockers': report['blockers']}))
+    raise SystemExit(0 if report['release_authorized'] else 2)
+
+
+if __name__ == '__main__':
+    main()

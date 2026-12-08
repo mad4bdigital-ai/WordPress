@@ -1,0 +1,38 @@
+import importlib.util
+import pathlib
+import unittest
+
+P = pathlib.Path(__file__).resolve().parents[1] / 'tools/central_mu_behavioral_admission.py'
+spec = importlib.util.spec_from_file_location('behavioral_admission', P)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class BehavioralAdmissionTest(unittest.TestCase):
+    def test_empty_evidence_fails_closed(self):
+        result = module.evaluate({}, {}, {})
+        self.assertEqual(result['status'], 'HOLD')
+        self.assertFalse(result['release_authorized'])
+        self.assertFalse(result['retirement_authorized'])
+
+    def test_positive_render_cannot_waive_ajax_or_market(self):
+        paths = module.REQUIRED_ROUTES
+        keys = ('status_equal', 'filter_markers_equal', 'filter_widgets_equal', 'tour_links_equal', 'script_handles_equal')
+        archive = {'comparisons': {p: {k: True for k in keys} for p in paths},
+                   'modes': {m: {p: {'status': '200'} for p in paths} for m in ('reference', 'variant')}}
+        browser = {m: {'page_errors': [], 'market_panel': {'pass': True},
+                       'menu_click': {'open_close_pass': True}, 'stats': {'failed': 0},
+                       'market_script_state': {'roots': [{'init': '1'}]}}
+                   for m in ('reference', 'variant')}
+        result = module.evaluate(archive, browser, {'reference_and_native': {'state_route_http': 200, 'country_apply_without_origin_http': 403}})
+        self.assertIn('filters:ajax_result_parity', result['blockers'])
+        self.assertIn('commercial:approved_market_save', result['blockers'])
+        self.assertFalse(result['release_authorized'])
+
+    def test_missing_resource_blocks_release(self):
+        result = module.evaluate({}, {'reference': {'stats': {'failed': 12}}}, {})
+        self.assertIn('browser:reference:zero_local_resource_failures', result['blockers'])
+
+
+if __name__ == '__main__':
+    unittest.main()
