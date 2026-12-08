@@ -141,10 +141,10 @@ $result = mad4b_map( 'tenant:agency' );
 mad4b_assert( is_wp_error( $result ) && 'mad4b_oauth_subject_user_mapping_required' === $result->get_error_code(), 'tenant subject cannot become an admin implicitly' );
 mad4b_assert( 1 === $GLOBALS['mad4b_test_current_user'], 'tenant subject leaves compatibility owner untouched and denied' );
 
-// Removing an enrolled user immediately invalidates the subject at the mapping boundary.
-$GLOBALS['mad4b_test_enrolled_users'] = array( 7 );
+// Revoking the linked WordPress connection capability immediately invalidates the subject.
+$GLOBALS['mad4b_test_user_caps'][8] = array();
 $result = mad4b_map( 'user:8' );
-mad4b_assert( is_wp_error( $result ) && 'mad4b_oauth_subject_user_not_enrolled' === $result->get_error_code(), 'deprovisioned user is denied without token re-interpretation' );
+mad4b_assert( is_wp_error( $result ) && 'mad4b_oauth_subject_user_not_enrolled' === $result->get_error_code(), 'user without linked connection capability is denied without token re-interpretation' );
 
 // Remapping never runs unless the cryptographic resource bridge already verified the bearer.
 MAD4B_SCP_OAuth_Resource_Bridge::$verified = false;
