@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Compare live MU hashes to source and native owners without granting retirement."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def classify(live_hashes, mu_dir, native_dirs):
+    source = {p.name: digest(p) for p in mu_dir.glob('*.php') if p.is_file() and not p.is_symlink()}
+    native = {}
+    for directory in native_dirs:
+        if not directory.exists():
+            continue
+        for path in directory.rglob('*.php'):
+            if path.is_file() and not path.is_symlink() and not any(part in ('tests', 'vendor', 'backup', 'legacy-mu-tree') for part in path.parts):
+                native.setdefault(digest(path), []).append(str(path))
+    rows = []
+    for name, sha in sorted(live_hashes.items()):
+        if not name.endswith('.php') or '/' in name or len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):
+            raise ValueError('INVALID_LIVE_HASH_ROW')
+        match = sorted(native.get(sha, []))
+        state = ('native_exact_candidate' if match else 'source_same' if source.get(name) == sha
+                 else 'source_changed' if name in source else 'live_only')
+        rows.append({'file': name, 'sha256': sha, 'state': state, 'native_exact_candidates': match,
+                     'source_same_name': name in source, 'source_sha256': source.get(name),
+                     'native_owner_verified': False, 'retirement_authorized': False})
+    return {'schema': 'central-mu-live-source-drift.v1', 'live_total': len(rows),
+            'source_total': len(source), 'source_only': sorted(set(source)-set(live_hashes)),
+            'rows': rows, 'mutations': 'none', 'retirement_authorized': 0}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--live-sha256', type=Path, required=True)
+    parser.add_argument('--wp-content', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    hashes = {}
+    for line in args.live_sha256.read_text().splitlines():
+        sha, name = line.split(maxsplit=1)
+        name = Path(name).name
+        if name in hashes:
+            raise ValueError('DUPLICATE_LIVE_FILE:' + name)
+        hashes[name] = sha
+    root = args.wp_content
+    result = classify(hashes, root/'mu-plugins', [root/'plugins/mad4b-platform', root/'plugins/mad4b-experience'])
+    args.output.write_text(json.dumps(result, indent=2) + '\n')
+    from collections import Counter
+    print(json.dumps({'live': result['live_total'], 'source': result['source_total'],
+                      'states': dict(Counter(x['state'] for x in result['rows'])),
+                      'source_only': len(result['source_only'])}))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,35 @@
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+from tools.central_mu_live_source_drift import classify
+
+
+class DriftTest(unittest.TestCase):
+    def test_exact_native_candidate_is_not_retirement_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            mu = root/'mu'; mu.mkdir()
+            native = root/'native'; native.mkdir()
+            (mu/'same.php').write_bytes(b'same')
+            (native/'moved.php').write_bytes(b'moved')
+            sha = lambda b: hashlib.sha256(b).hexdigest()
+            report = classify({'same.php': sha(b'same'), 'old.php': sha(b'moved'),
+                               'different.php': sha(b'new')}, mu, [native])
+            rows = {r['file']: r for r in report['rows']}
+            self.assertEqual(rows['old.php']['state'], 'native_exact_candidate')
+            self.assertEqual(rows['same.php']['state'], 'source_same')
+            self.assertEqual(rows['different.php']['state'], 'live_only')
+            self.assertEqual(report['retirement_authorized'], 0)
+            self.assertTrue(all(not r['retirement_authorized'] for r in rows.values()))
+
+    def test_invalid_hash_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root/'mu').mkdir()
+            with self.assertRaises(ValueError):
+                classify({'bad.php': 'invalid'}, root/'mu', [])
+
+
+if __name__ == '__main__':
+    unittest.main()
