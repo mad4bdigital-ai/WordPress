@@ -221,3 +221,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-permalink
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-parent-redirect.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-neutral-admin-links.php';
