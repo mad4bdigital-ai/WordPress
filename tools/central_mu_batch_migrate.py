@@ -17,10 +17,10 @@ def run(cmd, timeout=75):
     if r.returncode:raise RuntimeError(f'{cmd[0]} failed: {r.stderr[-700:]} {r.stdout[-300:]}')
     return r.stdout
 
-def execute(root, source, quarantine, apply):
+def execute(root, source, quarantine, apply, filenames=FILES):
     mu=root/'mu-plugins'; native=root/'plugins/mad4b-platform'; src=source/'wp-content/plugins/mad4b-platform'; target=native/'modules/presentation/mu-batch'; entry=native/'mad4b-platform.php'; src_entry=src/'mad4b-platform.php'
     manifest=[]
-    for name in FILES:
+    for name in filenames:
         original=mu/name
         if not original.is_file():raise RuntimeError('MU source missing: '+name)
         payload=original.read_bytes();body=payload.decode('utf-8')
@@ -31,12 +31,12 @@ def execute(root, source, quarantine, apply):
     if not apply:return {'state':'dry_run','files':manifest}
     quarantine.mkdir(parents=True,exist_ok=False)
     entry_backup=quarantine/'platform-entry-before.php';shutil.copy2(entry,entry_backup)
-    moved=[];created=[]
+    moved=[];created=[];source_created=[];source_backup=src_entry.read_bytes()
     try:
-        additions='\n// Hash-qualified native presentation migration batch.\n'+''.join("require_once __DIR__.'/modules/presentation/mu-batch/"+name+"';\n" for name in FILES)
+        additions='\n// Hash-qualified native presentation migration batch.\n'+''.join("require_once __DIR__.'/modules/presentation/mu-batch/"+name+"';\n" for name in filenames)
         for item in manifest:
             name=item['name'];dest=target/name;dest.write_bytes((mu/name).read_bytes());os.chmod(dest,0o644);created.append(dest)
-            srcdest=src/'modules/presentation/mu-batch'/name;srcdest.parent.mkdir(parents=True,exist_ok=True);srcdest.write_bytes(dest.read_bytes());os.chmod(srcdest,0o644)
+            srcdest=src/'modules/presentation/mu-batch'/name;srcdest.parent.mkdir(parents=True,exist_ok=True);srcdest.write_bytes(dest.read_bytes());os.chmod(srcdest,0o644);source_created.append(srcdest)
         run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','php','-l','/var/www/html/wp-content/plugins/mad4b-platform/mad4b-platform.php'])
         for dest in created:run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','php','-l','/var/www/html/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'+dest.name])
         with entry.open('a') as fp:fp.write(additions)
@@ -55,10 +55,13 @@ def execute(root, source, quarantine, apply):
         shutil.copy2(entry_backup,entry)
         for previous,original in reversed(moved):shutil.move(str(previous),str(original))
         for dest in created:dest.unlink(missing_ok=True)
+        src_entry.write_bytes(source_backup)
+        for dest in source_created:dest.unlink(missing_ok=True)
         # Source tree files are left for review, but native runtime is fully restored.
         raise
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--source',type=Path,required=True);p.add_argument('--quarantine',type=Path,required=True);p.add_argument('--apply',action='store_true');a=p.parse_args()
-    try:print(json.dumps(execute(a.wp_content,a.source,a.quarantine,a.apply),indent=2))
+    p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--source',type=Path,required=True);p.add_argument('--quarantine',type=Path,required=True);p.add_argument('--apply',action='store_true');p.add_argument('--files',nargs='+',default=list(FILES));a=p.parse_args()
+    if len(set(a.files))!=len(a.files) or not 1<=len(a.files)<=20 or any('/' in f or not f.endswith('.php') for f in a.files):raise SystemExit('INVALID_FILE_SELECTION')
+    try:print(json.dumps(execute(a.wp_content,a.source,a.quarantine,a.apply,a.files),indent=2))
     except Exception as e:print('BATCH_FAILED_ROLLED_BACK:',e,file=sys.stderr);sys.exit(1)

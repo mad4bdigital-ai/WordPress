@@ -192,3 +192,10 @@ require_once __DIR__.'/modules/presentation/mu-batch/439-mad4b-elementor-anchor-
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-country-aware-home-headings.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-context-cache-isolation.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-public-legal-pages.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-hero-font-preload.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-background-repair.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-reviews-gallery-layout-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-secondary-paint.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-wpml-conversion.php';
