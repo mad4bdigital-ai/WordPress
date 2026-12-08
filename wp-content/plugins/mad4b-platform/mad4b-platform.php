@@ -218,3 +218,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-feature009-mobile-fil
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-permalink-invalidation.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-parent-redirect.php';
