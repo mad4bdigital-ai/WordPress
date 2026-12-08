@@ -62,3 +62,17 @@ class JetSearchIndependentGateTest(unittest.TestCase):
 
     def test_missing_jet_search_is_hold(self):
         self.assertIn('search:jet_search_result_identity', module.evaluate({}, {}, {})['blockers'])
+
+class FacetEvidenceTest(unittest.TestCase):
+    def test_navigation_parity_does_not_waive_ajax(self):
+        result = module.evaluate({}, {}, {}, facet_navigation={
+            'status': 'PASS', 'reference_count': 30, 'variant_count': 30,
+            'reference_digest': 'abc', 'variant_digest': 'abc'})
+        self.assertTrue(result['checks']['facets:permalink_navigation_parity'])
+        self.assertIn('filters:ajax_result_parity', result['blockers'])
+
+    def test_destination_parity_requires_http_and_links(self):
+        route = {'reference': {'http': '200', 'tour_links': 2, 'link_digest': 'a'},
+                 'variant': {'http': '500', 'tour_links': 2, 'link_digest': 'a'}}
+        result = module.evaluate({}, {}, {}, facet_destinations={'routes': {'/day-tours/': route}})
+        self.assertFalse(result['checks']['facets:filtered_destination_parity'])

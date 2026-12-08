@@ -11,7 +11,7 @@ from pathlib import Path
 REQUIRED_ROUTES = ('/tours-and-activities/', '/tours-and-activities/nile-cruise-luxor-to-aswan-5-days/')
 
 
-def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, jet_search=None):
+def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, jet_search=None, facet_navigation=None, facet_destinations=None):
     checks = {}
     for path in REQUIRED_ROUTES:
         item = archive.get('comparisons', {}).get(path, {})
@@ -40,6 +40,18 @@ def evaluate(archive, browser, preferences, *, runtime_assets=None, media=None, 
     checks['filters:ajax_result_parity'] = api.get('ajax_filter_result_parity_pass') is True
     # Jet Search is a separate REST endpoint, not JetSmartFilters. Never use
     # search-result parity to waive the filter AJAX requirement.
+    checks['facets:permalink_navigation_parity'] = bool(facet_navigation) and (
+        facet_navigation.get('status') == 'PASS' and facet_navigation.get('reference_count', 0) > 0
+        and facet_navigation.get('reference_count') == facet_navigation.get('variant_count')
+        and facet_navigation.get('reference_digest') == facet_navigation.get('variant_digest'))
+    routes = (facet_destinations or {}).get('routes', {})
+    checks['facets:filtered_destination_parity'] = bool(routes) and all(
+        item.get('reference', {}).get('http') == '200' and
+        item.get('variant', {}).get('http') == '200' and
+        item.get('reference', {}).get('tour_links', 0) > 0 and
+        item.get('reference', {}).get('tour_links') == item.get('variant', {}).get('tour_links') and
+        item.get('reference', {}).get('link_digest') == item.get('variant', {}).get('link_digest')
+        for item in routes.values())
     checks['search:jet_search_result_identity'] = bool(jet_search) and (
         jet_search.get('status') == 'PASS' and jet_search.get('result_identity_parity') is True
         and jet_search.get('reference', {}).get('items', 0) > 0
@@ -63,12 +75,16 @@ def main():
     p.add_argument('--runtime-assets', type=Path)
     p.add_argument('--media', type=Path)
     p.add_argument('--jet-search', type=Path)
+    p.add_argument('--facet-navigation', type=Path)
+    p.add_argument('--facet-destinations', type=Path)
     args = p.parse_args()
     def load(path): return json.loads(path.read_text())
     report = evaluate(load(args.archive), load(args.browser), load(args.preferences),
                       runtime_assets=load(args.runtime_assets) if args.runtime_assets else None,
                       media=load(args.media) if args.media else None,
-                      jet_search=load(args.jet_search) if args.jet_search else None)
+                      jet_search=load(args.jet_search) if args.jet_search else None,
+                      facet_navigation=load(args.facet_navigation) if args.facet_navigation else None,
+                      facet_destinations=load(args.facet_destinations) if args.facet_destinations else None)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'status': report['status'], 'passed': report['passed'],
