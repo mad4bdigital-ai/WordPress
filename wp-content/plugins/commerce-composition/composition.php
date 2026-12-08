@@ -2,10 +2,27 @@
 /**
  * Plugin Name: Commerce Composition
  * Description: Channel-aware, policy-driven product and package composition. No product or order replacement.
- * Version: 0.16.13
+ * Version: 0.16.14
  * Requires PHP: 8.1
  */
 defined('ABSPATH') || exit;
+// Native accommodation owner: retain the historical MU dependency order.
+// Load only after plugins_loaded so shared-product adapters are available.
+add_action('plugins_loaded', static function (): void {
+    if (class_exists('MAD4B_Accommodation_Policy_Component', false)) return;
+    $root = WPMU_PLUGIN_DIR . '/shared-product-core/';
+    foreach ([
+        'shared_product_tour_context' => 'pricing/strategy-registry.php',
+        'shared_product_rate_related_options' => 'adapters/tour-rate-related-options.php',
+    ] as $symbol => $relative) {
+        if (function_exists($symbol)) continue;
+        $path = $root . $relative;
+        if (!is_file($path) || !is_readable($path)) return;
+        require_once $path;
+    }
+    $component = __DIR__ . '/includes/AccommodationPolicyComponent.php';
+    if (is_file($component) && is_readable($component)) require_once $component;
+}, 25);
 require_once __DIR__ . '/includes/Channels.php';
 require_once __DIR__ . '/includes/Classification.php';
 require_once __DIR__ . '/includes/SourceClassifier.php';

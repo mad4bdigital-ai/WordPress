@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.17
+ * Version: 0.1.18
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -40,6 +40,24 @@ require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.p
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
 require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
+// Native owner for shared last-minute policy; keep the original MU source
+// and its priority while allowing the compatibility loader to be retired.
+add_action('plugins_loaded', static function (): void {
+    $presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+    $commerce = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+    if (!$presentation && !$commerce) return;
+    $root = WPMU_PLUGIN_DIR . '/shared-product-core/pricing/';
+    foreach ([
+        'MAD4B_Shared_Inventory_Signal_V1' => 'inventory-signal-v1.php',
+        'MAD4B_Shared_Last_Minute_V1' => 'last-minute-policy-v1.php',
+        'MAD4B_Last_Minute_Campaign_Events_V1' => 'campaign-event-v1.php',
+    ] as $symbol => $relative) {
+        if (class_exists($symbol, false)) continue;
+        $file = $root . $relative;
+        if (is_file($file) && is_readable($file)) require_once $file;
+    }
+}, 7);
+
 // The native price unit resolver is shared presentation infrastructure.
 // It must remain available even when checkout/supplier Commerce Runtime is
 // disabled. Never load a financial mutation adapter from this boot path.
@@ -123,7 +141,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.17';
+ public const VERSION='0.1.18';
  public static function installed():bool {return true;}
 }
 
