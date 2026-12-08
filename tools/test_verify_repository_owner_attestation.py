@@ -46,12 +46,28 @@ def comment(actor: str, sha: str, cid: int = 1) -> dict:
         "updated_at": "2026-09-25T00:00:00Z",
     }
 
-def run_case(comments, live_head=HEAD):
+def review(actor, sha, rid=10, state="COMMENTED", commit_id=None):
+    return {
+        "id": rid, "user": {"login": actor},
+        "body": f"OWNER_ATTEST_SINGLE_OWNER\nexact_head_sha: {sha}",
+        "author_association": "OWNER", "state": state,
+        "commit_id": sha if commit_id is None else commit_id,
+        "submitted_at": "2026-09-26T00:00:00Z",
+    }
+
+def run_case(comments, live_head=HEAD, reviews=(), final_head=None):
+    pr_reads = 0
     def fake(endpoint: str):
+        nonlocal pr_reads
+        if "/reviews?" in endpoint:
+            page = int(endpoint.rsplit("page=", 1)[1])
+            return list(reviews)[(page - 1)*100:page*100]
         if "/pulls/" in endpoint:
-            return {"head": {"sha": live_head}}
+            pr_reads += 1
+            return {"head": {"sha": live_head if pr_reads == 1 or final_head is None else final_head}}
         if "/issues/" in endpoint and "/comments" in endpoint:
-            return comments
+            page = int(endpoint.rsplit("page=", 1)[1])
+            return comments[(page - 1)*100:page*100]
         raise AssertionError(f"unexpected endpoint: {endpoint}")
     old = mod.gh_json
     mod.gh_json = fake
@@ -87,5 +103,44 @@ except ValueError as exc:
     assert "pull-request head changed" in str(exc)
 else:
     raise AssertionError("head drift unexpectedly verified")
+
+for state in ("COMMENTED", "APPROVED"):
+    result = run_case([], reviews=[review(OWNER, HEAD, state=state)])
+    assert result["verified"] is True
+    selected = result["selected_attestation"]
+    assert selected["source_kind"] == "pull_request_review"
+    assert selected["review_id"] == 10 and selected["comment_id"] is None
+
+result = run_case([comment(OWNER, HEAD)], reviews=[review(OWNER, HEAD)])
+assert result["matching_attestation_count"] == 2
+assert result["selected_attestation"]["review_id"] == 10
+
+def deny(reviews, **kwargs):
+    try:
+        run_case([], reviews=reviews, **kwargs)
+    except ValueError:
+        return
+    raise AssertionError("invalid review unexpectedly verified")
+
+for row in (
+    review("someone-else", HEAD),
+    review(OWNER, OTHER),
+    review(OWNER, HEAD, commit_id=OTHER),
+    review(OWNER, HEAD, state="PENDING"),
+    review(OWNER, HEAD, state="DISMISSED"),
+    review(OWNER, HEAD, state="CHANGES_REQUESTED"),
+    dict(review(OWNER, HEAD), submitted_at=None),
+    dict(review(OWNER, HEAD), body="approved"),
+    dict(review(OWNER, HEAD), id=0),
+):
+    deny([row])
+deny([review(OWNER, HEAD)], final_head=OTHER)
+result = run_case([], reviews=[review(OWNER, OTHER), review(OWNER, HEAD, rid=11)])
+assert result["stale_authorized_attestation_count"] == 1
+
+# A valid owner review can appear beyond the first API page.
+result = run_case([], reviews=[review("other", HEAD, rid=i+1) for i in range(100)]
+                  + [review(OWNER, HEAD, rid=101)])
+assert result["selected_attestation"]["review_id"] == 101
 
 print("mad4b.repository-owner-attestation.v1: PASS")
