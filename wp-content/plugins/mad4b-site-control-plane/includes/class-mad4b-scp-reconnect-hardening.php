@@ -1043,6 +1043,23 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		return ( $protocol || $read ) && self::historical_exact_package_recovery_lane( $grace, true );
 	}
 
+	/** Transport admission only: execution retains all write authorization gates. */
+	private static function historical_user_write_transport_admission( $request, $grace, $post_auth_phase ) {
+		if ( ! $post_auth_phase || empty( $grace['active'] )
+			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| empty( $grace['missing_build_provenance'] )
+			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
+			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'edit_posts' )
+			|| ! class_exists( 'MAD4B_SCP_Policy', false ) || ! MAD4B_SCP_Policy::can_mutate()
+			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
+			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
+			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
+		$rpc = $request->get_json_params();
+		return is_array( $rpc ) && 'tools/call' === ( $rpc['method'] ?? null )
+			&& is_array( $rpc['params'] ?? null )
+			&& 'mad4b-write-execute' === ( $rpc['params']['name'] ?? null );
+	}
+
 	private static function historical_authenticated_read_tool_admission( $request, $grace, $post_auth_phase ) {
 		if ( ! $post_auth_phase || empty($grace['active'])
 			|| ( empty($grace['historical_mcp_read_safe'])
@@ -1239,7 +1256,8 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ( '/mcp/mad4b-chatgpt' === $route
 				&& ( self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase )
 					|| self::unproven_runtime_diagnostic_admission( $request, $restart_grace, $post_auth_phase )
-					|| self::capability_scoped_verified_read_admission( $request, $restart_grace, $post_auth_phase ) ) );
+					|| self::capability_scoped_verified_read_admission( $request, $restart_grace, $post_auth_phase )
+					|| self::historical_user_write_transport_admission( $request, $restart_grace, $post_auth_phase ) ) );
 		if ( ! empty( $restart_grace['active'] ) && ! $historical_read_admission ) {
 			$retryable = ! array_key_exists( 'retryable', $restart_grace ) || ! empty( $restart_grace['retryable'] );
 			$retry = isset( $restart_grace['retry_after_seconds'] ) ? min( 120, absint( $restart_grace['retry_after_seconds'] ) ) : 0;
