@@ -28,4 +28,15 @@ class SmartPlanTests(unittest.TestCase):
             self.assertEqual(d['candidate_count'],0)
             self.assertTrue(all(x['risk_reasons'] for x in d['files']))
 
+    def test_direct_include_creates_group_without_authorization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'mu-plugins').mkdir();(root/'plugins').mkdir()
+            (root/'mu-plugins'/'a.php').write_text("<?php require __DIR__ . '/b.php'; add_action('init', 'callback_a');")
+            (root/'mu-plugins'/'b.php').write_text("<?php add_action('wp', 'callback_b');")
+            d=mod.plan(root)
+            a=next(x for x in d['files'] if x['file']=='a.php')
+            self.assertEqual(a['direct_mu_dependencies'],['b.php'])
+            self.assertTrue(any(set(g['members'])=={'a.php','b.php'} for g in d['dependency_groups']))
+            self.assertFalse(d['execution_authorized'])
+
 if __name__=='__main__':unittest.main()

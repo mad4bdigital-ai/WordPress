@@ -40,7 +40,8 @@ def plan(root, max_batch=12):
         if overlaps:x['risk_reasons'].append('symbol_collision');x['symbol_overlaps']=overlaps
         x['tier']='manual' if x['risk_reasons'] else 'candidate'
         x['native_owner_verified']=False
-    # Connected components: group files sharing exact hook names or declared symbols.
+    # Connected components: symbol collisions and direct MU-file includes.
+    # This is a partial static graph, not complete runtime dependency discovery.
     by_name={x['file']:x for x in data}
     parent={name:name for name in by_name}
     def find(name):
@@ -58,6 +59,13 @@ def plan(root, max_batch=12):
     for x in data:
         x['shared_hook_subscribers']=sorted(set(n for hook in x['hooks'] for n in hook_owners[hook] if n!=x['file']))
         for other in x.get('symbol_overlaps',[]):union(x['file'],other)
+        # Only direct MU-file includes create a concrete graph edge.
+        # Do not union asset paths, external plugins, or shared hooks.
+        for dep in x['dependencies']:
+            target=Path(dep)
+            if target.parent == mu.resolve() and target.name in by_name:
+                union(x['file'],target.name)
+                x.setdefault('direct_mu_dependencies',[]).append(target.name)
     components=defaultdict(list)
     for name in sorted(by_name):components[find(name)].append(name)
     groups=[]
@@ -67,7 +75,7 @@ def plan(root, max_batch=12):
     groups.sort(key=lambda g:(not g['migration_eligible'],-g['size'],g['members'][0]))
     candidates=[x for x in data if x['tier']=='candidate']
     batches=[{'batch':i//max_batch+1,'files':[x['file'] for x in candidates[i:i+max_batch]],'requires_owner_parity':True,'apply_authorized':False} for i in range(0,len(candidates),max_batch)]
-    return {'schema':'central-mu-smart-plan.v1','total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'files':data,'execution_authorized':False}
+    return {'schema':'central-mu-smart-plan.v1','total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'execution_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--max-batch',type=int,default=12);a=p.parse_args()
