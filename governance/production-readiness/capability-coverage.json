@@ -33147,6 +33147,27 @@
       "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
       "review_rationale": "Adds automatic retirement only for a superseded self-update checkpoint after newer installed version proof, no active maintenance fence, inert record validation, durable audit archive and atomic compare-and-delete; no replay or authority grant.",
       "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "4821ea94f9deef64d4d73d51db2e7d03e4d509d9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "tests/dfsb-read-adapter-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — exact bootstrap source and CI-only ancestry review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The existing mapped bootstrap, provider registration, destination routing and release controls remain binding. This review adds no runtime grant or release authority.",
+      "review_rationale": "Exact current bootstrap blob is reviewed as the neutral DFSB adapter bootstrap successor with plugin header and MAD4B_SCP_VERSION 0.4.146. The same-PR source ancestry regression normalizes only those two numeric release declarations to the exact previously reviewed 0.4.145 predecessor blob, then verifies the immutable DFSB adapter transition and the full destination-route, Firecrawl, public-kernel and historical PR813/814 ancestry. The numeric normalization is byte-exact and changes no executable source. CI-only review; no deployment or Production authorization.",
+      "execution_note": "Exact current Git blob 4821ea94f9deef64d4d73d51db2e7d03e4d509d9; paired with same-PR ancestry regression. Live evidence and owner approval remain separate."
     }
   ],
   "code_change_rules": {
