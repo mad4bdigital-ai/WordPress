@@ -57,7 +57,7 @@ $registered=count(array_filter($GLOBALS['hooks'],fn($h)=>$h[0]==='plugins_loaded
 mad4b_commerce_native_rate_runtime_ensure_v1();
 mad4b_commerce_native_tour_locale_ensure_v1();
 $localeOk=class_exists('MAD4B_Tour_Multilingual_Interface_V1',false);
-$localeExpected=in_array($mode,['presentation','missing_asset','symlink','already_loaded'],true);
+$localeExpected=$mode!=='off';
 $status=mad4b_commerce_native_rate_runtime_status_v1();
 $ready=$status['functional_readiness']==='ready';
 $expectedRelease=$mode==='conflict'?'conflict_hold':($mode==='off'?'not_applicable':($ready?'pending_registry':'hold'));

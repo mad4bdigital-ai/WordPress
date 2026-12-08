@@ -144,7 +144,7 @@ if (!function_exists('mad4b_commerce_native_tour_locale_ensure_v1')) {
     && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
   $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED')
     && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
-  if(!$presentation || $commerce || class_exists('MAD4B_Tour_Multilingual_Interface_V1',false))return;
+  if((!$presentation && !$commerce) || class_exists('MAD4B_Tour_Multilingual_Interface_V1',false))return;
   $source=__DIR__.'/mad4b-tour-multilingual-interface-v1.php';
   if(!is_file($source) || !is_readable($source) || is_link($source)){
    do_action('mad4b/tour_locale/hold',array('reason'=>'original_multilingual_module_missing'));
