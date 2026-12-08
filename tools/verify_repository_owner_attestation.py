@@ -46,43 +46,64 @@ def verify(repository: str, pr_number: int, expected_head: str, policy_path: Pat
 
     matches = []
     stale = []
-    page = 1
-    while True:
-        rows = gh_json(f"repos/{repository}/issues/{pr_number}/comments?per_page=100&page={page}")
-        if not isinstance(rows, list):
-            raise ValueError("GitHub comments response is not a list")
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            actor = str(((row.get("user") or {}).get("login") or "")).lower()
-            body = str(row.get("body") or "").strip()
-            m = BODY_RE.fullmatch(body)
-            if actor not in allowed or not m:
-                continue
-            attested = m.group(1).lower()
-            item = {
-                "comment_id": int(row.get("id") or 0),
-                "actor": actor,
-                "author_association": str(row.get("author_association") or ""),
-                "created_at": str(row.get("created_at") or ""),
-                "updated_at": str(row.get("updated_at") or ""),
-                "attested_head_sha": attested,
-            }
-            if attested == expected_head:
-                matches.append(item)
-            else:
-                stale.append(item)
-        if len(rows) < 100:
-            break
-        page += 1
-        if page > 50:
-            raise ValueError("owner attestation comment pagination exceeded safety bound")
+    sources = (
+        ("issue_comment", f"repos/{repository}/issues/{pr_number}/comments"),
+        ("pull_request_review", f"repos/{repository}/pulls/{pr_number}/reviews"),
+    )
+    for source_kind, endpoint in sources:
+        for page in range(1, 51):
+            rows = gh_json(f"{endpoint}?per_page=100&page={page}")
+            if not isinstance(rows, list):
+                raise ValueError(f"GitHub {source_kind} response is not a list")
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                actor = str(((row.get("user") or {}).get("login") or "")).lower()
+                body = str(row.get("body") or "").strip()
+                m = BODY_RE.fullmatch(body)
+                if actor not in allowed or not m:
+                    continue
+                attested = m.group(1).lower()
+                if source_kind == "pull_request_review":
+                    if (row.get("state") not in {"APPROVED", "COMMENTED"}
+                            or not isinstance(row.get("submitted_at"), str)
+                            or not row["submitted_at"]
+                            or str(row.get("commit_id") or "").lower() != attested):
+                        continue
+                identifier = row.get("id")
+                if type(identifier) is not int or identifier <= 0:
+                    continue
+                created = str(row.get("created_at") or row.get("submitted_at") or "")
+                item = {
+                    "source_kind": source_kind,
+                    "comment_id": identifier if source_kind == "issue_comment" else None,
+                    "review_id": identifier if source_kind == "pull_request_review" else None,
+                    "actor": actor,
+                    "author_association": str(row.get("author_association") or ""),
+                    "created_at": created,
+                    "updated_at": str(row.get("updated_at") or created),
+                    "attested_head_sha": attested,
+                }
+                if attested == expected_head:
+                    matches.append(item)
+                else:
+                    stale.append(item)
+            if len(rows) < 100:
+                break
+        else:
+            raise ValueError(f"owner attestation {source_kind} pagination exceeded safety bound")
 
+    # Recheck the live PR head after collecting both evidence sources.
+    final_pr = gh_json(f"repos/{repository}/pulls/{pr_number}")
+    final_head = str(((final_pr.get("head") or {}).get("sha") or "")).lower()
+    if final_head != expected_head:
+        raise ValueError(f"pull-request head changed: expected={expected_head} live={final_head}")
     if not matches:
         raise ValueError(
-            "no authorized OWNER_ATTEST_SINGLE_OWNER comment matches the exact current PR head"
+            "no authorized OWNER_ATTEST_SINGLE_OWNER comment or submitted review matches the exact current PR head"
         )
-    matches.sort(key=lambda row: (row["comment_id"], row["updated_at"]))
+    matches.sort(key=lambda row: (row["updated_at"], row["source_kind"],
+                                  row["comment_id"] or row["review_id"]))
     selected = matches[-1]
     return {
         "contract": CONTRACT,
