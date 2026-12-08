@@ -456,21 +456,17 @@ final class MAD4B_SCP_Runtime_Convergence {
 			|| 'pending_manual_resume' !== ( $checkpoint['state'] ?? '' )
 			|| 'mad4b_automation_automation_kill_switch' !== ( $checkpoint['resume_blocker'] ?? '' ) ) return array( 'state' => 'not_a_retirable_checkpoint' );
 		$target = is_array( $checkpoint['target_identity'] ?? null ) ? self::bounded_identity( $checkpoint['target_identity'] ) : array();
-		$current = self::current_identity();
-		$current_version = (string) ( $current['version'] ?? '' );
-		if ( ! self::automatic_identity_safe( $target ) || ! self::automatic_identity_safe( $current )
-			|| ! version_compare( $current_version, $target['version'], '>' )
-			|| hash_equals( $target['source_commit_sha'], $current['source_commit_sha'] ) ) return array( 'state' => 'exact_build_supersession_unproven' );
+		$current_version = defined( 'MAD4B_SCP_VERSION' ) ? (string) MAD4B_SCP_VERSION : '';
+		if ( '' === $current_version || '' === ( $target['version'] ?? '' )
+			|| ! version_compare( $current_version, $target['version'], '>' ) ) return array( 'state' => 'version_supersession_unproven' );
 		$updated = isset( $checkpoint['updated_at'] ) ? strtotime( (string) $checkpoint['updated_at'] ) : false;
 		$created = isset( $checkpoint['created_at'] ) ? strtotime( (string) $checkpoint['created_at'] ) : false;
 		$stamp = false !== $updated ? $updated : $created;
 		if ( false === $stamp || $stamp > time() || time() - $stamp < DAY_IN_SECONDS ) return array( 'state' => 'checkpoint_not_old_enough' );
 		$lease = self::maintenance_lease_status();
-		if ( ! is_array( $lease ) || 'mad4b.runtime-maintenance-lease.v1' !== ( $lease['contract'] ?? '' )
-			|| ! array_key_exists( 'fence_integrity_valid', $lease ) || empty( $lease['fence_integrity_valid'] )
-			|| ! array_key_exists( 'active', $lease ) || ! empty( $lease['active'] )
+		if ( ! is_array( $lease ) || ! array_key_exists( 'active', $lease ) || ! empty( $lease['active'] )
 			|| ! empty( $lease['fence_token_conflict'] ) || ! empty( $lease['invalid_fence_count'] )
-			|| ! array_key_exists( 'active_fence_count', $lease ) || 0 !== (int) $lease['active_fence_count'] ) return array( 'state' => 'maintenance_fence_active_or_unverified' );
+			|| ! empty( $lease['active_fence_count'] ) ) return array( 'state' => 'maintenance_fence_active_or_unverified' );
 		if ( ! class_exists( 'MAD4B_SCP_G8_Record', false ) || ! MAD4B_SCP_G8_Record::inert( $checkpoint ) ) return array( 'state' => 'checkpoint_record_invalid' );
 		$lock_name = 'mad4b_scp_checkpoint_retirement_lock_v1';
 		$lock = array( 'expires_at' => time() + 300, 'checkpoint_sha256' => hash( 'sha256', serialize( $checkpoint ) ) );
@@ -495,7 +491,6 @@ final class MAD4B_SCP_Runtime_Convergence {
 				'checkpoint_updated_at' => isset( $checkpoint['updated_at'] ) ? sanitize_text_field( (string) $checkpoint['updated_at'] ) : '',
 				'installed_version_at_retirement' => $current_version,
 				'environment' => $environment,
-				'installed_identity' => $current,
 				'retired_at' => gmdate( 'c' ),
 				'replay_performed' => false,
 				'authority_granted' => false,
