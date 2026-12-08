@@ -62,7 +62,7 @@ php_source = s.removeprefix("<?php").strip()
 php_fixture = fixture.removeprefix("<?php").replace("require $argv[1];", "")
 # A source-level closing PHP tag must not turn the fixture into inert output.
 php_source = php_source.removesuffix("?>").rstrip()
-result = subprocess.run(["php"], input="<?php\n" + php_source + "\n" + php_fixture,
+result = subprocess.run(["php", "/dev/stdin"], input="<?php\n" + php_source + "\n" + php_fixture,
                         text=True, check=True, capture_output=True)
 assert "unproven-runtime-discovery-contract: PASS" in result.stdout, result.stdout
 assert not result.stderr.strip(), result.stderr
