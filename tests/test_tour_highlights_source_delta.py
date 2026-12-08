@@ -93,7 +93,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         """
         # Normalize only the numeric release metadata before comparing the
         # immutable bootstrap blob. No executable source is altered.
-        actual=actual.replace(b'* Version: 0.4.146\\n', b'* Version: 0.4.145\\n', 1)
+        actual=actual.replace(b'* Version: 0.4.146\n', b'* Version: 0.4.145\n', 1)
         actual=actual.replace(b"define( 'MAD4B_SCP_VERSION', '0.4.146' );", b"define( 'MAD4B_SCP_VERSION', '0.4.145' );", 1)
         canonical=(
             b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-adapter.php';\n"
