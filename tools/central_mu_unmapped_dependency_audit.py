@@ -18,8 +18,8 @@ def inspect(root: Path):
         deps = []
         for dep in relative_deps:
             candidate = (mu / dep.lstrip('/')).resolve()
-            within = candidate.is_relative_to(mu.resolve())
-            deps.append({'relative': dep, 'within_mu': within, 'exists': within and candidate.is_file()})
+            within = (mu / dep.lstrip('/')).is_relative_to(mu)
+            deps.append({'relative': dep, 'within_mu_path': within, 'resolved_target': str(candidate.relative_to(root.resolve())) if candidate.is_relative_to(root.resolve()) else None, 'exists': candidate.is_file(), 'symlink_target': (mu / dep.lstrip('/')).is_symlink()})
         entries.append({'name': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                         'local_dependencies': deps, 'is_early_loader': path.name.startswith(('00', '01')),
                         'has_top_level_hook_registration': bool(re.search(r'\badd_(?:action|filter)\s*\(', source)),
