@@ -53,7 +53,7 @@ echo "runtime-checkpoint-retirement-contract: PASS\\n";
 """
 # The PHP runner and test fixture share no temporary filesystem.
 php = "define('ABSPATH','/fixture/');\\n" + source + "\\n" + fixture
-run = subprocess.run(["php", "-r", php], text=True, capture_output=True, check=True)
+run = subprocess.run(["php"], input="<?php\\n" + php, text=True, capture_output=True, check=True)
 assert "runtime-checkpoint-retirement-contract: PASS" in run.stdout, run.stdout
 assert not run.stderr.strip(), run.stderr
 print("runtime-checkpoint-retirement-contract: PASS")
