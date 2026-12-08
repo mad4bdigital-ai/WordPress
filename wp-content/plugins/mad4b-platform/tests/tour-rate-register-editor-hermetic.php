@@ -26,7 +26,7 @@ function update_option(string $name, $value, $autoload = null): bool {
     return true;
 }
 
-require dirname(__DIR__).'/src/presentation/modules/141-mad4b-tour-rate-view-inheritance.php';
+require dirname(__DIR__, 2).'/mad4b-experience/src/presentation/modules/141-mad4b-tour-rate-view-inheritance.php';
 
 function rate_editor_expect(bool $condition, string $message): void {
     if (!$condition) {

@@ -263,7 +263,7 @@
     "scope": "web_only",
     "reason": "register_tour_editor is restricted to admin requests with manage_options and updates the JetEngine meta-box option only when the exact Tour override field is absent. The hermetic fixture checks denied callers, one authorized insertion, preservation of unrelated option data, autoload=false, repeat idempotence, and malformed/missing schema no-ops. CI evidence only; no production authorization or runtime certification.",
     "tests": [
-      "wp-content/plugins/mad4b-experience/tests/tour-rate-register-editor-hermetic.php"
+      "wp-content/plugins/mad4b-platform/tests/tour-rate-register-editor-hermetic.php"
     ]
   },
   "a48b996c9de3f5ba865bbca5e6104e546563091e2d00c25dbb4020ccc2500207": {
