@@ -7,7 +7,6 @@ plugin = Path(__file__).resolve().parents[1]
 source = (plugin / "includes/class-mad4b-scp-runtime-convergence.php").read_text()
 source = source.removeprefix("<?php").strip().removesuffix("?>").rstrip()
 fixture = r"""
-define('ABSPATH', '/fixture/');
 define('MAD4B_SCP_VERSION', '0.4.145');
 define('DAY_IN_SECONDS', 86400);
 $GLOBALS['opts'] = [];
