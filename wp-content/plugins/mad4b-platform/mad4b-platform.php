@@ -166,3 +166,6 @@ add_action('plugins_loaded',static function():void{
     if(is_readable($module)&&!class_exists('MAD4B_Native_Contact_Details_V1',false))
         require_once $module;
 },34);
+
+// Native owner for the former JetEngine carousel MU presentation hook.
+require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php';
