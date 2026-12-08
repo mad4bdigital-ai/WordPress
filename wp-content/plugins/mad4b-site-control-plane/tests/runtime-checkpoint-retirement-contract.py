@@ -52,7 +52,7 @@ if(!isset($GLOBALS['opts']['mad4b_scp_runtime_convergence_v1']))throw new Except
 echo "runtime-checkpoint-retirement-contract: PASS\n";
 """
 # The PHP runner and test fixture share no temporary filesystem.
-php = "define('ABSPATH','/fixture/');\n" + source + "\n" + fixture
+php = "define('ABSPATH','/fixture/');\nfunction add_action($h,$c,$p=10){}\n" + source + "\n" + fixture
 run = subprocess.run(["php"], input="<?php\n" + php, text=True, capture_output=True, check=False)
 assert run.returncode == 0, run.stderr + run.stdout
 assert "runtime-checkpoint-retirement-contract: PASS" in run.stdout, run.stdout
