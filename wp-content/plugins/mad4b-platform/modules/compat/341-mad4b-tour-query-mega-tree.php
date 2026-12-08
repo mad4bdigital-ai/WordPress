@@ -149,9 +149,11 @@ final class MAD4B_Tour_Query_Mega_Tree {
   if(strlen($url)>2048)return false;
   $u=wp_parse_url($url);
   return is_array($u)
-   &&($u['scheme']??'')==='https'
+   &&in_array(($u['scheme']??''),['http','https'],true)
+   &&($u['scheme']??'')===(string)wp_parse_url(home_url(),PHP_URL_SCHEME)
+   &&( ($u['scheme']??'')==='https' || (wp_get_environment_type()==='local' && in_array(strtolower((string)($u['host']??'')),['localhost','127.0.0.1'],true)) )
    &&strtolower((string)($u['host']??''))===strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST))
-   &&(int)($u['port']??443)===(int)(wp_parse_url(home_url(),PHP_URL_PORT)??443)
+   &&(int)($u['port']??(($u['scheme']??'')==='https'?443:80))===(int)(wp_parse_url(home_url(),PHP_URL_PORT)??(($u['scheme']??'')==='https'?443:80))
    &&empty($u['user'])&&empty($u['pass'])
    &&empty($u['fragment'])
    &&str_starts_with((string)($u['path']??''),'/')
