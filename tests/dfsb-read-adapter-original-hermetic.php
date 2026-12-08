@@ -237,6 +237,17 @@ namespace {
  echo json_encode(['contract'=>'mad4b.dfsb.native-qualification-review.v1','scope'=>'isolated_adapter_declaration_fixture','provider'=>'etg-dfsb','candidate_count'=>$graph['candidate_count'],'unclassified_count'=>$graph['unclassified_count'],'provider_policy_registered'=>MAD4B_SCP_Provider_Compatibility_Certification::supports_provider('etg-dfsb'),'neutral_class_in_approved_manifest'=>in_array(get_class($a),$owner_policy['approved_classes'],true),'actual_runtime_admission_verified'=>false,'authorizing'=>false],JSON_UNESCAPED_SLASHES).PHP_EOL;
  $bootstrap=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php');
  dfsb_check(is_string($bootstrap)&&strpos($bootstrap,'class-mad4b-scp-ai-only-early-auth-guard.php')!==false&&strpos($bootstrap,'class-mad4b-scp-private-operations-boundary.php')!==false,'bootstrap preserves early credentials and privacy fences');
+ // Check the actual neutral bootstrap and synchronized package identity, without loading WordPress.
+ dfsb_check(preg_match_all('/^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+)$/m',$bootstrap,$header)===1
+  &&preg_match_all("/^define\( 'MAD4B_SCP_VERSION', '([0-9]+\.[0-9]+\.[0-9]+)' \);$/m",$bootstrap,$runtime)===1
+  &&$header[1][0]===$runtime[1][0],'bootstrap has one matching plugin header and runtime version');
+ $release=$header[1][0];
+ dfsb_check(strpos(file_get_contents(MAD4B_SCP_DIR.'MAD4B-RUNTIME-BUILD.txt'),'release='.$release."\n")!==false
+  &&strpos(file_get_contents(MAD4B_SCP_DIR.'README.md'),'Current plugin version: **'.$release.'**.')!==false,
+  'runtime build marker and documented version match bootstrap');
+ foreach(['dfsb-adapter','dfsb-write-adapter'] as $adapter)
+  dfsb_check(substr_count($bootstrap,"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-".$adapter.".php';")===1,
+   'reviewed neutral DFSB bootstrap loaded once: '.$adapter);
  echo 'PASS: DFSB_READ_ADAPTER_ORIGINAL '.($GLOBALS['checks']??0).
   ' native ETG version, projection and no-provider-write cases'.PHP_EOL;
 }
