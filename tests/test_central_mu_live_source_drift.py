@@ -42,6 +42,21 @@ class DriftTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'LIVE_SNAPSHOT_HASH_DRIFT'):
                 classify({'changed.php': sha}, mu, [], live)
 
+    def test_live_native_is_separate_from_source_candidate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            mu = root/'mu'; mu.mkdir()
+            live_native = root/'native_live'; live_native.mkdir()
+            payload = b'<?php echo 1;'
+            (live_native/'same.php').write_bytes(payload)
+            sha = hashlib.sha256(payload).hexdigest()
+            report = classify({'same.php': sha}, mu, [], None, live_native)
+            self.assertTrue(report['rows'][0]['live_native_exact_match'])
+            self.assertFalse(report['rows'][0]['retirement_authorized'])
+            (live_native/'same.php').write_bytes(b'changed')
+            report = classify({'same.php': sha}, mu, [], None, live_native)
+            self.assertFalse(report['rows'][0]['live_native_exact_match'])
+
     def test_invalid_hash_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
