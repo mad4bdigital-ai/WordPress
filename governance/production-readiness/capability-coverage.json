@@ -33001,6 +33001,172 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing read-only MCP policy and provider version isolation remain binding, no additional write authority.",
       "review_rationale": "Exact Alpha13 and neutral read-only service routing uses PHP 7.4-compatible dynamic class variables, preserving legacy-only runtime compatibility and fail-closed version pin."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agent-grant-lifecycle.php",
+      "source_blob_sha": "1d98b70dc45bbecf02a1b4375960370d40670b07",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/qa31-w1-authority-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Removed the Site Profile user-enrollment prerequisite from grant-owner admission while retaining destination profile checks, verified OAuth step-up and exact manage_options approval for ticket decisions.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-authority.php",
+      "source_blob_sha": "072c02b02c0429b3dbe6ac38c838b1fd2d9e5fdf",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/execution-authority-identity-native-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Removed only the duplicate Site Profile user-enrollment gate; retained manage_options, verified OAuth identity, subject/client fingerprints, environment and breakglass conflict checks.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-oauth-subject-user-bridge.php",
+      "source_blob_sha": "3bc0354781c7ff2fe68a890ed58303a5cb32b37d",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "SECURITY-01",
+        "SECURITY-02",
+        "TICKETS-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-multi-user-tenant-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Maps the cryptographically verified user:<id> to that exact WordPress user and delegates admission to the linked connection capability; retains issuer, subject, site identity, and current-user integrity checks.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-policy.php",
+      "source_blob_sha": "0249128f6a81e5cb58233c8626758189946d6b72",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Separates destination Site Profile enrollment from connected-user authorization; retains origin binding, dynamic OAuth URL checks, multisite membership, delegated-mode and explicit capability policy.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reconnect-hardening.php",
+      "source_blob_sha": "de02fff843cc13acd1d90dfcd5d2605fb47e333f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-discovery-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Extends narrowly scoped authenticated transport admission for read discovery and one write transport route; actual mutation remains behind can_mutate, user capability, checkpoint provenance and downstream execution gates.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
+      "source_blob_sha": "736a77e5902229ec81ac34ad2d3854ef580c1bd4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Replaces the user-enrollment predicate with exact WordPress manage_options capability for this administrative remote-operation surface; verified bearer, configured destination, URL binding and Staging-only scope remain.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "4e12124a1f87ff6ed847430c9263c9fb24d7d9c0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Adds automatic retirement only for a superseded self-update checkpoint after newer installed version proof, no active maintenance fence, inert record validation, durable audit archive and atomic compare-and-delete; no replay or authority grant.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "4821ea94f9deef64d4d73d51db2e7d03e4d509d9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical source reviewer — CI-only source and capability review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
+      "review_rationale": "Version metadata and bootstrap source changes are reviewed against the immutable predecessor; the test normalizes only numeric release metadata before checking exact historical DFSB and bootstrap ancestry.",
+      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
     }
   ],
   "code_change_rules": {
