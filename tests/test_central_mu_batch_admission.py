@@ -35,6 +35,22 @@ class BatchAdmission(unittest.TestCase):
         report=planner.plan(self.root)
         self.assertEqual(report['candidate_count'],0)
         self.assertTrue(all(x['batch_blockers'] for x in report['files']))
+    def test_class_methods_are_not_global_collisions(self):
+        self.add('alpha.php',"class Alpha { public function boot() {} } add_action('init', function(){});")
+        self.add('beta.php',"class Beta { public function boot() {} } add_action('init', function(){});")
+        report=planner.plan(self.root)
+        self.assertEqual(report['group_count'],2)
+        self.assertEqual(report['candidate_count'],2)
+    def test_real_global_collision_is_grouped(self):
+        self.add('alpha.php',"function global_shared() {} add_action('init', function(){});")
+        self.add('beta.php',"function global_shared() {} add_action('init', function(){});")
+        report=planner.plan(self.root)
+        self.assertEqual(report['group_count'],1)
+        self.assertEqual(report['candidate_count'],0)
+    def test_commerce_named_module_needs_contract(self):
+        self.add('checkout-token.php',"add_action('init', function(){});")
+        report=planner.plan(self.root)
+        self.assertIn('commerce_contract_required',report['files'][0]['batch_blockers'])
     def test_shared_hook_does_not_create_dependency(self):
         self.add('alpha.php',"add_action('init', function(){});")
         self.add('beta.php',"add_action('init', function(){});")

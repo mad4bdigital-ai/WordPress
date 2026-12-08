@@ -242,3 +242,8 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-governorate-scenic-ca
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-dynamic-css.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-responsive-viewport-integrity.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-form6-guide-locale-default-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-readiness.php';

@@ -11,7 +11,23 @@ from pathlib import Path
 
 HOOK = re.compile(r'\badd_(?:action|filter)\s*\(\s*[\'\"]([^\'\"]+)')
 SYMBOL = re.compile(r'\b(?:final\s+)?class\s+([A-Za-z_][A-Za-z_0-9]*)|\bfunction\s+([A-Za-z_][A-Za-z_0-9]*)')
+# Detect declarations at file scope only. Class methods, strings and comments
+# are not global symbols and must not merge unrelated dependency groups.
+PHP_LEX = re.compile(r"/\*.*?\*/|//[^\n]*|\#[^\n]*|'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"",re.S)
+DECL = re.compile(r"\b(?:(?:final|abstract)\s+)?class\s+([A-Za-z_][A-Za-z_0-9]*)|\bfunction\s+&?\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(")
+def global_declarations(source):
+    clean=PHP_LEX.sub(lambda m:'\n'*m.group().count('\n')+' '*(len(m.group())-m.group().count('\n')),source)
+    depth=0;names=set();last=0
+    for m in DECL.finditer(clean):
+        for char in clean[last:m.start()]:
+            if char=='{':depth+=1
+            elif char=='}':depth=max(0,depth-1)
+        if depth==0:names.add(m.group(1) or m.group(2))
+        last=m.start()
+    return sorted(names)
+
 FILE_REF = re.compile(r'(?:require|include)(?:_once)?\s*\(?\s*__DIR__\s*\.\s*[\'\"](/[^\'\"]+)')
+COMMERCE_NAME = re.compile(r'(?:payment|checkout|order|booking|token|rate|price|pricing|supplier|commercial|currency|refund|cart)', re.I)
 MIGRATOR_BLOCKED = ('__DIR__','__FILE__','WPMU_PLUGIN_DIR','require_once','include_once','register_rest_route','tours.dev.mad4b.com')
 SENSITIVE = ('register_rest_route','permission_callback','current_user_can','wp_insert_post','wp_delete_post','$wpdb','update_option','delete_option','wp_schedule_event','wp_remote_post','wp_remote_get','file_put_contents','unlink(','rename(','setcookie(','header(')
 
@@ -23,7 +39,7 @@ def plan(root, max_batch=12):
         native[hashlib.sha256(f.read_bytes()).hexdigest()].append(str(f.relative_to(plugins)))
     data=[];symbols=defaultdict(list)
     for f in files:
-        raw=f.read_bytes();s=raw.decode('utf-8','replace');sha=hashlib.sha256(raw).hexdigest();hooks=sorted(set(HOOK.findall(s)));names=sorted(set(a or b for a,b in SYMBOL.findall(s)))
+        raw=f.read_bytes();s=raw.decode('utf-8','replace');sha=hashlib.sha256(raw).hexdigest();hooks=sorted(set(HOOK.findall(s)));names=global_declarations(s)
         for n in names:symbols[n].append(f.name)
         deps=[str((mu/x.lstrip('/')).resolve()) for x in FILE_REF.findall(s)]
         reasons=[]
@@ -55,6 +71,7 @@ def plan(root, max_batch=12):
         if 'host_binding' in x['risk_reasons']:blockers.append('host_binding_unverified')
         if 'no_static_hooks' in x['risk_reasons']:blockers.append('no_static_hooks')
         if 'complex' in x['risk_reasons']:blockers.append('behavioral_contract_required')
+        if COMMERCE_NAME.search(x['file']):blockers.append('commerce_contract_required')
         x['batch_blockers']=blockers
         x['batch_ready']=not blockers
     # Connected components: symbol collisions and direct MU-file includes.
