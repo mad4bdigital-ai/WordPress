@@ -215,3 +215,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-readin
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-feature009-mobile-filters.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-permalink-invalidation.php';
