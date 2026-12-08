@@ -208,3 +208,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/440-mad4b-tour-woo-gallery-
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-commerce-pages.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-nile-program-cache-guard.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rates-elementor-dynamic-cache.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/389-mad4b-archive-async-asset-epoch.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-readiness-producer.php';
