@@ -215,3 +215,9 @@ qe_reset();
 $GLOBALS['qe_breakglass']=true;
 qe_denial($c::require_access('apply'),'mad4b_actor_breakglass_conflict');
 echo "PASS: EXECUTION_AUTHORITY_IDENTITY_NATIVE 15 authorization scenarios\n";
+
+$execution_source = file_get_contents(__DIR__ . '/../wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-execution-authority.php');
+qe_check(is_string($execution_source)
+  && strpos($execution_source, 'MAD4B_SCP_Site_Profile::user_is_enrolled') === false
+  && strpos($execution_source, "current_user_can('manage_options')") !== false,
+  'execution authority uses exact WordPress capability and verified identity without Site Profile user enrollment');
