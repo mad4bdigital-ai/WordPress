@@ -203,3 +203,8 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-wpml-conver
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/418-mad4b-destination-card-interaction.php';
 require_once __DIR__.'/modules/presentation/mu-batch/440-mad4b-tour-woo-gallery-js-admission.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-commerce-pages.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-nile-program-cache-guard.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rates-elementor-dynamic-cache.php';
