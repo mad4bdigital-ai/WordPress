@@ -33147,26 +33147,6 @@
       "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
       "review_rationale": "Adds automatic retirement only for a superseded self-update checkpoint after newer installed version proof, no active maintenance fence, inert record validation, durable audit archive and atomic compare-and-delete; no replay or authority grant.",
       "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "4821ea94f9deef64d4d73d51db2e7d03e4d509d9",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tests/test_tour_highlights_source_delta.py"
-      ],
-      "owner_role": "Technical source reviewer — CI-only source and capability review",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing WordPress capability, OAuth subject integrity, environment admission, execution authorization and audit controls remain binding. This review does not grant execution or Production authority.",
-      "review_rationale": "Version metadata and bootstrap source changes are reviewed against the immutable predecessor; the test normalizes only numeric release metadata before checking exact historical DFSB and bootstrap ancestry.",
-      "execution_note": "Exact source delta reviewed and paired with same-PR regression coverage. CI-only review; live qualification and independent owner approval remain separate."
     }
   ],
   "code_change_rules": {
