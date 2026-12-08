@@ -322,6 +322,44 @@
         "tests/test_feature007_inherited_source_review.py"
       ],
       "review_rationale": "Exact source identity of release metadata synchronized on PR #1132; historical UI delivery archive remains unchanged. CI-only, no production authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "78fa35a06dab0e574feca6d3b2915557bef95e7c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "tests/dfsb-read-adapter-original-hermetic.php"
+      ],
+      "review_rationale": "Exact byte comparison against the previously reviewed PR base confirms only the numeric release label changes from 0.4.145 to 0.4.146. Bootstrap, runtime build and README version parity are tested; immutable UI delivery fingerprints and all historical reviews remain unchanged. CI-only source review, not live acceptance or owner approval.",
+      "prior_source_blob_sha": "7b8476bbdd8c66a428016ba59ba474f3a1ed27e8"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "801843bf1d171118b5a7edd7ddc28c8f580c6174",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "tests/dfsb-read-adapter-original-hermetic.php"
+      ],
+      "review_rationale": "Exact byte comparison against the previously reviewed PR base confirms only the numeric release label changes from 0.4.145 to 0.4.146. Bootstrap, runtime build and README version parity are tested; immutable UI delivery fingerprints and all historical reviews remain unchanged. CI-only source review, not live acceptance or owner approval.",
+      "prior_source_blob_sha": "6525f5ced0be870e7b56042a16506a4eca4f777b"
     }
   ]
 }

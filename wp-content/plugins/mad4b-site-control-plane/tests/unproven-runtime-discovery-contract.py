@@ -17,7 +17,6 @@ for forbidden in ("mad4b-read-execute", "mad4b-write-execute", "mad4b-enrollment
     assert "'" + forbidden + "'" not in part, forbidden
 
 fixture = r"""<?php
-define('ABSPATH','/fixture/');
 function is_user_logged_in(){return $GLOBALS['logged'];}
 function current_user_can($cap){return $cap==='read' && $GLOBALS['read'];}
 class Request {
