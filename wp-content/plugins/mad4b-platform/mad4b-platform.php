@@ -232,3 +232,5 @@ require_once __DIR__.'/modules/presentation/mu-batch/385-mad4b-scrolltop-hero-pa
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-faq-brand-kit-style.php';
 
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-mobile-destination-toc.php';
+
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dynamic-empty-sections.php';
