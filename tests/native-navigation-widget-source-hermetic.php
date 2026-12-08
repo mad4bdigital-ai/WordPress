@@ -7,6 +7,7 @@ define('WP_PLUGIN_DIR',WP_CONTENT_DIR.'/plugins');
 define('WPMU_PLUGIN_DIR',WP_CONTENT_DIR.'/mu-plugins');
 $GLOBALS['actions']=[];$GLOBALS['styles']=[];$GLOBALS['scripts']=[];$GLOBALS['dequeues']=[];$GLOBALS['enqueued']=false;
 function add_action($hook,$cb,$priority=10,$args=1){$GLOBALS['actions'][$hook][]=$cb;}
+function add_filter($hook,$cb,$priority=10,$args=1){$GLOBALS['filters'][$hook][]=$cb;}
 function add_shortcode($name,$cb){$GLOBALS['shortcodes'][$name]=$cb;}
 function content_url($path){return 'https://example.invalid/wp-content/'.ltrim($path,'/');}
 function wp_register_style($h,$u,$d,$v){$GLOBALS['styles'][$h]=$u;}

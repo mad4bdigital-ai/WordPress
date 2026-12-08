@@ -95,6 +95,50 @@ final class MAD4B_Tour_Contents_Widget_Loader {
         $element->add_render_attribute('_wrapper','class','mad4b-tour-section-anchor');
     }
 
+    /** Shared section availability: preserve the actual pricing and reviews authorities. */
+    public static function section_availability(int $tour, string $anchor): ?bool {
+        if ($tour < 1 || get_post_type($tour) !== 'tours-and-activities'
+            || get_post_status($tour) !== 'publish') return null;
+        if ($anchor === 'reviews') {
+            return class_exists('MAD4B_Home_Reviews_Native_Visibility_V1')
+                ? MAD4B_Home_Reviews_Native_Visibility_V1::has_eligible_content() : null;
+        }
+        if ($anchor !== 'prices') return null;
+        if ((string)get_post_meta($tour,'tour_rates_status',true)==='0') return false;
+        $flag=get_option('display_tours_pricing_section',null);
+        if ($flag!==null && in_array($flag,[false,0,'0','false','off','no'],true)) return false;
+        if (!function_exists('shared_product_eligible_tour_rate_ids')) return null;
+        $owner=$tour;
+        if (class_exists('MAD4B_Tour_Rate_Language_Policy_V1')) {
+            $context=MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour);
+            $owner=(int)($context['query_tour_id']??0);
+        }
+        // This is only a proven-empty suppression, not a new price query.
+        // Nonempty catalog is not proof of native date/query visibility.
+        return $owner>0 && !shared_product_eligible_tour_rate_ids($owner) ? false : null;
+    }
+
+    public static function section_menu_items($items,$args) {
+        if (!is_array($items) || !is_object($args) || is_admin() || wp_doing_ajax()
+            || is_preview() || !mad4b_is_main_tour_singular()) return $items;
+        $menu=wp_get_nav_menu_object($args->menu??0);
+        $base=get_term_by('slug','single-tour-page-menu','nav_menu');
+        if (!$menu instanceof WP_Term || !$base instanceof WP_Term) return $items;
+        $default=(string)apply_filters('wpml_default_language','en');
+        $root=(int)apply_filters('wpml_object_id',(int)$menu->term_id,'nav_menu',true,$default);
+        $base_root=(int)apply_filters('wpml_object_id',(int)$base->term_id,'nav_menu',true,$default);
+        if ($root<1 || $root!==$base_root) return $items;
+        $tour=(int)get_queried_object_id();
+        foreach ($items as $key=>$item) {
+            if (!is_object($item) || ($item->type??'')!=='custom'
+                || (int)($item->menu_item_parent??0)!==0) continue;
+            $url=(string)($item->url??'');
+            if (!in_array($url,['#prices','#reviews'],true)) continue;
+            if (self::section_availability($tour,substr($url,1))===false) unset($items[$key]);
+        }
+        return array_values($items);
+    }
+
     public static function register_widget($widgets): void {
         if (!class_exists('\Elementor\Widget_Base')) return;
         if(!function_exists('mad4b_native_navigation_asset_v1'))return;
@@ -115,6 +159,7 @@ final class MAD4B_Tour_Contents_Widget_Loader {
 }
 
 add_action('elementor/widgets/register',['MAD4B_Tour_Contents_Widget_Loader','register_widget'],25);
+add_filter('wp_nav_menu_objects',['MAD4B_Tour_Contents_Widget_Loader','section_menu_items'],200,2);
 add_action('elementor/frontend/container/before_render',['MAD4B_Tour_Contents_Widget_Loader','anchor'],32);
 // A tour section can be a standalone Elementor widget (e.g. Price rates), not only a container.
 add_action('elementor/frontend/widget/before_render',['MAD4B_Tour_Contents_Widget_Loader','anchor'],32);
