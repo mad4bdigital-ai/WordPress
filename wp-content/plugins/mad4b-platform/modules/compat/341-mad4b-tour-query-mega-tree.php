@@ -42,12 +42,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
   return $cached=$result;
  }
 
+ /** Read-only presentation is admitted by provider capability, not site enrollment.
+  * Mutation authority remains governed by its separate policy checks.
+  */
  public static function scope():bool {
-  if(!class_exists('MAD4B_SCP_Site_Profile',false))return false;
-  $profile=MAD4B_SCP_Site_Profile::status();
-  return is_array($profile)&&!empty($profile['configured'])&&!empty($profile['site_uuid'])
-   &&!empty($profile['origin_match'])&&!empty($profile['environment_match'])
-   &&!empty($profile['deployment_binding_match']);
+  return function_exists('get_post_type') && function_exists('get_post_status')
+   && function_exists('taxonomy_exists') && function_exists('post_type_exists');
  }
  public static function source_valid():bool {
   if(!self::scope()||!function_exists('product_navigation_eligible_post_ids')||
