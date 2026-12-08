@@ -251,3 +251,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-readines
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-service-inquiry-cta-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/451-mad4b-offscreen-uael-gallery-admission.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-jet-static-dynamic-css-bypass.php';
+require_once __DIR__.'/modules/presentation/mu-batch/445-mad4b-header-select-lazy.php';
