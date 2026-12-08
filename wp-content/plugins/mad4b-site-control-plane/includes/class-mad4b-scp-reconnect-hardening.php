@@ -1029,8 +1029,7 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
 			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' )
 			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
-			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
-			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() ) ) return false;
+			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) return false;
 		$rpc = $request->get_json_params();
 		if ( ! is_array( $rpc ) || ! is_string( $rpc['method'] ?? null ) ) return false;
 		$protocol = in_array( $rpc['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true );
@@ -1125,7 +1124,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
 					|| ! class_exists( 'MAD4B_SCP_Remote_Operation_Parity', false ) ) return false;
 				$identity = class_exists( 'MAD4B_SCP_Live_Acceptance_Observer', false )
 					? MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status() : array();
@@ -1152,7 +1150,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
 					|| ! class_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation', false )
 					|| 'RECONCILE EXACT STAGING WRITE AUTHORITY' !== ( $args['confirmation'] ?? null )
 					|| ! isset( $args['expected_plan_sha256'] )
@@ -1188,7 +1185,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
 					|| ! class_exists('MAD4B_SCP_Site_Profile', false)
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled(get_current_user_id())
 					|| ! class_exists('MAD4B_SCP_Staging_Write_Owner_Intent', false)
 					|| true !== MAD4B_SCP_Staging_Write_Owner_Intent::can_remote_attest() ) return false;
 				return true;
