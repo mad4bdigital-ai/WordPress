@@ -199,3 +199,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-background-re
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-reviews-gallery-layout-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-secondary-paint.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-wpml-conversion.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/418-mad4b-destination-card-interaction.php';
+require_once __DIR__.'/modules/presentation/mu-batch/440-mad4b-tour-woo-gallery-js-admission.php';
