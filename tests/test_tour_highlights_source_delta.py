@@ -215,6 +215,9 @@ class TourHighlightsReviewedSource(unittest.TestCase):
 
         This is source ancestry only; never a release or site-owner approval.
         """
+        # A numeric plugin release bump changes metadata only; keep this
+        # historical bootstrap contract focused on executable source bytes.
+        actual=actual.replace(b'* Version: 0.4.146\\n', b'* Version: 0.4.145\\n', 1)
         actual=self.peel_reviewed_neutral_dfsb_successor(actual)
         actual=self.peel_reviewed_destination_route_successor(actual)
         insertion=(
