@@ -29,7 +29,7 @@ add_action('wp_head', static function (): void {
   }
   /* Keep the native WPML popover out of document flow.
      The previous attempted "position:static" caused header layout shifts. */
-  html body .elementor-location-header .elementor-element-798db22.clean-wpml
+  html body .elementor-location-header .clean-wpml
   .wpml-ls-legacy-dropdown > ul > li > .wpml-ls-sub-menu {
     position:absolute !important;
     left:auto !important;
