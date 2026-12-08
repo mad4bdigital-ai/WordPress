@@ -255,3 +255,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/451-mad4b-offscreen-uael-ga
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-jet-static-dynamic-css-bypass.php';
 require_once __DIR__.'/modules/presentation/mu-batch/445-mad4b-header-select-lazy.php';
+
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php';
+
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php';
