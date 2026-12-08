@@ -36,3 +36,17 @@ class BehavioralAdmissionTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class IndependentEvidenceTest(unittest.TestCase):
+    def test_missing_runtime_and_media_evidence_blocks(self):
+        result = module.evaluate({}, {}, {})
+        self.assertIn('assets:runtime_registry_parity', result['blockers'])
+        self.assertIn('media:archive_availability_and_hash_parity', result['blockers'])
+
+    def test_independent_runtime_pass_does_not_override_media_failure(self):
+        result = module.evaluate({}, {}, {}, runtime_assets={
+            'runtime_parity_verified': True, 'critical_checks': {'header': True}},
+            media={'qualified': False})
+        self.assertTrue(result['checks']['assets:runtime_registry_parity'])
+        self.assertFalse(result['checks']['media:archive_availability_and_hash_parity'])
+        self.assertFalse(result['release_authorized'])
