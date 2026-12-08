@@ -35,6 +35,8 @@ final class MAD4B_Trust_Support_Dynamic {
     }
     private static function insert_tour_cta_fields(array $fields):array {
         // Move—not duplicate—the existing English tour inquiry CTA control.
+        $names=array_fill_keys(array_column(array_filter($fields,'is_array'),'name'),true);
+        if(isset($names['mad4b_tour_inquiry_heading_en'])||!isset($names['mad4b_brand_template_tab']))return $fields;
         $existing=null;
         foreach($fields as $index=>$field){
             if(!is_array($field))continue;

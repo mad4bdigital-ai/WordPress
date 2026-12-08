@@ -66,19 +66,21 @@ final class MAD4B_Tour_Rate_View_Inheritance_V1 {
  }
  static function look_fields($fields,$page){
   if(!is_array($fields)||!is_object($page)||($page->slug??'')!==self::OPTION)return $fields;
-  $fields[]=['name'=>'mad4b_rate_view_preferences_tab_v1','title'=>'Tour Rates · Display Modes','type'=>'text','object_type'=>'tab','tab_layout'=>'vertical','width'=>'100%'];
-  $fields[]=self::field(self::DEFAULT,'Default presentation',[
+  $add[]=['name'=>'mad4b_rate_view_preferences_tab_v1','title'=>'Tour Rates · Display Modes','type'=>'text','object_type'=>'tab','tab_layout'=>'vertical','width'=>'100%'];
+  $add[]=self::field(self::DEFAULT,'Default presentation',[
    'inherit'=>'Preserve each Tour original setting (compatibility)',
    'accordion'=>'Accordion','grid'=>'Card Slider / Grid Listing'],'inherit',
    'Fallback for Tour Modes without a configured preference.');
-  $fields[]=self::field(self::PRECEDENCE,'Apply preferences when saving Look & Feel',[
+  $add[]=self::field(self::PRECEDENCE,'Apply preferences when saving Look & Feel',[
    'preserve'=>'Preserve existing Tour styles (apply only when Tour has no saved style)',
    'apply_to_existing'=>'Override all saved Tour display styles with the matching Mode preference (Tour-specific override still wins)'],
    'preserve','Policy-based synchronization: does not rewrite original Tour or WPML metadata. Changes apply immediately after saving.');
   foreach(self::modes() as $mode=>$title){
-   $fields[]=self::field(self::MODE_PREFIX.$mode,'Tour Mode: '.$title,[
+   $add[]=self::field(self::MODE_PREFIX.$mode,'Tour Mode: '.$title,[
      'inherit'=>'Inherit default presentation','accordion'=>'Accordion','grid'=>'Card Slider / Grid Listing'],'inherit');
   }
+  $known=array_fill_keys(array_column(array_filter($fields,'is_array'),'name'),true);
+  foreach($add as $field)if(!isset($known[$field['name']])){$fields[]=$field;$known[$field['name']]=true;}
   return $fields;
  }
  static function register_tour_editor():void {
