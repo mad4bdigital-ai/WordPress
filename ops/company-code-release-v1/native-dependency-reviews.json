@@ -286,5 +286,12 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
+  },
+  "ea217498a7ff8f26c120006699b4e76dd13f59597c472d7191b27ef329c4e49d": {
+    "scope": "shared_runtime",
+    "reason": "Header presentation enqueues tenant-resolved styles and scripts only on the frontend, with an explicit disabled-feature path. The hermetic fixture verifies hook registration, asset dependencies, native REST route and disabled behavior. This review does not authorize runtime mutations or deployments.",
+    "tests": [
+      "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
+    ]
   }
 }
