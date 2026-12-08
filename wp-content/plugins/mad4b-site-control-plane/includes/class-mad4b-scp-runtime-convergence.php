@@ -459,10 +459,6 @@ final class MAD4B_SCP_Runtime_Convergence {
 		$current_version = defined( 'MAD4B_SCP_VERSION' ) ? (string) MAD4B_SCP_VERSION : '';
 		if ( '' === $current_version || '' === ( $target['version'] ?? '' )
 			|| ! version_compare( $current_version, $target['version'], '>' ) ) return array( 'state' => 'version_supersession_unproven' );
-		$updated = isset( $checkpoint['updated_at'] ) ? strtotime( (string) $checkpoint['updated_at'] ) : false;
-		$created = isset( $checkpoint['created_at'] ) ? strtotime( (string) $checkpoint['created_at'] ) : false;
-		$stamp = false !== $updated ? $updated : $created;
-		if ( false === $stamp || $stamp > time() || time() - $stamp < DAY_IN_SECONDS ) return array( 'state' => 'checkpoint_not_old_enough' );
 		$lease = self::maintenance_lease_status();
 		if ( ! is_array( $lease ) || ! array_key_exists( 'active', $lease ) || ! empty( $lease['active'] )
 			|| ! empty( $lease['fence_token_conflict'] ) || ! empty( $lease['invalid_fence_count'] )
