@@ -15,10 +15,10 @@ add_action('wp_head', static function (): void {
     ?>
 <style id="mad4b-native-header-wpml-layer-v1" data-no-optimize="1">
 @media (max-width:767px) {
-  /* Elementor menu's button has z-index:1000; only the OPEN WPML dropdown
-     needs its top header row to paint above the lower navigation row. */
-  .elementor-location-header .elementor-element-e9d5787:has(
-    .elementor-element-798db22 :is(
+  /* Only header layout containers containing an interactive WPML dropdown
+     rise above the mobile menu. No site-local Elementor element IDs. */
+  .elementor-location-header :is(.e-con,.elementor-section):has(
+    .clean-wpml :is(
       .wpml-ls-item-toggle:focus,
       .wpml-ls-current-language:hover,
       .wpml-ls-sub-menu:hover
