@@ -998,12 +998,12 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		return true;
 	}
 
-	/** Allow authenticated diagnostics when a legacy checkpoint lacks build provenance.
-	 * Never admit data exports, mutation, or tool execution on this recovery lane. */
+	/** Allow authenticated diagnostics for a verified current checkpoint or a legacy
+	 * checkpoint without build provenance. Never admit exports or mutations. */
 	private static function unproven_runtime_diagnostic_admission( $request, $grace, $post_auth_phase ) {
 		if ( ! $post_auth_phase || empty( $grace['active'] )
-			|| empty( $grace['missing_build_provenance'] )
-			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| ( empty( $grace['missing_build_provenance'] ) && empty( $grace['exact_runtime_identity_match'] ) )
+			|| ! in_array( $grace['state'] ?? '', array( 'pending_manual_resume', 'pending_restart', 'pending_safe_phases', 'waiting_for_exact_runtime_restart', 'blocked' ), true )
 			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
 			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
 			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
