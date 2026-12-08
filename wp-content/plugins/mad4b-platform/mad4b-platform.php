@@ -172,3 +172,8 @@ require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php
 
 // Native tour share first-paint presentation owner.
 require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
+
+// Batch-owned native presentation hooks; original MU sources quarantined after parity check.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-hero-critical-css.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-render.php';
