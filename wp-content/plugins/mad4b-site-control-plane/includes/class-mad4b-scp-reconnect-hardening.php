@@ -1013,6 +1013,10 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		if ( 'tools/call' !== $rpc['method'] || ! is_array( $rpc['params'] ?? null ) ) return false;
 		return in_array( $rpc['params']['name'] ?? null, array(
 			'mad4b-site-info', 'mad4b-site-profile-status',
+			// A stale self-update checkpoint must not block authenticated, read-only
+			// catalog discovery. These tools do not resume updates or grant writes.
+			'mad4b-tool-discover', 'mad4b-tool-info', 'mad4b-operation-discover',
+			'mad4b-chatgpt-tool-projection-status', 'mad4b-chatgpt-tool-projection-discover',
 			'mad4b-session-safe-diagnostics', 'mad4b-runtime-gates-handshake',
 		), true );
 	}
