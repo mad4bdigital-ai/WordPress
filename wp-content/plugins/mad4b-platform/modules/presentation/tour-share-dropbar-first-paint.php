@@ -8,6 +8,6 @@ if (!defined('ABSPATH')) exit;
 add_action('wp_head',static function () {
  if (!is_singular('tours-and-activities')) return;
  echo "\n<style id=\"mad4b-tour-share-first-paint\">\n";
- echo 'body.single-tours-and-activities .elementor-element-3c17f4e .jet-dropbar:not(.jet-dropbar-open) .jet-dropbar__content-wrapper{display:none!important;visibility:hidden!important}';
+ echo 'body.single-tours-and-activities .elementor-widget-jet-dropbar .jet-dropbar:not(.jet-dropbar-open) .jet-dropbar__content-wrapper{display:none!important;visibility:hidden!important}';
  echo "\n</style>\n";
 },0);
