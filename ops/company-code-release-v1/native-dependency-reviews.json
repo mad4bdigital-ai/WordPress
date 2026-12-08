@@ -293,5 +293,19 @@
     "tests": [
       "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
     ]
+  },
+  "350b22b880279568c0199417b42fd9bed0bcf10e38f8187a45b0130490265bdf": {
+    "scope": "shared_runtime",
+    "reason": "Targeted tour menu cache invalidation deletes only the module cache group and previously recorded Elementor document element caches; a dedicated safe-purge action delegates HTML invalidation. Hermetic test verifies group and document scope; no direct database rewrite or broad Redis flush is authorized.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
+    ]
+  },
+  "202b5aaa79d7d89963b030a190d1712a561323c08d502b55445e2fe462f843b3": {
+    "scope": "shared_runtime",
+    "reason": "Elementor menu projection is limited to widgets carrying the product-native-navigation class and the tours key. Hermetic test verifies unrelated documents remain unchanged. Existing targeted document tracking and navigation data checks remain unchanged; this review does not certify live presentation parity.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
+    ]
   }
 }
