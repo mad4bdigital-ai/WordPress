@@ -1051,8 +1051,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
 			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'edit_posts' )
 			|| ! class_exists( 'MAD4B_SCP_Policy', false ) || ! MAD4B_SCP_Policy::can_mutate()
-			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
-			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
 			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
 		$rpc = $request->get_json_params();
 		return is_array( $rpc ) && 'tools/call' === ( $rpc['method'] ?? null )
