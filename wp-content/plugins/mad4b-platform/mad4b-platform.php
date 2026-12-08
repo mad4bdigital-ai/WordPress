@@ -236,3 +236,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-mobile-destination-to
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dynamic-empty-sections.php';
 
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-header-css-cache-contract.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-governorate-scenic-card-v1.php';
