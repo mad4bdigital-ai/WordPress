@@ -49,7 +49,10 @@ if(!empty($r['replay_performed'])||!empty($r['authority_granted']))throw new Exc
 
 // Production uses the same exact-build and fence contract; the retirement does not grant authority.
 $GLOBALS['environment']='production';
-$GLOBALS['opts']['mad4b_scp_runtime_convergence_v1']=$checkpoint;
+$production_checkpoint=$checkpoint;
+$production_checkpoint['created_at']=gmdate('c',time()-4*DAY_IN_SECONDS);
+$production_checkpoint['updated_at']=$production_checkpoint['created_at'];
+$GLOBALS['opts']['mad4b_scp_runtime_convergence_v1']=$production_checkpoint;
 $r=MAD4B_SCP_Runtime_Convergence::retire_superseded_manual_checkpoint();
 if(($r['state']??'')!=='retired_to_audit_archive')throw new Exception('production retirement failed: '.json_encode($r));
 if(($GLOBALS['opts']['mad4b_scp_runtime_checkpoint_archive_v1'][1]['environment']??'')!=='production')throw new Exception('production audit receipt missing');
