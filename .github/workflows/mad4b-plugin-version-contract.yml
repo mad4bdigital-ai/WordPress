@@ -25,3 +25,11 @@ jobs:
           persist-credentials: false
       - name: Validate MAD4B plugin version headers
         run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
+      - name: Validate Platform brand schema registration
+        run: |
+          set -euo pipefail
+          for commerce in 0 1; do
+            for wpml in 0 1; do
+              php wp-content/plugins/mad4b-platform/tests/brand-schema-registration-hermetic.php "$commerce" "$wpml"
+            done
+          done

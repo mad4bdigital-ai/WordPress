@@ -83,7 +83,7 @@ final class MAD4B_Brand_Experience_Core {
             'width'=>'100%','tab_layout'=>'vertical'];
     }
     public static function add_fields($fields,$page) {
-        if(!self::enabled()||!is_object($page)||$page->slug!==self::PAGE) return $fields;
+        if(!is_array($fields)||!is_object($page)||($page->slug??null)!==self::PAGE) return $fields;
         $existing=[];
         foreach((array)$fields as $f)if(is_array($f)&&isset($f['name']))$existing[(string)$f['name']]=true;
         $append=function(array $field)use(&$fields,&$existing) {
