@@ -23,6 +23,25 @@ class DriftTest(unittest.TestCase):
             self.assertEqual(report['retirement_authorized'], 0)
             self.assertTrue(all(not r['retirement_authorized'] for r in rows.values()))
 
+    def test_live_snapshot_hash_and_version_drift(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            mu = root/'mu'; mu.mkdir()
+            live = root/'live'; live.mkdir()
+            (mu/'changed.php').write_text('<?php\n/**\n * Version: 1.0.0\n */\n')
+            payload = b'<?php\n/**\n * Version: 1.1.0\n */\n'
+            (live/'changed.php').write_bytes(payload)
+            sha = hashlib.sha256(payload).hexdigest()
+            report = classify({'changed.php': sha}, mu, [], live)
+            row = report['rows'][0]
+            self.assertEqual(row['state'], 'source_changed')
+            self.assertEqual(row['version_relation'], 'different')
+            self.assertEqual(row['live_version'], '1.1.0')
+            self.assertFalse(row['retirement_authorized'])
+            (live/'changed.php').write_bytes(b'altered')
+            with self.assertRaisesRegex(ValueError, 'LIVE_SNAPSHOT_HASH_DRIFT'):
+                classify({'changed.php': sha}, mu, [], live)
+
     def test_invalid_hash_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
