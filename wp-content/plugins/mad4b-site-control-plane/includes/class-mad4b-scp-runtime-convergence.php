@@ -435,7 +435,84 @@ final class MAD4B_SCP_Runtime_Convergence {
 		self::$booted = true;
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 12 );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'resume_safe_phases' ) );
+		add_action( 'init', array( __CLASS__, 'retire_superseded_manual_checkpoint' ), 39 );
 		add_action( 'init', array( __CLASS__, 'maybe_schedule_pending' ), 40 );
+	}
+
+	/**
+	 * Retire a known obsolete self-update checkpoint after a newer Staging
+	 * package is running. Preserve a compact immutable audit receipt before
+	 * removing the active barrier; never replay the old update or grant authority.
+	 */
+	public static function retire_superseded_manual_checkpoint() {
+		if ( ! function_exists( 'get_option' ) || ! function_exists( 'delete_option' )
+			|| ! function_exists( 'wp_next_scheduled' ) ) return array( 'state' => 'unavailable' );
+		$environment = class_exists( 'MAD4B_SCP_Environment', false )
+			? MAD4B_SCP_Environment::effective()
+			: ( function_exists( 'wp_get_environment_type' ) ? sanitize_key( (string) wp_get_environment_type() ) : 'unknown' );
+		if ( ! in_array( $environment, array( 'staging', 'development', 'local' ), true ) ) return array( 'state' => 'non_mutating_environment' );
+		$checkpoint = get_option( self::CHECKPOINT_OPTION, null );
+		if ( ! is_array( $checkpoint ) || 'self_update' !== ( $checkpoint['source'] ?? '' )
+			|| 'pending_manual_resume' !== ( $checkpoint['state'] ?? '' )
+			|| 'mad4b_automation_automation_kill_switch' !== ( $checkpoint['resume_blocker'] ?? '' ) ) return array( 'state' => 'not_a_retirable_checkpoint' );
+		$target = is_array( $checkpoint['target_identity'] ?? null ) ? self::bounded_identity( $checkpoint['target_identity'] ) : array();
+		$current_version = defined( 'MAD4B_SCP_VERSION' ) ? (string) MAD4B_SCP_VERSION : '';
+		if ( '' === $current_version || '' === ( $target['version'] ?? '' )
+			|| ! version_compare( $current_version, $target['version'], '>' ) ) return array( 'state' => 'version_supersession_unproven' );
+		$updated = isset( $checkpoint['updated_at'] ) ? strtotime( (string) $checkpoint['updated_at'] ) : false;
+		$created = isset( $checkpoint['created_at'] ) ? strtotime( (string) $checkpoint['created_at'] ) : false;
+		$stamp = false !== $updated ? $updated : $created;
+		if ( false === $stamp || $stamp > time() || time() - $stamp < DAY_IN_SECONDS ) return array( 'state' => 'checkpoint_not_old_enough' );
+		$lease = self::maintenance_lease_status();
+		if ( ! is_array( $lease ) || ! empty( $lease['active'] ) || ! empty( $lease['fence_token_conflict'] )
+			|| ! empty( $lease['invalid_fence_count'] ) || ! empty( $lease['active_fence_count'] ) ) return array( 'state' => 'maintenance_fence_active_or_unverified' );
+		if ( ! class_exists( 'MAD4B_SCP_G8_Record', false ) || ! MAD4B_SCP_G8_Record::inert( $checkpoint ) ) return array( 'state' => 'checkpoint_record_invalid' );
+		$lock_name = 'mad4b_scp_checkpoint_retirement_lock_v1';
+		$lock = array( 'expires_at' => time() + 300, 'checkpoint_sha256' => hash( 'sha256', serialize( $checkpoint ) ) );
+		if ( ! add_option( $lock_name, $lock, '', false ) ) {
+			$existing_lock = get_option( $lock_name, array() );
+			if ( ! is_array( $existing_lock ) || absint( $existing_lock['expires_at'] ?? 0 ) >= time() ) return array( 'state' => 'retirement_already_running' );
+			delete_option( $lock_name );
+			if ( ! add_option( $lock_name, $lock, '', false ) ) return array( 'state' => 'retirement_lock_raced' );
+		}
+		try {
+			if ( ! class_exists( 'MAD4B_SCP_G8_Record', false ) || ! MAD4B_SCP_G8_Record::inert( $checkpoint ) ) return array( 'state' => 'checkpoint_record_invalid' );
+			$archive = get_option( 'mad4b_scp_runtime_checkpoint_archive_v1', array() );
+			if ( ! is_array( $archive ) ) $archive = array();
+			$receipt = array(
+				'contract' => 'mad4b.runtime-checkpoint-archive.v1',
+				'checkpoint_sha256' => $lock['checkpoint_sha256'],
+				'checkpoint_source' => 'self_update',
+				'checkpoint_state' => 'pending_manual_resume',
+				'resume_blocker' => 'mad4b_automation_automation_kill_switch',
+				'checkpoint_target_identity' => $target,
+				'checkpoint_created_at' => isset( $checkpoint['created_at'] ) ? sanitize_text_field( (string) $checkpoint['created_at'] ) : '',
+				'checkpoint_updated_at' => isset( $checkpoint['updated_at'] ) ? sanitize_text_field( (string) $checkpoint['updated_at'] ) : '',
+				'installed_version_at_retirement' => $current_version,
+				'environment' => $environment,
+				'retired_at' => gmdate( 'c' ),
+				'replay_performed' => false,
+				'authority_granted' => false,
+			);
+			$found = false;
+			foreach ( $archive as $row ) if ( is_array( $row ) && hash_equals( (string) ( $row['checkpoint_sha256'] ?? '' ), $lock['checkpoint_sha256'] ) ) $found = true;
+			if ( ! $found ) $archive[] = $receipt;
+			$archive = array_slice( $archive, -20 );
+			if ( false === update_option( 'mad4b_scp_runtime_checkpoint_archive_v1', $archive, false )
+				&& serialize( get_option( 'mad4b_scp_runtime_checkpoint_archive_v1', null ) ) !== serialize( $archive ) ) return array( 'state' => 'archive_persist_failed' );
+			global $wpdb;
+			if ( ! is_object( $wpdb ) || ! isset( $wpdb->options ) || ! method_exists( $wpdb, 'prepare' ) || ! method_exists( $wpdb, 'query' ) || ! function_exists( 'maybe_serialize' ) ) return array( 'state' => 'atomic_retirement_unavailable', 'archived' => true );
+			if ( function_exists( 'wp_cache_delete' ) ) wp_cache_delete( self::CHECKPOINT_OPTION, 'options' );
+			$stored = get_option( self::CHECKPOINT_OPTION, null );
+			if ( ! is_array( $stored ) || serialize( $stored ) !== serialize( $checkpoint ) ) return array( 'state' => 'checkpoint_changed_after_archive', 'archived' => true );
+			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND BINARY option_value = BINARY %s", self::CHECKPOINT_OPTION, maybe_serialize( $checkpoint ) ) );
+			if ( 1 !== (int) $deleted ) return array( 'state' => 'checkpoint_retirement_raced', 'archived' => true );
+			if ( function_exists( 'wp_cache_delete' ) ) { wp_cache_delete( self::CHECKPOINT_OPTION, 'options' ); wp_cache_delete( 'notoptions', 'options' ); }
+			wp_clear_scheduled_hook( self::CRON_HOOK );
+			return array( 'state' => 'retired_to_audit_archive', 'checkpoint_sha256' => $lock['checkpoint_sha256'], 'archived' => true, 'active_checkpoint_removed' => true, 'scheduled_resume_cleared' => true, 'replay_performed' => false, 'authority_granted' => false );
+		} finally {
+			delete_option( $lock_name );
+		}
 	}
 
 	public static function register_abilities() {
