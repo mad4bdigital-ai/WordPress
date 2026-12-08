@@ -33056,7 +33056,7 @@
         "TICKETS-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-multi-user-tenant-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-resource-bridge-contract.py"
       ],
       "owner_role": "Technical source reviewer — CI-only source and capability review",
       "status": "reviewed_for_ci_only",
