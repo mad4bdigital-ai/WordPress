@@ -4,7 +4,7 @@
  * Description: Editable identity, typography and component tokens on Look & Feel.
  */
 defined('ABSPATH') || exit;
-if (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) return;
+if (!function_exists('company_brand_option_fields_v1')) {
 
 /** Native JetEngine field definitions; no settings are written on load. */
 function company_brand_option_fields_v1(): array {
@@ -76,3 +76,4 @@ add_filter('jet-engine/options-pages/raw-fields',static function($fields,$page){
     }
     return $fields;
 },70,2);
+}

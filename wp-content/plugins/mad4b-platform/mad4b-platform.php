@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.36
+ * Version: 0.2.37
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.36';
+ public const VERSION='0.2.37';
  public static function installed():bool {return true;}
 }
 
@@ -96,6 +96,13 @@ add_action('plugins_loaded', static function (): void {
         $file=__DIR__.'/modules/presentation/'.$relative;
         if (!class_exists($owner,false)&&is_readable($file))require_once $file;
     }
+}, 15);
+
+// Brand schema discovery is independent of commercial and translation activation.
+add_action('plugins_loaded', static function (): void {
+    if (did_action('init')) return;
+    if (!function_exists('company_brand_option_fields_v1')) require_once __DIR__.'/modules/operations/company-brand-options.php';
+    if (!class_exists('MAD4B_Brand_Experience_Core', false)) require_once __DIR__.'/modules/services/353-mad4b-brand-experience-core.php';
 }, 15);
 
 // Local UI owners do not require a portable tenant MU bootstrap.
