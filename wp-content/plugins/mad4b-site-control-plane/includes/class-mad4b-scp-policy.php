@@ -26,8 +26,9 @@ final class MAD4B_SCP_Policy {
 		$dynamic = $profile_configured && class_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', false )
 			&& method_exists( 'MAD4B_SCP_Staging_OAuth_Autoconfig', 'dynamic_subject_policy' )
 			&& MAD4B_SCP_Staging_OAuth_Autoconfig::dynamic_subject_policy();
-		if ( $profile_configured && ( ! MAD4B_SCP_Site_Profile::origin_enrolled()
-			|| ( ! $dynamic && ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) ) ) ) return false;
+		// Site enrollment identifies the destination, not the connected user's authority.
+		// WordPress capabilities and explicit connection policy decide user access.
+		if ( $profile_configured && ! MAD4B_SCP_Site_Profile::origin_enrolled() ) return false;
 		if ( $dynamic && ( ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
 			|| ! MAD4B_SCP_Site_Profile::oauth_enabled()
 			|| ( function_exists( 'is_multisite' ) && is_multisite()
