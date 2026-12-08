@@ -23,6 +23,10 @@ function wp_set_current_user( $user_id ) { $GLOBALS['mad4b_test_current_user'] =
 function current_user_can( $cap ) {
     return in_array( $cap, $GLOBALS['mad4b_test_user_caps'][ $GLOBALS['mad4b_test_current_user'] ] ?? array(), true );
 }
+function user_can( $user, $cap ) {
+    $user_id = is_object( $user ) ? absint( $user->ID ?? 0 ) : absint( $user );
+    return in_array( $cap, $GLOBALS['mad4b_test_user_caps'][ $user_id ] ?? array(), true );
+}
 function get_userdata( $user_id ) {
 	if (isset($GLOBALS['mad4b_test_userdata_override'])) return $GLOBALS['mad4b_test_userdata_override'];
 	$user_id = absint( $user_id ); return ! empty( $GLOBALS['mad4b_test_existing_users'][ $user_id ] ) ? (object) array( 'ID' => $user_id ) : false;
@@ -49,7 +53,7 @@ final class MAD4B_SCP_Policy {
 	public static $override = 'default';
 	public static function can_connect_user( $user_id ) {
 		return 'default' === self::$override
-			? MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) && false !== get_userdata( $user_id )
+			? false !== get_userdata( $user_id ) && user_can( $user_id, 'edit_posts' )
 			: self::$override;
 	}
 }
@@ -188,13 +192,12 @@ foreach(array(new WP_Error('subject_unknown'),1,'true',null) as $value) {
   'original OAuth subject policy must be exactly true');
 }
 MAD4B_SCP_OAuth_Resource_Bridge::$subject_override='default';
-foreach(array(new WP_Error('enrollment_unknown'),1,'true',null) as $value) {
- MAD4B_SCP_Site_Profile::$enrollment=$value;
- $r=mad4b_map('user:7');
- mad4b_assert(is_wp_error($r)&&1===$GLOBALS['mad4b_test_current_user'],
-  'original OAuth enrolled WP user must be exactly verified');
-}
-MAD4B_SCP_Site_Profile::$enrollment=true;
+// Site Profile enrollment is not a universal admission prerequisite.
+MAD4B_SCP_Site_Profile::$enrollment = new WP_Error('legacy_enrollment_unavailable');
+$r = mad4b_map('user:7');
+mad4b_assert(null === $r && 7 === $GLOBALS['mad4b_test_current_user'],
+ 'OAuth mapping does not require Site Profile user enrollment when connection capability is valid');
+MAD4B_SCP_Site_Profile::$enrollment = true;
 foreach(array(new WP_Error('connection_unknown'),1,'true',null) as $value) {
  MAD4B_SCP_Policy::$override=$value;
  $r=mad4b_map('user:7');
