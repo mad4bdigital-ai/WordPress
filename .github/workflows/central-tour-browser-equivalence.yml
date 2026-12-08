@@ -1,0 +1,47 @@
+name: Central Tour Browser Equivalence
+
+on:
+  pull_request:
+    paths:
+      - 'tests/central_tour_popup_carousel_browser.py'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php'
+      - '.github/workflows/central-tour-browser-equivalence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: central-tour-browser-equivalence-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-equivalence:
+    name: Central Staging mobile and desktop browser parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify checked-out revision
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.56.0
+          python3 -m playwright install --with-deps chromium
+      - name: Run read-only Central Staging browser equivalence
+        run: python3 tests/central_tour_popup_carousel_browser.py
+      - name: Preserve browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: central-tour-browser-equivalence-${{ github.sha }}
+          path: artifacts/central-tour-popup-carousel.json
+          if-no-files-found: warn
+          retention-days: 14
