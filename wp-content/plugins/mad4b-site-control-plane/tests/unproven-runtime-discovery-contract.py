@@ -60,6 +60,10 @@ echo "unproven-runtime-discovery-contract: PASS\n";
 # Execute the exact checked-out source and fixture together over standard input.
 php_source = s.removeprefix("<?php").strip()
 php_fixture = fixture.removeprefix("<?php").replace("require $argv[1];", "")
-subprocess.run(["php"], input="<?php\n" + php_source + "\n" + php_fixture,
-               text=True, check=True)
+# A source-level closing PHP tag must not turn the fixture into inert output.
+php_source = php_source.removesuffix("?>").rstrip()
+result = subprocess.run(["php"], input="<?php\n" + php_source + "\n" + php_fixture,
+                        text=True, check=True, capture_output=True)
+assert "unproven-runtime-discovery-contract: PASS" in result.stdout, result.stdout
+assert not result.stderr.strip(), result.stderr
 print("unproven-runtime-discovery-contract: PASS")
