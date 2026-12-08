@@ -38,3 +38,9 @@ for filename,marker in cases.items():
         raise SystemExit('QA31_W1_CONTRACT: FAIL '+filename)
     print('PASS '+filename)
 print('QA31_W1_AUTHORITY_CONTRACT: PASS '+str(len(cases))+' executed hermetic PHP tests')
+# Exact linked-user authorization regression for the original grant lifecycle.
+grant_source = (root / 'includes/class-mad4b-scp-agent-grant-lifecycle.php').read_text(encoding='utf-8')
+assert 'MAD4B_SCP_Site_Profile::user_is_enrolled($uid)' not in grant_source
+assert "user_can((int)$ticket['approved_by'],'manage_options')" in grant_source
+print('PASS agent-grant lifecycle uses WordPress owner capability, not Site Profile user enrollment')
+
