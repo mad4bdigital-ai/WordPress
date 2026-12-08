@@ -4,12 +4,33 @@ import argparse
 import hashlib
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 REQUIRE = re.compile(r"(?:require|include)(?:_once)?\s*\(?\s*(?:WP_PLUGIN_DIR|WPMU_PLUGIN_DIR|__DIR__)", re.I)
 HOOK = re.compile(r"\b(?:add_action|add_filter|register_activation_hook|register_rest_route)\s*\(")
 SYMBOL = re.compile(r"\b(?:class|interface|trait|function)\s+([A-Za-z_][A-Za-z_0-9]*)\s*(?:\(|\{)?")
+
+def discover_consumers(root: Path, names: set[str]) -> dict[str, list[str]]:
+    """Read each native PHP source once; skip backups and tests for ownership claims."""
+    result = defaultdict(list)
+    plugin_root = root / 'plugins'
+    if not plugin_root.is_dir():
+        return {}
+    for plugin in sorted(plugin_root.iterdir()):
+        if not plugin.is_dir() or plugin.name.startswith('.'):
+            continue
+        for path in plugin.rglob('*.php'):
+            if 'tests' in path.parts or 'vendor' in path.parts:
+                continue
+            try:
+                source = path.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            for name in names:
+                if name in source and len(result[name]) < 20:
+                    result[name].append(str(path.relative_to(root)))
+    return dict(result)
 
 def audit(root: Path, protected: str) -> dict:
     mu = root / 'mu-plugins'
@@ -35,6 +56,10 @@ def audit(root: Path, protected: str) -> dict:
             'declared_symbols': sorted(set(SYMBOL.findall(source)))[:80],
             'status': status, 'deletion_authorized': False,
         })
+    consumers = discover_consumers(root, {r['name'] for r in rows})
+    for row in rows:
+        row['native_source_references'] = consumers.get(row['name'], [])
+        row['native_owner_verified'] = False
     return {'schema': 'mad4b-central-mu-exact-inventory.v1', 'scope': 'central-staging',
             'protected': protected, 'total': len(rows),
             'summary': dict(sorted(Counter(row['status'] for row in rows).items())),
