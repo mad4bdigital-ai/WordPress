@@ -34,10 +34,9 @@ add_action('wp_enqueue_scripts', static function (): void {
             }
             wp_enqueue_style($actual, MAD4B_Presentation_Experience::asset_url($filename), [], (string) filemtime($file));
         } else {
-            if ($mu_asset !== '' && is_file($mu_asset) && wp_script_is($actual, 'enqueued')) {
-                continue;
-            }
-            if (wp_script_is($actual, 'registered') && !is_file($mu_asset)) {
+            // A legacy MU may enqueue this handle without delivering its script.
+            // Rebind to the portable Native asset; preserve the queued handle.
+            if (wp_script_is($actual, 'registered')) {
                 wp_deregister_script($actual);
             }
             $dependencies = $filename === 'header-market-country-search.js'
