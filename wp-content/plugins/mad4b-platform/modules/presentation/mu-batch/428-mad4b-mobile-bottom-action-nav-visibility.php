@@ -19,12 +19,12 @@ add_action('wp_head', static function (): void {
 /* Elementor mobile-navigation toggle remains visible through tablet <=1024px.
    No action is suspended unless this actual toggle is expanded. */
 @media (max-width:1024px) {
- /* The archive minimum belongs to the original Elementor CTA dock, which
+ /* Locate the archive CTA dock by its price content rather than a site-local Elementor ID.\n    The archive minimum belongs to the original Elementor CTA dock, which
     is portaled into body on DOM readiness. Never paint an isolated price
     outside its ready dock while that one-time portal is still pending.
     Keep the original inquiry button accessible if the portal JS fails. */
  body.post-type-archive-tours-and-activities
- .elementor-element-650c69:not([data-mad4b-dock-mounted="viewport"])
+ .elementor-element:has(.mad4b-archive-price-value):not([data-mad4b-dock-mounted="viewport"])
  .mad4b-archive-price-value {
    visibility:hidden!important;
    pointer-events:none!important;

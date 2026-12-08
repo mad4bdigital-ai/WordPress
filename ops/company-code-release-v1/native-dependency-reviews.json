@@ -259,6 +259,20 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
+  "a614880672d6d1056d16a49e4516cdd6ba00d510810d6ce807d2eafef48bd456": {
+    "scope": "web_only",
+    "reason": "register_tour_editor is restricted to admin requests with manage_options and updates the JetEngine meta-box option only when the exact Tour override field is absent. The hermetic fixture checks denied callers, one authorized insertion, preservation of unrelated option data, autoload=false, repeat idempotence, and malformed/missing schema no-ops. CI evidence only; no production authorization or runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-rate-register-editor-hermetic.php"
+    ]
+  },
+  "a48b996c9de3f5ba865bbca5e6104e546563091e2d00c25dbb4020ccc2500207": {
+    "scope": "web_only",
+    "reason": "The front-end admission callback performs request-local dequeue only for eligible published GET Tour pages. Its hermetic fixture checks admin, AJAX, preview, non-GET, non-Tour, draft, authored gallery, explicit exception, missing/template gallery, and the exact five Woo gallery handles. CI evidence only; no production authorization or runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-woo-gallery-admission-hermetic.php"
+    ]
+  },
   "3b894b7bed0a8ec2c2dcad96b4f65e6dc227df71233f29958216e66e04182025": {
     "scope": "shared_runtime",
     "reason": "Canonical DFSB reversible write adapter dependency for mad4b_scp_dfsb_write_adapter::profile_apply; hermetic runtime checks certified mutation-context admission, disabled profile apply, journaled rollback and rejection of unjournaled changes. This review is CI-only, not production authorization.",
