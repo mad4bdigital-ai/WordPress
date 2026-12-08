@@ -182,3 +182,13 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-re
 require_once __DIR__.'/modules/presentation/mu-batch/424-mad4b-mobile-header-locale-flow.php';
 require_once __DIR__.'/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-astra-assets-policy.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/411-mad4b-direct-menu-link-contract.php';
+require_once __DIR__.'/modules/presentation/mu-batch/417-mad4b-destination-empty-guards.php';
+require_once __DIR__.'/modules/presentation/mu-batch/420-mad4b-favourites-no-autoadd.php';
+require_once __DIR__.'/modules/presentation/mu-batch/421-mad4b-favourites-element-cache-isolation.php';
+require_once __DIR__.'/modules/presentation/mu-batch/439-mad4b-elementor-anchor-observer-coalesce.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-country-aware-home-headings.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-context-cache-isolation.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-public-legal-pages.php';
