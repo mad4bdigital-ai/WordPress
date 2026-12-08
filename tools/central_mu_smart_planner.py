@@ -12,6 +12,7 @@ from pathlib import Path
 HOOK = re.compile(r'\badd_(?:action|filter)\s*\(\s*[\'\"]([^\'\"]+)')
 SYMBOL = re.compile(r'\b(?:final\s+)?class\s+([A-Za-z_][A-Za-z_0-9]*)|\bfunction\s+([A-Za-z_][A-Za-z_0-9]*)')
 FILE_REF = re.compile(r'(?:require|include)(?:_once)?\s*\(?\s*__DIR__\s*\.\s*[\'\"](/[^\'\"]+)')
+MIGRATOR_BLOCKED = ('__DIR__','__FILE__','WPMU_PLUGIN_DIR','require_once','include_once','register_rest_route','tours.dev.mad4b.com')
 SENSITIVE = ('register_rest_route','permission_callback','current_user_can','wp_insert_post','wp_delete_post','$wpdb','update_option','delete_option','wp_schedule_event','wp_remote_post','wp_remote_get','file_put_contents','unlink(','rename(','setcookie(','header(')
 
 def plan(root, max_batch=12):
@@ -40,6 +41,22 @@ def plan(root, max_batch=12):
         if overlaps:x['risk_reasons'].append('symbol_collision');x['symbol_overlaps']=overlaps
         x['tier']='manual' if x['risk_reasons'] else 'candidate'
         x['native_owner_verified']=False
+    # Batch-admission is deliberately separate from the conservative diagnostic tier.
+    # Size alone is not a dependency; complex code still needs behavioral qualification.
+    # A missing dependency edge is never interpreted as proof of independence.
+    for x in data:
+        source=(mu/x['file']).read_text(encoding='utf-8',errors='replace')
+        blockers=[]
+        if x['file']=='003-mad4b-lifecycle-access.php' or x['file'].startswith(('00','01')):blockers.append('protected_or_early_boot')
+        if any(token in source for token in MIGRATOR_BLOCKED):blockers.append('migrator_unsupported_payload')
+        if 'symbol_collision' in x['risk_reasons']:blockers.append('symbol_collision_unresolved')
+        if 'sensitive_side_effect' in x['risk_reasons']:blockers.append('sensitive_side_effect')
+        if 'module_dependency' in x['risk_reasons']:blockers.append('module_dependency_unverified')
+        if 'host_binding' in x['risk_reasons']:blockers.append('host_binding_unverified')
+        if 'no_static_hooks' in x['risk_reasons']:blockers.append('no_static_hooks')
+        if 'complex' in x['risk_reasons']:blockers.append('behavioral_contract_required')
+        x['batch_blockers']=blockers
+        x['batch_ready']=not blockers
     # Connected components: symbol collisions and direct MU-file includes.
     # This is a partial static graph, not complete runtime dependency discovery.
     by_name={x['file']:x for x in data}
@@ -73,9 +90,9 @@ def plan(root, max_batch=12):
         risks=sorted(set(r for name in members for r in by_name[name]['risk_reasons']))
         groups.append({'members':members,'size':len(members),'risk_reasons':risks,'migration_eligible':not risks,'native_owner_verified':False,'apply_authorized':False})
     groups.sort(key=lambda g:(not g['migration_eligible'],-g['size'],g['members'][0]))
-    candidates=[x for x in data if x['tier']=='candidate']
-    batches=[{'batch':i//max_batch+1,'files':[x['file'] for x in candidates[i:i+max_batch]],'requires_owner_parity':True,'apply_authorized':False} for i in range(0,len(candidates),max_batch)]
-    return {'schema':'central-mu-smart-plan.v1','total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'execution_authorized':False}
+    candidates=[x for x in data if x['batch_ready']]
+    batches=[{'batch':i//max_batch+1,'files':[x['file'] for x in candidates[i:i+max_batch]],'requires_owner_parity':True,'requires_http_parity':True,'apply_authorized':False} for i in range(0,len(candidates),max_batch)]
+    return {'schema':'central-mu-smart-plan.v1','total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'batch_admission':'conservative_preflight_only','execution_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--max-batch',type=int,default=12);a=p.parse_args()
