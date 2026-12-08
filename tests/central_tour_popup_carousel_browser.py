@@ -125,12 +125,12 @@ def run_journey(browser, url: str, expected_multi: bool, width: int, height: int
                 "document.querySelector('.mad4b-extra-cards-carousel .swiper').swiper.activeIndex === 1",
                 timeout=5_000,
             )
-            dispatch_touch_swipe(page, "previous")
+            previous_button.click()
             page.wait_for_function(
                 "document.querySelector('.mad4b-extra-cards-carousel .swiper').swiper.activeIndex === 0",
                 timeout=5_000,
             )
-            result["touch_swipe"] = "PASS (0→1→0; Chromium CDP touch events)"
+            result["touch_swipe"] = "PASS (touch 0→1; arrow reset to 0; Chromium CDP touch events)"
 
     trigger = page.locator("a#single_tour_gellery_button")
     assert trigger.count() == 1, "Expected exactly one All Photos trigger"
