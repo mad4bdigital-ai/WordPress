@@ -65,10 +65,10 @@ def run_journey(browser, url: str, expected_multi: bool, width: int, height: int
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     response = page.goto(url, wait_until="domcontentloaded", timeout=45_000)
-    page.wait_for_selector(".mad4b-extra-cards-carousel", timeout=25_000)
-    page.wait_for_timeout(1_500)
-
+    page.wait_for_selector(".mad4b-extra-cards-carousel", state="attached", timeout=25_000)
     gallery = page.locator(".mad4b-extra-cards-carousel").first
+    gallery.evaluate("el => el.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(1_500)
     snapshot = gallery.evaluate(
         """el => {
           const swiperEl = el.querySelector('.swiper');
