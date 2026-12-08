@@ -376,6 +376,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
   }
   if(!self::scope()||self::$in_render||!is_array($nodes)||is_admin())return $nodes;
   if(!self::contains_target($nodes))return $nodes;
+  // Track only documents containing this dynamic navigation for targeted cache invalidation.
+  $document_id=absint($document_id);
+  if($document_id){
+   $ids=array_values(array_filter(array_map('absint',(array)get_option('mad4b_tour_menu_elementor_documents',[]))));
+   if(!in_array($document_id,$ids,true)&&count($ids)<100){$ids[]=$document_id;update_option('mad4b_tour_menu_elementor_documents',$ids,false);}
+  }
   $data=self::data();
   if(!$data)return $nodes;
   $lang=(string)($data['language']??'');
@@ -437,6 +443,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
  public static function flush_on_term():void {
   if(!self::scope())return;
   self::invalidate_public_tree_cache();
+  // Elementor stores rendered documents separately from the public tree cache.
+  // Invalidate only documents that actually host this navigation.
+  foreach(array_slice((array)get_option('mad4b_tour_menu_elementor_documents',[]),0,100) as $document_id){
+   $document_id=absint($document_id);
+   if($document_id)delete_post_meta($document_id,'_elementor_element_cache');
+  }
   // HTML page caches have their own existing invalidation path.
   do_action('mad4b/public_html/safe_purge_all', '341_mad4b_tour_query_mega_tree');
  }
