@@ -177,3 +177,8 @@ require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-hero-critical-css.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-render.php';
+
+// Automated batch: native-owned public presentation hooks.
+require_once __DIR__.'/modules/presentation/mu-batch/424-mad4b-mobile-header-locale-flow.php';
+require_once __DIR__.'/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-astra-assets-policy.php';
