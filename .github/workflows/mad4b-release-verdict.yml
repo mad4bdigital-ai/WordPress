@@ -1935,3 +1935,84 @@ jobs:
               raise SystemExit('update pointer release evidence missing')
           PY
 
+
+  attest-first-party-dfsb:
+    name: Bind DFSB review package to master release verdict
+    needs: verdict
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Discover DFSB source changes
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git cat-file -e "$BASE_SHA^{commit}"
+          if test -n "$(git diff --name-only "$BASE_SHA" "$SOURCE_SHA" -- wp-content/plugins/dynamic-filter-seo-bridge/)"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.scope.outputs.changed == 'true'
+        with:
+          name: mad4b-release-verdict-${{ github.sha }}
+          path: ${{ runner.temp }}/dfsb-verdict
+      - name: Build exact package and bind release verdict
+        if: steps.scope.outputs.changed == 'true'
+        id: bind
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/dfsb-repository-verdict-binding.py
+          version="$(sed -n 's/^ \* Version: //p' wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php | head -n1)"
+          out="$RUNNER_TEMP/dfsb-verdict-binding"
+          mkdir -p "$out"
+          package="$out/dynamic-filter-seo-bridge-$version.zip"
+          python3 tools/dfsb-neutral/build_release_candidate.py --expected-source-sha "$SOURCE_SHA" --expected-version "$version" --output "$package"
+          python3 tools/dfsb-neutral/build_release_candidate.py --expected-source-sha "$SOURCE_SHA" --expected-version "$version" --output "$RUNNER_TEMP/dfsb-repeat.zip"
+          cmp "$package" "$RUNNER_TEMP/dfsb-repeat.zip"
+          python3 tools/dfsb-neutral/bind_repository_verdict.py --package "$package" --source-sha "$SOURCE_SHA" --version "$version" --run-id "$GITHUB_RUN_ID" --verdict "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" --output "$out/first-party-verdict-binding.json"
+          cp "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" "$out/"
+          echo "package=$package" >> "$GITHUB_OUTPUT"
+      - name: Attest exact verdict binding and review ZIP
+        if: steps.scope.outputs.changed == 'true'
+        id: attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ${{ steps.bind.outputs.package }}
+            ${{ runner.temp }}/dfsb-verdict-binding/first-party-verdict-binding.json
+      - name: Verify exact verdict binding and ZIP
+        if: steps.scope.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.bind.outputs.package }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/dfsb-verdict-binding"
+          cp "$BUNDLE" "$out/attestation-bundle.json"
+          for subject in "$PACKAGE" "$out/first-party-verdict-binding.json"; do
+            gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" --bundle "$out/attestation-bundle.json" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/mad4b-release-verdict.yml" --source-ref refs/heads/master --signer-digest "$SOURCE_SHA" --deny-self-hosted-runners --format json > "$out/$(basename "$subject").verification.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.changed == 'true'
+        with:
+          name: mad4b-dfsb-verdict-binding-${{ github.sha }}
+          path: ${{ runner.temp }}/dfsb-verdict-binding/
+          retention-days: 30
+          if-no-files-found: error
