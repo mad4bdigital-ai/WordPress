@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import csv
 from readiness_csv import safe_writer
+from reviewed_version_equivalence import (PATH as VERSION_ONLY_PATH,
+    reviewed_version_equivalence, version_only_forward, self_test as version_equivalence_self_test)
 import hashlib
 import json
 import os
@@ -935,6 +937,20 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
             continue
         identity = (path, current_blob_sha(head, path))
         rec = new_map.get(identity)
+        inherited = False
+        if rec is None and status == "M" and path == VERSION_ONLY_PATH:
+            # Compare immutable blobs, including file mode, before inheriting
+            # a nonauthorizing review from the unchanged historical ledger.
+            before_tree = git("ls-tree", base, "--", path).stdout
+            after_tree = git("ls-tree", head, "--", path).stdout
+            before = git("show", base + ":" + path).stdout
+            after = git("show", head + ":" + path).stdout
+            if (before_tree.startswith(b"100644 blob ") and after_tree.startswith(b"100644 blob ")
+                    and version_only_forward(before, after)):
+                proof = reviewed_version_equivalence(path, after, old_records)
+                if proof is not None:
+                    rec = proof[0]
+                    inherited = True
         if rec is None:
             rule = classify(path, path, coverage)
             failures.append({"id": "behavior:" + path, "source": path,
@@ -945,7 +961,11 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
         behavior_missing = []
         if not (set(rec["control_ids"]) & set(rule["controls"])):
             behavior_missing.append("review_controls_do_not_cover_mapped_impact")
-        if identity not in old_map and not all(
+        if inherited and not all(
+                review_test_path(test) and (ROOT / test).is_file()
+                for test in rec["regression_tests"]):
+            behavior_missing.append("inherited_regression_missing")
+        if not inherited and identity not in old_map and not all(
                 isinstance(test, str)
                 and (test.startswith("tests/") or test.startswith(PLUGIN + "tests/"))
                 and test in changed_set and (ROOT / test).is_file()
@@ -956,8 +976,12 @@ def validate_coverage(coverage, controls, base, head, changed, added, removed):
                              "risk": rule["risk"], "controls": rule["controls"],
                              "reasons": behavior_missing})
         else:
-            reviewed_behavior.append({"path": path, "git_blob": identity[1],
-                                      "control_ids": rec["control_ids"]})
+            item = {"path": path, "git_blob": identity[1],
+                    "control_ids": rec["control_ids"]}
+            if inherited:
+                item.update({"review_source_blob": rec["source_blob_sha"],
+                             "review_reuse": "byte_exact_numeric_version_only"})
+            reviewed_behavior.append(item)
     return failures, accepted, reviewed_behavior
 
 
@@ -974,7 +998,7 @@ def current_behavior_regressions(coverage, reviewed_behavior):
     for item in reviewed_behavior:
         matches = [x for x in records
                    if (x.get("path"), x.get("source_blob_sha")) ==
-                   (item["path"], item["git_blob"])]
+                   (item["path"], item.get("review_source_blob", item["git_blob"]))]
         ensure(len(matches) == 1, "Exact current source lacks one reviewed regression mapping: " + item["path"])
         names = matches[0].get("regression_tests", [])
         ensure(isinstance(names, list) and bool(names),
@@ -1464,6 +1488,7 @@ def self_test():
         {"id": "GOVERNANCE-01", "priority": "P0", "acceptance": "changed"}]
     })[0]["state"] == "REVISED"
     assert control_delta(None, sample)[0]["state"] == "NEW"
+    version_equivalence_self_test()
     print("DYNAMIC_READINESS_COVERAGE_SELF_TEST: PASS")
 
 
