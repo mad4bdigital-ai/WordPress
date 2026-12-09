@@ -117,7 +117,7 @@
           "abilities": [
             "jetengine/update-existing-query"
           ],
-          "reversible": false,
+          "reversible": true,
           "probes": [
             {
               "type": "adapter_available"
@@ -143,7 +143,7 @@
             "retry_semantics": "reconciliation_required_on_uncertain",
             "callback_model": "none",
             "concurrency_model": "mad4b_precondition_guarded",
-            "compensation_support": false,
+            "compensation_support": true,
             "evidence_strength": "behavioral_readback_required"
           }
         },

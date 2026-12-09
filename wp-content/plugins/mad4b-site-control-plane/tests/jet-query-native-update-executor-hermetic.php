@@ -26,11 +26,13 @@ class MAD4B_SCP_Jet_Query_Native_Term_Resolver {
 }
 class MAD4B_SCP_Jet_Query_Bounded_Transaction {
   public static $prepares=0;public static $applies=0;public static $last_decision;
+  public static function journal_state($row){return ['contract'=>'mad4b.jet-query.journal-state.v1','query_id'=>(string)$row['id'],'row_sha256'=>hash('sha256',serialize($row)),'args_base64'=>base64_encode($row['args'])];}
   public static function prepare($row,$decision,$resolver) {
     ++self::$prepares;self::$last_decision=$decision;
     if((string)($decision['before']??'')!=='0'||(string)($decision['local_term_id']??'')!=='2893')
       return new WP_Error('unqualified_initial_term');
-    return ['source'=>$row,'prepared_decision'=>$decision];
+    $args=unserialize($row['args']);$args['posts']['tax_query'][0]['terms']='2893';
+    return ['source'=>$row,'prepared_decision'=>$decision,'candidate_raw_args'=>serialize($args)];
   }
   public static function apply_isolated($store,$prepared) {
     ++self::$applies;
@@ -66,6 +68,21 @@ $input=['query_id'=>'186','expected_args_sha256'=>hash('sha256',$wpdb->rows[0]['
 $pass=0;
 function check($v,$msg){global $pass;if(!$v)throw new RuntimeException('ASSERTION_FAILED:'.$msg);++$pass;echo "PASS $msg\n";}
 function code($x){return is_wp_error($x)?$x->get_error_code():null;}
+function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+class MAD4B_SCP_Reversible_Adapter_Mutations {
+ public static $context=[];
+ static function current_mutation_context(){return self::$context;}
+}
+class MAD4B_SCP_Mutation_Manager {
+ public static $record;
+ static function get($id){return self::$record;}
+}
+$state=MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state($wpdb->rows[0]);
+$target=['query_id'=>'186','term_identity'=>['taxonomy'=>'tour-types','slug'=>'combined-tours','language_code'=>'en']];
+$raw=wp_json_encode(['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>'jetengine','ability'=>'jetengine/update-existing-query','restore_contract'=>'mad4b.rollback.jetengine-query.v1','target'=>$target,'state'=>$state],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+$ctx=['contract'=>'mad4b.reversible-execution-context.v1','mutation_id'=>'fixture','ability'=>'jetengine/update-existing-query','adapter_id'=>'jetengine','provider'=>'jetengine','target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>hash('sha256',wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)),'rollback_payload_sha256'=>hash('sha256',$raw)];
+MAD4B_SCP_Reversible_Adapter_Mutations::$context=$ctx;
+MAD4B_SCP_Mutation_Manager::$record=['mutation_id'=>'fixture','ability_name'=>$ctx['ability'],'status'=>'executing','provider'=>'jetengine','target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>$ctx['before_sha256'],'after_sha256'=>'','rollback_payload_sha256'=>$ctx['rollback_payload_sha256'],'rollback_payload'=>$raw];
 $r=MAD4B_SCP_Query_Executor::update_existing_query($input);
 check(is_array($r)&&$r['changed']===true,'Single native update ability accepted under mock certification');
 check($r['query_id']==='186' && $r['local_term_id']==='2893','No source numeric term ID propagated');

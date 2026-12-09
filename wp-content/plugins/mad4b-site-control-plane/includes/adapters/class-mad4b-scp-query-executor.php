@@ -286,9 +286,7 @@ final class MAD4B_SCP_Query_Executor {
         return $result;
     }
     public static function update_existing_query( $input ) {
-        $candidate = self::prepare_existing_query( $input );
-        if ( is_wp_error( $candidate ) ) return $candidate;
-        return self::apply_candidate( $candidate, $input['expected_args_sha256'] );
+        return self::update_journaled_query( $input );
     }
     private static function apply_candidate( array $candidate, $sha ) {
         $prepared = $candidate['prepared'];
