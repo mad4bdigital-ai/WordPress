@@ -283,3 +283,6 @@ if (!class_exists('MAD4B_UAEL_Server_Defer_V1', false)) require_once __DIR__.'/m
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Need_Help_Visibility_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-need-help-native-visibility.php';
 if (!class_exists('MAD4B_Universal_Reviews_Visibility_V2', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-single-reviews-native-visibility.php';
+
+// Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
+if (!class_exists('MAD4B_Taxonomy_FAQ_Source', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-source.php';
