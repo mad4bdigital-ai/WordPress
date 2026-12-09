@@ -116,8 +116,8 @@ final class MAD4B_SCP_Environment_Journey {
             // A finite content/plugin batch is NOT a grant-reconciliation or
             // environment-identity approval, even when its policy is active.
             $base['state'] = 'separate_production_write_authority_review_required';
-            $base['next_action'] = 'inspect_exact_production_write_authority_policy';
-            $base['next_read_ability'] = 'mad4b/deployment-binding-production-status';
+            $base['next_action'] = 'inspect_exact_live_write_grants_and_candidate_binding';
+            $base['next_read_ability'] = 'mad4b/write-authority-reconciliation-plan';
             $base['approval_policy'] = 'independent_exact_production_write_owner_approval';
         } elseif ( 'production' === $environment ) {
             $base['state'] = $production_batch_active ? 'exact_batch_scope_check_required' : 'production_owner_batch_required';
@@ -128,12 +128,25 @@ final class MAD4B_SCP_Environment_Journey {
             $base['approval_policy'] = 'production_exact_owner_batch_and_signed_test_certificate';
         } elseif ( 'write_authority' === $kind ) {
             $base['state'] = 'nonstaging_authority_policy_required';
-            $base['next_action'] = 'inspect_native_environment_write_policy';
-            $base['next_read_ability'] = 'mad4b/write-authority-status';
+            $base['next_action'] = 'inspect_exact_live_write_grants_and_candidate_binding';
+            $base['next_read_ability'] = 'mad4b/write-authority-reconciliation-plan';
         } else {
             $base['state'] = 'exact_governed_plan_required';
             $base['next_action'] = 'discover_exact_site_operation_and_approval';
             $base['next_read_ability'] = 'mad4b/operation-route-plan';
+        }
+        // All four environments share the same read-only grant-drift inventory.
+        // A site may have verified host identity and still have missing/stale
+        // grants or an unbound package. Do not loop back to host enrollment.
+        if ( 'write_authority' === $kind ) {
+            $base['authority_discovery'] = array(
+                'ability' => 'mad4b/write-authority-reconciliation-plan',
+                'input' => (object) array(),
+                'read_only' => true,
+                'authority_granted' => false,
+                'recovery_must_not_expand_existing_authority' => true,
+                'new_grants_require_separate_authorization' => true,
+            );
         }
         return $base;
     }

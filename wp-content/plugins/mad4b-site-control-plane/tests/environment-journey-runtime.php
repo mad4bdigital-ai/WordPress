@@ -24,6 +24,20 @@ foreach ( array( 'local', 'development', 'staging', 'production' ) as $environme
             'Unauthorized execution or elevation in ' . $environment . '/' . $kind );
         check( $out['owner_decision_recorded'] === false && $out['prepared_request'] === null,
             'An ordinary environment summary may not fabricate owner consent or a write request' );
+        if ( $kind === 'write_authority' ) {
+            $discovery = $out['authority_discovery'] ?? array();
+            check( ( $discovery['ability'] ?? '' ) === 'mad4b/write-authority-reconciliation-plan'
+                && true === ( $discovery['read_only'] ?? false )
+                && false === ( $discovery['authority_granted'] ?? true )
+                && true === ( $discovery['recovery_must_not_expand_existing_authority'] ?? false )
+                && true === ( $discovery['new_grants_require_separate_authorization'] ?? false ),
+                'All environments must expose the same non-authorizing grant inventory' );
+            if ( $environment !== 'staging' )
+                check( $out['next_read_ability'] === $discovery['ability'],
+                    'Non-Staging repair must inspect grants instead of looping to host identity' );
+        } else {
+            check( ! isset( $out['authority_discovery'] ), 'Grant inventory must be scoped to write authority' );
+        }
         if ( $environment === 'production' && $kind === 'write_authority' )
             check( $out['state'] === 'separate_production_write_authority_review_required'
                 && $out['approval_policy'] === 'independent_exact_production_write_owner_approval',
@@ -46,7 +60,8 @@ foreach ( array( 'local', 'development', 'staging', 'production' ) as $environme
     $resolver['wordpress_profile_mismatch'] = true;
     $resolver['profile_environment_authoritative'] = false;
     $blocked = MAD4B_SCP_Environment_Journey::model( $resolver, $valid, 'write_authority' );
-    check( $blocked['state'] === 'blocked' && $blocked['prepared_request'] === null,
+    check( $blocked['state'] === 'blocked' && $blocked['prepared_request'] === null
+        && ! isset( $blocked['authority_discovery'] ),
         'WordPress/Profile mismatch must refuse permission hints' );
     $no_origin = array_replace( $valid, array( 'origin_match'=>false ) );
     $blocked = MAD4B_SCP_Environment_Journey::model( $resolver, $no_origin, 'diagnostics' );
