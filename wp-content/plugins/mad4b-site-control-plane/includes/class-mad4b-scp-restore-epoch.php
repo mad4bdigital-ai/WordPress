@@ -34,22 +34,27 @@ final class MAD4B_SCP_Restore_Epoch {
 		$blockers = array();
 		$current_site_uuid = class_exists( 'MAD4B_SCP_Site_Profile' ) ? strtolower( trim( (string) MAD4B_SCP_Site_Profile::site_uuid() ) ) : '';
 		$current_origin_enrolled = class_exists( 'MAD4B_SCP_Site_Profile' ) && MAD4B_SCP_Site_Profile::origin_enrolled();
-		if ( empty( $external ) ) $blockers[] = 'restore_epoch_external_missing';
-		if ( empty( $binding ) ) $blockers[] = 'restore_epoch_database_binding_missing';
-		if ( ! empty( $binding ) && preg_match( '/^[a-f0-9-]{36}$/', $current_site_uuid ) && ! hash_equals( $current_site_uuid, strtolower( (string) ( $binding['site_uuid'] ?? '' ) ) ) ) $blockers[] = 'restore_epoch_binding_site_identity_mismatch';
-		if ( ! empty( $external ) && preg_match( '/^[a-f0-9-]{36}$/', $current_site_uuid ) && ! hash_equals( $current_site_uuid, strtolower( (string) ( isset( $external['site_uuid'] ) ? $external['site_uuid'] : '' ) ) ) ) $blockers[] = 'restore_epoch_site_identity_mismatch';
-		if ( ! empty( $external ) && ! $current_origin_enrolled ) $blockers[] = 'restore_epoch_site_not_enrolled';
-		if ( ! empty( $external ) && ! empty( $binding ) ) {
-			if ( ! self::record_valid( $external ) ) $blockers[] = 'restore_epoch_external_invalid';
-			if ( ! self::binding_valid( $binding ) ) $blockers[] = 'restore_epoch_database_binding_invalid';
-			if ( empty( $blockers ) ) {
-				foreach ( array( 'site_uuid', 'epoch', 'nonce_sha256', 'external_record_sha256' ) as $field ) {
-					$a = isset( $external[ $field ] ) ? (string) $external[ $field ] : '';
-					$b = isset( $binding[ $field ] ) ? (string) $binding[ $field ] : '';
-					if ( ! hash_equals( $a, $b ) ) { $blockers[] = 'restore_epoch_database_snapshot_detected'; break; }
+		// Storage continuity and governed site enrollment are separate facts.
+		// Diagnose a stale database even if the current profile is unavailable.
+		// Neither fact alone authorizes recovery or mutation.
+		$storage_blockers = array();
+		$site_blockers = array();
+		if ( empty( $external ) ) $storage_blockers[] = 'restore_epoch_external_missing';
+		elseif ( ! self::record_valid( $external ) ) $storage_blockers[] = 'restore_epoch_external_invalid';
+		if ( empty( $binding ) ) $storage_blockers[] = 'restore_epoch_database_binding_missing';
+		elseif ( ! self::binding_valid( $binding ) ) $storage_blockers[] = 'restore_epoch_database_binding_invalid';
+		if ( empty( $storage_blockers ) ) {
+			foreach ( array( 'site_uuid', 'epoch', 'nonce_sha256', 'external_record_sha256' ) as $field ) {
+				if ( ! hash_equals( (string) $external[$field], (string) $binding[$field] ) ) {
+					$storage_blockers[] = 'restore_epoch_database_snapshot_detected';
+					break;
 				}
 			}
 		}
+		if ( ! empty( $binding ) && preg_match( '/^[a-f0-9-]{36}$/', $current_site_uuid ) && ! hash_equals( $current_site_uuid, strtolower( (string) ( $binding['site_uuid'] ?? '' ) ) ) ) $site_blockers[] = 'restore_epoch_binding_site_identity_mismatch';
+		if ( ! empty( $external ) && preg_match( '/^[a-f0-9-]{36}$/', $current_site_uuid ) && ! hash_equals( $current_site_uuid, strtolower( (string) ( $external['site_uuid'] ?? '' ) ) ) ) $site_blockers[] = 'restore_epoch_site_identity_mismatch';
+		if ( ! empty( $external ) && ! $current_origin_enrolled ) $site_blockers[] = 'restore_epoch_site_not_enrolled';
+		$blockers = array_merge( $storage_blockers, $site_blockers );
 		// Distinguish recoverable evidence loss from confirmed identity conflicts.
 		// Classification is diagnostic only and never authorizes mutation.
 		$hard_conflicts = array( 'restore_epoch_database_snapshot_detected', 'restore_epoch_site_identity_mismatch', 'restore_epoch_binding_site_identity_mismatch', 'restore_epoch_external_invalid', 'restore_epoch_database_binding_invalid' );
@@ -69,6 +74,12 @@ final class MAD4B_SCP_Restore_Epoch {
 			'external_record_sha256' => ! empty( $external['external_record_sha256'] ) ? (string) $external['external_record_sha256'] : '',
 			'blockers' => array_values( array_unique( $blockers ) ),
 			'classification' => $classification,
+			'storage_continuity_observed' => empty( $storage_blockers ),
+			'storage_continuity_blockers' => $storage_blockers,
+			'governed_site_identity_verified' => $current_origin_enrolled
+				&& 1 === preg_match( '/^[a-f0-9-]{36}$/', $current_site_uuid ) && empty( $site_blockers ),
+			'governed_site_identity_blockers' => $site_blockers,
+			'storage_observation_authorizes_execution' => false,
 			'mutation_blocked' => ! empty( $blockers ),
 			'recovery_action' => $recoverable_only ? 'verify_independent_evidence_and_reconcile' : ( $has_conflict ? 'investigate_identity_conflict' : ( empty( $blockers ) ? 'none' : 'diagnose_enrollment_or_storage' ) ),
 			'ready' => empty( $blockers ),
