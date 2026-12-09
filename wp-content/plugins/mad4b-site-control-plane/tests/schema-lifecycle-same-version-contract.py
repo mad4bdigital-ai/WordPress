@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import subprocess
 ROOT=Path(__file__).resolve().parents[1]
 life=(ROOT/'includes/class-mad4b-scp-schema-lifecycle.php').read_text(encoding='utf-8')
 lease=(ROOT/'includes/class-mad4b-scp-runtime-maintenance-lease.php').read_text(encoding='utf-8')
@@ -27,4 +28,13 @@ assert "mad4b_scp_runtime_maintenance_lock_v1" in lease
 assert "HARD_TTL = 1200" in lease
 assert "MAD4B_SCP_Self_Update::managed_apply_in_progress()" in life
 assert "if ( ! empty( $grace['active'] ) ) return;" in life
+# The runtime contract is intentionally independent of the plugin release.
+identity_body = life.split('public static function package_identity() {', 1)[1].split('public static function mark_current_package_applied', 1)[0]
+assert 'MAD4B_SCP_VERSION' not in identity_body
+test = ROOT / 'tests/schema-lifecycle-noop-runtime.php'
+def schema_key(version):
+    result = subprocess.run(['php', str(test), version], check=True, text=True, capture_output=True)
+    return next(line.split('=', 1)[1] for line in result.stdout.splitlines() if line.startswith('SCHEMA_CONTRACT_IDENTITY='))
+assert schema_key('0.4.147') == schema_key('0.4.148')
+print('Code-only release change: PASS (same schema identity)')
 print('mad4b.schema-lifecycle-same-version.v1: PASS')

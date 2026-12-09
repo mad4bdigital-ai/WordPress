@@ -20,12 +20,12 @@ final class MAD4B_SCP_Schema_Lifecycle {
 
 	public static function package_identity() {
 		if ( '' !== self::$package_identity ) return self::$package_identity;
-		// Schema convergence is keyed only by release/schema identity. A code-only
-		// same-version package replacement does not require database migration.
-		// Missing/incomplete schema remains independently fail-closed via is_ready().
+		// Schema convergence follows the migration contract, not the plugin release.
+		// A code-only upgrade never invalidates an applied schema marker.
+		// Existing release-keyed markers reconcile once; physical readiness and
+		// the persisted migration receipt remain independently mandatory.
 		self::$package_identity = hash( 'sha256', implode( "\0", array(
 			self::CONTRACT,
-			defined( 'MAD4B_SCP_VERSION' ) ? MAD4B_SCP_VERSION : '',
 			(string) MAD4B_SCP_Schema::VERSION,
 			(string) MAD4B_SCP_Schema::MIGRATION_ID,
 			method_exists( 'MAD4B_SCP_Schema', 'migration_contract_sha256' ) ? (string) MAD4B_SCP_Schema::migration_contract_sha256() : '',

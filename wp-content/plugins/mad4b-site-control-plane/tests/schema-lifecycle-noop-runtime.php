@@ -1,14 +1,15 @@
 <?php
 /** Offline regression for an already-applied schema and original scheduled lifecycle. */
 define( 'ABSPATH', __DIR__ );
-define( 'MAD4B_SCP_VERSION', 'fixture' );
+define( 'MAD4B_SCP_VERSION', $argv[1] ?? '0.4.147' );
 class MAD4B_SCP_Schema {
     const VERSION = 42;
     const MIGRATION_ID = 'fixture-migration';
     public static $ready = true;
     public static function is_ready() { return self::$ready; }
     public static function critical_ready() { return self::$ready; }
-    public static function migration_contract_sha256() { return str_repeat( 'a', 64 ); }
+    public static $migration_digest = '';
+    public static function migration_contract_sha256() { return self::$migration_digest ?: str_repeat( 'a', 64 ); }
 }
 class MAD4B_SCP_Runtime_Convergence {
     public static function restart_grace_status() {
@@ -66,3 +67,14 @@ foreach ( array( 'production', 'staging', 'development', 'local' ) as $environme
     MAD4B_SCP_Schema::$ready = true;
 }
 echo "Environment-neutral schema completion: PASS (28 assertions)\n";
+// Cross-version subprocesses emit the same key; the shell/CI contract
+// compares the results for two different plugin release constants.
+$stable = MAD4B_SCP_Schema_Lifecycle::package_identity();
+$identity = new ReflectionProperty( MAD4B_SCP_Schema_Lifecycle::class, 'package_identity' );
+if ( PHP_VERSION_ID < 80100 ) $identity->setAccessible( true );
+$identity->setValue( null, '' );
+MAD4B_SCP_Schema::$migration_digest = str_repeat( 'c', 64 );
+check( $stable !== MAD4B_SCP_Schema_Lifecycle::package_identity(), 'Changed migration contract must invalidate applied marker' );
+check( MAD4B_SCP_Schema_Lifecycle::needs_reconciliation(), 'Changed migration contract requires reconciliation' );
+echo "SCHEMA_CONTRACT_IDENTITY=" . $stable . "\n";
+echo "Migration contract change: PASS\n";
