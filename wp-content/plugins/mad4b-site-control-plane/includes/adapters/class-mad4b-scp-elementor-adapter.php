@@ -1690,8 +1690,55 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return isset( $policy[ $widget_type ] ) ? $policy[ $widget_type ] : array();
 	}
 
+	/**
+	 * A JetEngine Listing is a published post_jet-engine document, not a Jet Query.
+	 * Elementor may expose the legacy spelling `lisitng_id` as a `jet-query`
+	 * control. That UI control type must never be taken as provider identity.
+	 * Fail closed unless the exact registered control, target language and
+	 * native Listing record are all independently established.
+	 */
+	private function validate_native_listing_reference( $value, $probe_input ) {
+		if ( ! is_array( $probe_input ) || ! isset( $probe_input['post_id'] ) ||
+			( ! is_string( $value ) && ! is_int( $value ) ) ||
+			! preg_match( '/^[1-9][0-9]{0,9}$/D', (string) $value ) )
+			return new WP_Error( 'mad4b_elementor_listing_reference_invalid', 'One positive numeric native Listing ID is required.' );
+		$document_id = absint( $probe_input['post_id'] );
+		$listing_id = (int) $value;
+		if ( $document_id < 1 || $listing_id < 1 || ! function_exists( 'get_post' ) )
+			return new WP_Error( 'mad4b_elementor_listing_reference_invalid', 'Native document and Listing IDs are required.' );
+		$document = get_post( $document_id );
+		$listing = get_post( $listing_id );
+		if ( ! $document || ! $listing || 'elementor_library' !== (string) $document->post_type ||
+			'jet-engine' !== (string) $listing->post_type || 'publish' !== (string) $listing->post_status )
+			return new WP_Error( 'mad4b_elementor_listing_reference_type_mismatch', 'Reference must resolve to a published native JetEngine Listing.' );
+		if ( ! class_exists( '\Elementor\Plugin', false ) ||
+			! isset( \Elementor\Plugin::$instance->widgets_manager ) )
+			return new WP_Error( 'mad4b_elementor_listing_native_control_missing', 'Native Elementor widget controls are not available.' );
+		$widget = \Elementor\Plugin::$instance->widgets_manager->get_widget_types( 'jet-listing-grid' );
+		if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_controls' ) ) ||
+			! is_array( $widget->get_controls( 'lisitng_id' ) ) )
+			return new WP_Error( 'mad4b_elementor_listing_native_control_missing', 'The exact JetEngine Listing control is not registered.' );
+		if ( ! function_exists( 'apply_filters' ) )
+			return new WP_Error( 'mad4b_elementor_listing_language_unverified', 'Cannot establish the source and Listing languages.' );
+		$document_lang = apply_filters( 'wpml_post_language_details', null, $document_id );
+		$listing_lang = apply_filters( 'wpml_post_language_details', null, $listing_id );
+		if ( ! is_array( $document_lang ) || ! is_array( $listing_lang ) ||
+			empty( $document_lang['language_code'] ) ||
+			! hash_equals( (string) $document_lang['language_code'], (string) ( $listing_lang['language_code'] ?? '' ) ) )
+			return new WP_Error( 'mad4b_elementor_listing_language_unverified', 'Native Listing must belong to the same verified WPML language as its Elementor template.' );
+		return true;
+	}
+
 	private function validate_settings_policy( $widget_type, array $settings, array $remove, $probe_input = null ) {
 		$allowed = $this->allowed_settings_for_widget( (string) $widget_type );
+		if ( 'jet-listing-grid' === (string) $widget_type && array_key_exists( 'lisitng_id', $settings ) ) {
+			// No combined setting changes or removal under this typed reference path.
+			if ( count( $settings ) !== 1 || $remove )
+				return new WP_Error( 'mad4b_elementor_listing_reference_scope_denied', 'Native Listing remapping accepts exactly one set-only control.' );
+			$identity = $this->validate_native_listing_reference( $settings['lisitng_id'], $probe_input );
+			if ( is_wp_error( $identity ) ) return $identity;
+			$allowed[] = 'lisitng_id';
+		}
 		// The native Heading widget is permitted ONLY within the exact
 		// one-use behavioral probe. This does not allow ordinary content
 		// mutation after certification, even if the provider becomes ready.
