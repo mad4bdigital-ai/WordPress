@@ -60,12 +60,12 @@ foreach([
  'Skill_Runtime_Certification','MCP_Registration_Bridge'
 ] as $suffix)class_alias('BootStub','MAD4B_SCP_'.$suffix);
 $mode=$argv[1]??'normal';
-$commands=['plugin_update'=>['plugin','update','fixture'],'read_status'=>['mad4b','status'],'read_schema'=>['mad4b','diagnostics','schema'],'read_write'=>['mad4b','diagnostics','write'],'read_plan'=>['mad4b','readiness','plan'],'write_run'=>['mad4b','readiness','run'],'read_script'=>['mad4b','status']];
+$commands=['plugin_update'=>['plugin','update','fixture'],'read_status'=>['mad4b','status'],'read_schema'=>['mad4b','diagnostics','schema'],'read_write'=>['mad4b','diagnostics','write'],'read_plan'=>['mad4b','readiness','plan'],'write_run'=>['mad4b','readiness','run'],'read_script'=>['mad4b','status'],'native_post_read'=>['post','list'],'native_meta_read'=>['post','meta','get','7','fixture'],'company_read'=>['mad4b','company-local-readback'],'authority_read'=>['mad4b','authority','auto-plan'],'native_post_write'=>['post','update','7']];
 WP_CLI::$arguments=$commands[$mode]??['eval','fixture'];
 $GLOBALS['argv']=array_merge(['wp'],WP_CLI::$arguments);
 $_SERVER['argv']=$GLOBALS['argv'];
 if($mode==='read_script')$_SERVER['argv'][]='--require=fixture.php';
-$passive=in_array($mode,['read_status','read_schema','read_write','read_plan'],true);
+$passive=in_array($mode,['read_status','read_schema','read_write','read_plan','native_post_read','native_meta_read','company_read','authority_read'],true);
 $GLOBALS['schema_checks']=$GLOBALS['audit_checks']=0;
 $GLOBALS['sequence']=[];$GLOBALS['hooks']=[];
 require dirname(__DIR__).'/includes/class-mad4b-scp-plugin.php';
