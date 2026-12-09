@@ -8,7 +8,7 @@ namespace {
     function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
     function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
     function get_transient($k){return $GLOBALS['transients'][$k]??false;}
-    function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
+    function set_transient($k,$v,$ttl){if(!empty($GLOBALS['fail_observation_write'])&&str_starts_with($k,'dfsb_obs_'))return false;$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
     function delete_transient($k){unset($GLOBALS['transients'][$k]);}
     function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
     function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
@@ -280,8 +280,20 @@ namespace {
     };
     check($refresh::visit($url,$home,'en',$identity)==='observed','exact origin receipt not recognized');
     check(!$refresh::pendingMatches($GLOBALS['last_probe_token'],$identity),'completed token remained pending');
+    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
+        $token=$args['headers']['X-DFSB-Observation-Token'];
+        $GLOBALS['fail_observation_write']=true;
+        $row=['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time(),'refresh_token_hash'=>hash('sha256',$token)];
+        $written=$cache->setObservation($identity,$row);
+        $GLOBALS['fail_observation_write']=false;
+        check(!$written,'failed transient write reported success');
+        if($written)$refresh::acknowledge($token,$identity);
+    };
+    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','failed evidence persistence acknowledged');
     unset($GLOBALS['origin_fixture']);
     check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','old observation treated as fresh receipt');
+    $source=file_get_contents($root.'SEO/PublicationRegistry.php');
+    check(strpos($source,"if(\$this->cache->setObservation(\$row['key'],\$row)&&\$correlated)")!==false,'runtime acknowledgement not bound to successful evidence persistence');
     $small=$refresh::plan(6,1,['seconds_per_candidate'=>0.2]);
     $largePlan=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2]);
     $slow=$refresh::plan(7500,1,['seconds_per_candidate'=>4]);

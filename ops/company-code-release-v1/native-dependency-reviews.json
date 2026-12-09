@@ -268,6 +268,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
     ]
   },
+  "77a0d5a0517e644c7a01a2ef1fa1442fd00ac58e0ac66a20ee1316d7239f0e47": {
+    "scope": "shared_runtime",
+    "reason": "Observation cache reports the native transient write result, preserving revision/epoch identity, expiry validation and independent observation storage. The runtime only acknowledges a correlated origin visit after successful evidence persistence; a failed write, invalid token, wrong candidate, cached HTTP 200 or previous receipt cannot satisfy a new visit. The automatic publication fixture tests the storage result, matching receipt, expiry and invalidation; no publication authority granted by the transport. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "7c012a1869791933a9096292734eeacb738150488b51e5286becf8f5c88124fa": {
     "scope": "shared_runtime",
     "reason": "Canonical DFSB plugin bootstrap configuration and hook dependencies; neutral option-mirror hermetic regression proves historical storage continuity without publication or mutation.",
