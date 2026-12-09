@@ -33401,6 +33401,156 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new capability, execution grant or production authorization is asserted.",
       "review_rationale": "Exact parsed diagnostic/native read commands may use full registration without maintenance. Unknown commands and explicit require/exec/prompt retain original lifecycle classification; command permission checks unchanged. Fixtures cover accepted reads, denied ambiguous commands, full boot and explicit maintenance behavior.",
       "execution_note": "Focused fixtures executed on isolated VPS source; exact source and same-PR fixture paths mapped for independent CI execution. Live evidence and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "0f8294ca46ab3612336e5fd23ed22dbbbc6dfebb",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Typed native Listing remap accepts one set-only control on the exact registered jet-listing-grid widget; verifies positive ID, Elementor template, published JetEngine Listing and same WPML language. The actual validation fixture covers valid and rejected typed references. Existing provider admission and mutation boundaries remain independently required.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "2cc5b76011489ca40d063fd167101ddf3052ab11",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-principal-and-lease-diagnostic-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Separates core-authenticated local session observation from site enrollment and principal mode. Once delegated execution is selected, capability validation reverifies the actual enrolled WordPress user, including nested target, without falling back to an independent NHI. Fixtures cover session diagnostics, remote rejection, lost actor or mode, exact capability and no authority effects.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mutation-principal.php",
+      "source_blob_sha": "d2918319d41b99652bc959b1a775f6c93464481a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mutation-principal-first-party-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Journal continuity observation requires administrator permission, typed native record and fresh read-only storage evidence; it returns no execution or undo grant. Native mutation uses the selected delegated capability check and undo uses the same site/user fingerprint comparison while retaining policy and object authorization. Fixtures exercise owner and foreign identity, unknown evidence, non-admin, original NHI and native undo boundaries.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-policy.php",
+      "source_blob_sha": "0d687843a77b498593d5a2b861bc5a64b3d004e1",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Agent Registry is required only on the independent Agent lane; native WordPress execution still requires verified local principal, enrollment, schema and existing mutation policy. Real policy fixture covers Production and Staging, local CLI and cookie, missing registry, remote actor, site and capability denial and hard kill. All four fixture modes executed locally.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+      "source_blob_sha": "6d564304bf83590870929f909e16d5ac1bcbc0d6",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Skill dependency becomes inapplicable only when sealed prior evidence and current authoritative profile both explicitly disable it. Legacy or changed evidence retains exact-build certification, rechecked before and inside binding transaction. Observation of no-work is separated from environment-specific rebind eligibility. Shared sealed baseline projection retains exact prior grants and selective diagnostic worklist preserves denies, conflicts, missing/unmounted providers and shared blockers, never authorizing execution. Guard fixture exercises these conditions and original permit fences.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-restore-epoch.php",
+      "source_blob_sha": "207ae42a172966521cfdb832bdef56d3fc42aa82",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Separates verified external/database storage continuity from enrolled site identity. Independently reports malformed, missing, mismatched and stale evidence; combined blockers remain required for recovery and mutation, and storage observation is explicitly nonauthorizing. Fixtures exercise actual restore epoch and downstream owner-observation cases.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php",
+      "source_blob_sha": "46f80828e748bef9cbd2de3747720ceae63678e3",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php",
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py",
+        "tests/test_content_readiness_browser_extraction.py"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Under the existing queue lock, retired non-published template events consolidate into sitewide scope and advance generation so old receipts cannot close the new work. Existing recovery jobs and unrelated queue entries are preserved. Focused PHP fixtures and source contracts exercise native events, retirement consolidation, scope and receipt generation boundaries.",
+      "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
     }
   ],
   "code_change_rules": {
