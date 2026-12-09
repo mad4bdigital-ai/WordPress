@@ -299,3 +299,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-request-pay-token-vis
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
