@@ -36,7 +36,7 @@ final class DiscoveryInventory {
     }
     private function install():void{
         if($this->available())return;
-        $this->write("CREATE TABLE IF NOT EXISTS \`{$this->table}\` (
+        $this->write("CREATE TABLE IF NOT EXISTS `{$this->table}` (
             scope_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             profile_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
             signature_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -51,7 +51,7 @@ final class DiscoveryInventory {
     }
     public function state(string $profile,string $revision):?array{
         if(!$this->available())return null;
-        $rows=$this->rows("SELECT payload FROM \`{$this->table}\` WHERE scope_key=%s AND signature_key=%s",[$this->scope($profile,$revision),self::STATE]);
+        $rows=$this->rows("SELECT payload FROM `{$this->table}` WHERE scope_key=%s AND signature_key=%s",[$this->scope($profile,$revision),self::STATE]);
         if(!$rows)return null;
         $state=json_decode($rows[0]['payload'],true);
         if(!is_array($state)||!is_int($state['window']??null)||!is_int($state['cycle']??null))throw new \RuntimeException('invalid_discovery_state');
@@ -65,7 +65,7 @@ final class DiscoveryInventory {
                 $values[]='(%s,%s,%s,%d,%s)';
                 array_push($args,$scope,$profile,hash('sha256',strtolower($signature)),$cycle,$signature);
             }
-            if($values)$this->write("INSERT INTO \`{$this->table}\` (scope_key,profile_key,signature_key,cycle_id,payload) VALUES ".implode(',',$values)." ON DUPLICATE KEY UPDATE cycle_id=VALUES(cycle_id),payload=VALUES(payload)",$args);
+            if($values)$this->write("INSERT INTO `{$this->table}` (scope_key,profile_key,signature_key,cycle_id,payload) VALUES ".implode(',',$values)." ON DUPLICATE KEY UPDATE cycle_id=VALUES(cycle_id),payload=VALUES(payload)",$args);
         }
     }
     /** Acquire a native connection-scoped lock; advance cursor atomically with rows. */
@@ -85,11 +85,11 @@ final class DiscoveryInventory {
             if($prior===null)$this->insertRows($scope,$profileKey,0,$legacy);
             $this->insertRows($scope,$profileKey,$state['cycle'],$batch);
             if(!$more){
-                $this->write("DELETE FROM \`{$this->table}\` WHERE scope_key=%s AND signature_key<>%s AND cycle_id<>%d",[$scope,self::STATE,$state['cycle']]);
-                $this->write("DELETE FROM \`{$this->table}\` WHERE profile_key=%s AND scope_key<>%s",[$profileKey,$scope]);
+                $this->write("DELETE FROM `{$this->table}` WHERE scope_key=%s AND signature_key<>%s AND cycle_id<>%d",[$scope,self::STATE,$state['cycle']]);
+                $this->write("DELETE FROM `{$this->table}` WHERE profile_key=%s AND scope_key<>%s",[$profileKey,$scope]);
             }
             $next=['window'=>$more?$state['window']+1:0,'cycle'=>$more?$state['cycle']:$state['cycle']+1,'completed_cycle'=>!$more];
-            $this->write("INSERT INTO \`{$this->table}\` (scope_key,profile_key,signature_key,cycle_id,payload) VALUES (%s,%s,%s,%d,%s) ON DUPLICATE KEY UPDATE cycle_id=VALUES(cycle_id),payload=VALUES(payload)",[$scope,$profileKey,self::STATE,$next['cycle'],json_encode($next)]);
+            $this->write("INSERT INTO `{$this->table}` (scope_key,profile_key,signature_key,cycle_id,payload) VALUES (%s,%s,%s,%d,%s) ON DUPLICATE KEY UPDATE cycle_id=VALUES(cycle_id),payload=VALUES(payload)",[$scope,$profileKey,self::STATE,$next['cycle'],json_encode($next)]);
             $this->write('COMMIT');$transaction=false;
             return true;
         }finally{
@@ -102,7 +102,7 @@ final class DiscoveryInventory {
         if(!$this->available())return;
         $scope=$this->scope($profile,$revision);$after=self::STATE;
         while(true){
-            $rows=$this->rows("SELECT signature_key,payload FROM \`{$this->table}\` WHERE scope_key=%s AND signature_key>%s ORDER BY signature_key ASC LIMIT %d",[$scope,$after,self::PAGE]);
+            $rows=$this->rows("SELECT signature_key,payload FROM `{$this->table}` WHERE scope_key=%s AND signature_key>%s ORDER BY signature_key ASC LIMIT %d",[$scope,$after,self::PAGE]);
             if(!$rows)return;
             foreach($rows as $row){$after=$row['signature_key'];yield (string)$row['payload'];}
             if(count($rows)<self::PAGE)return;
