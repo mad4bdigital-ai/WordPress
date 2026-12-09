@@ -6,6 +6,25 @@
 define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 function plugin_dir_path( $file ) { return dirname( (string) $file ) . '/'; }
 function is_admin() { return true; }
+/** WordPress loads its hook API before active plugins. Record registrations,
+ * but never dispatch provider callbacks or simulate an authenticated request. */
+$GLOBALS['mad4b_fixture_hooks'] = array();
+function add_filter( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+    $GLOBALS['mad4b_fixture_hooks'][$hook][] = array( $callback, $priority, $accepted_args );
+    return true;
+}
+function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+    return add_filter( $hook, $callback, $priority, $accepted_args );
+}
+function has_filter( $hook, $callback = false ) {
+    foreach ( $GLOBALS['mad4b_fixture_hooks'][$hook] ?? array() as $entry ) {
+        if ( false === $callback ) return true;
+        if ( $entry[0] === $callback ) return $entry[1];
+    }
+    return false;
+}
+function plugin_basename( $file ) { return basename( dirname( $file ) ) . '/' . basename( $file ); }
+
 $GLOBALS['mad4b_deactivation_hook_registered'] = false;
 function register_deactivation_hook( $file, $callback ) {
     $GLOBALS['mad4b_deactivation_hook_registered'] = is_callable( $callback );
@@ -28,6 +47,17 @@ native_hotpath_expect( ! class_exists( 'MAD4B_SCP_Plugin', false ),
     'Native plugin-install GET unexpectedly parsed the heavy main plugin class' );
 native_hotpath_expect( $GLOBALS['mad4b_deactivation_hook_registered'],
     'Read-only fastpath must retain native deactivation hook' );
+native_hotpath_expect( in_array(
+    array( array( 'MAD4B_SCP_AI_Only_Early_Auth_Guard', 'authenticate' ), 1, 3 ),
+    $GLOBALS['mad4b_fixture_hooks']['wp_authenticate_application_password_errors'] ?? array(), true ),
+    'Read-only fastpath must retain the original managed AI credential fence' );
+native_hotpath_expect( -1000 === has_filter( 'rest_pre_dispatch', array( 'MAD4B_SCP_Private_Operations_Boundary', 'rest' ) ),
+    'Read-only fastpath must retain the private operations REST boundary' );
+native_hotpath_expect( 10 === has_filter( 'admin_menu', array( 'MAD4B_SCP_Native_Plugin_Admin_Menu', 'register_menu' ) ),
+    'Read-only fastpath must retain native admin navigation' );
+native_hotpath_expect( 9 === has_filter( 'wp_abilities_api_init', array( 'MAD4B_SCP_Fluent_Native_Abilities', 'abilities' ) ),
+    'Read-only fastpath must retain original Fluent registration' );
+
 $source = file_get_contents( dirname( __DIR__ ) . '/mad4b-site-control-plane.php' );
 native_hotpath_expect( is_string( $source )
     && false !== strpos( $source, "in_array( \$mad4b_native_plugin_method, array( 'GET', 'HEAD' ), true )" )
