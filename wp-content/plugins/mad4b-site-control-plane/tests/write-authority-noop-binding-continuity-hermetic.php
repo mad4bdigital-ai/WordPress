@@ -86,3 +86,29 @@ foreach(['production','staging','development','local'] as $env){
  }
 }
 echo "No-op candidate binding continuity: PASS (68 cases)\n";
+
+$prepare=new ReflectionMethod($c,'prepare_registry_change');
+if(PHP_VERSION_ID<80100)$prepare->setAccessible(true);
+foreach(['production','staging','development','local'] as $env){
+ foreach(['bound','unbound','already_blocked','absent','storage_failure'] as $case){
+  $base['environment']=$env;
+  $old=$base+$build+['candidate_bound_at'=>'2026-01-01T00:00:00Z'];
+  if($case==='unbound')$old=$base;
+  if($case==='already_blocked'){$old['ready']=false;$old['state']='blocked';$old['candidate_binding_invalidated']=true;}
+  $GLOBALS['stored']=$old;
+  if($case==='absent')unset($GLOBALS['stored']);
+  $GLOBALS['writes']=$GLOBALS['deletes']=0;$GLOBALS['fail_write']=$case==='storage_failure'?'all':'none';$GLOBALS['fail_delete']=false;
+  $runtime->setValue(null,$old);$identity->setValue(null,['available'=>true]+$build);
+  $pending=$base;$pending['ready']=false;$pending['state']='pending';
+  $result=$prepare->invoke(null,$pending);
+  check(($case==='storage_failure'?is_wp_error($result):$result===true),'Preparation result: '.$case);
+  check(!$c::effective(),'Request-local readiness is retired before change');
+  check($GLOBALS['writes']===(in_array($case,['already_blocked','absent'],true)?0:1)&&$GLOBALS['deletes']===0,'No unnecessary writes or history deletion');
+  if($case==='storage_failure'){check($GLOBALS['stored']===$old,'Failed preparation preserves previous record; caller must stop before mutation');continue;}
+  $runtime->setValue(null,[]);
+  check(!$c::effective(),'Interrupted reconciliation cannot restore stale readiness');
+  if($case==='bound')check($GLOBALS['stored']['candidate_binding_invalidated']===true,'Binding history survives preparation');
+  if($case==='unbound')check(empty($GLOBALS['stored']['candidate_binding_invalidated']),'No new binding requirement for legacy state');
+ }
+}
+echo "Registry change preparation: PASS (20 cases)\n";

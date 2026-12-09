@@ -460,7 +460,11 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	public static function fail_closed_persisted_authority( $blocker ) {
 		$blocker = sanitize_key( (string) $blocker );
 		if ( '' === $blocker ) $blocker = 'authority_transaction_failed';
-		$status = self::base_status();
+		$previous = get_option( self::OPTION, array() );
+		return self::persist_blocked_checkpoint( self::blocked_checkpoint( self::base_status(), $blocker, $previous ) );
+	}
+
+	private static function blocked_checkpoint( array $status, $blocker, $previous ) {
 		$status['ready'] = false;
 		$status['state'] = 'blocked';
 		$status['blocker'] = $blocker;
@@ -471,11 +475,24 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		$status['artifact_identity'] = '';
 		$status['candidate_bound_at'] = '';
 		$status['updated_at'] = gmdate( 'c' );
-		$previous = get_option( self::OPTION, array() );
 		if ( is_array( $previous ) && self::has_binding_history( $previous ) ) {
 			$status['candidate_binding_invalidated'] = true;
 		}
-		return self::persist_blocked_checkpoint( $status );
+		return $status;
+	}
+
+	/** Retire the old ready record before changing its underlying authority.
+	 * A missing or already blocked checkpoint needs no new persistent write.
+	 * Do not delete binding history here: a failed preparation stops mutation.
+	 */
+	private static function prepare_registry_change( array $status ) {
+		$previous = get_option( self::OPTION, array() );
+		if ( ! is_array( $previous ) || empty( $previous['ready'] ) ) {
+			self::$status = $status;
+			return true;
+		}
+		return self::persist_blocked_checkpoint(
+			self::blocked_checkpoint( $status, 'authority_reconciliation_in_progress', $previous ), false );
 	}
 
 	private static function has_binding_history( array $status ) {
@@ -485,10 +502,14 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	}
 
 	/** Existing recovery owner: verify the blocked record or its removal. */
-	private static function persist_blocked_checkpoint( array $status ) {
+	private static function persist_blocked_checkpoint( array $status, $allow_delete = true ) {
 		update_option( self::OPTION, $status, false );
 		$stored = get_option( self::OPTION, false );
 		if ( $stored !== $status ) {
+			if ( ! $allow_delete ) {
+				self::$status = $status;
+				return new WP_Error( 'mad4b_write_authority_fail_closed_persist_failed', 'Unable to verify blocked authority before registry change.' );
+			}
 			delete_option( self::OPTION );
 			if ( false !== get_option( self::OPTION, false ) ) {
 				self::$status = $status;
@@ -2032,7 +2053,18 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		}
 		$label = substr( $label, 0, 191 );
 
+		// The existing maintenance fence owns this reconciliation. Only the
+		// first actual authority change retires the old ready checkpoint.
+		$registry_prepared = false;
+		$prepare_registry_change = static function () use ( &$registry_prepared, $status ) {
+			if ( $registry_prepared ) return true;
+			$result = self::prepare_registry_change( $status );
+			$registry_prepared = true === $result;
+			return $result;
+		};
+
 		if ( ! $agent ) {
+			if ( true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 			$agent = MAD4B_SCP_Agent_Registry::create_agent( array(
 				'slug' => $agent_slug,
 				'label' => $label,
@@ -2048,6 +2080,8 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			if ( (int) $agent['wp_user_id'] !== $primary_user_id ) $changes['wp_user_id'] = $primary_user_id;
 			if ( $label !== (string) $agent['label'] ) $changes['label'] = $label;
 			if ( ! empty( $changes ) ) {
+				if ( array_diff( array_keys( $changes ), array( 'label' ) )
+					&& true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 				$updated = MAD4B_SCP_Agent_Registry::update_agent( $agent['public_id'], $changes, (int) $agent['revision'] );
 				if ( is_wp_error( $updated ) ) return self::finish_blocked( $status, $updated->get_error_code() );
 				$agent = $updated;
@@ -2066,6 +2100,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 					$subject_blockers[] = $bound->get_error_code() . ':user:' . $user_id;
 					continue;
 				}
+				if ( true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 				$binding = MAD4B_SCP_Agent_Registry::bind_subject( $agent['public_id'], 'oauth', $fingerprint, 'Local OAuth user:' . $user_id );
 				if ( is_wp_error( $binding ) ) $subject_blockers[] = $binding->get_error_code() . ':user:' . $user_id;
 			} elseif ( (int) $bound['id'] !== (int) $agent['id'] ) {
@@ -2083,6 +2118,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			$fingerprint = isset( $subject['subject_fingerprint'] ) ? strtolower( (string) $subject['subject_fingerprint'] ) : '';
 			if ( isset( $desired_subjects[ $fingerprint ] ) ) continue;
 			if ( 'enabled' !== (string) $subject['status'] ) continue;
+			if ( true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 			$disabled = MAD4B_SCP_Agent_Registry::set_subject_status( $agent['public_id'], 'oauth', $fingerprint, 'disabled' );
 			if ( is_wp_error( $disabled ) ) $subject_blockers[] = $disabled->get_error_code() . ':stale_subject';
 			else ++$subjects_disabled;
@@ -2142,6 +2178,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				continue;
 			}
 			if ( ! $duplicate && ! $broad_current && ! $reviewed_stale ) continue;
+			if ( true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 			$revoked = MAD4B_SCP_Agent_Registry::revoke_allow_grant_by_id( $agent['public_id'], (int) $grant['id'], 'mad4b-write' );
 			if ( is_wp_error( $revoked ) ) {
 				$grant_blockers[] = $revoked->get_error_code() . ( $duplicate ? ':duplicate_grant' : ( $broad_current ? ':broad_environment_grant' : ':reviewed_stale_grant' ) );
@@ -2169,6 +2206,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				$grant_blockers[] = $grant->get_error_code() . ':' . $desired['ability'];
 				continue;
 			}
+			if ( true !== $prepare_registry_change() ) return self::finish_blocked( $status, 'authority_checkpoint_preparation_failed' );
 			$created = MAD4B_SCP_Agent_Registry::grant_ability( $agent['public_id'], 'mad4b-write', $desired['ability'], $desired['provider'], array(), 'allow', $environment );
 			if ( is_wp_error( $created ) ) $grant_blockers[] = $created->get_error_code() . ':' . $desired['ability'];
 			else ++$granted;

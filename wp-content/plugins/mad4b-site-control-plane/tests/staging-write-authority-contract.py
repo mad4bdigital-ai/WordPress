@@ -143,6 +143,15 @@ for mutation_marker in [
     if mutation_marker in reconcile_body and preflight_pos > reconcile_body.index(mutation_marker):
         raise SystemExit("unknown stale authority guard runs after authority mutation: " + mutation_marker)
 
+# Every authority-bearing mutation in the original reconciliation owner must
+# retire readiness first. A label-only update is deliberately exempt.
+registry_body = write.split("private static function reconcile_under_runtime_fence()", 1)[1].split("public static function finalize_exact_existing_authority()", 1)[0]
+for mutation in ("create_agent(", "update_agent(", "bind_subject(", "set_subject_status(", "revoke_allow_grant_by_id(", "grant_ability("):
+    pos = registry_body.index("MAD4B_SCP_Agent_Registry::" + mutation)
+    preceding = registry_body[max(0, pos - 300):pos]
+    assert "true !== $prepare_registry_change()" in preceding, mutation
+    assert "authority_checkpoint_preparation_failed" in preceding, mutation
+
 if not write.rstrip().endswith('}'):
     raise SystemExit('write authority file must end at the canonical class closing brace')
 
