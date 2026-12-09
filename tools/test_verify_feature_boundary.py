@@ -576,6 +576,13 @@ for additions in ([ordinary_test], [ordinary_source], [historical_review],
     assert evolved["governance_scope"]["scope_extension_added_paths"] == sorted(additions)
     assert evolved["governance_scope"]["relationship_discovery_grants_authority"] is False
     assert evolved["repository_root_changes"] == evolution_paths[:1]
+    state = evolved["qualification_state"]
+    assert state["boundary_status"] == "pass"
+    assert state["owner_attestation_required"] is True
+    assert state["owner_attestation_verified_here"] is False
+    assert state["required_ci_verified_here"] is False
+    assert state["merge_authorized"] is False
+    assert state["production_authorized"] is False
 unchanged_scope = run_case(evolution_paths, branch=evolution_branch,
                            pr_number=evolution_pr, grant_catalog=evolution_catalog)
 assert unchanged_scope["governance_scope"]["mixed_review_binding"] == "exact_path_binding"
@@ -587,6 +594,8 @@ for foreign in (
     ".github/mad4b-feature-boundary-grants.json",
     "tools/verify_feature_boundary.py",
     "tools/unreviewed.py",
+    "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-retirement-contract.py",
+    "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py",
     "specs/008-unreviewed/feature.json",
     "wp-content/plugins/foreign-plugin/new.php",
     "wp-content/plugins/mad4b-site-control-plane/private/new.php",
@@ -662,6 +671,8 @@ for branch in ("fix/ordinary-example", "integration/example", "gov/example"):
     accepted = run_case(["docs/example.md"], branch=branch)
     assert accepted["qualification_inventory"] == mod.qualification_inventory(
         BASE, HEAD, ["docs/example.md"])
+    assert accepted["qualification_state"]["merge_authorized"] is False
+    assert accepted["qualification_state"]["boundary_status"] == "pass"
 for branch in ("fix/unreviewed-example", "integration/unreviewed-example"):
     with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
          patch.object(mod, "changed_paths", return_value=qualification_paths), \

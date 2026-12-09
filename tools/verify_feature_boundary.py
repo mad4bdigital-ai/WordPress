@@ -190,14 +190,17 @@ def canonical_scope_path(path: object) -> bool:
             and chr(92) not in path)
 
 
+def validate_scope_paths(paths: list[str]) -> bool:
+    return all(canonical_scope_path(p) for p in paths) and len(set(paths)) == len(paths)
+
+
 def qualification_inventory(base: str, head: str, changed: list[str]) -> dict:
     """Branch-neutral, non-authorizing impact inventory for the exact Git diff.
 
     Every path is classified once, including unknown components. Classification
     is evidence for qualification, not permission to change or skip a gate.
     """
-    if (any(not canonical_scope_path(p) for p in changed)
-            or len(set(changed)) != len(changed)):
+    if not validate_scope_paths(changed):
         fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
     groups = {}
     for path in sorted(changed):
@@ -263,7 +266,6 @@ def admits_mixed_scope_extension(catalog: dict, approved: set[str],
                    or not canonical_scope_path(p[:-1])
                    or not p.startswith("wp-content/plugins/")
                    or p.count("/") < 4
-                   or any(root.startswith(p) for root in SENSITIVE_REPOSITORY_ROOT_PATHS)
                    for p in prefixes)
             or any(not canonical_scope_path(p)
                    or p in SENSITIVE_REPOSITORY_ROOT_PATHS
@@ -279,6 +281,8 @@ def admits_mixed_scope_extension(catalog: dict, approved: set[str],
             or observed & SENSITIVE_REPOSITORY_ROOT_PATHS != roots
             or not approved < observed):
         return False
+    # A permitted subtree may contain protected descendants. The exact
+    # observed path and unchanged root set are checked, never just its prefix.
     added = observed - approved
     return all(canonical_scope_path(p)
                and not p.startswith(blocked)
@@ -314,13 +318,9 @@ def reviewed_mixed_scope(catalog: dict, branch: str, pr_number: int,
         fail("REPOSITORY_MIXED_INTEGRATION_CATALOG_INVALID")
     paths = row["exact_paths"]
     if (not isinstance(paths, list) or not paths
-            or any(type(p) is not str or not p
-                   or any(part in ("", ".", "..") for part in p.split("/"))
-                   or any(ord(c) < 32 or ord(c) == 127 for c in p)
-                   or chr(92) in p for p in paths)
-            or len(set(paths)) != len(paths)):
+            or not validate_scope_paths(paths)):
         fail("REPOSITORY_MIXED_INTEGRATION_EXACT_PATHS_INVALID")
-    if any(not canonical_scope_path(p) for p in changed) or len(set(changed)) != len(changed):
+    if not validate_scope_paths(changed):
         fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
     if set(paths) == set(changed):
         return True, "exact_path_binding"
@@ -345,6 +345,16 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
         exc.qualification_inventory = inventory
         raise
     result["qualification_inventory"] = inventory
+    result["qualification_state"] = {
+        "contract": "mad4b.repository-qualification-state.v1",
+        "inventory_status": "complete",
+        "boundary_status": "pass",
+        "owner_attestation_required": result["owner_attestation_required"],
+        "owner_attestation_verified_here": False,
+        "required_ci_verified_here": False,
+        "merge_authorized": False,
+        "production_authorized": False,
+    }
     return result
 
 
@@ -638,6 +648,15 @@ def main() -> int:
         inventory = getattr(exc, "qualification_inventory", None)
         if inventory is not None:
             result["qualification_inventory"] = inventory
+            result["qualification_state"] = {
+                "contract": "mad4b.repository-qualification-state.v1",
+                "inventory_status": "complete",
+                "boundary_status": "fail",
+                "owner_attestation_verified_here": False,
+                "required_ci_verified_here": False,
+                "merge_authorized": False,
+                "production_authorized": False,
+            }
         if args.output:
             args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("FEATURE_BOUNDARY: FAIL:", exc)
