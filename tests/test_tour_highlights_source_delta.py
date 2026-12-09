@@ -93,7 +93,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         """
         # Normalize only the paired numeric release declarations. All executable
         # bootstrap bytes remain subject to the exact historical blob proof.
-        for release in (b'0.4.147', b'0.4.146'):
+        for release in (b'0.4.148', b'0.4.147', b'0.4.146'):
             actual=actual.replace(b'* Version: '+release+b'\n', b'* Version: 0.4.145\n', 1)
             actual=actual.replace(
                 b"define( 'MAD4B_SCP_VERSION', '"+release+b"' );",

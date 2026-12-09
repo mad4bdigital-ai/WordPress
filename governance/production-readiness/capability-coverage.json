@@ -34154,6 +34154,31 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-hotpath-isolation-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing bootstrap, runtime registration and authorization controls remain binding. A version-only delta introduces no new bootstrap capability, execution grant or production authorization.",
+      "review_rationale": "Exact byte comparison of current bootstrap e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9 with previously reviewed 699857d497133056867f3ce4ae0f558d74cf7571: only the paired numeric plugin version declarations advance from 0.4.147 to 0.4.148. Normalization reproduces all predecessor bytes exactly. Existing same-PR regressions remain required. This is source review only, not a live certification or claim of CI success.",
+      "execution_note": "Exact-source comparison completed; CI and live qualification remain pending. No new permission or release authority."
     }
   ],
   "code_change_rules": {

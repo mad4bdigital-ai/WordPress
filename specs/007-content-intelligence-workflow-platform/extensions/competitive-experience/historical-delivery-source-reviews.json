@@ -363,7 +363,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "a8e1bc3c50a0c4e16b2251e2baa19b2ccca75d59",
+      "source_blob_sha": "bcfbd10632bac31b14d5aa505775a960132a6b6c",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -376,12 +376,12 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Exact comparison to baseline blob 78fa35a06dab0e574feca6d3b2915557bef95e7c reproduces every byte after normalizing the sole release marker 0.4.147 to 0.4.146. Contract and purpose are unchanged. Historic UI delivery evidence remains immutable. Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded (16 release-gate unit tests). Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
-      "prior_source_blob_sha": "78fa35a06dab0e574feca6d3b2915557bef95e7c"
+      "review_rationale": "Exact byte comparison of predecessor a8e1bc3c50a0c4e16b2251e2baa19b2ccca75d59 and the proposed successor changes only the single numeric release marker from 0.4.147 to 0.4.148, matching both declarations in current bootstrap e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9. All other source bytes remain unchanged. CI-only technical source evidence; numeric-version and immutable archive regression execution still pending; no owner approval or production authorization.",
+      "prior_source_blob_sha": "a8e1bc3c50a0c4e16b2251e2baa19b2ccca75d59"
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "f9ff8648da09069c0585fa619e43fd01fb010e7d",
+      "source_blob_sha": "2960cf5acfcb4b52ad94ba25fabd5182451d8dce",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -394,8 +394,8 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Exact comparison to baseline blob 801843bf1d171118b5a7edd7ddc28c8f580c6174 reproduces every byte after normalizing the sole current plugin version label 0.4.147 to 0.4.146. No documentation semantics or executable behavior changed. Historic UI delivery evidence remains immutable. Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded. Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
-      "prior_source_blob_sha": "801843bf1d171118b5a7edd7ddc28c8f580c6174"
+      "review_rationale": "Exact byte comparison of predecessor f9ff8648da09069c0585fa619e43fd01fb010e7d and the proposed successor changes only the single numeric release marker from 0.4.147 to 0.4.148, matching both declarations in current bootstrap e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9. All other source bytes remain unchanged. CI-only technical source evidence; numeric-version and immutable archive regression execution still pending; no owner approval or production authorization.",
+      "prior_source_blob_sha": "f9ff8648da09069c0585fa619e43fd01fb010e7d"
     }
   ]
 }
