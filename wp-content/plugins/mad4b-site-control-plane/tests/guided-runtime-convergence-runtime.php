@@ -61,6 +61,22 @@ $v = MAD4B_SCP_Runtime_Convergence::guided_next_actions( $phases, array_keys( $p
 assert_guided( $v['next_phase'] === 'schema', 'schema first eligible safe step' );
 assert_guided( $v['steps'][2]['processing_lane'] === 'exact_owner_gate', 'owner gate retained' );
 assert_guided( ! $v['mutation_performed'] && ! $v['owner_approval_bypassed'] && ! $v['production_authorized'], 'never authorizes' );
+// A read-only runtime handoff cannot send Production or unclassified
+// environments to Staging enrollment. Actual write gates are unchanged.
+foreach ( array(
+    'staging' => 'mad4b/staging-write-authority-convergence-handshake',
+    'production' => 'mad4b/staging-write-grant-reconciliation-plan',
+    'local' => 'mad4b/write-authority-reconciliation-plan',
+    'development' => 'mad4b/write-authority-reconciliation-plan',
+    'unknown' => 'mad4b/write-authority-reconciliation-plan',
+    '' => 'mad4b/write-authority-reconciliation-plan',
+) as $env => $ability ) {
+    $guided = MAD4B_SCP_Runtime_Convergence::guided_next_actions( $phases, array_keys( $phases ), $env );
+    assert_guided( $guided['steps'][2]['next_read_or_plan_ability'] === $ability, 'Exact environment repair route: ' . $env );
+    assert_guided( $guided['steps'][2]['processing_lane'] === 'exact_owner_gate'
+        && ! $guided['owner_approval_bypassed'] && ! $guided['production_authorized']
+        && ! $guided['mutation_performed'], 'No authorization from read guidance: ' . $env );
+}
 $policy = MAD4B_SCP_Runtime_Convergence::diagnostic_retry_policy();
 assert_guided( $policy['fallback_read'] === 'mad4b/read-snapshot-header', 'bounded fallback available' );
 assert_guided( ! $policy['retry_uncertain_mutation_allowed'] && ! $policy['parallel_deep_probe_allowed'], 'no dangerous retries' );
