@@ -1104,6 +1104,25 @@ final class MAD4B_SCP_Runtime_Convergence {
 		$identity = self::current_identity();
 		$identity_complete = ! empty( $identity['source_commit_sha'] ) && ! empty( $identity['build_fingerprint'] ) && ! empty( $identity['package_manifest_digest'] );
 		if ( ! $identity_complete ) return array( 'scheduled' => false, 'state' => 'activation_identity_incomplete', 'environment' => $environment );
+		// Schema completion and activation can both enqueue this same runtime.
+		// Preserve an existing exact activation checkpoint, including its retry
+		// budget and operator decisions, rather than starting the lifecycle again.
+		if ( self::CONTRACT === ( $existing['contract'] ?? null )
+			&& 'plugin_activation' === $existing_source
+			&& in_array( $existing_state, array( 'pending_safe_phases', 'pending_manual_resume', 'blocked', 'pending_restart', 'waiting_for_exact_runtime_restart' ), true )
+			&& is_array( $existing['target_identity'] ?? null )
+			&& self::bounded_identity( $existing['target_identity'] ) === self::bounded_identity( $identity ) ) {
+			$scheduled = 'pending_safe_phases' === $existing_state
+				&& empty( $existing['resume_blocker'] )
+				&& false !== ( $existing['automatic_retry_allowed'] ?? null )
+				&& self::schedule_resume( self::maintenance_not_before() );
+			return array(
+				'scheduled' => (bool) $scheduled,
+				'state' => $existing_state,
+				'target_identity' => self::bounded_identity( $identity ),
+				'production_mutation' => false,
+			);
+		}
 		$checkpoint = array(
 			'contract' => self::CONTRACT,
 			'state' => 'pending_safe_phases',
