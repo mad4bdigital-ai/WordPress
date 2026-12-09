@@ -194,6 +194,17 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn(self.head, asset.name)
         self.assertEqual(sha(asset.read_bytes()), report['distribution_sha256'])
         self.assertEqual(self.consume(distribution_dir=out), report)
+        package_asset = out / report['package_asset']
+        self.assertEqual(package_asset.read_bytes(), self.package.read_bytes())
+        self.assertEqual(sha(package_asset.read_bytes()), report['package_asset_sha256'])
+        self.assertIn(self.head, package_asset.name)
+        with zipfile.ZipFile(package_asset) as z:
+            self.assertIn(self.slug + '/' + self.slug + '.php', z.namelist())
+        package_asset.write_bytes(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'existing package asset differs'):
+            self.consume(distribution_dir=out)
+        package_asset.write_bytes(self.package.read_bytes())
+
         with zipfile.ZipFile(asset) as z:
             self.assertEqual(set(z.namelist()), {self.package.name,
                 'first-party-verdict-binding.json', 'MAD4B-RELEASE-VERDICT.json',

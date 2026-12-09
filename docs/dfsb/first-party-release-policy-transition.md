@@ -100,3 +100,14 @@ process in the same container. It does not recreate containers or modify their
 Compose configuration. Provision the directory and a read-only bind in each
 PHP service's existing deployment definition before invoking the handoff.
 A shared evidence store does not grant site-specific mutation authority.
+
+### Native WordPress distribution format
+
+The existing publication job also retains the exact inner, signed plugin
+ZIP as `dynamic-filter-seo-bridge-<source-sha>-<archive-sha256>.zip`.
+The package is suitable for the ordinary WordPress installer without
+repacking or unpacking the evidence bundle on the website. The companion
+evidence bundle remains mandatory for verifying the signed subject.
+Both assets are content-addressed, non-overwriting and read back.
+This does not confer Full Boot or deployment authority; the unresolved
+shared-hosting runtime trust handoff is separate from ZIP distribution.

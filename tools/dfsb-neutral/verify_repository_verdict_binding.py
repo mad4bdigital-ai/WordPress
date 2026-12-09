@@ -86,6 +86,23 @@ def verify(repo, directory, source, version, run_id, *, distribution_dir=None):
                     raise ValueError('existing distribution asset differs')
             report['distribution_asset'] = asset.name
             report['distribution_sha256'] = digest
+            # Provide the unmodified inner WordPress plugin ZIP alongside
+            # the evidence bundle. Content addressing and readback still
+            # apply; publication does not confer installation or boot authority.
+            package_payload = package.read_bytes()
+            package_digest = sha(package_payload)
+            if package_digest != expected['archive_sha256']:
+                raise ValueError('package changed after verification')
+            package_asset = destination / f'{SLUG}-{source}-{package_digest}.zip'
+            try:
+                with package_asset.open('xb') as output:
+                    output.write(package_payload)
+            except FileExistsError:
+                if package_asset.is_symlink() or not package_asset.is_file() or sha(package_asset.read_bytes()) != package_digest:
+                    raise ValueError('existing package asset differs')
+            report['package_asset'] = package_asset.name
+            report['package_asset_sha256'] = package_digest
+
         return report
 
 

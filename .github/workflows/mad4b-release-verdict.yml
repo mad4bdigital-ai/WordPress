@@ -2096,3 +2096,16 @@ jobs:
           readback="$(mktemp -d)"
           gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$readback"
           cmp "$asset" "$readback/$(basename "$asset")"
+          # Native WordPress ZIP, byte-identical to the signed inner subject.
+          # The separate evidence asset remains mandatory for trust verification.
+          package_name="$(jq -er '.package_asset' "$RUNNER_TEMP/dfsb-distribution.json")"
+          [[ "$package_name" =~ ^dynamic-filter-seo-bridge-[a-f0-9]{40}-[a-f0-9]{64}\.zip$ ]]
+          package_asset="$out/$package_name"
+          test "$(sha256sum "$package_asset" | awk '{print $1}')" = "$(jq -er '.package_asset_sha256' "$RUNNER_TEMP/dfsb-distribution.json")"
+          assets="$(gh release view "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+          if ! jq -e --arg name "$package_name" 'any(.assets[]; .name == $name)' <<<"$assets" >/dev/null; then
+            gh release upload "$UPDATE_TAG" "$package_asset" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$package_name" --dir "$readback"
+          cmp "$package_asset" "$readback/$package_name"
+
