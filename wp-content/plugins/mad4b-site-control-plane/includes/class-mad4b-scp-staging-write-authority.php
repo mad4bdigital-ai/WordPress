@@ -2345,6 +2345,16 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		} else {
 			$status['persistence'] = 'unchanged';
 			$status['persisted_updated_at'] = isset( $stored['updated_at'] ) ? (string) $stored['updated_at'] : '';
+			// A no-op finalizer publishes a new request-local status. Keep the
+			// existing binding evidence instead of masking it until the next
+			// request. Never create, refresh or transfer a binding on this path.
+			if ( self::CONTRACT === ( $stored['contract'] ?? null ) && 'ready' === ( $stored['state'] ?? null )
+				&& 0 === (int) $granted && 0 === (int) $revoked && 0 === (int) $subjects_disabled
+				&& empty( $status['broad_environment_grants_revoked'] ) && empty( $status['duplicate_exact_allow_grants_revoked'] ) ) {
+				foreach ( array( 'candidate_binding_contract', 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at' ) as $key ) {
+					if ( array_key_exists( $key, $stored ) ) $status[ $key ] = $stored[ $key ];
+				}
+			}
 		}
 	}
 
