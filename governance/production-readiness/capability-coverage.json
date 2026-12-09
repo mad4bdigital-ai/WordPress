@@ -34200,6 +34200,89 @@
       "coverage_reuse_rationale": "Existing source identity, provider isolation, release and recovery controls cover this review-only candidate pin; no additional execution authority or control is introduced.",
       "review_rationale": "Reviewed exact source delta against master f8b9fcb1e9a17cc2b0f4d26f7d56850473366233: only the neutral DFSB candidate source SHA, version, archive digest and review run/artifact IDs change. Downloaded GitHub Actions artifact 16257556548 from run 48247905808; independently computed inner package SHA-256 b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea and matched first-build source 1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b and version 0.4.19. The artifact declares signed review only, not provider certification or deployment authorization. Direct source checks confirm pending certification, empty final release fields, separate legacy identity, default deny and no certified provider registration. The same-PR fixture covers these invariants; independent CI execution remains required.",
       "execution_note": "Downloaded artifact digest and package digest matched; 10 grouped direct source checks passed. The Python fixture and full CI are not claimed executed by this review. No live or production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-locale-experience-alerts.php",
+      "source_blob_sha": "ddd08bf09aef1b6a0eaad101963a130c99187dba",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, public route isolation, browser context and security controls remain applicable. No runtime authority is introduced.",
+      "review_rationale": "Native public permalink routing is derived from the registered post type and WPML context. Internal definitions and unpublished/non-queryable content are excluded; generic postname/pagename sample correction and finally-based context restoration are tested. Removes a fixed tourism business-model dependency.",
+      "execution_note": "Source and regression reviewed; new exact-head CI execution pending. No live verification claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-dispatch.php",
+      "source_blob_sha": "4f4cd3d71c77a1b811c00e3ef9d5ead455b11b23",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, public route isolation, browser context and security controls remain applicable. No runtime authority is introduced.",
+      "review_rationale": "Dispatch resolves the object route through the same native language-aware public permalink owner instead of a generic get_permalink call. Consumer wiring and generic permalink behavior are covered by the changed impact contract.",
+      "execution_note": "Prior exact-head candidate artifact 16262190646 reports two standalone candidate fixtures passed; final combined regression execution and exact-head CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-events.php",
+      "source_blob_sha": "016e91518efe70382f31448f02937dfa8f9b7e96",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, public route isolation, browser context and security controls remain applicable. No runtime authority is introduced.",
+      "review_rationale": "Published internal listing/filter definitions are converted to definition-scoped events with discovered resource roots, not standalone public-content routes. Native queue fixture checks listing classification and resource-root retention.",
+      "execution_note": "Prior exact-head candidate artifact 16262190646 reports two standalone candidate fixtures passed; final combined regression execution and exact-head CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php",
+      "source_blob_sha": "1d452ef0545ed0e04b5a0373ce3f27f30c6291ef",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-recheck-impact-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped governance, public route isolation, browser context and security controls remain applicable. No runtime authority is introduced.",
+      "review_rationale": "Impact enumeration excludes provider definition types and resolves public and translated routes through the shared native permalink owner while preserving dependency candidates. The changed impact contract checks both consumers and executes the language-context fixture.",
+      "execution_note": "Prior exact-head candidate artifact 16262190646 reports two standalone candidate fixtures passed; final combined regression execution and exact-head CI remain required."
     }
   ],
   "code_change_rules": {

@@ -85,7 +85,7 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         }
         if(!is_string($language)||$language==='')return $base;
         $localized=apply_filters('wpml_permalink',$base,$language,true);
-        if(is_string($localized)&&$localized!==''&&!str_contains($localized,'?')){
+        if(is_string($localized)&&$localized!==''&&strpos($localized,'?')===false){
             $slug=(string)get_post_field('post_name',$post_id);
             $path=wp_parse_url($localized,PHP_URL_PATH);
             $last=is_string($path)?basename(rtrim($path,'/')):'';
@@ -97,16 +97,17 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
                 }finally{
                     if($before!==$language)do_action('wpml_switch_language',$before);
                 }
-                if(is_array($sample)&&is_string($sample[0]??null)&&str_contains($sample[0],'%pagename%')){
-                    $candidate=str_replace('%pagename%',$slug,$sample[0]);
-                    $parent=substr($localized,0,strlen($localized)-strlen($last)-1);
-                    if(str_starts_with($candidate,$parent)&&self::local_url($candidate)&&!str_contains($candidate,'?'))return $candidate;
+                if(is_array($sample)&&is_string($sample[0]??null)&&(strpos($sample[0],'%pagename%')!==false||strpos($sample[0],'%postname%')!==false)){
+                    $candidate=str_replace(['%pagename%','%postname%'],$slug,$sample[0]);
+                    $trimmed=rtrim($localized,'/');
+                    $parent=substr($trimmed,0,strrpos($trimmed,'/')+1);
+                    if(strpos($candidate,$parent)===0&&self::local_url($candidate)&&strpos($candidate,'?')===false)return $candidate;
                 }
             }
             return $localized;
         }
-        if(get_post_type($post_id)!=='tours-and-activities')
-            return is_string($localized)&&$localized!==''?$localized:null;
+        // Any registered public content type can require WPML language-context
+        // permalink generation. Internal definitions were excluded above.
         $previous=apply_filters('wpml_current_language',null);
         if($previous===$language){
             $current=get_permalink($post_id);
