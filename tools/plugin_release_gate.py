@@ -142,6 +142,99 @@ def release_file_plan(base, head, slug, old, current, target, main, read_current
             changes.append((path,revised))
     return changes
 
+def version_metadata_equivalence(before, after, old, new, pattern, *, entry=False):
+    """Prove the exact value substitutions on existing release declarations.
+
+    No whitespace, comments, dependencies, PHP tokens or arbitrary matching
+    version strings are normalized. Header and literal syntax stay unchanged.
+    """
+    try:
+        prior = release_declarations(before, pattern)
+        current = release_declarations(after, pattern)
+        if set(prior) != set(current):
+            return False
+        if not entry and (not prior or any(value != old for value, _ in prior.values())):
+            return False
+        edits = []
+        for name, (value, _) in prior.items():
+            actual, span = current[name]
+            if value == old:
+                if actual != new:
+                    return False
+                edits.append((span, old))
+            elif actual != value:
+                return False
+        if entry:
+            header = re.compile(r"(?m)^[ \t]*\*[ \t]*Version:[ \t]*([^ \t\r\n]+)[ \t]*\r?$")
+            old_headers, new_headers = list(header.finditer(before)), list(header.finditer(after))
+            if (len(old_headers) != 1 or len(new_headers) != 1
+                    or old_headers[0].group(1) != old or new_headers[0].group(1) != new):
+                return False
+            edits.append((new_headers[0].span(1), old))
+        for (start, end), value in sorted(edits, reverse=True):
+            after = after[:start] + value + after[end:]
+        return after == before
+    except (TypeError, ValueError):
+        return False
+
+
+def plugin_change_impact(base, head, slug, old, new, main):
+    """Classify an exact whole-plugin Git delta, not a release or install permit.
+
+    Only pre-existing numeric version fields in the same regular-file tree
+    can be classified as release declarations. All other changes remain
+    subject to ordinary source review. No test or certification is skipped.
+    """
+    result = {"classification": "SOURCE_REVIEW_REQUIRED", "authorizing": False,
+              "production_authorized": False, "review_inheritance_candidate": False,
+              "tests_required": True, "metadata_paths": []}
+    if (not main or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug)
+            or not old or not new or not version_from(" * Version: " + old)
+            or not version_from(" * Version: " + new)
+            or historical_parts(new) <= historical_parts(old)):
+        return result
+    prefix = str(ROOT / slug) + "/"
+    if not main.startswith(prefix) or "/" in main[len(prefix):]:
+        return result
+    try:
+        # Raw, NUL-delimited diff preserves modes, path identities and every
+        # addition/deletion; no rename or type-change equivalence is inferred.
+        raw = subprocess.check_output(["git", "diff", "--raw", "-z", "--no-renames",
+                                       base, head, "--", prefix])
+        parts = raw.split(b"\0")
+        if not raw or parts[-1] != b"" or len(parts) % 2 != 1:
+            return result
+        allowed = {main: ENTRY_RELEASE, prefix + "MAD4B-RUNTIME-BUILD.txt": BUILD_RELEASE,
+                   prefix + "README.md": README_RELEASE, prefix + "readme.md": README_RELEASE}
+        changed = []
+        for index in range(0, len(parts) - 1, 2):
+            fields = parts[index].decode("ascii").split()
+            path = parts[index + 1].decode("utf-8")
+            if (len(fields) != 5 or fields[0] != ":100644" or fields[1] != "100644"
+                    or fields[4] != "M" or path not in allowed or path in changed):
+                return result
+            before = subprocess.check_output(["git", "show", base + ":" + path]).decode("utf-8")
+            after = subprocess.check_output(["git", "show", head + ":" + path]).decode("utf-8")
+            if not version_metadata_equivalence(before, after, old, new, allowed[path], entry=path == main):
+                return result
+            changed.append(path)
+        if main not in changed:
+            return result
+        # Check synchronization even for unchanged labeled metadata files.
+        # An unchanged old version label is not an equivalent current release.
+        for path, pattern in allowed.items():
+            if path == main or path not in files_at(head, prefix):
+                continue
+            current = subprocess.check_output(["git", "show", head + ":" + path]).decode("utf-8")
+            if any(value != new for value, _ in release_declarations(current, pattern).values()):
+                return result
+        result.update(classification="VERSION_DECLARATIONS_ONLY",
+                      review_inheritance_candidate=True, metadata_paths=sorted(changed))
+    except (OSError, UnicodeError, ValueError, subprocess.CalledProcessError):
+        pass
+    return result
+
+
 def qualify_python_sources(base, head, slugs):
     """Qualify exact changed Python blobs without executing project code."""
     if not slugs:
@@ -170,7 +263,8 @@ def assess(base, head):
             failures.append(f"{slug}: missing numeric plugin header")
         elif old and (historical_parts(old) is None or historical_parts(new) <= historical_parts(old)):
             failures.append(f"{slug}: version must increase ({old} -> {new})")
-        rows.append({"slug": slug, "previous": old, "version": new, "main_file": main})
+        rows.append({"slug": slug, "previous": old, "version": new, "main_file": main,
+                     "change_impact": plugin_change_impact(base, head, slug, old, new, main)})
     return {"schema_version": 1, "base": base, "head": head, "plugins": rows,
             "legacy_compatibility": legacy, "source_qualification": source_qualification,
             "failures": failures, "passed": not failures}

@@ -127,6 +127,72 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertNotEqual(run(sys.executable,str(gate),"--base",base,"--head","HEAD","--output",str(root/"manifest.json"),check=False).returncode,0)
             self.assertTrue(any("release metadata out of sync" in x for x in json.loads((root/"manifest.json").read_text())["failures"]))
 
+    def test_exact_version_metadata_impact_across_plugin_trees(self):
+        import tempfile
+        gate = pathlib.Path(__file__).with_name("plugin_release_gate.py").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args)
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Impact fixture")
+            run("git", "config", "user.email", "impact@example.invalid")
+            plugins = root / "wp-content/plugins"
+            slugs = ("sample-one", "sample-two")
+            files = {}
+            for slug in slugs:
+                plugin = plugins / slug
+                plugin.mkdir(parents=True)
+                main = plugin / ("bootstrap.php" if slug == "sample-two" else slug + ".php")
+                source = "<?php\n/**\n * Plugin Name: Example\n * Version: 1.2.7\n */\ndefine('EXAMPLE_VERSION', '1.2.7');\ndefine('OTHER_VERSION', '9.0.0');\n"
+                main.write_text(source)
+                (plugin / "README.md").write_text("Current plugin version: **1.2.7**.\n")
+                (plugin / "MAD4B-RUNTIME-BUILD.txt").write_text("release=1.2.7\ncontract=fixture\n")
+                (plugin / "asset.css").write_text("a{}\n")
+                files[slug] = (main, source)
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "base")
+            base = run("git", "rev-parse", "HEAD").stdout.strip()
+            for slug, (main, source) in files.items():
+                main.write_text(source.replace("1.2.7", "1.2.8"))
+                for name in ("README.md", "MAD4B-RUNTIME-BUILD.txt"):
+                    path = main.parent / name
+                    path.write_text(path.read_text().replace("1.2.7", "1.2.8"))
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "release")
+            def report():
+                import sys
+                run(sys.executable, str(gate), "--base", base, "--head", "HEAD",
+                    "--output", str(root / "report.json"))
+                return {row["slug"]: row["change_impact"] for row in
+                        json.loads((root / "report.json").read_text())["plugins"]}
+            initial = report()
+            for slug in slugs:
+                self.assertEqual(initial[slug]["classification"], "VERSION_DECLARATIONS_ONLY")
+                self.assertEqual(len(initial[slug]["metadata_paths"]), 3)
+                self.assertTrue(initial[slug]["review_inheritance_candidate"])
+                self.assertTrue(initial[slug]["tests_required"])
+                self.assertFalse(initial[slug]["production_authorized"])
+            first = files["sample-one"][0]
+            first.write_text(first.read_text().replace("'9.0.0'", "'9.0.1'"))
+            (files["sample-two"][0].parent / "asset.css").write_text("b{}\n")
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "functional")
+            self.assertTrue(all(row["classification"] == "SOURCE_REVIEW_REQUIRED"
+                                for row in report().values()))
+
+    def test_metadata_equivalence_rejects_unrelated_changes(self):
+        before = "<?php\n * Version: 1.2.7\ndefine('PLUGIN_VERSION', '1.2.7');\n"
+        after = before.replace("1.2.7", "1.2.8")
+        self.assertTrue(module.version_metadata_equivalence(before, after,
+            "1.2.7", "1.2.8", module.ENTRY_RELEASE, entry=True))
+        for altered in (after + "// extra\n", after + "echo '1.2.8';\n",
+                        after.replace("define", "other"), after.replace("Version: 1.2.8", "Version: 1.2.9"),
+                        after.replace("PLUGIN_VERSION", "DEPENDENCY_VERSION"),
+                        after + " * Version: 1.2.8\n"):
+            self.assertFalse(module.version_metadata_equivalence(before, altered,
+                "1.2.7", "1.2.8", module.ENTRY_RELEASE, entry=True))
+
     def test_staged_precommit_version_planning(self):
         import subprocess, sys, tempfile
         sync = pathlib.Path(__file__).with_name("plugin_auto_version.py").resolve()
