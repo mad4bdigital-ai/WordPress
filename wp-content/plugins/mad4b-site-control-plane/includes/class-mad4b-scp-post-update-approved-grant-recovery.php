@@ -66,14 +66,14 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         // A successful transport return alone is not a committed recovery.
         // Do not advertise completion on a partial or malformed readback.
         if ( ! is_array( $result )
-            || ! in_array( $result['state'] ?? '', array( 'candidate_rebound', 'reconciled' ), true )
+            || ! in_array( $result['state'] ?? '', array( 'candidate_rebound', 'reconciled', 'already_bound' ), true )
             || true !== ( $result['runtime_reconciled'] ?? null )
             || true !== ( $result['authority_ready'] ?? null )
             || true !== ( $result['effective'] ?? null )
             || true !== ( $result['candidate_binding_match'] ?? null )
             || true !== ( $result['transport_grant_ready'] ?? null )
             || true !== ( $result['candidate_binding_audit_recorded'] ?? null )
-            || true !== ( $result['mutation_performed'] ?? null )
+            || ( 'already_bound' !== ( $result['state'] ?? '' ) ) !== ( $result['mutation_performed'] ?? null )
             || false !== ( $result['production_mutation'] ?? null )
             || false !== ( $result['breakglass_included'] ?? null ) ) {
             $response['state'] = 'BLOCKED';
@@ -81,9 +81,9 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             $response['mutation_performed'] = null; // uncertain outcome; inspect, never blindly replay.
             return $response;
         }
-        $response['state'] = 'COMPLETED';
-        $response['reason'] = 'verified_audited_reconciliation';
-        $response['mutation_performed'] = true;
+        $response['state'] = 'already_bound' === $result['state'] ? 'NO_OP' : 'COMPLETED';
+        $response['reason'] = 'NO_OP' === $response['state'] ? 'existing_authority_verified' : 'verified_audited_reconciliation';
+        $response['mutation_performed'] = $result['mutation_performed'];
         $response['result'] = array( 'candidate_rebound' => ! empty( $result['candidate_rebound_without_grant_changes'] ) );
         return $response;
     }

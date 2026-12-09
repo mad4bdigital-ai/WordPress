@@ -1082,9 +1082,11 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 				return new WP_Error( 'mad4b_grant_reconcile_post_commit_invariant_failed', 'Candidate-binding transaction committed without the effective=true invariant reported by the binding primitive; no post-commit rollback was attempted.' );
 			}
 
+			$grant_changes = ! empty( $created_abilities ) || ! empty( $created_transport_abilities ) || ! empty( $revoked_stale_ids );
+			$binding_changed = true === ( $bound['binding_mutation_performed'] ?? null );
 			return array(
 				'contract' => self::CONTRACT,
-				'state' => ( empty( $created_abilities ) && empty( $created_transport_abilities ) && empty( $revoked_stale_ids ) ) ? 'candidate_rebound' : 'reconciled',
+				'state' => $grant_changes ? 'reconciled' : ( $binding_changed ? 'candidate_rebound' : 'already_bound' ),
 				'agent_public_id' => (string) $agent['public_id'],
 				'created_count' => count( $created_abilities ),
 				'revoked_stale_count' => count( $revoked_stale_ids ),
@@ -1105,10 +1107,11 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 				'artifact_identity' => $current_artifact,
 				'plan_sha256' => $current_plan_sha,
 				'candidate_binding_match' => ! empty( $binding['match'] ),
-				'candidate_rebound_without_grant_changes' => empty( $created_abilities ) && empty( $created_transport_abilities ) && empty( $revoked_stale_ids ),
+				'candidate_rebound_without_grant_changes' => ! $grant_changes && $binding_changed,
 				'runtime_reconciled' => true,
-				// The audited commit point was reached, even for a binding no-op.
-				'mutation_performed' => true,
+				'mutation_performed' => $grant_changes || $binding_changed,
+				'binding_mutation_performed' => $binding_changed,
+				'grant_mutation_performed' => $grant_changes,
 				'authority_ready' => true,
 				'effective' => true,
 				'commit_point' => 'candidate_binding_transaction',

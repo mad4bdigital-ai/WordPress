@@ -64,3 +64,16 @@ foreach ( array( null, false, array_replace( $good, array( 'production_mutation'
     if ( 'BLOCKED' !== $r['state'] || null !== $r['mutation_performed'] ) throw new RuntimeException( 'Invalid receipt must not complete' );
 }
 echo "POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)\n";
+
+$noop = array_replace( $good, array( 'state'=>'already_bound', 'mutation_performed'=>false, 'candidate_rebound_without_grant_changes'=>false ) );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $noop;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'NO_OP' !== $r['state'] || false !== $r['mutation_performed'] || $r['result']['candidate_rebound'] )
+    throw new RuntimeException( 'Verified existing binding must report no-op' );
+foreach ( array( array_replace( $noop, array( 'mutation_performed'=>true ) ),
+    array_replace( $good, array( 'mutation_performed'=>false ) ) ) as $bad ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $bad;
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'BLOCKED' !== $r['state'] ) throw new RuntimeException( 'Contradictory mutation receipt' );
+}
+echo "POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)\n";
