@@ -294,7 +294,8 @@ run_case(
 
 with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")), \
      patch.object(mod, "run", return_value=""), \
-     patch.object(mod, "changed_paths", return_value=["README.md"]):
+     patch.object(mod, "changed_paths", return_value=["README.md"]), \
+     patch.object(mod, "load_json_at", side_effect=fake_load):
     ordinary = mod.verify(BASE, HEAD, "chore/documentation")
 assert ordinary["mode"] == "non_feature_branch"
 assert ordinary["owner_attestation_required"] is False
@@ -685,5 +686,70 @@ for branch in ("fix/unreviewed-example", "integration/unreviewed-example"):
         else:
             raise AssertionError("Unified impact inventory must never authorize unreviewed roots")
 print("UNIFIED_QUALIFICATION_INVENTORY: PASS (branch-neutral evidence, complete coverage, no admission bypass)")
+
+# A policy adopted on the trusted base removes path-specific admission.
+# Independent exact-head owner review remains required even for ordinary paths.
+unified_catalog = dict(GRANT_CATALOG)
+unified_catalog["unified_scope_policy"] = {
+    "contract": "mad4b.repository-unified-scope.v1",
+    "mode": "all_repository_paths",
+    "authorizing": False,
+    "requires_exact_head_owner_attestation": True,
+    "waives_existing_checks": False
+}
+unified_paths = qualification_paths + [
+    "wp-content/mu-plugins/new.php",
+    "wp-content/plugins/mad4b-commerce/mad4b-commerce.php",
+    "wp-content/plugins/mad4b-platform/modules/operations/new.php",
+    "ops/company-code-release-v1/catalog/mad4b-release-components.json",
+]
+for branch in ("fix/007-example", "arbitrary-branch", "gov/example", "spec/999-unbound"):
+    for paths in (["README.md"], unified_paths, unified_paths[1:], unified_paths + ["tools/new.py"]):
+        result = run_case(paths, branch=branch, pr_number=4321, grant_catalog=unified_catalog)
+        assert result["mode"] == "unified_repository_qualification"
+        assert result["scope_policy_source"] == "base"
+        assert result["forbidden"] == [] and result["immutable_changed"] == []
+        assert result["owner_attestation_required"] is True
+        assert result["owner_attestation_scope"] == "exact_head"
+        assert result["repository_path_eligibility_is_authorizing"] is False
+        state = result["qualification_state"]
+        assert state["owner_attestation_verified_here"] is False
+        assert state["required_ci_verified_here"] is False
+        assert state["merge_authorized"] is False
+        assert state["production_authorized"] is False
+        assert result["qualification_inventory"]["changed_file_count"] == len(paths)
+for key, value in (("authorizing", True), ("waives_existing_checks", True),
+                   ("requires_exact_head_owner_attestation", False), ("authorizing", 0),
+                   ("mode", "unknown")):
+    invalid = dict(unified_catalog)
+    invalid["unified_scope_policy"] = dict(unified_catalog["unified_scope_policy"])
+    invalid["unified_scope_policy"][key] = value
+    run_case(unified_paths, branch="any", pr_number=4321, grant_catalog=invalid,
+             expect_error="REPOSITORY_UNIFIED_SCOPE_POLICY_INVALID")
+run_case(unified_paths, branch="any", pr_number=0, grant_catalog=unified_catalog,
+         expect_error="REPOSITORY_UNIFIED_SCOPE_PR_REQUIRED")
+for invalid_paths in (["foo/../bar"], ["foo//bar"], ["README.md", "README.md"]):
+    run_case(invalid_paths, branch="any", pr_number=4321, grant_catalog=unified_catalog,
+             expect_error="REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+
+def head_only_policy_loader(ref, path):
+    if path == mod.GRANT_CATALOG_PATH:
+        return unified_catalog if ref == HEAD else GRANT_CATALOG
+    return fake_load(ref, path)
+
+with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+     patch.object(mod, "changed_paths", return_value=unified_paths), \
+     patch.object(mod, "load_json_at", side_effect=head_only_policy_loader):
+    try:
+        mod.verify(BASE, HEAD, "arbitrary-branch", 4321)
+    except mod.GovernanceScopeError as error:
+        assert "REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN" in str(error)
+    else:
+        raise AssertionError("Untrusted head must not activate the unified policy")
+
+inventory = mod.qualification_inventory(BASE, HEAD, unified_paths)
+assert inventory["impact_groups"]["mu_plugins"] == ["wp-content/mu-plugins/new.php"]
+assert inventory["impact_groups"]["repository_operations"] == ["ops/company-code-release-v1/catalog/mad4b-release-components.json"]
+print("UNIFIED_REPOSITORY_SCOPE: PASS (all paths eligible, exact-head independent review, no self-authorization)")
 
 print("mad4b.repository-feature-boundary.v1: PASS")

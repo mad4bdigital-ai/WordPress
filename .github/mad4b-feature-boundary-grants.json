@@ -107,6 +107,13 @@
       "release_critical_workflows_must_be_baseline_owned": true
     }
   },
+  "unified_scope_policy": {
+    "contract": "mad4b.repository-unified-scope.v1",
+    "mode": "all_repository_paths",
+    "authorizing": false,
+    "requires_exact_head_owner_attestation": true,
+    "waives_existing_checks": false
+  },
   "mixed_scope_evolution": {
     "contract": "mad4b.mixed-scope-evolution.v1",
     "allowed_added_path_prefixes": [
