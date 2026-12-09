@@ -144,13 +144,7 @@ final class MAD4B_SCP_Schema_Lifecycle {
 			return;
 		}
 		if ( ! self::needs_reconciliation() || ! self::retry_due() ) return;
-		$lock = self::acquire_lock();
-		if ( '' === $lock ) return;
-		try {
-			self::reconcile( 'scheduled' );
-		} finally {
-			self::release_lock( $lock );
-		}
+		self::reconcile( 'scheduled' );
 	}
 
 	public static function maybe_reconcile_admin_lifecycle() {
@@ -168,13 +162,7 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		$grace = self::restart_grace();
 		if ( ! empty( $grace['active'] ) ) return;
 		if ( ! self::needs_reconciliation() || ! self::retry_due() ) return;
-		$lock = self::acquire_lock();
-		if ( '' === $lock ) return;
-		try {
-			self::reconcile( 'admin_package_lifecycle' );
-		} finally {
-			self::release_lock( $lock );
-		}
+		self::reconcile( 'admin_package_lifecycle' );
 	}
 
 	private static function retry_due() {
@@ -233,6 +221,20 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		}
 	}
 
+	/** One failure transition for schema, audit and receipt-crypto preparation. */
+	private static function record_failure( array $state, $phase, $error ) {
+		$state['state'] = $phase;
+		$state['error_code'] = sanitize_key( (string) $error->get_error_code() );
+		$state['attempts'] = min( 10, 1 + absint( $state['attempts'] ?? 0 ) );
+		$delay = 'crypto_blocked' === $phase ? MINUTE_IN_SECONDS
+			: min( HOUR_IN_SECONDS, max( MINUTE_IN_SECONDS, MINUTE_IN_SECONDS * ( 1 << min( 5, $state['attempts'] - 1 ) ) ) );
+		$state['next_attempt_at'] = time() + $delay;
+		update_option( self::STATE_OPTION, $state, false );
+		wp_clear_scheduled_hook( self::CRON_HOOK );
+		wp_schedule_single_event( $state['next_attempt_at'], self::CRON_HOOK );
+		return $error;
+	}
+
 	private static function reconcile_locked( $source = 'scheduled' ) {
 		$source = sanitize_key( (string) $source );
 		if ( 'scheduled' === $source && ! self::retry_due() ) {
@@ -253,46 +255,17 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		$state['attempted_at'] = gmdate( 'c' );
 		$state['schema_version'] = MAD4B_SCP_Schema::VERSION;
 		$state['source'] = sanitize_key( (string) $source );
-		if ( is_wp_error( $result ) ) {
-			$state['state'] = 'blocked';
-			$state['error_code'] = sanitize_key( (string) $result->get_error_code() );
-			$state['attempts'] = min( 10, 1 + ( isset( $state['attempts'] ) ? absint( $state['attempts'] ) : 0 ) );
-			$delay = min( HOUR_IN_SECONDS, max( MINUTE_IN_SECONDS, MINUTE_IN_SECONDS * ( 1 << min( 5, $state['attempts'] - 1 ) ) ) );
-			$state['next_attempt_at'] = time() + $delay;
-			update_option( self::STATE_OPTION, $state, false );
-			wp_clear_scheduled_hook( self::CRON_HOOK );
-			wp_schedule_single_event( $state['next_attempt_at'], self::CRON_HOOK );
-			return $result;
-		}
+		if ( is_wp_error( $result ) ) return self::record_failure( $state, 'blocked', $result );
 		if ( '' !== self::$active_lock_token ) {
 			$lease_refresh = self::refresh_lock( self::$active_lock_token );
 			if ( is_wp_error( $lease_refresh ) ) return $lease_refresh;
 		}
 		$audit = class_exists( 'MAD4B_SCP_Audit' ) ? MAD4B_SCP_Audit::ensure_head_initialized() : true;
-		if ( is_wp_error( $audit ) ) {
-			$state['state'] = 'audit_blocked';
-			$state['error_code'] = sanitize_key( (string) $audit->get_error_code() );
-			$state['attempts'] = min( 10, 1 + ( isset( $state['attempts'] ) ? absint( $state['attempts'] ) : 0 ) );
-			$delay = min( HOUR_IN_SECONDS, max( MINUTE_IN_SECONDS, MINUTE_IN_SECONDS * ( 1 << min( 5, $state['attempts'] - 1 ) ) ) );
-			$state['next_attempt_at'] = time() + $delay;
-			update_option( self::STATE_OPTION, $state, false );
-			wp_clear_scheduled_hook( self::CRON_HOOK );
-			wp_schedule_single_event( $state['next_attempt_at'], self::CRON_HOOK );
-			return $audit;
-		}
+		if ( is_wp_error( $audit ) ) return self::record_failure( $state, 'audit_blocked', $audit );
 		if ( class_exists( 'MAD4B_SCP_Crypto_Profile' ) ) {
 			$profile_id = MAD4B_SCP_Crypto_Profile::default_profile( 'execution_receipt' );
 			$crypto = is_wp_error( $profile_id ) ? $profile_id : MAD4B_SCP_Crypto_Profile::provision_for_lifecycle( $profile_id );
-			if ( is_wp_error( $crypto ) ) {
-				$state['state'] = 'crypto_blocked';
-				$state['error_code'] = sanitize_key( (string) $crypto->get_error_code() );
-				$state['attempts'] = min( 10, 1 + ( isset( $state['attempts'] ) ? absint( $state['attempts'] ) : 0 ) );
-				$state['next_attempt_at'] = time() + MINUTE_IN_SECONDS;
-				update_option( self::STATE_OPTION, $state, false );
-				wp_clear_scheduled_hook( self::CRON_HOOK );
-				wp_schedule_single_event( $state['next_attempt_at'], self::CRON_HOOK );
-				return $crypto;
-			}
+			if ( is_wp_error( $crypto ) ) return self::record_failure( $state, 'crypto_blocked', $crypto );
 		}
 		$state['state'] = 'ready';
 		$state['error_code'] = '';
