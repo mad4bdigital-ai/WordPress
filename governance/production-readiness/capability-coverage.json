@@ -10492,6 +10492,63 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing MCP execution, security and governance controls cover this adapter; no new authorization plane."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Single-field CAS validates semantic identity and full preimage; rollback and uncertain commit/readback cases prohibit blind retry and preserve newer writes.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-native-term-resolver.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Native taxonomy slug and WPML language resolve a unique local term; duplicate and alias identities fail closed.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-wpdb-transaction-store.php",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "InnoDB only, exact row locking and CAS, no nested transaction, cache invalidation after commit and rollback verification.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
     }
   ],
   "lifecycle": [],
@@ -33620,7 +33677,9 @@
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
-        "SECURITY-01"
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php",
@@ -33681,6 +33740,146 @@
       "coverage_reuse_rationale": "Existing bootstrap, runtime registration and authorization controls remain binding. A version-only delta introduces no new bootstrap capability, execution grant or production authorization.",
       "review_rationale": "Compared the exact PR base bootstrap blob 4821ea94f9deef64d4d73d51db2e7d03e4d509d9 and current blob 699857d497133056867f3ce4ae0f558d74cf7571. Normalizing only the plugin header Version and MAD4B_SCP_VERSION from 0.4.147 to 0.4.146 reproduced the entire base file byte-for-byte. PHP syntax and all six same-PR regression groups passed on isolated VPS checkout, including the native bootstrap, zero-touch, CLI, schema and source-delta contracts. This review is limited to the exact bootstrap delta; independent source provenance, feature-specific certification, owner approval and live qualification remain separate.",
       "execution_note": "Exact-head isolated VPS byte parity and six regression executions passed; CI-only evidence. No live operation or production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/provider-capability-contracts.json",
+      "source_blob_sha": "9b84625aa0342eaaeb4cb5d375f0cd1995d6430a",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Bounded write catalog maps the exact ability, guarded precondition and reconciliation semantics; no compensation or certification is asserted. Executor fixture checks denial without certification and exact semantic inputs.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php",
+      "source_blob_sha": "6d60063fbf630df704fdf2f5d5561759188d3150",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Single-field CAS validates semantic identity and full preimage; rollback and uncertain commit/readback cases prohibit blind retry and preserve newer writes.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-native-term-resolver.php",
+      "source_blob_sha": "5293a60f29fa5fe54ba910de27829cd48664fc2e",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Native taxonomy slug and WPML language resolve a unique local term; duplicate and alias identities fail closed.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-wpdb-transaction-store.php",
+      "source_blob_sha": "32509e31270c4e82a219d144d94f5f2d32b8f009",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "InnoDB only, exact row locking and CAS, no nested transaction, cache invalidation after commit and rollback verification.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "fc1cd3adcc731ac4cf68e65f0e52beeb53af9ad1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Admin mutation ability delegates to the existing executor; explicit input schema and provider mutation guard preserve uncertified denial.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-executor.php",
+      "source_blob_sha": "55788d67fe393ea20d77f1e49050ea7681678c87",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Administrator and provider certification precede storage; semantic local term and exact raw arguments are checked before bounded mutation; no raw rollback receipt exposed.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "source_blob_sha": "970948b65243789f528a0578e1e0daa26e91c0a6",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-intelligence-native-editor-lifecycle-hermetic.php"
+      ],
+      "owner_role": "Technical source review — isolated CI-only evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
+      "review_rationale": "Native editor hook fallback registers in-memory descriptors only; absent registration fails closed; preview preserves unrelated settings and grants no write authority.",
+      "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
     }
   ],
   "code_change_rules": {
