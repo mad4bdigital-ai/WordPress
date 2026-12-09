@@ -178,7 +178,7 @@ def version_metadata_equivalence(before, after, old, new, pattern, *, entry=Fals
         return False
 
 
-def plugin_change_impact(base, head, slug, old, new, main):
+def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
     """Classify an exact whole-plugin Git delta, not a release or install permit.
 
     Only pre-existing numeric version fields in the same regular-file tree
@@ -196,11 +196,13 @@ def plugin_change_impact(base, head, slug, old, new, main):
     prefix = str(ROOT / slug) + "/"
     if not main.startswith(prefix) or "/" in main[len(prefix):]:
         return result
+    def read_git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo)
     try:
         # Raw, NUL-delimited diff preserves modes, path identities and every
         # addition/deletion; no rename or type-change equivalence is inferred.
-        raw = subprocess.check_output(["git", "diff", "--raw", "-z", "--no-renames",
-                                       base, head, "--", prefix])
+        raw = read_git("diff", "--raw", "-z", "--no-renames",
+                       base, head, "--", prefix)
         parts = raw.split(b"\0")
         if not raw or parts[-1] != b"" or len(parts) % 2 != 1:
             return result
@@ -213,8 +215,8 @@ def plugin_change_impact(base, head, slug, old, new, main):
             if (len(fields) != 5 or fields[0] != ":100644" or fields[1] != "100644"
                     or fields[4] != "M" or path not in allowed or path in changed):
                 return result
-            before = subprocess.check_output(["git", "show", base + ":" + path]).decode("utf-8")
-            after = subprocess.check_output(["git", "show", head + ":" + path]).decode("utf-8")
+            before = read_git("show", base + ":" + path).decode("utf-8")
+            after = read_git("show", head + ":" + path).decode("utf-8")
             if not version_metadata_equivalence(before, after, old, new, allowed[path], entry=path == main):
                 return result
             changed.append(path)
@@ -222,10 +224,11 @@ def plugin_change_impact(base, head, slug, old, new, main):
             return result
         # Check synchronization even for unchanged labeled metadata files.
         # An unchanged old version label is not an equivalent current release.
+        existing = set(read_git("ls-tree", "-r", "--name-only", head, "--", prefix).decode("utf-8").splitlines())
         for path, pattern in allowed.items():
-            if path == main or path not in files_at(head, prefix):
+            if path == main or path not in existing:
                 continue
-            current = subprocess.check_output(["git", "show", head + ":" + path]).decode("utf-8")
+            current = read_git("show", head + ":" + path).decode("utf-8")
             if any(value != new for value, _ in release_declarations(current, pattern).values()):
                 return result
         result.update(classification="VERSION_DECLARATIONS_ONLY",
