@@ -40,6 +40,8 @@ def bind(repo, package, verdict_path, source, version, run_id):
     if any(not isinstance(row, dict) or row.get('status') != 'completed'
            or row.get('conclusion') != 'success' for row in checks.values()):
         raise ValueError('critical checks not green')
+    if 'DFSB neutral exact source contract' not in checks:
+        raise ValueError('DFSB exact source check missing')
     parity = verify_exact_git_package(repo, package, SLUG, source, dfsb_identity=True)
     with zipfile.ZipFile(package) as archive:
         identity_raw = archive.read(SLUG + '/build-identity.json')

@@ -992,6 +992,17 @@ jobs:
               required = list(required) + ['Content Hub exact-head package']
               if mode == 'repository_non_runtime':
                   mode = 'content_hub_runtime_release'
+          dfsb_trigger_patterns = ['wp-content/plugins/dynamic-filter-seo-bridge/**','tools/dfsb-neutral/**','tests/dfsb-release-review-workflow-contract.py','tests/dfsb-first-party-release-evidence.py','tests/dfsb-release-evidence-consumer.py','tests/dfsb-repository-verdict-binding.py','tests/dfsb-release-boot-authority.php','.github/workflows/dfsb-neutral-source-ci.yml','.github/workflows/dfsb-release-review-attestation.yml']
+          dfsb_workflow = Path('.github/workflows/dfsb-neutral-source-ci.yml').read_text(encoding='utf-8')
+          dfsb_push = dfsb_workflow.split('  push:\n', 1)[1].split('  pull_request:\n', 1)[0]
+          dfsb_pr = dfsb_workflow.split('  pull_request:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
+          for pattern in dfsb_trigger_patterns:
+              marker = f"      - '{pattern}'"
+              if any(marker not in block.splitlines() for block in (dfsb_push, dfsb_pr)):
+                  raise SystemExit('DFSB workflow trigger parity drift: ' + pattern)
+          dfsb_required = any(fnmatch.fnmatch(path, pattern) for path in changed for pattern in dfsb_trigger_patterns)
+          if dfsb_required:
+              required = list(required) + ['DFSB neutral exact source contract']
           # Every exact-head release must have shared runtime portability evidence.
           required = list(required) + ['Shared runtime brand portability']
           required = list(dict.fromkeys(required))
@@ -1003,6 +1014,7 @@ jobs:
                   'mode': mode,
                   'artifact_required': artifact_required,
                   'content_hub_artifact_required': content_hub_required,
+                  'dfsb_check_required': dfsb_required,
                   'changed_files': changed,
                   'required_checks': required,
                   'bootstrap_exception': bootstrap_exception,
@@ -1026,6 +1038,7 @@ jobs:
                   'runtime_patterns': sorted(runtime_patterns),
                   'startup_diagnostic_workflow_jobs': {
                       **critical_workflow_guard_jobs,
+                      '.github/workflows/dfsb-neutral-source-ci.yml': ['DFSB neutral exact source contract'],
                       '.github/workflows/mad4b-repository-governance.yml': [
                           'Repository governance policy',
                       ],

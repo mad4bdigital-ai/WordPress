@@ -40,7 +40,7 @@ class BindingTests(unittest.TestCase):
                     'repository_governance_ready':True,
                     'production_authorized':False,
                     'critical_check_count':1,
-                    'critical_checks':{'fixture':{'status':'completed','conclusion':'success'}}}
+                    'critical_checks':{'DFSB neutral exact source contract':{'status':'completed','conclusion':'success'}}}
 
     def git(self,*args):
         return subprocess.check_output(['git','-C',str(self.root),*args])
@@ -69,14 +69,31 @@ class BindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.invoke()
 
     def test_failed_check(self):
-        self.row['critical_checks']['fixture']['conclusion']='failure'
+        self.row['critical_checks']['DFSB neutral exact source contract']['conclusion']='failure'
         with self.assertRaises(ValueError):self.invoke()
+
+    def test_missing_dfsb_check(self):
+        self.row['critical_checks']={'unrelated':{'status':'completed','conclusion':'success'}}
+        with self.assertRaisesRegex(ValueError, 'DFSB exact source check missing'):self.invoke()
 
     def test_version(self):
         with self.assertRaises(ValueError):self.invoke('0.4.21')
 
 
 class WorkflowScopeTests(unittest.TestCase):
+    def test_verdict_requires_dfsb_exact_source_check(self):
+        root = Path(__file__).resolve().parents[1]
+        verdict = (root / '.github/workflows/mad4b-release-verdict.yml').read_text()
+        neutral = (root / '.github/workflows/dfsb-neutral-source-ci.yml').read_text()
+        self.assertIn("required = list(required) + ['DFSB neutral exact source contract']", verdict)
+        self.assertIn("'dfsb_check_required': dfsb_required", verdict)
+        self.assertIn('name: DFSB neutral exact source contract', neutral)
+        for section in (neutral.split('  push:\n', 1)[1].split('  pull_request:\n', 1)[0],
+                        neutral.split('  pull_request:\n', 1)[1].split('  workflow_dispatch:', 1)[0]):
+            for pattern in ('wp-content/plugins/dynamic-filter-seo-bridge/**', 'tools/dfsb-neutral/**',
+                            'tests/dfsb-repository-verdict-binding.py'):
+                self.assertIn("      - '" + pattern + "'", section.splitlines())
+
     def test_push_uses_immutable_before(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/mad4b-release-verdict.yml').read_text()
         job = workflow.split('  attest-first-party-dfsb:', 1)[1]

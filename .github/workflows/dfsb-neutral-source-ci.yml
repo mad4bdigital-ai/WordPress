@@ -6,6 +6,13 @@ on:
       - master
       - integration/unified-provider-legacy-cleanup-20261207
     paths:
+      - 'tools/dfsb-neutral/**'
+      - 'tests/dfsb-release-review-workflow-contract.py'
+      - 'tests/dfsb-first-party-release-evidence.py'
+      - 'tests/dfsb-release-evidence-consumer.py'
+      - 'tests/dfsb-repository-verdict-binding.py'
+      - 'tests/dfsb-release-boot-authority.php'
+      - '.github/workflows/dfsb-release-review-attestation.yml'
       - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
       - 'tests/dfsb-read-adapter-original-hermetic.php'
       - 'tests/dfsb-source-transition-readiness-regression.py'
