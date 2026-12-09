@@ -46,6 +46,9 @@ namespace {
         'package_provenance_valid'=>false, 'exact_build_reason'=>'ok',
     ];
     $guard='DynamicFilterSEOBridge\\Runtime\\BootGuard';
+    $main=file_get_contents(dirname(__DIR__).'/wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php');
+    check(strpos($main,"register_activation_hook(")===false, 'activation must not create a second approval hold');
+    check(strpos($main,'$guard::shouldHold()')!==false && strpos($main,'$guard::run(')!==false, 'entrypoint must retain guarded runtime boot');
     $guard::register('build-a');
     $r=$guard::releaseReadiness();
     check($r['ready'] && $r['package_integrity_valid'] && !$r['authorizing'], 'valid installed package must boot without release evidence');

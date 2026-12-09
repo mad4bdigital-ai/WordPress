@@ -6,6 +6,14 @@
       "tests/group-plugins/integration/native-package-lab.php"
     ]
   },
+  "052ebabba67968c03d025605d79024e62228bb95f2e584463627ffcd87daf51b": {
+    "scope": "shared_runtime",
+    "reason": "Native DFSB entrypoint retains the existing plugin lifecycle hooks, publication policy and deactivation behavior; removes activation-only hold and allows first guarded boot through the existing plugins_loaded callback. The fixture checks automatic admission, same-build fault and operator holds, successful new-build recovery, no Control Plane or external evidence dependency. No installation, publication or deployment authorization.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
+    ]
+  },
   "055400f5d48c43cb93a044590a023ae30210a4f197589a6d802cfd2d551201ed": {
     "scope": "shared_runtime",
     "reason": "Existing-query preparation requires current WordPress manage_options before provider or database access, then existing provider certification, unique local term identity and exact preimage. Registered journal callback verifies persisted intent before transaction. Actual isolated bridge and journal fixtures prove administrator and provider denial, stale input, missing intent and successful bounded execution without granting a new principal or production authority.",
@@ -77,6 +85,14 @@
     "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
+    ]
+  },
+  "1c80daa1d30f69538531cd553995c0ef1b4f53e01cb4dab1aee471a9d32592cd": {
+    "scope": "shared_runtime",
+    "reason": "BootGuard now uses exact installed identity/content/provenance consistency for runtime readiness, separate from the unchanged signed release distribution verifier. The existing manage_options and nonce checks protect manual retry; same-build faults and operator holds persist, invalid local content is denied, legacy forced boot cannot bypass faults, healthy requests do not rewrite identical state. Hermetic lifecycle, first-party binding and real extracted-package tamper tests passed; CI evidence only, no live or deployment authority.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
   "28c704138590736fd59cd093b462479ae0c1b455b4e78e5a0e7e001c7ef3cf80": {
