@@ -118,6 +118,9 @@ jobs:
           php -l wp-content/mu-plugins/mad4b-homepage-featured-policy.php
           php -l wp-content/mu-plugins/mad4b-home-destination-activation.php
           php tests/mad4b-home-destination-eligibility-hermetic.php
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php
+          python3 ops/destination-demand-ranking/build-navigation-asset.py --native-check
+          php tests/destination-demand-ranking/navigation-asset-owner-hermetic.php native-only
           php -l wp-content/mu-plugins/mad4b-navigation-lazy-listings.php
           node --check "$(find wp-content/mu-plugins/mad4b-navigation-lazy-listings -maxdepth 1 -name 'navigation.*.js' -print -quit)"
           python3 -m unittest discover -s tests -p 'test_tour_highlights_source_delta.py' -v
