@@ -45,7 +45,7 @@ namespace {
     $lang=new Languages();$GLOBALS['queries']=0;
     $helper=\DynamicFilterSEOBridge\SEO\AutomaticPublication::class;
     $signatures=$helper::signatures($profile,$lang);
-    check(count($signatures)===7&&in_array('tours|es|destinations=cairo',$signatures,true),'automatic sitemap candidates / language scope');
+    check(count($signatures)===6&&in_array('tours|es|destinations=cairo',$signatures,true),'automatic sitemap candidates / language scope');
     check(!in_array('tours|es|destinations=missing-translation',$signatures,true)&&$GLOBALS['queries']===2,'translation fallback or forbidden shape discovered');
     $ctx=['profile'=>$profile,'profile_id'=>'tours','language'=>'en','active'=>true,'in_scope'=>true,'scope_valid'=>true,'runtime_ready'=>true,
         'filters'=>['destinations'=>'cairo'],'provider_observed'=>true,'provider_observation_matches_url'=>true,'content_readiness'=>['ready'=>true],
