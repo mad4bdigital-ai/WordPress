@@ -95,6 +95,7 @@ jobs:
           python3 wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-admin-action-contract.py
           python3 wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-settings-sitemap-contract.py
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-rest-route-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-route-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-freshness-smoke.php

@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Add profile-level automatic SEO publication for eligible native single-term routes, without per-term manual approval; preserve global/profile policy, existing multi-term combinations, provider and content validation, and bounded sitemap discovery.
+
 - Separate release distribution approval from local runtime integrity; no Control Plane, provider certificate or host binding dependency for boot.
 - Automatically attempt a guarded first boot on activation or upgrade. Preserve real faults and explicit holds for the same build; retain administrator capability and nonce checks for retry.
 - Keep installed package integrity, release signing, deployment verification and existing SEO publication policy independent.

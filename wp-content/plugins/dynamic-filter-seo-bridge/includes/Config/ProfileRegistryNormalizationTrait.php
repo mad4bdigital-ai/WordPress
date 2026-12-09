@@ -33,6 +33,7 @@ trait ProfileRegistryNormalizationTrait {
 		// be non-authorizing by omission: publication capabilities are explicit opt-ins.
 		$legacyPublicationDefaults='alpha13'===(string)$this->config->get('compatibility_profile','');
 		$out['publication']=array(
+			'auto_publish'=>$this->boolValue($publication['auto_publish']??false),
 			'metadata'=>$this->boolValue($publication['metadata']??$legacyPublicationDefaults),
 			'sitemap'=>$this->boolValue($publication['sitemap']??$legacyPublicationDefaults),
 			'multilingual'=>$this->boolValue($publication['multilingual']??($publication['hreflang']??$legacyPublicationDefaults)),

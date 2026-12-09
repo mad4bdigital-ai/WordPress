@@ -25,6 +25,10 @@ presentation state != SEO/indexing authority
 
 A filter change may update visible Elementor content through the presentation runtime while remaining completely non-authorizing for canonical, robots, hreflang, schema or sitemap publication.
 
+## Automatic SEO publication
+
+Enable `publication.auto_publish` in a configured Profile (SEO Publication → Profile Manager). Existing Global, profile, metadata and sitemap switches remain authoritative. Native public taxonomy single-term candidates within configured routes and allowed taxonomy sets are discovered automatically; no per-term signature approval is needed. A candidate still needs exact provider observation, substantive content, translated terms and authoritative result counts above the configured threshold, plus any existing Elementor and parity evidence requirements. Existing explicitly configured multi-term combinations retain their current policy; arbitrary Cartesian combinations are not generated. Sitemap and hreflang use the existing Rank Math integration and bounded candidate limits. No WordPress pages or taxonomy terms are created.
+
 ## Safety model
 
 Release approval and GitHub attestations are verified by the distribution/update pipeline, not by the running plugin. An exact installed package with valid embedded identity and content manifest starts automatically on activation or update, without Control Plane, provider certificates or a host release-binding mount. Safe Boot retains actual faults and explicit same-build holds; a malformed or incomplete installed package still fails closed. Runtime readiness does not certify release provenance or grant SEO publication authority. The existing legacy release-evidence verifier remains available for compatibility and diagnostics only.
