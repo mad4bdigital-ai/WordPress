@@ -345,3 +345,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-private-optional
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-wpml-schema-guard.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-rates-native-lazy.php';
