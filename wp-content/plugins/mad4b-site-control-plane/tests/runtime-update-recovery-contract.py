@@ -6,6 +6,7 @@ root = Path(__file__).resolve().parents[1]
 for fixture in ('runtime-update-recovery-runtime.php', 'dynamic-first-party-enrollment-runtime.php',
                 'native-update-routing-runtime.php', 'adaptive-operation-router-runtime.php',
                 'post-manual-update-guidance-runtime.php', 'plugin-operation-readiness-runtime.php',
+                'upgrade-authority-diagnostic-lanes-hermetic.php',
                 'read-callback-boundary-runtime.php', 'gateway-regression-runtime.php',
                 'context-scan-completeness-runtime.php', 'drive-scan-continuation-runtime.php'):
     # Unicode-dependent context scan and drive scan require the configured PHP CLI extensions.
