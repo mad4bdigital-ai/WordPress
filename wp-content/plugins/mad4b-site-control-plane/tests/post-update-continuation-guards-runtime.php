@@ -30,18 +30,19 @@ final class MAD4B_SCP_Connection_Identity_Resolver { public static $build_finger
 final class MAD4B_SCP_Site_Profile {
 	public static $environment = 'staging'; public static $revision = 2; public static $uuid = 'site';
 	public static $environment_authoritative = true; public static $environment_mismatch = false;
-	public static $origin_ok = true; public static $deployment_bound = true;
+	public static $origin_ok = true; public static $deployment_bound = true; public static $skills_enabled = true;
 	public static function current_environment() { return self::$environment; }
 	public static function environment_resolution() { return array( 'wordpress_environment' => self::$environment_mismatch ? 'production' : self::$environment, 'effective_environment' => self::$environment, 'profile_environment_authoritative' => self::$environment_authoritative, 'wordpress_profile_mismatch' => self::$environment_mismatch ); }
 	public static function origin_enrolled() { return self::$origin_ok; }
 	public static function site_urls_match_enrollment() { return true; }
 	public static function write_enabled() { return true; }
+	public static function skills_enabled() { return self::$skills_enabled; }
 	public static function revision() { return self::$revision; }
 	public static function profile_digest() { return str_repeat( 'a', 64 ); }
 	public static function site_uuid() { return self::$uuid; }
 	public static function current_origin() { return 'https://staging.example.com'; }
 	public static function user_is_enrolled( $id ) { return $id === 1; }
-	public static function status() { return array( 'site_uuid' => self::$uuid, 'profile_digest' => self::profile_digest(), 'canonical_origin' => self::current_origin(), 'authority_ready' => self::$environment_authoritative, 'deployment_binding_match' => self::$deployment_bound ); }
+	public static function status() { return array( 'site_uuid' => self::$uuid, 'profile_digest' => self::profile_digest(), 'canonical_origin' => self::current_origin(), 'authority_ready' => self::$environment_authoritative, 'deployment_binding_match' => self::$deployment_bound, 'skills_enabled' => self::$skills_enabled ); }
 }
 // The fixture returns existing exact grants from the authenticated Agent Registry.
 final class MAD4B_SCP_Agent_Registry {
@@ -106,7 +107,7 @@ function setup_fixture() {
 	$GLOBALS['wpdb']->value = null; unset( $GLOBALS['baseline_option'] ); $GLOBALS['schema_changed'] = false; $GLOBALS['integrity_failed'] = false; $GLOBALS['wpdb']->reject_cas = false; $GLOBALS['actor_revoked'] = false;
 	MAD4B_SCP_Identity_Context::$cron = false; $GLOBALS['risk_changed'] = false; $GLOBALS['descriptor_throws'] = false; $GLOBALS['presentation_changed'] = false;
 	$GLOBALS['self_claim'] = false; $GLOBALS['self_owner'] = true; $GLOBALS['self_oauth'] = true; $GLOBALS['self_scope'] = true; $GLOBALS['self_client'] = true;
-	MAD4B_SCP_Runtime_Maintenance_Lease::$lost = false; MAD4B_SCP_MCP_Peer_Governance::$tools = 'stable'; MAD4B_SCP_Site_Profile::$environment = 'staging'; MAD4B_SCP_Site_Profile::$revision = 2; MAD4B_SCP_Site_Profile::$uuid = 'site'; MAD4B_SCP_Site_Profile::$environment_authoritative = true; MAD4B_SCP_Site_Profile::$environment_mismatch = false; MAD4B_SCP_Site_Profile::$origin_ok = true; MAD4B_SCP_Site_Profile::$deployment_bound = true; MAD4B_SCP_Audit::$fail_consumption = false; MAD4B_SCP_Skill_Runtime_Certification::$current = true; MAD4B_SCP_Staging_Write_Authority::$injected_drift = '';
+	MAD4B_SCP_Runtime_Maintenance_Lease::$lost = false; MAD4B_SCP_MCP_Peer_Governance::$tools = 'stable'; MAD4B_SCP_Site_Profile::$environment = 'staging'; MAD4B_SCP_Site_Profile::$revision = 2; MAD4B_SCP_Site_Profile::$uuid = 'site'; MAD4B_SCP_Site_Profile::$environment_authoritative = true; MAD4B_SCP_Site_Profile::$environment_mismatch = false; MAD4B_SCP_Site_Profile::$origin_ok = true; MAD4B_SCP_Site_Profile::$deployment_bound = true; MAD4B_SCP_Site_Profile::$skills_enabled = true; MAD4B_SCP_Audit::$fail_consumption = false; MAD4B_SCP_Skill_Runtime_Certification::$current = true; MAD4B_SCP_Staging_Write_Authority::$injected_drift = '';
 	$plan = array( 'eligible' => true, 'current_ready' => true, 'agent_present' => true, 'read_only' => true, 'agent_public_id' => 'agent', 'write_tool_count' => 2, 'exact_grants_existing' => 2, 'write_inventory_fingerprint' => str_repeat( 'e', 64 ), 'grant_rows_fingerprint' => str_repeat( 'f', 64 ), 'persisted_grant_records_fingerprint' => str_repeat( 'b', 64 ) );
 	foreach ( array( 'exact_grants_missing_count', 'stale_allow_grants_count', 'unreviewed_stale_allow_grants_count', 'broad_environment_grants_count', 'duplicate_exact_allow_grants_count', 'current_agent_wildcard_grants', 'global_registry_wildcard_grants' ) as $key ) $plan[ $key ] = 0;
 	MAD4B_SCP_Staging_Write_Authority::$plan = $plan;
@@ -151,6 +152,28 @@ foreach ( array( 'grant', 'missing', 'wildcard', 'profile', 'transport', 'packag
 $target = setup_fixture(); $permit = prepare_fixture( $target ); MAD4B_SCP_Post_Update_Continuation::cancel( 'rollback', $target ); check( is_wp_error( MAD4B_SCP_Post_Update_Continuation::mark_readback_verified( $target ) ), 'rollback invalidates permit' );
 $target = setup_fixture(); MAD4B_SCP_Runtime_Maintenance_Lease::$lost = true; check( is_wp_error( prepare_fixture( $target ) ), 'concurrent update loses maintenance fence' );
 check( is_wp_error( MAD4B_SCP_Post_Update_Continuation::validate_binding_context( array(), array() ) ), 'forged Cron context rejected' );
+// Optional Skills must not prevent a verified zero-delta package continuation.
+// Enabled or unknown feature evidence, revoked authority and changed grants
+// still require the existing certification and authorization fences.
+foreach ( array( 'disabled', 'enabled', 'unknown', 'reenabled', 'revoked', 'grant_drift' ) as $case ) {
+    $target = setup_fixture();
+    MAD4B_SCP_Site_Profile::$skills_enabled = 'enabled' === $case ? true : ( 'unknown' === $case ? null : false );
+    $permit = prepare_fixture( $target );
+    check( is_array( $permit ), 'Optional Skills fixture prepare: ' . $case );
+    restart_fixture( $target );
+    MAD4B_SCP_Skill_Runtime_Certification::$current = false;
+    if ( 'reenabled' === $case ) MAD4B_SCP_Site_Profile::$skills_enabled = true;
+    if ( 'revoked' === $case ) $GLOBALS['actor_revoked'] = true;
+    if ( 'grant_drift' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = 'changed';
+    $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+    $result = MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( 'lease' );
+    if ( 'disabled' === $case ) {
+        check( is_array( $result ) && 'completed' === $result['state'] && 0 === $result['grant_changes'], 'Disabled Skills must not block zero-delta continuation' );
+    } else {
+        check( ! MAD4B_SCP_Staging_Write_Authority::$binding['match'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Nonqualifying optional Skills case: ' . $case );
+    }
+}
+echo "Optional Skills continuation dependency: PASS (6 cases)\n";
 echo "post-update continuation guards runtime: PASS\n";
 
 // Manual package replacement converges from a previous exact healthy observation.
@@ -329,8 +352,9 @@ echo "Native grant reuse evidence guards: PASS\n";
 // Read-only auto-reconciliation preflight is centrally classified and cannot
 // create authority.  Scenario discovery may grow independently, but only an
 // exact ZERO_DELTA observation is eligible for AUTO_REBIND.
-foreach ( array( 'healthy', 'baseline_missing', 'baseline_expired', 'production', 'site_authority_missing', 'origin_unenrolled', 'deployment_unbound', 'environment_mismatch', 'skills_pending', 'active_permit', 'schema_changed', 'grant_drift', 'profile_drift', 'transport_drift', 'integrity_failed', 'package_identity_mismatch', 'untrusted_release' ) as $case ) {
+foreach ( array( 'healthy', 'baseline_missing', 'baseline_expired', 'production', 'site_authority_missing', 'origin_unenrolled', 'deployment_unbound', 'environment_mismatch', 'skills_pending', 'skills_disabled', 'active_permit', 'schema_changed', 'grant_drift', 'profile_drift', 'transport_drift', 'integrity_failed', 'package_identity_mismatch', 'untrusted_release' ) as $case ) {
 	$target = setup_fixture();
+	if ( 'skills_disabled' === $case ) MAD4B_SCP_Site_Profile::$skills_enabled = false;
 	$baseline = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
 	check( is_array( $baseline ) && 'OBSERVED' === $baseline['state'], 'Preflight baseline setup failed: ' . $case );
 	MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
@@ -344,7 +368,7 @@ foreach ( array( 'healthy', 'baseline_missing', 'baseline_expired', 'production'
 	if ( 'origin_unenrolled' === $case ) MAD4B_SCP_Site_Profile::$origin_ok = false;
 	if ( 'deployment_unbound' === $case ) MAD4B_SCP_Site_Profile::$deployment_bound = false;
 	if ( 'environment_mismatch' === $case ) MAD4B_SCP_Site_Profile::$environment_mismatch = true;
-	if ( 'skills_pending' === $case ) MAD4B_SCP_Skill_Runtime_Certification::$current = false;
+	if ( in_array( $case, array( 'skills_pending', 'skills_disabled' ), true ) ) MAD4B_SCP_Skill_Runtime_Certification::$current = false;
 	if ( 'schema_changed' === $case ) $GLOBALS['schema_changed'] = true;
 	if ( 'grant_drift' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = 'changed';
 	if ( 'profile_drift' === $case ) MAD4B_SCP_Site_Profile::$revision++;
@@ -376,6 +400,7 @@ foreach ( array( 'healthy', 'baseline_missing', 'baseline_expired', 'production'
 		'deployment_unbound' => 'HARD_BLOCK',
 		'environment_mismatch' => 'HARD_BLOCK',
 		'skills_pending' => 'DEFER',
+		'skills_disabled' => 'AUTO_REBIND',
 		'active_permit' => 'DEFER',
 		'schema_changed' => 'REVIEW_REQUIRED',
 		'grant_drift' => 'HARD_BLOCK',

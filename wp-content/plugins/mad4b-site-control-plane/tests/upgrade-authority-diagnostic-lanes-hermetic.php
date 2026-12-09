@@ -5,9 +5,9 @@ function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_\-]/', '', str
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-read-consistency.php';
 function check( $condition, $message ) { if ( ! $condition ) throw new RuntimeException( $message ); }
 $summary = new ReflectionMethod( MAD4B_SCP_Read_Consistency::class, 'session_safe_operator_summary' );
-$summary->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $summary->setAccessible( true );
 $next = new ReflectionMethod( MAD4B_SCP_Read_Consistency::class, 'session_safe_next_step' );
-$next->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $next->setAccessible( true );
 function section( $identity ) {
     return array(
         'identity' => array( 'checks' => array(
