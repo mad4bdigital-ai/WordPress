@@ -1955,12 +1955,20 @@ jobs:
           persist-credentials: false
       - name: Discover DFSB source changes
         id: scope
+        env:
+          PUSH_BASE_SHA: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          git cat-file -e "$BASE_SHA^{commit}"
-          if test -n "$(git diff --name-only "$BASE_SHA" "$SOURCE_SHA" -- wp-content/plugins/dynamic-filter-seo-bridge/)"; then
+          if ! [[ "$PUSH_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$PUSH_BASE_SHA" =~ ^0{40}$ ]]; then
+            echo "::error::Missing immutable push base"
+            exit 1
+          fi
+          git cat-file -e "$PUSH_BASE_SHA^{commit}"
+          git merge-base --is-ancestor "$PUSH_BASE_SHA" "$SOURCE_SHA"
+          changed="$(git diff --name-only "$PUSH_BASE_SHA" "$SOURCE_SHA" -- wp-content/plugins/dynamic-filter-seo-bridge/)"
+          if test -n "$changed"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
