@@ -264,6 +264,51 @@ class ConsumerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'invalid signature'):
                     publish_boot_binding(self.root, self.package, self.head, '0.4.20', 1, self.root)
 
+    def test_container_layout_discovers_exact_host_mount(self):
+        from unittest.mock import patch
+        from verify_repository_verdict_binding import container_layout, BOOT_BINDING_DIR
+        mounts = [{'Type':'bind','Destination':'/var/www/html','Source':'/srv/site','RW':True},
+                  {'Type':'bind','Destination':str(BOOT_BINDING_DIR),'Source':str(BOOT_BINDING_DIR),'RW':False}]
+        row = {'Id':'a'*64,'State':{'Running':True},'Mounts':mounts}
+        def inspect(*args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, json.dumps([row]), '')
+        with patch('verify_repository_verdict_binding.subprocess.run', side_effect=inspect):
+            result = container_layout('php-test')
+            self.assertEqual(result['installed_root'], '/srv/site/wp-content/plugins/dynamic-filter-seo-bridge')
+            self.assertTrue(result['binding_mount_ready'])
+            mounts[1]['RW'] = True
+            self.assertFalse(container_layout('php-test')['binding_mount_ready'])
+            mounts[1]['RW'] = False
+            mounts[1]['Source'] = '/srv/untrusted'
+            self.assertFalse(container_layout('php-test')['binding_mount_ready'])
+            mounts.pop()
+            self.assertFalse(container_layout('php-test')['binding_mount_ready'])
+            mounts.append({'Type':'bind','Destination':'/var/www/html/wp-content/plugins/dynamic-filter-seo-bridge/assets',
+                           'Source':'/srv/override','RW':False})
+            with self.assertRaisesRegex(ValueError, 'nested mount'):
+                container_layout('php-test')
+
+    def test_container_publication_requires_safe_mount_and_runtime_readback(self):
+        from unittest.mock import patch
+        from verify_repository_verdict_binding import publish_container_binding
+        layout = {'container_id':'a'*64,'installed_root':'/srv/site','binding_mount_ready':False}
+        with patch('verify_repository_verdict_binding.container_layout', return_value=layout), \
+             patch('verify_repository_verdict_binding.publish_boot_binding') as publish:
+            with self.assertRaisesRegex(ValueError, 'read-only'):
+                publish_container_binding(self.root, self.package, self.head, '0.4.20', 1, 'php-test')
+            publish.assert_not_called()
+            layout['binding_mount_ready']=True
+            publish.return_value={'boot_binding_sha256':'a'*64,'deployment_authorized':False}
+            with patch('verify_repository_verdict_binding.subprocess.run',
+                       return_value=subprocess.CompletedProcess([],0,'b'*64,'')):
+                with self.assertRaisesRegex(ValueError, 'readback mismatch'):
+                    publish_container_binding(self.root, self.package, self.head, '0.4.20', 1, 'php-test')
+            with patch('verify_repository_verdict_binding.subprocess.run',
+                       return_value=subprocess.CompletedProcess([],0,'a'*64,'')):
+                result=publish_container_binding(self.root, self.package, self.head, '0.4.20', 1, 'php-test')
+                self.assertTrue(result['runtime_binding_readback_verified'])
+                self.assertFalse(result['deployment_authorized'])
+
     def test_distribution_rejects_extra_members(self):
         import zipfile
         from verify_repository_verdict_binding import verify_distribution

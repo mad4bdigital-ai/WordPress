@@ -87,3 +87,16 @@ No deployment, MCP write or provider capability authorization is derived.
 Remove the trusted host binding to revoke that release locally. No online
 signature check is performed per web request. No binding is published by CI
 or by WordPress itself; this is part of the trusted host installation path.
+
+### Containerized SSH update handoff
+
+The same host verifier accepts `--container <running-php-container>` in place
+of `--installed-root` (optionally `--container-plugin-path` for a nonstandard
+WordPress root). It resolves the actual host-mounted plugin tree via Docker,
+rejects nested plugin mounts, requires the exact shared root-owned evidence
+bind mount at `/etc/mad4b/dfsb-release-verdicts:ro`, re-verifies the signed
+asset and installed files, and checks the binding through an unprivileged PHP
+process in the same container. It does not recreate containers or modify their
+Compose configuration. Provision the directory and a read-only bind in each
+PHP service's existing deployment definition before invoking the handoff.
+A shared evidence store does not grant site-specific mutation authority.

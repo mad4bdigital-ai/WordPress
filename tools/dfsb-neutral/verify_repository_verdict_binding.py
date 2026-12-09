@@ -6,7 +6,7 @@ import json
 import io
 import os
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
@@ -21,6 +21,7 @@ BINDING = 'first-party-verdict-binding.json'
 VERDICT = 'MAD4B-RELEASE-VERDICT.json'
 BUNDLE = 'attestation-bundle.json'
 BOOT_BINDING_DIR = Path('/etc/mad4b/dfsb-release-verdicts')
+DEFAULT_CONTAINER_PLUGIN = '/var/www/html/wp-content/plugins/' + SLUG
 
 
 def verify(repo, directory, source, version, run_id, *, distribution_dir=None):
@@ -148,6 +149,67 @@ def _trusted_directory(path):
             raise ValueError('untrusted boot binding directory: ' + str(part))
 
 
+def container_layout(container, plugin_path=DEFAULT_CONTAINER_PLUGIN):
+    """Discover the existing mount mapping, never mutate Docker configuration."""
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', container):
+        raise ValueError('invalid container identity')
+    plugin = PurePosixPath(plugin_path)
+    if not plugin.is_absolute() or str(plugin) != plugin_path or '..' in plugin.parts or plugin.name != SLUG:
+        raise ValueError('invalid container plugin path')
+    cp = subprocess.run(['docker', 'inspect', '--type', 'container', container],
+                        capture_output=True, text=True, check=True, timeout=30)
+    rows = json.loads(cp.stdout)
+    if not isinstance(rows, list) or len(rows) != 1 or rows[0].get('State', {}).get('Running') is not True:
+        raise ValueError('running container not found')
+    row = rows[0]
+    identity = row.get('Id', '')
+    if not re.fullmatch(r'[a-f0-9]{64}', identity):
+        raise ValueError('invalid inspected container identity')
+    mounts = row.get('Mounts', [])
+    def overlaps(target, path):
+        return target == path or target in path.parents or path in target.parents
+    evidence = PurePosixPath(str(BOOT_BINDING_DIR))
+    evidence_mounts = [m for m in mounts if overlaps(PurePosixPath(m['Destination']), evidence)]
+    exact = [m for m in evidence_mounts if m['Destination'] == str(evidence)]
+    binding_ready = (len(exact) == 1 and len(evidence_mounts) == 1
+                     and exact[0].get('Type') == 'bind' and exact[0].get('RW') is False
+                     and exact[0].get('Source') == str(BOOT_BINDING_DIR))
+    candidates = []
+    for mount in mounts:
+        target = PurePosixPath(mount['Destination'])
+        if plugin == target or target in plugin.parents:
+            candidates.append((len(target.parts), mount, target))
+        elif plugin in target.parents:
+            raise ValueError('nested mount changes installed plugin content')
+    if not candidates:
+        raise ValueError('installed plugin has no host-visible mount')
+    _, mount, target = max(candidates, key=lambda item: item[0])
+    host = Path(mount.get('Source', ''))
+    if mount.get('Type') not in ('bind', 'volume') or not host.is_absolute():
+        raise ValueError('installed plugin mount is not host-readable')
+    installed = host / str(plugin.relative_to(target))
+    return {'container_id': identity, 'container_plugin_path': str(plugin),
+            'installed_root': str(installed), 'binding_mount_ready': binding_ready,
+            'required_bind': str(BOOT_BINDING_DIR) + ':' + str(evidence) + ':ro'}
+
+
+def publish_container_binding(repo, asset, source, version, run_id, container, plugin_path=DEFAULT_CONTAINER_PLUGIN):
+    layout = container_layout(container, plugin_path)
+    if not layout['binding_mount_ready']:
+        raise ValueError('required read-only release binding mount is missing or unsafe')
+    report = publish_boot_binding(repo, asset, source, version, run_id, Path(layout['installed_root']))
+    # Re-observe the same container/mounts and actual bytes through PHP.
+    if container_layout(container, plugin_path) != layout:
+        raise ValueError('container release mount changed during publication')
+    path = str(BOOT_BINDING_DIR / (source + '.json'))
+    script = "if (!is_readable($argv[1])) exit(2); echo hash_file('sha256', $argv[1]);"
+    cp = subprocess.run(['docker', 'exec', '--user', '65534:65534', layout['container_id'],
+                         'php', '-r', script, path], capture_output=True, text=True, check=True, timeout=30)
+    if cp.stdout.strip() != report['boot_binding_sha256']:
+        raise ValueError('runtime binding readback mismatch')
+    return {**report, 'container_layout': layout, 'runtime_binding_readback_verified': True}
+
+
 def publish_boot_binding(repo, asset, source, version, run_id, installed_root):
     """Host-side handoff; never accepts a caller-supplied verification report."""
     if os.geteuid() != 0 or installed_root is None:
@@ -189,6 +251,8 @@ if __name__ == '__main__':
     inputs.add_argument('--directory', type=Path)
     inputs.add_argument('--distribution-asset', type=Path)
     p.add_argument('--installed-root', type=Path)
+    p.add_argument('--container')
+    p.add_argument('--container-plugin-path', default=DEFAULT_CONTAINER_PLUGIN)
     p.add_argument('--publish-boot-binding', action='store_true')
     p.add_argument('--source-sha', required=True)
     p.add_argument('--version', required=True)
@@ -196,10 +260,16 @@ if __name__ == '__main__':
     p.add_argument('--distribution-dir', type=Path)
     a = p.parse_args()
     if a.publish_boot_binding:
-        if not a.distribution_asset or not a.installed_root or a.distribution_dir:
-            p.error('--publish-boot-binding requires --distribution-asset and --installed-root')
-        report = publish_boot_binding(a.repo, a.distribution_asset, a.source_sha,
-                                      a.version, a.run_id, a.installed_root)
+        if not a.distribution_asset or bool(a.installed_root) == bool(a.container) or a.distribution_dir:
+            p.error('--publish-boot-binding requires --distribution-asset and exactly one of --installed-root or --container')
+        if a.container:
+            report = publish_container_binding(a.repo, a.distribution_asset, a.source_sha, a.version,
+                                               a.run_id, a.container, a.container_plugin_path)
+        else:
+            report = publish_boot_binding(a.repo, a.distribution_asset, a.source_sha,
+                                          a.version, a.run_id, a.installed_root)
+    elif a.container:
+        p.error('--container requires --publish-boot-binding')
     elif a.distribution_asset:
         if a.distribution_dir:
             p.error('--distribution-dir requires --directory')
