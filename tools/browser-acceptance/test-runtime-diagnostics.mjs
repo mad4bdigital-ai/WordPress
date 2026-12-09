@@ -1172,3 +1172,16 @@ try{
  assert.equal(compareListingPolicy({...r[1],page_context:{...r[1].page_context,item_pages:[1,2]}},'term_scope'),'unknown');
 }finally{delete globalThis.document;}
 console.log('PASS local policy evidence, typed bindings, mismatch, invalid counts, stale order and multi-page hold');
+
+import {validatePublicationOracle,observePublicationVisibility} from './publication-visibility.mjs';
+const pubUrl='https://example.com/tours/jsf/jet-engine:archive/tax/destinations:cairo/';
+const oracle={contract:'dfsb.browser-publication-oracle.v1',url:pubUrl,signature:'tours|en|destinations=cairo',language:'en',content_digest:'a'.repeat(64),heading:'Cairo tours',segments:['Local history and culture'],authorizing:false};
+assert.equal(validatePublicationOracle(oracle,pubUrl),oracle);
+assert.throws(()=>validatePublicationOracle(oracle,'https://other.example/'));
+assert.throws(()=>validatePublicationOracle({...oracle,authorizing:true},pubUrl));
+const fakePage={url:()=>pubUrl,evaluate:async()=>({complete:true,heading_matches:true,segments_matched:1,language_matches:true})};
+const pubResult=await observePublicationVisibility(fakePage,oracle,pubUrl);
+assert.equal(pubResult.status,'passed');assert.equal(pubResult.certifies_publication,false);
+fakePage.evaluate=async()=>({complete:true,heading_matches:true,segments_matched:0,language_matches:true});
+assert.equal((await observePublicationVisibility(fakePage,oracle,pubUrl)).status,'failed');
+console.log('PASS exact publication browser diagnostic contract; no publication authority');

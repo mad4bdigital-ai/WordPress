@@ -334,6 +334,7 @@ final class PublicationRegistry {
                 // Load only an exact fresh observation made by our live request path.
                 $key=AutomaticPublication::observationKey($context);
                 $result['automatic_observation_key']=$key;
+                $result['automatic_render_oracle']=RenderedContentObservation::browserOracle($context,$url,$signature);
                 $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
                 if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
                     $context['automatic_provider_observation']=$observed;

@@ -484,3 +484,5 @@ It does not infer Production Query Builder/taxonomy authority from discovery, au
 `production_activation_authorized=false`
 
 Exact runtime evidence and a separate explicit activation decision remain operator-controlled.
+
+The existing runtime-diagnostics browser runner can consume a candidate's `automatic_render_oracle` JSON through `MAD4B_DFSB_PUBLICATION_ORACLE_FILE` and `MAD4B_DIAGNOSTIC_TARGET`. It checks the exact URL, visible Elementor H1/copy and document language after CSS/JS, using existing read-only network boundaries. It emits a local `publication_observation` diagnostic report only; this does not certify publication, automatically persist browser evidence, measure occlusion, prove result-count parity, or consume the repair queue. The current diagnostic runner accepts query-free HTTPS paths only.

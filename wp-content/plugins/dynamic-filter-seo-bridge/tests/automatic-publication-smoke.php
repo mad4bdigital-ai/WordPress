@@ -156,6 +156,8 @@ namespace {
     check($render->proof($renderContext)==='','script content admitted');
     $render->capture('<div><p>Explore the historical monuments and local culture of Cairo with a qualified guide.</p></div>');
     $digest=$render->proof($renderContext);check($digest!=='','matching server-rendered heading and copy not observed');
+    $oracle=\DynamicFilterSEOBridge\SEO\RenderedContentObservation::browserOracle($renderContext,'https://example.test/tours/jsf/jet-engine:archive/tax/destinations:cairo/','tours|en|destinations=cairo');
+    check($oracle['content_digest']===$digest&&$oracle['heading']==='Cairo tours'&&count($oracle['segments'])===1&&$oracle['authorizing']===false,'browser diagnostic oracle mismatch');
     $renderRow=$row;$renderRow['server_rendered_content']=true;$renderRow['rendered_content_digest']=$digest;
     $renderContext['automatic_provider_observation']=$renderRow;
     check($policy->decide($renderContext)['index']===true,'exact server render proof not consumed');

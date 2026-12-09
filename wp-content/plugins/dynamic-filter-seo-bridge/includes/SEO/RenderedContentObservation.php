@@ -32,6 +32,17 @@ final class RenderedContentObservation {
         return [$title,$segments];
     }
 
+    /** Read-only diagnostic oracle; never an evidence or publication grant. */
+    public static function browserOracle(array $context,string $url,string $signature): array {
+        $digest=self::digest($context);
+        [$title,$segments]=self::expected($context);
+        if($digest===''||$url===''||$signature===''||strlen($title)>4096
+            ||count($segments)>64||strlen(implode('',$segments))>65536)return [];
+        return ['contract'=>'dfsb.browser-publication-oracle.v1','url'=>$url,'signature'=>$signature,
+            'language'=>(string)($context['language']??''),'content_digest'=>$digest,
+            'heading'=>$title,'segments'=>$segments,'authorizing'=>false];
+    }
+
     public static function digest(array $context): string {
         [$title,$segments]=self::expected($context);
         if($title==='' || !$segments || empty($context['content_readiness']['ready'])
