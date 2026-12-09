@@ -1,6 +1,7 @@
 <?php
 /** Hermetic transport owner regression; no actual site, keys, network or DB. */
 define('ABSPATH', __DIR__);
+function add_action($hook,$callback,$priority=10,$accepted_args=1){return true;}
 function is_wp_error($value){return $value instanceof WP_Error;}
 class WP_Error{private $code;function __construct($code,$message=''){$this->code=$code;}function get_error_code(){return $this->code;}}
 class MAD4B_SCP_Site_Profile{
