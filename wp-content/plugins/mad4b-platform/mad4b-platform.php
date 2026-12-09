@@ -334,3 +334,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/425-mad4b-contact-page-dyna
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-cp4-cost-readiness-alerts-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-policy-registry-admin-bridge-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-wpml-translation-batch.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-composite-integrity.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-rights-content-job-bridge.php';
