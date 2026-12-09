@@ -56,13 +56,19 @@ namespace {
     $r=$guard::releaseReadiness();
     check(!$r['ready'] && $r['reason']==='certified_release_receipt_required',
         'missing receipt must deny even with synthetic matching provider');
+    check(!$r['package_integrity_valid'] && !$r['provider_certificate_valid'], 'missing receipt must not appear as verified package');
     $GLOBALS['identity']['package_provenance_valid']=true;
     $r=$guard::releaseReadiness();
     check($r['ready'] && !$r['authorizing'], 'matching in-memory mock fixture must be eligible for read-only result');
+    check($r['package_integrity_valid'] && $r['provider_certificate_valid'], 'matching package and approval must be reported separately');
     check(!$guard::shouldHold(), 'synthetic matching certificate could not pass guarded override');
     check(!$guard::status()['effective_hold'] && $guard::status()['release_ready'], 'mock diagnostic tracks actual guard');
     $GLOBALS['provider']['archive_sha256']=str_repeat('c',64);
-    check(!$guard::releaseReadiness()['ready'], 'provider SHA mismatch allowed');
+    $r=$guard::releaseReadiness();
+    check(!$r['ready'], 'provider SHA mismatch allowed');
+    check($r['package_integrity_valid'] && !$r['provider_certificate_valid'], 'certificate mismatch must not misreport package integrity');
+    $status=$guard::status();
+    check($status['package_integrity_valid'] && !$status['provider_certificate_valid'] && !$status['release_ready'], 'status must distinguish integrity and authority');
     check($guard::shouldHold() && $guard::status()['effective_hold'] && !$guard::status()['boot_ok'], 'diagnostic must reflect revoked/mismatched authority');
     $GLOBALS['provider']['archive_sha256']=$digest;
     $GLOBALS['sources']['dynamic-filter-seo-bridge']['source_commit_sha']=str_repeat('c',40);

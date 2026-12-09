@@ -129,7 +129,10 @@ final class BootGuard {
         }
         $release = self::releaseReadiness();
         if (empty($release['ready'])) {
-            echo '<p><strong>Full boot blocked:</strong> installed package integrity is not certified. <code>'
+            $message = empty($release['package_integrity_valid'])
+                ? 'Installed package integrity is not verified.'
+                : 'Package integrity is verified; the required release approval is missing or mismatched.';
+            echo '<p><strong>Full boot blocked:</strong> ' . esc_html($message) . ' <code>'
                 . esc_html((string) $release['reason']) . '</code></p></div>';
             return;
         }
@@ -203,6 +206,7 @@ final class BootGuard {
         return array(
             'ready' => (bool) $certified,
             'reason' => $certified ? 'ok' : $reason,
+            'package_integrity_valid' => (bool) $integrity,
             'installed_content_valid' => ! empty( $identity['installed_content_valid'] ),
             'provenance_complete' => ! empty( $identity['provenance_complete'] ),
             'package_provenance_valid' => ! empty( $identity['package_provenance_valid'] ),
@@ -236,6 +240,8 @@ final class BootGuard {
             'effective_hold' => $effectiveHold,
             'release_ready' => !empty($release['ready']),
             'release_reason' => (string)($release['reason'] ?? 'unverified'),
+            'package_integrity_valid' => !empty($release['package_integrity_valid']),
+            'provider_certificate_valid' => !empty($release['provider_certificate_valid']),
             'faulted' => $faulted,
             'force_full_boot' => $forced,
             'monitoring' => self::$monitoring,
