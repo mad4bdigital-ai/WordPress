@@ -296,3 +296,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-settings
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dfsb-qa-panel-visibility-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-request-pay-token-visibility-v1.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php';
