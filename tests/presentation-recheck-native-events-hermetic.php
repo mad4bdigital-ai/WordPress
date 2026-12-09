@@ -37,7 +37,7 @@ check(is_string($impact_source)&&strpos($impact_source,'if($term_ids)$last_term_
  'taxonomy keyset uses original ordered SQL term IDs');
 check(strpos($impact_source,'if($terms)$last_term_id=(int)end($terms)->term_id;')===false,
  'WPML translated term objects cannot move the keyset cursor backwards');
-check(strpos($impact_source,"if($type->name==='elementor_library')continue;")!==false,
+check(strpos($impact_source,"if(\$type->name==='elementor_library')continue;")!==false,
  'Elementor definitions excluded from public browser page URLs');
 check(strpos($impact_source,'if(empty($taxonomy->rewrite)||!is_array($taxonomy->rewrite))continue;')!==false,
  'query-only taxonomy URLs excluded from canonical no-query browser scope');
