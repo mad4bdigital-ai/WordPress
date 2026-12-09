@@ -33656,6 +33656,31 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
       "review_rationale": "The actual execution wrapper rechecks the chosen WordPress principal using strict delegated capability validation instead of the generic independent-mode projection. WP_Error and false outcomes halt before peer/restore checks, audit or execution callback; no legacy fallback or synthetic Agent. Original native admission, policy, peer, restore epoch, OAuth scope and durable audit checks remain unchanged. Real principal parity separately exercises actor and mode changes. CI-only source review, not approval of execution.",
       "execution_note": "Exact source delta reviewed; focused same-PR real callback fixtures using synthetic dependencies executed on isolated VPS source. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "699857d497133056867f3ce4ae0f558d74cf7571",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-hotpath-isolation-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-same-version-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing bootstrap, runtime registration and authorization controls remain binding. A version-only delta introduces no new bootstrap capability, execution grant or production authorization.",
+      "review_rationale": "Compared the exact PR base bootstrap blob 4821ea94f9deef64d4d73d51db2e7d03e4d509d9 and current blob 699857d497133056867f3ce4ae0f558d74cf7571. Normalizing only the plugin header Version and MAD4B_SCP_VERSION from 0.4.147 to 0.4.146 reproduced the entire base file byte-for-byte. PHP syntax and all six same-PR regression groups passed on isolated VPS checkout, including the native bootstrap, zero-touch, CLI, schema and source-delta contracts. This review is limited to the exact bootstrap delta; independent source provenance, feature-specific certification, owner approval and live qualification remain separate.",
+      "execution_note": "Exact-head isolated VPS byte parity and six regression executions passed; CI-only evidence. No live operation or production authorization."
     }
   ],
   "code_change_rules": {
