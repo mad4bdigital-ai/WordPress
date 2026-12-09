@@ -95,6 +95,14 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "27a3a6109a822e951067399f6ebd8678751ddb4f0ec2ae13b6200c4d79bd39b8": {
+    "scope": "shared_runtime",
+    "reason": "Profile Manager adds only the auto_publish checkbox to the existing bounded structured profile mutation. Existing manage_options, action nonce, configuration revision, option lease, global-off editing boundary and exact persisted readback remain unchanged. Candidate discovery and eligibility are tested separately for same-object combinations, missing translations, thin content, authoritative counts and AJAX denial. CI evidence only; no live or deployment authority.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-admin-action-contract.py",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "28c704138590736fd59cd093b462479ae0c1b455b4e78e5a0e7e001c7ef3cf80": {
     "scope": "shared_runtime",
     "reason": "service_policy_apply is restricted to authorized manage_options requests and known registry owners and modes; requires an expected prior value, serializes cooperating database writers with a MySQL advisory lock, rejects stale or malformed option state, preserves unrelated fields, and verifies fresh readback. Writers not participating in the lock remain outside its concurrency guarantee. No automatic activation or publication is granted.",
