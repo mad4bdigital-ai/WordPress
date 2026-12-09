@@ -498,6 +498,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "f79c318385d68375a19bb70b638ed4fe5e1893558902824e46370a4d9caa292a": {
+    "scope": "shared_runtime",
+    "reason": "PublicationCache separates real-request observation transients from generic candidate eviction tracking. Keys bind existing revision/epoch, TTL cannot exceed the original observation lifetime, invalidation renders old observations inaccessible. No profile settings or publication approval modified. Fixture exercises 750 concurrent observation keys, expiry bounds, and epoch invalidation; existing runtime policy still verifies exact provider and render evidence. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "fb1b6bfd4747b6aab123cdedce81247dacc5f25820d66d2501133c8d97acd626": {
     "scope": "shared_runtime",
     "reason": "Existing observation requires lifecycle lease or verified OAuth attribution, eligible enrolled profile and current authority, exact transport and contract evidence, audit and sealed readback. Existing guard fixture exercises stale, missing, changed and revoked evidence; review is source-test evidence only, not authority or production approval.",

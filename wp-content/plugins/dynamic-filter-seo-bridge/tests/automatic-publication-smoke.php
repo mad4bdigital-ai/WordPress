@@ -8,7 +8,7 @@ namespace {
     function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
     function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
     function get_transient($k){return $GLOBALS['transients'][$k]??false;}
-    function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;return true;}
+    function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
     function delete_transient($k){unset($GLOBALS['transients'][$k]);}
     function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
     function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
@@ -270,6 +270,14 @@ namespace {
         $cache->setObservation($identity,['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time()]);
     }
     check($cache->getObservation($firstObservation)!==null&&$cache->getObservation('automatic-provider-observation|749')!==null,'observations evicted at old cache ceiling');
+    foreach($GLOBALS['transient_ttls'] as $key=>$ttl){
+        if(str_starts_with($key,'dfsb_obs_'))check($ttl>0&&$ttl<=1800,'observation TTL extended');
+    }
+    foreach(['expired'=>time()-1801,'future'=>time()+100] as $label=>$stamp){
+        $identity='automatic-provider-observation|'.$label;
+        $cache->setObservation($identity,['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>$stamp]);
+        check($cache->getObservation($identity)===null,'invalid observation timestamp persisted');
+    }
     $cache->invalidate();
     check($cache->getObservation($firstObservation)===null,'old epoch observation reused');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
