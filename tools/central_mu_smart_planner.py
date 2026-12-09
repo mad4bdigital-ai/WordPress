@@ -118,10 +118,19 @@ def plan(root, max_batch=12):
     groups.sort(key=lambda g:(not g['migration_eligible'],-g['size'],g['members'][0]))
     candidates=[x for x in data if x['batch_ready']]
     batches=[{'batch':i//max_batch+1,'files':[x['file'] for x in candidates[i:i+max_batch]],'requires_owner_parity':True,'requires_http_parity':True,'apply_authorized':False} for i in range(0,len(candidates),max_batch)]
+    # Qualification queues are planning work, not deployment authorization.
+    # Keep behavioral-contract work visible instead of returning zero batches
+    # whenever the conservative source-size heuristic flags every file.
+    reviewable=[x for x in data if x['migration_track']=='contract_test']
+    qualification_batches=[{'batch':i//max_batch+1,
+                            'files':[x['file'] for x in reviewable[i:i+max_batch]],
+                            'qualification_requirements':sorted(set(r for item in reviewable[i:i+max_batch] for r in item['qualification_requirements'])),
+                            'apply_authorized':False}
+                           for i in range(0,len(reviewable),max_batch)]
     track_counts={track:sum(x['migration_track']==track for x in data) for track in ('blocked','contract_test','batch_preflight')}
-    return {'schema':'central-mu-smart-plan.v2','track_counts':track_counts,'total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'batch_admission':'conservative_preflight_only','execution_authorized':False}
+    return {'schema':'central-mu-smart-plan.v2','track_counts':track_counts,'total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'qualification_batches':qualification_batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'batch_admission':'conservative_preflight_only','execution_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--max-batch',type=int,default=12);a=p.parse_args()
     if not 1<=a.max_batch<=30:raise SystemExit('invalid batch size')
-    d=plan(a.wp_content,a.max_batch);a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(d,indent=2)+'\n');print(json.dumps({k:v for k,v in d.items() if k!='files'},ensure_ascii=False))
+    d=plan(a.wp_content,a.max_batch);a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(d,indent=2)+'\n');print(json.dumps({k:v for k,v in d.items() if k not in ('files','dependency_groups')},ensure_ascii=False))
