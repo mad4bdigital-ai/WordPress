@@ -628,10 +628,26 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$live = array();
 		foreach ( $plan['rows'] as $row ) {
 			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || ! isset( $after[$row['ability']] )
-				|| isset( $live[$row['ability']] ) || true !== ( $row['mounted'] ?? null )
-				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
-				|| ! is_string( $row['grant_state'] ?? null ) ) return $result;
+				|| isset( $live[$row['ability']] ) || ! is_bool( $row['mounted'] ?? null )
+				|| ! is_string( $row['provider'] ?? null ) || ! is_bool( $row['exact_grant_present'] ?? null )
+				|| ! in_array( $row['grant_state'] ?? null, array( 'unmounted', 'explicit_deny', 'exact_current_environment', 'missing_exact_grant', 'broad_environment_grant' ), true ) ) return $result;
+			// A known unmounted provider is a local observation, not removal
+			// of the Ability or loss of the entire inventory.
+			if ( ! $row['mounted'] ) {
+				if ( '' !== $row['provider'] || 'unmounted' !== $row['grant_state'] || $row['exact_grant_present'] ) return $result;
+			} elseif ( '' === $row['provider'] || 'unmounted' === $row['grant_state']
+				|| ( 'exact_current_environment' === $row['grant_state'] ) !== $row['exact_grant_present'] ) return $result;
 			$live[$row['ability']] = $row;
+		}
+		// Conflicting or incomplete grant evidence cannot establish a clean
+		// retain action. The worklist is not authorization and never restores.
+		$conflicts = array();
+		foreach ( array( 'duplicate_exact_allow_grants', 'broad_environment_grants', 'stale_allow_grants', 'unreviewed_stale_allow_grants' ) as $field ) {
+			if ( ! is_array( $plan[$field] ?? null ) ) return $result;
+			foreach ( $plan[$field] as $conflict ) {
+				if ( ! is_array( $conflict ) || ! is_string( $conflict['ability'] ?? null ) || '' === $conflict['ability'] ) return $result;
+				$conflicts[$conflict['ability']] = true;
+			}
 		}
 		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
 		sort( $names, SORT_STRING );
@@ -640,12 +656,14 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			$provider = $row['provider'] ?? null; $grant = $row['grant_state'] ?? null;
 			if ( null === $row ) $action = 'review_retirement';
 			elseif ( 'explicit_deny' === $grant ) $action = 'preserve_deny';
+			elseif ( isset( $conflicts[$name] ) ) $action = 'review_grant_conflict';
+			elseif ( 'unmounted' === $grant ) $action = 'review_provider_unavailable';
 			elseif ( null === $old ) $action = 'evaluate_new_capability';
 			elseif ( $old !== $provider || ! hash_equals( $before[$name], $after[$name] ) ) $action = 'review_changed_contract';
-			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = 'retain_existing_grant';
+			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = self::CLASS_HARD === $classification ? 'hold_existing_grant_shared_blocker' : 'retain_existing_grant';
 			elseif ( 'missing_exact_grant' === $grant && false === ( $row['exact_grant_present'] ?? null ) ) $action = 'review_missing_prior_grant';
 			else $action = 'review_grant_conflict';
-			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action );
+			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action, 'execution_authorized' => false );
 			$result['counts'][$action] = ( $result['counts'][$action] ?? 0 ) + 1;
 		}
 		ksort( $result['counts'], SORT_STRING );

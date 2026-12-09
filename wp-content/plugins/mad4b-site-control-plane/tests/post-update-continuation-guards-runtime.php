@@ -110,6 +110,7 @@ function setup_fixture() {
 	MAD4B_SCP_Runtime_Maintenance_Lease::$lost = false; MAD4B_SCP_MCP_Peer_Governance::$tools = 'stable'; MAD4B_SCP_Site_Profile::$environment = 'staging'; MAD4B_SCP_Site_Profile::$revision = 2; MAD4B_SCP_Site_Profile::$uuid = 'site'; MAD4B_SCP_Site_Profile::$environment_authoritative = true; MAD4B_SCP_Site_Profile::$environment_mismatch = false; MAD4B_SCP_Site_Profile::$origin_ok = true; MAD4B_SCP_Site_Profile::$deployment_bound = true; MAD4B_SCP_Site_Profile::$skills_enabled = true; MAD4B_SCP_Audit::$fail_consumption = false; MAD4B_SCP_Skill_Runtime_Certification::$current = true; MAD4B_SCP_Staging_Write_Authority::$injected_drift = '';
 	$plan = array( 'eligible' => true, 'current_ready' => true, 'agent_present' => true, 'read_only' => true, 'agent_public_id' => 'agent', 'write_tool_count' => 2, 'exact_grants_existing' => 2, 'write_inventory_fingerprint' => str_repeat( 'e', 64 ), 'grant_rows_fingerprint' => str_repeat( 'f', 64 ), 'persisted_grant_records_fingerprint' => str_repeat( 'b', 64 ) );
 	foreach ( array( 'exact_grants_missing_count', 'stale_allow_grants_count', 'unreviewed_stale_allow_grants_count', 'broad_environment_grants_count', 'duplicate_exact_allow_grants_count', 'current_agent_wildcard_grants', 'global_registry_wildcard_grants' ) as $key ) $plan[ $key ] = 0;
+	foreach ( array( 'duplicate_exact_allow_grants', 'broad_environment_grants', 'stale_allow_grants', 'unreviewed_stale_allow_grants' ) as $key ) $plan[$key] = array();
 	MAD4B_SCP_Staging_Write_Authority::$plan = $plan;
 	$old = array( 'source_commit_sha' => str_repeat( '1', 40 ), 'build_fingerprint' => str_repeat( '2', 64 ), 'package_manifest_digest' => str_repeat( '3', 64 ), 'artifact_identity' => 'old-artifact' );
 	MAD4B_SCP_Live_Acceptance_Observer::$identity = $old;
@@ -287,7 +288,7 @@ foreach ( array( 'added', 'removed', 'changed', 'reordered', 'legacy', 'unavaila
 echo "Dynamic write contract member evidence: PASS\n";
 
 // Worklist is complete-inventory only, and cannot restore or create authority.
-foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'incomplete', 'revoked_actor' ) as $case ) {
+foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'unmounted', 'conflict', 'unknown_conflicts', 'invalid_row', 'incomplete', 'revoked_actor' ) as $case ) {
  $target = setup_fixture();
  check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Selective baseline: ' . $case );
  MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
@@ -304,6 +305,10 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  if ( 'missing' === $case ) { $rows[0]['grant_state'] = 'missing_exact_grant'; $rows[0]['exact_grant_present'] = false; }
  if ( 'deny' === $case ) { $rows[0]['grant_state'] = 'explicit_deny'; $rows[0]['exact_grant_present'] = false; }
  if ( 'provider' === $case ) $rows[0]['provider'] = 'other';
+ if ( 'unmounted' === $case ) { $rows[0]['provider'] = ''; $rows[0]['mounted'] = false; $rows[0]['grant_state'] = 'unmounted'; $rows[0]['exact_grant_present'] = false; }
+ if ( 'conflict' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['duplicate_exact_allow_grants'][] = array( 'ability' => $names[0] );
+ if ( 'unknown_conflicts' === $case ) unset( MAD4B_SCP_Staging_Write_Authority::$plan['duplicate_exact_allow_grants'] );
+ if ( 'invalid_row' === $case ) $rows[0]['exact_grant_present'] = false;
  if ( 'incomplete' === $case ) array_pop( $rows );
  MAD4B_SCP_Staging_Write_Authority::$plan['rows'] = $rows;
  MAD4B_SCP_Staging_Write_Authority::$plan['write_tool_count'] = count( $names );
@@ -312,11 +317,13 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  $work = $preview['selective_reconciliation_plan'];
  check( false === $work['authorizing'] && false === $work['automatic_execution_allowed'] && false === $work['mutation_performed'], 'Selective plan never authorizes' );
  check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Selective plan never mutates' );
- if ( 'incomplete' === $case ) { check( 'not_observed' === $work['state'] && empty( $work['rows'] ), 'Incomplete discovery must not infer removal' ); continue; }
+ if ( in_array( $case, array( 'incomplete', 'unknown_conflicts', 'invalid_row' ), true ) ) { check( 'not_observed' === $work['state'] && empty( $work['rows'] ), 'Incomplete or contradictory discovery must not infer retention or removal' ); continue; }
  check( 'observed' === $work['state'], 'Selective evidence unavailable: ' . $case );
- $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'revoked_actor' => 'retain_existing_grant' );
+ $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'unmounted' => 'review_provider_unavailable', 'conflict' => 'review_grant_conflict', 'revoked_actor' => 'hold_existing_grant_shared_blocker' );
  check( ! empty( $work['counts'][$expected[$case]] ), 'Selective action: ' . $case );
- if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'], 'Shared actor revocation remains blocking' );
+ foreach ( $work['rows'] as $row ) check( false === $row['execution_authorized'], 'Worklist row never authorizes execution' );
+ if ( 'unmounted' === $case || 'conflict' === $case ) check( 1 === $work['counts']['retain_existing_grant'], 'Unrelated clean grant evidence retained' );
+ if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'] && empty( $work['counts']['retain_existing_grant'] ), 'Shared actor revocation remains blocking' );
 }
 echo "Selective grant reconciliation worklist: PASS\n";
 

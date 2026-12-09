@@ -1730,6 +1730,9 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'registry_reason' => $registry_reason,
 			'preflight_disposition' => $preflight_disposition,
 			'disposition' => $disposition,
+			// Persist the capability-local review worklist alongside the decision.
+			// The registry ceiling remains authoritative; the plan never grants access.
+			'selective_reconciliation_plan' => self::reconciliation_review_worklist( $preflight, $disposition ),
 			'decision_combination_policy' => 'registry_safety_ceiling_then_exact_zero_delta_preflight',
 			'authority_delta' => 'zero_required',
 			'mutation_class' => 'candidate_binding_only',
@@ -1746,6 +1749,17 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'read_only' => true,
 			'mutation_performed' => false,
 		);
+	}
+
+	private static function reconciliation_review_worklist( array $preflight, $disposition ) {
+		$plan = $preflight['selective_reconciliation_plan'] ?? null;
+		if ( ! is_array( $plan ) || 'observed' !== ( $plan['state'] ?? null )
+			|| false !== ( $plan['authorizing'] ?? null ) || false !== ( $plan['automatic_execution_allowed'] ?? null )
+			|| false !== ( $plan['mutation_performed'] ?? null ) || ! is_array( $plan['rows'] ?? null )
+			|| ! is_array( $plan['counts'] ?? null ) ) return array( 'state' => 'not_observed', 'authorizing' => false );
+		$plan['effective_disposition'] = (string) $disposition;
+		$plan['read_only'] = true;
+		return $plan;
 	}
 
 	private static function detect_lightweight_runtime_drift() {

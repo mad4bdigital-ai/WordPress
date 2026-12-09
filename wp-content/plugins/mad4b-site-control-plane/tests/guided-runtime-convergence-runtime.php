@@ -144,3 +144,18 @@ assert_guided( $can( $checkpoint, $current_identity, $changed ), 'owner-only gat
 
 fwrite( STDOUT, "PASS guided-convergence v1: checkpoint, owner, bounded retry
 " );
+
+// The actual convergence decision retains scoped review evidence, not authority.
+$review_worklist = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'reconciliation_review_worklist' );
+if ( PHP_VERSION_ID < 80100 ) $review_worklist->setAccessible( true );
+$review = array( 'state' => 'observed', 'authorizing' => false, 'automatic_execution_allowed' => false, 'mutation_performed' => false, 'rows' => array( array( 'ability' => 'fixture/write', 'action' => 'retain_existing_grant', 'execution_authorized' => false ) ), 'counts' => array( 'retain_existing_grant' => 1 ) );
+foreach ( array( 'REVIEW_REQUIRED', 'HARD_BLOCK', 'AUTO_REBIND' ) as $disposition ) {
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $review ), $disposition );
+    assert_guided( $result['rows'] === $review['rows'] && $result['effective_disposition'] === $disposition && true === $result['read_only'] && false === $result['authorizing'], 'Scoped worklist and final disposition retained' );
+}
+foreach ( array( 'authorizing', 'automatic_execution_allowed', 'mutation_performed' ) as $field ) {
+    $bad = $review; $bad[$field] = true;
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' );
+    assert_guided( 'not_observed' === $result['state'], 'Reject authority-bearing worklist: ' . $field );
+}
+echo "Capability-local convergence worklist: PASS (6 cases)\n";
