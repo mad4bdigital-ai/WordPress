@@ -158,8 +158,22 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    $a=hash_file('sha256',$actual);$b=hash_file('sha256',$canonical);
    if(is_string($a)&&is_string($b))$same=hash_equals($a,$b);
   }
+  // A witnessed cache transition is separate from the socket's acknowledgement.
+  // Bind operator evidence to this exact implementation and the canonical route.
+  $proof=function_exists('get_option')?get_option('mad4b_page_dependency_native_qualification_v1',[]):[];
+  $proof=is_array($proof)?$proof:[];
+  $verified=$state==='native' && $same===true && !$legacy &&
+   ($proof['contract']??null)==='mad4b.page-dependency.native-qualification.v1' &&
+   ($proof['source_sha256']??null)===hash_file('sha256',$canonical) &&
+   ($proof['route']??null)==='/tours-and-activities/' &&
+   ($proof['observed_sequence']??null)===['HIT','MISS','HIT'] &&
+   ($proof['generation_acknowledged']??null)===true &&
+   ($proof['http_statuses']??null)===[200,200,200] &&
+   is_int($proof['observed_at']??null) && $proof['observed_at']>0;
   return ['state'=>$state,'source_matches_native'=>$same,'legacy_file_present'=>(bool)$legacy,
-   'functional_parity_verified'=>false,'retirement_authorized'=>false];
+   'functional_parity_verified'=>$verified,'retirement_authorized'=>$verified,
+   'qualification_evidence'=>$verified?['contract'=>$proof['contract'],
+    'route'=>$proof['route'],'observed_at'=>$proof['observed_at']]:null];
  }
  public static function status(){
   $rows=get_option(MAD4B_Cache_Lifecycle_V1::OPTION,[]);$pending=0;$failed=0;$verified=0;$not_cacheable=0;$oldest=0;$now=time();$delivery=['ready'=>0,'entered_unconfirmed'=>0,'hook_returned'=>0,'uncertain'=>0,'legacy_unknown'=>0];
