@@ -326,6 +326,37 @@ namespace {
     }
     $cache->invalidate();
     check($cache->getObservation($firstObservation)===null,'old epoch observation reused');
+    $browser=\DynamicFilterSEOBridge\SEO\BrowserPublicationEvidence::class;
+    $now=time();$identity=$helper::observationKey($renderContext);
+    $plan=['oracle'=>$oracle,'identity'=>$identity,'issued_at'=>$now-10];
+    $reports=[];
+    foreach($browser::VIEWPORTS as $view){
+        $reports[]=['contract'=>'dfsb.browser-publication-observation.v1','url'=>$oracle['url'],'signature'=>$oracle['signature'],
+            'content_digest'=>$oracle['content_digest'],'viewport'=>$view,'observed_at'=>gmdate('Y-m-d\TH:i:s\Z',$now),
+            'complete'=>true,'heading_matches'=>true,'segments_matched'=>$view['width']===400?0:1,'segments_expected'=>1,
+            'language_matches'=>true,'status'=>$view['width']===400?'failed':'passed','authorizing'=>false,'certifies_publication'=>false];
+    }
+    $reduced=$browser::reduce($plan,$reports,$now);
+    check(($reduced['status']??'')==='failed'&&$browser::failed($renderContext,$reduced,$now),'mobile failure not reduced');
+    $ctx=$renderContext;$ctx['automatic_browser_evidence']=$reduced;
+    $ctx['profile']['publication']['require_result_count_parity_for_publication']=false;
+    check($policy->decide($ctx)['reason']==='browser_visibility_failed','current mobile defect not denied');
+    $wrong=$ctx;$wrong['archive_path']='/other/';
+    check(!$browser::failed($wrong,$reduced,$now),'cross candidate visual evidence reused');
+    check(!$browser::failed($ctx,$reduced,$now+1800),'expired visual evidence reused');
+    $wrong=$reports;$wrong[1]['url']='https://other.test/';
+    check(!$browser::reduce($plan,$wrong,$now),'cross URL report accepted');
+    $wrong=$reports;$wrong[1]['viewport']=$wrong[0]['viewport'];
+    check(!$browser::reduce($plan,$wrong,$now),'duplicate viewport accepted');
+    $wrong=$reports;$wrong[1]['status']='passed';
+    check(!$browser::reduce($plan,$wrong,$now),'inconsistent status accepted');
+    check(!$browser::reduce($plan,$reports,$now+901),'expired plan accepted');
+    $reports[1]['status']='passed';$reports[1]['segments_matched']=1;
+    $good=$browser::reduce($plan,$reports,$now);
+    check(($good['status']??'')==='passed'&&!$browser::failed($ctx,$good,$now),'recovered browser observation failed');
+    check($cache->setBrowserEvidence($identity,$reduced)&&$cache->getBrowserEvidence($identity)===$reduced,'visual evidence not stored');
+    check($cache->setBrowserEvidence($identity,$good)&&$cache->getBrowserEvidence($identity)===$good,'visual recovery not stored');
+    $cache->invalidate();check(!$cache->getBrowserEvidence($identity),'visual evidence survived invalidation');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

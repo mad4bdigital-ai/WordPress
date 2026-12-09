@@ -51,6 +51,6 @@ export async function observePublicationVisibility(page,oracle,url){
  const data=await page.evaluate(collectPublicationVisibility,expected);
  const passed=data.complete===true&&data.heading_matches===true&&data.language_matches===true&&data.segments_matched===expected.segments.length;
  return {contract:'dfsb.browser-publication-observation.v1',url:expected.url,signature:expected.signature,
-  content_digest:expected.content_digest,observed_at:new Date().toISOString(),...data,segments_expected:expected.segments.length,
+  content_digest:expected.content_digest,viewport:page.viewportSize(),observed_at:new Date().toISOString(),...data,segments_expected:expected.segments.length,
   status:passed?'passed':data.complete?'failed':'unknown',authorizing:false,certifies_publication:false};
 }

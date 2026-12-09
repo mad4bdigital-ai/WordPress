@@ -2,6 +2,7 @@
 namespace DynamicFilterSEOBridge\CLI;
 
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
+use DynamicFilterSEOBridge\SEO\PublicationRegistry;
 use DynamicFilterSEOBridge\Diagnostics\BuildIdentity;
 use DynamicFilterSEOBridge\Diagnostics\InventoryReconciler;
 use DynamicFilterSEOBridge\Diagnostics\RuntimeInventory;
@@ -11,15 +12,21 @@ final class Commands {
 	private $inventory;
 	private $reconciler;
 	private $profiles;
+	private $publication;
 
-	public function __construct( RuntimeInventory $inventory, InventoryReconciler $reconciler, ProfileRegistry $profiles ) {
+	public function __construct( RuntimeInventory $inventory, InventoryReconciler $reconciler, ProfileRegistry $profiles, ?PublicationRegistry $publication=null ) {
 		$this->inventory = $inventory;
 		$this->reconciler = $reconciler;
 		$this->profiles = $profiles;
+		$this->publication=$publication;
 	}
 
 	public function register(): void {
-		\WP_CLI::add_command( 'dfsb inventory', array( $this, 'inventoryCommand' ) );
+		if($this->publication){
+            \WP_CLI::add_command('dfsb publication-browser-plan',array($this,'browserPlanCommand'));
+            \WP_CLI::add_command('dfsb publication-browser-result',array($this,'browserResultCommand'));
+        }
+        \WP_CLI::add_command( 'dfsb inventory', array( $this, 'inventoryCommand' ) );
 		\WP_CLI::add_command( 'etg-dfsb inventory', array( $this, 'inventoryCommand' ) );
 		\WP_CLI::add_command( 'dfsb reconcile', array( $this, 'reconcileCommand' ) );
 		\WP_CLI::add_command( 'etg-dfsb reconcile', array( $this, 'reconcileCommand' ) );
@@ -64,6 +71,29 @@ final class Commands {
 			\WP_CLI::warning( 'Inventory reconciliation found blocking drift. No profile mutation was performed.' );
 		}
 	}
+
+    /**
+     * Claim the next browser diagnostic candidate.
+     *
+     * ## OPTIONS
+     * <profile>
+     * : Configured automatic publication profile.
+     */
+    public function browserPlanCommand(array $args,array $assocArgs):void{
+        \WP_CLI::line($this->encode($this->publication->browserPlan((string)($args[0]??''))));
+    }
+    /**
+     * Import the local browser operator's two viewport reports.
+     *
+     * ## OPTIONS
+     * --file=<file>
+     * : Local JSON report bound to the issued plan.
+     */
+    public function browserResultCommand(array $args,array $assocArgs):void{
+        $result=$this->publication->browserResult($this->readPrevious((string)($assocArgs['file']??'')));
+        \WP_CLI::line($this->encode($result));
+        if(($result['state']??'')!=='stored')\WP_CLI::error('Browser evidence not stored.');
+    }
 
 	private function readPrevious( string $path ): array {
 		$path = trim( $path );

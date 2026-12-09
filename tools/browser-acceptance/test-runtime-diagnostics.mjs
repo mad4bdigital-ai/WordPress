@@ -1179,7 +1179,7 @@ const oracle={contract:'dfsb.browser-publication-oracle.v1',url:pubUrl,signature
 assert.equal(validatePublicationOracle(oracle,pubUrl),oracle);
 assert.throws(()=>validatePublicationOracle(oracle,'https://other.example/'));
 assert.throws(()=>validatePublicationOracle({...oracle,authorizing:true},pubUrl));
-const fakePage={url:()=>pubUrl,evaluate:async()=>({complete:true,heading_matches:true,segments_matched:1,language_matches:true})};
+const fakePage={url:()=>pubUrl,viewportSize:()=>({width:1280,height:900}),evaluate:async()=>({complete:true,heading_matches:true,segments_matched:1,language_matches:true})};
 const pubResult=await observePublicationVisibility(fakePage,oracle,pubUrl);
 assert.equal(pubResult.status,'passed');assert.equal(pubResult.certifies_publication,false);
 fakePage.evaluate=async()=>({complete:true,heading_matches:true,segments_matched:0,language_matches:true});

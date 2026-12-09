@@ -2,6 +2,7 @@
 namespace DynamicFilterSEOBridge\SEO;
 
 require_once __DIR__ . '/AutomaticPublication.php';
+require_once __DIR__ . '/BrowserPublicationEvidence.php';
 
 use DynamicFilterSEOBridge\Config\Configuration;
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
@@ -17,7 +18,11 @@ final class IndexingPolicy {
             if(!$automatic||!AutomaticPublication::renderedContentMatches($context,(array)($context['publication_count_evidence']??[]),(array)($context['automatic_provider_observation']??[]),time())){
                 return $this->hardDeny('elementor_content_not_verified',$context);
             }
-        }if(!empty($context['publication_evaluation'])&&!empty($publication['require_result_count_parity_for_publication'])){if(empty($publication['result_count_parity_verified'])){return $this->hardDeny('result_count_parity_not_verified',$context);}if(empty($publication['result_count_parity_evidence_id'])){return $this->hardDeny('result_count_parity_evidence_missing',$context);}}
+        }
+        if($automatic&&BrowserPublicationEvidence::failed($context,(array)($context['automatic_browser_evidence']??[]),time())){
+            return $this->hardDeny('browser_visibility_failed',$context);
+        }
+        if(!empty($context['publication_evaluation'])&&!empty($publication['require_result_count_parity_for_publication'])){if(empty($publication['result_count_parity_verified'])){return $this->hardDeny('result_count_parity_not_verified',$context);}if(empty($publication['result_count_parity_evidence_id'])){return $this->hardDeny('result_count_parity_evidence_missing',$context);}}
 		if(!empty($profile['require_post_type_binding'])){$binding=(array)($context['post_type_binding']??array());if(empty($binding['observed'])){return $this->hardDeny('post_type_unobserved',$context);}if(empty($binding['matches_profile'])){return $this->hardDeny('post_type_mismatch',$context);}}
 		if(!empty($context['unsupported_query_params'])){return $this->hardDeny('unsupported_query_state',$context);}if(!empty($context['unknown_filters'])){return $this->hardDeny('unknown_filter',$context);}if(!empty($context['malformed'])){return $this->hardDeny('malformed_filter',$context);}if(!empty($context['missing_terms'])){return $this->hardDeny('missing_term',$context);}if(!empty($context['translation_fallback'])){return $this->hardDeny('translation_fallback',$context);}
 		$filters=(array)($context['filters']??array());$count=count($filters);if(0===$count){return $this->neutral('no_filters',$context);}$max=(int)($profile['max_filters']??$this->config->get('max_filters',3));if($count>$max){return $this->hardDeny('too_many_filters',$context);}$setSignature=ProfileRegistry::taxonomySetSignature($filters);$allowedSets=(array)($profile['allowed_taxonomy_sets']??array());if($allowedSets&&!in_array($setSignature,$allowedSets,true)){return $this->hardDeny('taxonomy_set_not_allowlisted',$context);}if(!$allowedSets&&$profile){return $this->hardDeny('taxonomy_set_authority_empty',$context);}

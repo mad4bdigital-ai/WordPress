@@ -66,6 +66,24 @@ final class PublicationCache {
         return false;
     }
 
+    public function browserScope():string{
+        return hash('sha256',$this->epoch().'|'.$this->config->revision());
+    }
+    public function getBrowserEvidence(string $identity):array{
+        $row=get_transient($this->observationKey('browser|'.$identity));
+        return is_array($row)?$row:[];
+    }
+    public function setBrowserEvidence(string $identity,array $row):bool{
+        $prior=$this->getBrowserEvidence($identity);
+        if(($row['contract']??'')!=='dfsb.browser-publication-evidence.v1'||($row['key']??'')!==$identity
+            ||!is_int($row['observed_at']??null)||!in_array($row['status']??'',['passed','failed'],true)
+            ||($row['authorizing']??null)!==false)return false;
+        if(($prior['content_digest']??null)===($row['content_digest']??null)&&($prior['observed_at']??0)>$row['observed_at'])return false;
+        $ttl=BrowserPublicationEvidence::TTL-(time()-$row['observed_at']);
+        return $ttl>0&&$ttl<=BrowserPublicationEvidence::TTL
+            &&(bool)set_transient($this->observationKey('browser|'.$identity),$row,$ttl);
+    }
+
     public function invalidate(): void {
         self::deleteTrackedTransients();
         if ( function_exists( 'update_option' ) ) { update_option( self::EPOCH_OPTION, $this->epoch() + 1, false ); }

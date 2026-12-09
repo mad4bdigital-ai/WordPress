@@ -237,7 +237,7 @@ final class Bootstrap {
         $evidenceBundle=new PublicationEvidenceBundle($this->config,$profiles,$this->readiness,$runtimeInventory,$publication);
         (new OperationalPage($this->config,$profiles,$this->readiness,$this->builder,$this->policy,$simulator,$runtimeInventory,$reconciler))->register();
         (new PublicationPage($this->config,$profiles,$publication,$evidenceBundle))->register();
-        if(defined('WP_CLI')&&WP_CLI&&class_exists('\\WP_CLI')){(new \DynamicFilterSEOBridge\CLI\Commands($runtimeInventory,$reconciler,$profiles))->register();}
+        if(defined('WP_CLI')&&WP_CLI&&class_exists('\\WP_CLI')){(new \DynamicFilterSEOBridge\CLI\Commands($runtimeInventory,$reconciler,$profiles,$publication))->register();}
         do_action('etg_filter_seo_bridge_booted',$this->readiness->report());
     }
 

@@ -4,6 +4,7 @@ namespace DynamicFilterSEOBridge\SEO;
 require_once __DIR__ . '/AutomaticPublication.php';
 require_once __DIR__ . '/DiscoveryInventory.php';
 require_once __DIR__ . '/AutomaticEvidenceRefresh.php';
+require_once __DIR__ . '/BrowserPublicationEvidence.php';
 
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 
@@ -174,7 +175,7 @@ final class PublicationRegistry {
                 if(empty($candidate['would_index'])&&!in_array($reason,[
                     'provider_observation_not_verified','provider_observation_evidence_missing',
                     'elementor_content_not_verified','result_count_parity_not_verified','result_count_parity_evidence_missing',
-                    'post_type_unobserved'
+                    'post_type_unobserved','browser_visibility_failed'
                 ],true))continue;
                 // The destination request independently observes the exact
                 // provider/rendering at shutdown. Do not manufacture or
@@ -196,6 +197,44 @@ final class PublicationRegistry {
         return AutomaticEvidenceRefresh::nextInterval($plan,$feedback);
     }
 
+    // These methods are exposed only through the existing local WP-CLI command set.
+    public function browserPlan(string $profileId):array{
+        if(!$this->cache||!$this->discoveryEnabled()||!defined('WP_CLI')||!WP_CLI)return ['state'=>'unavailable'];
+        $profile=$this->automaticProfiles()[$profileId]??null;$inventory=$this->inventory();
+        if(!$profile||!$inventory)return ['state'=>'unavailable'];
+        $batch=$inventory->claimRefreshBatch($profileId,$this->config->revision(),1,true);
+        if(!$batch)return ['state'=>'empty'];
+        $candidate=$this->candidateForSignature($profile,$batch[0],true,false);
+        $oracle=(array)($candidate['automatic_render_oracle']??[]);$identity=(string)($candidate['automatic_observation_key']??'');
+        if(!$oracle||$identity===''||empty($candidate['result_count_authoritative'])||(int)$candidate['result_count']<1
+            ||!AutomaticEvidenceRefresh::eligibleUrl($oracle['url'],home_url('/'),$oracle['language'])
+            ||parse_url($oracle['url'],PHP_URL_QUERY)!==null||parse_url($oracle['url'],PHP_URL_SCHEME)!=='https')return ['state'=>'skipped'];
+        $token=bin2hex(random_bytes(16));
+        $plan=['state'=>'ready','token'=>$token,'profile_id'=>$profileId,'identity'=>$identity,'scope'=>$this->cache->browserScope(),
+            'issued_at'=>time(),'oracle'=>$oracle,'viewports'=>BrowserPublicationEvidence::VIEWPORTS];
+        if(!set_transient('dfsb_browser_plan_'.hash('sha256',$token),$plan,BrowserPublicationEvidence::PLAN_TTL))return ['state'=>'unavailable'];
+        return $plan;
+    }
+
+    public function browserResult(array $input):array{
+        $reject=['state'=>'rejected','authorizing'=>false];
+        if(!$this->cache||!$this->discoveryEnabled()||!defined('WP_CLI')||!WP_CLI)return $reject;
+        $token=$input['token']??'';
+        if(!is_string($token)||!preg_match('/^[a-f0-9]{32}$/D',$token))return $reject;
+        $key='dfsb_browser_plan_'.hash('sha256',$token);$plan=get_transient($key);
+        if(!is_array($plan)||($plan['scope']??'')!==$this->cache->browserScope())return $reject;
+        $profile=$this->automaticProfiles()[$plan['profile_id']]??null;
+        if(!$profile)return $reject;
+        $this->candidateCache=[];
+        $candidate=$this->candidateForSignature($profile,(string)$plan['oracle']['signature'],true,false);
+        if(($candidate['automatic_render_oracle']??[])!==$plan['oracle']
+            ||($candidate['automatic_observation_key']??'')!==$plan['identity']
+            ||empty($candidate['result_count_authoritative'])||(int)$candidate['result_count']<1)return $reject;
+        $row=BrowserPublicationEvidence::reduce($plan,(array)($input['reports']??[]),time());
+        if(!$row||!delete_transient($key)||!$this->cache->setBrowserEvidence($plan['identity'],$row))return $reject;
+        return ['state'=>'stored','status'=>$row['status'],'authorizing'=>false];
+    }
+
     public function observeElementorWidget($html,$widget) {
         if(!is_string($html) || !$this->config->enabled() || ($_SERVER['REQUEST_METHOD']??'')!=='GET'
             || (function_exists('is_admin') && is_admin()) || (function_exists('is_user_logged_in') && is_user_logged_in())
@@ -210,9 +249,11 @@ final class PublicationRegistry {
             || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])
             || empty($context['result_count_authoritative']) || !empty($context['evidence_only'])
             || !AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
-            || empty($context['profile']['publication']['require_elementor_content'])) return $context;
+            ) return $context;
         $key=AutomaticPublication::observationKey($context);
         if($key==='')return $context;
+        $context['automatic_browser_evidence']=$this->cache->getBrowserEvidence($key);
+        if(empty($context['profile']['publication']['require_elementor_content']))return $context;
         if(!array_key_exists($key,$this->liveObservationCache)){
             $row=$this->cache->getObservation($key);
             $this->liveObservationCache[$key]=is_array($row)&&!empty($row['server_rendered_content'])
@@ -334,6 +375,7 @@ final class PublicationRegistry {
                 // Load only an exact fresh observation made by our live request path.
                 $key=AutomaticPublication::observationKey($context);
                 $result['automatic_observation_key']=$key;
+                if($key!==''&&$this->cache)$context['automatic_browser_evidence']=$this->cache->getBrowserEvidence($key);
                 $result['automatic_render_oracle']=RenderedContentObservation::browserOracle($context,$url,$signature);
                 $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
                 if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
