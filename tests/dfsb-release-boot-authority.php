@@ -30,22 +30,22 @@ namespace {
         return true;
     }
     function current_user_can($cap) { return $cap === 'manage_options' && !empty($GLOBALS['admin']); }
-    function wp_die($message,$title='',$args=[]) { throw new \\RuntimeException('HTTP_'.($args['response'] ?? 500)); }
+    function wp_die($message,$title='',$args=[]) { throw new \RuntimeException('HTTP_'.($args['response'] ?? 500)); }
     function check_admin_referer($action) {
         check($action === 'etg_dfsb_retry_full_boot', 'wrong retry nonce scope');
-        if (empty($GLOBALS['nonce'])) { throw new \\RuntimeException('NONCE_REJECTED'); }
+        if (empty($GLOBALS['nonce'])) { throw new \RuntimeException('NONCE_REJECTED'); }
     }
     function admin_url($path) { return 'https://fixture.invalid/wp-admin/'.$path; }
     function wp_safe_redirect($url) {
         check($url === admin_url('plugins.php?etg_dfsb_boot_retry=1'), 'unexpected redirect');
-        throw new \\RuntimeException('FIXTURE_REDIRECT');
+        throw new \RuntimeException('FIXTURE_REDIRECT');
     }
     function expect_guard_result(callable $action,string $expected): void {
-        try { $action(); } catch (\\RuntimeException $e) {
+        try { $action(); } catch (\RuntimeException $e) {
             check($e->getMessage() === $expected, 'unexpected guard result: '.$e->getMessage());
             return;
         }
-        throw new \\RuntimeException('expected guard outcome: '.$expected);
+        throw new \RuntimeException('expected guard outcome: '.$expected);
     }
     $digest = str_repeat('b',64);
     $git = str_repeat('a',40);
@@ -126,7 +126,7 @@ namespace {
     $GLOBALS['nonce']=true; $GLOBALS['master_binding']=false;
     expect_guard_result(static function() use($guard){$guard::retryFullBoot();},'HTTP_409');
     check($GLOBALS['option_writes']===$writes && $GLOBALS['boot_state']===$held,'denied retry changed hold state');
-    check(!$guard::run(static function(){throw new \\RuntimeException('must not execute');}), 'unverified boot ran');
+    check(!$guard::run(static function(){throw new \RuntimeException('must not execute');}), 'unverified boot ran');
     check($GLOBALS['option_writes']===$writes,'unverified boot wrote state');
     $GLOBALS['master_binding']=true;
     expect_guard_result(static function() use($guard){$guard::retryFullBoot();},'FIXTURE_REDIRECT');
