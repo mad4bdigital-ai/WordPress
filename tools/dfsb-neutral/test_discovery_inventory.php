@@ -54,6 +54,18 @@ check($store->advance('tours','r1',static function($window)use($make){check($win
 $rows=iterator_to_array($store->signatures('tours','r1'),false);
 check(count($rows)===7500&&count(array_unique($rows))===7500&&!in_array('legacy',$rows,true),'dedup/prune mismatch');
 check($store->candidateCount('tours','r1')===7500,'inventory count mismatch');
+$epoch=str_repeat('a',64);$nextEpoch=str_repeat('b',64);$now=time();
+$store->installPublicationIndex();
+for($i=0;$i<7500;$i++)$store->recordEligibility('tours','r1',$epoch,$rows[$i],$now+1800,$now);
+check($store->eligibleCount('tours','r1',$epoch,$now)===7500,'eligible SQL count');
+check($store->eligiblePage('tours','r1',$epoch,$now,7300,200)===array_slice($rows,7300,200),'late SQL page mismatch');
+check($store->eligibleCount('tours','r1',$nextEpoch,$now)===0,'old epoch exposed');
+check($store->eligibleCount('tours','r1',$epoch,$now+1800)===0,'expired eligibility exposed');
+$store->recordEligibility('tours','r1',$epoch,$rows[0],0,$now);
+check($store->eligibleCount('tours','r1',$epoch,$now)===7499,'eligibility removal failed');
+$store->recordEligibility('tours','r1',$epoch,'unknown-signature',$now+1800,$now);
+check($store->eligibleCount('tours','r1',$epoch,$now)===7499,'non-discovered signature indexed');
+$store->recordEligibility('tours','r1',$epoch,$rows[0],$now+1800,$now);
 $visited=[];
 for($i=0;$i<38;$i++){
     $slice=$store->claimRefreshBatch('tours','r1',200);
@@ -77,6 +89,7 @@ check($store->advance('tours','r2',static fn($window)=>[['fresh'],true]),'new re
 check(count(iterator_to_array($store->signatures('tours','r1'),false))===7500,'old revision removed before completion');
 check($store->advance('tours','r2',static fn($window)=>[['fresh2'],false]),'new revision completion');
 check($store->state('tours','r1')===null,'obsolete revision not pruned');
+check($store->eligibleCount('tours','r1',$epoch,$now)===0,'pruned discovery still exposed in publication index');
 check(count(iterator_to_array($store->signatures('tours','r2'),false))===2,'new revision rows');
 check(iterator_to_array($store->signatures('other','r1'),false)===['other'],'cross-profile prune');
 $lock='dfsb_'.substr(hash('sha256',$db->prefix.'dfsb_discovery'),0,40);
@@ -84,4 +97,4 @@ $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DF
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');
 check(!$store->advance('tours','r2',static function(){throw new RuntimeException('lock bypass');}),'concurrent worker admitted');
 $other->get_var($other->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
-echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited)]).PHP_EOL;
+echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited),'publication_index_rows'=>7500,'late_page_offset'=>7300]).PHP_EOL;

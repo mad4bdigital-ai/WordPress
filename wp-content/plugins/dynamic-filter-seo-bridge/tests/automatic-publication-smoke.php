@@ -380,6 +380,10 @@ namespace {
     check(count($middle)===500&&$middle[0]['url']==='auto/998','page offset mismatch');
     check(iterator_to_array($traversal::page($walk(),500,9),false)===[],'out of range page returned links');
     check(iterator_to_array($traversal::page($walk(),1000,PHP_INT_MAX),false)===[],'page arithmetic overflow');
+    $source=file_get_contents($root.'SEO/PublicationRegistry.php');
+    check(strpos($source,'$inventory->eligiblePage($id,$revision,$epoch,$now,$offset,$take)')!==false,'SQL offset missing');
+    check(strpos($source,"(\$candidate['automatic_observation_expires_at']??0)>time()")!==false,'page evidence expiry check missing');
+    check(strpos($source,'$inventory->installPublicationIndex();')!==false,'worker index initialization missing');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

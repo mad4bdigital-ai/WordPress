@@ -150,6 +150,8 @@ final class PublicationRegistry {
         require_once __DIR__ . '/NativeFeaturePriority.php';
         if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         $id=(string)$profile['id'];$revision=$this->config->revision();
+        $inventory->installPublicationIndex();
+        $inventory->prunePublicationIndex(time());
         $feedbackKey='automatic-refresh-feedback|'.$id;
         $previous=$this->cache->get($feedbackKey)??[];
         if((int)($previous['retry_after']??0)>time())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
@@ -163,13 +165,14 @@ final class PublicationRegistry {
             if(!$batch)break;
             $signature=$batch[0];$processed++;
             try{
+                $candidate=$this->candidateForSignature($profile,$signature,true,false);
+                $this->recordPublicationEligibility($inventory,$profile,$signature,$candidate);
                 $parsed=$this->parseSignature($profile,$signature);
                 if(empty($parsed['valid'])||!AutomaticPublication::allows($profile,$parsed['filters']))continue;
                 $route=$this->singleRoute($profile);
                 if(!$route)continue;
                 $url=$this->buildUrl($profile,$parsed['language'],$parsed['filters'],$route);
                 if(empty($url['url'])||!AutomaticEvidenceRefresh::eligibleUrl($url['url'],home_url('/'),$parsed['language']))continue;
-                $candidate=$this->candidateForSignature($profile,$signature,true,false);
                 if(($candidate['url']??'')!==$url['url']||empty($candidate['content_ready'])
                     || empty($candidate['result_count_authoritative'])||(int)($candidate['result_count']??0)<1)continue;
                 $reason=(string)($candidate['decision']['reason']??'');
@@ -185,7 +188,11 @@ final class PublicationRegistry {
                 if($identity==='')continue;
                 $attempts++;
                 $outcome=AutomaticEvidenceRefresh::visit($url['url'],home_url('/'),$parsed['language'],$identity);
-                if($outcome==='observed'){$observed++;}
+                if($outcome==='observed'){
+                    $observed++;
+                    $this->candidateCache=[];
+                    $this->recordPublicationEligibility($inventory,$profile,$signature,$this->candidateForSignature($profile,$signature,true,false));
+                }
                 elseif($outcome==='origin_observation_missing'){$unconfirmed++;}
                 else{$failed++;break;}
             }catch(\Throwable $error){
@@ -233,6 +240,13 @@ final class PublicationRegistry {
             ||empty($candidate['result_count_authoritative'])||(int)$candidate['result_count']<1)return $reject;
         $row=BrowserPublicationEvidence::reduce($plan,(array)($input['reports']??[]),time());
         if(!$row||!delete_transient($key)||!$this->cache->setBrowserEvidence($plan['identity'],$row))return $reject;
+        // Re-evaluate against the newly imported evidence. A failed browser
+        // check immediately removes the indexed candidate where available.
+        try{
+            $inventory=$this->inventory();$this->candidateCache=[];
+            if($inventory)$this->recordPublicationEligibility($inventory,$profile,(string)$plan['oracle']['signature'],
+                $this->candidateForSignature($profile,(string)$plan['oracle']['signature'],true,false));
+        }catch(\Throwable $error){}
         return ['state'=>'stored','status'=>$row['status'],'authorizing'=>false];
     }
 
@@ -305,6 +319,21 @@ final class PublicationRegistry {
         }
     }
 	public function candidates(int $limit=50,bool $persistCache=true):array{$limit=max(1,min(self::MAX_PUBLICATION_URLS,$limit));$out=array();foreach($this->profiles->all() as $profile){$profileLimit=max(1,min($limit,(int)($profile['publication']['max_preview_urls']??50)));$profileCount=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileCount>=$profileLimit){break;}$out[]=$this->candidateForSignature((array)$profile,(string)$signature,false,$persistCache);$profileCount++;}}return $out;}
+    private function publicationEpoch():string{
+        // Build identity is small, and guarded boot has already verified it.
+        static $build=null;
+        if($build===null){
+            $path=dirname(__DIR__,2).'/build-identity.json';
+            $build=is_file($path)?(string)hash_file('sha256',$path):(defined('DFSB_VERSION')?DFSB_VERSION:'source');
+        }
+        return hash('sha256',$this->cache->browserScope().'|'.$build);
+    }
+    private function recordPublicationEligibility(DiscoveryInventory $inventory,array $profile,string $signature,array $candidate):void{
+        if(!$this->cache||!$this->discoveryEnabled())return;
+        $expires=!empty($candidate['sitemap_included'])?(int)($candidate['automatic_observation_expires_at']??0):0;
+        $inventory->recordEligibility((string)$profile['id'],$this->config->revision(),$this->publicationEpoch(),$signature,$expires,time());
+    }
+
     public function hasAutomaticSitemap():bool{
         return $this->config->enabled()&&count($this->automaticProfiles())>0;
     }
@@ -325,12 +354,61 @@ final class PublicationRegistry {
         foreach($this->eligiblePublication() as $candidate){$out[]=$candidate;if(count($out)>=$limit)break;}
         return $out;
     }
+    private function manualPublication():\Generator{
+        if(!$this->config->enabled())return;
+        $profiles=array_filter($this->profiles->all(),static fn($p)=>empty($p['publication']['auto_publish'])||empty($p['publication']['metadata']));
+        yield from PublicationTraversal::eligible($profiles,$this->effectivePublicationLimit(self::MAX_PUBLICATION_URLS),
+            fn($profile)=>$this->publicationSignatures($profile),fn($profile,$signature)=>$this->candidateForSignature($profile,$signature,true));
+    }
+    private function indexedAutomaticCount(int $now):int{
+        if(!$this->cache||!$this->discoveryEnabled())return 0;
+        try{
+            $inventory=$this->inventory();if(!$inventory)return 0;
+            $count=0;$epoch=$this->publicationEpoch();
+            foreach($this->automaticProfiles() as $id=>$profile)$count+=$inventory->eligibleCount($id,$this->config->revision(),$epoch,$now);
+            return $count;
+        }catch(\Throwable $error){return 0;}
+    }
     public function publishedCount(int $limit=PHP_INT_MAX):int{
-        return PublicationTraversal::count($this->eligiblePublication(),$limit);
+        if($limit<=0||!$this->config->enabled())return 0;
+        $manual=PublicationTraversal::count($this->manualPublication(),$limit);
+        return min($limit,$manual+$this->indexedAutomaticCount(time()));
+    }
+    private function indexedSitemapPage(int $size,int $page):\Generator{
+        if(!$this->config->enabled())return;
+        $size=max(1,min(1000,$size));$page=max(1,$page);
+        if($page-1>intdiv(PHP_INT_MAX,$size))return;
+        $offset=($page-1)*$size;$remaining=$size;
+        // Manual profiles are bounded; keep their order first. Automatic
+        // offsets are resolved by SQL, not by replaying earlier candidates.
+        foreach($this->manualPublication() as $candidate){
+            if($offset>0){$offset--;continue;}
+            yield $candidate;if(--$remaining===0)return;
+        }
+        if(!$this->cache||!$this->discoveryEnabled())return;
+        try{
+            $inventory=$this->inventory();if(!$inventory)return;
+            $epoch=$this->publicationEpoch();$revision=$this->config->revision();$now=time();
+            foreach($this->automaticProfiles() as $id=>$profile){
+                $count=$inventory->eligibleCount($id,$revision,$epoch,$now);
+                if($offset>=$count){$offset-=$count;continue;}
+                $take=min($remaining,$count-$offset);
+                $signatures=$inventory->eligiblePage($id,$revision,$epoch,$now,$offset,$take);
+                foreach($signatures as $signature){
+                    $candidate=$this->candidateForSignature($profile,$signature,true,false);
+                    // A shortlist is not authority. Revalidate actual data and
+                    // evidence on this page; never emit an expired/missing proof.
+                    if(!empty($candidate['sitemap_included'])&&($candidate['automatic_observation_expires_at']??0)>time()
+                        &&$epoch===$this->publicationEpoch())yield $candidate;
+                }
+                $remaining-=$take;$offset=0;
+                if($remaining<=0)return;
+            }
+        }catch(\Throwable $error){}
     }
     public function sitemapLinks(int $maxEntries,int $currentPage):array{
         $links=[];
-        foreach(PublicationTraversal::page($this->eligiblePublication(),$maxEntries,$currentPage) as $candidate){
+        foreach($this->indexedSitemapPage($maxEntries,$currentPage) as $candidate){
             $publishedUrl=(string)$candidate['url'];
             if(function_exists('apply_filters'))$publishedUrl=(string)apply_filters('etg_filter_seo_publication_url',$publishedUrl);
             $link=['loc'=>$publishedUrl];
@@ -411,6 +489,7 @@ final class PublicationRegistry {
                 $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
                 if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
                     $context['automatic_provider_observation']=$observed;
+                    $result['automatic_observation_expires_at']=$observed['observed_at']+AutomaticPublication::OBSERVATION_TTL;
                 }
             }else{
                 $context['result_count']=null;$context['result_count_authoritative']=false;

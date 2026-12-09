@@ -8,6 +8,7 @@ final class DiscoveryInventory {
     private $db;
     private $table;
     private $exists=null;
+    private $publicationExists=null;
 
     public function __construct($db){
         $prefix=(string)($db->prefix??'');
@@ -128,6 +129,67 @@ final class DiscoveryInventory {
         }finally{
             $this->db->get_var($this->sql('SELECT RELEASE_LOCK(%s)',[$lock]));
         }
+    }
+
+    private function publicationTable():string{return $this->table.'_pub';}
+    public function publicationAvailable():bool{
+        if($this->publicationExists===null){
+            $table=$this->publicationTable();
+            if(strlen($table)>64)throw new \RuntimeException('invalid_publication_table_prefix');
+            $found=$this->db->get_var($this->sql('SHOW TABLES LIKE %s',[$this->db->esc_like($table)]));
+            $this->publicationExists=$found===$table;
+        }
+        return $this->publicationExists;
+    }
+    /** Called by the refresh worker, not public sitemap requests. */
+    public function installPublicationIndex():void{
+        if($this->publicationAvailable())return;
+        $table=$this->publicationTable();
+        $this->write("CREATE TABLE IF NOT EXISTS ".$table." (
+            scope_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            signature_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            epoch_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            expires_at BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (scope_key,signature_key),
+            KEY active_page (scope_key,epoch_key,signature_key,expires_at),
+            KEY expiry (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4");
+        $this->publicationExists=null;
+        if(!$this->publicationAvailable())throw new \RuntimeException('publication_schema_unavailable');
+    }
+    public function recordEligibility(string $profile,string $revision,string $epoch,string $signature,int $expires,int $now):void{
+        if(!$this->publicationAvailable())return;
+        $table=$this->publicationTable();$scope=$this->scope($profile,$revision);
+        $signatureKey=hash('sha256',strtolower($signature));
+        if($expires<=$now){
+            $this->write("DELETE FROM {$table} WHERE scope_key=%s AND signature_key=%s AND epoch_key=%s",[$scope,$signatureKey,$epoch]);
+            return;
+        }
+        // Only discovered members may enter the shortlist. No duplicate URLs
+        // created by repeated observations of the same signature.
+        $this->write("INSERT INTO {$table} (scope_key,signature_key,epoch_key,expires_at)
+            SELECT scope_key,signature_key,%s,%d FROM {$this->table}
+            WHERE scope_key=%s AND signature_key=%s
+            ON DUPLICATE KEY UPDATE epoch_key=VALUES(epoch_key),expires_at=VALUES(expires_at)",
+            [$epoch,$expires,$scope,$signatureKey]);
+    }
+    public function prunePublicationIndex(int $now):void{
+        if($this->publicationAvailable())$this->write("DELETE FROM ".$this->publicationTable()." WHERE expires_at<=%d LIMIT 200",[$now]);
+    }
+    private function publicationFrom():string{
+        return " FROM ".$this->publicationTable()." p INNER JOIN {$this->table} d ON d.scope_key=p.scope_key AND d.signature_key=p.signature_key
+            WHERE p.scope_key=%s AND p.epoch_key=%s AND p.expires_at>%d";
+    }
+    public function eligibleCount(string $profile,string $revision,string $epoch,int $now):int{
+        if(!$this->available()||!$this->publicationAvailable())return 0;
+        $rows=$this->rows("SELECT COUNT(*) AS total".$this->publicationFrom(),[$this->scope($profile,$revision),$epoch,$now]);
+        return max(0,(int)($rows[0]['total']??0));
+    }
+    public function eligiblePage(string $profile,string $revision,string $epoch,int $now,int $offset,int $size):array{
+        if(!$this->available()||!$this->publicationAvailable())return [];
+        $rows=$this->rows("SELECT d.payload".$this->publicationFrom()." ORDER BY p.signature_key ASC LIMIT %d OFFSET %d",
+            [$this->scope($profile,$revision),$epoch,$now,max(1,min(1000,$size)),max(0,$offset)]);
+        return array_map(static fn($r)=>(string)$r['payload'],$rows);
     }
 
     /** Keyset paging: never fetch the whole inventory into PHP. */
