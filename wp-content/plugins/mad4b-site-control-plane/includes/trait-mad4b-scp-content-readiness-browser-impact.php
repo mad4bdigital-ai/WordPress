@@ -49,6 +49,8 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
+            // Native provider definitions are not standalone public page routes.
+            if(MAD4B_SCP_Content_Readiness_Alerts::browser_is_definition_post_type($type->name))continue;
             if(!empty($type->has_archive)){
                 $archive_link=get_post_type_archive_link($type->name);
                 if(!is_string($archive_link)||$archive_link==='')$blockers[]='public_archive_link_resolution_failed:'.$type->name;
@@ -69,14 +71,18 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
                 if($posts&&((int)reset($posts)<=$last_post_id||(int)end($posts)<=$last_post_id)){$blockers[]='public_content_inventory_nonprogress:'.$type->name;break;}
                 if($posts)$last_post_id=(int)end($posts);
                 foreach($posts as $post_id){
-                    $permalink=get_permalink($post_id);
+                    $permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)
+                        ?get_permalink($post_id)
+                        :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$post_id);
                     if(!is_string($permalink)||$permalink==='')$blockers[]='public_permalink_resolution_failed:'.$type->name;
                     else $add($permalink);
                     if($wpml_enabled)foreach($languages as $lang=>$data){
                         $translated=apply_filters('wpml_object_id',$post_id,$type->name,false,$lang);
                         if(!$translated)continue;
                         if(get_post_status((int)$translated)!=='publish')continue;
-                        $translated_permalink=get_permalink((int)$translated);
+                        $translated_permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)
+                            ?get_permalink((int)$translated)
+                            :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$translated,$lang);
                         if(!is_string($translated_permalink)||$translated_permalink==='')$blockers[]='public_translation_permalink_failed:'.$type->name;
                         else $add($translated_permalink);
                     }
