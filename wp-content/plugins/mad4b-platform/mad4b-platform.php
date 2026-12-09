@@ -289,3 +289,6 @@ if (!class_exists('MAD4B_Taxonomy_FAQ_Source', false)) require_once __DIR__.'/mo
 
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Elementor_Copy_Coverage', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-coverage.php';
+
+// Taxonomy FAQ settings registration; native source loaded earlier in this plugin.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-settings.php';
