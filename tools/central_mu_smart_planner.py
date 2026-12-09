@@ -72,6 +72,15 @@ def plan(root, max_batch=12):
         if 'no_static_hooks' in x['risk_reasons']:blockers.append('no_static_hooks')
         if 'complex' in x['risk_reasons']:blockers.append('behavioral_contract_required')
         if COMMERCE_NAME.search(x['file']):blockers.append('commerce_contract_required')
+        # Separate structural migration blockers from evidence that must be
+        # tested. Length is a review signal, never a dependency edge.
+        structural={'protected_or_early_boot','migrator_unsupported_payload',
+                    'symbol_collision_unresolved','module_dependency_unverified',
+                    'host_binding_unverified','no_static_hooks'}
+        x['structural_blockers']=[b for b in blockers if b in structural]
+        x['qualification_requirements']=[b for b in blockers if b not in structural]
+        x['migration_track']='blocked' if x['structural_blockers'] else (
+            'contract_test' if x['qualification_requirements'] else 'batch_preflight')
         x['batch_blockers']=blockers
         x['batch_ready']=not blockers
     # Connected components: symbol collisions and direct MU-file includes.
@@ -109,7 +118,8 @@ def plan(root, max_batch=12):
     groups.sort(key=lambda g:(not g['migration_eligible'],-g['size'],g['members'][0]))
     candidates=[x for x in data if x['batch_ready']]
     batches=[{'batch':i//max_batch+1,'files':[x['file'] for x in candidates[i:i+max_batch]],'requires_owner_parity':True,'requires_http_parity':True,'apply_authorized':False} for i in range(0,len(candidates),max_batch)]
-    return {'schema':'central-mu-smart-plan.v1','total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'batch_admission':'conservative_preflight_only','execution_authorized':False}
+    track_counts={track:sum(x['migration_track']==track for x in data) for track in ('blocked','contract_test','batch_preflight')}
+    return {'schema':'central-mu-smart-plan.v2','track_counts':track_counts,'total':len(data),'candidate_count':len(candidates),'manual_count':len(data)-len(candidates),'batches':batches,'dependency_groups':groups,'group_count':len(groups),'dependency_graph_scope':'symbol_collisions_and_literal_dir_includes_only','files':data,'batch_admission':'conservative_preflight_only','execution_authorized':False}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--max-batch',type=int,default=12);a=p.parse_args()
