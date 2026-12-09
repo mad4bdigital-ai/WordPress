@@ -101,13 +101,27 @@ final class MAD4B_SCP_Skill_Runtime_Certification {
 		$live_ready = true === ( $live['ready'] ?? false )
 			&& 'read_only_live_inspection' === ( $live['persistence'] ?? '' )
 			&& true === ( $live['checks']['build_provenance_identity_ready'] ?? false );
-		$files_need_repair = in_array( 'seed_pack_not_ready', $live['blockers'] ?? array(), true )
-			|| in_array( 'provider_reconciliation_not_ready', $live['blockers'] ?? array(), true );
+		// Only a fresh inspection with a matching failed file/provider check
+		// can request repair. Build, App, editor and historical certificate
+		// problems are not evidence that managed Skill files need rewriting.
+		$checks = is_array( $live['checks'] ?? null ) ? $live['checks'] : array();
+		$blockers = is_array( $live['blockers'] ?? null ) ? $live['blockers'] : array();
+		$files_observed = 'read_only_live_inspection' === ( $live['persistence'] ?? null )
+			&& is_bool( $checks['seed_pack_ready'] ?? null )
+			&& is_bool( $checks['provider_reconciliation_ready'] ?? null );
+		$files_need_repair = $files_observed && false === ( $live['ready'] ?? null ) && (
+			( false === $checks['seed_pack_ready'] && in_array( 'seed_pack_not_ready', $blockers, true ) )
+			|| ( false === $checks['provider_reconciliation_ready'] && in_array( 'provider_reconciliation_not_ready', $blockers, true ) )
+		);
+		$files_current = $files_observed && true === $checks['seed_pack_ready']
+			&& true === $checks['provider_reconciliation_ready']
+			&& ! in_array( 'seed_pack_not_ready', $blockers, true )
+			&& ! in_array( 'provider_reconciliation_not_ready', $blockers, true );
 		return array(
 			'contract' => 'mad4b.skill-runtime-repair-guidance.v1',
 			'next_action' => $live_ready ? ( true === ( $persisted['build_identity_current'] ?? false ) ? 'none' : 'record_current_build_certification' ) : ( $files_need_repair ? 'inspect_managed_skill_drift_before_reconcile' : 'inspect_current_runtime_certification' ),
 			'local_runtime_ready' => $live_ready,
-			'skills_reconcile_required' => $live_ready ? false : ( $files_need_repair ? true : null ),
+			'skills_reconcile_required' => $files_need_repair ? true : ( $live_ready || $files_current ? false : null ),
 			'historical_certificate_proves_current_runtime_failure' => false,
 			'certification_persistence_requires_governed_lifecycle' => true,
 			'execution_allowed_by_guidance' => false, 'mutation_performed' => false,

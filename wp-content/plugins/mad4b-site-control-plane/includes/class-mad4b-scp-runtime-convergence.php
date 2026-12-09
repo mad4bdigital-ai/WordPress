@@ -2205,10 +2205,18 @@ final class MAD4B_SCP_Runtime_Convergence {
 			if ( ! empty( $profile['skills_enabled'] ) && class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' ) ) {
 				$skills = MAD4B_SCP_Skill_Runtime_Certification::current_status();
 				$skills_pending = empty( $skills['ready'] );
-				if ( $schema_changed_this_slice && 'post_update_cron' === sanitize_key( (string) $source ) && $skills_pending ) {
+				$repair_required = true === ( $skills['repair_guidance']['skills_reconcile_required'] ?? null );
+				if ( $skills_pending && ! $repair_required ) {
+					// No evidence of file drift: preserve the actual certification
+					// blocker instead of repeatedly reinstalling healthy Skills.
+					return new WP_Error( 'mad4b_runtime_convergence_skills_readback_failed', 'Skill certification is incomplete; managed Skill file repair is not indicated.', array(
+						'blockers' => isset( $skills['blockers'] ) ? $skills['blockers'] : array(),
+					) );
+				}
+				if ( $schema_changed_this_slice && 'post_update_cron' === sanitize_key( (string) $source ) && $repair_required ) {
 					return self::yield_safe_phases( $source, $changed, 'managed_skills', $automatic_ticket );
 				}
-				if ( $skills_pending ) {
+				if ( $repair_required ) {
 					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'reconcile' );
 					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 					if ( class_exists( 'MAD4B_SCP_Adapter_Registry' ) ) MAD4B_SCP_Adapter_Registry::instance()->register_defaults();
