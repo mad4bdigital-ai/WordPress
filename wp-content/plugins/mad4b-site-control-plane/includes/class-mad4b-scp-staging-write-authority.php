@@ -490,17 +490,17 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	public static function candidate_binding_status() {
 		$status = self::raw_status();
 		$current = self::current_candidate_identity();
-		$stored_sha = isset( $status['source_commit_sha'] ) ? strtolower( trim( (string) $status['source_commit_sha'] ) ) : '';
-		$stored_build = isset( $status['build_fingerprint'] ) ? strtolower( trim( (string) $status['build_fingerprint'] ) ) : '';
-		$stored_manifest = isset( $status['package_manifest_digest'] ) ? strtolower( trim( (string) $status['package_manifest_digest'] ) ) : '';
-		$stored_artifact = isset( $status['artifact_identity'] ) ? trim( (string) $status['artifact_identity'] ) : '';
+		$stored = self::candidate_binding_snapshot( $status );
+		$stored_sha = $stored['source_commit_sha'];
+		$stored_build = $stored['build_fingerprint'];
+		$stored_manifest = $stored['package_manifest_digest'];
+		$stored_artifact = $stored['artifact_identity'];
 		$source_build_bound = 1 === preg_match( '/^[a-f0-9]{40}$/', $stored_sha ) && 1 === preg_match( '/^[a-f0-9]{64}$/', $stored_build );
-		$identity_complete = $source_build_bound
-			&& 1 === preg_match( '/^[a-f0-9]{64}$/', $stored_manifest )
-			&& self::artifact_identity_matches_source( $stored_artifact, $stored_sha );
-		// Once authority has ever been package-bound, losing any member of the
-		// four-part package identity is itself a stale-candidate condition.
-		$required = ! empty( $current['available'] ) || $source_build_bound;
+		$identity_complete = 'complete' === $stored['identity_completeness'];
+		// A partial persisted binding or a malformed installed manifest is
+		// not equivalent to a source tree that never had package provenance.
+		$required = ! empty( $current['available'] ) || ! empty( $current['manifest_present'] )
+			|| 'unbound' !== $stored['identity_completeness'] || ! empty( $status['candidate_bound_at'] );
 		$match = ! empty( $current['available'] )
 			&& $identity_complete
 			&& hash_equals( (string) $current['source_commit_sha'], $stored_sha )
@@ -511,7 +511,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'contract' => self::CANDIDATE_BINDING_CONTRACT,
 			'required' => $required,
 			'stored_bound' => $source_build_bound,
-			'identity_completeness' => $identity_complete ? 'complete' : ( $source_build_bound ? 'legacy_partial' : 'unbound' ),
+			'identity_completeness' => $stored['identity_completeness'],
 			'match' => $match,
 			'stored_source_commit_sha' => $stored_sha,
 			'stored_build_fingerprint' => $stored_build,
@@ -538,7 +538,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'build_fingerprint' => $build,
 			'package_manifest_digest' => $manifest,
 			'artifact_identity' => $artifact,
-			'identity_completeness' => $complete ? 'complete' : ( '' !== $sha || '' !== $build ? 'legacy_partial' : 'unbound' ),
+			'identity_completeness' => $complete ? 'complete' : ( '' !== $sha || '' !== $build || '' !== $manifest || '' !== $artifact ? 'legacy_partial' : 'unbound' ),
 		);
 	}
 
@@ -1037,6 +1037,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'artifact_identity' => '',
 		);
 		$path = defined( 'MAD4B_SCP_DIR' ) ? MAD4B_SCP_DIR . 'MAD4B-BUILD-PROVENANCE.json' : '';
+		$base['manifest_present'] = '' !== $path && ( file_exists( $path ) || is_link( $path ) );
 		if ( '' === $path || ! is_readable( $path ) ) return self::$candidate_identity = $base;
 		$raw = file_get_contents( $path );
 		$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
