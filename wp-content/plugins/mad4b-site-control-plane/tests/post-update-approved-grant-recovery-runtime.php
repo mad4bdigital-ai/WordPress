@@ -22,10 +22,15 @@ class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
         return self::$result; // Synthetic receipt only; no WordPress or grant storage.
     }
 }
+class MAD4B_SCP_Staging_Write_Authority {
+    public static $live = array();
+    public static function current_execution_readiness() { return self::$live; }
+}
 class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
+    public static $override = array();
     public static function plan() {
         if ( ! MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized ) throw new RuntimeException( 'No plan without OAuth' );
-        return array( 'eligible' => true, 'blockers' => array(), 'write_binding' => array( 'expected_stale_grant_ids' => array() ) );
+        return array_replace( array( 'eligible' => true, 'blockers' => array(), 'write_binding' => array( 'expected_stale_grant_ids' => array() ) ), self::$override );
     }
 }
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-approved-grant-recovery.php';
@@ -77,3 +82,31 @@ foreach ( array( array_replace( $noop, array( 'mutation_performed'=>true ) ),
     if ( 'BLOCKED' !== $r['state'] ) throw new RuntimeException( 'Contradictory mutation receipt' );
 }
 echo "POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)\n";
+
+$healthy = array( 'environment'=>'staging', 'candidate_binding_match'=>true, 'breakglass_included'=>false,
+    'production_mutation'=>false, 'expected_missing_abilities'=>array(),
+    'expected_missing_transport_abilities'=>array(), 'expected_stale_grant_ids'=>array() );
+$live = array( 'ready'=>true, 'candidate_binding_match'=>true, 'current_grant_snapshot_ready'=>true, 'blockers'=>array() );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+MAD4B_SCP_Staging_Write_Authority::$live = $live;
+$calls = MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'NO_OP' !== $r['state'] || 'existing_authority_verified_without_reconciliation' !== $r['reason']
+    || false !== $r['mutation_performed'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'Healthy live authority must not call the write executor' );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $good;
+foreach ( array( 'candidate_binding_match'=>false, 'expected_missing_abilities'=>array('mad4b/example'),
+    'expected_missing_transport_abilities'=>array('mad4b/dispatch'), 'expected_stale_grant_ids'=>array(42),
+    'breakglass_included'=>true, 'production_mutation'=>true, 'environment'=>'production' ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = array_replace( $healthy, array( $field=>$value ) );
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'existing_authority_verified_without_reconciliation' === $r['reason'] ) throw new RuntimeException( 'Unsafe early no-op: ' . $field );
+}
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+foreach ( array( 'ready'=>false, 'candidate_binding_match'=>false, 'current_grant_snapshot_ready'=>false,
+    'blockers'=>array('drift') ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Authority::$live = array_replace( $live, array( $field=>$value ) );
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'existing_authority_verified_without_reconciliation' === $r['reason'] ) throw new RuntimeException( 'Unverified live state: ' . $field );
+}
+echo "POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)\n";

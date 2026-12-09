@@ -8,6 +8,25 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  */
 final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
     const CONTRACT = 'mad4b.post-update-approved-grant-recovery.v1';
+    /** Read-only verification of an already healthy binding and both grant inventories. */
+    private static function verified_existing_authority( array $plan ) {
+        if ( true !== ( $plan['eligible'] ?? null ) || array() !== ( $plan['blockers'] ?? null )
+            || 'staging' !== ( $plan['environment'] ?? null )
+            || true !== ( $plan['candidate_binding_match'] ?? null )
+            || false !== ( $plan['breakglass_included'] ?? null )
+            || false !== ( $plan['production_mutation'] ?? null )
+            || array() !== ( $plan['expected_missing_abilities'] ?? null )
+            || array() !== ( $plan['expected_missing_transport_abilities'] ?? null )
+            || array() !== ( $plan['expected_stale_grant_ids'] ?? null )
+            || ! class_exists( 'MAD4B_SCP_Staging_Write_Authority' )
+            || ! method_exists( 'MAD4B_SCP_Staging_Write_Authority', 'current_execution_readiness' ) ) return false;
+        $live = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness();
+        return is_array( $live ) && true === ( $live['ready'] ?? null )
+            && true === ( $live['candidate_binding_match'] ?? null )
+            && true === ( $live['current_grant_snapshot_ready'] ?? null )
+            && array() === ( $live['blockers'] ?? null );
+    }
+
     public static function attempt() {
         $response = array(
             'contract' => self::CONTRACT,
@@ -53,6 +72,12 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         if ( ! empty( $input['expected_stale_grant_ids'] ) ) {
             $response['state'] = 'BLOCKED';
             $response['reason'] = 'stale_grants_require_review';
+            return $response;
+        }
+        if ( self::verified_existing_authority( $plan ) ) {
+            $response['state'] = 'NO_OP';
+            $response['reason'] = 'existing_authority_verified_without_reconciliation';
+            $response['result'] = array( 'candidate_rebound' => false );
             return $response;
         }
         unset( $input['confirmation'] );
