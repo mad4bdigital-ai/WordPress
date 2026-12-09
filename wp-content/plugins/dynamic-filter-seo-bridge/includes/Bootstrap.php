@@ -212,15 +212,15 @@ final class Bootstrap {
         (new InventoryControlPage($this->config,$profiles,$runtimeInventory,$profilePlanner))->register();
         (new \DynamicFilterSEOBridge\Admin\UrlArchitecturePage())->register();
 
-        // Native JetSmartFilters has strict precedence for the overlapping
-        // SEO features. DFSB stays a context/policy engine when JSF is loaded.
-        // Only a missing JSF plugin can activate the Rank Math SEO fallback;
-        // Safe Boot, global enable, capabilities and publication gates apply
-        // independently and still prevent unauthorized output.
-        if($globalRuntimeEnabled&&$needsRankMath&&$compatibility->rankMath()
-            &&NativeFeaturePriority::bridgeSeoFallbackAllowed()){
-            (new MetadataAdapter($provider,$content,$gallery,$this->policy,$canonical,$publication))->register();
-            if(in_array('seo.sitemap',$semanticCapabilities,true)){(new PublicationSitemapRegistrar($publication))->register();}
+        // JetSmartFilters initializes its SEO feature at init -999.
+        // Resolve actual feature ownership afterwards, before normal init
+        // consumers and parse_request. Never mutate vendor configuration.
+        if($globalRuntimeEnabled&&$needsRankMath&&$compatibility->rankMath()){
+            add_action('init',function()use($provider,$content,$gallery,$canonical,$publication,$semanticCapabilities):void{
+                if(!NativeFeaturePriority::bridgeSeoFallbackAllowed()){return;}
+                (new MetadataAdapter($provider,$content,$gallery,$this->policy,$canonical,$publication))->register();
+                if(in_array('seo.sitemap',$semanticCapabilities,true)){(new PublicationSitemapRegistrar($publication))->register();}
+            },-900);
         }
         if($globalRuntimeEnabled&&$needsWpml&&$compatibility->wpml()&&in_array('language.hreflang',$semanticCapabilities,true)){
             (new HreflangAdapter($provider,$publication))->register();
