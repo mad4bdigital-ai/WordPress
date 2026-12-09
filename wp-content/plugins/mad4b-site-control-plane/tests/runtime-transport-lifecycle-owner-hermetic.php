@@ -35,18 +35,18 @@ foreach(['production','staging','development','local'] as $env){
    $GLOBALS['oauth']=$GLOBALS['mcp']=0;
    $GLOBALS['change']=$case==='changed';
    $GLOBALS['fault']=$case==='oauth_error'?'oauth':($case==='mcp_error'?'mcp':'');
-   $mcp=$managed&&$env!=='production';
+   $expect_mcp=$managed&&$env!=='production';
    $result=$m->invoke(null,'fixture-lease',$case==='denied'?[]:null);
    if($case==='denied'){
     verify_transport(is_wp_error($result)&&$GLOBALS['oauth']===0&&$GLOBALS['mcp']===0,'Denied worker cannot start either owner');
-   }elseif($case==='mcp_error'&&$mcp){
+   }elseif($case==='mcp_error'&&$expect_mcp){
     verify_transport(is_wp_error($result)&&$result->get_error_code()==='mcp_failed'&&$GLOBALS['oauth']===0&&$GLOBALS['mcp']===1,'MCP failure is not silently retried via OAuth');
    }else{
-    verify_transport($GLOBALS['oauth']===1&&$GLOBALS['mcp']===($mcp?1:0),'Exactly one OAuth owner: '.$env.'/'.$case);
+    verify_transport($GLOBALS['oauth']===1&&$GLOBALS['mcp']===($expect_mcp?1:0),'Exactly one OAuth owner: '.$env.'/'.$case);
     if($case==='oauth_error')verify_transport(is_wp_error($result)&&$result->get_error_code()==='oauth_failed','OAuth error preserved');
     else{
      $expected=$case==='changed'?['local_oauth_store']:[];
-     if($mcp)$expected[]='mcp_runtime_bootstrap';
+     if($expect_mcp)$expected[]='mcp_runtime_bootstrap';
      verify_transport($result===$expected,'Actual change evidence preserved');
     }
    }
