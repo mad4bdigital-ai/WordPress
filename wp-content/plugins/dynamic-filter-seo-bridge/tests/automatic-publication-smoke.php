@@ -295,7 +295,9 @@ namespace {
     unset($GLOBALS['origin_fixture']);
     check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','old observation treated as fresh receipt');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
-    check(strpos($source,"if(\$this->cache->setObservation(\$row['key'],\$row)&&\$correlated)")!==false,'runtime acknowledgement not bound to successful evidence persistence');
+    $writeBlock=strpos($source,"if(\$this->cache->setObservation(\$row['key'],\$row)){");
+    $ackBlock=strpos($source,"if(\$correlated)AutomaticEvidenceRefresh::acknowledge(\$token,\$row['key']);");
+    check($writeBlock!==false&&$ackBlock!==false&&$ackBlock>$writeBlock&&$ackBlock-$writeBlock<200,'runtime acknowledgement not bound to successful evidence persistence');
     $small=$refresh::plan(6,1,['seconds_per_candidate'=>0.2]);
     $largePlan=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2]);
     $slow=$refresh::plan(7500,1,['seconds_per_candidate'=>4]);
