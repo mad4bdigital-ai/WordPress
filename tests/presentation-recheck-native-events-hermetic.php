@@ -30,6 +30,17 @@ function check($ok,$name){if(!$ok)throw new RuntimeException($name);}
 $c='MAD4B_SCP_Content_Readiness_Alerts';
 $q=$c::BROWSER_QUEUE;
 $entry=static fn($reason,$id)=>get_option($q)[hash('sha256',$reason.'|'.$id)]??null;
+// Browser impact routes must remain a complete SQL-keyset walk under WPML's
+// translation-filtered get_term() values; never page from mapped term IDs.
+$impact_source=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php');
+check(is_string($impact_source)&&strpos($impact_source,'if($term_ids)$last_term_id=(int)end($term_ids);')!==false,
+ 'taxonomy keyset uses original ordered SQL term IDs');
+check(strpos($impact_source,'if($terms)$last_term_id=(int)end($terms)->term_id;')===false,
+ 'WPML translated term objects cannot move the keyset cursor backwards');
+check(strpos($impact_source,"if($type->name==='elementor_library')continue;")!==false,
+ 'Elementor definitions excluded from public browser page URLs');
+check(strpos($impact_source,'if(empty($taxonomy->rewrite)||!is_array($taxonomy->rewrite))continue;')!==false,
+ 'query-only taxonomy URLs excluded from canonical no-query browser scope');
 $c::browser_template_meta_changed(1,1,'_elementor_data','ignored');
 check($entry('public_content_changed',1)!==null,'public ordinary document updated without save_post');
 $first=$entry('public_content_changed',1)['generation'];
