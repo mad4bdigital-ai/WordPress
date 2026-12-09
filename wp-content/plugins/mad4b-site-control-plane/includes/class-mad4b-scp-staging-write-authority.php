@@ -151,7 +151,10 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		// inventory. Only an explicitly reconciled persisted authority may enable
 		// this predicate. Packaged runtimes additionally require the persisted
 		// authority to be bound to the exact current package candidate.
-		$status = self::status();
+		// The readiness predicate does not consume the approval-policy projection.
+		// Keep identity and grant readiness separate from optional AI/Context
+		// catalogue discovery; actual approval checks remain at execution.
+		$status = self::raw_status();
 		if ( empty( $status['ready'] ) ) return false;
 		$binding = self::candidate_binding_status();
 		return empty( $binding['required'] ) || ! empty( $binding['match'] );
@@ -1769,7 +1772,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		$duplicate_excess = 0;
 		foreach ( $duplicates as $duplicate ) $duplicate_excess += isset( $duplicate['excess_count'] ) ? (int) $duplicate['excess_count'] : 0;
 
-		$persisted_status = self::status();
+		$persisted_status = self::raw_status();
 		$persisted_ready = ! empty( $persisted_status['ready'] );
 		$effective_ready = self::effective();
 		$grant_rows_fingerprint = hash( 'sha256', wp_json_encode( $rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
