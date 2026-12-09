@@ -33592,6 +33592,70 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
       "review_rationale": "Company operations snapshot supplies readiness only with fresh read-only inspection and an array of checks; historical certificate remains separately displayed and never substitutes for live readiness. Actual UI snapshot fixture verifies fresh, historical, unknown and malformed observations, role and catalog admission, pagination and nonauthorizing output. Updated labels distinguish local catalog from external projection.",
       "execution_note": "Exact source delta reviewed, focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php",
+      "source_blob_sha": "19b79b7cd78a574ad683554f77ec80e28549e931",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Both selected WordPress paths (direct content draft and reversible native adapter mutation) now call the strict delegated capability guard rather than the generic mode-dispatching helper. The actual Adapter callback fixture exercises WP_Error and false results on both paths, asserting no legacy fallback, Agent lookup, enrollment or provider effects; original runtime eligibility, provider certification and journal checks are retained. The separate real delegation parity fixture covers selected-mode and actor drift.",
+      "execution_note": "Exact source delta reviewed; focused same-PR real callback fixtures using synthetic dependencies executed on isolated VPS source. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-abilities.php",
+      "source_blob_sha": "01992243be7d6090abe2b3baac7266c349956536",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Prepared delegated write dispatch retains the exact signed preparation, schema, target and approval-ticket requirements. Revalidates the selected delegated actor through the strict guard before content actor enrollment and request envelope capture. Real gateway fixture executes a prepared draft against synthetic dependencies with WP_Error and false capability outcomes, verifies exact denial, zero actor enrollment, approval scope entry and provider invocation, and no legacy mode fallback.",
+      "execution_note": "Exact source delta reviewed; focused same-PR real callback fixtures using synthetic dependencies executed on isolated VPS source. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authorization.php",
+      "source_blob_sha": "2d882e17bd54012ecd237990eb76a71653f7f9a1",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "The actual execution wrapper rechecks the chosen WordPress principal using strict delegated capability validation instead of the generic independent-mode projection. WP_Error and false outcomes halt before peer/restore checks, audit or execution callback; no legacy fallback or synthetic Agent. Original native admission, policy, peer, restore epoch, OAuth scope and durable audit checks remain unchanged. Real principal parity separately exercises actor and mode changes. CI-only source review, not approval of execution.",
+      "execution_note": "Exact source delta reviewed; focused same-PR real callback fixtures using synthetic dependencies executed on isolated VPS source. Independent CI execution, live qualification and owner approval remain separate."
     }
   ],
   "code_change_rules": {
