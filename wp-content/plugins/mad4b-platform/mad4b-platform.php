@@ -307,3 +307,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identit
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-frontend-contract-monitor.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-visitor-state-batch.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-top-cities-tour-rank-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-gallery-stage-policy-v1.php';
