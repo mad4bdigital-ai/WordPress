@@ -23,7 +23,7 @@ foreach ( array( 'persisted_ready', 'current_grant_snapshot_ready', 'candidate_b
 $changed = $current; $changed['blockers'][] = 'subject_revoked';
 guidance_check( ! MAD4B_SCP_Staging_Write_Authority::repair_guidance( $changed )['candidate_binding_only'], 'additional blocker was hidden' );
 guidance_check( ! MAD4B_SCP_Staging_Write_Authority::repair_guidance( array() )['candidate_binding_only'], 'unknown scan became binding-only' );
-$live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'checks' => array( 'build_provenance_identity_ready' => true ), 'blockers' => array() );
+$live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'checks' => array( 'build_provenance_identity_ready' => true, 'seed_pack_ready' => true, 'provider_reconciliation_ready' => true ), 'blockers' => array() );
 $historical = array( 'ready' => false, 'build_identity_current' => false );
 $skills = MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $live, $historical );
 guidance_check( $skills['local_runtime_ready'] && false === $skills['skills_reconcile_required'] && 'record_current_build_certification' === $skills['next_action'], 'stale certificate caused healthy Skills file repair' );
@@ -31,8 +31,22 @@ $changed = $live; $changed['persistence'] = 'historical_evidence_only';
 guidance_check( ! MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $changed, $historical )['local_runtime_ready'], 'historical certificate became live evidence' );
 $changed = $live; $changed['checks']['build_provenance_identity_ready'] = false;
 guidance_check( ! MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $changed, $historical )['local_runtime_ready'], 'unbound live evidence became ready' );
-$changed = $live; $changed['ready'] = false; $changed['blockers'] = array( 'seed_pack_not_ready' );
+$changed = $live; $changed['ready'] = false; $changed['checks']['seed_pack_ready'] = false; $changed['blockers'] = array( 'seed_pack_not_ready' );
 guidance_check( true === MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $changed, $historical )['skills_reconcile_required'], 'real seed drift was ignored' );
+foreach ( array( 'build_provenance_identity_unavailable', 'profile_app_mapping_mismatch', 'skill_editor_disabled', 'audit_unavailable' ) as $blocker ) {
+ $bad = $live; $bad['ready'] = false; $bad['blockers'] = array( $blocker );
+ $result = MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $bad, $historical );
+ guidance_check( false === $result['skills_reconcile_required'] && ! $result['local_runtime_ready'] && ! $result['execution_allowed_by_guidance'], 'Non-file blocker must not trigger repair: ' . $blocker );
+}
+$bad = $live; $bad['ready'] = false; $bad['checks']['provider_reconciliation_ready'] = false; $bad['blockers'] = array( 'provider_reconciliation_not_ready' );
+guidance_check( true === MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $bad, $historical )['skills_reconcile_required'], 'Observed provider drift requires repair' );
+$bad['persistence'] = 'historical_evidence_only';
+guidance_check( null === MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $bad, $historical )['skills_reconcile_required'], 'Historical drift cannot request file repair' );
+$bad = $changed; unset( $bad['checks']['seed_pack_ready'] );
+guidance_check( null === MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $bad, $historical )['skills_reconcile_required'], 'Unknown file evidence cannot request repair' );
+$bad = $changed; $bad['checks']['seed_pack_ready'] = true;
+guidance_check( null === MAD4B_SCP_Skill_Runtime_Certification::repair_guidance( $bad, $historical )['skills_reconcile_required'], 'Contradictory file evidence cannot request repair' );
+echo "Skill file repair scope: PASS (8 cases)\n";
 foreach ( array(
  'refresh_required' => 'perform_governed_refresh_then_verify_provider_read',
  'refresh_failed' => 'inspect_refresh_failure_and_backoff',

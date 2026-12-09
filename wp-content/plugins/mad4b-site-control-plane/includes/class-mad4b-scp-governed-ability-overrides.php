@@ -212,9 +212,13 @@ final class MAD4B_SCP_Governed_Ability_Overrides {
 		if ( ! class_exists( 'MAD4B_SCP_Mutation_Manager' ) ) return new WP_Error( 'mad4b_mutation_manager_unavailable', 'Reversible mutation manager is unavailable.' );
 		$record = MAD4B_SCP_Mutation_Manager::get( isset( $input['mutation_id'] ) ? (string) $input['mutation_id'] : '' );
 		if ( ! $record ) return new WP_Error( 'mad4b_mutation_missing', 'Mutation record was not found.' );
+		$owner = class_exists( 'MAD4B_SCP_Mutation_Principal' )
+			? MAD4B_SCP_Mutation_Principal::observe_journal_owner_continuity( $record ) : null;
 		unset( $record['rollback_payload'], $record['rollback_payload_sha256'] );
 		if ( isset( $record['subject_fingerprint'] ) ) $record['subject_fingerprint'] = substr( (string) $record['subject_fingerprint'], 0, 16 );
-		return array( 'mutation' => $record );
+		$result = array( 'mutation' => $record );
+		if ( is_array( $owner ) ) $result['owner_continuity'] = $owner;
+		return $result;
 	}
 
 	public static function mutation_undo( $input ) {

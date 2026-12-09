@@ -143,6 +143,35 @@ $GLOBALS['mad4b_test_checkpoint_write_mode'] = 'persist';
 $GLOBALS['mad4b_test_schedule_result'] = true;
 
 
+// Repeated activation or schema completion cannot restart an identical job
+// or silently reset a bounded retry budget and operator stop.
+foreach ( array( 'pending_safe_phases', 'pending_manual_resume', 'blocked', 'pending_restart', 'waiting_for_exact_runtime_restart' ) as $state ) {
+	$existing = array(
+		'contract' => MAD4B_SCP_Runtime_Convergence::CONTRACT,
+		'source' => 'plugin_activation', 'state' => $state,
+		'target_identity' => $target, 'transient_retry_count' => 3,
+		'automatic_retry_allowed' => 'pending_safe_phases' === $state,
+		'created_at' => '2026-01-01T00:00:00+00:00',
+		'next_safe_phase' => 'managed_skills',
+	);
+	if ( 'pending_manual_resume' === $state ) $existing['resume_blocker'] = 'mad4b_automation_automation_kill_switch';
+	$GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ] = $existing;
+	$result = MAD4B_SCP_Runtime_Convergence::mark_activation_pending();
+	ok( $result['state'] === $state, 'repeat activation retains state: ' . $state );
+	ok( $result['scheduled'] === ( 'pending_safe_phases' === $state ), 'repeat activation must not reschedule terminal/manual/restart state' );
+	ok( $GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ] === $existing, 'repeat activation retains entire checkpoint: ' . $state );
+}
+$existing['state'] = 'pending_safe_phases';
+$existing['automatic_retry_allowed'] = false;
+$GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ] = $existing;
+$result = MAD4B_SCP_Runtime_Convergence::mark_activation_pending();
+ok( ! $result['scheduled'] && $GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ] === $existing, 'explicit retry denial preserved' );
+$existing['target_identity']['build_fingerprint'] = str_repeat( 'd', 64 );
+$GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ] = $existing;
+$result = MAD4B_SCP_Runtime_Convergence::mark_activation_pending();
+ok( $result['scheduled'] && $GLOBALS['mad4b_test_options'][ MAD4B_SCP_Runtime_Convergence::CHECKPOINT_OPTION ]['transient_retry_count'] === 0, 'different package keeps original activation lifecycle' );
+echo "Activation checkpoint continuity: PASS (7 cases)\n";
+
 @unlink( MAD4B_SCP_DIR . 'MAD4B-BUILD-PROVENANCE.json' );
 @rmdir( MAD4B_SCP_DIR );
 echo "mad4b.runtime-restart-barrier.v1: PASS\n";

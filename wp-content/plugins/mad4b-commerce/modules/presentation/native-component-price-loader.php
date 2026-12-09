@@ -14,6 +14,10 @@ final class MAD4B_Native_Component_Price_Loader_V1 {
             ['extra-tour-price-tags.php',['tour_component_price_current_id','tour_component_price_date_scope','tour_component_price_unit','tour_component_company_price_auto_audience','tour_component_price_evidence','tour_component_price_html']],
             ['tour-component-structured-price-tags.php',['tour_component_price_display_label','tour_component_structured_price_value']],
         ];
+        // Transport display uses the existing read-only quote providers.
+        if (count(array_filter(['BookingExperience\\unified_transport_preview','BookingExperience\\transport_rate_candidates','BookingExperience\\transport_rate_eligible','pricing_display_currency','pricing_currency_convert'],'function_exists'))===5) {
+            $groups[]=['transport-component-price-tags.php',['transport_component_price_current_id','transport_component_price_evidence','transport_component_price_part','transport_component_price_tag_context']];
+        }
         $pending=[];
         foreach ($groups as [$file,$symbols]) {
             $count=count(array_filter($symbols,'function_exists'));

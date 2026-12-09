@@ -35,7 +35,8 @@ final class MAD4B_SCP_Database_Transaction_Guard{
 final class MAD4B_SCP_Site_Profile{
  public static $site_uuid_for_test='123e4567-e89b-42d3-a456-426614174000';
  static function site_uuid(){return self::$site_uuid_for_test;}
- static function origin_enrolled(){return true;}
+ public static $enrolled_for_test=true;
+ static function origin_enrolled(){return self::$enrolled_for_test;}
  static function write_enabled(){return !empty($GLOBALS['write_enabled']);}
 }
 require dirname(__DIR__).'/includes/class-mad4b-scp-restore-epoch.php';
@@ -81,6 +82,17 @@ $check(empty($foreign_clone['ready'])&&in_array('restore_epoch_site_identity_mis
 MAD4B_SCP_Site_Profile::$site_uuid_for_test=$original_site_uuid;
 MAD4B_SCP_Restore_Epoch::reset_request_cache();
 
+$before_no_profile=$GLOBALS['options'];
+MAD4B_SCP_Site_Profile::$enrolled_for_test=false;
+MAD4B_SCP_Site_Profile::$site_uuid_for_test='';
+$unbound=MAD4B_SCP_Restore_Epoch::status(false,true);
+$check($unbound['storage_continuity_observed']===true && $unbound['governed_site_identity_verified']===false && !$unbound['ready'] && !$unbound['storage_observation_authorizes_execution'],'matching storage is independently observable but not authority',$unbound);
+$check($before_no_profile===$GLOBALS['options'],'storage observation changed options');
+$check(file_get_contents(MAD4B_SCP_RESTORE_EPOCH_PATH)===$initial_external,'storage observation changed external record');
+$check('mad4b_restore_epoch_not_ready'===$code(MAD4B_SCP_Restore_Epoch::ensure_bound()),'unbound profile remains denied');
+MAD4B_SCP_Site_Profile::$enrolled_for_test=true;
+MAD4B_SCP_Site_Profile::$site_uuid_for_test=$original_site_uuid;
+MAD4B_SCP_Restore_Epoch::reset_request_cache();
 $advanced=MAD4B_SCP_Restore_Epoch::advance('governed_execution');
 $check(is_array($advanced)&&2===(int)$advanced['epoch'],'epoch did not advance before execution',$advanced);
 $current_binding=$GLOBALS['options'][MAD4B_SCP_Restore_Epoch::OPTION];
@@ -90,6 +102,15 @@ $GLOBALS['options'][MAD4B_SCP_Restore_Epoch::OPTION]=$stale_binding;
 MAD4B_SCP_Restore_Epoch::reset_request_cache();
 $restored=MAD4B_SCP_Restore_Epoch::status(false,true);
 $check(empty($restored['ready'])&&in_array('restore_epoch_database_snapshot_detected',$restored['blockers'],true),'stale database snapshot was not quarantined',$restored);
+$check(!$restored['storage_continuity_observed'] && $restored['governed_site_identity_verified'],'stale storage does not imply site identity drift',$restored);
+MAD4B_SCP_Site_Profile::$enrolled_for_test=false;
+MAD4B_SCP_Site_Profile::$site_uuid_for_test='';
+$unbound_stale=MAD4B_SCP_Restore_Epoch::status(false,true);
+$check(!$unbound_stale['storage_continuity_observed'] && !$unbound_stale['governed_site_identity_verified'] && !$unbound_stale['ready'],'both blockers independently observed',$unbound_stale);
+$check(in_array('restore_epoch_database_snapshot_detected',$unbound_stale['storage_continuity_blockers'],true) && in_array('restore_epoch_site_not_enrolled',$unbound_stale['governed_site_identity_blockers'],true),'snapshot drift not hidden by enrollment');
+MAD4B_SCP_Site_Profile::$enrolled_for_test=true;
+MAD4B_SCP_Site_Profile::$site_uuid_for_test=$original_site_uuid;
+MAD4B_SCP_Restore_Epoch::reset_request_cache();
 $denied=MAD4B_SCP_Restore_Epoch::ensure_bound();
 $check('mad4b_restore_epoch_not_ready'===$code($denied),'stale database snapshot auto-healed or failed open',$denied);
 
@@ -105,4 +126,5 @@ $check(is_array($ack)&&!empty($ack['ready'])&&2===(int)$ack['epoch'],'write-disa
 $check(empty($GLOBALS['write_enabled']),'restore acknowledgement unexpectedly re-enabled governed write');
 
 @unlink(MAD4B_SCP_RESTORE_EPOCH_PATH);@rmdir(dirname(MAD4B_SCP_RESTORE_EPOCH_PATH));@rmdir(ABSPATH);@rmdir($root);
+echo "Independent storage continuity and site binding: PASS (7 assertions)\n";
 echo "mad4b.restore-authority-epoch.runtime.v1: PASS\n";

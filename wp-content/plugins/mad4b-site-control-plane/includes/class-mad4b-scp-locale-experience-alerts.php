@@ -63,6 +63,62 @@ final class MAD4B_SCP_Locale_Experience_Alerts {
         $origin=self::browser_origin($url);
         return $origin!==''&&in_array($origin,self::trusted_browser_origins(),true);
     }
+    /** Resolve published URL in the post's own WPML language and slug. */
+    public static function browser_public_post_permalink(int $post_id,?string $language=null):?string {
+        if($post_id<=0||get_post_status($post_id)!=='publish')return null;
+        $post_type=get_post_type($post_id);
+        $type_object=get_post_type_object($post_type);
+        if(!$type_object||empty($type_object->publicly_queryable))return null;
+        if(class_exists('MAD4B_SCP_Content_Readiness_Alerts')&&
+            MAD4B_SCP_Content_Readiness_Alerts::browser_is_definition_post_type($post_type))return null;
+        $base=get_permalink($post_id);
+        if(!is_string($base)||$base==='')return null;
+        if(has_filter('wpml_object_id')===false)return $base;
+        if(!is_string($language)||$language===''){
+            $type=get_post_type($post_id);
+            $language=apply_filters('wpml_element_language_code',null,
+                ['element_id'=>$post_id,'element_type'=>'post_'.$type]);
+            if(!is_string($language)||$language===''){
+                $details=apply_filters('wpml_post_language_details',null,$post_id);
+                $language=is_array($details)?($details['language_code']??null):null;
+            }
+        }
+        if(!is_string($language)||$language==='')return $base;
+        $localized=apply_filters('wpml_permalink',$base,$language,true);
+        if(is_string($localized)&&$localized!==''&&strpos($localized,'?')===false){
+            $slug=(string)get_post_field('post_name',$post_id);
+            $path=wp_parse_url($localized,PHP_URL_PATH);
+            $last=is_string($path)?basename(rtrim($path,'/')):'';
+            if($slug!==''&&$last!==''&&rawurldecode($slug)!==rawurldecode($last)&&function_exists('get_sample_permalink')){
+                $before=apply_filters('wpml_current_language',null);
+                try {
+                    if($before!==$language)do_action('wpml_switch_language',$language);
+                    $sample=get_sample_permalink($post_id);
+                }finally{
+                    if($before!==$language)do_action('wpml_switch_language',$before);
+                }
+                if(is_array($sample)&&is_string($sample[0]??null)&&(strpos($sample[0],'%pagename%')!==false||strpos($sample[0],'%postname%')!==false)){
+                    $candidate=str_replace(['%pagename%','%postname%'],$slug,$sample[0]);
+                    $trimmed=rtrim($localized,'/');
+                    $parent=substr($trimmed,0,strrpos($trimmed,'/')+1);
+                    if(strpos($candidate,$parent)===0&&self::local_url($candidate)&&strpos($candidate,'?')===false)return $candidate;
+                }
+            }
+            return $localized;
+        }
+        // Any registered public content type can require WPML language-context
+        // permalink generation. Internal definitions were excluded above.
+        $previous=apply_filters('wpml_current_language',null);
+        if($previous===$language){
+            $current=get_permalink($post_id);
+            return is_string($current)&&$current!==''?$current:null;
+        }
+        try{
+            do_action('wpml_switch_language',$language);
+            $switched=get_permalink($post_id);
+            return is_string($switched)&&$switched!==''?$switched:null;
+        }finally{do_action('wpml_switch_language',$previous);}
+    }
     private static function normalized($snapshot) {
         if(!is_array($snapshot)||($snapshot['contract']??'')!=='mad4b.locale-browser-observation.v1'||
            ($snapshot['site_uuid']??'')!==self::site() || !self::site())return null;

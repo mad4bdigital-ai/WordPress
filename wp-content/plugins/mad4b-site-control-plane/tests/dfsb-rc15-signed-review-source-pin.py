@@ -27,12 +27,12 @@ assert legacy["candidate_artifact_version"]=="0.4.0-alpha.13"
 assert legacy["provider_id"]=="etg-dynamic-filter-seo-bridge"
 assert neutral["provider_id"]=="dynamic-filter-seo-bridge"
 assert neutral["plugin_file"]=="dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php"
-assert neutral["candidate_source_commit_sha"]=="cfd0469bf62420467392f61513432a8a2ed75fc1"
-assert neutral["candidate_artifact_version"]=="0.4.18"
+assert neutral["candidate_source_commit_sha"]=="1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b"
+assert neutral["candidate_artifact_version"]=="0.4.19"
 assert neutral["build_contract"]=="dfsb-release-review.v1"
-assert neutral["candidate_archive_sha256"]=="7b02acefe4b2c3bfd583d6d23c1e41b13fa916117c4da92258591b4ca6d35577"
-assert neutral["candidate_review_run_id"] is None
-assert neutral["candidate_review_artifact_id"] is None
+assert neutral["candidate_archive_sha256"]=="b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea"
+assert neutral["candidate_review_run_id"]==48247905808
+assert neutral["candidate_review_artifact_id"]==16257556548
 assert neutral["candidate_state"]=="REVIEW_ONLY_SOURCE_PINNED"
 assert neutral["review_state"]=="source_reviewed_artifact_pending"
 assert neutral["package_certification"]=="pending"

@@ -167,7 +167,11 @@ class MAD4B_SCP_Runtime_Maintenance_Lease {
 }
 class MAD4B_SCP_Schema { public static function status( $physical = false ) { return array( 'ready' => true ); } }
 class MAD4B_SCP_Site_Profile { public static function status() { return array( 'skills_enabled' => true ); } }
-class MAD4B_SCP_Skill_Runtime_Certification { public static function current_status() { return array( 'ready' => false ); } }
+class MAD4B_SCP_Skill_Runtime_Certification {
+	public static function current_status() {
+		return array( 'ready' => false, 'repair_guidance' => array( 'skills_reconcile_required' => $GLOBALS['g8_skill_repair_required'] ) );
+	}
+}
 class MAD4B_SCP_Adapter_Registry {
 	public static function instance() { return new self(); }
 	public function register_defaults() { $GLOBALS['g8_skills_scope_paused'] = true; }
@@ -182,6 +186,14 @@ $GLOBALS['g8_ticket_allowed'] = true; $GLOBALS['g8_skills_scope_paused'] = false
 $GLOBALS['g8_seed_effects'] = 0; $GLOBALS['g8_provider_effects'] = 0;
 $worker = new ReflectionMethod( 'MAD4B_SCP_Runtime_Convergence', 'run_safe_phases' );
 $worker->setAccessible( true );
+foreach ( array( false, null ) as $repair_required ) {
+	$GLOBALS['g8_skill_repair_required'] = $repair_required;
+	$denied = $worker->invoke( null, 'post_update_cron', array(), $ticket );
+	g8_guard_assert( is_wp_error( $denied ) && 'mad4b_runtime_convergence_skills_readback_failed' === $denied->get_error_code()
+		&& false === $GLOBALS['g8_skills_scope_paused'] && 0 === $GLOBALS['g8_seed_effects'] && 0 === $GLOBALS['g8_provider_effects'],
+		'absent or negative repair evidence stops before discovery and managed file effects' );
+}
+$GLOBALS['g8_skill_repair_required'] = true;
 $denied = $worker->invoke( null, 'post_update_cron', array(), $ticket );
 g8_guard_assert( is_wp_error( $denied ) && 'mad4b_automation_kill_switch' === $denied->get_error_code()
 	&& 0 === $GLOBALS['g8_seed_effects'] && 0 === $GLOBALS['g8_provider_effects'],

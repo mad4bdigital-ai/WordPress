@@ -11085,6 +11085,111 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py",
         "tools/verify_repository_ruleset_template.py"
       ]
+    },
+    {
+      "id": "pr1139-ci-contracts",
+      "semantic_unit": "Exact workflow inventory for typed Listing, bounded Query Builder and native presentation regressions; independent repository-root approval still required.",
+      "revert_boundary": "Revert the CI steps only together with their corresponding reviewed test coverage. This inventory grants no workflow-edit, owner, release or runtime authority.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-site-control-plane.yml"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-jet-query-journal",
+      "semantic_unit": "Native bounded Query Builder transaction storage, semantic local term resolution, editor discovery and exact reversible journal regression evidence.",
+      "revert_boundary": "Revert the bounded transaction, native resolver and storage adapters with their corresponding query executor, journal, recertification and editor contracts; preserve permission, provider, CAS and rollback gates.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-native-term-resolver.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-wpdb-transaction-store.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/query-intelligence-native-editor-lifecycle-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-authority-continuity",
+      "semantic_unit": "No-work reconciliation scenarios, exact candidate identity, authority observation, retention, restore binding and coherent write-readiness regression evidence.",
+      "revert_boundary": "Revert each scenario or authority observation fixture with its owning lifecycle source; retain original exact principal, site binding, restoration and grant checks; no new authority or approval.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-auto-reconcile-scenarios.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/auto-reconcile-scenario-registry-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-readiness-source-truth-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/upgrade-authority-diagnostic-lanes-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-native-lifecycle",
+      "semantic_unit": "Native WP-CLI full-boot read-only separation, activation, schema and runtime restart/transport ownership regression evidence.",
+      "revert_boundary": "Revert the passive gate and corresponding classification fixtures with their owning initialization and lifecycle source; preserve full boot for executable operations, schema safety and fail-closed recovery.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-wpcli-passive-gate.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-hotpath-isolation-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-transport-lifecycle-owner-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-delegated-mutation-observation",
+      "semantic_unit": "Mutation observer response shape and strict selected delegated actor revalidation in adapter and gateway regressions.",
+      "revert_boundary": "Revert the mutation-observation response projection and its own consumer contracts, or the delegated boundary fixtures with their owning authorization changes; preserve denial propagation and no independent fallback.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-governed-ability-overrides.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-market-read-boundary",
+      "semantic_unit": "Read-only market source ability regression for exact site-profile binding.",
+      "revert_boundary": "Revert only this fixture with its corresponding market read capability source; preserve read-only scope and no permission issuance.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/market-source-read-abilities-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1139-presentation-discovery",
+      "semantic_unit": "Native Elementor typed JetEngine Listing reference and retired-template browser queue evidence.",
+      "revert_boundary": "Revert each fixture with the corresponding Elementor provider mapping or presentation recheck queue source; no live template modification or publication approval.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

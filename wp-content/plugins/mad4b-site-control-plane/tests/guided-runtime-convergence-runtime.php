@@ -144,3 +144,53 @@ assert_guided( $can( $checkpoint, $current_identity, $changed ), 'owner-only gat
 
 fwrite( STDOUT, "PASS guided-convergence v1: checkpoint, owner, bounded retry
 " );
+
+// The actual convergence decision retains scoped review evidence, not authority.
+$review_worklist = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'reconciliation_review_worklist' );
+if ( PHP_VERSION_ID < 80100 ) $review_worklist->setAccessible( true );
+$review = array( 'state' => 'observed', 'authorizing' => false, 'automatic_execution_allowed' => false, 'mutation_performed' => false, 'rows' => array( array( 'ability' => 'fixture/write', 'action' => 'retain_existing_grant', 'execution_authorized' => false ) ), 'counts' => array( 'retain_existing_grant' => 1 ) );
+foreach ( array( 'REVIEW_REQUIRED', 'HARD_BLOCK', 'AUTO_REBIND' ) as $disposition ) {
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $review ), $disposition );
+    assert_guided( $result['rows'] === $review['rows'] && $result['effective_disposition'] === $disposition && true === $result['read_only'] && false === $result['authorizing'], 'Scoped worklist and final disposition retained' );
+}
+foreach ( array( 'authorizing', 'automatic_execution_allowed', 'mutation_performed' ) as $field ) {
+    $bad = $review; $bad[$field] = true;
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' );
+    assert_guided( 'not_observed' === $result['state'], 'Reject authority-bearing worklist: ' . $field );
+}
+echo "Capability-local convergence worklist: PASS (6 cases)\n";
+
+// Actual continuation return, rather than preflight intention, determines
+// whether this maintenance slice produced a successful repair.
+$outcome = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'continuation_slice_outcome' );
+if ( PHP_VERSION_ID < 80100 ) $outcome->setAccessible( true );
+$done = array( 'state' => 'completed', 'classification' => 'ZERO_DELTA_CONTINUATION', 'grant_changes' => 0, 'production_mutation' => false, 'breakglass' => false, 'candidate_binding' => array( 'match' => true ) );
+foreach ( array(
+    array( $done, 'COMPLETED' ),
+    array( array( 'state' => 'owner_gate' ), 'REVIEW_REQUIRED' ),
+    array( array( 'state' => 'blocked' ), 'HARD_BLOCK' ),
+    array( array( 'state' => 'pending_convergence' ), 'INVALID' ),
+    array( array_replace( $done, array( 'grant_changes' => 1 ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'candidate_binding' => array( 'match' => false ) ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'production_mutation' => true ) ), 'INVALID' ),
+    array( null, 'INVALID' ),
+) as $case ) assert_guided( $outcome->invoke( null, $case[0] ) === $case[1], 'Actual continuation outcome ' . $case[1] );
+echo "Continuation slice outcome: PASS (8 cases)\n";
+
+$skill_current = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'skill_certification_current' );
+if ( PHP_VERSION_ID < 80100 ) $skill_current->setAccessible( true );
+$live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'evidence_digest' => str_repeat( 'a', 64 ) );
+$persisted = array( 'ready' => true, 'build_identity_current' => true, 'evidence_digest' => str_repeat( 'a', 64 ) );
+assert_guided( $skill_current->invoke( null, $live, $persisted ), 'Current identical Skill evidence must be a no-op' );
+foreach ( array(
+    array( array( 'ready' => false ), array() ),
+    array( array( 'persistence' => 'historical_evidence_only' ), array() ),
+    array( array( 'evidence_digest' => '' ), array( 'evidence_digest' => '' ) ),
+    array( array(), array( 'ready' => false ) ),
+    array( array(), array( 'build_identity_current' => false ) ),
+    array( array(), array( 'evidence_digest' => str_repeat( 'b', 64 ) ) ),
+    array( array(), array( 'evidence_digest' => null ) ),
+) as $case ) {
+    assert_guided( ! $skill_current->invoke( null, array_replace( $live, $case[0] ), array_replace( $persisted, $case[1] ) ), 'Missing or changed Skill evidence must renew through the original guarded path' );
+}
+echo "Current Skill certification no-op: PASS (8 cases)\n";

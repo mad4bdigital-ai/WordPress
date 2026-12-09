@@ -215,3 +215,18 @@ check( 'REVIEW_REQUIRED' === $unsafe_worker['decision'], 'unsafe extension worke
 $GLOBALS['mad4b_auto_reconcile_worker_filter'] = null;
 
 echo "AUTO_RECONCILE_SCENARIO_REGISTRY_RUNTIME: PASS\n";
+
+foreach (array('production','development','local') as $environment) {
+ $context=$match; $context['environment']=$environment;
+ $no_work=MAD4B_SCP_Auto_Reconcile_Scenarios::evaluate($context);
+ check('NO_OP'===$no_work['decision'] && !$no_work['automatic_probe_allowed'] && !$no_work['mutation_allowed'],'Verified no-work scenario: '.$environment);
+ foreach(array('untrusted_package','grant_inventory_drift','site_profile_drift','actor_identity_drift','concurrent_permit') as $signal) {
+  $bad=$context; $bad['signals']=array($signal=>true);
+  $out=MAD4B_SCP_Auto_Reconcile_Scenarios::evaluate($bad);
+  check('nonstaging_binding_no_work'!==$out['scenario_id'] && !$out['mutation_allowed'],'No-work cannot hide '.$signal);
+ }
+ $bad=$context; $bad['candidate_binding']=array();
+ check('nonstaging_binding_no_work'!==MAD4B_SCP_Auto_Reconcile_Scenarios::evaluate($bad)['scenario_id'],'Missing observation is not no-work');
+}
+check('DEFER'===MAD4B_SCP_Auto_Reconcile_Scenarios::classify_worker_error('mad4b_schema_lifecycle_completion_readback_failed')['decision'],'Failed schema metadata readback must use bounded defer');
+echo "Non-Staging no-work scenario guards: PASS (21 cases)\n";

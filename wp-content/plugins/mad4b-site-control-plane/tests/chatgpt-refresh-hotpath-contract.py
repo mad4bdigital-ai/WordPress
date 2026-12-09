@@ -220,9 +220,7 @@ for forbidden in [
 # Generic MCP transport must not run seed/provider Skill filesystem/plugin
 # reconciliation before initialize/tools-list.
 reconcile = plugin.split("private static function request_requires_skill_reconciliation()", 1)[1].split("private static function bind_local_oauth_subject_compatibility()", 1)[0]
-assert "MAD4B_SCP_MCP_Request_Scope::current_request_requires_mcp_runtime() ) return false;" in reconcile
-assert "defined( 'WP_CLI' )" in reconcile
-assert "0 === strpos( $page, 'mad4b-control-plane' )" in reconcile
+assert "return self::request_requires_schema_reconciliation();" in reconcile
 
 runtime_release_match = re.search(r"^release=(0\.4\.(?:0-rc\.\d+|(?:0|[1-9]\d*)))$", runtime_build, re.M)
 assert runtime_release_match, "runtime release marker missing"
@@ -349,12 +347,8 @@ assert "! $protocol_hotpath" in schema_block
 assert "$schema_reconciliation" in schema_block
 assert "private static function request_requires_schema_reconciliation()" in plugin
 schema_reconcile = plugin.split("private static function request_requires_schema_reconciliation()", 1)[1].split("private static function request_requires_skill_reconciliation()", 1)[0]
-assert "defined( 'WP_CLI' )" in schema_reconcile
-assert "0 === strpos( $page, 'mad4b-control-plane' )" in schema_reconcile
-assert "if ( is_admin() ) {" in schema_reconcile
-assert schema_reconcile.count("return true;") == 1  # WP_CLI is the only automatic repair owner
-assert schema_reconcile.count("return false;") >= 2
-assert "physical schema probes or dbDelta" in schema_reconcile
+assert "if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) ) return false;" in schema_reconcile
+assert "! MAD4B_SCP_WPCLI_Passive_Gate::full_boot_read_only_request()" in schema_reconcile
 
 # Mutations independently re-prove physical schema readiness, so removing
 # request-global schema scans does not weaken fail-closed write safety.

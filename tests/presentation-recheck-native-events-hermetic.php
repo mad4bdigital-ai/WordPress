@@ -9,12 +9,17 @@ class FixtureDB {
  public function get_var($sql){return 1;}
 }
 $GLOBALS['wpdb']=new FixtureDB;
-$GLOBALS['fixture_posts']=[1=>new WP_Post(1,'page'),2=>new WP_Post(2,'elementor_library'),3=>new WP_Post(3,'elementor_library'),4=>new WP_Post(4,'page','draft'),5=>new WP_Post(5,'private_type'),6=>new WP_Post(6,'page')];
+$GLOBALS['fixture_posts']=[1=>new WP_Post(1,'page'),2=>new WP_Post(2,'elementor_library'),3=>new WP_Post(3,'elementor_library'),4=>new WP_Post(4,'page','draft'),5=>new WP_Post(5,'private_type'),6=>new WP_Post(6,'page'),7=>new WP_Post(7,'jet-engine')];
 $GLOBALS['fixture_options']=['elementor_active_kit'=>3];
 function get_post($id){return $GLOBALS['fixture_posts'][$id]??null;}
+function get_post_status($id){$post=get_post($id);return $post?$post->post_status:false;}
 function wp_is_post_revision($id){return $id===6;}
 function wp_is_post_autosave($id){return false;}
 function is_post_type_viewable($type){return $type==='page';}
+function get_post_type_object($type){return (object)['publicly_queryable'=>$type==='page'];}
+function get_post_meta($id,$key,$single=true){return $id===7&&$key==='_entry_type'?'listing':'';}
+class FixtureJetListingType { public function slug(){return 'jet-engine';} }
+function jet_engine(){return (object)['listings'=>(object)['post_type'=>new FixtureJetListingType]];}
 function sanitize_key($v){return $v;}
 function absint($v){return abs((int)$v);}
 function get_current_blog_id(){return 1;}
@@ -30,6 +35,12 @@ check($entry('public_content_changed',1)!==null,'public ordinary document update
 $first=$entry('public_content_changed',1)['generation'];
 $c::browser_template_meta_changed(1,1,'_elementor_page_settings','ignored');
 check($entry('public_content_changed',1)['generation']!==$first,'new generation on page settings');
+check($c::browser_is_definition_post_type('jet-engine'),'native provider identifies internal listing type');
+check(!$c::browser_is_definition_post_type('page'),'normal public page is not a listing definition');
+check($c::queue_browser_recheck('public_content_changed',7),'internal listing converted to definition event');
+check($entry('public_content_changed',7)===null,'no browser page event for internal listing');
+$listing=$entry('listing_definition_changed',0);
+check(is_array($listing)&&in_array('listing:7',$listing['resource_roots']??[],true),'listing root carried into native definition impact');
 $c::browser_template_meta_changed(1,2,'_elementor_conditions',[]);
 check($entry('template_changed',2)!==null,'template scoped invalidation');
 $c::browser_template_meta_changed(1,3,'_elementor_page_settings',[]);

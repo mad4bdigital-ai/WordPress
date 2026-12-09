@@ -550,7 +550,7 @@ final class MAD4B_SCP_Authorization {
                     if ( ! MAD4B_SCP_Policy::can_mutate() )
                         return new WP_Error( 'mad4b_wordpress_principal_write_disabled',
                             'WordPress site write authority or actor capability is unavailable.' );
-                    $capability_guard = MAD4B_SCP_Delegation_Mode::authorize_ability(
+                    $capability_guard = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability(
                         $subject, $name, $input );
                     if ( is_wp_error( $capability_guard ) || true !== $capability_guard )
                         return is_wp_error( $capability_guard ) ? $capability_guard

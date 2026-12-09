@@ -1104,6 +1104,25 @@ final class MAD4B_SCP_Runtime_Convergence {
 		$identity = self::current_identity();
 		$identity_complete = ! empty( $identity['source_commit_sha'] ) && ! empty( $identity['build_fingerprint'] ) && ! empty( $identity['package_manifest_digest'] );
 		if ( ! $identity_complete ) return array( 'scheduled' => false, 'state' => 'activation_identity_incomplete', 'environment' => $environment );
+		// Schema completion and activation can both enqueue this same runtime.
+		// Preserve an existing exact activation checkpoint, including its retry
+		// budget and operator decisions, rather than starting the lifecycle again.
+		if ( self::CONTRACT === ( $existing['contract'] ?? null )
+			&& 'plugin_activation' === $existing_source
+			&& in_array( $existing_state, array( 'pending_safe_phases', 'pending_manual_resume', 'blocked', 'pending_restart', 'waiting_for_exact_runtime_restart' ), true )
+			&& is_array( $existing['target_identity'] ?? null )
+			&& self::bounded_identity( $existing['target_identity'] ) === self::bounded_identity( $identity ) ) {
+			$scheduled = 'pending_safe_phases' === $existing_state
+				&& empty( $existing['resume_blocker'] )
+				&& false !== ( $existing['automatic_retry_allowed'] ?? null )
+				&& self::schedule_resume( self::maintenance_not_before() );
+			return array(
+				'scheduled' => (bool) $scheduled,
+				'state' => $existing_state,
+				'target_identity' => self::bounded_identity( $identity ),
+				'production_mutation' => false,
+			);
+		}
 		$checkpoint = array(
 			'contract' => self::CONTRACT,
 			'state' => 'pending_safe_phases',
@@ -1730,6 +1749,9 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'registry_reason' => $registry_reason,
 			'preflight_disposition' => $preflight_disposition,
 			'disposition' => $disposition,
+			// Persist the capability-local review worklist alongside the decision.
+			// The registry ceiling remains authoritative; the plan never grants access.
+			'selective_reconciliation_plan' => self::reconciliation_review_worklist( $preflight, $disposition ),
 			'decision_combination_policy' => 'registry_safety_ceiling_then_exact_zero_delta_preflight',
 			'authority_delta' => 'zero_required',
 			'mutation_class' => 'candidate_binding_only',
@@ -1746,6 +1768,17 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'read_only' => true,
 			'mutation_performed' => false,
 		);
+	}
+
+	private static function reconciliation_review_worklist( array $preflight, $disposition ) {
+		$plan = $preflight['selective_reconciliation_plan'] ?? null;
+		if ( ! is_array( $plan ) || 'observed' !== ( $plan['state'] ?? null )
+			|| false !== ( $plan['authorizing'] ?? null ) || false !== ( $plan['automatic_execution_allowed'] ?? null )
+			|| false !== ( $plan['mutation_performed'] ?? null ) || ! is_array( $plan['rows'] ?? null )
+			|| ! is_array( $plan['counts'] ?? null ) ) return array( 'state' => 'not_observed', 'authorizing' => false );
+		$plan['effective_disposition'] = (string) $disposition;
+		$plan['read_only'] = true;
+		return $plan;
 	}
 
 	private static function detect_lightweight_runtime_drift() {
@@ -2105,6 +2138,59 @@ final class MAD4B_SCP_Runtime_Convergence {
 		return true;
 	}
 
+	/** Classify the actual lifecycle return, never the preflight intention. */
+	private static function continuation_slice_outcome( $result ) {
+		if ( ! is_array( $result ) ) return 'INVALID';
+		$state = $result['state'] ?? '';
+		if ( 'completed' === $state ) {
+			return 'ZERO_DELTA_CONTINUATION' === ( $result['classification'] ?? '' )
+				&& 0 === ( $result['grant_changes'] ?? null )
+				&& false === ( $result['production_mutation'] ?? null )
+				&& false === ( $result['breakglass'] ?? null )
+				&& true === ( $result['candidate_binding']['match'] ?? null )
+				? 'COMPLETED' : 'INVALID';
+		}
+		if ( 'blocked' === $state ) return 'HARD_BLOCK';
+		if ( 'owner_gate' === $state ) return 'REVIEW_REQUIRED';
+		return 'INVALID';
+	}
+
+	/** The same live evidence and current persisted certificate need no renewal. */
+	private static function skill_certification_current( array $live, array $persisted ) {
+		return true === ( $live['ready'] ?? null )
+			&& 'read_only_live_inspection' === ( $live['persistence'] ?? null )
+			&& true === ( $persisted['ready'] ?? null )
+			&& true === ( $persisted['build_identity_current'] ?? null )
+			&& is_string( $live['evidence_digest'] ?? null )
+			&& 1 === preg_match( '/^[a-f0-9]{64}$/D', $live['evidence_digest'] )
+			&& is_string( $persisted['evidence_digest'] ?? null )
+			&& hash_equals( $live['evidence_digest'], $persisted['evidence_digest'] );
+	}
+
+	/** MCP recovery already owns OAuth store convergence under the shared
+	 * lease. Only the independent OAuth lane calls the store directly. */
+	private static function converge_transport_phases( $lock, $automatic_ticket ) {
+		$changed = array();
+		if ( class_exists( 'MAD4B_SCP_MCP_Runtime_Recovery', false )
+			&& class_exists( 'MAD4B_SCP_Site_Profile', false )
+			&& MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) {
+			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
+			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+			$recovery = MAD4B_SCP_MCP_Runtime_Recovery::run( $lock );
+			if ( is_wp_error( $recovery ) ) return $recovery;
+			if ( ! empty( $recovery['local_oauth_store']['changed'] ) ) $changed[] = 'local_oauth_store';
+			$changed[] = 'mcp_runtime_bootstrap';
+		} elseif ( class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
+			&& method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'converge_store_for_lifecycle' ) ) {
+			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
+			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+			$oauth_store = MAD4B_SCP_Local_OAuth_Server::converge_store_for_lifecycle();
+			if ( is_wp_error( $oauth_store ) ) return $oauth_store;
+			if ( is_array( $oauth_store ) && ! empty( $oauth_store['changed'] ) ) $changed[] = 'local_oauth_store';
+		}
+		return $changed;
+	}
+
 	private static function run_safe_phases( $source, array $plan, $automatic_ticket = null ) {
 		$lock = self::acquire_lock();
 		if ( is_wp_error( $lock ) ) return $lock;
@@ -2136,35 +2222,30 @@ final class MAD4B_SCP_Runtime_Convergence {
 			if ( class_exists( 'MAD4B_SCP_Schema_Lifecycle' ) && method_exists( 'MAD4B_SCP_Schema_Lifecycle', 'mark_current_package_applied' ) ) {
 				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'runtime_convergence' );
+				if ( true !== MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'runtime_convergence' ) )
+					return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion is not durably verified.' );
 			}
-			if ( class_exists( 'MAD4B_SCP_Local_OAuth_Server', false ) && method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'converge_store_for_lifecycle' ) ) {
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$oauth_store = MAD4B_SCP_Local_OAuth_Server::converge_store_for_lifecycle();
-				if ( is_wp_error( $oauth_store ) ) return $oauth_store;
-				if ( is_array( $oauth_store ) && ! empty( $oauth_store['changed'] ) ) {
-					$changed[] = 'local_oauth_store';
-					$changed = array_values( array_unique( $changed ) );
-				}
-			}
-			if ( class_exists( 'MAD4B_SCP_MCP_Runtime_Recovery', false ) && MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) {
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$mcp_recovery = MAD4B_SCP_MCP_Runtime_Recovery::run( $lock );
-				if ( is_wp_error( $mcp_recovery ) ) return $mcp_recovery;
-				$changed[] = 'mcp_runtime_bootstrap';
-			}
+			$transport_changes = self::converge_transport_phases( $lock, $automatic_ticket );
+			if ( is_wp_error( $transport_changes ) ) return $transport_changes;
+			$changed = array_values( array_unique( array_merge( $changed, $transport_changes ) ) );
 			$profile = class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::status() : array();
 			$skills_pending = false;
 			$skills_persisted = array();
 			if ( ! empty( $profile['skills_enabled'] ) && class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' ) ) {
 				$skills = MAD4B_SCP_Skill_Runtime_Certification::current_status();
 				$skills_pending = empty( $skills['ready'] );
-				if ( $schema_changed_this_slice && 'post_update_cron' === sanitize_key( (string) $source ) && $skills_pending ) {
+				$repair_required = true === ( $skills['repair_guidance']['skills_reconcile_required'] ?? null );
+				if ( $skills_pending && ! $repair_required ) {
+					// No evidence of file drift: preserve the actual certification
+					// blocker instead of repeatedly reinstalling healthy Skills.
+					return new WP_Error( 'mad4b_runtime_convergence_skills_readback_failed', 'Skill certification is incomplete; managed Skill file repair is not indicated.', array(
+						'blockers' => isset( $skills['blockers'] ) ? $skills['blockers'] : array(),
+					) );
+				}
+				if ( $schema_changed_this_slice && 'post_update_cron' === sanitize_key( (string) $source ) && $repair_required ) {
 					return self::yield_safe_phases( $source, $changed, 'managed_skills', $automatic_ticket );
 				}
-				if ( $skills_pending ) {
+				if ( $repair_required ) {
 					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'reconcile' );
 					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 					if ( class_exists( 'MAD4B_SCP_Adapter_Registry' ) ) MAD4B_SCP_Adapter_Registry::instance()->register_defaults();
@@ -2182,16 +2263,23 @@ final class MAD4B_SCP_Runtime_Convergence {
 					$changed = array_values( array_unique( $changed ) );
 				}
 
-				// A healthy live Skill graph still needs build-bound persisted evidence
-				// after every package replacement. This is explicit lifecycle work and is
-				// never performed by passive/protocol status reads.
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'certify' );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$observed = MAD4B_SCP_Skill_Runtime_Certification::observe( true );
-				if ( ! is_array( $observed ) || empty( $observed['ready'] ) ) {
-					return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Managed Skills are live-ready but current-build certification could not be persisted.' );
-				}
+				// Reuse the live inspection already performed in this slice.
+				// Only missing, stale or changed evidence needs certification work.
 				$skills_persisted = MAD4B_SCP_Skill_Runtime_Certification::persisted_status();
+				$certification_changed = ! self::skill_certification_current( $skills, $skills_persisted );
+				if ( $certification_changed ) {
+					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'certify' );
+					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+					$observed = MAD4B_SCP_Skill_Runtime_Certification::observe( true );
+					if ( ! is_array( $observed ) || empty( $observed['ready'] ) ) {
+						return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Managed Skills are live-ready but current-build certification could not be persisted.' );
+					}
+					$skills_persisted = MAD4B_SCP_Skill_Runtime_Certification::persisted_status();
+					if ( ! is_string( $observed['evidence_digest'] ?? null )
+						|| ! is_string( $skills_persisted['evidence_digest'] ?? null )
+						|| ! hash_equals( $observed['evidence_digest'], $skills_persisted['evidence_digest'] ) )
+						return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Skill certification evidence readback does not match the recorded observation.' );
+				}
 				if ( empty( $skills_persisted['ready'] ) || empty( $skills_persisted['build_identity_current'] ) ) {
 					return new WP_Error( 'mad4b_runtime_convergence_skills_persisted_identity_stale', 'Managed Skills persisted certification is not bound to the exact current build.', array(
 						'stale_reasons' => isset( $skills_persisted['stale_reasons'] ) ? $skills_persisted['stale_reasons'] : array(),
@@ -2206,8 +2294,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 						}
 					}
 				}
-				$changed[] = 'managed_skills_certification';
-				$changed = array_values( array_unique( $changed ) );
+				if ( $certification_changed ) {
+					$changed[] = 'managed_skills_certification';
+					$changed = array_values( array_unique( $changed ) );
+				}
 			}
 
 			$continuation_result = array();
@@ -2246,6 +2336,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 					$observed_continuation = MAD4B_SCP_Post_Update_Continuation::prepare_observed_update( $trusted_target, $lock );
+					// Preflight is not a successful claim. Route an actual claim
+					// failure through the existing bounded worker error policy.
+					if ( is_wp_error( $observed_continuation ) ) return $observed_continuation;
+					if ( ! is_array( $observed_continuation ) ) return new WP_Error( 'mad4b_runtime_continuation_claim_result_invalid', 'Observed continuation claim returned an invalid outcome.' );
 					$continuation_status = MAD4B_SCP_Post_Update_Continuation::status();
 				}
 			} else {
@@ -2264,8 +2358,22 @@ final class MAD4B_SCP_Runtime_Convergence {
 				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 				$continuation_result = MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( $lock );
 				if ( is_wp_error( $continuation_result ) ) return $continuation_result;
-				$changed[] = 'post_update_continuation';
-				$changed = array_values( array_unique( $changed ) );
+				$outcome = self::continuation_slice_outcome( $continuation_result );
+				if ( 'INVALID' === $outcome ) return new WP_Error( 'mad4b_runtime_continuation_slice_result_invalid', 'Continuation returned an unrecognized outcome.' );
+				if ( 'COMPLETED' === $outcome ) {
+					$changed[] = 'post_update_continuation';
+					$changed = array_values( array_unique( $changed ) );
+				} else {
+					// Terminal review/block is a real outcome, not a successful
+					// repair. Preserve the decision without counting an effect.
+					$auto_reconciliation['disposition'] = $outcome;
+					$auto_reconciliation['retryable'] = false;
+					$auto_reconciliation['retry_after_seconds'] = 0;
+					$auto_reconciliation['reasons'] = array_values( array_unique( array_merge(
+						(array) ( $auto_reconciliation['reasons'] ?? array() ),
+						array( 'continuation_terminal_' . sanitize_key( (string) $continuation_result['state'] ) )
+					) ) );
+				}
 			}
 			// Recover only grants proven by a sealed pre-update baseline. The
 			// worker never creates OAuth authority for Cron; it defers when the

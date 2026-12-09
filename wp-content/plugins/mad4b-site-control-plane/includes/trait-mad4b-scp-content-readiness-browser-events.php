@@ -109,6 +109,9 @@ trait MAD4B_SCP_Content_Readiness_Browser_Events_Trait {
         }
         return '';
     }
+    public static function browser_is_definition_post_type($type):bool {
+        return self::browser_definition_family($type)!=='';
+    }
     private static function browser_resource_root(string $family,$id):?string {
         if(!is_int($id)&&!is_string($id))return null;
         if(!preg_match('/^[1-9][0-9]*$/D',(string)$id)||(string)(int)$id!==(string)$id)return null;
@@ -257,12 +260,45 @@ trait MAD4B_SCP_Content_Readiness_Browser_Events_Trait {
         $queued_generation=null;
         $reason=sanitize_key($reason);$object_id=absint($object_id);
         if(!$reason||($reason==='native_index_repaired'&&$object_id!==0))return false;
+        // Internal JetEngine listings and filters are definition dependencies, not public pages.
+        if($reason==='public_content_changed'&&$object_id>0){
+            $post=get_post($object_id);
+            if(!$post||$post->post_status!=='publish')return false;
+            $type_object=get_post_type_object($post->post_type);
+            $family=self::browser_definition_family($post->post_type);
+            if($family!==''||!$type_object||empty($type_object->publicly_queryable)){
+                if(!in_array($family,['listing','smart_filter'],true))return false;
+                $resource_root=self::browser_resource_root($family,$object_id);
+                if(!$resource_root)return false;
+                $reason=$family.'_definition_changed';
+                $object_id=0;
+            }
+        }
         // Each event has its own generation; an old worker cannot acknowledge a newer event.
         global $wpdb;$lock='mad4b_browser_queue_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);
-            $key=hash('sha256',$reason.'|'.$object_id);
+            // Retired template events cannot retain a stable object-specific scope.
+            // Consolidate under the existing queue lock, without touching recovery jobs.
+            $retired=false;
+            foreach($queue as $pending_key=>$pending){
+                if(!is_array($pending)||!in_array($pending['reason']??null,['template_changed','template_status_changed'],true))continue;
+                $id=(int)($pending['object_id']??0);
+                if($id>0&&get_post_status($id)!=='publish'){
+                    unset($queue[$pending_key]);
+                    $retired=true;
+                }
+            }
+            if(in_array($reason,['template_changed','template_status_changed'],true)&&$object_id>0&&get_post_status($object_id)!=='publish'){
+                $reason='sitewide_recheck';$object_id=0;
+            }
+            // Advance the generation so pre-retirement receipts cannot close the new scope.
+            if($retired&&$reason!=='sitewide_recheck'){
+                $queue['sitewide']=['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+            }
+            if($reason==='sitewide_recheck'&&$object_id===0)unset($queue[hash('sha256','sitewide_recheck|0')]);
+            $key=$reason==='sitewide_recheck'&&$object_id===0?'sitewide':hash('sha256',$reason.'|'.$object_id);
             $previous=$queue[$key]??null;
             $queue[$key]=['reason'=>$reason,'object_id'=>$object_id,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
             if($reason==='native_index_repaired'){

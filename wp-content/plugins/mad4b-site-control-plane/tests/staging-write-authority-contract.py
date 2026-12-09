@@ -143,6 +143,15 @@ for mutation_marker in [
     if mutation_marker in reconcile_body and preflight_pos > reconcile_body.index(mutation_marker):
         raise SystemExit("unknown stale authority guard runs after authority mutation: " + mutation_marker)
 
+# Every authority-bearing mutation in the original reconciliation owner must
+# retire readiness first. A label-only update is deliberately exempt.
+registry_body = write.split("private static function reconcile_under_runtime_fence()", 1)[1].split("public static function finalize_exact_existing_authority()", 1)[0]
+for mutation in ("create_agent(", "update_agent(", "bind_subject(", "set_subject_status(", "revoke_allow_grant_by_id(", "grant_ability("):
+    pos = registry_body.index("MAD4B_SCP_Agent_Registry::" + mutation)
+    preceding = registry_body[max(0, pos - 300):pos]
+    assert "true !== $prepare_registry_change()" in preceding, mutation
+    assert "authority_checkpoint_preparation_failed" in preceding, mutation
+
 if not write.rstrip().endswith('}'):
     raise SystemExit('write authority file must end at the canonical class closing brace')
 
@@ -1113,7 +1122,7 @@ for marker in [
         raise SystemExit('write runtime certification does not expose the live MCP peer mutation gate: ' + marker)
 
 effective_body = write.split("public static function effective()", 1)[1].split("public static function status()", 1)[0]
-if "candidate_binding_status()" not in effective_body:
+if "self::candidate_binding_for_status( $status )" not in effective_body or "self::binding_effective( $status," not in effective_body:
     raise SystemExit('authority effective() must fail closed on an exact packaged candidate mismatch')
 if "current_authority_status()" in effective_body:
     raise SystemExit('authority effective() may not recursively rebuild Live Truth/write inventory')
@@ -1407,11 +1416,20 @@ for required in [
     "0 !== strpos( $artifact_identity, 'mad4b-site-control-plane-' )",
     "preg_match( '/^[A-Za-z0-9._-]+$/', $artifact_identity )",
     "preg_quote( $source_commit_sha, '/' )",
-    "self::artifact_identity_matches_source( $stored_artifact, $stored_sha )",
+    "$stored = self::candidate_binding_snapshot( $status );",
     "self::artifact_identity_matches_source( $artifact, $sha )",
 ]:
     if required not in write:
         raise SystemExit(f'candidate artifact identity validation missing invariant: {required}')
+
+# Both live status and the audited persisted snapshot must share the same
+# canonical artifact validator, rather than duplicate the rule.
+candidate_status = write.split("public static function candidate_binding_status()", 1)[1].split("private static function candidate_binding_snapshot", 1)[0]
+candidate_snapshot = write.split("private static function candidate_binding_snapshot", 1)[1].split("private static function normalize_candidate_binding_context", 1)[0]
+assert "self::candidate_binding_snapshot( $status )" in candidate_status
+assert "self::artifact_identity_matches_source( $artifact, $sha )" in candidate_snapshot
+assert "'complete' === $stored['identity_completeness']" in candidate_status
+assert "&& $identity_complete" in candidate_status
 
 legacy_rigid = "/^mad4b-site-control-plane-general-distribution-kit-[a-f0-9]{40}$/"
 if legacy_rigid in write:

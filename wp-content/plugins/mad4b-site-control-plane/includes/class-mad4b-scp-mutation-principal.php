@@ -59,6 +59,49 @@ final class MAD4B_SCP_Mutation_Principal {
         return hash( 'sha256', 'mad4b:wp-user:v1|' . (string) $site_uuid . '|' . (int) $user_id );
     }
 
+    /**
+     * Compare the historical native owner fingerprint without deriving a grant.
+     * A matching storage record is not proof of current site enrollment, actor
+     * permission, or permission to undo. No fingerprint migration is needed.
+     */
+    private static function owner_fingerprint_matches( array $record, $site_uuid, $user_id ) {
+        return is_string( $site_uuid ) && '' !== $site_uuid && (int) $user_id > 0
+            && (int) ( $record['wp_user_id'] ?? 0 ) === (int) $user_id
+            && is_string( $record['subject_fingerprint'] ?? null )
+            && hash_equals( self::fingerprint( $site_uuid, $user_id ), $record['subject_fingerprint'] );
+    }
+
+    public static function observe_journal_owner_continuity( array $record ) {
+        $result = array(
+            'contract' => 'mad4b.native-journal-owner-observation.v1',
+            'state' => 'not_observed',
+            'storage_owner_fingerprint_matches' => null,
+            'governed_site_identity_verified' => false,
+            'authorizing' => false,
+            'undo_authorized' => false,
+            'mutation_performed' => false,
+        );
+        if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_options' )
+            || self::WP_USER !== ( $record['principal_type'] ?? null )
+            || self::WP_USER !== ( $record['subject_type'] ?? null )
+            || (int) ( $record['wp_user_id'] ?? 0 ) < 1
+            || ! is_string( $record['subject_fingerprint'] ?? null )
+            || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $record['subject_fingerprint'] )
+            || ! class_exists( 'MAD4B_SCP_Restore_Epoch' ) ) return $result;
+        try {
+            // Read-only, fresh observation: never initialize, recover or bind.
+            $epoch = MAD4B_SCP_Restore_Epoch::status( false, true );
+            if ( ! is_array( $epoch ) || true !== ( $epoch['storage_continuity_observed'] ?? null )
+                || ! is_string( $epoch['site_uuid'] ?? null )
+                || 1 !== preg_match( '/^[a-f0-9-]{36}$/D', $epoch['site_uuid'] ) ) return $result;
+            $result['storage_owner_fingerprint_matches'] = self::owner_fingerprint_matches(
+                $record, $epoch['site_uuid'], (int) $record['wp_user_id'] );
+            $result['governed_site_identity_verified'] = true === ( $epoch['governed_site_identity_verified'] ?? null );
+            $result['state'] = $result['storage_owner_fingerprint_matches'] ? 'owner_fingerprint_matches_storage' : 'owner_fingerprint_mismatch';
+            return $result;
+        } catch ( Throwable $error ) { return $result; }
+    }
+
     public static function schema_ready() {
         global $wpdb;
         if ( ! class_exists( 'MAD4B_SCP_Schema' ) ) return false;
@@ -86,7 +129,7 @@ final class MAD4B_SCP_Mutation_Principal {
                 return new WP_Error( 'mad4b_principal_native_ability_unmapped', 'This adapter has no native WordPress principal mapping.' );
             if ( ! self::mutation_policy_verified() )
                 return new WP_Error( 'mad4b_principal_write_denied', 'Site mutation policy denied the WordPress actor.' );
-            $cap = MAD4B_SCP_Delegation_Mode::authorize_ability( $identity, $ability, $input );
+            $cap = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability( $identity, $ability, $input );
             if ( is_wp_error( $cap ) || true !== $cap )
                 return is_wp_error( $cap ) ? $cap : new WP_Error( 'mad4b_principal_cap_denied', 'WordPress permission denied.' );
             if ( ! self::schema_ready() )
@@ -141,7 +184,7 @@ final class MAD4B_SCP_Mutation_Principal {
             return new WP_Error( 'mad4b_undo_wordpress_owner_denied', 'Only the authenticated original WordPress user may undo this write.' );
         $site_uuid = MAD4B_SCP_Site_Profile::site_uuid();
         $expected = self::fingerprint( $site_uuid, $user->ID );
-        if ( ! $site_uuid || ! hash_equals( $expected, (string) ( $record['subject_fingerprint'] ?? '' ) ) )
+        if ( ! self::owner_fingerprint_matches( $record, $site_uuid, $user->ID ) )
             return new WP_Error( 'mad4b_undo_wordpress_site_denied', 'WordPress actor is bound to a different site identity.' );
         if ( ! self::mutation_policy_verified() )
             return new WP_Error( 'mad4b_undo_wordpress_write_denied', 'Site mutation gate denied undo.' );
@@ -156,6 +199,9 @@ final class MAD4B_SCP_Mutation_Principal {
             $object = $taxonomy ? get_taxonomy( $taxonomy ) : null;
             if ( ! $object || ! user_can( $user, $object->cap->manage_terms ) )
                 return new WP_Error( 'mad4b_undo_wordpress_taxonomy_denied', 'User cannot manage this taxonomy.' );
+        } elseif ( 'jetengine/update-existing-query' === $ability ) {
+            if ( ! user_can( $user, 'manage_options' ) )
+                return new WP_Error( 'query_journal_admin_required', 'WordPress administrator permission required.' );
         } elseif ( 'seo/update-meta' === $ability ) {
             $id = absint( $target['post_id'] ?? 0 );
             if ( ! $id || ! get_post( $id ) || ! user_can( $user, 'edit_post', $id ) )

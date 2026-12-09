@@ -100,6 +100,19 @@ def capability_scope_successor(expected: str) -> str:
         expected = expected.replace(before, after, 1)
     return expected
 
+# A selected native principal must revalidate the exact delegated capability.
+# The generic dispatcher may otherwise switch to independent authority after
+# identity drift. Preserve every other byte of the historical facade.
+DELEGATED_GUARD_BEFORE = """                    $capability_guard = MAD4B_SCP_Delegation_Mode::authorize_ability(
+                        $subject, $name, $input );
+                    if ( is_wp_error( $capability_guard ) || true !== $capability_guard )"""
+DELEGATED_GUARD_AFTER = DELEGATED_GUARD_BEFORE.replace(
+    "::authorize_ability(", "::authorize_delegated_ability(", 1)
+
+def delegated_guard_successor(expected: str) -> str:
+    assert expected.count(DELEGATED_GUARD_BEFORE) == 1, "Ambiguous delegated guard predecessor"
+    return expected.replace(DELEGATED_GUARD_BEFORE, DELEGATED_GUARD_AFTER, 1)
+
 def check_observation(predecessor: str, facade: str, observation: str) -> None:
     # Reconstruct from the immutable pre-extraction source, not the current HEAD.
     for anchor in (OBS_PROPERTIES, OBS_START, OBS_END, TRUSTED, REQUIRE_NEW, USE):
@@ -111,6 +124,7 @@ def check_observation(predecessor: str, facade: str, observation: str) -> None:
     expected = predecessor.replace(OBS_PROPERTIES, "", 1).replace(extracted, "", 1)
     expected = expected.replace(REQUIRE_NEW, REQUIRE_NEW + OBS_REQUIRE, 1).replace(USE, USE + OBS_USE, 1)
     expected = capability_scope_successor(expected)
+    expected = delegated_guard_successor(expected)
     assert facade == expected, "Authorization facade changed beyond exact observation extraction and reviewed capability scope"
     assert len(facade.splitlines()) <= 950, "Authorization size budget exceeded"
     for name in OBS_NAMES:
@@ -155,6 +169,7 @@ def main() -> None:
         raise AssertionError("Unauthorized Recovery Trait successor accepted")
     subprocess.run(["php", str(REPO / "tests/authorization-recovery-bounded-audit-hermetic.php")], cwd=REPO, check=True, timeout=30)
     check_observation(predecessor, facade, observation)
+    subprocess.run(["php", str(REPO / "wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php")], cwd=REPO, check=True, timeout=30)
     subprocess.run(["php", str(REPO / "wp-content/plugins/mad4b-site-control-plane/tests/write-ability-grant-observation-runtime.php")], cwd=REPO, check=True, timeout=30)
     # Regression: missing source loader/use, or any altered method byte fails.
     for damaged_facade, damaged_trait in (
@@ -173,6 +188,9 @@ def main() -> None:
     # missing scope guard, duplicate methods and any unrelated facade drift.
     for damaged_facade, damaged_observation in (
         (facade.replace(OBS_REQUIRE, ""), observation),
+        (facade.replace(DELEGATED_GUARD_AFTER, DELEGATED_GUARD_BEFORE, 1), observation),
+        (facade.replace(DELEGATED_GUARD_AFTER, DELEGATED_GUARD_AFTER.replace(
+            "true !== $capability_guard", "false", 1), 1), observation),
         (facade.replace("current_execution_readiness( $ability_name, $input, $provider )", "current_execution_readiness( $ability_name, $input )", 1), observation),
         (facade.replace("if ( is_wp_error( $grant ) ) return $grant;", "", 1), observation),
         (facade.replace("( $current_write['ready'] ?? null ) !== true", "false", 1), observation),
