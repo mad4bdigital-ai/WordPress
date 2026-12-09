@@ -65,6 +65,19 @@ APPROVED_CHANGES = [
      """            // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
             'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan]))];"""),
+    # Exact native definition routing and shared public-locale permalink integration.
+    ("    public static function browser_is_definition_post_type($type):bool {\n        return self::browser_definition_family($type)!=='';\n    }\n",
+     ""),
+    ("        // Internal JetEngine listings and filters are definition dependencies, not public pages.\n        if($reason==='public_content_changed'&&$object_id>0){\n            $post=get_post($object_id);\n            if(!$post||$post->post_status!=='publish')return false;\n            $type_object=get_post_type_object($post->post_type);\n            $family=self::browser_definition_family($post->post_type);\n            if($family!==''||!$type_object||empty($type_object->publicly_queryable)){\n                if(!in_array($family,['listing','smart_filter'],true))return false;\n                $resource_root=self::browser_resource_root($family,$object_id);\n                if(!$resource_root)return false;\n                $reason=$family.'_definition_changed';\n                $object_id=0;\n            }\n        }\n",
+     ""),
+    ("            // Native provider definitions are not standalone public page routes.\n            if(MAD4B_SCP_Content_Readiness_Alerts::browser_is_definition_post_type($type->name))continue;\n",
+     ""),
+    ("                    $permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)\n                        ?get_permalink($post_id)\n                        :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$post_id);",
+     "                    $permalink=get_permalink($post_id);"),
+    ("                        $translated_permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)\n                            ?get_permalink((int)$translated)\n                            :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$translated,$lang);",
+     "                        $translated_permalink=get_permalink((int)$translated);"),
+    ("                $item['page']=MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$item['object_id']);",
+     "                $item['page']=get_permalink((int)$item['object_id']);"),
 ]
 def remove_approved_integrations(reconstructed):
     for current, baseline in APPROVED_CHANGES:
@@ -91,7 +104,7 @@ class Extraction(unittest.TestCase):
         self.assertNotEqual(reconstruct(facade,modified),original)
     def test_approved_integrations_are_exact_and_required(self):
         # The historical baseline is never silently advanced.
-        self.assertEqual(len(APPROVED_CHANGES), 7)
+        self.assertEqual(len(APPROVED_CHANGES), 13)
         for current, baseline in APPROVED_CHANGES:
             self.assertNotEqual(current, baseline)
             with self.assertRaises(AssertionError):
