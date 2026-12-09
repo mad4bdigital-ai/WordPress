@@ -376,6 +376,14 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
     ]
   },
+  "abeb1bcc3747f0ea708722cc8c65eb563224d83b3fc97bc6efb24852c9763a77": {
+    "scope": "shared_runtime",
+    "reason": "PublicationPage clarifies that legacy configured publication limits apply to manual profiles only. No mutation handlers or capability, nonce, revision, lease or global-off guards changed. The automatic publication fixture exercises unlimited eligible traversal, explicit diagnostic limit, legacy profile/global limits and current admin write/readback guards; neutral sitemap continuity verifies scoped cache behavior. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
   "b4aa5a175cb718952d14cf9fd0d098807b0faba20a0cef98316ba07d976f7bce": {
     "scope": "shared_runtime",
     "reason": "Browser recheck queue mutation uses the existing site queue. Retired Elementor template jobs are replaced by sitewide recheck while other jobs and leases survive; restoring the template regenerates its own queue entry. No browser execution or deployment is authorized by this review.",
