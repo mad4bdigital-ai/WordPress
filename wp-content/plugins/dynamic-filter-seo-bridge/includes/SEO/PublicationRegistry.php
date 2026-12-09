@@ -32,9 +32,15 @@ final class PublicationRegistry {
         return $out;
     }
 
+    private function discoveryEnabled(): bool {
+        if(!$this->config->enabled())return false;
+        $migration=$this->config->migrationStatus();
+        return !in_array((string)($migration['state']??''),['legacy_configuration_review_required','future_schema_unsupported'],true);
+    }
+
     public function scheduleDiscovery(): void {
         if(!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
-        if(!$this->config->enabled()||!$this->automaticProfiles()){
+        if(!$this->discoveryEnabled()||!$this->automaticProfiles()){
             if(function_exists('wp_clear_scheduled_hook')&&wp_next_scheduled(self::DISCOVERY_HOOK))wp_clear_scheduled_hook(self::DISCOVERY_HOOK);
             return;
         }
@@ -42,7 +48,7 @@ final class PublicationRegistry {
     }
 
     public function discoverNextBatch(): void {
-        if(!$this->cache||!$this->config->enabled())return;
+        if(!$this->cache||!$this->discoveryEnabled())return;
         $profiles=$this->automaticProfiles();
         if(!$profiles)return;
         // Single WP-Cron job, one profile per execution. Cache identity already
@@ -60,6 +66,8 @@ final class PublicationRegistry {
             $this->cache->set($key,AutomaticPublication::nextInventory($prior,$batch,$more));
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
+        } catch (\Throwable $error) {
+            // Retain the previous cursor on discovery failure; try again on the next event.
         } finally {
             $this->scheduleDiscovery();
         }
@@ -141,11 +149,12 @@ final class PublicationRegistry {
 	private function publicationSignatures(array $profile):array {
         $key=(string)($profile['id']??'');
         if(!isset($this->signatureCache[$key])){
-            $initial=AutomaticPublication::signatures($profile,$this->languages);
             $inventory=$this->cache&&!empty($profile['publication']['auto_publish'])?$this->cache->get('automatic-discovery|'.$key):null;
-            // Retain manual ordering; discovered candidates still go through
-            // exact current URL construction, provider/content and count policy.
-            $this->signatureCache[$key]=array_values(array_unique(array_merge($initial,(array)($inventory['signatures']??[]))));
+            // Do not repeat discovery queries on each sitemap hit once the
+            // scheduler has built an inventory. All publication policy remains live.
+            $this->signatureCache[$key]=is_array($inventory)&&is_array($inventory['signatures']??null)
+                ? array_values(array_unique(array_merge((array)($profile['indexable_combinations']??[]),$inventory['signatures'])))
+                : AutomaticPublication::signatures($profile,$this->languages);
         }
         return $this->signatureCache[$key];
     }

@@ -440,6 +440,14 @@
       "tests/group-plugins/integration/native-package-supplier.php"
     ]
   },
+  "d66e02ece701eee835cdb02174cd814cd648742ec54126625e647ed726acd08d": {
+    "scope": "shared_runtime",
+    "reason": "DFSB native entrypoint retains existing activation/guarded boot and rewrite deactivation behavior and clears only its own discovery cron hook on deactivation. Native WP-Cron worker is configured only for enabled automatic sitemap profiles, schedules a single event, persists bounded continuation in existing revision-bound cache and does not grant publication authority. Hermetic lifecycle and automatic publication worker fixtures exercise continuation, disabled state, duplicate schedule prevention, cache reuse and exact cleanup scope. CI evidence only.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
     "scope": "shared_runtime",
     "reason": "Review intake persists non-authorizing diagnostics, prunes only oldest resolved rows, retains unresolved and other-company entries and avoids baseline lookup when no missing grants. Fixture checks retention, scope and absence of grant issuance. CI source/fixture evidence only; no live execution authority.",

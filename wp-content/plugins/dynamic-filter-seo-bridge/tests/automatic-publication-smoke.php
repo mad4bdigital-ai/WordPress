@@ -1,10 +1,18 @@
 <?php
 namespace DynamicFilterSEOBridge\Config {
-    class Configuration { public function get($k,$default=null){return $default;} public function revision(){return 'fixture';} }
-    class ProfileRegistry { public static function taxonomySetSignature($f){$keys=array_keys($f);sort($keys);return implode('+',$keys);} }
+    class Configuration { public $on=true,$migration='ready'; public function enabled(){return $this->on;} public function migrationStatus(){return ['state'=>$this->migration];} public function get($k,$default=null){return $default;} public function revision(){return 'fixture';} }
+    class ProfileRegistry { public $profiles=[];public function all(){return $this->profiles;} public static function taxonomySetSignature($f){$keys=array_keys($f);sort($keys);return implode('+',$keys);} }
 }
 namespace {
     class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
+    function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
+    function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
+    function get_transient($k){return $GLOBALS['transients'][$k]??false;}
+    function set_transient($k,$v,$ttl){$GLOBALS['transients'][$k]=$v;return true;}
+    function delete_transient($k){unset($GLOBALS['transients'][$k]);}
+    function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
+    function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
+    function wp_clear_scheduled_hook($hook){unset($GLOBALS['scheduled'][$hook]);}
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
     function sanitize_title($v){return sanitize_key($v);}
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
@@ -152,6 +160,35 @@ namespace {
     $state=$helper::nextInventory($state,$next,$more);
     check($state['window']===0&&$state['completed_cycle']&&in_array('tours|en|destinations=later|types=cruise',$state['signatures'],true),'cycle did not retain later candidate');
     check(count($helper::nextInventory([],array_map('strval',range(1,2100)),true)['signatures'])===2000,'inventory bound exceeded');
+    require $root.'SEO/PublicationCache.php';require $root.'SEO/PublicationRegistry.php';
+    $reflection=new \ReflectionClass(\DynamicFilterSEOBridge\SEO\PublicationRegistry::class);
+    $publication=$reflection->newInstanceWithoutConstructor();
+    $profiles=new \DynamicFilterSEOBridge\Config\ProfileRegistry();
+    $profiles->profiles=['tours'=>$profile];
+    $cache=new \DynamicFilterSEOBridge\SEO\PublicationCache($config);
+    foreach(['config'=>$config,'profiles'=>$profiles,'languages'=>$lang,'cache'=>$cache] as $name=>$value){
+        $reflection->getProperty($name)->setValue($publication,$value);
+    }
+    $GLOBALS['scheduled']=[];$GLOBALS['schedule_calls']=0;$hook=$publication::DISCOVERY_HOOK;
+    $publication->scheduleDiscovery();$publication->scheduleDiscovery();
+    check($GLOBALS['schedule_calls']===1&&wp_next_scheduled($hook)>time(),'duplicate/missing discovery event');
+    unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
+    check($cache->get('automatic-discovery|tours')['window']===1&&wp_next_scheduled($hook)>time(),'worker did not persist continuation');
+    unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
+    $inventory=$cache->get('automatic-discovery|tours');
+    check($inventory['completed_cycle']&&in_array('tours|en|destinations=later|types=cruise',$inventory['signatures'],true),'worker lost later discovery window');
+    $GLOBALS['pages']=[];$queryCount=$GLOBALS['queries'];
+    $cached=$reflection->getMethod('publicationSignatures')->invoke($publication,$profile);
+    check(in_array('tours|en|destinations=later|types=cruise',$cached,true)&&$GLOBALS['pages']===[]&&$GLOBALS['queries']===$queryCount,'sitemap repeated discovery queries');
+    $config->migration='future_schema_unsupported';$publication->scheduleDiscovery();
+    check(wp_next_scheduled($hook)===false,'blocked migration retained job');
+    $config->migration='ready';$config->on=false;$publication->scheduleDiscovery();
+    check(wp_next_scheduled($hook)===false,'disabled global scheduled job');
+    $config->on=true;$profiles->profiles=[];$publication->scheduleDiscovery();
+    check(wp_next_scheduled($hook)===false,'no auto profiles scheduled job');
+    $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
+    $deactivation=explode('});',explode('register_deactivation_hook(__FILE__, static function () {',$entry,2)[1],2)[0];
+    check(strpos($deactivation,"wp_clear_scheduled_hook('dfsb_automatic_publication_discovery')")!==false,'deactivation does not clear discovery event');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');
