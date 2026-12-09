@@ -2136,6 +2136,18 @@ final class MAD4B_SCP_Runtime_Convergence {
 		return 'INVALID';
 	}
 
+	/** The same live evidence and current persisted certificate need no renewal. */
+	private static function skill_certification_current( array $live, array $persisted ) {
+		return true === ( $live['ready'] ?? null )
+			&& 'read_only_live_inspection' === ( $live['persistence'] ?? null )
+			&& true === ( $persisted['ready'] ?? null )
+			&& true === ( $persisted['build_identity_current'] ?? null )
+			&& is_string( $live['evidence_digest'] ?? null )
+			&& 1 === preg_match( '/^[a-f0-9]{64}$/D', $live['evidence_digest'] )
+			&& is_string( $persisted['evidence_digest'] ?? null )
+			&& hash_equals( $live['evidence_digest'], $persisted['evidence_digest'] );
+	}
+
 	private static function run_safe_phases( $source, array $plan, $automatic_ticket = null ) {
 		$lock = self::acquire_lock();
 		if ( is_wp_error( $lock ) ) return $lock;
@@ -2214,16 +2226,23 @@ final class MAD4B_SCP_Runtime_Convergence {
 					$changed = array_values( array_unique( $changed ) );
 				}
 
-				// A healthy live Skill graph still needs build-bound persisted evidence
-				// after every package replacement. This is explicit lifecycle work and is
-				// never performed by passive/protocol status reads.
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'certify' );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$observed = MAD4B_SCP_Skill_Runtime_Certification::observe( true );
-				if ( ! is_array( $observed ) || empty( $observed['ready'] ) ) {
-					return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Managed Skills are live-ready but current-build certification could not be persisted.' );
-				}
+				// Reuse the live inspection already performed in this slice.
+				// Only missing, stale or changed evidence needs certification work.
 				$skills_persisted = MAD4B_SCP_Skill_Runtime_Certification::persisted_status();
+				$certification_changed = ! self::skill_certification_current( $skills, $skills_persisted );
+				if ( $certification_changed ) {
+					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket, 'certify' );
+					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+					$observed = MAD4B_SCP_Skill_Runtime_Certification::observe( true );
+					if ( ! is_array( $observed ) || empty( $observed['ready'] ) ) {
+						return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Managed Skills are live-ready but current-build certification could not be persisted.' );
+					}
+					$skills_persisted = MAD4B_SCP_Skill_Runtime_Certification::persisted_status();
+					if ( ! is_string( $observed['evidence_digest'] ?? null )
+						|| ! is_string( $skills_persisted['evidence_digest'] ?? null )
+						|| ! hash_equals( $observed['evidence_digest'], $skills_persisted['evidence_digest'] ) )
+						return new WP_Error( 'mad4b_runtime_convergence_skills_persist_failed', 'Skill certification evidence readback does not match the recorded observation.' );
+				}
 				if ( empty( $skills_persisted['ready'] ) || empty( $skills_persisted['build_identity_current'] ) ) {
 					return new WP_Error( 'mad4b_runtime_convergence_skills_persisted_identity_stale', 'Managed Skills persisted certification is not bound to the exact current build.', array(
 						'stale_reasons' => isset( $skills_persisted['stale_reasons'] ) ? $skills_persisted['stale_reasons'] : array(),
@@ -2238,8 +2257,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 						}
 					}
 				}
-				$changed[] = 'managed_skills_certification';
-				$changed = array_values( array_unique( $changed ) );
+				if ( $certification_changed ) {
+					$changed[] = 'managed_skills_certification';
+					$changed = array_values( array_unique( $changed ) );
+				}
 			}
 
 			$continuation_result = array();

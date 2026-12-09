@@ -176,3 +176,21 @@ foreach ( array(
     array( null, 'INVALID' ),
 ) as $case ) assert_guided( $outcome->invoke( null, $case[0] ) === $case[1], 'Actual continuation outcome ' . $case[1] );
 echo "Continuation slice outcome: PASS (8 cases)\n";
+
+$skill_current = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'skill_certification_current' );
+if ( PHP_VERSION_ID < 80100 ) $skill_current->setAccessible( true );
+$live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'evidence_digest' => str_repeat( 'a', 64 ) );
+$persisted = array( 'ready' => true, 'build_identity_current' => true, 'evidence_digest' => str_repeat( 'a', 64 ) );
+assert_guided( $skill_current->invoke( null, $live, $persisted ), 'Current identical Skill evidence must be a no-op' );
+foreach ( array(
+    array( array( 'ready' => false ), array() ),
+    array( array( 'persistence' => 'historical_evidence_only' ), array() ),
+    array( array( 'evidence_digest' => '' ), array( 'evidence_digest' => '' ) ),
+    array( array(), array( 'ready' => false ) ),
+    array( array(), array( 'build_identity_current' => false ) ),
+    array( array(), array( 'evidence_digest' => str_repeat( 'b', 64 ) ) ),
+    array( array(), array( 'evidence_digest' => null ) ),
+) as $case ) {
+    assert_guided( ! $skill_current->invoke( null, array_replace( $live, $case[0] ), array_replace( $persisted, $case[1] ) ), 'Missing or changed Skill evidence must renew through the original guarded path' );
+}
+echo "Current Skill certification no-op: PASS (8 cases)\n";
