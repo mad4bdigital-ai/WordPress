@@ -87,4 +87,4 @@ add_action('wp_head', static function (): void {
 })();
 </script>
 HTML;
-}, 17);
+}, 18);
