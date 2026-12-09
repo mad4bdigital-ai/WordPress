@@ -262,7 +262,26 @@ trait MAD4B_SCP_Content_Readiness_Browser_Events_Trait {
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,2)',$lock))!==1)return false;
         try {
             $queue=(array)get_option(self::BROWSER_QUEUE,[]);
-            $key=hash('sha256',$reason.'|'.$object_id);
+            // Retired template events cannot retain a stable object-specific scope.
+            // Consolidate under the existing queue lock, without touching recovery jobs.
+            $retired=false;
+            foreach($queue as $pending_key=>$pending){
+                if(!is_array($pending)||!in_array($pending['reason']??null,['template_changed','template_status_changed'],true))continue;
+                $id=(int)($pending['object_id']??0);
+                if($id>0&&get_post_status($id)!=='publish'){
+                    unset($queue[$pending_key]);
+                    $retired=true;
+                }
+            }
+            if(in_array($reason,['template_changed','template_status_changed'],true)&&$object_id>0&&get_post_status($object_id)!=='publish'){
+                $reason='sitewide_recheck';$object_id=0;
+            }
+            // Advance the generation so pre-retirement receipts cannot close the new scope.
+            if($retired&&$reason!=='sitewide_recheck'){
+                $queue['sitewide']=['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
+            }
+            if($reason==='sitewide_recheck'&&$object_id===0)unset($queue[hash('sha256','sitewide_recheck|0')]);
+            $key=$reason==='sitewide_recheck'&&$object_id===0?'sitewide':hash('sha256',$reason.'|'.$object_id);
             $previous=$queue[$key]??null;
             $queue[$key]=['reason'=>$reason,'object_id'=>$object_id,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];
             if($reason==='native_index_repaired'){

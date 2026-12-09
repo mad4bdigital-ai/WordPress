@@ -26,6 +26,8 @@ def reconstruct(facade, bodies):
 # A changed or missing anchor fails closed instead of silently refreshing the baseline.
 APPROVED_CHANGES = [
     ("        add_action('wp',[MAD4B_SCP_Elementor_Runtime_Trace::class,'register'],100);\n", ""),
+    # Explicit lifecycle integration; the historical extraction baseline remains unchanged.
+    ("            // Retired template events cannot retain a stable object-specific scope.\n            // Consolidate under the existing queue lock, without touching recovery jobs.\n            $retired=false;\n            foreach($queue as $pending_key=>$pending){\n                if(!is_array($pending)||!in_array($pending['reason']??null,['template_changed','template_status_changed'],true))continue;\n                $id=(int)($pending['object_id']??0);\n                if($id>0&&get_post_status($id)!=='publish'){\n                    unset($queue[$pending_key]);\n                    $retired=true;\n                }\n            }\n            if(in_array($reason,['template_changed','template_status_changed'],true)&&$object_id>0&&get_post_status($object_id)!=='publish'){\n                $reason='sitewide_recheck';$object_id=0;\n            }\n            // Advance the generation so pre-retirement receipts cannot close the new scope.\n            if($retired&&$reason!=='sitewide_recheck'){\n                $queue['sitewide']=['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];\n            }\n            if($reason==='sitewide_recheck'&&$object_id===0)unset($queue[hash('sha256','sitewide_recheck|0')]);\n            $key=$reason==='sitewide_recheck'&&$object_id===0?'sitewide':hash('sha256',$reason.'|'.$object_id);\n            $previous=$queue[$key]??null;", "            $key=hash('sha256',$reason.'|'.$object_id);\n            $previous=$queue[$key]??null;"),
     ("$dependency_snapshot=null;$direct_invocation_candidates=[];$direct_invocation_inventory=[];$direct_invocation_dynamic_sites=[];",
      "$dependency_snapshot=null;"),
     ("'root'=>'elementor_template:'.$id,'include_direct_invocations'=>true,'include_diagnostics'=>true",
@@ -89,7 +91,7 @@ class Extraction(unittest.TestCase):
         self.assertNotEqual(reconstruct(facade,modified),original)
     def test_approved_integrations_are_exact_and_required(self):
         # The historical baseline is never silently advanced.
-        self.assertEqual(len(APPROVED_CHANGES), 6)
+        self.assertEqual(len(APPROVED_CHANGES), 7)
         for current, baseline in APPROVED_CHANGES:
             self.assertNotEqual(current, baseline)
             with self.assertRaises(AssertionError):

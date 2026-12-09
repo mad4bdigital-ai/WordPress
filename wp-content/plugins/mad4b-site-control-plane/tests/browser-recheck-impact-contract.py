@@ -131,3 +131,6 @@ assert "'_elementor_data','_elementor_page_settings'" in s
 assert "!self::browser_index_response_fresh($input,$item,$validated_raw)" in s
 assert "$receipt['request_started_ms']>$item['origin_acknowledged_ms']" in s
 assert "($item['origin_pending']??null)!==false" in s
+
+# Execute queue lifecycle regression alongside the existing impact contract.
+subprocess.run(['php',str(source.parent.parent / 'tests/browser-template-retirement-queue-runtime.php')],check=True)
