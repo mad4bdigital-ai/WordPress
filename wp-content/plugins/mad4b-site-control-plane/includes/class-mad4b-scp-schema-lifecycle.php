@@ -42,22 +42,34 @@ final class MAD4B_SCP_Schema_Lifecycle {
 	public static function complete_after_schema( $source = 'lifecycle' ) {
 		if ( ! MAD4B_SCP_Schema::is_ready() || ! MAD4B_SCP_Schema::critical_ready() )
 			return new WP_Error( 'mad4b_schema_lifecycle_physical_readback_failed', 'Schema lifecycle requires a ready physical schema.' );
-		$source = sanitize_key( (string) $source );
+		return self::complete_installed_schema( $source, 'activation' === sanitize_key( (string) $source ) );
+	}
+
+	private static function attempt_state( $source ) {
+		$state = get_option( self::STATE_OPTION, array() );
+		if ( ! is_array( $state ) ) $state = array();
+		$state['contract'] = self::CONTRACT;
+		$state['schema_version'] = MAD4B_SCP_Schema::VERSION;
+		$state['package_identity'] = self::package_identity();
+		$state['source'] = sanitize_key( (string) $source );
+		$state['attempted_at'] = gmdate( 'c' );
+		return $state;
+	}
+
+	private static function complete_installed_schema( $source, $recheck_storage ) {
+		if ( ! MAD4B_SCP_Schema::is_ready() || ! MAD4B_SCP_Schema::critical_ready() )
+			return self::record_failure( self::attempt_state( $source ), 'blocked',
+				new WP_Error( 'mad4b_schema_lifecycle_physical_readback_failed', 'Schema lifecycle requires a ready physical schema.' ) );
 		$state = get_option( self::STATE_OPTION, array() );
 		if ( ! is_array( $state ) ) $state = array();
 		// An unchanged, already finalized package does not need a new
 		// completion timestamp or another option write on every convergence.
 		$already_complete = self::completion_matches( $state );
-		if ( $already_complete && 'activation' !== $source ) {
+		if ( $already_complete && ! $recheck_storage ) {
 			wp_clear_scheduled_hook( self::CRON_HOOK );
 			return true;
 		}
-		$now = gmdate( 'c' );
-		$state['contract'] = self::CONTRACT;
-		$state['schema_version'] = MAD4B_SCP_Schema::VERSION;
-		$state['package_identity'] = self::package_identity();
-		$state['source'] = sanitize_key( (string) $source );
-		$state['attempted_at'] = $now;
+		$state = self::attempt_state( $source );
 		// A physical schema alone is not a completed lifecycle. Reuse the
 		// original audit/keyring preparation before publishing a fresh marker.
 		$prepared = self::prepare_lifecycle_storage( $state );
@@ -283,23 +295,13 @@ final class MAD4B_SCP_Schema_Lifecycle {
 			if ( is_wp_error( $lease_refresh ) ) return $lease_refresh;
 		}
 		$result = MAD4B_SCP_Schema::install_or_upgrade();
-		$state = get_option( self::STATE_OPTION, array() );
-		if ( ! is_array( $state ) ) $state = array();
-		$state['contract'] = self::CONTRACT;
-		$state['package_identity'] = self::package_identity();
-		$state['attempted_at'] = gmdate( 'c' );
-		$state['schema_version'] = MAD4B_SCP_Schema::VERSION;
-		$state['source'] = sanitize_key( (string) $source );
-		if ( is_wp_error( $result ) ) return self::record_failure( $state, 'blocked', $result );
+		if ( is_wp_error( $result ) ) return self::record_failure( self::attempt_state( $source ), 'blocked', $result );
 		if ( '' !== self::$active_lock_token ) {
 			$lease_refresh = self::refresh_lock( self::$active_lock_token );
 			if ( is_wp_error( $lease_refresh ) ) return $lease_refresh;
 		}
-		$prepared = self::prepare_lifecycle_storage( $state );
-		if ( true !== $prepared ) return $prepared;
-		$state = self::completed_state( $state );
-		if ( ! self::persist_completion( $state ) )
-			return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion could not be verified in persistent storage.' );
+		$completion = self::complete_installed_schema( $source, true );
+		if ( true !== $completion ) return $completion;
 		if ( class_exists( 'MAD4B_SCP_Runtime_Convergence' ) && method_exists( 'MAD4B_SCP_Runtime_Convergence', 'mark_activation_pending' ) ) MAD4B_SCP_Runtime_Convergence::mark_activation_pending();
 		return true;
 	}

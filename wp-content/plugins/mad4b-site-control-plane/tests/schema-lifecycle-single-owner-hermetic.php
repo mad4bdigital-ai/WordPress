@@ -16,7 +16,7 @@ function current_user_can($c){return $c==='manage_options';}
 class MAD4B_SCP_Schema {
  const VERSION=42; const MIGRATION_ID='fixture';
  static function is_ready(){return true;}
- static function critical_ready(){return true;}
+ static function critical_ready(){return $GLOBALS['phase']!=='physical_blocked';}
  static function migration_contract_sha256(){return str_repeat('a',64);}
  static function install_or_upgrade(){++$GLOBALS['install'];return $GLOBALS['phase']==='blocked'?new WP_Error('schema_failure'):true;}
 }
@@ -39,7 +39,7 @@ function check($ok,$message){if(!$ok)throw new RuntimeException($message);}
 $c=MAD4B_SCP_Schema_Lifecycle::class;
 $_SERVER['REQUEST_METHOD']='POST';
 foreach(['scheduled','admin','explicit'] as $lane){
- foreach(['ready','blocked','audit_blocked','crypto_blocked','busy'] as $phase){
+ foreach(['ready','blocked','audit_blocked','crypto_blocked','busy','physical_blocked'] as $phase){
   $GLOBALS['phase']=$phase;
   $GLOBALS['busy']=$phase==='busy';
   $GLOBALS['options']=[$c::STATE_OPTION=>['attempts'=>2]];
@@ -55,7 +55,8 @@ foreach(['scheduled','admin','explicit'] as $lane){
   }
   check($GLOBALS['release']===1&&$GLOBALS['install']===1,'One worker and release');
   $state=$GLOBALS['options'][$c::STATE_OPTION];
-  check($state['state']===$phase,'Actual phase recorded');
+  check($state['state']===($phase==='physical_blocked'?'blocked':$phase),'Actual phase recorded');
+  if($phase==='physical_blocked')check($state['error_code']==='mad4b_schema_lifecycle_physical_readback_failed','Successful install return is not physical proof');
   if($phase==='ready'){
    check($state['attempts']===0&&$GLOBALS['pending']===1&&count($GLOBALS['events'])===1,'Successful completion');
   }else{
@@ -65,7 +66,7 @@ foreach(['scheduled','admin','explicit'] as $lane){
   }
  }
 }
-echo "Single schema lifecycle owner: PASS (15 cases)\n";
+echo "Single schema lifecycle owner: PASS (18 cases)\n";
 // Runtime completion must not clear an audit or crypto failure merely
 // because the migration receipt and physical tables are ready.
 foreach ( ['audit_blocked','crypto_blocked'] as $phase ) {
@@ -84,3 +85,13 @@ foreach ( ['audit_blocked','crypto_blocked'] as $phase ) {
  check($c::mark_current_package_applied('runtime_convergence')&&$GLOBALS['options'][$c::STATE_OPTION]===$completed,'Already completed marker stays no-op');
 }
 echo "Unified lifecycle completion storage: PASS (12 checks)\n";
+$GLOBALS['phase']='ready';
+$GLOBALS['busy']=false;
+$GLOBALS['events']=[];
+$state=$GLOBALS['options'][$c::STATE_OPTION];
+check($c::reconcile('explicit')===true,'Explicit repair succeeds on existing marker');
+check($GLOBALS['options'][$c::STATE_OPTION]===$state,'Explicit healthy repair preserves completion marker');
+$GLOBALS['phase']='audit_blocked';
+check(is_wp_error($c::reconcile('explicit')),'Explicit repair checks storage even with complete marker');
+check($GLOBALS['options'][$c::STATE_OPTION]['state']==='audit_blocked','Explicit repair cannot mask failed audit');
+echo "Explicit completion continuity: PASS (4 checks)\n";
