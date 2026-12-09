@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\SEO;
 
+require_once __DIR__ . '/AutomaticPublication.php';
+
 use DynamicFilterSEOBridge\Config\Configuration;
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
 

@@ -3,56 +3,149 @@ namespace DynamicFilterSEOBridge\SEO;
 
 use DynamicFilterSEOBridge\Language\LanguageResolverInterface;
 
-/** Automatic candidates, never a standalone publication or configuration grant. */
+/** Bounded native discovery, never a standalone publication/configuration grant. */
 final class AutomaticPublication {
     private const MAX_CANDIDATES = 500;
     private const MAX_TERM_QUERIES = 40;
+    private const MAX_POST_SAMPLE = 120;
+    private const MAX_MULTI_SHAPES = 20;
+    private const MAX_PER_POST_SHAPE = 16;
 
     public static function allows(array $profile, array $filters): bool {
+        $depth=count($filters);
         if (empty($profile['enabled']) || empty($profile['publication']['auto_publish'])
-            || empty($profile['publication']['metadata']) || count($filters)!==1
+            || empty($profile['publication']['metadata']) || $depth<1
+            || $depth>max(1,(int)($profile['max_filters']??3))
             || count((array)($profile['routes']??array()))!==1
             || ($profile['canonical_mode']??'filtered')!=='filtered') return false;
-        $taxonomy=(string)array_key_first($filters);
-        return $taxonomy!=='' && !empty($filters[$taxonomy])
-            && in_array($taxonomy,(array)($profile['allowed_taxonomy_sets']??array()),true)
-            && !empty($profile['taxonomy_rules'][$taxonomy]['index_single']);
+        ksort($filters,SORT_STRING);
+        if (!in_array(implode('+',array_keys($filters)),(array)($profile['allowed_taxonomy_sets']??array()),true)) return false;
+        foreach ($filters as $taxonomy=>$slug) {
+            if (!is_string($slug) || $slug==='' || !isset($profile['taxonomy_rules'][$taxonomy])
+                || !self::publicTaxonomy($profile,(string)$taxonomy)) return false;
+        }
+        return $depth!==1 || !empty($profile['taxonomy_rules'][array_key_first($filters)]['index_single']);
+    }
+
+    private static function publicTaxonomy(array $profile,string $taxonomy): bool {
+        if (!function_exists('get_taxonomy')) return false;
+        $object=get_taxonomy($taxonomy);
+        return $object && !empty($object->public)
+            && (bool)array_intersect((array)$object->object_type,(array)($profile['post_types']??array()));
+    }
+
+    private static function exactSlug($term,string $taxonomy,string $language,LanguageResolverInterface $languages): string {
+        if (!$term instanceof \WP_Term || $term->taxonomy!==$taxonomy) return '';
+        $resolved=$languages->resolve($term,$taxonomy,$language);
+        $translated=$resolved['term']??null;
+        if (!empty($resolved['translation_fallback']) || !$translated instanceof \WP_Term
+            || $translated->taxonomy!==$taxonomy || (int)$translated->term_id!==(int)$term->term_id) return '';
+        return sanitize_title((string)$translated->slug);
+    }
+
+    private static function signature(array $profile,string $language,array $filters): string {
+        ksort($filters,SORT_STRING);
+        $parts=[sanitize_key((string)$profile['id']),$language];
+        foreach ($filters as $taxonomy=>$slug) $parts[]=$taxonomy.'='.$slug;
+        return implode('|',$parts);
     }
 
     public static function signatures(array $profile, LanguageResolverInterface $languages): array {
-        $out=array_values(array_unique((array)($profile['indexable_combinations']??array())));
-        $out=array_slice($out,0,self::MAX_CANDIDATES);
+        $out=array_slice(array_values(array_unique((array)($profile['indexable_combinations']??array()))),0,self::MAX_CANDIDATES);
         if (empty($profile['enabled']) || empty($profile['publication']['auto_publish'])
             || empty($profile['publication']['metadata']) || !function_exists('get_terms')) return $out;
         $seen=array_fill_keys(array_map('strtolower',$out),true);
         $queries=0;
+        $add=static function(string $signature)use(&$out,&$seen):void{
+            if(count($out)<self::MAX_CANDIDATES && !isset($seen[strtolower($signature)])) {
+                $seen[strtolower($signature)]=true;$out[]=$signature;
+            }
+        };
         foreach (array_keys($languages->activeLanguages()) as $language) {
             $language=sanitize_key((string)$language);
             if ($language==='') continue;
+            // Reserve room for observed combinations before the single-term list.
+            if(count($out)<self::MAX_CANDIDATES && $queries<self::MAX_TERM_QUERIES) {
+                $queries++;
+                foreach(self::observedMulti($profile,$languages,$language) as $signature) $add($signature);
+            }
             foreach (array_keys((array)($profile['taxonomy_rules']??array())) as $taxonomy) {
                 if(count($out)>=self::MAX_CANDIDATES || $queries>=self::MAX_TERM_QUERIES) return $out;
-                if(!self::allows($profile,array($taxonomy=>'candidate'))) continue;
-                $object=get_taxonomy($taxonomy);
-                if(!$object || empty($object->public) || !array_intersect((array)$object->object_type,(array)($profile['post_types']??array()))) continue;
+                if(!self::allows($profile,[$taxonomy=>'candidate'])) continue;
                 $queries++;
-                $execution=$languages->executeInLanguage($language,static function()use($taxonomy){
-                    return get_terms(array('taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::MAX_CANDIDATES,'orderby'=>'term_id','order'=>'ASC'));
+                $execution=$languages->executeInLanguage($language,static function()use($taxonomy,$language,$languages,$profile){
+                    $terms=get_terms(['taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::MAX_CANDIDATES,'orderby'=>'term_id','order'=>'ASC']);
+                    if(!is_array($terms)) return [];
+                    $signatures=[];
+                    foreach($terms as $term){
+                        $slug=self::exactSlug($term,$taxonomy,$language,$languages);
+                        if($slug!=='') $signatures[]=self::signature($profile,$language,[$taxonomy=>$slug]);
+                    }
+                    return $signatures;
                 });
                 if(empty($execution['available']) || !is_array($execution['result']??null)) continue;
-                foreach($execution['result'] as $term){
-                    if(count($out)>=self::MAX_CANDIDATES) return $out;
-                    if(!$term instanceof \WP_Term || $term->taxonomy!==$taxonomy) continue;
-                    $resolved=$languages->resolve($term,$taxonomy,$language);
-                    if(!empty($resolved['translation_fallback']) || !($resolved['term']??null) instanceof \WP_Term) continue;
-                    $translated=$resolved['term'];
-                    if($translated->taxonomy!==$taxonomy || (int)$translated->term_id!==(int)$term->term_id) continue;
-                    $slug=sanitize_title((string)$translated->slug);
-                    if(!self::allows($profile,array($taxonomy=>$slug))) continue;
-                    $signature=sanitize_key((string)$profile['id']).'|'.$language.'|'.$taxonomy.'='.$slug;
-                    if(!isset($seen[$signature])) {$seen[$signature]=true;$out[]=$signature;}
-                }
+                foreach($execution['result'] as $signature) $add($signature);
             }
         }
         return $out;
+    }
+
+    /** Only combinations attached to the SAME published object; never a
+     * Cartesian product of unrelated site-wide taxonomy inventories. */
+    private static function observedMulti(array $profile,LanguageResolverInterface $languages,string $language): array {
+        if(!function_exists('get_posts') || !function_exists('wp_get_object_terms')) return [];
+        $shapes=[];$taxonomies=[];
+        foreach((array)($profile['allowed_taxonomy_sets']??[]) as $shape) {
+            $keys=explode('+',(string)$shape);
+            if(count($keys)<2 || count($keys)!==count(array_unique($keys))
+                || !self::allows($profile,array_fill_keys($keys,'candidate'))) continue;
+            $shapes[]=$keys;
+            $taxonomies=array_merge($taxonomies,$keys);
+            if(count($shapes)>=self::MAX_MULTI_SHAPES) break;
+        }
+        if(!$shapes) return [];
+        $execution=$languages->executeInLanguage($language,static function()use($profile,$languages,$language,$shapes,$taxonomies){
+            $ids=get_posts(['post_type'=>array_values((array)$profile['post_types']),'post_status'=>'publish',
+                'has_password'=>false,'numberposts'=>self::MAX_POST_SAMPLE,'fields'=>'ids','orderby'=>'ID','order'=>'ASC',
+                'suppress_filters'=>false,'ignore_sticky_posts'=>true]);
+            if(!is_array($ids) || !$ids) return [];
+            $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids)))),0,self::MAX_POST_SAMPLE);
+            $terms=wp_get_object_terms($ids,array_values(array_unique($taxonomies)),['fields'=>'all_with_object_id','orderby'=>'term_id','order'=>'ASC']);
+            if(!is_array($terms)) return [];
+            $allowedIds=array_fill_keys($ids,true);$byPost=[];
+            foreach($terms as $term) {
+                if(!$term instanceof \WP_Term || !isset($allowedIds[(int)($term->object_id??0)])) continue;
+                $slug=self::exactSlug($term,(string)$term->taxonomy,$language,$languages);
+                if($slug==='') continue;
+                $bucket=&$byPost[(int)$term->object_id][$term->taxonomy];
+                if(!is_array($bucket)) $bucket=[];
+                if(count($bucket)<self::MAX_PER_POST_SHAPE) $bucket[$slug]=true;
+                unset($bucket);
+            }
+            $out=[];
+            foreach($byPost as $assigned) {
+                foreach($shapes as $keys) {
+                    $rows=[[]];
+                    foreach($keys as $taxonomy) {
+                        if(empty($assigned[$taxonomy])) {$rows=[];break;}
+                        $next=[];
+                        foreach($rows as $row) {
+                            foreach(array_keys($assigned[$taxonomy]) as $slug) {
+                                $next[]=$row+[$taxonomy=>$slug];
+                                if(count($next)>=self::MAX_PER_POST_SHAPE) break 2;
+                            }
+                        }
+                        $rows=$next;
+                    }
+                    foreach($rows as $row) {
+                        $signature=self::signature($profile,$language,$row);
+                        $out[$signature]=true;
+                        if(count($out)>=self::MAX_CANDIDATES) return array_keys($out);
+                    }
+                }
+            }
+            return array_keys($out);
+        });
+        return !empty($execution['available']) && is_array($execution['result']??null) ? $execution['result'] : [];
     }
 }

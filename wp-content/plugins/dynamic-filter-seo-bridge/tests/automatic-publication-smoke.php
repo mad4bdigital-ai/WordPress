@@ -4,11 +4,22 @@ namespace DynamicFilterSEOBridge\Config {
     class ProfileRegistry { public static function taxonomySetSignature($f){$keys=array_keys($f);sort($keys);return implode('+',$keys);} }
 }
 namespace {
-    class WP_Term { public $term_id,$taxonomy,$slug; public function __construct($id,$taxonomy,$slug){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;} }
+    class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
     function sanitize_title($v){return sanitize_key($v);}
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
     function get_terms($args){$GLOBALS['queries']++;return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];}
+    function get_posts($args){
+        check($args['post_status']==='publish' && $args['suppress_filters']===false && $args['has_password']===false && $args['numberposts']<=120,'unsafe discovery query');
+        return [10,11,12];
+    }
+    function wp_get_object_terms($ids,$taxonomies,$args){
+        check($args['fields']==='all_with_object_id','object membership required');
+        return [new WP_Term(1,'destinations','cairo',10),new WP_Term(3,'types','day',10),
+            new WP_Term(4,'destinations','luxor',11),new WP_Term(5,'types','package',12),
+            new WP_Term(2,'destinations','missing-translation',12),
+            new WP_Term(6,'types','private',99)];
+    }
     function check($ok,$message){if(!$ok)throw new \RuntimeException($message);}
     $root=dirname(__DIR__).'/includes/';
     require $root.'Language/LanguageResolverInterface.php';
@@ -34,7 +45,7 @@ namespace {
     $lang=new Languages();$GLOBALS['queries']=0;
     $helper=\DynamicFilterSEOBridge\SEO\AutomaticPublication::class;
     $signatures=$helper::signatures($profile,$lang);
-    check(count($signatures)===4&&in_array('tours|es|destinations=cairo',$signatures,true),'automatic sitemap candidates / language scope');
+    check(count($signatures)===7&&in_array('tours|es|destinations=cairo',$signatures,true),'automatic sitemap candidates / language scope');
     check(!in_array('tours|es|destinations=missing-translation',$signatures,true)&&$GLOBALS['queries']===2,'translation fallback or forbidden shape discovered');
     $ctx=['profile'=>$profile,'profile_id'=>'tours','language'=>'en','active'=>true,'in_scope'=>true,'scope_valid'=>true,'runtime_ready'=>true,
         'filters'=>['destinations'=>'cairo'],'provider_observed'=>true,'provider_observation_matches_url'=>true,'content_readiness'=>['ready'=>true],
@@ -49,6 +60,17 @@ namespace {
     $bad=$ctx;$bad['evidence_only']=true;$bad['publication_evaluation']=true;check($policy->decide($bad)['index']===false,'missing background provider evidence bypass');
     $bad=$ctx;$bad['profile']['publication']['auto_publish']=false;$bad['combination_authority']=$registry->evaluate($bad);check($policy->decide($bad)['index']===false,'disabled auto mode bypass');
     check($helper::signatures($bad['profile'],$lang)===$profile['indexable_combinations'],'disabled auto mode discovered terms');
-    check(!$helper::allows($profile,['destinations'=>'cairo','types'=>'day']),'unobserved multi-term discovery');
+    check(in_array('tours|es|destinations=cairo|types=day',$signatures,true),'observed pair missing');
+    check(!in_array('tours|en|destinations=luxor|types=day',$signatures,true),'unrelated objects cross-multiplied');
+    check(!in_array('tours|es|destinations=missing-translation|types=package',$signatures,true),'missing translation pair admitted');
+    check(!in_array('tours|en|destinations=cairo|types=private',$signatures,true),'unrequested object admitted');
+    check($helper::allows($profile,['destinations'=>'cairo','types'=>'day']),'configured multi shape rejected');
+    check(!$helper::allows($profile,['destinations'=>'cairo','other'=>'day']),'unconfigured shape admitted');
+    $multi=$ctx;$multi['filters']=['destinations'=>'cairo','types'=>'day'];$multi['combination_authority']=$registry->evaluate($multi);
+    check($multi['combination_authority']['source']==='automatic_profile_policy'&&$policy->decide($multi)['index']===true,'eligible pair required manual approval');
+    $multi['content_readiness']=['ready'=>true,'required'=>false,'reasons'=>['insufficient_unique_copy']];
+    check($policy->decide($multi)['index']===false,'optional-content setting must not promote thin automatic page');
+    $multi['content_readiness']=['ready'=>true];$multi['result_count_authoritative']=false;
+    check($policy->decide($multi)['index']===false,'unverified pair count admitted');
     echo "DFSB_AUTOMATIC_PUBLICATION: PASS\n";
 }

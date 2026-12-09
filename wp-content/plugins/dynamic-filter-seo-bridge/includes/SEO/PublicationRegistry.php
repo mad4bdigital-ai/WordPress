@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\SEO;
 
+require_once __DIR__ . '/AutomaticPublication.php';
+
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 
 use DynamicFilterSEOBridge\Config\Configuration;
