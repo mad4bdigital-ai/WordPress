@@ -129,7 +129,7 @@ final class MAD4B_SCP_Mutation_Principal {
                 return new WP_Error( 'mad4b_principal_native_ability_unmapped', 'This adapter has no native WordPress principal mapping.' );
             if ( ! self::mutation_policy_verified() )
                 return new WP_Error( 'mad4b_principal_write_denied', 'Site mutation policy denied the WordPress actor.' );
-            $cap = MAD4B_SCP_Delegation_Mode::authorize_ability( $identity, $ability, $input );
+            $cap = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability( $identity, $ability, $input );
             if ( is_wp_error( $cap ) || true !== $cap )
                 return is_wp_error( $cap ) ? $cap : new WP_Error( 'mad4b_principal_cap_denied', 'WordPress permission denied.' );
             if ( ! self::schema_ready() )

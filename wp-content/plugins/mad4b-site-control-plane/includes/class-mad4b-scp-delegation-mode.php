@@ -381,6 +381,15 @@ final class MAD4B_SCP_Delegation_Mode {
      */
     public static function authorize_ability( $identity, $ability_name, $input ) {
         if ( self::INDEPENDENT === self::mode_for_identity( $identity ) ) return true;
+        return self::authorize_delegated_ability( $identity, $ability_name, $input );
+    }
+
+    /**
+     * A caller that selected the WordPress principal must reverify that
+     * principal, not silently switch to the independent lane. This checks
+     * capabilities only; the original mutation/provider guards still apply.
+     */
+    public static function authorize_delegated_ability( $identity, $ability_name, $input ) {
         $user = self::verified_wordpress_user( $identity );
         if ( ! $user ) return new WP_Error( 'mad4b_delegation_identity_unverified',
             'An authenticated, enrolled WordPress user must be verified for the delegated MCP request.' );
@@ -559,7 +568,7 @@ final class MAD4B_SCP_Delegation_Mode {
                 || in_array( $input['ability'], array( 'mad4b/write-execute', 'mad4b/approval-plan' ), true ) )
                 return new WP_Error( 'mad4b_delegation_nested_target_invalid',
                     'A bounded, non-recursive target is required for delegated write planning.' );
-            return self::authorize_ability( $identity, $input['ability'], $input['input'] );
+            return self::authorize_delegated_ability( $identity, $input['ability'], $input['input'] );
         }
 
         if ( in_array( $ability_name, array( 'mad4b/plugin-activate', 'mad4b/plugin-deactivate' ), true ) ) {

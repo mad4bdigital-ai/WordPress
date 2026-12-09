@@ -616,7 +616,7 @@ final class MAD4B_SCP_Abilities {
 				|| empty( $input['_mad4b_approval_ticket_id'] )
 				|| ! is_string( $input['_mad4b_approval_ticket_id'] ) )
 				return new WP_Error( 'mad4b_delegation_prepared_draft_only', 'Verified delegated write dispatch requires a prepared draft target and exact approval-ticket reference.' );
-			$capability_guard = MAD4B_SCP_Delegation_Mode::authorize_ability(
+			$capability_guard = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability(
 				$delegation_identity, $ability_name, $input['input'] );
 			if ( is_wp_error( $capability_guard ) || true !== $capability_guard )
 				return is_wp_error( $capability_guard ) ? $capability_guard

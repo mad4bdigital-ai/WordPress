@@ -8,7 +8,7 @@ $GLOBALS['admin']=true;$GLOBALS['enrolled']=true;$GLOBALS['origin']=true;
 $GLOBALS['write']=true;$GLOBALS['schema']=true;$GLOBALS['identity']=[];$GLOBALS['writes']=0;$GLOBALS['session_valid']=true;
 function sanitize_key($s){return strtolower(preg_replace("/[^a-z0-9_-]/i","",(string)$s));}
 function absint($v){return abs((int)$v);}
-function get_option($key,$default=null){return $default;}
+function get_option($key,$default=null){return $key==='mad4b_mcp_principal_mode'?($GLOBALS['mode']??$default):$default;}
 function get_current_user_id(){return $GLOBALS['user_id'];}
 function get_userdata($id){return $id===7?(object)['ID'=>7]:null;}
 function get_user_by($what,$value){return $what==='login' && $value==='demo_admin'?get_userdata(7):null;}
@@ -112,6 +112,25 @@ $GLOBALS['identity']=['authenticated'=>true,'subject_type'=>'oauth'];
 ok('remote subject not treated as local session',!MAD4B_SCP_Delegation_Mode::diagnostic_status()['local_session_observed']);
 $GLOBALS['identity']=[];
 
+// Already-selected native/delegated paths must not treat a lost WP
+// session or mode change as an independent-principal capability pass.
+$GLOBALS['origin']=true;$GLOBALS['write']=true;$GLOBALS['admin']=true;$GLOBALS['enrolled']=true;
+$GLOBALS['cli_user']='7';
+$dmode=MAD4B_SCP_Delegation_Mode::class;
+function get_post($id){return $id===11?(object)['post_type'=>'post']:null;}
+$target=['post_id'=>11,'fields'=>['title'=>'fixture']];
+$GLOBALS['cli_user']='8';
+ok('selected_delegated_path_rejects_changed_cli_actor',is_wp_error($dmode::authorize_delegated_ability([],'seo/update-meta',$target)));
+$GLOBALS['cli_user']='7';$GLOBALS['mode']='independent_nhi';
+ok('selected_delegated_path_rejects_changed_principal_mode',is_wp_error($dmode::authorize_delegated_ability([],'seo/update-meta',$target)));
+ok('independent_mode_legacy_capability_projection_unchanged',true===$dmode::authorize_ability([],'seo/update-meta',$target));
+$GLOBALS['mode']='delegated_user';$GLOBALS['origin']=false;
+ok('selected_delegated_path_requires_site_enrollment',is_wp_error($dmode::authorize_delegated_ability([],'seo/update-meta',$target)));
+$GLOBALS['origin']=true;
+ok('selected_delegated_path_preserves_exact_object_capability',is_wp_error($dmode::authorize_delegated_ability([],'seo/update-meta',$target)));
+$GLOBALS['identity']=['authenticated'=>true,'subject_type'=>'oauth'];
+ok('selected_delegated_path_rejects_unverified_remote_identity',is_wp_error($dmode::authorize_delegated_ability($GLOBALS['identity'],'seo/update-meta',$target)));
+$GLOBALS['identity']=[];
 $GLOBALS['origin']=true;$GLOBALS['schema']=false;ok('schema_not_ready_denied',!$cls::can_mutate());
 $GLOBALS['schema']=true;$GLOBALS['env']='staging';ok('staging_admin_baseline_retained',$cls::can_mutate());
 $GLOBALS['write']=false;ok('staging_write_off_denied',!$cls::can_mutate());

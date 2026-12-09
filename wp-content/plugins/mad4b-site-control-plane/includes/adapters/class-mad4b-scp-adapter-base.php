@@ -209,7 +209,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 				if ( is_array( $subject )
 					&& MAD4B_SCP_Delegation_Mode::DELEGATED
 						=== MAD4B_SCP_Delegation_Mode::mode_for_identity( $subject ) ) {
-					$cap = MAD4B_SCP_Delegation_Mode::authorize_ability( $subject, $ability_name, $input );
+					$cap = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability( $subject, $ability_name, $input );
 					if ( is_wp_error( $cap ) || true !== $cap ) return $cap;
 					$actor = class_exists( 'MAD4B_SCP_Agent_Registry' )
 						? MAD4B_SCP_Agent_Registry::resolve_agent( $subject )
@@ -242,7 +242,7 @@ abstract class MAD4B_SCP_Adapter_Base {
                 $who = MAD4B_SCP_Identity_Context::current();
                 if ( is_array( $who ) &&
                     MAD4B_SCP_Delegation_Mode::verified_wordpress_user( $who ) ) {
-                    $cap = MAD4B_SCP_Delegation_Mode::authorize_ability(
+                    $cap = MAD4B_SCP_Delegation_Mode::authorize_delegated_ability(
                         $who, $ability_name, is_array( $input ) ? $input : array() );
                     if ( is_wp_error( $cap ) || true !== $cap ) return $cap;
                     if ( ! MAD4B_SCP_Mutation_Principal::schema_ready() )
