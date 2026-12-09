@@ -87,5 +87,87 @@ class WorkflowScopeTests(unittest.TestCase):
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'", job)
 
 
+class ConsumerTests(unittest.TestCase):
+    """Synthetic signature-verifier fixtures; no real approval is created."""
+    def setUp(self):
+        BindingTests.setUp(self)
+        self.record = self.invoke()
+        self.binding = self.root / 'first-party-verdict-binding.json'
+        self.binding.write_text(json.dumps(self.record))
+        (self.root/'MAD4B-RELEASE-VERDICT.json').write_bytes(self.verdict.read_bytes())
+        self.statement = {
+            'subject': [{'name': p.name, 'digest': {'sha256': sha(p.read_bytes())}}
+                        for p in (self.package, self.binding)],
+            'predicate': {'runDetails': {'metadata': {'invocationId':
+                'https://github.com/mad4bdigital-ai/WordPress/actions/runs/1/attempts/1'}}}}
+        self.write_bundle()
+
+    git = BindingTests.git
+    invoke = BindingTests.invoke
+
+    def write_bundle(self):
+        import base64
+        (self.root/'attestation-bundle.json').write_text(json.dumps({'dsseEnvelope':{
+            'payload':base64.b64encode(json.dumps(self.statement).encode()).decode()}}))
+
+    def consume(self, *, signature_failure=False, statement_mismatch=False):
+        from unittest.mock import patch
+        from verify_repository_verdict_binding import verify
+        report = json.dumps([{'verificationResult':{'statement':{} if statement_mismatch else self.statement}}])
+        original_run = subprocess.run
+        def invoke(args, **kwargs):
+            if args[0] == 'gh':
+                if signature_failure:
+                    raise subprocess.CalledProcessError(1, args)
+                return subprocess.CompletedProcess(args, 0, report, '')
+            return original_run(args, **kwargs)
+        with patch('verify_repository_verdict_binding.subprocess.run', side_effect=invoke):
+            return verify(self.root, self.root, self.head, '0.4.20', 1)
+
+    def test_consumer_exact_binding(self):
+        result = self.consume()
+        self.assertTrue(result['verified'])
+        self.assertFalse(result['authorizing'])
+        self.assertFalse(result['deployment_authorized'])
+
+    def test_consumer_tampered_binding(self):
+        self.record['authorizing'] = True
+        self.binding.write_text(json.dumps(self.record))
+        with self.assertRaisesRegex(ValueError, 'binding mismatch'):
+            self.consume()
+
+    def test_consumer_wrong_invocation(self):
+        self.statement['predicate']['runDetails']['metadata']['invocationId'] = (
+            'https://github.com/mad4bdigital-ai/WordPress/actions/runs/2/attempts/1')
+        self.write_bundle()
+        with self.assertRaisesRegex(ValueError, 'workflow invocation'):
+            self.consume()
+
+    def test_consumer_missing_binding_subject(self):
+        self.statement['subject'].pop()
+        self.write_bundle()
+        with self.assertRaisesRegex(ValueError, 'missing exact attested subject'):
+            self.consume()
+
+    def test_consumer_modified_verdict(self):
+        (self.root/'MAD4B-RELEASE-VERDICT.json').write_text(json.dumps(self.row,indent=2))
+        with self.assertRaisesRegex(ValueError, 'binding mismatch'):
+            self.consume()
+    def test_consumer_signature_failure(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.consume(signature_failure=True)
+
+    def test_consumer_verified_statement_mismatch(self):
+        with self.assertRaisesRegex(ValueError, 'verified statement differs'):
+            self.consume(statement_mismatch=True)
+
+    def test_consumer_symlink_rejected(self):
+        target = self.root / 'binding-original.json'
+        self.binding.rename(target)
+        self.binding.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, 'missing or unsafe evidence'):
+            self.consume()
+
+
 if __name__ == '__main__':
     unittest.main()

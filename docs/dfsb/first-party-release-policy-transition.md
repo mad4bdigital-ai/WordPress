@@ -36,3 +36,20 @@ self-asserted report can satisfy release trust. Keep MCP write admission
 separate. Retain existing certificate path during migration.
 Test exact positive and negative cases, then qualify staging install and
 rollback. This draft does not approve DFSB 0.4.19 or authorize a site change.
+
+## Repository verdict evidence consumer
+
+The repository-verdict binding has an independent offline-package and live
+attestation verifier. Run it against the exact downloaded verdict artifact:
+
+```sh
+python3 tools/dfsb-neutral/verify_repository_verdict_binding.py \
+  --repo . --directory /path/to/verdict-artifact \
+  --source-sha <merged-master-sha> --version <version> --run-id <run-id>
+```
+
+It recomputes Git/package parity and the verdict binding, requires the
+specific workflow invocation, and re-verifies both attested subjects with
+the exact master signer using the bundle and GitHub's online index.
+Its result remains review evidence only. The durable distribution and
+native runtime decision integration still need separate implementation.
