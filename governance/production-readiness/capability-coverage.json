@@ -34179,6 +34179,27 @@
       "coverage_reuse_rationale": "Existing bootstrap, runtime registration and authorization controls remain binding. A version-only delta introduces no new bootstrap capability, execution grant or production authorization.",
       "review_rationale": "Exact byte comparison of current bootstrap e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9 with previously reviewed 699857d497133056867f3ce4ae0f558d74cf7571: only the paired numeric plugin version declarations advance from 0.4.147 to 0.4.148. Normalization reproduces all predecessor bytes exactly. Existing same-PR regressions remain required. This is source review only, not a live certification or claim of CI success.",
       "execution_note": "Exact-source comparison completed; CI and live qualification remain pending. No new permission or release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "4eb5afe82e0575a192b76d0ead8c908657ab5824",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-rc15-signed-review-source-pin.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source identity, provider isolation, release and recovery controls cover this review-only candidate pin; no additional execution authority or control is introduced.",
+      "review_rationale": "Reviewed exact source delta against master f8b9fcb1e9a17cc2b0f4d26f7d56850473366233: only the neutral DFSB candidate source SHA, version, archive digest and review run/artifact IDs change. Downloaded GitHub Actions artifact 16257556548 from run 48247905808; independently computed inner package SHA-256 b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea and matched first-build source 1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b and version 0.4.19. The artifact declares signed review only, not provider certification or deployment authorization. Direct source checks confirm pending certification, empty final release fields, separate legacy identity, default deny and no certified provider registration. The same-PR fixture covers these invariants; independent CI execution remains required.",
+      "execution_note": "Downloaded artifact digest and package digest matched; 10 grouped direct source checks passed. The Python fixture and full CI are not claimed executed by this review. No live or production authorization."
     }
   ],
   "code_change_rules": {
