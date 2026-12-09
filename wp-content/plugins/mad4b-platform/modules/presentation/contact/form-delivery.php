@@ -203,7 +203,13 @@ final class MAD4B_Company_Contact_Delivery {
  }
  public static function bootstrap():void {
   static $booted=false;
-  if($booted||shortcode_exists('mad4b_contact_form'))return;
+  if($booted)return;
+  // The legacy contact-page renderer registers at init:15. The delivery
+  // owner must replace that exact shortcode at init:25 to enforce fail-closed
+  // company routing; preserve unrelated third-party shortcode owners.
+  global $shortcode_tags;
+  $existing=$shortcode_tags['mad4b_contact_form']??null;
+  if($existing!==null && $existing!==['MAD4B_Contact_Page_Dynamic','form'])return;
   $booted=true;
   add_shortcode('mad4b_contact_form',[__CLASS__,'render']);
   if(defined('WP_CLI') && WP_CLI)\WP_CLI::add_command('mad4b contact-us',[__CLASS__,'cli_status']);
