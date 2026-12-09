@@ -1185,3 +1185,12 @@ assert.equal(pubResult.status,'passed');assert.equal(pubResult.certifies_publica
 fakePage.evaluate=async()=>({complete:true,heading_matches:true,segments_matched:0,language_matches:true});
 assert.equal((await observePublicationVisibility(fakePage,oracle,pubUrl)).status,'failed');
 console.log('PASS exact publication browser diagnostic contract; no publication authority');
+
+import {runPublicationCycle} from './run-publication-browser-cycle.mjs';
+const plan={state:'ready',token:'a'.repeat(32),oracle,viewports:[{width:1280,height:900},{width:400,height:900}]};
+let submitted=0;
+const cycle=await runPublicationCycle({plan:async()=>plan,observe:async({viewport})=>({...pubResult,viewport}),submit:async input=>{submitted++;assert.equal(input.token,plan.token);assert.equal(input.reports.length,2);return {state:'stored'};}});
+assert.equal(cycle.state,'stored');assert.equal(submitted,1);
+assert.equal((await runPublicationCycle({plan:async()=>plan,observe:async()=>null,submit:async()=>{throw Error('unexpected_submit');}})).state,'incomplete');
+assert.equal((await runPublicationCycle({plan:async()=>({state:'empty'}),observe:async()=>{throw Error('unexpected_visit');},submit:async()=>{throw Error('unexpected_submit');}})).state,'empty');
+console.log('PASS one-shot browser publication cycle; incomplete observations never submitted');

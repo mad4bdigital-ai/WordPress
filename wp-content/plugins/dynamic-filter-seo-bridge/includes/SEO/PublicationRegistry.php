@@ -246,14 +246,13 @@ final class PublicationRegistry {
 
     public function withLiveRenderEvidence(array $context): array {
         if(!$this->cache || empty($context['authorizing']) || empty($context['global_enabled'])
-            || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])
-            || empty($context['result_count_authoritative']) || !empty($context['evidence_only'])
-            || !AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
-            ) return $context;
+            || !empty($context['evidence_only'])
+            || !AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))) return $context;
         $key=AutomaticPublication::observationKey($context);
         if($key==='')return $context;
         $context['automatic_browser_evidence']=$this->cache->getBrowserEvidence($key);
-        if(empty($context['profile']['publication']['require_elementor_content']))return $context;
+        if(empty($context['profile']['publication']['require_elementor_content'])||empty($context['provider_server_observed'])
+            ||empty($context['provider_observation_matches_url'])||empty($context['result_count_authoritative']))return $context;
         if(!array_key_exists($key,$this->liveObservationCache)){
             $row=$this->cache->getObservation($key);
             $this->liveObservationCache[$key]=is_array($row)&&!empty($row['server_rendered_content'])

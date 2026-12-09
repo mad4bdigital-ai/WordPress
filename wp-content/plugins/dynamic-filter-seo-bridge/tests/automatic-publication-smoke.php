@@ -357,6 +357,9 @@ namespace {
     check($cache->setBrowserEvidence($identity,$reduced)&&$cache->getBrowserEvidence($identity)===$reduced,'visual evidence not stored');
     check($cache->setBrowserEvidence($identity,$good)&&$cache->getBrowserEvidence($identity)===$good,'visual recovery not stored');
     $cache->invalidate();check(!$cache->getBrowserEvidence($identity),'visual evidence survived invalidation');
+    $source=file_get_contents($root.'SEO/PublicationRegistry.php');
+    check(strpos($source,"!defined('WP_CLI')||!WP_CLI")!==false,'browser import must remain local CLI');
+    check(strpos($source,"->claimRefreshBatch(\$profileId,\$this->config->revision(),1,true)")!==false,'independent browser cursor missing');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

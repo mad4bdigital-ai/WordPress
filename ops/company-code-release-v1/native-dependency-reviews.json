@@ -354,6 +354,13 @@
       "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
     ]
   },
+  "a8236948578742ad07028180f288b277fe49c715b588816eac34b01247b93a9f": {
+    "scope": "shared_runtime",
+    "reason": "Independent browser diagnostic observations use existing revision/epoch bound transient identity and bounded expiry. Only trusted local WP-CLI imports a current exact candidate plan, recomputed against current data. A current exact failure is a temporary veto, never a publication grant; positive evidence does not override existing policy. Fixture covers current/expired/wrong candidate, viewport coverage, inconsistent status, replacement, and cache invalidation. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "a9a586f272b98fdae5c521296133cb6c68228cc4d618e2012ca46dc97533b580": {
     "scope": "shared_runtime",
     "reason": "Admin notices are limited to the pricing-capable admin screen and exact editable post, with a short-lived user/post-scoped token consumed once; output is escaped and does not alter commercial state.",
