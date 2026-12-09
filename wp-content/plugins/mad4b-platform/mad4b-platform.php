@@ -270,3 +270,7 @@ if (!is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once _
 // Qualified rate-policy bridges: preserve a pre-existing MU owner.
 if (!class_exists('MAD4B_Tour_Rate_Cache_Lifecycle_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/147-mad4b-tour-rate-cache-lifecycle.php';
 if (!class_exists('MAD4B_Rate_Plan_Company_Policy_Recheck_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rate-plan-company-policy-recheck-v1.php';
+
+// Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
+if (!class_exists('MAD4B_Listing_Content_Context', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-content-context.php';
+if (!class_exists('MAD4B_Tour_Viewpoint_Coverage_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-viewpoint-coverage-v1.php';
