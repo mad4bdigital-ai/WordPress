@@ -76,5 +76,16 @@ class BindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.invoke('0.4.21')
 
 
+class WorkflowScopeTests(unittest.TestCase):
+    def test_push_uses_immutable_before(self):
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/mad4b-release-verdict.yml').read_text()
+        job = workflow.split('  attest-first-party-dfsb:', 1)[1]
+        self.assertIn('PUSH_BASE_SHA: ${{ github.event.before }}', job)
+        self.assertIn('git merge-base --is-ancestor "$PUSH_BASE_SHA" "$SOURCE_SHA"', job)
+        self.assertIn('git diff --name-only "$PUSH_BASE_SHA" "$SOURCE_SHA"', job)
+        self.assertNotIn('git diff --name-only "$BASE_SHA" "$SOURCE_SHA"', job)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'", job)
+
+
 if __name__ == '__main__':
     unittest.main()
