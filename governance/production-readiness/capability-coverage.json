@@ -34114,6 +34114,88 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
       "review_rationale": "Original WordPress owner fingerprint and administrator capability retained during query undo; rejects revoked administrator. Local hermetic fixtures passed; live provider recertification remains separate.",
       "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php",
+      "source_blob_sha": "1e1214ff22626e77d238d26ea9607d3a9ec5bd10",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+      ],
+      "review_rationale": "Exact source delta adds a local read-only file inspection fixture, eight evidence cases and two worker checks. Historical assertions remain intact; healthy local files do not trigger installation, missing or unsafe evidence is denied, and no external build certification is inferred.",
+      "execution_note": "Exact candidate a2810afc: G8 admission and evidence PHP 7.4 job 148105441739 and PHP 8.3 job 148105442255 both succeeded, including Adaptive local file independence: PASS (8 evidence + 2 worker checks).",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php",
+      "source_blob_sha": "8c2bced45b398fbb24b095c912093554dfc04a2e",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+      ],
+      "review_rationale": "Exact source delta extends the certification stub to expose repair guidance and adds negative and unknown repair evidence cases. Both cases require failure before discovery, seed or provider side effects. Existing kill-switch and generation assertions remain in place.",
+      "execution_note": "Exact candidate a2810afc: PHP 7.4 job 148105441739 and PHP 8.3 job 148105442255 both report G8_CRON_GENERATION_GUARD: PASS.",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "a8e1bc3c50a0c4e16b2251e2baa19b2ccca75d59",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact comparison to baseline blob 78fa35a06dab0e574feca6d3b2915557bef95e7c reproduces every byte after normalizing the sole release marker 0.4.147 to 0.4.146. Contract and purpose are unchanged. Historic UI delivery evidence remains immutable.",
+      "execution_note": "Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded (16 release-gate unit tests). Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "f9ff8648da09069c0585fa619e43fd01fb010e7d",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact comparison to baseline blob 801843bf1d171118b5a7edd7ddc28c8f580c6174 reproduces every byte after normalizing the sole current plugin version label 0.4.147 to 0.4.146. No documentation semantics or executable behavior changed. Historic UI delivery evidence remains immutable.",
+      "execution_note": "Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded. Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
     }
   ],
   "code_change_rules": {
