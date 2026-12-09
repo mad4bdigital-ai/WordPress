@@ -42,6 +42,8 @@ namespace {
     public $fail_begin=false;
     public $fail_cas=false;
     public $fail_commit=false;
+    public $fail_rollback=false;
+    public $throw_rollback=false;
     public $corrupt_after_cas=false;
     public $concurrent_edit=false;
     public $throw_unknown=false;
@@ -51,7 +53,7 @@ namespace {
     public function read_for_update($id){++$this->read_count;if($this->throw_unknown)throw new \RuntimeException('private_db_backend_connection_string');if($this->read_count===1&&$this->concurrent_edit)$this->row['labels']='CONCURRENT_EDIT';return $this->row;}
     public function cas_args($id,$old,$new){if($this->fail_cas)return false;if(!$this->in_transaction||$this->row['id']!=$id||$this->row['status']!=='query'||$this->row['args']!==$old)return false;$this->row['args']=$new;if($this->corrupt_after_cas)$this->row['labels']='INJECTED_BAD_LABEL';return true;}
     public function commit(){++$this->commit_calls;if($this->fail_commit)return false;$this->in_transaction=false;return true;}
-    public function rollback(){++$this->rollback_calls;if($this->in_transaction)$this->row=$this->before;$this->in_transaction=false;return true;}
+    public function rollback(){++$this->rollback_calls;if($this->throw_rollback)throw new \RuntimeException('private rollback backend');if($this->fail_rollback)return false;if($this->in_transaction)$this->row=$this->before;$this->in_transaction=false;return true;}
   }
   $args=['query_type'=>'posts','posts'=>['post_type'=>['tours-and-activities'],'post_status'=>['publish'],'tax_query'=>[['_id'=>514002,'taxonomy'=>'tour-types','field'=>'term_id','operator'=>'IN','terms'=>'0']],'meta_query'=>[['key'=>'is_fetured','compare'=>'IN','value'=>['1','true']]],'posts_per_page'=>13],'__dynamic_posts'=>['tax_query'=>[]],'cache_query'=>false,'query_id'=>'local-query-override'];
   $row=['id'=>'186','status'=>'query','slug'=>'','labels'=>serialize(['name'=>'query of Featured Combined Tours']),'args'=>serialize($args),'meta_fields'=>'a:0:{}'];
@@ -207,5 +209,14 @@ namespace {
   check(err($c::apply_isolated($denystore,$p))==='query_write_administrator_required','Non-admin denies query write');
   $GLOBALS['qa_mock_admin']=true;
   check($denystore->begin_calls===0,'No SQL interaction when authority denied');
+  foreach (['false','throw'] as $case) {
+    $uncertain=new MemoryStore($row);
+    $uncertain->fail_commit=true;
+    $uncertain->fail_rollback=$case==='false';
+    $uncertain->throw_rollback=$case==='throw';
+    $result=$c::apply_isolated($uncertain,$p);
+    check(err($result)==='query_transaction_rollback_unconfirmed','Unconfirmed rollback requires reconciliation '.$case);
+    check($uncertain->rollback_calls===1&&$uncertain->commit_calls===1,'No retry or second commit '.$case);
+  }
   echo "TOTAL=$pass PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE\n";
 }

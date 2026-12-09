@@ -175,9 +175,20 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 				'query_transaction_native_term_unverified' );
 			$code = in_array( $e->getMessage(), $known, true )
 				? $e->getMessage() : 'query_transaction_internal_failure';
+			// A failed or throwing rollback is not a confirmed restoration.
+			// Preserve the uncertain outcome; callers must reconcile before retry.
+			if ( ! $committed ) {
+				try {
+					$restored = $store->rollback();
+				} catch ( Throwable $rollback_error ) {
+					$restored = false;
+				}
+				if ( true !== $restored )
+					return self::error( 'query_transaction_rollback_unconfirmed' );
+			} else {
+				return self::error( 'query_transaction_committed_readback_unavailable' );
+			}
 			return self::error( $code );
-		} finally {
-			if ( ! $committed ) $store->rollback();
 		}
 	}
 	private static function require_native_write_authority() {
