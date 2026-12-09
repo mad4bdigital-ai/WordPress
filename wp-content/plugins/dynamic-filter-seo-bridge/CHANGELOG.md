@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Remove fixed discovery inventory and per-window candidate ceilings; retain all distinct configured combinations across languages, shapes and scheduled windows, and prune stale candidates on completed scans.
+
 - Resolve native SEO feature ownership after JetSmartFilters initializes; allow Rank Math fallback when native SEO is confirmed disabled, retain priority for active or unknown native SEO.
 
 - Add profile-level automatic SEO publication for eligible native single-term and observed multi-taxonomy routes, without per-term manual approval; preserve global/profile policy, existing explicit combinations, provider and content validation, and bounded sitemap discovery.

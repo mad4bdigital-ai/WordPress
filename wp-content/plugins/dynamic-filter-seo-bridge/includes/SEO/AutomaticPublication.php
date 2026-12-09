@@ -7,12 +7,10 @@ require_once __DIR__ . '/RenderedContentObservation.php';
 
 /** Bounded native discovery, never a standalone publication/configuration grant. */
 final class AutomaticPublication {
-    private const MAX_CANDIDATES = 500;
-    private const MAX_TERM_QUERIES = 40;
+    // Page size controls query work, never the number of retained signatures.
+    private const TERM_PAGE_SIZE = 500;
     private const POST_PAGE_SIZE = 120;
     private const MAX_POST_PAGES = 5;
-    private const MAX_MULTI_SHAPES = 20;
-    private const MAX_PER_POST_SHAPE = 16;
 
     public static function allows(array $profile, array $filters): bool {
         $depth=count($filters);
@@ -128,13 +126,12 @@ final class AutomaticPublication {
 
     public static function signatures(array $profile, LanguageResolverInterface $languages, int $window=0, ?bool &$more=null): array {
         $window=max(0,$window);$more=false;
-        $out=array_slice(array_values(array_unique((array)($profile['indexable_combinations']??array()))),0,self::MAX_CANDIDATES);
+        $out=array_values(array_unique((array)($profile['indexable_combinations']??array())));
         if (empty($profile['enabled']) || empty($profile['publication']['auto_publish'])
             || empty($profile['publication']['metadata']) || !function_exists('get_terms')) return $out;
         $seen=array_fill_keys(array_map('strtolower',$out),true);
-        $queries=0;
         $add=static function(string $signature)use(&$out,&$seen):void{
-            if(count($out)<self::MAX_CANDIDATES && !isset($seen[strtolower($signature)])) {
+            if(!isset($seen[strtolower($signature)])) {
                 $seen[strtolower($signature)]=true;$out[]=$signature;
             }
         };
@@ -143,19 +140,13 @@ final class AutomaticPublication {
         foreach ($active as $language) {
             $language=sanitize_key((string)$language);
             if ($language==='') continue;
-            // Reserve room for observed combinations before the single-term list.
-            if(count($out)<self::MAX_CANDIDATES && $queries<self::MAX_TERM_QUERIES) {
-                $queries++;
-                foreach(self::observedMulti($profile,$languages,$language,$window,$more) as $signature) $add($signature);
-            }
+            foreach(self::observedMulti($profile,$languages,$language,$window,$more) as $signature) $add($signature);
             foreach (array_keys((array)($profile['taxonomy_rules']??array())) as $taxonomy) {
-                if(count($out)>=self::MAX_CANDIDATES || $queries>=self::MAX_TERM_QUERIES) {$more=true;return $out;}
                 if(!self::allows($profile,[$taxonomy=>'candidate'])) continue;
-                $queries++;
                 $execution=$languages->executeInLanguage($language,static function()use($taxonomy,$language,$languages,$profile,$window,&$more){
-                    $terms=get_terms(['taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::MAX_CANDIDATES,'offset'=>$window*self::MAX_CANDIDATES,'orderby'=>'term_id','order'=>'ASC']);
-                    if(!is_array($terms)) return [];
-                    if(count($terms)>=self::MAX_CANDIDATES)$more=true;
+                    $terms=get_terms(['taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::TERM_PAGE_SIZE,'offset'=>$window*self::TERM_PAGE_SIZE,'orderby'=>'term_id','order'=>'ASC']);
+                    if(!is_array($terms)) throw new \RuntimeException('automatic_term_discovery_failed');
+                    if(count($terms)>=self::TERM_PAGE_SIZE)$more=true;
                     $signatures=[];
                     foreach($terms as $term){
                         $slug=self::exactSlug($term,$taxonomy,$language,$languages);
@@ -163,21 +154,34 @@ final class AutomaticPublication {
                     }
                     return $signatures;
                 });
-                if(empty($execution['available']) || !is_array($execution['result']??null)) continue;
+                if(empty($execution['available']) || !is_array($execution['result']??null)) throw new \RuntimeException('automatic_language_discovery_failed');
                 foreach($execution['result'] as $signature) $add($signature);
             }
         }
         return $out;
     }
 
-    /** A bounded rotating inventory is discovery only, never publication evidence. */
+    /** Retain every distinct discovered candidate; prune old candidates
+     * only when the current discovery cycle finishes successfully. */
     public static function nextInventory(array $prior,array $batch,bool $more): array {
         $window=max(0,(int)($prior['window']??0));
         $existing=array_values(array_filter((array)($prior['signatures']??[]),'is_string'));
-        $combined=array_values(array_unique(array_merge($existing,$batch)));
-        return ['window'=>$more?min(10000,$window+1):0,
-            'signatures'=>array_slice($combined,-2000),'completed_cycle'=>!$more,
-            'truncated'=>count($combined)>2000];
+        $cycle=$window>0?(array)($prior['cycle_signatures']??[]):[];
+        $cycle=array_values(array_unique(array_merge($cycle,$batch)));
+        return ['window'=>$more?$window+1:0,
+            'signatures'=>$more?array_values(array_unique(array_merge($existing,$cycle))):$cycle,
+            'cycle_signatures'=>$more?$cycle:[],'completed_cycle'=>!$more,
+            'truncated'=>false];
+    }
+
+    /** Stream combinations of terms assigned to the same object, avoiding
+     * intermediate Cartesian arrays. The profile controls allowed shapes. */
+    private static function combinations(array $keys,array $assigned,int $index=0,array $row=[]): \Generator {
+        if($index===count($keys)){yield $row;return;}
+        $taxonomy=$keys[$index];
+        foreach(array_keys((array)($assigned[$taxonomy]??[])) as $slug){
+            yield from self::combinations($keys,$assigned,$index+1,$row+[$taxonomy=>$slug]);
+        }
     }
 
     /** Only combinations attached to the SAME published object; never a
@@ -191,7 +195,6 @@ final class AutomaticPublication {
                 || !self::allows($profile,array_fill_keys($keys,'candidate'))) continue;
             $shapes[]=$keys;
             $taxonomies=array_merge($taxonomies,$keys);
-            if(count($shapes)>=self::MAX_MULTI_SHAPES) break;
         }
         if(!$shapes) return [];
         $execution=$languages->executeInLanguage($language,static function()use($profile,$languages,$language,$shapes,$taxonomies,$window,&$more){
@@ -201,7 +204,8 @@ final class AutomaticPublication {
             $ids=get_posts(['post_type'=>array_values((array)$profile['post_types']),'post_status'=>'publish',
                 'has_password'=>false,'numberposts'=>self::POST_PAGE_SIZE,'paged'=>$page,'fields'=>'ids','orderby'=>'ID','order'=>'ASC',
                 'suppress_filters'=>false,'ignore_sticky_posts'=>true]);
-            if(!is_array($ids) || !$ids) break;
+            if(!is_array($ids)) throw new \RuntimeException('automatic_post_discovery_failed');
+            if(!$ids) break;
             $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids)))),0,self::POST_PAGE_SIZE);
             $short=count($ids)<self::POST_PAGE_SIZE;
             if(!$short&&$page===$first+self::MAX_POST_PAGES-1)$more=true;
@@ -209,7 +213,7 @@ final class AutomaticPublication {
             if(!$ids) break;
             foreach($ids as $id) $seenIds[$id]=true;
             $terms=wp_get_object_terms($ids,array_values(array_unique($taxonomies)),['fields'=>'all_with_object_id','orderby'=>'term_id','order'=>'ASC']);
-            if(!is_array($terms)) return [];
+            if(!is_array($terms)) throw new \RuntimeException('automatic_object_terms_failed');
             $allowedIds=array_fill_keys($ids,true);$byPost=[];
             foreach($terms as $term) {
                 if(!$term instanceof \WP_Term || !isset($allowedIds[(int)($term->object_id??0)])) continue;
@@ -217,27 +221,14 @@ final class AutomaticPublication {
                 if($slug==='') continue;
                 $bucket=&$byPost[(int)$term->object_id][$term->taxonomy];
                 if(!is_array($bucket)) $bucket=[];
-                if(count($bucket)<self::MAX_PER_POST_SHAPE) $bucket[$slug]=true;
+                $bucket[$slug]=true;
                 unset($bucket);
             }
             foreach($byPost as $assigned) {
                 foreach($shapes as $keys) {
-                    $rows=[[]];
-                    foreach($keys as $taxonomy) {
-                        if(empty($assigned[$taxonomy])) {$rows=[];break;}
-                        $next=[];
-                        foreach($rows as $row) {
-                            foreach(array_keys($assigned[$taxonomy]) as $slug) {
-                                $next[]=$row+[$taxonomy=>$slug];
-                                if(count($next)>=self::MAX_PER_POST_SHAPE) break 2;
-                            }
-                        }
-                        $rows=$next;
-                    }
-                    foreach($rows as $row) {
+                    foreach(self::combinations($keys,$assigned) as $row) {
                         $signature=self::signature($profile,$language,$row);
                         $out[$signature]=true;
-                        if(count($out)>=self::MAX_CANDIDATES) {$more=true;return array_keys($out);}
                     }
                 }
             }
@@ -245,6 +236,7 @@ final class AutomaticPublication {
             }
             return array_keys($out);
         });
-        return !empty($execution['available']) && is_array($execution['result']??null) ? $execution['result'] : [];
+        if(empty($execution['available'])||!is_array($execution['result']??null))throw new \RuntimeException('automatic_object_language_discovery_failed');
+        return $execution['result'];
     }
 }

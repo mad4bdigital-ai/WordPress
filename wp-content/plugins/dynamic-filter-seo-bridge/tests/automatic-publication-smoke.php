@@ -16,7 +16,16 @@ namespace {
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
     function sanitize_title($v){return sanitize_key($v);}
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
-    function get_terms($args){$GLOBALS['queries']++;return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];}
+    function get_terms($args){
+        $GLOBALS['queries']++;
+        if(!empty($GLOBALS['large_fixture'])){
+            $offset=(int)($args['offset']??0);
+            if($offset>=750)return [];
+            $out=[];for($i=$offset+1;$i<=min(750,$offset+$args['number']);$i++)$out[]=new WP_Term($i+100,$args['taxonomy'],'term-'.$i);
+            return $out;
+        }
+        return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];
+    }
     function get_posts($args){
         check($args['post_status']==='publish' && $args['suppress_filters']===false && $args['has_password']===false && $args['numberposts']<=120,'unsafe discovery query');
         if(!empty($GLOBALS['window_fixture'])){
@@ -32,6 +41,11 @@ namespace {
     }
     function wp_get_object_terms($ids,$taxonomies,$args){
         check($args['fields']==='all_with_object_id','object membership required');
+        if(!empty($GLOBALS['large_fixture'])){
+            $out=[];for($i=1;$i<=25;$i++)$out[]=new WP_Term(100+$i,'destinations','location-'.$i,10);
+            for($i=1;$i<=25;$i++)$out[]=new WP_Term(200+$i,'types','type-'.$i,10);
+            return $out;
+        }
         if(!empty($GLOBALS['window_fixture'])){
             return in_array(700,$ids,true)?[new WP_Term(17,'destinations','later',700),new WP_Term(18,'types','cruise',700)]:[];
         }
@@ -159,7 +173,20 @@ namespace {
     check(in_array('tours|en|destinations=later|types=cruise',$next,true)&&$GLOBALS['pages']===[6],'later window not discovered');
     $state=$helper::nextInventory($state,$next,$more);
     check($state['window']===0&&$state['completed_cycle']&&in_array('tours|en|destinations=later|types=cruise',$state['signatures'],true),'cycle did not retain later candidate');
-    check(count($helper::nextInventory([],array_map('strval',range(1,2100)),true)['signatures'])===2000,'inventory bound exceeded');
+    $firstLarge=array_map('strval',range(1,2100));$secondLarge=array_map('strval',range(2000,4500));
+    $large=$helper::nextInventory([],$firstLarge,true);
+    $large=$helper::nextInventory($large,$secondLarge,false);
+    check(count($large['signatures'])===4500&&!$large['truncated']&&in_array('1',$large['signatures'],true)&&in_array('4500',$large['signatures'],true),'inventory silently truncated');
+    check($helper::nextInventory(['window'=>10000],[],true)['window']===10001,'artificial terminal window');
+    $pruned=$helper::nextInventory($large,['new'],false);
+    check($pruned['signatures']===['new'],'completed rescan did not prune old candidates');
+    $GLOBALS['window_fixture']=false;$GLOBALS['paged_fixture']=false;$GLOBALS['large_fixture']=true;$GLOBALS['single_language']=false;
+    $many=$helper::signatures($profile,$lang,0,$more);
+    check(count($many)>2000&&in_array('tours|es|destinations=location-25|types=type-25',$many,true),'candidate or per-object or language cap retained');
+    check($more,'term page continuation missing');
+    $nextTerms=$helper::signatures($profile,$lang,1,$more);
+    check(in_array('tours|es|destinations=term-750',$nextTerms,true),'later term page lost');
+    $GLOBALS['large_fixture']=false;$GLOBALS['window_fixture']=true;$GLOBALS['single_language']=true;
     require $root.'SEO/PublicationCache.php';require $root.'SEO/PublicationRegistry.php';
     $reflection=new \ReflectionClass(\DynamicFilterSEOBridge\SEO\PublicationRegistry::class);
     $publication=$reflection->newInstanceWithoutConstructor();
