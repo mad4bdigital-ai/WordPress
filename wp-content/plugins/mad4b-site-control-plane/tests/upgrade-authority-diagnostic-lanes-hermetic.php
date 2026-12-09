@@ -36,6 +36,8 @@ foreach ( array( 'staging', 'production', 'development', 'local' ) as $environme
         $step = $next->invoke( null, false, array(), $result );
         $expected = $identity === $missing ? 'inspect_installed_package_provenance' : ( 'staging' === $environment ? 'request_staging_write_authority_handshake' : 'inspect_existing_write_authority' );
         check( $step['action'] === $expected, $environment . ': wrong repair lane' );
+        if ( 'inspect_existing_write_authority' === $expected )
+            check( 'mad4b/write-authority-reconciliation-plan' === $step['ability'], 'Grant drift must lead to a concrete read-only inventory' );
         check( true === $result['readiness']['read_ready'], 'Read must remain ready' );
         check( false === $result['readiness']['write_authority_ready'], 'Diagnostic must not grant authority' );
         check( false === $result['authorizing'] && false === $step['automatic_apply_allowed'], 'No automatic authority' );

@@ -1806,7 +1806,8 @@ final class MAD4B_SCP_Read_Consistency {
 			if ( 'inspect_installed_package_provenance' === $action || 'inspect_existing_write_authority' === $action ) {
 				return array(
 					'action' => $action,
-					'ability' => '',
+					'ability' => 'inspect_existing_write_authority' === $action
+						? 'mad4b/write-authority-reconciliation-plan' : '',
 					'why' => 'inspect_installed_package_provenance' === $action
 						? 'verify_or_restore_the_exact_certified_package_before_authority_reconciliation'
 						: 'inspect_existing_environment_specific_grants_without_staging_enrollment_or_privilege_changes',

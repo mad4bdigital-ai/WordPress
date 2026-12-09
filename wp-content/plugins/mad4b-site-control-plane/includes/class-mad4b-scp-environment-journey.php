@@ -146,6 +146,10 @@ final class MAD4B_SCP_Environment_Journey {
                 'authority_granted' => false,
                 'recovery_must_not_expand_existing_authority' => true,
                 'new_grants_require_separate_authorization' => true,
+                // Existing exact planner (not an execution ticket). Local and
+                // development currently support inventory only.
+                'exact_review_plan_ability' => in_array( $environment, array( 'staging', 'production' ), true )
+                    ? 'mad4b/staging-write-grant-reconciliation-plan' : null,
             );
         }
         return $base;

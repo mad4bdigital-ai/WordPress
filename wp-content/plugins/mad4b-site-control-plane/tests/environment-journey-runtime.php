@@ -32,6 +32,10 @@ foreach ( array( 'local', 'development', 'staging', 'production' ) as $environme
                 && true === ( $discovery['recovery_must_not_expand_existing_authority'] ?? false )
                 && true === ( $discovery['new_grants_require_separate_authorization'] ?? false ),
                 'All environments must expose the same non-authorizing grant inventory' );
+            check( ( $discovery['exact_review_plan_ability'] ?? null ) ===
+                ( in_array( $environment, array( 'staging', 'production' ), true )
+                    ? 'mad4b/staging-write-grant-reconciliation-plan' : null ),
+                'Expose exact planner only where supported' );
             if ( $environment !== 'staging' )
                 check( $out['next_read_ability'] === $discovery['ability'],
                     'Non-Staging repair must inspect grants instead of looping to host identity' );
