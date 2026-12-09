@@ -471,9 +471,24 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		$status['artifact_identity'] = '';
 		$status['candidate_bound_at'] = '';
 		$status['updated_at'] = gmdate( 'c' );
+		$previous = get_option( self::OPTION, array() );
+		if ( is_array( $previous ) && self::has_binding_history( $previous ) ) {
+			$status['candidate_binding_invalidated'] = true;
+		}
+		return self::persist_blocked_checkpoint( $status );
+	}
+
+	private static function has_binding_history( array $status ) {
+		return true === ( $status['candidate_binding_invalidated'] ?? false )
+			|| 'unbound' !== self::candidate_binding_snapshot( $status )['identity_completeness']
+			|| ! empty( $status['candidate_bound_at'] );
+	}
+
+	/** Existing recovery owner: verify the blocked record or its removal. */
+	private static function persist_blocked_checkpoint( array $status ) {
 		update_option( self::OPTION, $status, false );
 		$stored = get_option( self::OPTION, false );
-		if ( ! is_array( $stored ) || ! empty( $stored['ready'] ) || 'blocked' !== ( isset( $stored['state'] ) ? (string) $stored['state'] : '' ) || $blocker !== ( isset( $stored['blocker'] ) ? (string) $stored['blocker'] : '' ) ) {
+		if ( $stored !== $status ) {
 			delete_option( self::OPTION );
 			if ( false !== get_option( self::OPTION, false ) ) {
 				self::$status = $status;
@@ -2348,10 +2363,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			// Never carry a binding from the superseded checkpoint into a new
 			// grant state. Record actual invalidation separately from legacy
 			// records containing only the contract name and no binding evidence.
-			if ( is_array( $stored )
-				&& ( true === ( $stored['candidate_binding_invalidated'] ?? false )
-					|| 'unbound' !== self::candidate_binding_snapshot( $stored )['identity_completeness']
-					|| ! empty( $stored['candidate_bound_at'] ) ) ) {
+			if ( is_array( $stored ) && self::has_binding_history( $stored ) ) {
 				$status['candidate_binding_invalidated'] = true;
 			}
 			foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at' ) as $key ) unset( $status[ $key ] );
@@ -2378,6 +2390,12 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				$status['state'] = 'blocked';
 				$status['blocker'] = 'authority_checkpoint_readback_failed';
 				$status['persistence'] = 'readback_failed';
+				$recovery = self::persist_blocked_checkpoint( $status );
+				$status['checkpoint_fail_closed_verified'] = true === $recovery;
+				if ( is_wp_error( $recovery ) ) {
+					$status['recovery_required'] = true;
+					$status['recovery_error'] = $recovery->get_error_code();
+				}
 				return;
 			}
 			$status['persistence'] = 'recorded';
