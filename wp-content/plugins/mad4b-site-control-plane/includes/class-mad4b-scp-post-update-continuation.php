@@ -490,6 +490,19 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			return $result;
 		}
 		if ( false === $binding['required'] || true === $binding['match'] ) {
+			// No binding work does not establish that the live grant set is
+			// complete. Keep this observation separate from write admission.
+			$live_plan = MAD4B_SCP_Staging_Write_Authority::reconciliation_plan();
+			$result['binding_work_required'] = false;
+			$result['write_authority_observation'] = 'unverified';
+			if ( is_array( $live_plan ) && true === ( $live_plan['current_ready'] ?? null )
+				&& self::snapshot_clean( self::write_snapshot( $live_plan ) )
+				&& MAD4B_SCP_Staging_Write_Authority::effective() ) {
+				$result['write_authority_observation'] = 'verified';
+			} elseif ( is_array( $live_plan ) && false === ( $live_plan['current_ready'] ?? null ) ) {
+				$result['write_authority_observation'] = 'reconciliation_required';
+			}
+			$result['write_authority_reconciliation_ability'] = 'mad4b/write-authority-reconciliation-plan';
 			$result['disposition'] = 'NO_OP';
 			$result['eligible'] = $rebind_supported;
 			$result['reasons'][] = false === $binding['required'] ? 'candidate_binding_not_required' : 'candidate_binding_already_current';
