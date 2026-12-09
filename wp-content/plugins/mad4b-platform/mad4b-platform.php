@@ -266,3 +266,7 @@ if (!is_file(WPMU_PLUGIN_DIR.'/409-mad4b-tour-visibility-recovery.php')) require
 if (!is_file(WPMU_PLUGIN_DIR.'/410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
 if (!is_file(WPMU_PLUGIN_DIR.'/412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
 if (!is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
+
+// Qualified rate-policy bridges: preserve a pre-existing MU owner.
+if (!class_exists('MAD4B_Tour_Rate_Cache_Lifecycle_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/147-mad4b-tour-rate-cache-lifecycle.php';
+if (!class_exists('MAD4B_Rate_Plan_Company_Policy_Recheck_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rate-plan-company-policy-recheck-v1.php';
