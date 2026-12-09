@@ -27,6 +27,15 @@ class BatchRuntimeTests(unittest.TestCase):
             execute.assert_called_once()
             sleep.assert_not_called()
 
+    def test_modified_bootstrap_linted_after_append(self):
+        import inspect
+        source=inspect.getsource(mod.execute)
+        append=source.index("with entry.open('a')")
+        second_lint=source.index("# Lint the actual modified bootstrap")
+        move=source.index("shutil.move(str(mu/name)")
+        self.assertLess(append,second_lint)
+        self.assertLess(second_lint,move)
+
     def test_php_user_readability_probe(self):
         with patch.object(mod,'run',return_value='') as execute:
             mod.check_readable_in_php(['faq-settings.php'])

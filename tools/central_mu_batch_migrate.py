@@ -56,6 +56,8 @@ def execute(root, source, quarantine, apply, filenames=FILES):
         check_readable_in_php([dest.name for dest in created])
         with entry.open('a') as fp:fp.write(additions)
         with src_entry.open('a') as fp:fp.write(additions)
+        # Lint the actual modified bootstrap, not only its previous version.
+        run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','php','-l','/var/www/html/wp-content/plugins/mad4b-platform/mad4b-platform.php'])
         for item in manifest:
             name=item['name'];dest=quarantine/name;shutil.move(str(mu/name),str(dest));moved.append((dest,mu/name))
         boot=run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','wp','--path=/var/www/html','eval','echo "BATCH_BOOT_PASS\\n";','--skip-themes'],90)
