@@ -32,6 +32,38 @@ final class MAD4B_SCP_WPCLI_Passive_Gate {
         return true;
     }
 
+    /**
+     * MAD4B diagnostics require full registration, not automatic maintenance.
+     * Exact parsed commands only. Unknown commands/scripts retain the original
+     * CLI lifecycle, and the command's own permissions are unchanged.
+     */
+    public static function full_boot_read_only_matches( $args, $raw = array() ) {
+        if ( ! is_array( $args ) || ! in_array( $args, array(
+            array( 'mad4b', 'status' ),
+            array( 'mad4b', 'operations' ),
+            array( 'mad4b', 'diagnostics', 'schema' ),
+            array( 'mad4b', 'diagnostics', 'runtime' ),
+            array( 'mad4b', 'diagnostics', 'write' ),
+            array( 'mad4b', 'package', 'verify' ),
+            array( 'mad4b', 'provider', 'reconcile-plan' ),
+            array( 'mad4b', 'context', 'inspect' ),
+            array( 'mad4b', 'context', 'check' ),
+            array( 'mad4b', 'readiness', 'plan' ),
+        ), true ) ) return false;
+        foreach ( (array) $raw as $flag ) {
+            if ( ! is_string( $flag ) || preg_match( '/^--(?:require|exec|prompt)(?:=|$)/i', $flag ) ) return false;
+        }
+        return true;
+    }
+
+    public static function full_boot_read_only_request() {
+        if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! class_exists( 'WP_CLI' )
+            || ! method_exists( 'WP_CLI', 'get_runner' )
+            || ( defined( 'MAD4B_SCP_FORCE_FULL_BOOT' ) && MAD4B_SCP_FORCE_FULL_BOOT ) ) return false;
+        $runner = WP_CLI::get_runner();
+        return is_object( $runner ) && self::full_boot_read_only_matches( $runner->arguments ?? null, $_SERVER['argv'] ?? array() );
+    }
+
     public static function allowed_request() {
         if ( ! defined( 'WP_CLI' ) || ! WP_CLI || ! class_exists( 'WP_CLI' )
             || ! method_exists( 'WP_CLI', 'get_runner' )

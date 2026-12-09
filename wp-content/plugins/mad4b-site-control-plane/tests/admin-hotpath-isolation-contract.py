@@ -53,14 +53,9 @@ prime = method_body(
 )
 
 # Ordinary MAD4B admin rendering must never be treated as lifecycle repair.
-assert "0 === strpos( $page, 'mad4b-control-plane' )" in schema_route
-assert "return 0 === strpos" not in schema_route
-assert schema_route.count("return true;") == 1  # WP_CLI only
-assert "return false;" in schema_route
-assert "0 === strpos( $page, 'mad4b-control-plane' )" in skill_route
-assert "return 0 === strpos" not in skill_route
-assert skill_route.count("return true;") == 1  # WP_CLI only
-assert "return false;" in skill_route
+assert "if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) ) return false;" in schema_route
+assert "! MAD4B_SCP_WPCLI_Passive_Gate::full_boot_read_only_request()" in schema_route
+assert "return self::request_requires_schema_reconciliation();" in skill_route
 
 passive_router = method_body(
     request_scope,
