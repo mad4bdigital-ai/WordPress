@@ -21,6 +21,7 @@ on:
       - '.github/workflows/dfsb-owner-command-review-dispatch.yml'
       - 'tests/dfsb-owner-command-dispatch-contract.py'
       - 'tests/dfsb-release-review-workflow-contract.py'
+      - 'tests/dfsb-first-party-release-evidence.py'
       - 'tests/dfsb-release-boot-authority.php'
       - 'tests/dfsb-neutral-read-service-contract.php'
       - 'tests/dfsb-neutral-brand-surface-contract.py'
@@ -56,6 +57,8 @@ jobs:
           coverage: none
       - name: Verify versioned attestation workflow stays non-authorizing
         run: python3 tests/dfsb-release-review-workflow-contract.py
+      - name: Verify first-party release evidence derivation
+        run: python3 tests/dfsb-first-party-release-evidence.py
       - name: Verify governed owner-comment signing dispatch remains fail-closed
         run: python3 tests/dfsb-owner-command-dispatch-contract.py
       - name: Lint all neutral PHP sources
