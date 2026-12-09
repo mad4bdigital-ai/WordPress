@@ -1,6 +1,6 @@
 # Dynamic Filter SEO Bridge
 
-The current numeric source candidate `0.4.20` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
+The current numeric source candidate `0.4.21` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
 
 It does not create synthetic WordPress Pages for filter combinations and it does not make AJAX filter state an indexing authority. It resolves exact filtered runtime state, exposes governed Elementor Dynamic Tags and Content Slots, composes visible Term-driven content and media, and keeps Rank Math/indexing/sitemap publication behind separate fail-closed evidence gates.
 
@@ -26,6 +26,8 @@ presentation state != SEO/indexing authority
 A filter change may update visible Elementor content through the presentation runtime while remaining completely non-authorizing for canonical, robots, hreflang, schema or sitemap publication.
 
 ## Safety model
+
+Release approval and GitHub attestations are verified by the distribution/update pipeline, not by the running plugin. An exact installed package with valid embedded identity and content manifest starts automatically on activation or update, without Control Plane, provider certificates or a host release-binding mount. Safe Boot retains actual faults and explicit same-build holds; a malformed or incomplete installed package still fails closed. Runtime readiness does not certify release provenance or grant SEO publication authority. The existing legacy release-evidence verifier remains available for compatibility and diagnostics only.
 
 The Global bridge defaults **OFF** and the built-in Tours profile defaults **disabled**.
 

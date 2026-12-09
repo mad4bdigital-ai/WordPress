@@ -51,6 +51,6 @@ final class RuntimeLayers {
 
     // Deliberately delegates; no independent SEO publication path is created.
     public static function seoPublicationBlocked(): bool {
-        return BootGuard::shouldHold() || !BootGuard::releaseReadiness()['ready'];
+        return BootGuard::shouldHold();
     }
 }

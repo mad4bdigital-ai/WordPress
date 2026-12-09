@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.21 — Native guarded runtime lifecycle
+
+- Separate release distribution approval from local runtime integrity; no Control Plane, provider certificate or host binding dependency for boot.
+- Automatically attempt a guarded first boot on activation or upgrade. Preserve real faults and explicit holds for the same build; retain administrator capability and nonce checks for retry.
+- Keep installed package integrity, release signing, deployment verification and existing SEO publication policy independent.
+
 ## 0.4.0-alpha.13 — Deep runtime audit hardening
 
 - Added profile-governed semantic live acceptance through `etg.dfsb.live-acceptance-provider.v1`, deriving bounded cases from registered Surface Profiles, exact archive/provider/query authority, allowed taxonomies and real WordPress Terms while rejecting arbitrary URL/query/taxonomy/SQL/callback/browser-script inputs.

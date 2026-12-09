@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dynamic Filter SEO Bridge
  * Description: Governed profile-driven bridge between JetSmartFilters filter URLs, WordPress taxonomies, WPML terms, Elementor rendering, and Rank Math metadata.
- * Version: 0.4.20
+ * Version: 0.4.21
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Author: Plugin Maintainers
@@ -11,11 +11,11 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'DFSB_VERSION', '0.4.20' );
+define( 'DFSB_VERSION', '0.4.21' );
 define( 'DFSB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DFSB_MAIN_FILE', __FILE__ );
 define( 'DFSB_BOOT_BUILD', 'numeric-review-only-source' );
-define( 'DFSB_ASSET_VERSION', '0.4.20' );
+define( 'DFSB_ASSET_VERSION', '0.4.21' );
 define( 'DFSB_RUNTIME_REVISION', 'context-rest-repair-1' );
 
 // Public neutral API. Legacy symbols are read-only compatibility aliases for
@@ -78,11 +78,8 @@ register_deactivation_hook(__FILE__, static function () {
 DynamicFilterSEOBridge\Runtime\BootGuard::register(
     DynamicFilterSEOBridge\Diagnostics\BuildIdentity::bootBuild( DFSB_BOOT_BUILD )
 );
-register_activation_hook( __FILE__, static function () {
-    // New or replaced packages start inert. An administrator explicitly opts into
-    // the guarded full boot after wp-admin has proven it can load safely.
-    DynamicFilterSEOBridge\Runtime\BootGuard::holdOnFirstLoad( 'activation' );
-} );
+// Native activation and updates use the first guarded plugins_loaded boot.
+// Do not reset an existing fault or require a second approval after activation.
 
 add_action( 'plugins_loaded', static function () {
     $guard = 'DynamicFilterSEOBridge\\Runtime\\BootGuard';
@@ -93,7 +90,7 @@ add_action( 'plugins_loaded', static function () {
 }, 20 );
 
 // Rank Math remains the sole SEO publisher. These read-only native-first
-// gap filters only register after a certified bootstrap has passed Safe Boot.
+// gap filters only register after a healthy guarded bootstrap.
 // JetSmartFilters publication policy, canonical and robots are NOT changed.
 add_action('plugins_loaded', static function (): void {
     if (!is_admin() && class_exists('RankMath')) {
