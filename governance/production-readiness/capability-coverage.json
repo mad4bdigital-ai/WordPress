@@ -33551,6 +33551,47 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
       "review_rationale": "Under the existing queue lock, retired non-published template events consolidate into sitewide scope and advance generation so old receipts cannot close the new work. Existing recovery jobs and unrelated queue entries are preserved. Focused PHP fixtures and source contracts exercise native events, retirement consolidation, scope and receipt generation boundaries.",
       "execution_note": "Exact source delta reviewed and focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-runtime-certification.php",
+      "source_blob_sha": "218bafda773d5650d906b1c3a381a77fda191dc6",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staff-skill-source-parity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Fresh typed seed and provider inspection plus matching blocker is required to suggest file repair. Healthy files, historical evidence, inconsistent or missing checks cannot request repair; current versus stale build certificate is separate. Local read-only catalog requires exact typed checks, while external projection and authoring retain build and profile requirements. Same-PR fixture executes nine guidance cases and catalog/build parity without granting authority.",
+      "execution_note": "Exact source delta reviewed, focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skills-admin-ui.php",
+      "source_blob_sha": "7b1fff32da7d27b8bab3a93501833e23c2484e37",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/skills-operations-source-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tours-dev-live-source-skills-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Company operations snapshot supplies readiness only with fresh read-only inspection and an array of checks; historical certificate remains separately displayed and never substitutes for live readiness. Actual UI snapshot fixture verifies fresh, historical, unknown and malformed observations, role and catalog admission, pagination and nonauthorizing output. Updated labels distinguish local catalog from external projection.",
+      "execution_note": "Exact source delta reviewed, focused same-PR fixtures executed on isolated VPS checkout. Independent CI execution, live qualification and owner approval remain separate."
     }
   ],
   "code_change_rules": {
