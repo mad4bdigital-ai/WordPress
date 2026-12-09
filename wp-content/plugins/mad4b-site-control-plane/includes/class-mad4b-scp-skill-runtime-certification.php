@@ -218,13 +218,15 @@ final class MAD4B_SCP_Skill_Runtime_Certification {
 			'base_skills_enabled', 'read_abilities_registered',
 			'skill_write_abilities_absent', 'snapshot_has_enabled_skills',
 			'snapshot_identity_ready', 'snapshot_identity_skill_count_matches',
-			'build_provenance_identity_ready',
 		);
 		$catalog_blockers = array();
-		foreach ( $required as $key ) if ( empty( $checks[ $key ] ) ) $catalog_blockers[] = $key;
+		foreach ( $required as $key ) if ( true !== ( $checks[ $key ] ?? null ) ) $catalog_blockers[] = $key;
 		$catalog = empty( $catalog_blockers );
-		$app = $catalog && ! empty( $checks['profile_app_mapping_bound'] );
-		$author = $app && ! empty( $checks['editor_enabled'] ) && ! empty( $checks['scripts_disabled'] );
+		// Build provenance belongs to external release qualification, not
+		// the already inspected, company-local read-only catalog.
+		$build_ready = true === ( $checks['build_provenance_identity_ready'] ?? null );
+		$app = $catalog && $build_ready && true === ( $checks['profile_app_mapping_bound'] ?? null );
+		$author = $app && true === ( $checks['editor_enabled'] ?? null ) && true === ( $checks['scripts_disabled'] ?? null );
 		return array(
 			'contract' => 'mad4b.skill-capability-readiness.v1',
 			'catalog_read_ready' => $catalog,
@@ -232,11 +234,16 @@ final class MAD4B_SCP_Skill_Runtime_Certification {
 			// ChatGPT App registration or Production skill authoring access.
 			'local_operations_ready' => $catalog,
 			'external_app_required_for_local_operations' => false,
+			'build_provenance_required_for_local_catalog' => false,
+			'build_provenance_identity_ready' => $build_ready,
 			'external_app_projection_ready' => $app,
 			'authoring_ready' => $author,
 			'editor_disabled_by_policy' => empty( $checks['editor_enabled'] ),
 			'catalog_blockers' => $catalog_blockers,
-			'external_app_blockers' => $catalog && ! $app ? array( 'profile_app_mapping_mismatch' ) : array(),
+			'external_app_blockers' => $catalog && ! $app ? array_values( array_filter( array(
+				! $build_ready ? 'build_provenance_identity_unavailable' : '',
+				true !== ( $checks['profile_app_mapping_bound'] ?? null ) ? 'profile_app_mapping_mismatch' : '',
+			) ) ) : array(),
 			'authoring_blockers' => $app && ! $author ? array_values( array_filter( array(
 				empty( $checks['editor_enabled'] ) ? 'skill_editor_disabled' : '',
 				empty( $checks['scripts_disabled'] ) ? 'scripts_editor_enabled' : '',

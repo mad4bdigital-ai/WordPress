@@ -32,5 +32,18 @@ check($q['external_app_projection_ready']&&!$q['authoring_ready'],'editor remain
 $checks['editor_enabled']=true;$checks['scripts_disabled']=true;
 $q=$s::capability_readiness($checks);
 check($q['authoring_ready']&&!$q['execution_authority_granted'],'readiness never authorizes');
-foreach($keys as $key){$bad=$checks;$bad[$key]=false;$q=$s::capability_readiness($bad);check(!$q['catalog_read_ready']&&!$q['local_operations_ready']&&!$q['authoring_ready']&&in_array($key,$q['catalog_blockers'],true),'missing '.$key.' blocks catalog');}
+foreach($keys as $key){$bad=$checks;$bad[$key]=false;$q=$s::capability_readiness($bad);
+ if($key==='build_provenance_identity_ready'){
+  check($q['catalog_read_ready']&&$q['local_operations_ready']&&!$q['authoring_ready']&&!$q['external_app_projection_ready']&&!$q['execution_authority_granted']&&in_array('build_provenance_identity_unavailable',$q['external_app_blockers'],true),'build provenance only gates external projection');
+ }else{
+  check(!$q['catalog_read_ready']&&!$q['local_operations_ready']&&!$q['authoring_ready']&&in_array($key,$q['catalog_blockers'],true),'missing '.$key.' blocks catalog');
+ }
+}
+foreach([false,null,'true',1] as $value){
+ $bad=$checks;$bad['build_provenance_identity_ready']=$value;$q=$s::capability_readiness($bad);
+ check($q['catalog_read_ready']&&!$q['external_app_projection_ready']&&!$q['authoring_ready']&&!$q['execution_authority_granted'],'nonverified build cannot qualify external projection');
+ $bad=$checks;$bad['seed_pack_ready']=$value;$q=$s::capability_readiness($bad);
+ check(!$q['catalog_read_ready']&&!$q['local_operations_ready'],'nonverified local evidence cannot qualify catalog');
+}
+echo "Local catalog and external build separation: PASS (8 cases)".PHP_EOL;
 echo "PASS: staff authority containment and skill capability readiness (25 cases)".PHP_EOL;

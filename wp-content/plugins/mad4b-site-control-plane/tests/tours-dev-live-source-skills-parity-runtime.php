@@ -30,6 +30,10 @@ check_case( true === $read['local_operations_ready'], 'Local operations must not
 check_case( false === $read['external_app_projection_ready'], 'Optional external App must remain unbound' );
 check_case( false === $read['authoring_ready'], 'Production editor must remain disabled' );
 check_case( false === $read['execution_authority_granted'], 'Read readiness must not grant execution' );
+$checks['build_provenance_identity_ready'] = false;
+$checks['profile_app_mapping_bound'] = true;
+$unbound_build = MAD4B_SCP_Skill_Runtime_Certification::capability_readiness( $checks );
+check_case( $unbound_build['local_operations_ready'] && ! $unbound_build['external_app_projection_ready'] && ! $unbound_build['execution_authority_granted'], 'Build absence cannot invalidate local read-only catalog or authorize external operation' );
 $checks['storage_writable'] = false;
 $blocked = MAD4B_SCP_Skill_Runtime_Certification::capability_readiness( $checks );
 check_case( ! $blocked['catalog_read_ready'], 'Failed required check must block catalog readiness' );
