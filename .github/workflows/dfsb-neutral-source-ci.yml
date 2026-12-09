@@ -12,6 +12,7 @@ on:
       - 'tests/dfsb-release-evidence-consumer.py'
       - 'tests/dfsb-repository-verdict-binding.py'
       - 'tests/dfsb-release-boot-authority.php'
+      - 'tests/dfsb-first-party-runtime-binding.php'
       - '.github/workflows/dfsb-release-review-attestation.yml'
       - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
       - 'tests/dfsb-read-adapter-original-hermetic.php'
@@ -33,6 +34,7 @@ on:
       - 'tests/dfsb-release-evidence-consumer.py'
       - 'tests/dfsb-repository-verdict-binding.py'
       - 'tests/dfsb-release-boot-authority.php'
+      - 'tests/dfsb-first-party-runtime-binding.php'
       - 'tests/dfsb-neutral-read-service-contract.php'
       - 'tests/dfsb-neutral-brand-surface-contract.py'
       - 'tests/dfsb-read-adapter-original-hermetic.php'
@@ -157,6 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           php tests/dfsb-release-boot-authority.php
+          php tests/dfsb-first-party-runtime-binding.php
       - name: Verify package integrity and fail-closed governance
         shell: bash
         run: |

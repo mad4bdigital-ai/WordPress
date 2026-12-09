@@ -3,6 +3,7 @@
 namespace DynamicFilterSEOBridge\Diagnostics {
     final class BuildIdentity {
         public static function collect(): array { return $GLOBALS['identity']; }
+        public static function trustedFirstPartyRelease(array $identity): bool { return !empty($GLOBALS['master_binding']); }
     }
 }
 namespace {
@@ -79,5 +80,15 @@ namespace {
     $GLOBALS['sources']['dynamic-filter-seo-bridge']['package_certification']='certified';
     $GLOBALS['identity']['plugin_version']='0.4.0-alpha.14-local.1';
     check(!$guard::releaseReadiness()['ready'], 'version mismatch was allowed');
+    $GLOBALS['identity']['plugin_version']=$version;
+    $GLOBALS['provider']=[];
+    $GLOBALS['sources']=[];
+    $GLOBALS['master_binding']=true;
+    $r=$guard::releaseReadiness();
+    check($r['ready'] && $r['first_party_release_valid'] && !$r['provider_certificate_valid'], 'verified first-party binding did not substitute provider certificate');
+    check($r['release_authority']==='verified_master_release' && !$r['authorizing'], 'boot readiness must not grant write authority');
+    check(!$guard::shouldHold(), 'verified master release did not pass boot gate');
+    $GLOBALS['master_binding']=false;
+    check($guard::shouldHold(), 'missing master binding did not restore hold');
     echo "DFSB_RELEASE_AUTHORITY_MOCK_GATES: PASS\n";
 }

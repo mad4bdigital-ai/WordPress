@@ -251,6 +251,19 @@ class ConsumerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'digest or source mismatch'):
                 verify_distribution(self.root, asset, self.head, '0.4.20', 1)
 
+    def test_boot_publication_requires_root_and_installed_parity(self):
+        from unittest.mock import patch
+        from verify_repository_verdict_binding import publish_boot_binding
+        with patch('verify_repository_verdict_binding.os.geteuid', return_value=1000):
+            with self.assertRaisesRegex(ValueError, 'requires root'):
+                publish_boot_binding(self.root, self.package, self.head, '0.4.20', 1, self.root)
+        with patch('verify_repository_verdict_binding.os.geteuid', return_value=0):
+            with self.assertRaisesRegex(ValueError, 'exact installed parity'):
+                publish_boot_binding(self.root, self.package, self.head, '0.4.20', 1, None)
+            with patch('verify_repository_verdict_binding.verify_distribution', side_effect=ValueError('invalid signature')):
+                with self.assertRaisesRegex(ValueError, 'invalid signature'):
+                    publish_boot_binding(self.root, self.package, self.head, '0.4.20', 1, self.root)
+
     def test_distribution_rejects_extra_members(self):
         import zipfile
         from verify_repository_verdict_binding import verify_distribution

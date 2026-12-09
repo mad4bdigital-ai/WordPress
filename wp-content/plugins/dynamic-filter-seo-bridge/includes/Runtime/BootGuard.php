@@ -27,11 +27,10 @@ final class BootGuard {
 
     public static function shouldHold(): bool {
         // Persistent hold=false is NOT release authority. Recheck the source,
-        // detached receipt and independent provider certificate every request,
-        // including when a previously trusted certificate has been revoked.
+        // manifest and trusted master binding or legacy certificate each request.
         if ( empty( self::releaseReadiness()['ready'] ) ) { return true; }
         // Development overrides can only bypass the manual hold after an
-        // independently certified exact package has passed the authority gate.
+        // exact package has passed a trusted release authority gate.
         if (defined('DFSB_FORCE_FULL_BOOT') && DFSB_FORCE_FULL_BOOT) { return false; }
         $state = self::state();
         if (self::$build === '' || (string)($state['build'] ?? '') !== self::$build) { return true; }
@@ -147,7 +146,8 @@ final class BootGuard {
     /**
      * Read-only release authority. Neither an embedded identity, a locally
      * written receipt nor a signed source build independently authorizes boot.
-     * All three must be bound to the exact approved provider/package row.
+     * Accept the host-verified master binding or the legacy exact provider row.
+     * This is normal boot readiness only; never grants deployment or write admission.
      */
     public static function releaseReadiness(): array {
         $identity = \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();
@@ -162,6 +162,7 @@ final class BootGuard {
             && 'ok' === (string) ( $identity['exact_build_reason'] ?? '' )
             && 1 === preg_match( '/^[a-f0-9]{64}$/D', $packageSha );
 
+        $firstParty = \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::trustedFirstPartyRelease( $identity );
         $provider = array();
         $source = array();
         $authorityAvailable = class_exists( 'MAD4B_SCP_Provider_Contracts' )
@@ -195,18 +196,21 @@ final class BootGuard {
             && hash_equals( $packageSha, strtolower( (string) ( $source['artifact_sha256'] ?? '' ) ) )
             && ! empty( $provider['require_runtime_integrity'] );
 
+        $ready = $firstParty || $certified;
         $reason = (string) ( $identity['exact_build_reason'] ?? 'unverified' );
         if ( 'ok' === $reason ) {
-            if ( ! $integrity ) {
+            if ( ! $integrity && ! $firstParty ) {
                 $reason = 'certified_release_receipt_required';
-            } elseif ( ! $certified ) {
-                $reason = 'independent_provider_certificate_required';
+            } elseif ( ! $ready ) {
+                $reason = 'trusted_release_approval_required';
             }
         }
         return array(
-            'ready' => (bool) $certified,
-            'reason' => $certified ? 'ok' : $reason,
-            'package_integrity_valid' => (bool) $integrity,
+            'ready' => (bool) $ready,
+            'reason' => $ready ? 'ok' : $reason,
+            'package_integrity_valid' => (bool) ( $integrity || $firstParty ),
+            'first_party_release_valid' => (bool) $firstParty,
+            'release_authority' => $firstParty ? 'verified_master_release' : ( $certified ? 'provider_certificate' : 'none' ),
             'installed_content_valid' => ! empty( $identity['installed_content_valid'] ),
             'provenance_complete' => ! empty( $identity['provenance_complete'] ),
             'package_provenance_valid' => ! empty( $identity['package_provenance_valid'] ),
@@ -242,6 +246,8 @@ final class BootGuard {
             'release_reason' => (string)($release['reason'] ?? 'unverified'),
             'package_integrity_valid' => !empty($release['package_integrity_valid']),
             'provider_certificate_valid' => !empty($release['provider_certificate_valid']),
+            'first_party_release_valid' => !empty($release['first_party_release_valid']),
+            'release_authority' => (string) ($release['release_authority'] ?? 'none'),
             'faulted' => $faulted,
             'force_full_boot' => $forced,
             'monitoring' => self::$monitoring,

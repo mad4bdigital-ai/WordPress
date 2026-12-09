@@ -992,7 +992,7 @@ jobs:
               required = list(required) + ['Content Hub exact-head package']
               if mode == 'repository_non_runtime':
                   mode = 'content_hub_runtime_release'
-          dfsb_trigger_patterns = ['wp-content/plugins/dynamic-filter-seo-bridge/**','tools/dfsb-neutral/**','tests/dfsb-release-review-workflow-contract.py','tests/dfsb-first-party-release-evidence.py','tests/dfsb-release-evidence-consumer.py','tests/dfsb-repository-verdict-binding.py','tests/dfsb-release-boot-authority.php','.github/workflows/dfsb-neutral-source-ci.yml','.github/workflows/dfsb-release-review-attestation.yml']
+          dfsb_trigger_patterns = ['wp-content/plugins/dynamic-filter-seo-bridge/**','tools/dfsb-neutral/**','tests/dfsb-release-review-workflow-contract.py','tests/dfsb-first-party-release-evidence.py','tests/dfsb-release-evidence-consumer.py','tests/dfsb-repository-verdict-binding.py','tests/dfsb-release-boot-authority.php','tests/dfsb-first-party-runtime-binding.php','.github/workflows/dfsb-neutral-source-ci.yml','.github/workflows/dfsb-release-review-attestation.yml']
           dfsb_workflow = Path('.github/workflows/dfsb-neutral-source-ci.yml').read_text(encoding='utf-8')
           dfsb_push = dfsb_workflow.split('  push:\n', 1)[1].split('  pull_request:\n', 1)[0]
           dfsb_pr = dfsb_workflow.split('  pull_request:\n', 1)[1].split('  workflow_dispatch:', 1)[0]

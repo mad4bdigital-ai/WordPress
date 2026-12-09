@@ -72,3 +72,18 @@ installed directory with the verified ZIP (no file writes; unexpected files
 are rejected). This strict readback applies to an unmodified package tree;
 a detached receipt stored inside that directory must be reviewed separately.
 Results remain diagnostic only and cannot clear BootGuard.
+
+## Native boot handoff
+
+The existing external verifier can now publish the exact verified master binding
+using `--distribution-asset ... --installed-root ... --publish-boot-binding`.
+It requires root, fresh signature verification and complete installed parity.
+The fixed root-owned path is `/etc/mad4b/dfsb-release-verdicts/<source-sha>.json`;
+all parent directories must be root-owned and not group/world-writable.
+The PHP runtime must see the same path (read-only mount for a container).
+BootGuard validates the installed identity and manifest against that binding;
+the old provider certificate is an alternative, not an extra condition.
+No deployment, MCP write or provider capability authorization is derived.
+Remove the trusted host binding to revoke that release locally. No online
+signature check is performed per web request. No binding is published by CI
+or by WordPress itself; this is part of the trusted host installation path.

@@ -4,6 +4,7 @@ import argparse
 import base64
 import json
 import io
+import os
 import zipfile
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ WORKFLOW = REPO + '/.github/workflows/mad4b-release-verdict.yml'
 BINDING = 'first-party-verdict-binding.json'
 VERDICT = 'MAD4B-RELEASE-VERDICT.json'
 BUNDLE = 'attestation-bundle.json'
+BOOT_BINDING_DIR = Path('/etc/mad4b/dfsb-release-verdicts')
 
 
 def verify(repo, directory, source, version, run_id, *, distribution_dir=None):
@@ -139,6 +141,47 @@ def verify_installed(package, installed_root):
     return {'verified': True, 'files': len(expected), 'authorizing': False}
 
 
+def _trusted_directory(path):
+    for part in (path, *path.parents):
+        meta = part.lstat()
+        if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != 0 or meta.st_mode & 0o022:
+            raise ValueError('untrusted boot binding directory: ' + str(part))
+
+
+def publish_boot_binding(repo, asset, source, version, run_id, installed_root):
+    """Host-side handoff; never accepts a caller-supplied verification report."""
+    if os.geteuid() != 0 or installed_root is None:
+        raise ValueError('boot binding requires root and exact installed parity')
+    report = verify_distribution(repo, asset, source, version, run_id, installed_root=installed_root)
+    if report.get('verified') is not True or report.get('installed_content', {}).get('verified') is not True:
+        raise ValueError('boot binding verification incomplete')
+    # Create only in a trusted parent. WordPress cannot create or replace this binding.
+    for directory in (BOOT_BINDING_DIR.parent, BOOT_BINDING_DIR):
+        _trusted_directory(directory.parent)
+        directory.mkdir(mode=0o755, exist_ok=True)
+        _trusted_directory(directory)
+    dest = BOOT_BINDING_DIR / (source + '.json')
+    payload = (json.dumps(report['binding'], sort_keys=True, indent=2) + '\n').encode()
+    # Atomic no-clobber publication from a protected directory.
+    fd, name = tempfile.mkstemp(prefix='.dfsb-', dir=BOOT_BINDING_DIR)
+    try:
+        with os.fdopen(fd, 'wb') as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.fchmod(handle.fileno(), 0o644)
+        try:
+            os.link(name, dest)
+        except FileExistsError:
+            meta = dest.lstat()
+            if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != 0 or meta.st_mode & 0o022
+                    or dest.read_bytes() != payload):
+                raise ValueError('existing boot binding differs or is unsafe')
+    finally:
+        os.unlink(name)
+    return {**report, 'boot_binding_path': str(dest), 'boot_binding_sha256': sha(payload)}
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
@@ -146,12 +189,18 @@ if __name__ == '__main__':
     inputs.add_argument('--directory', type=Path)
     inputs.add_argument('--distribution-asset', type=Path)
     p.add_argument('--installed-root', type=Path)
+    p.add_argument('--publish-boot-binding', action='store_true')
     p.add_argument('--source-sha', required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--run-id', type=int, required=True)
     p.add_argument('--distribution-dir', type=Path)
     a = p.parse_args()
-    if a.distribution_asset:
+    if a.publish_boot_binding:
+        if not a.distribution_asset or not a.installed_root or a.distribution_dir:
+            p.error('--publish-boot-binding requires --distribution-asset and --installed-root')
+        report = publish_boot_binding(a.repo, a.distribution_asset, a.source_sha,
+                                      a.version, a.run_id, a.installed_root)
+    elif a.distribution_asset:
         if a.distribution_dir:
             p.error('--distribution-dir requires --directory')
         report = verify_distribution(a.repo, a.distribution_asset, a.source_sha,

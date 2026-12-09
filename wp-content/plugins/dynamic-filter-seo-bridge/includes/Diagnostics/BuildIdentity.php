@@ -37,6 +37,70 @@ final class BuildIdentity {
 		return $identity;
 	}
 
+	/** Host-verified master binding; never trust WordPress-writable evidence. */
+	public static function trustedFirstPartyRelease( array $identity ): bool {
+		$source = (string) ( $identity['git_sha'] ?? '' );
+		if ( ! preg_match( '/^[a-f0-9]{40}$/D', $source ) ) { return false; }
+		$path = '/etc/mad4b/dfsb-release-verdicts/' . $source . '.json';
+		if ( ! self::trustedBindingPath( $path ) ) { return false; }
+		$raw = @file_get_contents( $path, false, null, 0, 16385 );
+		if ( ! is_string( $raw ) || strlen( $raw ) > 16384 ) { return false; }
+		$binding = json_decode( $raw, true );
+		return is_array( $binding ) && self::matchesFirstPartyBinding( $identity, $binding );
+	}
+
+	private static function trustedBindingPath( string $path ): bool {
+		// Every path component must be root-owned, non-symlink and
+		// non-writable by group/other. No option/filter or caller path.
+		$current = $path;
+		$file = true;
+		do {
+			clearstatcache( true, $current );
+			$st = @lstat( $current );
+			if ( ! is_array( $st ) || 0 !== (int) $st['uid']
+				|| ( (int) $st['mode'] & 0022 )
+				|| ( (int) $st['mode'] & 0170000 ) !== ( $file ? 0100000 : 0040000 ) ) {
+				return false;
+			}
+			if ( '/' === $current ) { return true; }
+			$current = dirname( $current );
+			$file = false;
+		} while ( true );
+	}
+
+	private static function matchesFirstPartyBinding( array $identity, array $binding ): bool {
+		if ( empty( $identity['valid'] ) || empty( $identity['installed_content_valid'] )
+			|| empty( $identity['provenance_complete'] ) || 'ok' !== ( $identity['exact_build_reason'] ?? '' )
+			|| 'mad4b.first-party-repository-verdict-binding.v1' !== ( $binding['contract'] ?? '' )
+			|| 'mad4bdigital-ai/WordPress' !== ( $binding['repository'] ?? '' )
+			|| 'dynamic-filter-seo-bridge' !== ( $binding['plugin'] ?? '' )
+			|| true !== ( $binding['review_only'] ?? null ) || false !== ( $binding['authorizing'] ?? null )
+			|| ! is_int( $binding['repository_verdict_run_id'] ?? null ) || $binding['repository_verdict_run_id'] < 1
+			|| ! is_int( $binding['critical_check_count'] ?? null ) || $binding['critical_check_count'] < 1
+			|| ! is_int( $binding['installed_file_count'] ?? null )
+			|| $binding['installed_file_count'] !== ( $identity['installed_content_file_count'] ?? null )
+			|| ! preg_match( '/^[0-9]+\.[0-9]+\.[0-9]+$/D', (string) ( $binding['version'] ?? '' ) ) ) {
+			return false;
+		}
+		foreach ( array(
+			'source_sha' => 'git_sha', 'tree_sha' => 'tree_sha',
+			'version' => 'plugin_version', 'embedded_identity_sha256' => 'embedded_identity_sha256',
+			'installed_manifest_sha256' => 'installed_content_manifest_sha256',
+		) as $key => $field ) {
+			if ( ! is_string( $binding[$key] ?? null ) || '' === $binding[$key]
+				|| ! is_string( $identity[$field] ?? null ) || ! hash_equals( $identity[$field], $binding[$key] ) ) {
+				return false;
+			}
+		}
+		foreach ( array( 'archive_sha256', 'repository_verdict_sha256', 'embedded_identity_sha256', 'installed_manifest_sha256' ) as $field ) {
+			if ( ! is_string( $binding[$field] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $binding[$field] ) ) { return false; }
+		}
+		// A present detached receipt must not contradict the verified archive.
+		return empty( $identity['package_provenance_present'] )
+			|| ( ! empty( $identity['package_provenance_valid'] )
+				&& hash_equals( $binding['archive_sha256'], (string) ( $identity['package_sha256'] ?? '' ) ) );
+	}
+
 	public static function bootBuild( string $fallback = '' ): string {
 		$identity = self::collect();
 		if ( ! empty( $identity['valid'] ) ) {
