@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fresh verification of signed DFSB review evidence; never an install permit."""
 import argparse
+import base64
 import json
 from pathlib import Path
 import re
@@ -28,6 +29,8 @@ def verify_archive(directory, source, version, run_id, pr_number, signer_sha):
             shutil.copyfile(original, root / item)
         package = root / name
         sha = digest(package.read_bytes())
+        bundle = load(root / 'attestation-bundle.json')
+        signed_statement = json.loads(base64.b64decode(bundle['dsseEnvelope']['payload'], validate=True))
         common = ['gh', 'attestation', 'verify', str(package), '--repo', REPO,
                   '--signer-workflow', WORKFLOW, '--source-ref', 'refs/heads/master',
                   '--signer-digest', signer_sha, '--deny-self-hosted-runners', '--format', 'json']
@@ -44,7 +47,7 @@ def verify_archive(directory, source, version, run_id, pr_number, signer_sha):
                 statement = row.get('verificationResult', {}).get('statement', {})
                 subjects = statement.get('subject', [])
                 run = statement.get('predicate', {}).get('runDetails', {}).get('metadata', {}).get('invocationId', '')
-                if re.fullmatch(invocation, str(run)) and any(
+                if statement == signed_statement and re.fullmatch(invocation, str(run)) and any(
                     s.get('name') == name and s.get('digest', {}).get('sha256') == sha for s in subjects
                 ):
                     matched.append(row)

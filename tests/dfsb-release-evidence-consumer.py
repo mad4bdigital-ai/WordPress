@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic verifier tests; no network access or signing credentials."""
+import base64
 import json
 from pathlib import Path
 import subprocess
@@ -27,7 +28,12 @@ class ConsumerTests(unittest.TestCase):
                           'predicate': {'runDetails': {'metadata': {'invocationId':
                           'https://github.com/mad4bdigital-ai/WordPress/actions/runs/1/attempts/1'}}}}
 
+    def sync_bundle(self):
+        (self.root / 'attestation-bundle.json').write_text(json.dumps({'dsseEnvelope': {
+            'payload': base64.b64encode(json.dumps(self.statement).encode()).decode()}}))
+
     def invoke(self):
+        self.sync_bundle()
         return v.verify_archive(self.root, self.source, self.version, 1, 2, self.signer)
 
     def response(self):
@@ -70,8 +76,16 @@ class ConsumerTests(unittest.TestCase):
         (self.root / 'attestation-bundle.json').unlink()
         with patch.object(v.subprocess, 'run') as run:
             with self.assertRaises(ValueError):
-                self.invoke()
+                v.verify_archive(self.root, self.source, self.version, 1, 2, self.signer)
             run.assert_not_called()
+
+    def test_different_statement_same_subject(self):
+        self.sync_bundle()
+        self.statement['predicate']['runDetails']['metadata']['invocationId'] = 'https://github.com/mad4bdigital-ai/WordPress/actions/runs/1/attempts/2'
+        with patch.object(v.subprocess, 'run', return_value=self.response()), patch.object(v, 'derive') as derive:
+            with self.assertRaises(ValueError):
+                v.verify_archive(self.root, self.source, self.version, 1, 2, self.signer)
+            derive.assert_not_called()
 
 
 if __name__ == '__main__':
