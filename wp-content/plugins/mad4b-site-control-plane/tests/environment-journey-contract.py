@@ -52,4 +52,16 @@ except (OSError, subprocess.TimeoutExpired):
 if result.returncode or "MAD4B_ENVIRONMENT_JOURNEY: PASS 28" not in result.stdout:
     print((result.stderr + result.stdout)[-1600:], file=sys.stderr)
     raise SystemExit("ENV_JOURNEY: FAIL")
+# Run the shared identity diagnostics in the same existing CI contract.
+# The separate PHP fixture never contacts WordPress or creates grants.
+agent_fixture = root / "tests" / "write-grant-agent-binding-diagnostics-hermetic.php"
+try:
+    agent_result = subprocess.run(["php", str(agent_fixture)], cwd=str(root),
+                                  capture_output=True, text=True, timeout=30, check=False)
+except (OSError, subprocess.TimeoutExpired):
+    raise SystemExit("ENV_JOURNEY: AGENT_DIAGNOSTICS_RUNTIME_UNAVAILABLE_OR_TIMEOUT")
+if agent_result.returncode or "Write grant agent binding diagnostics: PASS (32 cases)" not in agent_result.stdout:
+    print((agent_result.stderr + agent_result.stdout)[-1600:], file=sys.stderr)
+    raise SystemExit("ENV_JOURNEY: AGENT_DIAGNOSTICS_FAIL")
+print(agent_result.stdout.strip())
 print("ENV_JOURNEY: PASS; all environment×operation routes read-only with separate Production and Staging authority")
