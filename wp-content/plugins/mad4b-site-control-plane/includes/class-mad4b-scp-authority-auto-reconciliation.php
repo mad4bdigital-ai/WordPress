@@ -94,16 +94,32 @@ final class MAD4B_SCP_Authority_Auto_Reconciliation {
         if(function_exists('wp_next_scheduled') && !wp_next_scheduled(self::EVENT)
             && function_exists('wp_schedule_event')) wp_schedule_event(time()+120,'hourly',self::EVENT);
     }
-    public static function schedule_soon() {
-        if(class_exists('MAD4B_SCP_Site_Profile')
-            && 'staging'===MAD4B_SCP_Site_Profile::current_environment()
-            && function_exists('wp_schedule_single_event'))
-            wp_schedule_single_event(time()+45,self::EVENT);
+    public static function schedule_soon($upgrader = null, $details = null) {
+        // Plugin providers may change the exact grant inventory. Other
+        // upgrades remain covered by the existing hourly inspection.
+        if(!is_array($details) || 'plugin'!==($details['type']??'')
+            || 'update'!==($details['action']??'')
+            || !class_exists('MAD4B_SCP_Site_Profile')
+            || 'staging'!==MAD4B_SCP_Site_Profile::current_environment()
+            || !function_exists('wp_next_scheduled')
+            || !function_exists('wp_schedule_single_event'))return;
+        $due=time()+45;
+        $next=wp_next_scheduled(self::EVENT);
+        if(false!==$next && (int)$next<=$due)return;
+        wp_schedule_single_event($due,self::EVENT);
     }
     public static function scheduled_inspect() {
         $p=self::plan();
         if(is_wp_error($p))return;
-        $fingerprint=$p['plan_sha256'];
+        // The executable plan hash intentionally remains unchanged. The
+        // diagnostic inbox must also observe a successful binding/readiness
+        // transition even when the grant inventory and build are identical.
+        $fingerprint=hash('sha256',wp_json_encode(array(
+            'plan_sha256'=>$p['plan_sha256'],
+            'site_uuid'=>$p['site_uuid'],
+            'candidate_binding_match'=>$p['candidate_binding_match'],
+            'write_ready'=>$p['write_ready'],
+        ),JSON_UNESCAPED_SLASHES));
         $key='mad4b_auto_authority_last_plan';
         $previous=get_option($key,'');
         if($previous!==$fingerprint) {
