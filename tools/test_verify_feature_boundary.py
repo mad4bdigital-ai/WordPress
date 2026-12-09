@@ -637,4 +637,42 @@ for key, value in (("allowed_added_path_prefixes", ["wp-content/plugins/"]),
              expect_error="REPOSITORY_MIXED_SCOPE_EVOLUTION_PATHS_INVALID")
 print("MIXED_SCOPE_EVOLUTION: PASS (bounded additions, root binding, exact-head review, negative cases)")
 
+# Unified impact evidence applies to every branch type and cannot grant admission.
+qualification_paths = [
+    ".github/workflows/mad4b-site-control-plane.yml",
+    ".github/mad4b-feature-boundary-grants.json",
+    "wp-content/plugins/mad4b-site-control-plane/tests/example.php",
+    "wp-content/plugins/another-plugin/example.php",
+    "specs/007-example/feature.json",
+    "governance/production-readiness/capability-coverage.json",
+    "tests/fixture.py", "tools/example.py", "docs/example.md", "other.txt",
+]
+inventory = mod.qualification_inventory(BASE, HEAD, qualification_paths)
+assert inventory == mod.qualification_inventory(BASE, HEAD, list(reversed(qualification_paths)))
+assert inventory["changed_file_count"] == len(qualification_paths)
+assert sorted(p for group in inventory["impact_groups"].values() for p in group) == sorted(qualification_paths)
+assert inventory["impact_groups"]["ci_workflow"] == qualification_paths[:1]
+assert inventory["impact_groups"]["repository_controls"] == qualification_paths[1:2]
+assert inventory["impact_groups"]["plugin:another-plugin"] == qualification_paths[3:4]
+assert inventory["authorizing"] is False and inventory["waives_existing_checks"] is False
+assert inventory["runtime_certification_inferred"] is False
+assert inventory["changed_paths_sha256"] != mod.qualification_inventory(
+    BASE, HEAD, qualification_paths[:-1])["changed_paths_sha256"]
+for branch in ("fix/ordinary-example", "integration/example", "gov/example"):
+    accepted = run_case(["docs/example.md"], branch=branch)
+    assert accepted["qualification_inventory"] == mod.qualification_inventory(
+        BASE, HEAD, ["docs/example.md"])
+for branch in ("fix/unreviewed-example", "integration/unreviewed-example"):
+    with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+         patch.object(mod, "changed_paths", return_value=qualification_paths), \
+         patch.object(mod, "load_json_at", side_effect=fake_load):
+        try:
+            mod.verify(BASE, HEAD, branch, 9000)
+        except mod.GovernanceScopeError as error:
+            assert error.qualification_inventory == inventory
+            assert "REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN" in str(error)
+        else:
+            raise AssertionError("Unified impact inventory must never authorize unreviewed roots")
+print("UNIFIED_QUALIFICATION_INVENTORY: PASS (branch-neutral evidence, complete coverage, no admission bypass)")
+
 print("mad4b.repository-feature-boundary.v1: PASS")

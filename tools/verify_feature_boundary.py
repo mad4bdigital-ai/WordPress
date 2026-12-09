@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -189,6 +190,54 @@ def canonical_scope_path(path: object) -> bool:
             and chr(92) not in path)
 
 
+def qualification_inventory(base: str, head: str, changed: list[str]) -> dict:
+    """Branch-neutral, non-authorizing impact inventory for the exact Git diff.
+
+    Every path is classified once, including unknown components. Classification
+    is evidence for qualification, not permission to change or skip a gate.
+    """
+    if (any(not canonical_scope_path(p) for p in changed)
+            or len(set(changed)) != len(changed)):
+        fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+    groups = {}
+    for path in sorted(changed):
+        if path.startswith(".github/workflows/"):
+            impact = "ci_workflow"
+        elif path in SENSITIVE_REPOSITORY_ROOT_PATHS or path.startswith((".github/", ".specify/", ".githooks/")):
+            impact = "repository_controls"
+        elif path.startswith("wp-content/plugins/"):
+            parts = path.split("/")
+            impact = "plugin:" + parts[2]
+        elif path.startswith("specs/"):
+            impact = "specification:" + path.split("/")[1]
+        elif path.startswith("governance/"):
+            impact = "readiness_evidence"
+        elif path.startswith("tests/"):
+            impact = "repository_tests"
+        elif path.startswith("tools/"):
+            impact = "repository_tools"
+        elif path.startswith("docs/"):
+            impact = "documentation"
+        else:
+            impact = "other_repository_source"
+        groups.setdefault(impact, []).append(path)
+    paths = sorted(changed)
+    digest = hashlib.sha256(json.dumps(
+        paths, ensure_ascii=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    return {
+        "contract": "mad4b.repository-qualification-inventory.v1",
+        "base_sha": base,
+        "head_sha": head,
+        "changed_paths_sha256": digest,
+        "changed_file_count": len(paths),
+        "impact_groups": groups,
+        "inventory_source": "git_diff",
+        "authorizing": False,
+        "waives_existing_checks": False,
+        "runtime_certification_inferred": False,
+    }
+
+
 def admits_mixed_scope_extension(catalog: dict, approved: set[str],
                                  observed: set[str]) -> bool:
     """Only baseline policy may admit additive ordinary paths.
@@ -288,8 +337,21 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
     )
     if ancestry.returncode != 0:
         fail(f"FEATURE_BASE_NOT_ANCESTOR:base={base}:head={head}")
-    match = FEATURE_BRANCH_RE.match(head_branch)
     changed = changed_paths(base, head)
+    inventory = qualification_inventory(base, head, changed)
+    try:
+        result = verify_scope(base, head, head_branch, pr_number, changed)
+    except RuntimeError as exc:
+        exc.qualification_inventory = inventory
+        raise
+    result["qualification_inventory"] = inventory
+    return result
+
+
+def verify_scope(base: str, head: str, head_branch: str, pr_number: int,
+                 changed: list[str]) -> dict:
+    """Apply existing baseline admission to the same discovered inventory."""
+    match = FEATURE_BRANCH_RE.match(head_branch)
     if not match:
         root_changes = sorted(
             p for p in changed
@@ -573,6 +635,9 @@ def main() -> int:
         }
         if isinstance(exc, GovernanceScopeError):
             result["governance_scope"] = exc.scope
+        inventory = getattr(exc, "qualification_inventory", None)
+        if inventory is not None:
+            result["qualification_inventory"] = inventory
         if args.output:
             args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("FEATURE_BOUNDARY: FAIL:", exc)
