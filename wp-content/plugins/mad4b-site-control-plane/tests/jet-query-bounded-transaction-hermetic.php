@@ -3,8 +3,9 @@
 namespace {
   define('ABSPATH',__DIR__.'/');
   class WP_Error {
-    private $code;
-    public function __construct($code,$message=''){$this->code=$code;}
+    private $code; private $data;
+    public function __construct($code,$message='',$data=null){$this->code=$code;$this->data=$data;}
+    public function get_error_data(){return $this->data;}
     public function get_error_code(){return $this->code;}
   }
   function is_wp_error($x){return $x instanceof WP_Error;}
@@ -42,6 +43,10 @@ namespace {
     public $fail_begin=false;
     public $fail_cas=false;
     public $fail_commit=false;
+    public $lost_commit_ack=false;
+    public $throw_commit_ack=false;
+    public $postcommit_drift=false;
+    public $throw_postcommit_read=false;
     public $fail_rollback=false;
     public $throw_rollback=false;
     public $corrupt_after_cas=false;
@@ -49,10 +54,10 @@ namespace {
     public $throw_unknown=false;
     public function __construct($row){$this->row=$row;}
     public function begin(){++$this->begin_calls;if($this->fail_begin||$this->in_transaction)return false;$this->before=$this->row;$this->read_count=0;$this->in_transaction=true;return true;}
-    public function read_current($id){++$this->read_count;return $this->row;}
+    public function read_current($id){++$this->read_count;if($this->commit_calls>0&&$this->throw_postcommit_read)throw new \RuntimeException("private readback details");if($this->commit_calls>0&&$this->postcommit_drift)$this->row["labels"]="NEWER_WRITER";return $this->row;}
     public function read_for_update($id){++$this->read_count;if($this->throw_unknown)throw new \RuntimeException('private_db_backend_connection_string');if($this->read_count===1&&$this->concurrent_edit)$this->row['labels']='CONCURRENT_EDIT';return $this->row;}
     public function cas_args($id,$old,$new){if($this->fail_cas)return false;if(!$this->in_transaction||$this->row['id']!=$id||$this->row['status']!=='query'||$this->row['args']!==$old)return false;$this->row['args']=$new;if($this->corrupt_after_cas)$this->row['labels']='INJECTED_BAD_LABEL';return true;}
-    public function commit(){++$this->commit_calls;if($this->fail_commit)return false;$this->in_transaction=false;return true;}
+    public function commit(){++$this->commit_calls;if($this->fail_commit)return false;$this->in_transaction=false;if($this->throw_commit_ack)throw new \RuntimeException("private commit details");if($this->lost_commit_ack)return false;return true;}
     public function rollback(){++$this->rollback_calls;if($this->throw_rollback)throw new \RuntimeException('private rollback backend');if($this->fail_rollback)return false;if($this->in_transaction)$this->row=$this->before;$this->in_transaction=false;return true;}
   }
   $args=['query_type'=>'posts','posts'=>['post_type'=>['tours-and-activities'],'post_status'=>['publish'],'tax_query'=>[['_id'=>514002,'taxonomy'=>'tour-types','field'=>'term_id','operator'=>'IN','terms'=>'0']],'meta_query'=>[['key'=>'is_fetured','compare'=>'IN','value'=>['1','true']]],'posts_per_page'=>13],'__dynamic_posts'=>['tax_query'=>[]],'cache_query'=>false,'query_id'=>'local-query-override'];
@@ -115,7 +120,9 @@ namespace {
   check(err($c::apply_isolated($failing,$p))==='query_transaction_readback_mismatch','Out-of-scope readback drift detected');
   check($failing->row===$row&&$failing->rollback_calls===1,'Readback mismatch automatically rolls back');
   $failing=new MemoryStore($row);$failing->fail_commit=true;
-  check(err($c::apply_isolated($failing,$p))==='query_transaction_commit_failed','Commit failure reported');
+  $failure=$c::apply_isolated($failing,$p);
+  check(err($failure)==='query_transaction_commit_unconfirmed','Commit outcome uncertainty reported');
+  check($failure->get_error_data()['reconciliation_required']===true&&$failure->get_error_data()['blind_retry_allowed']===false,'Commit failure requires reconciliation');
   check($failing->row===$row&&$failing->rollback_calls===1,'Commit failure rolls back');
   $failing=new MemoryStore($row);$failing->concurrent_edit=true;
   check(err($c::apply_isolated($failing,$p))==='query_transaction_preimage_changed','Concurrent edited labels detected');
@@ -217,6 +224,20 @@ namespace {
     $result=$c::apply_isolated($uncertain,$p);
     check(err($result)==='query_transaction_rollback_unconfirmed','Unconfirmed rollback requires reconciliation '.$case);
     check($uncertain->rollback_calls===1&&$uncertain->commit_calls===1,'No retry or second commit '.$case);
+  }
+  foreach (['lost_ack','throw_ack','readback_drift','readback_exception'] as $case) {
+    $uncertain=new MemoryStore($row);
+    $uncertain->lost_commit_ack=$case==='lost_ack';
+    $uncertain->throw_commit_ack=$case==='throw_ack';
+    $uncertain->postcommit_drift=$case==='readback_drift';
+    $uncertain->throw_postcommit_read=$case==='readback_exception';
+    $result=$c::apply_isolated($uncertain,$p);
+    $expected=in_array($case,['lost_ack','throw_ack'],true)?'query_transaction_commit_unconfirmed':'query_transaction_committed_readback_unavailable';
+    check(err($result)===$expected,'Uncertain committed effect classified '.$case);
+    $data=$result->get_error_data();
+    check($data['reconciliation_required']===true&&$data['blind_retry_allowed']===false,'No blind retry '.$case);
+    check($uncertain->row['args']===$p['candidate_raw_args']&&$uncertain->commit_calls===1,'Committed effect retained without repeat write '.$case);
+    check($uncertain->rollback_calls===(in_array($case,['lost_ack','throw_ack'],true)?1:0),'Rollback not attempted after acknowledged commit '.$case);
   }
   echo "TOTAL=$pass PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE\n";
 }

@@ -13,6 +13,15 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  */
 final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 	private static function error( $code ) { return new WP_Error( $code, $code ); }
+	private static function uncertain( $code, $commit_attempted, $commit_acknowledged, $rollback_acknowledged ) {
+		return new WP_Error( $code, $code, array(
+			'reconciliation_required' => true,
+			'blind_retry_allowed' => false,
+			'commit_attempted' => $commit_attempted,
+			'commit_acknowledged' => $commit_acknowledged,
+			'rollback_acknowledged' => $rollback_acknowledged,
+		) );
+	}
 	private static function raw_args( $row ) {
 		if ( ! is_array( $row ) || ! isset( $row['args'] ) || ! is_string( $row['args'] ) ) return null;
 		$data = @unserialize( $row['args'], array( 'allowed_classes' => false ) );
@@ -146,6 +155,7 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 			return self::error( 'query_transaction_native_term_unverified' );
 		if ( ! $store->begin() ) return self::error( 'query_transaction_unavailable' );
 		$committed = false;
+		$commit_attempted = false;
 		try {
 			$row = $store->read_for_update( $id );
 			if ( ! is_array( $row ) || (string) ( $row['id'] ?? '' ) !== (string) $id ||
@@ -160,8 +170,15 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 			$wanted['args'] = $replacement_raw;
 			if ( ! is_array( $after ) || self::row_sha( $after ) !== self::row_sha( $wanted ) ||
 				$after !== $wanted ) throw new RuntimeException( 'query_transaction_readback_mismatch' );
-			if ( ! $store->commit() ) throw new RuntimeException( 'query_transaction_commit_failed' );
+			$commit_attempted = true;
+			if ( true !== $store->commit() ) throw new RuntimeException( 'query_transaction_commit_failed' );
 			$committed = true;
+			// A lock-scoped readback is not a committed-state observation.
+			// Do not compensate or repeat a committed write if a later author
+			// changed the row, or the independent readback is unavailable.
+			$durable = $store->read_current( $id );
+			if ( ! is_array( $durable ) || $durable !== $wanted )
+				return self::uncertain( 'query_transaction_committed_readback_unavailable', true, true, null );
 			return array( 'changed' => true, 'query_id' => $id,
 				'cache_reset_ok' => ! method_exists( $store, 'cache_reset_ok' ) || $store->cache_reset_ok(),
 				'before_sha256' => self::sha( $expected_raw ), 'after_sha256' => self::sha( $replacement_raw ),
@@ -184,9 +201,13 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 					$restored = false;
 				}
 				if ( true !== $restored )
-					return self::error( 'query_transaction_rollback_unconfirmed' );
+					return self::uncertain( 'query_transaction_rollback_unconfirmed', $commit_attempted, false, false );
+				// A successful ROLLBACK after a failed COMMIT acknowledgement
+				// does not prove that the server never committed.
+				if ( $commit_attempted )
+					return self::uncertain( 'query_transaction_commit_unconfirmed', true, false, true );
 			} else {
-				return self::error( 'query_transaction_committed_readback_unavailable' );
+				return self::uncertain( 'query_transaction_committed_readback_unavailable', true, true, null );
 			}
 			return self::error( $code );
 		}
