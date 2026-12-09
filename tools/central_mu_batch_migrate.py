@@ -7,15 +7,29 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 FILES = ('411-mad4b-direct-menu-link-contract.php','417-mad4b-destination-empty-guards.php','420-mad4b-favourites-no-autoadd.php','421-mad4b-favourites-element-cache-isolation.php','439-mad4b-elementor-anchor-observer-coalesce.php','mad4b-country-aware-home-headings.php','mad4b-destination-context-cache-isolation.php','mad4b-public-legal-pages.php')
 BLOCKED = ('__DIR__','__FILE__','WPMU_PLUGIN_DIR','require_once','include_once','register_rest_route','tours.dev.mad4b.com')
 
 def run(cmd, timeout=75):
-    r=subprocess.run(cmd,text=True,capture_output=True,timeout=timeout)
-    if r.returncode:raise RuntimeError(f'{cmd[0]} failed: {r.stderr[-700:]} {r.stdout[-300:]}')
-    return r.stdout
+    """Retry only transient WP-CLI admission contention, never PHP failures."""
+    for attempt in range(5):
+        r=subprocess.run(cmd,text=True,capture_output=True,timeout=timeout)
+        if r.returncode == 0:
+            return r.stdout
+        if 'STAGING_WPCLI_BUSY' not in r.stderr or attempt == 4:
+            raise RuntimeError(f'{cmd[0]} failed: {r.stderr[-1400:]} {r.stdout[-300:]}')
+        time.sleep(3 * (attempt + 1))
+    raise RuntimeError('WP-CLI retries exhausted')
+
+def check_readable_in_php(names):
+    """Validate PHP runtime visibility before modifying the plugin entrypoint."""
+    base='/var/www/html/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'
+    for name in names:
+        code="$p=" + repr(base + name) + "; if (!is_file($p) || !is_readable($p)) {fwrite(STDERR, 'NATIVE_FILE_UNREADABLE: '.$p); exit(41);}"
+        run(['docker','exec','-u','www-data','php-wkgtkzta35wkkgouwt6ruljc','php','-r',code])
 
 def execute(root, source, quarantine, apply, filenames=FILES):
     mu=root/'mu-plugins'; native=root/'plugins/mad4b-platform'; src=source/'wp-content/plugins/mad4b-platform'; target=native/'modules/presentation/mu-batch'; entry=native/'mad4b-platform.php'; src_entry=src/'mad4b-platform.php'
@@ -39,6 +53,7 @@ def execute(root, source, quarantine, apply, filenames=FILES):
             srcdest=src/'modules/presentation/mu-batch'/name;srcdest.parent.mkdir(parents=True,exist_ok=True);srcdest.write_bytes(dest.read_bytes());os.chmod(srcdest,0o644);source_created.append(srcdest)
         run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','php','-l','/var/www/html/wp-content/plugins/mad4b-platform/mad4b-platform.php'])
         for dest in created:run(['docker','exec','php-wkgtkzta35wkkgouwt6ruljc','php','-l','/var/www/html/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'+dest.name])
+        check_readable_in_php([dest.name for dest in created])
         with entry.open('a') as fp:fp.write(additions)
         with src_entry.open('a') as fp:fp.write(additions)
         for item in manifest:
