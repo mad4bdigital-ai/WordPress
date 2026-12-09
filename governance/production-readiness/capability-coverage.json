@@ -34154,48 +34154,6 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "a8e1bc3c50a0c4e16b2251e2baa19b2ccca75d59",
-      "regression_tests": [
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "review_rationale": "Exact comparison to baseline blob 78fa35a06dab0e574feca6d3b2915557bef95e7c reproduces every byte after normalizing the sole release marker 0.4.147 to 0.4.146. Contract and purpose are unchanged. Historic UI delivery evidence remains immutable.",
-      "execution_note": "Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded (16 release-gate unit tests). Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "PLATFORM-01"
-      ],
-      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "f9ff8648da09069c0585fa619e43fd01fb010e7d",
-      "regression_tests": [
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "review_rationale": "Exact comparison to baseline blob 801843bf1d171118b5a7edd7ddc28c8f580c6174 reproduces every byte after normalizing the sole current plugin version label 0.4.147 to 0.4.146. No documentation semantics or executable behavior changed. Historic UI delivery evidence remains immutable.",
-      "execution_note": "Direct exact-source version comparison and header/build/README consistency checked; exact-head changed-plugin version/package workflow job 148105441695 succeeded. Named numeric-version and archival contracts remain regression targets; no claim of separate execution here.",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "PLATFORM-01"
-      ],
-      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing mapped controls and historical delivery fingerprints remain binding. This exact-source CI review adds no execution grant, owner approval, deployment authority or live certification."
     }
   ],
   "code_change_rules": {
