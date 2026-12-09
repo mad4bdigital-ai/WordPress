@@ -145,6 +145,7 @@ class PluginReleaseGateTests(unittest.TestCase):
                 plugin.mkdir(parents=True)
                 main = plugin / ("bootstrap.php" if slug == "sample-two" else slug + ".php")
                 source = "<?php\n/**\n * Plugin Name: Example\n * Version: 1.2.7\n */\ndefine('EXAMPLE_VERSION', '1.2.7');\ndefine('OTHER_VERSION', '9.0.0');\n"
+                source = source.replace("EXAMPLE_VERSION", slug.upper().replace("-", "_") + "_VERSION")
                 main.write_text(source)
                 (plugin / "README.md").write_text("Current plugin version: **1.2.7**.\n")
                 (plugin / "MAD4B-RUNTIME-BUILD.txt").write_text("release=1.2.7\ncontract=fixture\n")
@@ -180,6 +181,36 @@ class PluginReleaseGateTests(unittest.TestCase):
             run("git", "commit", "-qm", "functional")
             self.assertTrue(all(row["classification"] == "SOURCE_REVIEW_REQUIRED"
                                 for row in report().values()))
+
+    def test_shared_review_symbol_boundary(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args).stdout.strip()
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Fixture")
+            run("git", "config", "user.email", "fixture@example.invalid")
+            slug = "accommodation-booking-core"
+            path = "wp-content/plugins/" + slug + "/" + slug + ".php"
+            main = root / path
+            main.parent.mkdir(parents=True)
+            before = "<?php\n/**\n * Plugin Name: ABK\n * Version: 1.0.0\n */\nif (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '1.0.0');\ndefine('DEPENDENCY_VERSION', '1.0.0');\ndefine('ABK_CORE_ASSET_VERSION', '1.0.0');\n"
+            main.write_text(before)
+            run("git", "add", "."); run("git", "commit", "-qm", "base")
+            base = run("git", "rev-parse", "HEAD")
+            # Asset/dependency changes cannot masquerade as a review inheritance.
+            main.write_text(before.replace("1.0.0", "1.0.1"))
+            run("git", "add", "."); run("git", "commit", "-qm", "all")
+            row = module.plugin_change_impact(base, "HEAD", slug, "1.0.0", "1.0.1", path, repo=root)
+            self.assertEqual(row["classification"], "VERSION_DECLARATIONS_ONLY")
+            self.assertFalse(row["review_inheritance_candidate"])
+            self.assertEqual(row["unowned_version_symbols"], ["ABK_CORE_ASSET_VERSION", "DEPENDENCY_VERSION"])
+            main.write_text(before.replace("Version: 1.0.0", "Version: 1.0.1").replace("ABK_CORE_VERSION', '1.0.0", "ABK_CORE_VERSION', '1.0.1"))
+            run("git", "add", "."); run("git", "commit", "-qm", "owned")
+            row = module.plugin_change_impact(base, "HEAD", slug, "1.0.0", "1.0.1", path, repo=root)
+            self.assertTrue(row["review_inheritance_candidate"])
+            self.assertEqual(row["changed_version_symbols"], ["ABK_CORE_VERSION"])
 
     def test_metadata_equivalence_rejects_unrelated_changes(self):
         before = "<?php\n * Version: 1.2.7\ndefine('PLUGIN_VERSION', '1.2.7');\n"

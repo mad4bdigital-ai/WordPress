@@ -78,7 +78,7 @@ def legacy_compatibility(base, head, slug):
 # Only literal, conventional release declarations in the main entrypoint
 # and explicitly labeled release metadata. Do not rewrite dependency
 # versions, asset hashes, build identities, historical notes or manifests.
-ENTRY_RELEASE = re.compile(r"""(?m)^[ \t]*(?:define\([ \t]*['"](?P<symbol>[A-Z][A-Z0-9_]*_VERSION)['"][ \t]*,[ \t]*['"](?P<literal>[^'"]+)['"][ \t]*\)|(?:public[ \t]+)?const[ \t]+(?P<class_symbol>VERSION)[ \t]*=[ \t]*['"](?P<class_literal>[^'"]+)['"])[ \t]*;""")
+ENTRY_RELEASE = re.compile(r"""(?m)^[ \t]*(?:(?:if[ \t]*\([ \t]*![ \t]*defined\([ \t]*['"](?P<guard>[A-Z][A-Z0-9_]*_VERSION)['"][ \t]*\)[ \t]*\)[ \t]*)?define\([ \t]*['"](?P<symbol>[A-Z][A-Z0-9_]*_VERSION)['"][ \t]*,[ \t]*['"](?P<literal>[^'"]+)['"][ \t]*\)|(?:public[ \t]+)?const[ \t]+(?P<class_symbol>VERSION)[ \t]*=[ \t]*['"](?P<class_literal>[^'"]+)['"])[ \t]*;""")
 BUILD_RELEASE = re.compile(r"(?m)^release=([^\r\n]+)$")
 README_RELEASE = re.compile(r"(?m)^(?:Current plugin version: \*\*([^*\r\n]+)\*\*\.|The current numeric source candidate `([^`\r\n]+)`)")
 
@@ -88,6 +88,8 @@ def release_declarations(source, pattern):
     for m in pattern.finditer(source):
         if pattern is ENTRY_RELEASE:
             name = m.group("symbol") or m.group("class_symbol")
+            if m.group("guard") and m.group("guard") != name:
+                raise ValueError("release guard does not match declaration: "+name)
             group = "literal" if m.group("symbol") else "class_literal"
         else:
             name = "release"
@@ -178,6 +180,28 @@ def version_metadata_equivalence(before, after, old, new, pattern, *, entry=Fals
         return False
 
 
+def owned_release_symbols(slug):
+    """Known package identity declarations, not dependency or asset versions.
+
+    Canonical slug naming works for new plugins. Existing public bootstrap
+    aliases are compatibility names, not per-release approval records.
+    """
+    aliases = {
+        "mad4b-site-control-plane": {"MAD4B_SCP_VERSION"},
+        "dynamic-filter-seo-bridge": {"DFSB_VERSION"},
+        "accommodation-booking-core": {"ABK_CORE_VERSION"},
+    }
+    return {slug.upper().replace("-", "_") + "_VERSION", "VERSION"} | aliases.get(slug, set())
+
+
+def changed_release_symbols(before, after):
+    prior = release_declarations(before, ENTRY_RELEASE)
+    current = release_declarations(after, ENTRY_RELEASE)
+    if set(prior) != set(current):
+        raise ValueError("release declaration inventory changed")
+    return {name for name, (value, _) in prior.items() if current[name][0] != value}
+
+
 def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
     """Classify an exact whole-plugin Git delta, not a release or install permit.
 
@@ -209,6 +233,7 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
         allowed = {main: ENTRY_RELEASE, prefix + "MAD4B-RUNTIME-BUILD.txt": BUILD_RELEASE,
                    prefix + "README.md": README_RELEASE, prefix + "readme.md": README_RELEASE}
         changed = []
+        symbols = set()
         for index in range(0, len(parts) - 1, 2):
             fields = parts[index].decode("ascii").split()
             path = parts[index + 1].decode("utf-8")
@@ -219,6 +244,8 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
             after = read_git("show", head + ":" + path).decode("utf-8")
             if not version_metadata_equivalence(before, after, old, new, allowed[path], entry=path == main):
                 return result
+            if path == main:
+                symbols = changed_release_symbols(before, after)
             changed.append(path)
         if main not in changed:
             return result
@@ -231,8 +258,16 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
             current = read_git("show", head + ":" + path).decode("utf-8")
             if any(value != new for value, _ in release_declarations(current, pattern).values()):
                 return result
+        # Keep the diagnostic version-only class for auto-version tooling,
+        # but only package-owned identity declarations may inherit a review.
+        # Asset revisions and coincidentally equal dependency versions are
+        # not evidence of source equivalence for review purposes.
+        unowned = symbols - owned_release_symbols(slug)
         result.update(classification="VERSION_DECLARATIONS_ONLY",
-                      review_inheritance_candidate=True, metadata_paths=sorted(changed))
+                      review_inheritance_candidate=not unowned,
+                      metadata_paths=sorted(changed),
+                      changed_version_symbols=sorted(symbols),
+                      unowned_version_symbols=sorted(unowned))
     except (OSError, UnicodeError, ValueError, subprocess.CalledProcessError):
         pass
     return result

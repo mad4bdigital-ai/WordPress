@@ -151,6 +151,29 @@ class ReleaseReview(unittest.TestCase):
   # A new candidate-only ledger in HEAD cannot create its own inherited review.
   self.assertNotIn('source_review_reuse',next(r for r in prepare(self.repo,prior,head)['components'] if r['plugin']=='mad4b-a'))
 
+ def test_historical_review_reuses_guarded_and_class_versions(self):
+  import json
+  variants={'accommodation-booking-core':"if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '1.0.0');",
+            'commerce-operations-bridge':"class Bridge {\n public const VERSION = '1.0.0';\n}"}
+  for slug,constant in variants.items():self.plugin(slug,'1.0.0',constant)
+  prior=self.commit()
+  registry=self.repo/'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+  registry.parent.mkdir(parents=True)
+  rows=[{'id':slug,'repository':'mad4bdigital-ai/WordPress','plugin_subdirectory':'wp-content/plugins/'+slug,
+         'plugin_file':slug+'/'+slug+'.php','review_state':'source_reviewed_artifact_pending',
+         'candidate_state':'REVIEW_ONLY_SOURCE_PINNED','candidate_source_commit_sha':prior,
+         'candidate_artifact_version':'1.0.0'} for slug in variants]
+  registry.write_text(json.dumps({'contract':'mad4b.cross-plugin-sources.v1','sources':rows}))
+  base=self.commit()
+  for slug,constant in variants.items():self.plugin(slug,'1.0.1',constant.replace('1.0.0','1.0.1'))
+  head=self.commit()
+  report=prepare(self.repo,base,head)
+  self.assertEqual(report['incremental_review']['historical_source_review_reused_components'],sorted(variants))
+  self.assertFalse(report['release_certified'])
+  self.plugin('accommodation-booking-core','1.0.2',variants['accommodation-booking-core'].replace('1.0.0','1.0.2'),body="define('DEPENDENCY_VERSION','1.0.2');")
+  bad=self.commit()
+  self.assertNotIn('accommodation-booking-core',prepare(self.repo,base,bad)['incremental_review']['historical_source_review_reused_components'])
+
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
   self.assertEqual(next_version('0.4.0-rc.129'),'0.4.130')

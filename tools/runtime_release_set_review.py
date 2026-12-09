@@ -180,25 +180,12 @@ def inherit_source_review(repo, baseline, commit, slug, after, historical):
             return None
         if before['declared_dependencies'] != after['declared_dependencies']:
             return None
-        # Reuse the shared whole-tree classifier, but accept only package-owned
-        # version literals here. An equal-looking dependency/asset revision is
-        # not proof of an unchanged source contract.
-        from plugin_release_gate import (plugin_change_impact, release_declarations,
-                                         ENTRY_RELEASE)
-        old_text = git_bytes(repo, 'show', prior + ':' + before['entry']).decode('utf-8')
-        new_text = git_bytes(repo, 'show', commit + ':' + after['entry']).decode('utf-8')
-        old_fields = release_declarations(old_text, ENTRY_RELEASE)
-        new_fields = release_declarations(new_text, ENTRY_RELEASE)
-        owner = slug.upper().replace('-', '_') + '_VERSION'
-        owners = {owner}
-        if slug == 'dynamic-filter-seo-bridge':
-            owners.add('DFSB_VERSION')
-        if any(name not in owners and name in new_fields and value != new_fields[name][0]
-               for name, (value, _) in old_fields.items()):
-            return None
+        # One shared proof, including package-owned symbol classification.
+        from plugin_release_gate import plugin_change_impact
         impact = plugin_change_impact(prior, commit, slug, version, after['version'],
                                       after['entry'], repo=repo)
-        if impact['classification'] != 'VERSION_DECLARATIONS_ONLY':
+        if (impact['classification'] != 'VERSION_DECLARATIONS_ONLY'
+                or not impact['review_inheritance_candidate']):
             return None
         return {'state': 'HISTORICAL_SOURCE_REVIEW_REUSED_CI_ONLY',
                 'prior_source_commit': prior, 'prior_version': version,
