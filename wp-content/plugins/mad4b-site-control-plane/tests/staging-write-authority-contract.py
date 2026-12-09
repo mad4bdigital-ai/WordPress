@@ -1104,10 +1104,19 @@ if "'minItems' => 0" not in expected_transport_schema:
     raise SystemExit('exact grant reconciliation must permit an empty transport missing set after transport convergence')
 if 'mad4b_grant_reconcile_nothing_to_do' in grant_reconcile:
     raise SystemExit('same-inventory package candidate rebind may not fail as nothing-to-do')
-if "'state' => ( empty( $created_abilities ) && empty( $created_transport_abilities ) && empty( $revoked_stale_ids ) ) ? 'candidate_rebound' : 'reconciled'" not in grant_reconcile:
-    raise SystemExit('grant reconciliation must classify stale-authority retirement as a real reconciliation change')
-if "'candidate_rebound_without_grant_changes' => empty( $created_abilities ) && empty( $created_transport_abilities ) && empty( $revoked_stale_ids )" not in grant_reconcile:
-    raise SystemExit('candidate rebound evidence must account for write, transport, and stale-authority mutation')
+# The real mutation predicate includes all three grant change sources.
+# An exact existing binding is distinct from a candidate rebind.
+for marker in [
+    "$grant_changes = ! empty( $created_abilities ) || ! empty( $created_transport_abilities ) || ! empty( $revoked_stale_ids );",
+    "$binding_changed = true === ( $bound['binding_mutation_performed'] ?? null );",
+    "'state' => $grant_changes ? 'reconciled' : ( $binding_changed ? 'candidate_rebound' : 'already_bound' )",
+    "'candidate_rebound_without_grant_changes' => ! $grant_changes && $binding_changed",
+    "'mutation_performed' => $grant_changes || $binding_changed",
+    "'binding_mutation_performed' => $binding_changed",
+    "'grant_mutation_performed' => $grant_changes",
+]:
+    if marker not in grant_reconcile:
+        raise SystemExit('grant reconciliation receipt must distinguish no-op, binding change and grant change: ' + marker)
 if "'source_commit_sha' => $current_sha" not in grant_reconcile or "'build_fingerprint' => $current_fingerprint" not in grant_reconcile:
     raise SystemExit('grant reconciliation completion evidence must remain exact-build bound')
 
