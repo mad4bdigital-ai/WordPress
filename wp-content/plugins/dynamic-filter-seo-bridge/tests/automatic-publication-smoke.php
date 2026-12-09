@@ -11,10 +11,17 @@ namespace {
     function get_terms($args){$GLOBALS['queries']++;return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];}
     function get_posts($args){
         check($args['post_status']==='publish' && $args['suppress_filters']===false && $args['has_password']===false && $args['numberposts']<=120,'unsafe discovery query');
+        if(!empty($GLOBALS['paged_fixture'])){
+            $GLOBALS['pages'][]=$args['paged'];
+            return $args['paged']===1?range(100,219):($args['paged']===2?[220]:[]);
+        }
         return [10,11,12];
     }
     function wp_get_object_terms($ids,$taxonomies,$args){
         check($args['fields']==='all_with_object_id','object membership required');
+        if(!empty($GLOBALS['paged_fixture'])){
+            return in_array(220,$ids,true)?[new WP_Term(7,'destinations','aswan',220),new WP_Term(8,'types','cruise',220)]:[];
+        }
         return [new WP_Term(1,'destinations','cairo',10),new WP_Term(3,'types','day',10),
             new WP_Term(4,'destinations','luxor',11),new WP_Term(5,'types','package',12),
             new WP_Term(2,'destinations','missing-translation',12),
@@ -29,7 +36,7 @@ namespace {
     class Languages implements \DynamicFilterSEOBridge\Language\LanguageResolverInterface {
         public function currentLanguage():string{return 'en';}
         public function languageForUri(?string $uri):string{return 'en';}
-        public function activeLanguages():array{return ['en'=>[], 'es'=>[]];}
+        public function activeLanguages():array{return !empty($GLOBALS['single_language'])?[]:['en'=>[], 'es'=>[]];}
         public function defaultLanguage():string{return 'en';}
         public function localizeUrl(string $url,string $language):array{return ['available'=>true,'url'=>$url];}
         public function executeInLanguage(string $language,callable $callback):array{return ['available'=>true,'result'=>$callback()];}
@@ -72,6 +79,18 @@ namespace {
     check($policy->decide($multi)['index']===false,'optional-content setting must not promote thin automatic page');
     $multi['content_readiness']=['ready'=>true];$multi['result_count_authoritative']=false;
     check($policy->decide($multi)['index']===false,'unverified pair count admitted');
+    $GLOBALS['single_language']=true;$GLOBALS['paged_fixture']=true;$GLOBALS['pages']=[];
+    $paged=$helper::signatures($profile,$lang);
+    check(in_array('tours|en|destinations=aswan|types=cruise',$paged,true),'second page or monolingual discovery missing');
+    check($GLOBALS['pages']===[1,2],'discovery exceeded bounded pages or skipped next page');
+    check(!in_array('tours|es|destinations=cairo',$paged,true),'invented language');
+    $countContext=$ctx+['provider'=>'jet-engine','query_id'=>'archive'];
+    $proof=['authoritative'=>true,'count'=>3,'source'=>'jet_engine_query_builder_background_tax_query',
+        'post_types'=>['tour'],'provider_query_id'=>'archive','query_builder_custom_query_id'=>'archive','internal_query_id'=>'42','language'=>'en'];
+    check($helper::freshCountMatches($countContext,$proof),'exact fresh count refused');
+    foreach(['count'=>2,'language'=>'es','provider_query_id'=>'different','post_types'=>['post'],'authoritative'=>false,'internal_query_id'=>''] as $field=>$value){
+        $wrong=$proof;$wrong[$field]=$value;check(!$helper::freshCountMatches($countContext,$wrong),'mismatched count proof admitted: '.$field);
+    }
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

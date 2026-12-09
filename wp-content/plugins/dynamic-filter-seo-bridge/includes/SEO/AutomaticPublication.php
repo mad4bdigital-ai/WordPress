@@ -7,7 +7,8 @@ use DynamicFilterSEOBridge\Language\LanguageResolverInterface;
 final class AutomaticPublication {
     private const MAX_CANDIDATES = 500;
     private const MAX_TERM_QUERIES = 40;
-    private const MAX_POST_SAMPLE = 120;
+    private const POST_PAGE_SIZE = 120;
+    private const MAX_POST_PAGES = 5;
     private const MAX_MULTI_SHAPES = 20;
     private const MAX_PER_POST_SHAPE = 16;
 
@@ -43,6 +44,22 @@ final class AutomaticPublication {
         return sanitize_title((string)$translated->slug);
     }
 
+    public static function freshCountMatches(array $context,array $probe): bool {
+        $expected=(array)($context['profile']['post_types']??[]);
+        $actual=(array)($probe['post_types']??[]);
+        $expected=array_values(array_unique($expected));$actual=array_values(array_unique($actual));
+        sort($expected,SORT_STRING);sort($actual,SORT_STRING);
+        return !empty($probe['authoritative']) && is_numeric($probe['count']??null)
+            && (int)$probe['count']>=0 && $expected && $expected===$actual
+            && ($context['provider']??'')==='jet-engine'
+            && !empty($context['query_id']) && ($probe['provider_query_id']??'')===$context['query_id']
+            && !empty($probe['query_builder_custom_query_id']) && !empty($probe['internal_query_id'])
+            && !empty($context['language']) && ($probe['language']??'')===$context['language']
+            && ($probe['source']??'')==='jet_engine_query_builder_background_tax_query'
+            && (empty($context['result_count_authoritative'])
+                || (is_numeric($context['result_count']??null) && (int)$context['result_count']===(int)$probe['count']));
+    }
+
     private static function signature(array $profile,string $language,array $filters): string {
         ksort($filters,SORT_STRING);
         $parts=[sanitize_key((string)$profile['id']),$language];
@@ -61,7 +78,9 @@ final class AutomaticPublication {
                 $seen[strtolower($signature)]=true;$out[]=$signature;
             }
         };
-        foreach (array_keys($languages->activeLanguages()) as $language) {
+        $active=array_keys($languages->activeLanguages());
+        if (!$active) $active=[$languages->currentLanguage()];
+        foreach ($active as $language) {
             $language=sanitize_key((string)$language);
             if ($language==='') continue;
             // Reserve room for observed combinations before the single-term list.
@@ -105,11 +124,17 @@ final class AutomaticPublication {
         }
         if(!$shapes) return [];
         $execution=$languages->executeInLanguage($language,static function()use($profile,$languages,$language,$shapes,$taxonomies){
+            $out=[];$seenIds=[];
+            for($page=1;$page<=self::MAX_POST_PAGES;$page++){
             $ids=get_posts(['post_type'=>array_values((array)$profile['post_types']),'post_status'=>'publish',
-                'has_password'=>false,'numberposts'=>self::MAX_POST_SAMPLE,'fields'=>'ids','orderby'=>'ID','order'=>'ASC',
+                'has_password'=>false,'numberposts'=>self::POST_PAGE_SIZE,'paged'=>$page,'fields'=>'ids','orderby'=>'ID','order'=>'ASC',
                 'suppress_filters'=>false,'ignore_sticky_posts'=>true]);
-            if(!is_array($ids) || !$ids) return [];
-            $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids)))),0,self::MAX_POST_SAMPLE);
+            if(!is_array($ids) || !$ids) break;
+            $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids)))),0,self::POST_PAGE_SIZE);
+            $short=count($ids)<self::POST_PAGE_SIZE;
+            $ids=array_values(array_filter($ids,static fn($id)=>!isset($seenIds[$id])));
+            if(!$ids) break;
+            foreach($ids as $id) $seenIds[$id]=true;
             $terms=wp_get_object_terms($ids,array_values(array_unique($taxonomies)),['fields'=>'all_with_object_id','orderby'=>'term_id','order'=>'ASC']);
             if(!is_array($terms)) return [];
             $allowedIds=array_fill_keys($ids,true);$byPost=[];
@@ -122,7 +147,6 @@ final class AutomaticPublication {
                 if(count($bucket)<self::MAX_PER_POST_SHAPE) $bucket[$slug]=true;
                 unset($bucket);
             }
-            $out=[];
             foreach($byPost as $assigned) {
                 foreach($shapes as $keys) {
                     $rows=[[]];
@@ -143,6 +167,8 @@ final class AutomaticPublication {
                         if(count($out)>=self::MAX_CANDIDATES) return array_keys($out);
                     }
                 }
+            }
+            if($short) break;
             }
             return array_keys($out);
         });
