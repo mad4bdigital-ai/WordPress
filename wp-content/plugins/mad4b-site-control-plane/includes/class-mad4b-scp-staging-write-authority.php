@@ -512,7 +512,8 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		// A partial persisted binding or a malformed installed manifest is
 		// not equivalent to a source tree that never had package provenance.
 		$required = ! empty( $current['available'] ) || ! empty( $current['manifest_present'] )
-			|| 'unbound' !== $stored['identity_completeness'] || ! empty( $status['candidate_bound_at'] );
+			|| 'unbound' !== $stored['identity_completeness'] || ! empty( $status['candidate_bound_at'] )
+			|| self::CANDIDATE_BINDING_CONTRACT === ( $status['candidate_binding_contract'] ?? null );
 		$match = ! empty( $current['available'] )
 			&& $identity_complete
 			&& hash_equals( (string) $current['source_commit_sha'], $stored_sha )
@@ -2331,12 +2332,29 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	private static function persist_ready_status( array &$status, $granted, $existing, $revoked, $subjects_disabled ) {
 		$stored = get_option( self::OPTION, array() );
 		$keys = array( 'agent_public_id', 'write_tool_count', 'write_inventory_fingerprint', 'site_uuid', 'site_profile_revision', 'site_profile_digest', 'environment', 'origin' );
-		$changed = ! is_array( $stored ) || empty( $stored['ready'] ) || ! empty( $stored['blocker'] );
+		// Inventory equality is not proof that the underlying grants are
+		// unchanged. Persist real reconciliation changes even when the list of
+		// mounted abilities stays identical.
+		$changed = ! is_array( $stored ) || self::CONTRACT !== ( $stored['contract'] ?? null )
+			|| 'ready' !== ( $stored['state'] ?? null ) || empty( $stored['ready'] ) || ! empty( $stored['blocker'] )
+			|| 0 !== (int) $granted || 0 !== (int) $revoked || 0 !== (int) $subjects_disabled
+			|| ! empty( $status['broad_environment_grants_revoked'] ) || ! empty( $status['duplicate_exact_allow_grants_revoked'] );
 		foreach ( $keys as $key ) {
 			if ( $changed ) break;
 			if ( ! array_key_exists( $key, $stored ) || ! array_key_exists( $key, $status ) || (string) $stored[ $key ] !== (string) $status[ $key ] ) $changed = true;
 		}
 		if ( $changed ) {
+			// Never carry a binding from the superseded checkpoint into a new
+			// grant state. Preserve only the existing binding contract marker
+			// when the old ready checkpoint required binding, so removal of an
+			// installed manifest cannot disguise invalidation as legacy absence.
+			if ( is_array( $stored ) && ! empty( $stored['ready'] )
+				&& ( self::CANDIDATE_BINDING_CONTRACT === ( $stored['candidate_binding_contract'] ?? null )
+					|| 'unbound' !== self::candidate_binding_snapshot( $stored )['identity_completeness']
+					|| ! empty( $stored['candidate_bound_at'] ) ) ) {
+				$status['candidate_binding_contract'] = self::CANDIDATE_BINDING_CONTRACT;
+			}
+			foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at' ) as $key ) unset( $status[ $key ] );
 			if ( class_exists( 'MAD4B_SCP_Audit' ) ) {
 				MAD4B_SCP_Audit::record( 'mad4b/governed-write-authority-reconciled', array(
 					'agent_public_id' => $status['agent_public_id'],
@@ -2355,6 +2373,13 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				), 'ok' );
 			}
 			update_option( self::OPTION, $status, false );
+			if ( get_option( self::OPTION, false ) !== $status ) {
+				$status['ready'] = false;
+				$status['state'] = 'blocked';
+				$status['blocker'] = 'authority_checkpoint_readback_failed';
+				$status['persistence'] = 'readback_failed';
+				return;
+			}
 			$status['persistence'] = 'recorded';
 		} else {
 			$status['persistence'] = 'unchanged';
