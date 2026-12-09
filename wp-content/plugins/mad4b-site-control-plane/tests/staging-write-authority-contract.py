@@ -1407,11 +1407,20 @@ for required in [
     "0 !== strpos( $artifact_identity, 'mad4b-site-control-plane-' )",
     "preg_match( '/^[A-Za-z0-9._-]+$/', $artifact_identity )",
     "preg_quote( $source_commit_sha, '/' )",
-    "self::artifact_identity_matches_source( $stored_artifact, $stored_sha )",
+    "$stored = self::candidate_binding_snapshot( $status );",
     "self::artifact_identity_matches_source( $artifact, $sha )",
 ]:
     if required not in write:
         raise SystemExit(f'candidate artifact identity validation missing invariant: {required}')
+
+# Both live status and the audited persisted snapshot must share the same
+# canonical artifact validator, rather than duplicate the rule.
+candidate_status = write.split("public static function candidate_binding_status()", 1)[1].split("private static function candidate_binding_snapshot", 1)[0]
+candidate_snapshot = write.split("private static function candidate_binding_snapshot", 1)[1].split("private static function normalize_candidate_binding_context", 1)[0]
+assert "self::candidate_binding_snapshot( $status )" in candidate_status
+assert "self::artifact_identity_matches_source( $artifact, $sha )" in candidate_snapshot
+assert "'complete' === $stored['identity_completeness']" in candidate_status
+assert "&& $identity_complete" in candidate_status
 
 legacy_rigid = "/^mad4b-site-control-plane-general-distribution-kit-[a-f0-9]{40}$/"
 if legacy_rigid in write:
