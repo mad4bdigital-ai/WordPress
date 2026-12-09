@@ -403,6 +403,33 @@ namespace {
     check($traversal::repairedPage(static function(bool &$changed)use(&$passes):\Generator{$passes++;$changed=true;yield $passes;})===[2]&&$passes===2,'repair must not loop indefinitely');
     check(strpos($source,'$this->indexObservedCandidate($context,$row)')!==false,'live observations cannot seed publication index');
     check(strpos($source,'$inventory->discardEligibility($id,$revision,$epoch,$signature,$row[\'expires_at\'])')!==false,'conditional cleanup missing');
+    function absint($v){return abs((int)$v);}
+    function sanitize_text_field($v){return trim(strip_tags((string)$v));}
+    require_once $root.'Runtime/RuntimeQueryBindingResolver.php';
+    $nativeQuery=new class {public $id=42;public $query_id=null;public function get_query_type(){return 'posts';}public function get_query_args(){return ['post_type'=>['tour']];}};
+    $queries=[$nativeQuery];
+    $documents=[['id'=>12,'data'=>[
+        ['id'=>'listing','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'native-grid','custom_query'=>'yes','custom_query_id'=>'42']],
+        ['id'=>'filter','elType'=>'widget','widgetType'=>'jet-smart-filters-checkboxes','settings'=>['query_id'=>'native-grid','content_provider'=>'jet-engine']]
+    ]]];
+    $topology=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(static function()use(&$documents){return $documents;},static function()use(&$queries){return $queries;});
+    $identityResolver=new \DynamicFilterSEOBridge\JetEngine\QueryIdentityResolver(static function()use(&$queries){return $queries;});
+    $resolver=new \DynamicFilterSEOBridge\Runtime\RuntimeQueryBindingResolver($topology,$identityResolver);
+    $topology->discover(true,false);
+    $bound=$resolver->resolve('jet-engine','native-grid');
+    check($bound['resolved']&&$bound['query_builder_internal_id']==='42'&&$bound['query_builder_custom_query_id']===''&&$bound['source']==='elementor_runtime_topology_internal','native listing locator failed');
+    check(!$resolver->resolve('jet-engine','42')['resolved'],'bare provider number became internal locator');
+    $internalProof=$proof;$internalProof['query_builder_custom_query_id']='';$internalProof['binding_source']=$bound['source'];
+    check($helper::freshCountMatches($live,$internalProof),'native binding count proof rejected');
+    unset($internalProof['binding_source']);check(!$helper::freshCountMatches($live,$internalProof),'unbound empty custom ID accepted');
+    $saved=$documents;$documents[0]['data'][1]['settings']['query_id']='other-grid';$topology->discover(true,false);
+    check(!$resolver->resolve('jet-engine','native-grid')['resolved'],'unmatched filter surface accepted');
+    $documents=$saved;$queries[]=clone $nativeQuery;$topology->discover(true,false);
+    check(!$resolver->resolve('jet-engine','native-grid')['resolved'],'duplicate internal ID accepted');
+    $queries=[$nativeQuery];$documents=$saved;$second=clone $nativeQuery;$second->id=43;$queries[]=$second;
+    $documents[0]['data'][]=['id'=>'second','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'native-grid','custom_query'=>'yes','custom_query_id'=>'43']];
+    $topology->discover(true,false);check(!$resolver->resolve('jet-engine','native-grid')['resolved'],'ambiguous listing accepted');
+    $topology->invalidate();
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

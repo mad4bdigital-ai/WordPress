@@ -53,7 +53,8 @@ final class AutomaticPublication {
             && (int)$probe['count']>=0 && $expected && $expected===$actual
             && ($context['provider']??'')==='jet-engine'
             && !empty($context['query_id']) && ($probe['provider_query_id']??'')===$context['query_id']
-            && !empty($probe['query_builder_custom_query_id']) && !empty($probe['internal_query_id'])
+            && !empty($probe['internal_query_id']) && (!empty($probe['query_builder_custom_query_id'])
+                || (($probe['query_builder_custom_query_id']??null)===''&&($probe['binding_source']??'')==='elementor_runtime_topology_internal'))
             && !empty($context['language']) && ($probe['language']??'')===$context['language']
             && ($probe['source']??'')==='jet_engine_query_builder_background_tax_query'
             && (empty($context['result_count_authoritative'])

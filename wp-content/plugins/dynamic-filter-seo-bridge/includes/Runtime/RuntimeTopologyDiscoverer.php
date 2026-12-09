@@ -31,6 +31,7 @@ final class RuntimeTopologyDiscoverer {
     public function registerInvalidationHooks(): void {
         if ( function_exists( 'add_action' ) ) {
             add_action( 'save_post_elementor_library', array( $this, 'invalidate' ), 20, 0 );
+            add_action( 'save_post_page', array( $this, 'invalidate' ), 20, 0 );
             add_action( 'deleted_post', array( $this, 'invalidate' ), 20, 0 );
         }
     }
@@ -41,10 +42,10 @@ final class RuntimeTopologyDiscoverer {
     }
 
     public function discover( bool $refresh = false, bool $persistCache = true ): array {
-        if ( ! $refresh && null !== self::$memoryCache && array_key_exists( 'template_reference_count', self::$memoryCache ) ) { return self::$memoryCache; }
+        if ( ! $refresh && null !== self::$memoryCache && array_key_exists( 'native_internal_binding_revision', self::$memoryCache ) ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
             $cached = get_transient( 'etg_dfsb_runtime_topology_v1' );
-            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && array_key_exists( 'template_reference_count', $cached ) ) {
+            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && array_key_exists( 'native_internal_binding_revision', $cached ) ) {
                 self::$memoryCache = $cached;
                 return $cached;
             }
@@ -176,6 +177,7 @@ final class RuntimeTopologyDiscoverer {
         $drift = $this->providerGroupDrift( $bindings, $querySurfaces, $queryIndex );
         $result = array(
             'contract' => self::CONTRACT,
+            'native_internal_binding_revision'=>1,
             'authorizing' => false,
             'read_only' => true,
             'profile_mutation' => false,
@@ -224,7 +226,8 @@ final class RuntimeTopologyDiscoverer {
         }
         try {
             $ids = get_posts( array(
-                'post_type' => 'elementor_library',
+                'post_type' => array('elementor_library','page'),
+                'meta_key'=>'_elementor_data',
                 'post_status' => array( 'publish', 'draft', 'private' ),
                 'posts_per_page' => self::MAX_TEMPLATES + 1,
                 'orderby' => 'ID',
@@ -240,7 +243,7 @@ final class RuntimeTopologyDiscoverer {
                 $raw = get_post_meta( $id, '_elementor_data', true );
                 if ( is_string( $raw ) && '' !== trim( $raw ) ) { $items[] = array( 'id' => $id, 'data' => $raw ); }
             }
-            return array( 'available' => true, 'source' => 'elementor_library_elementor_data', 'items' => $items, 'truncated' => $truncated );
+            return array( 'available' => true, 'source' => 'elementor_documents_elementor_data', 'items' => $items, 'truncated' => $truncated );
         } catch ( \Throwable $error ) {
             return array( 'available' => false, 'source' => 'elementor_template_scan_exception', 'items' => array(), 'truncated' => false );
         }
@@ -377,7 +380,11 @@ final class RuntimeTopologyDiscoverer {
                     $record['query_builder_custom_query_id'] = (string) $match['custom_query_id'];
                     $record['query_type'] = (string) $match['query_type'];
                     $record['post_types'] = (array) $match['post_types'];
-                    if ( '' === $record['query_builder_custom_query_id'] ) { $record['reason'] = 'query_builder_custom_id_missing'; }
+                    if ( '' === $record['query_builder_custom_query_id'] && (
+                        'jet-listing-grid'!==$widgetType || !preg_match('/^[1-9][0-9]*$/D',$locator)
+                        || $locator!==$record['query_builder_internal_id']
+                        || (function_exists('get_post_status')&&!$this->templateProvider&&get_post_status($templateId)!=='publish')
+                    )) { $record['reason'] = 'query_builder_custom_id_missing'; }
                     elseif ( 'posts' !== $record['query_type'] ) { $record['reason'] = 'query_builder_query_not_posts'; }
                     elseif ( ! $record['post_types'] ) { $record['reason'] = 'query_builder_post_type_unbounded'; }
                     else { $record['status'] = 'verified'; $record['reason'] = 'verified'; }
