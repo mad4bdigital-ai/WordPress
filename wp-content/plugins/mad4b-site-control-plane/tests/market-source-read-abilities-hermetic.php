@@ -24,7 +24,10 @@ function wp_has_ability($name){return isset($GLOBALS['fake_abilities'][$name]);}
 function wp_register_ability($name,$args){$GLOBALS['fake_abilities'][$name]=$args;return true;}
 class MAD4B_SCP_Policy{static function can_read(){return false;}}
 class MAD4B_SCP_Site_Profile {
- static function status(){return ['configured'=>true,'wordpress_profile_mismatch'=>false];}
+ static function status(){
+  $exact=$GLOBALS['fake_env']==='local';
+  return ['configured'=>true,'wordpress_profile_mismatch'=>!$exact,'authority_ready'=>$exact,'origin_match'=>true,'deployment_binding_match'=>$exact,'environment_match'=>$exact];
+ }
  static function profile(){return ['site_uuid'=>'123e4567-e89b-12d3-a456-426614174000','environment'=>'local'];}
 }
 class MAD4B_SCP_Context_Authority {static function status(){return ['state'=>'review_required'];}}

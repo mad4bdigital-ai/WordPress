@@ -61,7 +61,7 @@ $GLOBALS['fixture_options'][$key]=array_replace($progress,['pending_files'=>1]);
 guard_admin('contradictory completion not current',strpos(render('render_sources'),'current progress observation')===false);
 $GLOBALS['fixture_options'][$key]=$progress;
 $method=new ReflectionMethod('MAD4B_SCP_Context_Admin_UI','render_scan_progress_page');
-$method->setAccessible(true);
+if (PHP_VERSION_ID < 80100) $method->setAccessible(true);
 ob_start();$method->invoke(null,$id);$detail=ob_get_clean();
 guard_admin('read-only detail renders original counters',strpos($detail,'Observed normalized 4')!==false&&strpos($detail,'Deferred 1')!==false);
 guard_admin('detail has no form or automatic action',strpos($detail,'<form')===false&&strpos($detail,'does not verify a sealed checkpoint')!==false);
