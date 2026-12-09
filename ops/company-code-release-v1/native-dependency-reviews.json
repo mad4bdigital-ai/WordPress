@@ -95,6 +95,14 @@
       "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php"
     ]
   },
+  "37befd19abf52d4015d9d1c25f9a9433318e8bf9d653303881fe64c8c4622380": {
+    "scope": "shared_runtime",
+    "reason": "Exact callable dependency review from head 5feba79cfc5136a5b676d536a3d55a5d21d93d84 artifact 16261873917. Browser impact remains manage_options-gated and bounded by prepared keyset queries, discovered registered/viewable types, WPML language mappings and trusted origins. Native provider definition types are excluded from independent public URL candidates; public/translated routes use the shared locale permalink resolver without fixed business model identifiers. Existing PHP source contract preserves scope/receipt invariants; runtime fixture exercises general registered post types, native definition exclusion, translated slug, language restoration and foreign-origin rejection. No live site, new principal or mutation authority is certified.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php"
+    ]
+  },
   "3b894b7bed0a8ec2c2dcad96b4f65e6dc227df71233f29958216e66e04182025": {
     "scope": "shared_runtime",
     "reason": "Canonical DFSB reversible write adapter dependency for mad4b_scp_dfsb_write_adapter::profile_apply; hermetic runtime checks certified mutation-context admission, disabled profile apply, journaled rollback and rejection of unjournaled changes. This review is CI-only, not production authorization.",
@@ -262,6 +270,13 @@
     "reason": "Commercial pilot configuration rechecks the pricing capability at the method boundary, atomically materializes a missing option row with INSERT IGNORE, flushes option caches, validates persisted revision shape, and retains policy/pilot revision CAS. Observe/draft remain non-publishing and non-checkout modes.",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "a431921bc52713f0f6207dbd5cff8925eb1934d569e7fe2ea5f1553d91fafaf2": {
+    "scope": "shared_runtime",
+    "reason": "Exact callable dependency review from head 5feba79cfc5136a5b676d536a3d55a5d21d93d84 artifact 16261873917. The existing browser recheck queue now consults registered post-type metadata and the native listing/filter definition family before scheduling. Internal definition events carry verified resource roots instead of public page IDs; unsupported, unpublished and nonqueryable objects do not become public routes. Existing generation fencing, queue persistence, scope coalescing and cache-only replay contracts remain in effect. The standalone native events fixture exercises the actual queue path, definition root, generation and acknowledgment behavior. Review evidence is source/fixture only, not runtime authorization or live certification.",
+    "tests": [
+      "tests/presentation-recheck-native-events-hermetic.php"
     ]
   },
   "a7b3d6ea7bca815cbcf4322f6480fd1aaf059e6979e684ba7e6a5fa230ac24eb": {
