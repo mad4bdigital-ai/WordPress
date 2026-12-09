@@ -34487,6 +34487,27 @@
       "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
       "review_rationale": "The Site Control Plane main plugin declares the 0.4.149 release identity while maintaining existing boot and authority registration. The changed Staging authority contract passes with environment-separated eligibility and no implicit grant.",
       "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-central-release-registry.php",
+      "source_blob_sha": "56c743455a82477bf70907ba14ca5e44f40b5a96",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-release-evidence-inspection.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing release-source, cross-plugin, recovery and rollout controls cover read-only inspection; no new promotion or runtime authorization is issued.",
+      "review_rationale": "The added inspector verifies a domain-separated canonical first-party binding with the existing pinned RSA issuer, validates exact repository and binding digest shape, and returns only nonauthorizing diagnostics. The ephemeral-key fixture rejects tampering, cross-contract and unsigned evidence and rejects the test key at the pinned public entrypoint. Existing Central read-only signature and Company compatibility regression also passed on b606542. New signed-invalid-input cases must pass on the final head.",
+      "execution_note": "Original inspection and Central signed-readonly fixtures passed on exact source head b60654274deb96431061043f0b4e9835c5a5d593; additional negative cases require current-head execution. No live issuer, production approval or site mutation is claimed."
     }
   ],
   "code_change_rules": {

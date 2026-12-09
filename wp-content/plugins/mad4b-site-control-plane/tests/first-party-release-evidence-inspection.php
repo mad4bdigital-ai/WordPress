@@ -32,4 +32,16 @@ $bad=$envelope;$bad['contract']='mad4b.central-release-evidence-envelope.v1';
 check(!$verify->invoke(null,$bad,$pub)['signature_verified'],'cross-contract signature accepted');
 $bad=$envelope;unset($bad['signature_b64']);
 check(!$verify->invoke(null,$bad,$pub)['signature_verified'],'unsigned evidence accepted');
+// Even a correctly signed payload must satisfy the binding contract.
+foreach (['repository'=>'foreign/repo','review_only'=>false,'authorizing'=>true,
+          'version'=>'not-numeric','source_sha'=>str_repeat('x',40),
+          'repository_verdict_run_id'=>0,'critical_check_count'=>'5','installed_file_count'=>0] as $field=>$value) {
+ $bad=$envelope;
+ $bad['binding'][$field]=$value;
+ unset($bad['signature_b64']);
+ $bytes=json_encode($canon->invoke(null,$bad),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+ check(openssl_sign($bytes,$invalidSig,$key,OPENSSL_ALGO_SHA256),'negative fixture signing failed');
+ $bad['signature_b64']=base64_encode($invalidSig);
+ check(!$verify->invoke(null,$bad,$pub)['signature_verified'],'signed invalid binding accepted: '.$field);
+}
 echo "FIRST_PARTY_RELEASE_EVIDENCE_INSPECTION: PASS\n";
