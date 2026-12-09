@@ -274,3 +274,8 @@ if (!class_exists('MAD4B_Rate_Plan_Company_Policy_Recheck_V1', false)) require_o
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Listing_Content_Context', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-content-context.php';
 if (!class_exists('MAD4B_Tour_Viewpoint_Coverage_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-viewpoint-coverage-v1.php';
+
+// Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
+if (!class_exists('MAD4B_Destination_Locale_Fallback', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-locale-fallback.php';
+if (!class_exists('MAD4B_Transport_Facts_Visibility_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-transport-facts-visibility-v1.php';
+if (!class_exists('MAD4B_UAEL_Server_Defer_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-uael-server-defer-v1.php';
