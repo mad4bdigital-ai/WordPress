@@ -183,6 +183,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Isolated signed Central source+Company rollout fixture uses an ephemeral
     # RSA key and an .invalid origin; executes assertions with zero live grants.
     "tests/central-company-release-signed-readonly-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/first-party-release-evidence-inspection.php",
     # Original ChatbotX 11-read/3-write source registration and negative
     # mutation checks, using only in-memory fake WordPress / no network.
     "tests/chatbotx-native-adapter-surface-hermetic.php",

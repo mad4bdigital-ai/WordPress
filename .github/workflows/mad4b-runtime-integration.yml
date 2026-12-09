@@ -150,6 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           php "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/central-release-public-key-runtime.php"
+          php "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/first-party-release-evidence-inspection.php"
           php "$GITHUB_WORKSPACE/wp-content/plugins/mad4b-site-control-plane/tests/remote-media-rights-environment-runtime.php"
           php /tmp/wp-cli.phar eval-file \
             "/tmp/mad4b-wordpress/wp-content/plugins/mad4b-site-control-plane/tests/runtime-integration-acceptance.php" \

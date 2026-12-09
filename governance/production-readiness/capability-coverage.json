@@ -34283,6 +34283,231 @@
       "coverage_reuse_rationale": "Existing mapped governance, public route isolation, browser context and security controls remain applicable. No runtime authority is introduced.",
       "review_rationale": "Impact enumeration excludes provider definition types and resolves public and translated routes through the shared native permalink owner while preserving dependency candidates. The changed impact contract checks both consumers and executes the language-context fixture.",
       "execution_note": "Prior exact-head candidate artifact 16262190646 reports two standalone candidate fixtures passed; final combined regression execution and exact-head CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-environment-journey.php",
+      "source_blob_sha": "b8d4106e4f814f77bb67d8601cf5527aa935530b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/environment-journey-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Environment-specific operation journeys remain read-only planning surfaces: the changed regression exercises 28 environment-operation combinations and confirms Staging versus Production authority separation.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "e543a32ca35e0864e149496f1d09f767dc25fe28",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Post-update grant recovery preserves the exact current baseline and bounded recovery decisions. The changed source-owned contract regression validates recovery gates, nonproduction boundaries, and no implicit grant issuance.",
+      "execution_note": "Changed source-owned Python hermetic regression ran with exit code zero on PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; final exact-head readiness execution and GitHub CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+      "source_blob_sha": "b4fa6264978cb3a6f78e0e49ffb607da9f9ac47c",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Post-update continuation remains scoped to the observed maintenance ticket and current authority, with verified zero-delta no-op behavior and explicit breakglass exclusion tested in the changed continuation fixture.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-read-consistency.php",
+      "source_blob_sha": "a9efa4bf3b1a0a90c4cf49446125ed8d16360faa",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/upgrade-authority-diagnostic-lanes-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Read-consistency capability discovery separates WordPress administration, MCP descriptors, and observed grant authority without promoting a diagnostic into an executor. The changed fixture exercises 21 native diagnostic cases.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "4e1d38acbc09e041dcd956c3262f7f320ed78ecd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Runtime convergence reports environment-specific capability paths and avoids duplicate recovery for a verified completed zero-delta continuation; the changed guided-convergence fixture tests state and grant-recovery boundaries.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority.php",
+      "source_blob_sha": "afa8e074e465eed2f8f52c3ff8678703f0b4f4e4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Staging write-authority source changes retain capability-bound admission and tenant profile checks. The changed staging authority contract validates transport identity, scoped access, and absence of automatic Production write grants.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "source_blob_sha": "db38463f13df5c4cb9aa2f8be6ac58d2b9f30590",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Grant reconciliation planning remains a nonauthorizing source-observation surface. The changed staging write-authority contract validates capability-scoped tenant admission and environment boundaries without issuing grants or enabling Production writes.",
+      "execution_note": "Changed source-owned Python hermetic regression ran with exit code zero on PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; final exact-head readiness execution and GitHub CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "source_blob_sha": "ede7a93be1f4d5633555b39c06ea7295a6353c3e",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Grant reconciliation dispatch is gated by existing Staging capability and transport authority; the changed Staging authority contract exercises the source-owned admission matrix without approving a live write.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-browser-impact.php",
+      "source_blob_sha": "86bb2306816e7089bd5cbab8e19ac4b362f640d7",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/presentation-recheck-native-events-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "Browser impact discovery uses original SQL term IDs under WPML, excludes Elementor template definitions and query-only taxonomies from page URLs, and preserves exact-generation browser evidence contracts; the changed hermetic queue fixture passes.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "46ff26a23c9b11ee1506ab792bda91d25f41c7d8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "The Site Control Plane main plugin declares the 0.4.149 release identity while maintaining existing boot and authority registration. The changed Staging authority contract passes with environment-separated eligibility and no implicit grant.",
+      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-central-release-registry.php",
+      "source_blob_sha": "56c743455a82477bf70907ba14ca5e44f40b5a96",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-release-evidence-inspection.php"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing release-source, cross-plugin, recovery and rollout controls cover read-only inspection; no new promotion or runtime authorization is issued.",
+      "review_rationale": "The added inspector verifies a domain-separated canonical first-party binding with the existing pinned RSA issuer, validates exact repository and binding digest shape, and returns only nonauthorizing diagnostics. The ephemeral-key fixture rejects tampering, cross-contract and unsigned evidence and rejects the test key at the pinned public entrypoint. Existing Central read-only signature and Company compatibility regression also passed on b606542. New signed-invalid-input cases must pass on the final head.",
+      "execution_note": "Original inspection and Central signed-readonly fixtures passed on exact source head b60654274deb96431061043f0b4e9835c5a5d593; additional negative cases require current-head execution. No live issuer, production approval or site mutation is claimed."
     }
   ],
   "code_change_rules": {

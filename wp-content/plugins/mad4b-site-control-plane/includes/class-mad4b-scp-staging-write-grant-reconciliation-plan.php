@@ -107,23 +107,36 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 	 * and OAuth MCP planning. Each transport still authenticates independently.
 	 * OAuth must resolve to the SAME persisted agent, never just a matching slug.
 	 */
+	/**
+	 * Report independent binding failures without exposing user or agent IDs.
+	 * This is diagnostic only; the exact existing identity predicates remain.
+	 */
+	public static function agent_binding_blockers( $agent, $environment, $user_id, $enrolled ) {
+		if ( ! is_array( $agent ) ) return array( 'canonical_agent_missing' );
+		$blockers = array();
+		if ( empty( $agent['id'] ) || 'chatgpt-governed-write' !== (string) ( $agent['slug'] ?? '' ) )
+			$blockers[] = 'canonical_agent_invalid';
+		if ( 'enabled' !== (string) ( $agent['status'] ?? '' ) ) $blockers[] = 'agent_not_enabled';
+		if ( $environment !== (string) ( $agent['environment'] ?? '' ) ) $blockers[] = 'agent_environment_mismatch';
+		if ( (int) ( $agent['wp_user_id'] ?? 0 ) !== $user_id ) $blockers[] = 'agent_user_mismatch';
+		if ( ! $enrolled ) $blockers[] = 'authenticated_user_not_enrolled';
+		return $blockers;
+	}
+
 	private static function current_agent() {
 		if ( ! class_exists( 'MAD4B_SCP_Agent_Registry' )
 			|| ! method_exists( 'MAD4B_SCP_Agent_Registry', 'get_agent_by_slug' ) )
 			return new WP_Error( 'mad4b_grant_reconcile_plan_registry_missing', 'Governed agent registry is unavailable.' );
 		$agent = MAD4B_SCP_Agent_Registry::get_agent_by_slug( 'chatgpt-governed-write' );
 		$environment = sanitize_key( (string) MAD4B_SCP_Site_Profile::current_environment() );
-		$valid = is_array( $agent ) && ! empty( $agent['id'] )
-			&& 'chatgpt-governed-write' === (string) ( $agent['slug'] ?? '' )
-			&& 'enabled' === (string) ( $agent['status'] ?? '' )
-			&& $environment === (string) ( $agent['environment'] ?? '' )
-			&& (int) ( $agent['wp_user_id'] ?? 0 ) === get_current_user_id()
-			&& MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() );
-		if ( ! $valid )
+		$blockers = self::agent_binding_blockers( $agent, $environment, get_current_user_id(),
+			MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() ) );
+		if ( ! empty( $blockers ) )
 			return new WP_Error( self::$local_owner_preview
 				? 'mad4b_grant_local_preview_agent_not_exact'
 				: 'mad4b_grant_reconcile_plan_agent_invalid',
-				'Canonical governed-write agent is not exact for the enrolled owner and environment.' );
+				'Canonical governed-write agent is not exact for the enrolled owner and environment: ' . implode( ', ', $blockers ),
+				array( 'blockers' => $blockers, 'read_only' => true, 'authorizing' => false ) );
 		if ( self::$local_owner_preview ) return $agent;
 		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) )
 			return new WP_Error( 'mad4b_grant_reconcile_plan_identity_unavailable', 'Verified OAuth identity context unavailable.' );

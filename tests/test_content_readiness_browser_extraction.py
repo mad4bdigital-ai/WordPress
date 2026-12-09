@@ -78,6 +78,25 @@ APPROVED_CHANGES = [
      "                        $translated_permalink=get_permalink((int)$translated);"),
     ("                $item['page']=MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$item['object_id']);",
      "                $item['page']=get_permalink((int)$item['object_id']);"),
+    # Exact reviewed public-route enumeration corrections: the original
+    # extraction remains immutable, and runtime fixtures cover this behavior.
+    ("""            // Elementor Library documents are template definitions, not public routes,
+            // even when an administrator context makes the post type viewable.
+            if($type->name==='elementor_library')continue;
+""", ""),
+    ("""            // Query-only taxonomy URLs cannot satisfy browser's canonical,
+            // query-free page contract. Their consumers remain covered by
+            // public pages and the native template/dependency inventory.
+            if(empty($taxonomy->rewrite)||!is_array($taxonomy->rewrite))continue;
+""", ""),
+    ("""                // WPML can return a translated term object whose term_id differs
+                // from the original SQL row. The keyset cursor must follow the
+                // ordered SQL IDs, not locale-filtered get_term() results.
+                if($term_ids&&((int)reset($term_ids)<=$last_term_id||(int)end($term_ids)<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($term_ids)$last_term_id=(int)end($term_ids);
+""", """                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($terms)$last_term_id=(int)end($terms)->term_id;
+"""),
 ]
 def remove_approved_integrations(reconstructed):
     for current, baseline in APPROVED_CHANGES:
@@ -104,7 +123,7 @@ class Extraction(unittest.TestCase):
         self.assertNotEqual(reconstruct(facade,modified),original)
     def test_approved_integrations_are_exact_and_required(self):
         # The historical baseline is never silently advanced.
-        self.assertEqual(len(APPROVED_CHANGES), 13)
+        self.assertEqual(len(APPROVED_CHANGES), 16)
         for current, baseline in APPROVED_CHANGES:
             self.assertNotEqual(current, baseline)
             with self.assertRaises(AssertionError):

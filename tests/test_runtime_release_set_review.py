@@ -117,6 +117,71 @@ class ReleaseReview(unittest.TestCase):
   self.assertEqual(i['changed_source_components'],['mad4b-a'])
   self.assertEqual(i['unchanged_dependency_review_components'],['mad4b-b'])
   self.assertEqual(i['observed_dependency_issue_components'],['mad4b-a','mad4b-b'])
+ def test_original_review_reuse_for_numeric_successor(self):
+  import json
+  self.plugin('mad4b-a','1.0.0',"define('MAD4B_A_VERSION', '1.0.0');")
+  readme=self.repo/'wp-content/plugins/mad4b-a/README.md'
+  readme.write_text('Original documentation.\n')
+  prior=self.commit()
+  registry=self.repo/'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+  registry.parent.mkdir(parents=True)
+  row={'id':'mad4b-a','repository':'mad4bdigital-ai/WordPress',
+       'plugin_subdirectory':'wp-content/plugins/mad4b-a','plugin_file':'mad4b-a/mad4b-a.php',
+       'review_state':'source_reviewed_artifact_pending','candidate_state':'REVIEW_ONLY_SOURCE_PINNED',
+       'candidate_source_commit_sha':prior,'candidate_artifact_version':'1.0.0'}
+  registry.write_text(json.dumps({'contract':'mad4b.cross-plugin-sources.v1','sources':[row]}))
+  base=self.commit()
+  self.plugin('mad4b-a','1.0.1',"define('MAD4B_A_VERSION', '1.0.1');")
+  head=self.commit()
+  report=prepare(self.repo,base,head)
+  selected=next(r for r in report['components'] if r['plugin']=='mad4b-a')
+  self.assertEqual(selected['state'],'VERSION_CHANGE_SOURCE_REVIEW_REUSED')
+  evidence=selected['source_review_reuse']
+  self.assertEqual(evidence['prior_source_commit'],prior)
+  self.assertEqual(evidence['source_commit'],head)
+  self.assertFalse(evidence['authorizing'])
+  self.assertTrue(evidence['current_regression_tests_required'])
+  self.assertTrue(evidence['current_artifact_verification_required'])
+  self.assertTrue(evidence['release_admission_required'])
+  self.assertEqual(report['incremental_review']['historical_source_review_reused_components'],['mad4b-a'])
+  self.assertFalse(report['release_certified'])
+  readme.write_text('Updated human documentation.\n')
+  docs=self.commit()
+  d=next(r for r in prepare(self.repo,base,docs)['components'] if r['plugin']=='mad4b-a')
+  self.assertTrue(d['source_review_reuse']['documentation_review_required'])
+  self.assertEqual(d['source_review_reuse']['change_classification'],'VERSION_AND_DOCUMENTATION_ONLY')
+  self.assertFalse(d['source_review_reuse']['authorizing'])
+  self.plugin('mad4b-a','1.0.2',"define('MAD4B_A_VERSION', '1.0.2');",body='// actual source change')
+  changed=self.commit()
+  selected=next(r for r in prepare(self.repo,base,changed)['components'] if r['plugin']=='mad4b-a')
+  self.assertNotIn('source_review_reuse',selected)
+  self.assertEqual(selected['state'],'EXPLICIT_VERSION_CHANGE_REVIEW_REQUIRED')
+  # A new candidate-only ledger in HEAD cannot create its own inherited review.
+  self.assertNotIn('source_review_reuse',next(r for r in prepare(self.repo,prior,head)['components'] if r['plugin']=='mad4b-a'))
+
+ def test_historical_review_reuses_guarded_and_class_versions(self):
+  import json
+  variants={'accommodation-booking-core':"if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '1.0.0');",
+            'commerce-operations-bridge':"class Bridge {\n public const VERSION = '1.0.0';\n}"}
+  for slug,constant in variants.items():self.plugin(slug,'1.0.0',constant)
+  prior=self.commit()
+  registry=self.repo/'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+  registry.parent.mkdir(parents=True)
+  rows=[{'id':slug,'repository':'mad4bdigital-ai/WordPress','plugin_subdirectory':'wp-content/plugins/'+slug,
+         'plugin_file':slug+'/'+slug+'.php','review_state':'source_reviewed_artifact_pending',
+         'candidate_state':'REVIEW_ONLY_SOURCE_PINNED','candidate_source_commit_sha':prior,
+         'candidate_artifact_version':'1.0.0'} for slug in variants]
+  registry.write_text(json.dumps({'contract':'mad4b.cross-plugin-sources.v1','sources':rows}))
+  base=self.commit()
+  for slug,constant in variants.items():self.plugin(slug,'1.0.1',constant.replace('1.0.0','1.0.1'))
+  head=self.commit()
+  report=prepare(self.repo,base,head)
+  self.assertEqual(report['incremental_review']['historical_source_review_reused_components'],sorted(variants))
+  self.assertFalse(report['release_certified'])
+  self.plugin('accommodation-booking-core','1.0.2',variants['accommodation-booking-core'].replace('1.0.0','1.0.2'),body="define('DEPENDENCY_VERSION','1.0.2');")
+  bad=self.commit()
+  self.assertNotIn('accommodation-booking-core',prepare(self.repo,base,bad)['incremental_review']['historical_source_review_reused_components'])
+
  def test_scheme(self):
   self.assertIsNone(next_version('0.1.0-dev'));self.assertEqual(next_version('1.0.0'),'1.0.1')
   self.assertEqual(next_version('0.4.0-rc.129'),'0.4.130')

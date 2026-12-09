@@ -396,6 +396,42 @@
       ],
       "review_rationale": "Exact byte comparison of predecessor f9ff8648da09069c0585fa619e43fd01fb010e7d and the proposed successor changes only the single numeric release marker from 0.4.147 to 0.4.148, matching both declarations in current bootstrap e376d0d2e3ab3a195be7249fe8a6e2ecafe512f9. All other source bytes remain unchanged. CI-only technical source evidence; numeric-version and immutable archive regression execution still pending; no owner approval or production authorization.",
       "prior_source_blob_sha": "f9ff8648da09069c0585fa619e43fd01fb010e7d"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "e536fcab145bcb4d5dedecf40bb72369505e649a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact immutable predecessor comparison on 4ae03e1534ec6c6997055b912308ed59c3b89010 proves only the single declared release label changed from 0.4.148 to 0.4.149. Preserve all prior rows and original UI archive SHA/bytes. Numeric version and immutable delivery regression execution required; CI-only evidence, no production authorization or live acceptance.",
+      "prior_source_blob_sha": "bcfbd10632bac31b14d5aa505775a960132a6b6c"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "36f8e1d2ba918376a3aa52fc5d6ba5f78b60b8f0",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact immutable predecessor comparison on 4ae03e1534ec6c6997055b912308ed59c3b89010 proves only the single declared release label changed from 0.4.148 to 0.4.149. Preserve all prior rows and original UI archive SHA/bytes. Numeric version and immutable delivery regression execution required; CI-only evidence, no production authorization or live acceptance.",
+      "prior_source_blob_sha": "2960cf5acfcb4b52ad94ba25fabd5182451d8dce"
     }
   ]
 }

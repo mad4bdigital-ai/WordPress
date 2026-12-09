@@ -702,14 +702,15 @@ final class MAD4B_SCP_Runtime_Convergence {
 				'candidate_binding_match' => $binding_match,
 				'current_source_commit_sha' => isset( $candidate_binding['current_source_commit_sha'] ) ? (string) $candidate_binding['current_source_commit_sha'] : '',
 				'stored_source_commit_sha' => isset( $candidate_binding['stored_source_commit_sha'] ) ? (string) $candidate_binding['stored_source_commit_sha'] : '',
-                'manual_owner_review_path' => 'tools.php?page=mad4b-staging-write-owner-review',
-                'manual_owner_confirmation' => 'AUTHORIZE EXACT STAGING WRITE CONVERGENCE',
-                'remote_handshake_ability' => 'mad4b/staging-write-authority-convergence-handshake',
-                'remote_apply_ability' => 'mad4b/staging-write-authority-convergence-apply',
-                'remote_apply_confirmation' => 'ENABLE GOVERNED STAGING WRITE AUTHORITY',
+                'authority_discovery_ability' => 'mad4b/write-authority-reconciliation-plan',
+                'manual_owner_review_path' => 'staging' === $environment ? 'tools.php?page=mad4b-staging-write-owner-review' : null,
+                'manual_owner_confirmation' => 'staging' === $environment ? 'AUTHORIZE EXACT STAGING WRITE CONVERGENCE' : null,
+                'remote_handshake_ability' => self::authority_review_ability( $environment ),
+                'remote_apply_ability' => 'staging' === $environment ? 'mad4b/staging-write-authority-convergence-apply' : null,
+                'remote_apply_confirmation' => 'staging' === $environment ? 'ENABLE GOVERNED STAGING WRITE AUTHORITY' : null,
                 'remote_oauth_step_up_scope' => 'mad4b:authority:step-up',
-                'after_owner_approval' => 'exact_owner_intent_then_governed_remote_apply_then_independent_write_readback',
-                'post_readback_ability' => 'mad4b/staging-write-authority-convergence-status',
+                'after_owner_approval' => 'staging' === $environment ? 'exact_owner_intent_then_governed_remote_apply_then_independent_write_readback' : 'inspect_exact_current_environment_authority',
+                'post_readback_ability' => 'staging' === $environment ? 'mad4b/staging-write-authority-convergence-status' : 'mad4b/write-authority-status',
                 'safe_runtime_resumption' => 'requires_separate_signed_automation_policy_opt_in_and_slo_ticket',
                 'approval_itself_mutates_grants' => false,
 			) ),
@@ -786,7 +787,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'checkpoint' => is_array( $checkpoint ) ? $checkpoint : array(),
 			'checkpoint_operator_state' => self::checkpoint_operator_state( $checkpoint, $identity, $required_blockers ),
 			'optional_diagnostic_incidents' => $optional_incidents,
-			'guided_next_actions' => self::guided_next_actions( $phases, $order ),
+			'guided_next_actions' => self::guided_next_actions( $phases, $order, $environment ),
 			'diagnostic_retry_policy' => self::diagnostic_retry_policy(),
 			'automatic_checkpoint_gate' => self::automatic_checkpoint_gate( $checkpoint ),
 			'dynamic_extension_filter' => 'mad4b_scp_runtime_convergence_phases',
@@ -914,7 +915,13 @@ final class MAD4B_SCP_Runtime_Convergence {
 	 * Single guided read-only handoff for Deployment -> Skills -> Write ->
 	 * provider coverage -> external acceptance. Never dispatches writes.
 	 */
-	public static function guided_next_actions( $phases, $order ) {
+	public static function authority_review_ability( $environment ) {
+		if ( 'staging' === $environment ) return 'mad4b/staging-write-authority-convergence-handshake';
+		if ( 'production' === $environment ) return 'mad4b/staging-write-grant-reconciliation-plan';
+		return 'mad4b/write-authority-reconciliation-plan';
+	}
+
+	public static function guided_next_actions( $phases, $order, $environment = '' ) {
 		$phases = is_array( $phases ) ? $phases : array();
 		$order = is_array( $order ) ? $order : array();
 		$abilities = array(
@@ -922,7 +929,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 			'schema' => 'mad4b/runtime-convergence-plan',
 			'local_oauth_store' => 'mad4b/runtime-convergence-plan',
 			'managed_skills' => 'mad4b/skills-runtime-certification',
-			'authority_binding' => 'mad4b/staging-write-authority-convergence-handshake',
+			'authority_binding' => self::authority_review_ability( $environment ),
 			'provider_closure' => 'mad4b/provider-closure-matrix',
 			'external_acceptance' => 'mad4b/browser-acceptance-plan',
 			'performance_advisory' => 'mad4b/frontend-performance-status',
@@ -1009,7 +1016,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			$actions[] = self::action( 'managed_skills', 'reconcile_managed_skills', self::APPLY_ABILITY, true, false );
 		}
 		if ( isset( $phases['authority_binding'] ) && 'ready' !== $phases['authority_binding']['state'] ) {
-			$gated[] = self::action( 'authority_binding', 'owner_rebind_exact_candidate', 'mad4b/staging-write-authority-convergence-handshake', false, true );
+			$environment = $status['environment'] ?? '';
+			$gated[] = self::action( 'authority_binding', 'owner_rebind_exact_candidate', self::authority_review_ability( $environment ), false, true );
 		}
 		if ( isset( $phases['external_acceptance'] ) && 'ready' !== $phases['external_acceptance']['state'] ) {
 			$gated[] = self::action( 'external_acceptance', 'refresh_external_acceptance_evidence', 'mad4b/rest-compatibility-status', false, false );
@@ -2155,6 +2163,23 @@ final class MAD4B_SCP_Runtime_Convergence {
 		return 'INVALID';
 	}
 
+	/**
+	 * A verified zero-delta continuation already proves the current package,
+	 * unchanged write and transport authority, and atomic permit consumption.
+	 * No second grant recovery is needed in that maintenance slice.
+	 */
+	private static function completed_continuation_recovery_receipt( $result ) {
+		if ( 'COMPLETED' !== self::continuation_slice_outcome( $result ) ) return null;
+		return array(
+			'contract' => MAD4B_SCP_Post_Update_Approved_Grant_Recovery::CONTRACT,
+			'state' => 'NO_OP',
+			'reason' => 'verified_zero_delta_continuation_completed',
+			'mutation_performed' => false,
+			'production_allowed' => false,
+			'result' => array( 'candidate_rebound' => false ),
+		);
+	}
+
 	/** The same live evidence and current persisted certificate need no renewal. */
 	private static function skill_certification_current( array $live, array $persisted ) {
 		return true === ( $live['ready'] ?? null )
@@ -2381,7 +2406,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 			require_once __DIR__ . '/class-mad4b-scp-post-update-approved-grant-recovery.php';
-			$approved_grant_recovery = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+			$approved_grant_recovery = self::completed_continuation_recovery_receipt( $continuation_result );
+			if ( null === $approved_grant_recovery ) {
+				$approved_grant_recovery = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+			}
 			if ( 'COMPLETED' === ( $approved_grant_recovery['state'] ?? '' ) ) {
 				$changed[] = 'approved_grant_recovery';
 				$changed = array_values( array_unique( $changed ) );

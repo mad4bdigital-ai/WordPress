@@ -897,6 +897,11 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			}
 
 			if ( ! empty( $binding['match'] ) ) {
+				if ( ! self::effective() || (int) $plan_before['exact_grants_existing'] !== (int) $write_snapshot['write_tool_count'] ) {
+					$rollback = self::rollback_candidate_binding_transaction( $before, $context, 'noop_postcondition_failed', array( 'previous_binding' => $before_binding ) );
+					$transaction_open = false;
+					return new WP_Error( 'mad4b_candidate_binding_noop_postcondition_failed', 'Matching candidate binding is not effective.', $rollback );
+				}
 				$noop = self::candidate_binding_audit( 'mad4b/staging-write-candidate-binding-noop', $context, array(
 					'state' => 'already_bound',
 					'idempotent' => true,
@@ -938,6 +943,11 @@ final class MAD4B_SCP_Staging_Write_Authority {
 					'binding_mutation_performed' => false,
 					'previous_binding' => $before_binding,
 					'new_binding' => $before_binding,
+					'effective' => true,
+					'write_tool_count' => (int) $plan_before['write_tool_count'],
+					'exact_grants_existing' => (int) $plan_before['exact_grants_existing'],
+					'write_inventory_fingerprint' => (string) $plan_before['write_inventory_fingerprint'],
+					'grant_rows_fingerprint' => (string) $plan_before['grant_rows_fingerprint'],
 				);
 			}
 

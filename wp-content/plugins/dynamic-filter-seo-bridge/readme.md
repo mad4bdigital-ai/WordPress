@@ -1,6 +1,6 @@
 # Dynamic Filter SEO Bridge
 
-The current numeric source candidate `0.4.19` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
+The current numeric source candidate `0.4.20` is a governed Dynamic Presentation + SEO publication bridge for JetSmartFilters + JetEngine filtered archives with Elementor, WPML and Rank Math.
 
 It does not create synthetic WordPress Pages for filter combinations and it does not make AJAX filter state an indexing authority. It resolves exact filtered runtime state, exposes governed Elementor Dynamic Tags and Content Slots, composes visible Term-driven content and media, and keeps Rank Math/indexing/sitemap publication behind separate fail-closed evidence gates.
 

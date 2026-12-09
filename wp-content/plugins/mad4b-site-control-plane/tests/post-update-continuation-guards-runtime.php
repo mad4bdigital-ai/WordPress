@@ -552,6 +552,33 @@ foreach ( array( 'staging', 'production', 'development', 'local' ) as $environme
 }
 echo "Environment-neutral verified no-op preflight: PASS (24 cases)\n";
 
+// Binding NO_OP is not a certification of grants or authority.
+foreach ( array( 'staging', 'production', 'development', 'local' ) as $env ) {
+ foreach ( array( 'verified', 'reconciliation_required', 'unverified' ) as $observation ) {
+  $target = setup_fixture();
+  MAD4B_SCP_Site_Profile::$environment = $env;
+  MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+  foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity' ) as $key ) {
+   MAD4B_SCP_Staging_Write_Authority::$binding['stored_'.$key] = $target[$key];
+   MAD4B_SCP_Staging_Write_Authority::$binding['current_'.$key] = $target[$key];
+  }
+  if ( 'reconciliation_required' === $observation ) {
+   MAD4B_SCP_Staging_Write_Authority::$plan['current_ready'] = false;
+   MAD4B_SCP_Staging_Write_Authority::$plan['exact_grants_missing_count'] = 1;
+  } elseif ( 'unverified' === $observation ) {
+   MAD4B_SCP_Staging_Write_Authority::$plan = null;
+  }
+  $calls = MAD4B_SCP_Staging_Write_Authority::$calls;
+  $r = MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight( $target );
+  check( 'NO_OP' === $r['disposition'] && false === $r['binding_work_required']
+      && $observation === $r['write_authority_observation']
+      && 'mad4b/write-authority-reconciliation-plan' === $r['write_authority_reconciliation_ability']
+      && false === $r['mutation_performed'] && false === $r['grant_mutation_allowed']
+      && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Separate binding and grant observation: '.$env.'/'.$observation );
+ }
+}
+echo "Independent binding and grant observation: PASS (12 cases)\n";
+
 // Preview and actual permit consume the same prior authority evidence.
 $target = setup_fixture();
 $baseline_result = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
