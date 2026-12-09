@@ -3,6 +3,7 @@ name: DFSB Neutral Source Integrity (unsigned candidate)
 on:
   push:
     branches:
+      - master
       - integration/unified-provider-legacy-cleanup-20261207
     paths:
       - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
@@ -41,6 +42,7 @@ concurrency:
 
 jobs:
   source-contract:
+    name: DFSB neutral exact source contract
     runs-on: ubuntu-latest
     env:
       EXACT_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
