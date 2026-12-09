@@ -798,7 +798,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php': ('PASS: two selected delegated dispatch denial cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php': ('Current Skill certification no-op: PASS (8 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php': ('TOTAL=104 PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php': ('TOTAL=37 PASS REGISTERED_JOURNAL_HERMETIC_NO_SITE_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php': ('TOTAL=39 PASS QUERY_PUBLIC_RECERTIFICATION_HERMETIC_NO_SITE_WRITE',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php': ('TOTAL=26 PASS HERMETIC_WPML_SQL_MODEL_NO_SITE_WRITE',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php': ('TOTAL=18 PASS ISOLATED_BRIDGE_NO_WORDPRESS_MUTATION',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php': ('TOTAL=69 PASS HERMETIC_FAKE_DB_NO_SITE_WRITE',),

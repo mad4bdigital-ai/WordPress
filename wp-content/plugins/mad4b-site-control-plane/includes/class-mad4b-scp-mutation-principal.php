@@ -199,6 +199,9 @@ final class MAD4B_SCP_Mutation_Principal {
             $object = $taxonomy ? get_taxonomy( $taxonomy ) : null;
             if ( ! $object || ! user_can( $user, $object->cap->manage_terms ) )
                 return new WP_Error( 'mad4b_undo_wordpress_taxonomy_denied', 'User cannot manage this taxonomy.' );
+        } elseif ( 'jetengine/update-existing-query' === $ability ) {
+            if ( ! user_can( $user, 'manage_options' ) )
+                return new WP_Error( 'query_journal_admin_required', 'WordPress administrator permission required.' );
         } elseif ( 'seo/update-meta' === $ability ) {
             $id = absint( $target['post_id'] ?? 0 );
             if ( ! $id || ! get_post( $id ) || ! user_can( $user, 'edit_post', $id ) )

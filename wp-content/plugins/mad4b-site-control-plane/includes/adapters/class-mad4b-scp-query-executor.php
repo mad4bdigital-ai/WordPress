@@ -65,6 +65,10 @@ final class MAD4B_SCP_Query_Executor {
 
 	/** Native bounded update. Independent of fixture-only execution. */
     private static function reject( $code ) { return new WP_Error( $code, $code ); }
+    private static function probe_allows( $input ) {
+        $probe = 'MAD4B_SCP_Provider_Behavioral_Recertification';
+        return class_exists( $probe, false ) && $probe::probe_context_allows( 'jetengine', 'jetengine/update-existing-query', $input );
+    }
     private static function prepare_existing_query( $input ) {
         if ( ! is_array( $input ) || ! function_exists( 'current_user_can' ) ||
              ! current_user_can( 'manage_options' ) ) return self::reject( 'query_update_admin_required' );
@@ -82,7 +86,7 @@ final class MAD4B_SCP_Query_Executor {
             return self::reject( 'query_update_invalid_input' );
         $guard = 'MAD4B_SCP_Provider_Compatibility_Certification';
         if ( ! class_exists( $guard, false ) || ! method_exists( $guard, 'mutation_guard' ) ||
-             true !== $guard::mutation_guard( 'jetengine', 'jetengine/update-existing-query' ) )
+             ( true !== $guard::mutation_guard( 'jetengine', 'jetengine/update-existing-query' ) && ! self::probe_allows( $input ) ) )
             return self::reject( 'query_update_provider_not_certified' );
         $term = 'MAD4B_SCP_Jet_Query_Native_Term_Resolver';
         $transaction = 'MAD4B_SCP_Jet_Query_Bounded_Transaction';
@@ -181,8 +185,10 @@ final class MAD4B_SCP_Query_Executor {
     }
     /** Called only by the existing governed undo path after its durable claim. */
     public static function restore_query_state( array $target, array $state, array $record ) {
+        $probe = 'MAD4B_SCP_Provider_Behavioral_Recertification';
         if ( ! current_user_can( 'manage_options' ) ||
-             true !== MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard( 'jetengine', 'jetengine/update-existing-query' ) )
+             ( true !== MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard( 'jetengine', 'jetengine/update-existing-query' ) &&
+               ! ( class_exists( $probe, false ) && $probe::probe_query_undo_allows( $record ) ) ) )
             return self::reject( 'query_journal_restore_denied' );
         $id = $record['mutation_id'] ?? null;
         if ( ! is_string( $id ) || $id === '' || ! class_exists( 'MAD4B_SCP_Mutation_Manager' ) )
@@ -213,7 +219,7 @@ final class MAD4B_SCP_Query_Executor {
         $plan = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_restore_plan( $observed['row'], $target, $state, $claimed );
         if ( is_wp_error( $plan ) ) return $plan;
         if ( ! $plan['changed'] ) return true;
-        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::restore_isolated( $observed['store'], $plan['receipt'] );
+        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::restore_isolated( $observed['store'], $plan['receipt'], $claimed );
         if ( is_wp_error( $result ) ) return $result;
         if ( true !== ( $result['cache_reset_ok'] ?? false ) )
             return new WP_Error( 'query_journal_restore_cache_unconfirmed', 'Query restored but cache delivery was not confirmed.',
@@ -277,7 +283,7 @@ final class MAD4B_SCP_Query_Executor {
         $wanted['args'] = $candidate['prepared']['candidate_raw_args'];
         $after = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state( $wanted );
         if ( is_wp_error( $after ) ) return $after;
-        $result = self::apply_candidate( $candidate, $input['expected_args_sha256'] );
+        $result = self::apply_candidate( $candidate, $input['expected_args_sha256'], $input );
         if ( is_wp_error( $result ) ) return $result;
         if ( true !== ( $result['cache_reset_ok'] ?? false ) )
             return new WP_Error( 'query_journal_cache_unconfirmed', 'Query saved but cache delivery was not confirmed.',
@@ -288,13 +294,13 @@ final class MAD4B_SCP_Query_Executor {
     public static function update_existing_query( $input ) {
         return self::update_journaled_query( $input );
     }
-    private static function apply_candidate( array $candidate, $sha ) {
+    private static function apply_candidate( array $candidate, $sha, array $input ) {
         $prepared = $candidate['prepared'];
         $query_id = $candidate['target']['query_id'];
         $local = $candidate['local'];
         $store = self::query_store();
         if ( is_wp_error( $store ) ) return $store;
-        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::apply_isolated( $store, $prepared );
+        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::apply_isolated( $store, $prepared, $input );
         if ( is_wp_error( $result ) ) return $result;
         return array(
             'contract' => 'mad4b.jet-query.existing-update.v1',

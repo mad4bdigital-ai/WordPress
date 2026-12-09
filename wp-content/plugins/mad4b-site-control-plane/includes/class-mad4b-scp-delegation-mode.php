@@ -192,6 +192,7 @@ final class MAD4B_SCP_Delegation_Mode {
             'mad4b/content-create-post',
             'mad4b/taxonomy-create-term',
             'mad4b/taxonomy-set-object-terms',
+            'jetengine/update-existing-query',
         ) as $name ) $contracts[$name] = array( 'execution_boundary' => false, 'reversible_journal' => true );
         foreach ( array(
             'seo/update-meta',
@@ -422,6 +423,12 @@ final class MAD4B_SCP_Delegation_Mode {
             }
             return true;
         }
+
+        // Query Builder already requires manage_options. Journal ownership
+        // inherits that same administrator capability, not new role grants.
+        if ( 'jetengine/update-existing-query' === $ability_name )
+            return user_can( $user, 'manage_options' ) ? true :
+                new WP_Error( 'query_update_admin_required', 'WordPress administrator permission required.' );
 
         // Exact native SEO/media adapter scope: real enrolled WP administrator
         // + WordPress object's own edit capability + native reversible journal.

@@ -85,7 +85,17 @@ ck(is_array($r)&&$r['principal_type']==='independent_nhi','autonomous non-delega
 $declared=$d::native_principal_contracts();
 $boundary=$d::native_write_abilities();
 $journal=$c::allowed_native_abilities();
-ck(count($boundary)===16 && count($journal)===6,'existing reviewed lane coverage preserved');
+ck(count($boundary)===16 && count($journal)===7,'Only exact query journal membership added; original boundary preserved');
+$q='jetengine/update-existing-query';
+ck(in_array($q,$journal,true)&&!in_array($q,$boundary,true),'Query uses existing journal lane only');
+$qprincipal=$c::resolve([],$q,[]);
+ck(is_array($qprincipal)&&$qprincipal['principal_type']==='wordpress_user'&&$qprincipal['agent_id']===null,'Existing administrator uses native journal principal');
+$qrecord=['principal_type'=>'wordpress_user','ability_name'=>$q,'wp_user_id'=>7,'subject_fingerprint'=>$c::fingerprint('fixture-site',7)];
+ck(is_array($c::owner_for_undo([],$qrecord,null,[])),'Original query owner may undo');
+$GLOBALS['admin']=false;
+ck(is_wp_error($c::resolve([],$q,[])),'Query journal rejects nonadministrator');
+ck(is_wp_error($c::owner_for_undo([],$qrecord,null,[])),'Query undo rejects revoked administrator permission');
+$GLOBALS['admin']=true;
 foreach (['seo/update-meta','media/update-metadata','media/set-featured'] as $name)
  ck(in_array($name,$boundary,true)&&in_array($name,$journal,true),'shared native contract '.$name);
 foreach (['mad4b/content-create-post','mad4b/taxonomy-create-term','mad4b/taxonomy-set-object-terms'] as $name)

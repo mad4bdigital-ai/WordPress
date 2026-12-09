@@ -33988,6 +33988,132 @@
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
       "review_rationale": "Query-only completion compares the independently observed journal-state hash to the exact expected result and uses an executing-row CAS when finalizing. Uncertain provider errors retain the original preimage without a recoverable after hash, preventing automatic undo based on unrelated observed edits. The original registered callback fixture verifies journal insert and executing-transition failure, postcommit drift, finalization failure, owner-bound undo, no-op and uncertain commit. Other adapter completion and native scalar checkpoint rules remain intact; live WordPress runtime regression not claimed.",
       "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-executor.php",
+      "source_blob_sha": "5999b83e66c76797bffc61b7bfe73336d98a182c",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Exact approved probe input or certified ability; original persisted journal preimage and claimed undo remain mandatory. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php",
+      "source_blob_sha": "59cbf0039ffaac22a9ad5598407df9b7af8a9451",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Retains administrator, exact term and preimage checks; binds approved probe to exact input and original claimed undo journal. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-behavioral-recertification.php",
+      "source_blob_sha": "17b0b4c131edd2bc30f64a999dfe19a8318c344e",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-behavioral-recertification-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Public approved probe uses original mutation and undo journal; exact verified row binding, no-effect rejection, uncertainty without blind compensation, request-local scope cleanup. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reversible-adapter-mutations.php",
+      "source_blob_sha": "80f125a69c7c665b3808d38106442bfc0f5c73da",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Original owner and claim guard retained; exact capability certification or the exact in-request approved probe journal required for query undo. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "78eaa0763358ba523ecc1f4e078c691e09f45894",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Existing administrator capability mapped solely to original reversible journal lane; no new execution boundary or actor grants. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mutation-principal.php",
+      "source_blob_sha": "d57076fa994264c5429f2e7db8322bdf23a81047",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-featured-principal-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Original WordPress owner fingerprint and administrator capability retained during query undo; rejects revoked administrator. Local hermetic fixtures passed; live provider recertification remains separate.",
+      "execution_note": "Isolated PHP 8.5 fixture execution; no production mutation or authorization. Exact GitHub CI remains pending."
     }
   ],
   "code_change_rules": {

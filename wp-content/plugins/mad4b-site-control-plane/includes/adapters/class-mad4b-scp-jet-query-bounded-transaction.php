@@ -284,7 +284,7 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 			),
 		);
 	}
-	private static function require_native_write_authority() {
+	private static function require_native_write_authority( $input = null, $record = null ) {
 		// Never treat a planner's non-authorizing receipt as a write grant.
 		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_options' ) )
 			return self::error( 'query_write_administrator_required' );
@@ -292,10 +292,22 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 		if ( ! class_exists( $catalog, false ) || ! method_exists( $catalog, 'mutation_guard' ) )
 			return self::error( 'query_write_capability_not_registered' );
 		$allowed = $catalog::mutation_guard( 'jetengine', 'jetengine/update-existing-query' );
-		return true === $allowed ? true : self::error( 'query_write_capability_not_certified' );
+		if ( true === $allowed ) return true;
+		$probe = 'MAD4B_SCP_Provider_Behavioral_Recertification';
+		if ( class_exists( $probe, false ) &&
+			( ( is_array( $input ) && $probe::probe_context_allows( 'jetengine', 'jetengine/update-existing-query', $input ) ) ||
+			  ( is_array( $record ) && ( $record['status'] ?? null ) === 'undo_pending' &&
+			    ( $record['verification_code'] ?? null ) === 'undo_intent_claimed' && $probe::probe_query_undo_allows( $record ) ) ) ) return true;
+		return self::error( 'query_write_capability_not_certified' );
 	}
-	public static function apply_isolated( $store, $prepared ) {
-		$authority = self::require_native_write_authority();
+	public static function apply_isolated( $store, $prepared, $input = null ) {
+		// An approved probe is bound to the exact input and prepared candidate.
+		if ( is_array( $input ) && ( (string) ( $prepared['query_id'] ?? '' ) !== ( $input['query_id'] ?? null ) ||
+			( $prepared['expected_args_sha256'] ?? null ) !== ( $input['expected_args_sha256'] ?? null ) ||
+			( $prepared['term_identity'] ?? null ) !== array( 'taxonomy' => $input['taxonomy'] ?? null,
+				'slug' => $input['term_slug'] ?? null, 'language_code' => $input['language_code'] ?? null ) ) )
+			return self::error( 'query_transaction_input_binding_mismatch' );
+		$authority = self::require_native_write_authority( $input );
 		if ( true !== $authority ) return $authority;
 		if ( ! is_array( $prepared ) || ( $prepared['contract'] ?? null ) !== 'mad4b.jet-query.bounded-transaction.v1' ||
 			( $prepared['write_admitted'] ?? true ) !== false ) return self::error( 'query_transaction_contract_invalid' );
@@ -329,8 +341,10 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 		return self::write_once( $store, $prepared['query_id'], $prepared['expected_row_sha256'],
 			$prepared['expected_raw_args'], $prepared['candidate_raw_args'], $prepared['term_identity'] ?? null );
 	}
-	public static function restore_isolated( $store, $receipt ) {
-		$authority = self::require_native_write_authority();
+	public static function restore_isolated( $store, $receipt, $record = null ) {
+		if ( is_array( $record ) && (string) ( $receipt['query_id'] ?? '' ) !== ( $record['target_id'] ?? null ) )
+			return self::error( 'query_restore_receipt_binding_mismatch' );
+		$authority = self::require_native_write_authority( null, $record );
 		if ( true !== $authority ) return $authority;
 		if ( ! is_array( $receipt ) || ! ctype_digit( (string) ( $receipt['query_id'] ?? '' ) ) ||
 			! is_string( $receipt['expected_raw_args'] ?? null ) || ! is_string( $receipt['restore_raw_args'] ?? null ) ||

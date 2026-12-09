@@ -850,6 +850,12 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		if ( ! class_exists( 'MAD4B_SCP_Provider_Contracts' ) ) return new WP_Error( 'mad4b_provider_contracts_unavailable', 'Adapter undo is denied because the provider certification authority is unavailable.' );
 		$provider = $adapter->provider_key();
 		if ( '' === $provider || ! hash_equals( (string) $record['provider'], $provider ) ) return new WP_Error( 'mad4b_undo_provider_mismatch', 'Recorded provider no longer matches the registered adapter provider contract.' );
+        if ( 'jetengine' === $provider && 'jetengine/update-existing-query' === ( $record['ability_name'] ?? null ) ) {
+            $probe = 'MAD4B_SCP_Provider_Behavioral_Recertification';
+            if ( class_exists( $probe, false ) && $probe::probe_query_undo_allows( $record ) ) return true;
+            $guard = MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard( $provider, $record['ability_name'], (bool) $adapter->is_available(), $adapter );
+            return true === $guard ? true : ( is_wp_error( $guard ) ? $guard : new WP_Error( 'mad4b_provider_mutation_not_certified', 'Query undo requires exact ability certification.' ) );
+        }
 		$guard = MAD4B_SCP_Provider_Contracts::mutation_guard( $provider, (bool) $adapter->is_available() );
 		if ( is_wp_error( $guard ) || true !== $guard ) return is_wp_error( $guard ) ? $guard : new WP_Error( 'mad4b_provider_mutation_not_certified', 'Adapter undo is denied until the exact provider runtime contract is certified.' );
 		return true;
