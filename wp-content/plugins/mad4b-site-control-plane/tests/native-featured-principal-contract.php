@@ -125,3 +125,36 @@ foreach (['matching_unenrolled','matching_enrolled','foreign','stale','unknown',
 }
 $GLOBALS['admin']=true;
 echo "Journal owner continuity: PASS (8 cases)\n";
+
+ // Exercise the public evidence adapter, not only its underlying observer.
+require dirname(__DIR__).'/includes/class-mad4b-scp-governed-ability-overrides.php';
+class MAD4B_SCP_Mutation_Manager {
+ static $record=null;
+ static $requested=[];
+ static function get($id){self::$requested[]=$id;return self::$record;}
+}
+$override=MAD4B_SCP_Governed_Ability_Overrides::class;
+$input=['mutation_id'=>'fixture-mutation'];
+$record=$row+['rollback_payload'=>'private-fixture','rollback_payload_sha256'=>str_repeat('b',64)];
+foreach (['matching','foreign','unknown','non_admin'] as $case) {
+ MAD4B_SCP_Mutation_Manager::$record=$record;
+ $GLOBALS['admin']=$case!=='non_admin';
+ MAD4B_SCP_Restore_Epoch::$facts=[
+  'site_uuid'=>$case==='foreign'?'123e4567-e89b-42d3-a456-426614174099':$uuid,
+  'storage_continuity_observed'=>$case!=='unknown',
+  'governed_site_identity_verified'=>false
+ ];
+ $before=MAD4B_SCP_Restore_Epoch::$calls;
+ $result=$override::mutation_get($input);
+ $expected=$case==='matching'?true:($case==='foreign'?false:null);
+ ck(is_array($result)&&isset($result['owner_continuity'])&&$result['owner_continuity']['storage_owner_fingerprint_matches']===$expected,'mutation evidence continuity '.$case);
+ ck(!$result['owner_continuity']['authorizing']&&!$result['owner_continuity']['undo_authorized']&&!$result['owner_continuity']['mutation_performed'],'mutation evidence remains observational '.$case);
+ ck(!array_key_exists('rollback_payload',$result['mutation'])&&!array_key_exists('rollback_payload_sha256',$result['mutation'])&&$result['mutation']['subject_fingerprint']===substr($record['subject_fingerprint'],0,16),'mutation evidence redaction '.$case);
+ ck(MAD4B_SCP_Mutation_Manager::$record===$record,'journal unchanged '.$case);
+ if($case==='non_admin')ck(MAD4B_SCP_Restore_Epoch::$calls===$before,'no owner probe without admin');
+}
+$GLOBALS['admin']=true;
+MAD4B_SCP_Mutation_Manager::$record=null;
+$missing=$override::mutation_get($input);
+ck(is_wp_error($missing)&&$missing->code==='mad4b_mutation_missing','missing mutation remains missing');
+ck(MAD4B_SCP_Mutation_Manager::$requested===array_fill(0,5,$input['mutation_id']),'only requested mutation queried');
