@@ -36,6 +36,13 @@
       "tests/agent-grant-apply-capability-hermetic.php"
     ]
   },
+  "167b2b996ea2be4a6ee648fe1d91f423e7c13ffd3c498c82cf191acf648f0945": {
+    "scope": "shared_runtime",
+    "reason": "Adaptive observer retains current lease, event and identity fences; current local Skill inspection can suppress redundant installation, while failed or unverified inspection retains guarded handoff and readback. Fixture exercises actual observe, no-op, drift and corrupt event handling. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+    ]
+  },
   "192aca3a6236a493a3bc333dfffa7e4485fe832de7b2ee199ee3ca49706dc86f": {
     "scope": "shared_runtime",
     "reason": "Append-only commercial audit uses bounded 200-entry history and exact serialized-value compare-and-swap; failed reads or CAS conflicts do not overwrite concurrent writers. The hermetic regression covers first insertion and subsequent append readback.",
@@ -122,6 +129,16 @@
       "tests/test_mcfm_platform_field_schema_contract.php"
     ]
   },
+  "5521018c48068425fd0fec71fe343c69c9173a333d73d0598e1bd02b10ac2ed6": {
+    "scope": "shared_runtime",
+    "reason": "Safe lifecycle phases require durable schema completion, preserve automatic ticket/kill-switch checks, use one transport owner, require explicit Skill repair evidence and verify certification readback; terminal continuation cannot count as completed effect. Focused fixtures exercise real worker guard, transport ownership, schema completion and continuation outcomes; not live certification. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/runtime-transport-lifecycle-owner-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
   "579e3d9f574a1a02c4e6304bed68f649dfa37f4ae48e665b60a5f0cf7a0b30be": {
     "scope": "shared_runtime",
     "reason": "Stage hotel sourcing is a mapped, admin-scoped read-only discovery path. It filters published property records and QA fixtures, checks native taxonomy and room relations, then delegates eligibility to the existing rate guard. The native package lab verifies mapped discovery, relation binding, source checks and writes=false; no source creation or publication is performed.",
@@ -142,6 +159,14 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+    ]
+  },
+  "6af53781a7058940cb3fada0ee3396e9e02c7443fb4120e32202ff4cc79e055d": {
+    "scope": "shared_runtime",
+    "reason": "Native activation retains existing version and legacy audit option writes; delegates completion to shared schema lifecycle and stops subsequent host binding/Skill phases on error. Fixture runs real activation, tests successful scheduling, fallback and four completion failure cases. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php"
     ]
   },
   "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
@@ -186,6 +211,13 @@
     "reason": "Decision notice creation uses a random one-time transient bound to the current user and rate; redirect carries only the opaque token and exact post identity, not the decision payload.",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "9783096596f1a14e883670e2408cee0f774299175ee836c3ae44e44a3300ad10": {
+    "scope": "shared_runtime",
+    "reason": "Scheduled inspection observes the existing enrolled Staging plan and persists a diagnostic fingerprint including site, binding and readiness; emits only on change and leaves executable plan hash unchanged. Fixture verifies deduplication, readiness and site transitions and Production exclusion. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
     ]
   },
   "9f1d50a477d38a4a8a63787fc3b72a6dc0d19906505bef13e44d588c3b9fc22f": {
@@ -245,6 +277,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php"
     ]
   },
+  "b8dd6a780543ac3bd169fb2ec47102efc94e1f567aa5ae99f4c2625b3b316b1b": {
+    "scope": "shared_runtime",
+    "reason": "Schema completion requires physical readiness and audit/crypto preparation before verified marker persistence; only a matching completed marker can skip repeated writes, failures retain retry scheduling. Fixtures exercise exact completion, failure/recovery and unchanged package across environments. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
   "be586fd7a642acf36dc6c623affdcb3530c8744ef45b91012739ce1630b7f017": {
     "scope": "shared_runtime",
     "reason": "Schema completion first requires physical and critical readiness; unchanged completed migration identity is a no-op. A changed or legacy completion marker is persisted through the native lifecycle and independently read back, with no permission transition.",
@@ -294,6 +334,13 @@
       "tests/group-plugins/integration/native-package-supplier.php"
     ]
   },
+  "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
+    "scope": "shared_runtime",
+    "reason": "Review intake persists non-authorizing diagnostics, prunes only oldest resolved rows, retains unresolved and other-company entries and avoids baseline lookup when no missing grants. Fixture checks retention, scope and absence of grant issuance. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php"
+    ]
+  },
   "e52b733bcc528f05b78d1afd295d89760a0d4c8aac626c238114686799de0f6a": {
     "scope": "shared_runtime",
     "reason": "Native save callback uses edit_post capability, skips autosaves and revisions, reads mapped reference-language term metadata, preserves conflicting or unresolved translated families. Fixture covers explicit and inherited origin, missing translation, invalid broad origin, and capability rejection.",
@@ -301,11 +348,26 @@
       "tests/mad4b-tour-origin-sync-hermetic.php"
     ]
   },
+  "e78bd2ea9a332e0aa38ed0f1f85e98af7d93700a468112da697ebd42a72c2d70": {
+    "scope": "shared_runtime",
+    "reason": "Activation checkpoint is reused only for the same bounded package identity and existing activation source; preserves retry budget, blocker and operator decisions, schedules only eligible safe phases and retains restart barrier. Fixture calls actual activation method and checks repeat and blocked checkpoints. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php"
+    ]
+  },
   "eecc2196ed154d3edbd1f367b436bc59a719df9c50149d5d1f5d1c38a147dc24": {
     "scope": "shared_runtime",
     "reason": "Schema lifecycle failure recording uses bounded retry attempts, native WP-Cron scheduling and the existing lifecycle option. It preserves a failed state rather than treating an incomplete migration as ready and does not add execution authority.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
+  "f23f57ef71bbd25ec3017014dce71140a5cf114e6ab820a8988ea9bbf0a2ce68": {
+    "scope": "shared_runtime",
+    "reason": "Ready status finalizer preserves only unchanged binding, invalidates prior candidate on real grant/inventory changes, requires exact persistence readback and invokes fail-closed recovery on mismatch. Fixture exercises no-op, change, missing build, write failure and durable reload; no new grant or production authorization. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php"
     ]
   },
   "f4ab9f8bf7754db86c0d97a7c4b2c2130af74d854cff9f2ac9ea3519064684eb": {
@@ -327,6 +389,13 @@
     "reason": "Existing observation requires lifecycle lease or verified OAuth attribution, eligible enrolled profile and current authority, exact transport and contract evidence, audit and sealed readback. Existing guard fixture exercises stale, missing, changed and revoked evidence; review is source-test evidence only, not authority or production approval.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "fdf0f6ba35e7fb4935ec7bef5bd8e5a5fb8d8230085693858b347024e5e4300d": {
+    "scope": "shared_runtime",
+    "reason": "Blocked checkpoint persistence verifies exact readback; registry preparation never deletes history or proceeds on failed write, while explicit recovery may verify removal. Fixture exercises failed persistence, deletion fallback, blocked readback and binding history across environments. CI source/fixture evidence only; no live execution authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
     ]
   }
 }
