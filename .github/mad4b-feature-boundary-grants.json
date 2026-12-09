@@ -107,6 +107,24 @@
       "release_critical_workflows_must_be_baseline_owned": true
     }
   },
+  "mixed_scope_evolution": {
+    "contract": "mad4b.mixed-scope-evolution.v1",
+    "allowed_added_path_prefixes": [
+      "wp-content/plugins/mad4b-site-control-plane/includes/",
+      "wp-content/plugins/mad4b-site-control-plane/assets/",
+      "wp-content/plugins/mad4b-site-control-plane/config/",
+      "wp-content/plugins/mad4b-site-control-plane/tests/",
+      "wp-content/plugins/mad4b-site-control-plane/docs/",
+      "wp-content/plugins/mad4b-site-control-plane/languages/"
+    ],
+    "allowed_added_exact_paths": [
+      "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "governance/production-readiness/capability-coverage.json",
+      "specs/007-content-intelligence-workflow-platform/change-slices.json",
+      "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/historical-delivery-source-reviews.json"
+    ]
+  },
   "reviewed_mixed_integration_prs": [
     {
       "branch": "fix/local-source-mcp-prepare-reconcile-20261124",
