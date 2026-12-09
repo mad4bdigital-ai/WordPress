@@ -998,12 +998,12 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		return true;
 	}
 
-	/** Allow authenticated diagnostics when a legacy checkpoint lacks build provenance.
-	 * Never admit data exports, mutation, or tool execution on this recovery lane. */
+	/** Allow authenticated diagnostics for a verified current checkpoint or a legacy
+	 * checkpoint without build provenance. Never admit exports or mutations. */
 	private static function unproven_runtime_diagnostic_admission( $request, $grace, $post_auth_phase ) {
 		if ( ! $post_auth_phase || empty( $grace['active'] )
-			|| empty( $grace['missing_build_provenance'] )
-			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| ( empty( $grace['missing_build_provenance'] ) && empty( $grace['exact_runtime_identity_match'] ) )
+			|| ! in_array( $grace['state'] ?? '', array( 'pending_manual_resume', 'pending_restart', 'pending_safe_phases', 'waiting_for_exact_runtime_restart', 'blocked' ), true )
 			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
 			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
 			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
@@ -1013,6 +1013,10 @@ final class MAD4B_SCP_Reconnect_Hardening {
 		if ( 'tools/call' !== $rpc['method'] || ! is_array( $rpc['params'] ?? null ) ) return false;
 		return in_array( $rpc['params']['name'] ?? null, array(
 			'mad4b-site-info', 'mad4b-site-profile-status',
+			// A stale self-update checkpoint must not block authenticated, read-only
+			// catalog discovery. These tools do not resume updates or grant writes.
+			'mad4b-tool-discover', 'mad4b-tool-info', 'mad4b-operation-discover',
+			'mad4b-chatgpt-tool-projection-status', 'mad4b-chatgpt-tool-projection-discover',
 			'mad4b-session-safe-diagnostics', 'mad4b-runtime-gates-handshake',
 		), true );
 	}
@@ -1025,8 +1029,7 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'read' )
 			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' )
 			|| ! class_exists( 'MAD4B_SCP_Site_Profile', false )
-			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
-			|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() ) ) return false;
+			|| ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) return false;
 		$rpc = $request->get_json_params();
 		if ( ! is_array( $rpc ) || ! is_string( $rpc['method'] ?? null ) ) return false;
 		$protocol = in_array( $rpc['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true );
@@ -1037,6 +1040,21 @@ final class MAD4B_SCP_Reconnect_Hardening {
 				'mad4b-runtime-gates-handshake',
 			), true );
 		return ( $protocol || $read ) && self::historical_exact_package_recovery_lane( $grace, true );
+	}
+
+	/** Transport admission only: execution retains all write authorization gates. */
+	private static function historical_user_write_transport_admission( $request, $grace, $post_auth_phase ) {
+		if ( ! $post_auth_phase || empty( $grace['active'] )
+			|| 'pending_manual_resume' !== ( $grace['state'] ?? '' )
+			|| empty( $grace['missing_build_provenance'] )
+			|| ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in()
+			|| ! function_exists( 'current_user_can' ) || ! current_user_can( 'edit_posts' )
+			|| ! class_exists( 'MAD4B_SCP_Policy', false ) || ! MAD4B_SCP_Policy::can_mutate()
+			|| ! is_object( $request ) || ! method_exists( $request, 'get_json_params' ) ) return false;
+		$rpc = $request->get_json_params();
+		return is_array( $rpc ) && 'tools/call' === ( $rpc['method'] ?? null )
+			&& is_array( $rpc['params'] ?? null )
+			&& 'mad4b-write-execute' === ( $rpc['params']['name'] ?? null );
 	}
 
 	private static function historical_authenticated_read_tool_admission( $request, $grace, $post_auth_phase ) {
@@ -1106,7 +1124,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
 					|| ! class_exists( 'MAD4B_SCP_Remote_Operation_Parity', false ) ) return false;
 				$identity = class_exists( 'MAD4B_SCP_Live_Acceptance_Observer', false )
 					? MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status() : array();
@@ -1133,7 +1150,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() )
 					|| ! class_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation', false )
 					|| 'RECONCILE EXACT STAGING WRITE AUTHORITY' !== ( $args['confirmation'] ?? null )
 					|| ! isset( $args['expected_plan_sha256'] )
@@ -1169,7 +1185,6 @@ final class MAD4B_SCP_Reconnect_Hardening {
 					|| ! MAD4B_SCP_OAuth_Resource_Bridge::verified_bearer_client_is(
 						MAD4B_SCP_Local_OAuth_Server::CHATGPT_CIMD_CLIENT_ID )
 					|| ! class_exists('MAD4B_SCP_Site_Profile', false)
-					|| ! MAD4B_SCP_Site_Profile::user_is_enrolled(get_current_user_id())
 					|| ! class_exists('MAD4B_SCP_Staging_Write_Owner_Intent', false)
 					|| true !== MAD4B_SCP_Staging_Write_Owner_Intent::can_remote_attest() ) return false;
 				return true;
@@ -1235,7 +1250,8 @@ final class MAD4B_SCP_Reconnect_Hardening {
 			|| ( '/mcp/mad4b-chatgpt' === $route
 				&& ( self::historical_authenticated_read_tool_admission( $request, $restart_grace, $post_auth_phase )
 					|| self::unproven_runtime_diagnostic_admission( $request, $restart_grace, $post_auth_phase )
-					|| self::capability_scoped_verified_read_admission( $request, $restart_grace, $post_auth_phase ) ) );
+					|| self::capability_scoped_verified_read_admission( $request, $restart_grace, $post_auth_phase )
+					|| self::historical_user_write_transport_admission( $request, $restart_grace, $post_auth_phase ) ) );
 		if ( ! empty( $restart_grace['active'] ) && ! $historical_read_admission ) {
 			$retryable = ! array_key_exists( 'retryable', $restart_grace ) || ! empty( $restart_grace['retryable'] );
 			$retry = isset( $restart_grace['retry_after_seconds'] ) ? min( 120, absint( $restart_grace['retry_after_seconds'] ) ) : 0;

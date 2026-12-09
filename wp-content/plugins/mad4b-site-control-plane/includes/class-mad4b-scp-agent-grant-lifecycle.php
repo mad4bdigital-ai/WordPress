@@ -26,7 +26,7 @@ final class MAD4B_SCP_Agent_Grant_Lifecycle {
     || true!==MAD4B_SCP_Site_Profile::configured()
     || true!==MAD4B_SCP_Site_Profile::origin_enrolled()
     || true!==MAD4B_SCP_Site_Profile::site_urls_match_enrollment()
-    || true!==MAD4B_SCP_Site_Profile::user_is_enrolled($uid)) return false;
+    ) return false;
   if (true!==MAD4B_SCP_Site_Profile::managed_runtime_enabled()) return false;
   // OAuth clients need the platform-verified bearer AND existing authority
   // step-up scope. Browser admin sessions need a genuine WP REST nonce.
@@ -345,7 +345,7 @@ final class MAD4B_SCP_Agent_Grant_Lifecycle {
   $ticket=MAD4B_SCP_Approval_Tickets::get($ticket_id);
   if(!is_array($ticket)||($ticket['status']??'')!=='approved'
     ||(int)($ticket['approved_by']??0)<1
-    ||!MAD4B_SCP_Site_Profile::user_is_enrolled((int)$ticket['approved_by']))
+    || !user_can((int)$ticket['approved_by'],'manage_options'))
    return new WP_Error('mad4b_agent_grant_owner_ticket_required');
   $verified=MAD4B_SCP_Approval_Tickets::validate_exact($ticket_id,$p['agent'],self::SERVER,
    self::ABILITY,self::PROVIDER,$p['plan_sha256'],$p['ticket_input'],'mutation');

@@ -272,5 +272,19 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
+  },
+  "10f8ad1cb1d78c0212366a551e887dae4704a0fa8c75ac0eec9d912a5c085e96": {
+    "scope": "web_only",
+    "reason": "Source review of original exact grant apply: linked ticket approver must retain WordPress manage_options capability. Browser owner, exact plan, ticket claim, deny-first registry, audit and readback remain mandatory. Hermetic loopback web SAPI exercises revoked and wrong approver, pending and mismatched tickets, non-admin caller and successful bounded fixture grant; CLI is denied. No live authority is granted.",
+    "tests": [
+      "tests/agent-grant-apply-capability-hermetic.php"
+    ]
+  },
+  "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
+    "scope": "shared_runtime",
+    "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
+    ]
   }
 }

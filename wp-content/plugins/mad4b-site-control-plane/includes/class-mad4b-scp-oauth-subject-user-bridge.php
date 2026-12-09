@@ -85,10 +85,10 @@ final class MAD4B_SCP_OAuth_Subject_User_Bridge {
 		}
 
 		$user_id = absint( $matches[1] );
-		$dynamic_subject = $profile_ready && method_exists( 'MAD4B_SCP_OAuth_Resource_Bridge', 'dynamic_local_subject_policy' )
-			&& MAD4B_SCP_OAuth_Resource_Bridge::dynamic_local_subject_policy( $issuer );
+		// A verified OAuth subject maps to its exact WordPress user. Site enrollment
+		// validates the destination; user admission uses the connection capability.
 		$user_enrolled = $profile_ready
-			? ( $dynamic_subject ? ( class_exists( 'MAD4B_SCP_Policy', false ) && true === MAD4B_SCP_Policy::can_connect_user( $user_id ) ) : MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) )
+			? ( class_exists( 'MAD4B_SCP_Policy', false ) && true === MAD4B_SCP_Policy::can_connect_user( $user_id ) )
 			: ( $portable_ready ? MAD4B_SCP_Portable_Readonly_Connection::user_is_enrolled( $user_id ) : false );
 		if ( $user_id < 1 || true !== $user_enrolled ) {
 			return self::deny( 'mad4b_oauth_subject_user_not_enrolled', 'Verified OAuth user is not enrolled for the current MCP connection.' );

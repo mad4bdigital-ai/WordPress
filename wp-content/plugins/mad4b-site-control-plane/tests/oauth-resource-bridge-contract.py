@@ -345,3 +345,8 @@ admin = (root / "includes/class-mad4b-scp-site-profile-admin.php").read_text(enc
 assert 'name="chatgpt_app_id"' not in admin
 assert 'name="oauth_user_ids"' not in admin
 assert "Verified OAuth client and WordPress account" in admin
+
+policy = (root / "includes/class-mad4b-scp-policy.php").read_text(encoding="utf-8")
+assert "public static function can_connect_user( $user_id )" in policy
+assert "Site enrollment identifies the destination, not the connected user's authority." in policy
+assert "MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id )" not in policy

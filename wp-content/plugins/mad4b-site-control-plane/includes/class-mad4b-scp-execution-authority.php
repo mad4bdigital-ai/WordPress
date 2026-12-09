@@ -28,8 +28,7 @@ final class MAD4B_SCP_Execution_Authority {
             $identity = class_exists('MAD4B_SCP_Identity_Context')
                 ? MAD4B_SCP_Identity_Context::current() : null;
             if ( $uid < 1 || ! current_user_can('manage_options')
-                || ! MAD4B_SCP_Site_Profile::user_is_enrolled($uid)
-                || !is_array($identity) || empty($identity['authenticated'])
+                                || !is_array($identity) || empty($identity['authenticated'])
                 || 'oauth' !== ($identity['subject_type'] ?? '')
                 || 'oauth2_bearer' !== ($identity['auth_method'] ?? '')
                 || empty($identity['subject_fingerprint'])

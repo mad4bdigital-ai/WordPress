@@ -176,6 +176,63 @@ class ReviewedInheritedScope(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.check(name)
 
+    def test_partial_release_review_matches_exact_changed_paths(self):
+        name, old, new = self.review_document(ci=False)
+        self.changed.remove(VALIDATOR)
+        partial = copy.deepcopy(new)
+        partial["reviewed_sources"] = [row for row in partial["reviewed_sources"]
+                                       if row["path"] != VALIDATOR]
+        self.register(name, old, partial)
+        self.check(name)
+
+        # A review for an unchanged source is rejected even if its blob exists.
+        self.register(name, old, new)
+        with self.assertRaises(SystemExit):
+            self.check(name)
+
+        # Omitted, duplicate, foreign or forged rows never qualify.
+        for defect in ("missing", "duplicate", "foreign", "forged"):
+            broken = copy.deepcopy(partial)
+            rows = broken["reviewed_sources"]
+            if defect == "missing":
+                rows.pop()
+            elif defect == "duplicate":
+                rows.append(copy.deepcopy(rows[-1]))
+            elif defect == "foreign":
+                rows[-1]["path"] = "tests/source-fixture.php"
+            else:
+                rows[-1]["source_blob_sha"] = "0" * 40
+            self.register(name, old, broken)
+            with self.subTest(defect=defect), self.assertRaises(SystemExit):
+                self.check(name)
+
+        # Restoring a changed member makes its review mandatory again.
+        self.changed.add(VALIDATOR)
+        self.register(name, old, partial)
+        with self.assertRaises(SystemExit):
+            self.check(name)
+
+    def test_single_workflow_successor_requires_exact_non_authorizing_review(self):
+        name, old, new = self.review_document(ci=True)
+        self.changed.difference_update({REBINDER, G9_VALIDATOR})
+        partial = copy.deepcopy(new)
+        partial["reviewed_sources"] = [row for row in partial["reviewed_sources"]
+                                       if row["path"] not in {REBINDER, G9_VALIDATOR}]
+        self.register(name, old, partial)
+        self.check(name)
+
+        for defect in ("production_authorized", "live_evidence_required"):
+            broken = copy.deepcopy(partial)
+            broken["reviewed_sources"][-1][defect] = not broken["reviewed_sources"][-1][defect]
+            self.register(name, old, broken)
+            with self.subTest(defect=defect), self.assertRaises(SystemExit):
+                self.check(name)
+
+        self.changed.remove(WF)
+        self.register(name, old, partial)
+        with self.assertRaises(SystemExit):
+            self.check(name)
+
     def test_exact_workflow_review_rejects_unreviewed_source(self):
         name, old, new = self.review_document(ci=True)
         self.check(name)
