@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Persist automatic discovery in a native per-site InnoDB inventory, with transactional progress, unique signatures, legacy-cache import and paged reads rather than a single transient.
+
 - Remove fixed discovery inventory and per-window candidate ceilings; retain all distinct configured combinations across languages, shapes and scheduled windows, and prune stale candidates on completed scans.
 
 - Resolve native SEO feature ownership after JetSmartFilters initializes; allow Rank Math fallback when native SEO is confirmed disabled, retain priority for active or unknown native SEO.

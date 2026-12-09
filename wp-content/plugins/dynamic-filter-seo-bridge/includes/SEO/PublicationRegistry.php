@@ -2,6 +2,7 @@
 namespace DynamicFilterSEOBridge\SEO;
 
 require_once __DIR__ . '/AutomaticPublication.php';
+require_once __DIR__ . '/DiscoveryInventory.php';
 
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 
@@ -18,6 +19,14 @@ final class PublicationRegistry {
 	private const MAX_PUBLICATION_URLS = 500;
 	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array(); private $renderObserver; private $liveObservationCache=array();
 	public function __construct(Configuration $config,ProfileRegistry $profiles,FilterContextBuilder $builder,IndexingPolicy $policy,ContentComposer $content,GalleryComposer $gallery,LanguageResolverInterface $languages,PublicationResultCountProbe $countProbe,CanonicalBuilder $canonical,?PublicationCache $cache=null){$this->config=$config;$this->profiles=$profiles;$this->builder=$builder;$this->policy=$policy;$this->content=$content;$this->gallery=$gallery;$this->languages=$languages;$this->countProbe=$countProbe;$this->canonical=$canonical;$this->cache=$cache;}
+    private $discoveryInventory;
+    private function inventory():?DiscoveryInventory{
+        if($this->discoveryInventory)return $this->discoveryInventory;
+        global $wpdb;
+        if(!is_object($wpdb)||!method_exists($wpdb,'get_results'))return null;
+        return $this->discoveryInventory=new DiscoveryInventory($wpdb);
+    }
+
     public const DISCOVERY_HOOK='dfsb_automatic_publication_discovery';
 
     private function automaticProfiles(): array {
@@ -60,10 +69,20 @@ final class PublicationRegistry {
         $id=$ids[$index];$profile=$profiles[$id];
         $key='automatic-discovery|'.$id;
         try {
+            $inventory=$this->inventory();
             $prior=$this->cache->get($key)??[];
-            $more=false;
-            $batch=AutomaticPublication::signatures($profile,$this->languages,AutomaticPublication::inventoryWindow($prior),$more);
-            $this->cache->set($key,AutomaticPublication::nextInventory($prior,$batch,$more));
+            if($inventory){
+                $advanced=$inventory->advance($id,$this->config->revision(),function(int $window)use($profile):array{
+                    $more=false;$batch=AutomaticPublication::signatures($profile,$this->languages,$window,$more);
+                    return [$batch,$more];
+                },(array)($prior['signatures']??[]));
+                if(!$advanced)return;
+            }else{
+                // Standalone compatibility when no native database is present.
+                $more=false;
+                $batch=AutomaticPublication::signatures($profile,$this->languages,AutomaticPublication::inventoryWindow($prior),$more);
+                $this->cache->set($key,AutomaticPublication::nextInventory($prior,$batch,$more));
+            }
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
         } catch (\Throwable $error) {
@@ -146,8 +165,18 @@ final class PublicationRegistry {
 	public function schemaForContext(array $context,string $canonical='',string $title='',string $description=''):array{$profile=(array)($context['profile']??array());if(empty($profile['publication']['schema'])||!$this->resolved($context)){return array();}if(''===$canonical){$canonical=$this->canonical->build($context,'');}if(''===$title){$title=$this->content->metaTitle($context);}if(''===$description){$description=$this->content->metaDescription($context);}$about=array();foreach((array)($context['terms']??array()) as $term){if(is_array($term)&&!empty($term['name'])){$about[]=array('@type'=>'Thing','name'=>(string)$term['name']);}}$schema=array('@type'=>'CollectionPage','@id'=>$canonical?$canonical.'#etg-filtered-collection':'','url'=>$canonical,'name'=>$title,'description'=>$description,'inLanguage'=>(string)($context['language']??''),'about'=>$about);return array_filter($schema,static function($value){return !(null===$value||''===$value||array()===$value);});}
 	public function invalidateCache():void{$this->candidateCache=array();$this->signatureCache=array();if($this->cache){$this->cache->invalidate();}}
 	public function cacheStats():array{return $this->cache?$this->cache->stats():array('contract'=>'etg.dfsb.publication-cache-stats.v1', 'canonical_contract' => 'dfsb.publication-cache-stats.v1','hits'=>0,'misses'=>0,'writes'=>0,'epoch'=>null,'ttl_seconds'=>null);}
-	private function publicationSignatures(array $profile):array {
+	private function publicationSignatures(array $profile):iterable {
         $key=(string)($profile['id']??'');
+        if(!empty($profile['publication']['auto_publish'])){
+            try{
+                $inventory=$this->inventory();
+                if($inventory&&$inventory->state($key,$this->config->revision())!==null){
+                    return $this->durableSignatures($inventory,$profile);
+                }
+            }catch(\Throwable $error){
+                return (array)($profile['indexable_combinations']??[]);
+            }
+        }
         if(!isset($this->signatureCache[$key])){
             $inventory=$this->cache&&!empty($profile['publication']['auto_publish'])?$this->cache->get('automatic-discovery|'.$key):null;
             // Do not repeat discovery queries on each sitemap hit once the
@@ -165,6 +194,18 @@ final class PublicationRegistry {
             }
         }
         return $this->signatureCache[$key];
+    }
+    private function durableSignatures(DiscoveryInventory $inventory,array $profile):\Generator{
+        $manual=array_values(array_unique((array)($profile['indexable_combinations']??[])));
+        $seen=array_fill_keys(array_map('strtolower',$manual),true);
+        foreach($manual as $signature)yield $signature;
+        try{
+            foreach($inventory->signatures((string)$profile['id'],$this->config->revision()) as $signature){
+                if(!isset($seen[strtolower($signature)]))yield $signature;
+            }
+        }catch(\Throwable $error){
+            // Stop this stream on storage failure, never invent candidates.
+        }
     }
 	private function candidateForSignature(array $profile,string $signature,bool $forPublication,bool $persistCache=true):array{$identity=$this->cacheIdentity($profile,$signature,$forPublication);if(!empty($profile['publication']['auto_publish'])){$persistCache=false;}if(isset($this->candidateCache[$identity])){return $this->candidateCache[$identity];}if($persistCache&&$this->cache&&empty($profile['publication']['auto_publish'])){$cached=$this->cache->get($identity);if(is_array($cached)){return $this->candidateCache[$identity]=$cached;}}$parsed=$this->parseSignature($profile,$signature);if(!$parsed['valid']){$result=$this->baseCandidate($profile,$signature,$parsed['language'],$parsed['filters']);$result['exclusion_reasons'][]=$parsed['reason'];return $this->storeCandidate($identity,$result,$persistCache);}$route=$this->singleRoute($profile);if(!$route){$result=$this->baseCandidate($profile,$signature,$parsed['language'],$parsed['filters']);$result['exclusion_reasons'][]=count((array)($profile['routes']??array()))>1?'publication_route_ambiguous':'publication_route_missing';return $this->storeCandidate($identity,$result,$persistCache);}$urlResult=$this->buildUrl($profile,$parsed['language'],$parsed['filters'],$route);if(empty($urlResult['url'])){$result=$this->baseCandidate($profile,$signature,$parsed['language'],$parsed['filters']);$result['route']=$route;$result['exclusion_reasons'][]=(string)($urlResult['reason']??'publication_url_unavailable');return $this->storeCandidate($identity,$result,$persistCache);}$result=$this->candidateFromParts($profile,$signature,$parsed['language'],$parsed['filters'],$route,$urlResult['url'],$forPublication,true);return $this->storeCandidate($identity,$result,$persistCache);}
 	private function candidateFromParts(array $profile,string $signature,string $language,array $filters,array $route,string $url,bool $forPublication,bool $includeImages):array{$execution=$this->languages->executeInLanguage($language,function()use($profile,$signature,$language,$filters,$route,$url,$forPublication,$includeImages):array{return $this->candidateFromPartsInLanguage($profile,$signature,$language,$filters,$route,$url,$forPublication,$includeImages);});if(empty($execution['available'])||!is_array($execution['result']??null)){$result=$this->baseCandidate($profile,$signature,$language,$filters);$result['route']=$route;$result['url']=$url;$result['exclusion_reasons'][]=(string)($execution['reason']??'language_context_unavailable');return$result;}return$execution['result'];}
@@ -203,7 +244,7 @@ final class PublicationRegistry {
 	private function signature(string $profileId,string $language,array $filters):string{$parts=array(sanitize_key($profileId),sanitize_key($language));ksort($filters,SORT_STRING);foreach($filters as $taxonomy=>$slug){$parts[]=sanitize_key((string)$taxonomy).'='.sanitize_title((string)$slug);}return implode('|',array_filter($parts,'strlen'));}
 	private function imagesForContext(array $context):array{$ids=array_slice($this->gallery->ids($context,'priority'),0,5);$images=array();foreach($ids as $id){$src=function_exists('wp_get_attachment_image_url')?wp_get_attachment_image_url((int)$id,'full'):false;if(!$src){continue;}$title=function_exists('get_the_title')?get_the_title((int)$id):'';$row=array('src'=>$src);if($title){$row['title']=$title;}$images[]=$row;}return $images;}
 	private function resolved(array $context):bool{if(empty($context['active'])||empty($context['in_scope'])||empty($context['runtime_ready'])||empty($context['filters'])){return false;}if(isset($context['scope_valid'])&&empty($context['scope_valid'])){return false;}if(!empty($context['provider_observed'])&&empty($context['provider_observation_matches_url'])){return false;}$profile=(array)($context['profile']??array());$binding=(array)($context['post_type_binding']??array());if(!empty($profile['require_post_type_binding'])&&(empty($binding['observed'])||empty($binding['matches_profile']))){return false;}return empty($context['unknown_filters'])&&empty($context['malformed'])&&empty($context['missing_terms'])&&empty($context['translation_fallback'])&&!empty($context['terms']);}
-	private function storeCandidate(string $identity,array $candidate,bool $persistCache=true):array{$this->candidateCache[$identity]=$candidate;if($persistCache&&$this->cache){$this->cache->set($identity,$candidate);}return $candidate;}
+	private function storeCandidate(string $identity,array $candidate,bool $persistCache=true):array{if(count($this->candidateCache)>=500){array_shift($this->candidateCache);}$this->candidateCache[$identity]=$candidate;if($persistCache&&$this->cache){$this->cache->set($identity,$candidate);}return $candidate;}
 	private function cacheIdentity(array $profile,string $signature,bool $forPublication):string{return hash('sha256',(string)($profile['id']??'').'|'.strtolower(trim($signature)).'|'.($forPublication?'publication':'preview'));}
 	private function effectivePublicationLimit(int $requested):int{$configured=max(1,min(self::MAX_PUBLICATION_URLS,(int)$this->config->get('publication_max_urls',100)));return max(1,min(self::MAX_PUBLICATION_URLS,$configured,$requested));}
 	private function encode($value):string{$encoded=function_exists('wp_json_encode')?wp_json_encode($value,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE):json_encode($value,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);return is_string($encoded)?$encoded:'';}
