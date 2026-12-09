@@ -132,6 +132,14 @@
       "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php"
     ]
   },
+  "37919d48448e832d8df0e11994e9690d3b06643900aca2d04bb482b74c6eb554": {
+    "scope": "shared_runtime",
+    "reason": "Native deactivation retains the existing rewrite invalidation and clears only the two plugin-owned scheduled hooks, independent discovery and refresh. No configuration or stored inventory is removed. Hermetic lifecycle and automatic publication fixtures passed for duplicate scheduling, independent execution, migration denial and deactivation cleanup. CI evidence only.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "37befd19abf52d4015d9d1c25f9a9433318e8bf9d653303881fe64c8c4622380": {
     "scope": "shared_runtime",
     "reason": "Exact callable dependency review from head 5feba79cfc5136a5b676d536a3d55a5d21d93d84 artifact 16261873917. Browser impact remains manage_options-gated and bounded by prepared keyset queries, discovered registered/viewable types, WPML language mappings and trusted origins. Native provider definition types are excluded from independent public URL candidates; public/translated routes use the shared locale permalink resolver without fixed business model identifiers. Existing PHP source contract preserves scope/receipt invariants; runtime fixture exercises general registered post types, native definition exclusion, translated slug, language restoration and foreign-origin rejection. No live site, new principal or mutation authority is certified.",
