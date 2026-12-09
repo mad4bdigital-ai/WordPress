@@ -138,6 +138,8 @@ final class Bootstrap {
         $publication=new PublicationRegistry($this->config,$profiles,$this->builder,$this->policy,$content,$gallery,$languages,new PublicationResultCountProbe($queryBindingResolver,$languages),$canonical,$publicationCache);
         add_action('init',array($publication,'scheduleDiscovery'),30);
         add_action(PublicationRegistry::DISCOVERY_HOOK,array($publication,'discoverNextBatch'));
+        add_action('init',array($publication,'scheduleRefresh'),30);
+        add_action(PublicationRegistry::REFRESH_HOOK,array($publication,'refreshEvidence'));
         if($globalRuntimeEnabled){
             foreach($profiles->all() as $profile){
                 if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])&&!empty($profile['publication']['metadata'])){

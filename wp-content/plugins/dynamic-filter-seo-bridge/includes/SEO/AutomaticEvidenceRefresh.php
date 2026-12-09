@@ -6,12 +6,14 @@ final class AutomaticEvidenceRefresh {
     // A time budget is a per-run resource guard, not an inventory ceiling.
     public const WORK_SECONDS=12.0;
     public const DISCOVERY_INTERVAL=300;
+    public const REFRESH_MIN_INTERVAL=60;
+    public const REFRESH_MAX_INTERVAL=300;
 
-    public static function plan(int $inventory,int $profiles,array $previous=[]):array{
+    public static function plan(int $inventory,int $profiles,array $previous=[],int $interval=self::DISCOVERY_INTERVAL):array{
         $profiles=max(1,$profiles);$inventory=max(0,$inventory);
         $cost=max(0.1,min(30.0,(float)($previous['seconds_per_candidate']??1.0)));
         $failures=max(0,(int)($previous['failures']??0));
-        $interval=self::DISCOVERY_INTERVAL;
+        $interval=max(self::REFRESH_MIN_INTERVAL,min(self::REFRESH_MAX_INTERVAL,$interval));
         $target=max(1,AutomaticPublication::OBSERVATION_TTL-$interval);
         $needed=min($inventory,(int)ceil($inventory*$interval*$profiles/$target));
         $capacity=max(1,(int)floor(self::WORK_SECONDS/$cost));
@@ -19,6 +21,12 @@ final class AutomaticEvidenceRefresh {
         if($failures>0)$batch=min($batch,max(1,(int)floor($capacity/pow(2,min(4,$failures)))));
         return ['batch'=>$batch,'needed'=>$needed,'capacity'=>$capacity,'projected_cycle_seconds'=>$batch>0?(int)ceil($inventory/$batch)*$interval*$profiles:0,
             'capacity_limited'=>$batch<$needed,'seconds_per_candidate'=>$cost];
+    }
+
+    public static function nextInterval(array $plan,array $feedback):int{
+        if(empty($plan['batch'])||!empty($feedback['failures']))return self::REFRESH_MAX_INTERVAL;
+        if(!empty($plan['capacity_limited']))return self::REFRESH_MIN_INTERVAL;
+        return self::REFRESH_MAX_INTERVAL;
     }
 
     public static function feedback(array $prior,int $processed,float $elapsed,int $attempts,int $failed):array{

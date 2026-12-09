@@ -29,6 +29,7 @@ final class PublicationRegistry {
     }
 
     public const DISCOVERY_HOOK='dfsb_automatic_publication_discovery';
+    public const REFRESH_HOOK='dfsb_automatic_publication_refresh';
 
     private function automaticProfiles(): array {
         $out=[];
@@ -86,7 +87,7 @@ final class PublicationRegistry {
             }
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
-            if($inventory)$this->refreshNextBatch($inventory,$profile,count($profiles));
+            // Evidence refresh runs on its independent event.
         } catch (\Throwable $error) {
             // Retain the previous cursor on discovery failure; try again on the next event.
         } finally {
@@ -94,15 +95,63 @@ final class PublicationRegistry {
         }
     }
 
-    private function refreshNextBatch(DiscoveryInventory $inventory,array $profile,int $profileCount):void{
-        if(!function_exists('wp_safe_remote_get')||!function_exists('home_url'))return;
+    public function scheduleRefresh():void{
+        if(!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        if(!$this->discoveryEnabled()||!$this->automaticProfiles()){
+            if(function_exists('wp_clear_scheduled_hook')&&wp_next_scheduled(self::REFRESH_HOOK))wp_clear_scheduled_hook(self::REFRESH_HOOK);
+            return;
+        }
+        if(wp_next_scheduled(self::REFRESH_HOOK))return;
+        $state=$this->cache?$this->cache->get('automatic-refresh-schedule'):null;
+        $delay=max(AutomaticEvidenceRefresh::REFRESH_MIN_INTERVAL,min(AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL,(int)($state['interval']??AutomaticEvidenceRefresh::REFRESH_MIN_INTERVAL)));
+        wp_schedule_single_event(time()+$delay,self::REFRESH_HOOK);
+    }
+
+    public function refreshEvidence():void{
+        if(!$this->cache||!$this->discoveryEnabled())return;
+        $profiles=$this->automaticProfiles();
+        if(!$profiles)return;
+        $ids=array_keys($profiles);$cursor=$this->cache->get('automatic-refresh-cursor');
+        $index=array_search((string)($cursor['next']??''),$ids,true);
+        if($index===false)$index=0;
+        $interval=AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
+        try{
+            $inventory=$this->inventory();
+            if(!$inventory||!$inventory->available())return;
+            // Separate profile rotation. Skip backed-off profiles.
+            for($n=0;$n<count($ids);$n++){
+                $position=($index+$n)%count($ids);$id=$ids[$position];
+                $feedback=$this->cache->get('automatic-refresh-feedback|'.$id)??[];
+                if((int)($feedback['retry_after']??0)>time())continue;
+                $this->cache->set('automatic-refresh-cursor',['next'=>$ids[($position+1)%count($ids)]]);
+                $schedule=$this->cache->get('automatic-refresh-schedule')??[];
+                $delay=(int)($schedule['interval']??AutomaticEvidenceRefresh::REFRESH_MIN_INTERVAL);
+                $interval=$this->refreshNextBatch($inventory,$profiles[$id],count($ids),$delay);
+                break;
+            }
+            foreach($ids as $id){
+                $feedback=$this->cache->get('automatic-refresh-feedback|'.$id)??[];
+                if((int)($feedback['retry_after']??0)<=time()&&!empty($feedback['plan']['capacity_limited'])){
+                    $interval=AutomaticEvidenceRefresh::REFRESH_MIN_INTERVAL;break;
+                }
+            }
+        }catch(\Throwable $error){
+            // Discovery and publication stay independent of refresh failure.
+        }finally{
+            $this->cache->set('automatic-refresh-schedule',['interval'=>$interval]);
+            $this->scheduleRefresh();
+        }
+    }
+
+    private function refreshNextBatch(DiscoveryInventory $inventory,array $profile,int $profileCount,int $interval):int{
+        if(!function_exists('wp_safe_remote_get')||!function_exists('home_url'))return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         require_once __DIR__ . '/NativeFeaturePriority.php';
-        if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return;
+        if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         $id=(string)$profile['id'];$revision=$this->config->revision();
         $feedbackKey='automatic-refresh-feedback|'.$id;
         $previous=$this->cache->get($feedbackKey)??[];
-        if((int)($previous['retry_after']??0)>time())return;
-        $plan=AutomaticEvidenceRefresh::plan($inventory->candidateCount($id,$revision),$profileCount,$previous);
+        if((int)($previous['retry_after']??0)>time())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
+        $plan=AutomaticEvidenceRefresh::plan($inventory->candidateCount($id,$revision),$profileCount,$previous,$interval);
         $started=microtime(true);$processed=0;$attempts=0;$failed=0;
         // Claim one at a time so a time-budget stop cannot skip an unprocessed
         // tail of a claimed batch. No DB locks are held during HTTP.
@@ -139,6 +188,7 @@ final class PublicationRegistry {
         }
         $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$attempts,$failed);
         $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'attempts'=>$attempts,'failed'=>$failed]);
+        return AutomaticEvidenceRefresh::nextInterval($plan,$feedback);
     }
 
     public function observeElementorWidget($html,$widget) {

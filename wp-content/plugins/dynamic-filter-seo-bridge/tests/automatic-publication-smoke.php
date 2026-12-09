@@ -203,10 +203,14 @@ namespace {
     foreach(['config'=>$config,'profiles'=>$profiles,'languages'=>$lang,'cache'=>$cache] as $name=>$value){
         $reflection->getProperty($name)->setValue($publication,$value);
     }
-    $GLOBALS['scheduled']=[];$GLOBALS['schedule_calls']=0;$hook=$publication::DISCOVERY_HOOK;
+    $GLOBALS['scheduled']=[];$GLOBALS['schedule_calls']=0;$hook=$publication::DISCOVERY_HOOK;$refreshHook=$publication::REFRESH_HOOK;
     $publication->scheduleDiscovery();$publication->scheduleDiscovery();
     check($GLOBALS['schedule_calls']===1&&wp_next_scheduled($hook)>time(),'duplicate/missing discovery event');
+    $publication->scheduleRefresh();$publication->scheduleRefresh();
+    check($GLOBALS['schedule_calls']===2&&wp_next_scheduled($refreshHook)>time(),'duplicate/missing refresh event');
+    $refreshAt=wp_next_scheduled($refreshHook);
     unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
+    check(wp_next_scheduled($refreshHook)===$refreshAt,'discovery modified refresh schedule');
     check($cache->get('automatic-discovery|tours')['window']===1&&wp_next_scheduled($hook)>time(),'worker did not persist continuation');
     unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
     $inventory=$cache->get('automatic-discovery|tours');
@@ -219,8 +223,11 @@ namespace {
     unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
     check($cache->get('automatic-discovery|tours')===$prior,'failed scan altered inventory');
     $GLOBALS['fail_term_discovery']=false;
-    $config->migration='future_schema_unsupported';$publication->scheduleDiscovery();
-    check(wp_next_scheduled($hook)===false,'blocked migration retained job');
+    unset($GLOBALS['scheduled'][$refreshHook]);$pagesBefore=$GLOBALS['pages'];$queriesBefore=$GLOBALS['queries'];
+    $publication->refreshEvidence();
+    check(wp_next_scheduled($refreshHook)>time()&&$GLOBALS['pages']===$pagesBefore&&$GLOBALS['queries']===$queriesBefore,'refresh triggered discovery queries or failed reschedule');
+    $config->migration='future_schema_unsupported';$publication->scheduleDiscovery();$publication->scheduleRefresh();
+    check(wp_next_scheduled($hook)===false&&wp_next_scheduled($refreshHook)===false,'blocked migration retained job');
     $config->migration='ready';$config->on=false;$publication->scheduleDiscovery();
     check(wp_next_scheduled($hook)===false,'disabled global scheduled job');
     $config->on=true;$profiles->profiles=[];$publication->scheduleDiscovery();
@@ -228,6 +235,7 @@ namespace {
     $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
     $deactivation=explode('});',explode('register_deactivation_hook(__FILE__, static function () {',$entry,2)[1],2)[0];
     check(strpos($deactivation,"wp_clear_scheduled_hook('dfsb_automatic_publication_discovery')")!==false,'deactivation does not clear discovery event');
+    check(strpos($deactivation,"wp_clear_scheduled_hook('dfsb_automatic_publication_refresh')")!==false,'deactivation does not clear refresh event');
     $refresh=\DynamicFilterSEOBridge\SEO\AutomaticEvidenceRefresh::class;
     $home='https://example.test/site/';
     $url='https://example.test/site/tours/jsf/jet-engine:archive/tax/destinations:cairo/';
@@ -260,6 +268,9 @@ namespace {
     check($small['batch']===2&&$largePlan['batch']===60&&$slow['batch']===3&&$backoff['batch']===15,'adaptive batch mismatch');
     check($largePlan['capacity_limited']&&$largePlan['projected_cycle_seconds']>1800,'capacity shortfall hidden');
     check($refresh::plan(0,1)['batch']===0,'empty inventory scheduled work');
+    $fastInterval=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2],60);
+    check($fastInterval['projected_cycle_seconds']<$largePlan['projected_cycle_seconds'],'independent faster refresh not reflected');
+    check($refresh::nextInterval($largePlan,[])===60&&$refresh::nextInterval($small,[])===300&&$refresh::nextInterval($largePlan,['failures'=>1])===300,'adaptive cadence mismatch');
     $failure=$refresh::feedback([],1,5,1,1);
     check($failure['failures']===1&&$failure['retry_after']>time(),'origin failure did not back off');
     $recovered=$refresh::feedback($failure,10,1,10,0);

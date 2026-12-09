@@ -70,7 +70,10 @@ register_deactivation_hook(__FILE__, static function () {
     // Explicit WordPress plugin deactivation invalidates the derived rewrite
     // cache; the next request rebuilds it from the remaining active plugins.
     delete_option('rewrite_rules');
-    if(function_exists('wp_clear_scheduled_hook'))wp_clear_scheduled_hook('dfsb_automatic_publication_discovery');
+    if(function_exists('wp_clear_scheduled_hook')){
+        wp_clear_scheduled_hook('dfsb_automatic_publication_discovery');
+        wp_clear_scheduled_hook('dfsb_automatic_publication_refresh');
+    }
 });
 
 // Installed packages key Safe Boot to their exact embedded source identity. The

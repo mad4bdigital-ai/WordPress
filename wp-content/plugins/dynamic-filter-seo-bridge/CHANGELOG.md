@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Separate native discovery and evidence refresh scheduling, with adaptive refresh cadence and independent profile rotation.
+
 - Adapt evidence visit batch size to discovered inventory and measured latency, back off after origin failures, and separate expiring observation storage from the fixed-size candidate cache.
 
 - Rotate real anonymous same-origin observation visits using the durable inventory cursor; retain independent provider/render evidence checks and normal WordPress safe HTTP validation.
