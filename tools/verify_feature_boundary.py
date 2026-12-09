@@ -208,6 +208,10 @@ def qualification_inventory(base: str, head: str, changed: list[str]) -> dict:
             impact = "ci_workflow"
         elif path in SENSITIVE_REPOSITORY_ROOT_PATHS or path.startswith((".github/", ".specify/", ".githooks/")):
             impact = "repository_controls"
+        elif path.startswith("wp-content/mu-plugins/"):
+            impact = "mu_plugins"
+        elif path.startswith("ops/"):
+            impact = "repository_operations"
         elif path.startswith("wp-content/plugins/"):
             parts = path.split("/")
             impact = "plugin:" + parts[2]
@@ -358,9 +362,67 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
     return result
 
 
+def unified_repository_scope(base: str, head: str, head_branch: str,
+                             pr_number: int, changed: list[str],
+                             catalog: dict) -> dict | None:
+    """Repository-wide path eligibility; qualification is not merge approval.
+
+    Only the trusted base can select this policy. The independent workflow
+    still verifies the exact-head owner attestation and required CI remains
+    mandatory. Path categories describe impact, never confer authority.
+    """
+    if "unified_scope_policy" not in catalog:
+        return None
+    expected = {
+        "contract": "mad4b.repository-unified-scope.v1",
+        "mode": "all_repository_paths",
+        "authorizing": False,
+        "requires_exact_head_owner_attestation": True,
+        "waives_existing_checks": False,
+    }
+    policy = catalog["unified_scope_policy"]
+    if (catalog.get("contract") != GRANT_CATALOG_CONTRACT
+            or catalog.get("default_policy") != "deny"
+            or type(policy) is not dict
+            or set(policy) != set(expected)
+            or any(type(policy[k]) is not type(v) or policy[k] != v
+                   for k, v in expected.items())):
+        fail("REPOSITORY_UNIFIED_SCOPE_POLICY_INVALID")
+    validate_repository_policy(base)
+    if not validate_scope_paths(changed):
+        fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+    if type(pr_number) is not int or pr_number <= 0:
+        fail("REPOSITORY_UNIFIED_SCOPE_PR_REQUIRED")
+    root_changes = sorted(set(changed) & SENSITIVE_REPOSITORY_ROOT_PATHS)
+    return {
+        "contract": CONTRACT,
+        "ready": True,
+        "mode": "unified_repository_qualification",
+        "base_sha": base,
+        "head_sha": head,
+        "head_branch": head_branch,
+        "changed_file_count": len(changed),
+        "feature_id": "",
+        "forbidden": [],
+        "immutable_changed": [],
+        "repository_root_changes": root_changes,
+        "scope_policy_source": "base",
+        "scope_policy_contract": policy["contract"],
+        "owner_attestation_required": True,
+        "owner_attestation_scope": "exact_head",
+        "trusted_verifier_source": "base",
+        "pull_request_code_executed": False,
+        "repository_path_eligibility_is_authorizing": False,
+    }
+
+
 def verify_scope(base: str, head: str, head_branch: str, pr_number: int,
                  changed: list[str]) -> dict:
-    """Apply existing baseline admission to the same discovered inventory."""
+    """Apply trusted baseline policy to the same discovered inventory."""
+    catalog = load_json_at(base, GRANT_CATALOG_PATH)
+    unified = unified_repository_scope(base, head, head_branch, pr_number, changed, catalog)
+    if unified is not None:
+        return unified
     match = FEATURE_BRANCH_RE.match(head_branch)
     if not match:
         root_changes = sorted(
