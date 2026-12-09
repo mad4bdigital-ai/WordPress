@@ -5,6 +5,7 @@ function sanitize_key($value) { return strtolower(preg_replace('/[^a-z0-9_-]/i',
 function wp_get_environment_type() { return $GLOBALS['environment']; }
 class MAD4B_SCP_Context_Authority {
     const AI_REVIEW_ABILITY = 'fixture/ai';
+    const AI_REVIEW_CONTRACT = 'fixture.ai-review.v1';
     public static $calls = 0;
     public static function ai_review_catalog_eligible() { ++self::$calls; return false; }
 }
