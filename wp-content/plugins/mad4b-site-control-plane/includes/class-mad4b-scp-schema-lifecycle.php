@@ -45,16 +45,14 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		}
 		$now = gmdate( 'c' );
 		$state['contract'] = self::CONTRACT;
-		$state['state'] = 'ready';
-		$state['error_code'] = '';
-		$state['attempts'] = 0;
-		$state['next_attempt_at'] = 0;
 		$state['schema_version'] = MAD4B_SCP_Schema::VERSION;
 		$state['package_identity'] = self::package_identity();
-		$state['applied_package_identity'] = self::package_identity();
 		$state['source'] = sanitize_key( (string) $source );
-		$state['attempted_at'] = isset( $state['attempted_at'] ) ? $state['attempted_at'] : $now;
-		$state['completed_at'] = $now;
+		$state['attempted_at'] = $now;
+		// A physical schema alone is not a completed lifecycle. Reuse the
+		// original audit/keyring preparation before publishing a fresh marker.
+		if ( true !== self::prepare_lifecycle_storage( $state ) ) return false;
+		$state = self::completed_state( $state );
 		if ( ! self::persist_completion( $state ) ) return false;
 		return true;
 	}
@@ -235,6 +233,28 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		return $error;
 	}
 
+	/** Shared preparation and completion for existing lifecycle callers. */
+	private static function prepare_lifecycle_storage( array $state ) {
+		$audit = class_exists( 'MAD4B_SCP_Audit' ) ? MAD4B_SCP_Audit::ensure_head_initialized() : true;
+		if ( is_wp_error( $audit ) ) return self::record_failure( $state, 'audit_blocked', $audit );
+		if ( class_exists( 'MAD4B_SCP_Crypto_Profile' ) ) {
+			$profile_id = MAD4B_SCP_Crypto_Profile::default_profile( 'execution_receipt' );
+			$crypto = is_wp_error( $profile_id ) ? $profile_id : MAD4B_SCP_Crypto_Profile::provision_for_lifecycle( $profile_id );
+			if ( is_wp_error( $crypto ) ) return self::record_failure( $state, 'crypto_blocked', $crypto );
+		}
+		return true;
+	}
+
+	private static function completed_state( array $state ) {
+		$state['state'] = 'ready';
+		$state['error_code'] = '';
+		$state['attempts'] = 0;
+		$state['next_attempt_at'] = 0;
+		$state['applied_package_identity'] = self::package_identity();
+		$state['completed_at'] = gmdate( 'c' );
+		return $state;
+	}
+
 	private static function reconcile_locked( $source = 'scheduled' ) {
 		$source = sanitize_key( (string) $source );
 		if ( 'scheduled' === $source && ! self::retry_due() ) {
@@ -260,19 +280,9 @@ final class MAD4B_SCP_Schema_Lifecycle {
 			$lease_refresh = self::refresh_lock( self::$active_lock_token );
 			if ( is_wp_error( $lease_refresh ) ) return $lease_refresh;
 		}
-		$audit = class_exists( 'MAD4B_SCP_Audit' ) ? MAD4B_SCP_Audit::ensure_head_initialized() : true;
-		if ( is_wp_error( $audit ) ) return self::record_failure( $state, 'audit_blocked', $audit );
-		if ( class_exists( 'MAD4B_SCP_Crypto_Profile' ) ) {
-			$profile_id = MAD4B_SCP_Crypto_Profile::default_profile( 'execution_receipt' );
-			$crypto = is_wp_error( $profile_id ) ? $profile_id : MAD4B_SCP_Crypto_Profile::provision_for_lifecycle( $profile_id );
-			if ( is_wp_error( $crypto ) ) return self::record_failure( $state, 'crypto_blocked', $crypto );
-		}
-		$state['state'] = 'ready';
-		$state['error_code'] = '';
-		$state['attempts'] = 0;
-		$state['next_attempt_at'] = 0;
-		$state['applied_package_identity'] = self::package_identity();
-		$state['completed_at'] = gmdate( 'c' );
+		$prepared = self::prepare_lifecycle_storage( $state );
+		if ( true !== $prepared ) return $prepared;
+		$state = self::completed_state( $state );
 		if ( ! self::persist_completion( $state ) )
 			return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion could not be verified in persistent storage.' );
 		if ( class_exists( 'MAD4B_SCP_Runtime_Convergence' ) && method_exists( 'MAD4B_SCP_Runtime_Convergence', 'mark_activation_pending' ) ) MAD4B_SCP_Runtime_Convergence::mark_activation_pending();

@@ -17,6 +17,7 @@ class MAD4B_SCP_Runtime_Convergence {
         return array( 'active' => true, 'resume_not_before' => time() + 60 );
     }
 }
+function is_wp_error( $value ) { return false; }
 function get_option( $key, $default = false ) { return $GLOBALS['state'] ?? $default; }
 function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $value ) ); }
 function update_option( $key, $value, $autoload = false ) {

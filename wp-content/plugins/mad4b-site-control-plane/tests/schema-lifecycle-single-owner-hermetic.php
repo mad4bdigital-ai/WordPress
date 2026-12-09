@@ -66,3 +66,21 @@ foreach(['scheduled','admin','explicit'] as $lane){
  }
 }
 echo "Single schema lifecycle owner: PASS (15 cases)\n";
+// Runtime completion must not clear an audit or crypto failure merely
+// because the migration receipt and physical tables are ready.
+foreach ( ['audit_blocked','crypto_blocked'] as $phase ) {
+ $GLOBALS['phase']=$phase;
+ $GLOBALS['options']=[$c::STATE_OPTION=>['attempts'=>2,'state'=>$phase,'applied_package_identity'=>$c::package_identity()]];
+ $GLOBALS['events']=[];
+ check(!$c::mark_current_package_applied('runtime_convergence'),'Incomplete supporting storage cannot finalize: '.$phase);
+ $state=$GLOBALS['options'][$c::STATE_OPTION];
+ check($state['state']===$phase&&$state['attempts']===3&&$c::needs_reconciliation(),'Failure and retry retained');
+ check(count($GLOBALS['events'])===2&&$GLOBALS['events'][1][0]==='schedule','Retry remains scheduled');
+ $GLOBALS['phase']='ready';
+ check($c::mark_current_package_applied('runtime_convergence'),'Verified recovery can finalize');
+ check($GLOBALS['options'][$c::STATE_OPTION]['state']==='ready'&&!$c::needs_reconciliation(),'Recovery readback');
+ $completed=$GLOBALS['options'][$c::STATE_OPTION];
+ $GLOBALS['phase']=$phase;
+ check($c::mark_current_package_applied('runtime_convergence')&&$GLOBALS['options'][$c::STATE_OPTION]===$completed,'Already completed marker stays no-op');
+}
+echo "Unified lifecycle completion storage: PASS (12 checks)\n";
