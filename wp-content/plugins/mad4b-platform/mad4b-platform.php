@@ -329,3 +329,8 @@ require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrou
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/395-mad4b-static-delivery.php';
 require_once __DIR__.'/modules/presentation/mu-batch/425-mad4b-contact-page-dynamic.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-cp4-cost-readiness-alerts-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-policy-registry-admin-bridge-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-wpml-translation-batch.php';
