@@ -152,7 +152,7 @@ final class PublicationRegistry {
         $previous=$this->cache->get($feedbackKey)??[];
         if((int)($previous['retry_after']??0)>time())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         $plan=AutomaticEvidenceRefresh::plan($inventory->candidateCount($id,$revision),$profileCount,$previous,$interval);
-        $started=microtime(true);$processed=0;$attempts=0;$failed=0;
+        $started=microtime(true);$processed=0;$attempts=0;$failed=0;$unconfirmed=0;$observed=0;
         // Claim one at a time so a time-budget stop cannot skip an unprocessed
         // tail of a claimed batch. No DB locks are held during HTTP.
         for($n=0;$n<$plan['batch'];$n++){
@@ -179,15 +179,20 @@ final class PublicationRegistry {
                 // The destination request independently observes the exact
                 // provider/rendering at shutdown. Do not manufacture or
                 // renew any evidence from HTTP status, headers or body here.
+                $identity=(string)($candidate['automatic_observation_key']??'');
+                if($identity==='')continue;
                 $attempts++;
-                if(!AutomaticEvidenceRefresh::request($url['url'],home_url('/'),$parsed['language'])){$failed++;break;}
+                $outcome=AutomaticEvidenceRefresh::visit($url['url'],home_url('/'),$parsed['language'],$identity);
+                if($outcome==='observed'){$observed++;}
+                elseif($outcome==='origin_observation_missing'){$unconfirmed++;}
+                else{$failed++;break;}
             }catch(\Throwable $error){
                 // Back off after unexpected failures instead of hammering the origin.
                 $attempts++;$failed++;break;
             }
         }
-        $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$attempts,$failed);
-        $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'attempts'=>$attempts,'failed'=>$failed]);
+        $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$attempts,$failed+($attempts>0&&$unconfirmed===$attempts?1:0));
+        $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'attempts'=>$attempts,'failed'=>$failed,'observed'=>$observed,'origin_observation_missing'=>$unconfirmed]);
         return AutomaticEvidenceRefresh::nextInterval($plan,$feedback);
     }
 
@@ -244,11 +249,16 @@ final class PublicationRegistry {
                 $row['server_rendered_content']=true;
                 $row['rendered_content_digest']=$rendered;
             }
+            $token=(string)($_SERVER['HTTP_X_DFSB_OBSERVATION_TOKEN']??'');
+            $correlated=AutomaticEvidenceRefresh::pendingMatches($token,$row['key']);
+            if($correlated)$row['refresh_token_hash']=hash('sha256',$token);
             $prior=$this->cache->getObservation($row['key']);
-            if(is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
+            if(!$correlated&&is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
                 && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
                 && $now-$prior['observed_at']<300) return;
-            $this->cache->setObservation($row['key'],$row);
+            if($this->cache->setObservation($row['key'],$row)&&$correlated){
+                AutomaticEvidenceRefresh::acknowledge($token,$row['key']);
+            }
         } catch (\Throwable $error) {
             // Observation unavailable: do not affect the response or claim proof.
         }
@@ -323,6 +333,7 @@ final class PublicationRegistry {
                 // A synthetic context cannot prove a frontend provider.
                 // Load only an exact fresh observation made by our live request path.
                 $key=AutomaticPublication::observationKey($context);
+                $result['automatic_observation_key']=$key;
                 $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
                 if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
                     $context['automatic_provider_observation']=$observed;

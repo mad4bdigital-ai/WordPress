@@ -56,13 +56,14 @@ final class PublicationCache {
         return is_array($row)?$row:null;
     }
 
-    public function setObservation(string $identity,array $row):void{
+    public function setObservation(string $identity,array $row):bool{
         if(!function_exists('set_transient')||($row['key']??'')!==$identity
             || ($row['contract']??'')!=='dfsb.automatic-provider-observation.v1'
-            || !is_int($row['observed_at']??null))return;
+            || !is_int($row['observed_at']??null))return false;
         $ttl=AutomaticPublication::OBSERVATION_TTL-(time()-$row['observed_at']);
         if($ttl>0&&$ttl<=AutomaticPublication::OBSERVATION_TTL)
-            set_transient($this->observationKey($identity),$row,$ttl);
+            return (bool)set_transient($this->observationKey($identity),$row,$ttl);
+        return false;
     }
 
     public function invalidate(): void {

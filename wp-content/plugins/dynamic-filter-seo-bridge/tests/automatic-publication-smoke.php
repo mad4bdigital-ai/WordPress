@@ -13,7 +13,7 @@ namespace {
     function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
     function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
     function wp_clear_scheduled_hook($hook){unset($GLOBALS['scheduled'][$hook]);}
-    function wp_safe_remote_get($url,$args){$GLOBALS['http_requests'][]=[$url,$args];return ['response'=>['code'=>$GLOBALS['http_code']??200]];}
+    function wp_safe_remote_get($url,$args){$GLOBALS['http_requests'][]=[$url,$args];if(isset($GLOBALS['origin_fixture']))($GLOBALS['origin_fixture'])($url,$args);return ['response'=>['code'=>$GLOBALS['http_code']??200]];}
     function is_wp_error($r){return false;}
     function wp_remote_retrieve_response_code($r){return $r['response']['code'];}
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
@@ -261,6 +261,27 @@ namespace {
     $GLOBALS['http_code']=200;
     $before=$cache->stats()['writes'];$refresh::request($url,$home,'en');
     check($cache->stats()['writes']===$before,'HTTP status created publication proof');
+    check($args['headers']['X-MAD4B-BYPASS-CACHE']==='1'&&$args['headers']['Cache-Control']==='no-cache, no-store','missing existing origin bypass header');
+    $identity='automatic-provider-observation|correlated';
+    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','cached 200 treated as origin proof');
+    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
+        $token=$args['headers']['X-DFSB-Observation-Token'];
+        check($refresh::pendingMatches($token,$identity),'pending visit not visible to observer');
+        check(!$refresh::pendingMatches($token,'other'),'wrong candidate accepted');
+        $refresh::acknowledge($token,'other');
+    };
+    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','wrong candidate receipt accepted');
+    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
+        $token=$args['headers']['X-DFSB-Observation-Token'];
+        $row=['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time(),'refresh_token_hash'=>hash('sha256',$token)];
+        check($cache->setObservation($identity,$row),'fixture observation write failed');
+        $refresh::acknowledge($token,$identity);
+        $GLOBALS['last_probe_token']=$token;
+    };
+    check($refresh::visit($url,$home,'en',$identity)==='observed','exact origin receipt not recognized');
+    check(!$refresh::pendingMatches($GLOBALS['last_probe_token'],$identity),'completed token remained pending');
+    unset($GLOBALS['origin_fixture']);
+    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','old observation treated as fresh receipt');
     $small=$refresh::plan(6,1,['seconds_per_candidate'=>0.2]);
     $largePlan=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2]);
     $slow=$refresh::plan(7500,1,['seconds_per_candidate'=>4]);

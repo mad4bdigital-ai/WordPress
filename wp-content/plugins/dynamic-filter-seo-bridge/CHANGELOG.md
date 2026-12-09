@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Reuse the existing MAD4B origin bypass header for automatic evidence visits and require a per-visit exact observation acknowledgement; cached HTTP 200 responses no longer count as verified refreshes.
+
 - Separate native discovery and evidence refresh scheduling, with adaptive refresh cadence and independent profile rotation.
 
 - Adapt evidence visit batch size to discovered inventory and measured latency, back off after origin failures, and separate expiring observation storage from the fixed-size candidate cache.
