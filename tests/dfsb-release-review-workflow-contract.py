@@ -12,6 +12,7 @@ need = (
     'actions/attest-build-provenance@v2', '--bundle "$bundle"',
     '--signer-workflow "$signer"', '--source-ref refs/heads/master',
     'github-verification.json', 'bundle-verification.json', 'release-boundary.json',
+    'derive_release_evidence.py', 'first-party-release-evidence.json', 'etg-dfsb-provenance.txt',
     '"provider_certified":false', '"staging_authorized":false',
     '"production_authorized":false', '"safe_boot_override":false',
 )
