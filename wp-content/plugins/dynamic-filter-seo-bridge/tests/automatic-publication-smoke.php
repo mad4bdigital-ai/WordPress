@@ -18,6 +18,7 @@ namespace {
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
     function get_terms($args){
         $GLOBALS['queries']++;
+        if(!empty($GLOBALS['fail_term_discovery']))return false;
         if(!empty($GLOBALS['large_fixture'])){
             $offset=(int)($args['offset']??0);
             if($offset>=750)return [];
@@ -177,7 +178,10 @@ namespace {
     $large=$helper::nextInventory([],$firstLarge,true);
     $large=$helper::nextInventory($large,$secondLarge,false);
     check(count($large['signatures'])===4500&&!$large['truncated']&&in_array('1',$large['signatures'],true)&&in_array('4500',$large['signatures'],true),'inventory silently truncated');
-    check($helper::nextInventory(['window'=>10000],[],true)['window']===10001,'artificial terminal window');
+    check($helper::nextInventory(['window'=>10000,'cycle_signatures'=>[]],[],true)['window']===10001,'artificial terminal window');
+    $legacy=['window'=>19,'signatures'=>['legacy']];
+    check($helper::inventoryWindow($legacy)===0,'legacy cursor must restart a complete scan');
+    check(in_array('legacy',$helper::nextInventory($legacy,['new'],true)['signatures'],true),'legacy discovery lost mid-cycle');
     $pruned=$helper::nextInventory($large,['new'],false);
     check($pruned['signatures']===['new'],'completed rescan did not prune old candidates');
     $GLOBALS['window_fixture']=false;$GLOBALS['paged_fixture']=false;$GLOBALS['large_fixture']=true;$GLOBALS['single_language']=false;
@@ -207,6 +211,11 @@ namespace {
     $GLOBALS['pages']=[];$queryCount=$GLOBALS['queries'];
     $cached=$reflection->getMethod('publicationSignatures')->invoke($publication,$profile);
     check(in_array('tours|en|destinations=later|types=cruise',$cached,true)&&$GLOBALS['pages']===[]&&$GLOBALS['queries']===$queryCount,'sitemap repeated discovery queries');
+    $GLOBALS['fail_term_discovery']=true;
+    $prior=$cache->get('automatic-discovery|tours');
+    unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
+    check($cache->get('automatic-discovery|tours')===$prior,'failed scan altered inventory');
+    $GLOBALS['fail_term_discovery']=false;
     $config->migration='future_schema_unsupported';$publication->scheduleDiscovery();
     check(wp_next_scheduled($hook)===false,'blocked migration retained job');
     $config->migration='ready';$config->on=false;$publication->scheduleDiscovery();

@@ -161,10 +161,15 @@ final class AutomaticPublication {
         return $out;
     }
 
+    public static function inventoryWindow(array $prior): int {
+        // Old rotating inventories had no complete in-progress cycle.
+        return is_array($prior['cycle_signatures']??null)?max(0,(int)($prior['window']??0)):0;
+    }
+
     /** Retain every distinct discovered candidate; prune old candidates
      * only when the current discovery cycle finishes successfully. */
     public static function nextInventory(array $prior,array $batch,bool $more): array {
-        $window=max(0,(int)($prior['window']??0));
+        $window=self::inventoryWindow($prior);
         $existing=array_values(array_filter((array)($prior['signatures']??[]),'is_string'));
         $cycle=$window>0?(array)($prior['cycle_signatures']??[]):[];
         $cycle=array_values(array_unique(array_merge($cycle,$batch)));

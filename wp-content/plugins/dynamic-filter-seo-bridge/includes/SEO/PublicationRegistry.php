@@ -62,7 +62,7 @@ final class PublicationRegistry {
         try {
             $prior=$this->cache->get($key)??[];
             $more=false;
-            $batch=AutomaticPublication::signatures($profile,$this->languages,max(0,(int)($prior['window']??0)),$more);
+            $batch=AutomaticPublication::signatures($profile,$this->languages,AutomaticPublication::inventoryWindow($prior),$more);
             $this->cache->set($key,AutomaticPublication::nextInventory($prior,$batch,$more));
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
@@ -152,9 +152,17 @@ final class PublicationRegistry {
             $inventory=$this->cache&&!empty($profile['publication']['auto_publish'])?$this->cache->get('automatic-discovery|'.$key):null;
             // Do not repeat discovery queries on each sitemap hit once the
             // scheduler has built an inventory. All publication policy remains live.
-            $this->signatureCache[$key]=is_array($inventory)&&is_array($inventory['signatures']??null)
-                ? array_values(array_unique(array_merge((array)($profile['indexable_combinations']??[]),$inventory['signatures'])))
-                : AutomaticPublication::signatures($profile,$this->languages);
+            if(is_array($inventory)&&is_array($inventory['signatures']??null)){
+                $this->signatureCache[$key]=array_values(array_unique(array_merge((array)($profile['indexable_combinations']??[]),$inventory['signatures'])));
+            }else{
+                try{
+                    $this->signatureCache[$key]=AutomaticPublication::signatures($profile,$this->languages);
+                }catch(\Throwable $error){
+                    // A failing discovery query must not break the sitemap or
+                    // promote candidates; existing explicit rules still apply.
+                    $this->signatureCache[$key]=(array)($profile['indexable_combinations']??[]);
+                }
+            }
         }
         return $this->signatureCache[$key];
     }
