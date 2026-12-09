@@ -19,13 +19,11 @@ final class MAD4B_SCP_Plugin {
 		update_option( 'mad4b_scp_version', MAD4B_SCP_VERSION, false );
 		if ( false === get_option( MAD4B_SCP_Audit::LEGACY_OPTION, false ) ) add_option( MAD4B_SCP_Audit::LEGACY_OPTION, array(), '', false );
 		if ( ! is_wp_error( self::$schema_error ) ) {
-			$audit = MAD4B_SCP_Audit::ensure_head_initialized();
-			if ( is_wp_error( $audit ) ) self::$schema_error = $audit;
-		}
-		if ( ! is_wp_error( self::$schema_error ) && class_exists( 'MAD4B_SCP_Crypto_Profile' ) ) {
-			$profile_id = MAD4B_SCP_Crypto_Profile::default_profile( 'execution_receipt' );
-			$crypto = is_wp_error( $profile_id ) ? $profile_id : MAD4B_SCP_Crypto_Profile::provision_for_lifecycle( $profile_id );
-			if ( is_wp_error( $crypto ) ) self::$schema_error = $crypto;
+			// Activation and convergence share the same schema completion owner.
+			// Preserve the original audit and crypto errors before host binding
+			// or Skill initialization; never run the same preparation twice.
+			$completion = MAD4B_SCP_Schema_Lifecycle::complete_after_schema( 'activation' );
+			if ( is_wp_error( $completion ) ) self::$schema_error = $completion;
 		}
 		// Locally authenticated WordPress activation may establish a
 		// previously enrolled exact host identity once. Missing Site Profiles
@@ -35,9 +33,6 @@ final class MAD4B_SCP_Plugin {
 			if ( ! class_exists( 'MAD4B_SCP_Deployment_Binding_Native', false ) )
 				require_once __DIR__ . '/class-mad4b-scp-deployment-binding-native.php';
 			MAD4B_SCP_Deployment_Binding_Native::activation_bootstrap();
-		}
-		if ( ! is_wp_error( self::$schema_error ) && class_exists( 'MAD4B_SCP_Schema_Lifecycle' ) ) {
-			MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'activation' );
 		}
 		// Staging's exact-build convergence already includes audited Skill seed
 		// reconciliation. Avoid synchronously copying every seed during the HTTP

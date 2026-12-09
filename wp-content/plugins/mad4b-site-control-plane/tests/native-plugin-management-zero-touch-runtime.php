@@ -84,25 +84,55 @@ class WP_Error {
     public function get_error_code() { return $this->code; }
 }
 function is_wp_error( $x ) { return $x instanceof WP_Error; }
-function get_option( $key, $default = false ) { return $default; }
-function update_option( $key, $value, $autoload = false ) { return true; }
-function add_option( $key, $value, $deprecated = '', $autoload = false ) { return true; }
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
+$GLOBALS['fixture_options'] = array();
+$GLOBALS['fixture_calls'] = array( 'audit' => 0, 'crypto' => 0, 'queue' => 0, 'completion' => 0 );
+$GLOBALS['fixture_phase'] = 'ready';
+function get_option( $key, $default = false ) { return $GLOBALS['fixture_options'][$key] ?? $default; }
+function update_option( $key, $value, $autoload = false ) {
+    if ( 'mad4b_scp_schema_lifecycle_v1' === $key ) {
+        ++$GLOBALS['fixture_calls']['completion'];
+        if ( 'readback' === $GLOBALS['fixture_phase'] ) return false;
+    }
+    $GLOBALS['fixture_options'][$key] = $value;
+    return true;
+}
+function add_option( $key, $value, $deprecated = '', $autoload = false ) { return update_option( $key, $value, $autoload ); }
+function sanitize_key( $v ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $v ) ); }
+function absint( $v ) { return abs( (int) $v ); }
+function wp_clear_scheduled_hook( $hook ) {}
+function wp_schedule_single_event( $when, $hook ) { return true; }
 class MAD4B_SCP_Staging_OAuth_Autoconfig { public static function bootstrap() {} }
 class MAD4B_SCP_Skill_Autoconfig { public static function bootstrap() {} }
 class MAD4B_SCP_Staging_Write_Authority { public static function bootstrap() {} }
 class MAD4B_SCP_Schema {
+    const VERSION = 42;
+    const MIGRATION_ID = 'fixture';
     public static function install_or_upgrade() { return true; }
-    public static function is_ready() { return false; } // No real DB; lifecycle exits before persistence.
+    public static function is_ready() { return 'physical' !== $GLOBALS['fixture_phase']; }
+    public static function critical_ready() { return self::is_ready(); }
+    public static function migration_contract_sha256() { return str_repeat( 'a', 64 ); }
 }
 class MAD4B_SCP_Audit {
     const LEGACY_OPTION = 'mad4b_test_audit_option';
-    public static function ensure_head_initialized() { return true; }
+    public static function ensure_head_initialized() {
+        ++$GLOBALS['fixture_calls']['audit'];
+        return 'audit' === $GLOBALS['fixture_phase'] ? new WP_Error( 'fixture_audit' ) : true;
+    }
+}
+class MAD4B_SCP_Crypto_Profile {
+    public static function default_profile( $purpose ) { return 'fixture'; }
+    public static function provision_for_lifecycle( $profile ) {
+        ++$GLOBALS['fixture_calls']['crypto'];
+        return 'crypto' === $GLOBALS['fixture_phase'] ? new WP_Error( 'fixture_crypto' ) : true;
+    }
 }
 class MAD4B_SCP_Skill_Seeder {
     public static function bootstrap() { $GLOBALS['mad4b_seed_bootstrap_calls']++; return array( 'state' => 'ready' ); }
 }
 class MAD4B_SCP_Runtime_Convergence {
-    public static function mark_activation_pending() { return $GLOBALS['mad4b_activation_result']; }
+    public static function mark_activation_pending() { ++$GLOBALS['fixture_calls']['queue']; return $GLOBALS['mad4b_activation_result']; }
 }
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-plugin.php';
 MAD4B_SCP_Plugin::activate();
@@ -120,5 +150,20 @@ $GLOBALS['mad4b_activation_result'] = array( 'scheduled' => false, 'state' => 'o
 MAD4B_SCP_Plugin::activate();
 native_hotpath_expect( 3 === $GLOBALS['mad4b_seed_bootstrap_calls'],
     'Non-Staging activation must preserve original inline Skill seeding' );
+native_hotpath_expect( $GLOBALS['fixture_calls'] === array( 'audit' => 4, 'crypto' => 4, 'queue' => 4, 'completion' => 1 ),
+    'Each activation prepares storage once; exact completed marker is reused' );
 echo "PASS: native wp-admin zero-touch plus Staging scheduled-seed activation/fallback\n";
+// Failures are local fixture values; no real WordPress tables or keys exist.
+$schema_error = new ReflectionProperty( MAD4B_SCP_Plugin::class, 'schema_error' );
+if ( PHP_VERSION_ID < 80100 ) $schema_error->setAccessible( true );
+foreach ( array( 'audit' => 'fixture_audit', 'crypto' => 'fixture_crypto', 'physical' => 'mad4b_schema_lifecycle_physical_readback_failed', 'readback' => 'mad4b_schema_lifecycle_completion_readback_failed' ) as $phase => $code ) {
+    $schema_error->setValue( null, null );
+    $GLOBALS['fixture_phase'] = $phase;
+    unset( $GLOBALS['fixture_options'][MAD4B_SCP_Schema_Lifecycle::STATE_OPTION] );
+    MAD4B_SCP_Plugin::activate();
+    $error = $schema_error->getValue();
+    native_hotpath_expect( is_wp_error( $error ) && $error->get_error_code() === $code, 'Original lifecycle failure must survive: ' . $phase );
+    native_hotpath_expect( 4 === $GLOBALS['fixture_calls']['queue'] && 3 === $GLOBALS['mad4b_seed_bootstrap_calls'], 'Failed completion must not start further phases: ' . $phase );
+}
+echo "PASS: one activation storage preparation and four failure propagation cases\n";
 

@@ -34,12 +34,21 @@ final class MAD4B_SCP_Schema_Lifecycle {
 	}
 
 	public static function mark_current_package_applied( $source = 'lifecycle' ) {
-		if ( ! MAD4B_SCP_Schema::is_ready() || ! MAD4B_SCP_Schema::critical_ready() ) return false;
+		return true === self::complete_after_schema( $source );
+	}
+
+	/** Finalize an already installed schema; activation preserves its original
+	 * fresh storage checks even if a previous completion marker exists. */
+	public static function complete_after_schema( $source = 'lifecycle' ) {
+		if ( ! MAD4B_SCP_Schema::is_ready() || ! MAD4B_SCP_Schema::critical_ready() )
+			return new WP_Error( 'mad4b_schema_lifecycle_physical_readback_failed', 'Schema lifecycle requires a ready physical schema.' );
+		$source = sanitize_key( (string) $source );
 		$state = get_option( self::STATE_OPTION, array() );
 		if ( ! is_array( $state ) ) $state = array();
 		// An unchanged, already finalized package does not need a new
 		// completion timestamp or another option write on every convergence.
-		if ( self::completion_matches( $state ) ) {
+		$already_complete = self::completion_matches( $state );
+		if ( $already_complete && 'activation' !== $source ) {
 			wp_clear_scheduled_hook( self::CRON_HOOK );
 			return true;
 		}
@@ -51,9 +60,15 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		$state['attempted_at'] = $now;
 		// A physical schema alone is not a completed lifecycle. Reuse the
 		// original audit/keyring preparation before publishing a fresh marker.
-		if ( true !== self::prepare_lifecycle_storage( $state ) ) return false;
+		$prepared = self::prepare_lifecycle_storage( $state );
+		if ( true !== $prepared ) return $prepared;
+		if ( $already_complete ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK );
+			return true;
+		}
 		$state = self::completed_state( $state );
-		if ( ! self::persist_completion( $state ) ) return false;
+		if ( ! self::persist_completion( $state ) )
+			return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion could not be verified in persistent storage.' );
 		return true;
 	}
 

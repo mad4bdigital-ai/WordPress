@@ -9,7 +9,13 @@ for marker in ('package_identity()', 'MAD4B_SCP_Schema::is_ready()', 'wp_schedul
     assert marker in life, marker
 assert "MAD4B_SCP_Schema_Lifecycle::boot();" in main
 plugin=(ROOT/'includes/class-mad4b-scp-plugin.php').read_text(encoding='utf-8')
-assert "MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'activation' )" in plugin
+activation = plugin.split("public static function activate()", 1)[1].split("public static function boot()", 1)[0]
+assert "MAD4B_SCP_Schema_Lifecycle::complete_after_schema( 'activation' )" in activation
+assert "MAD4B_SCP_Audit::ensure_head_initialized()" not in activation
+assert "MAD4B_SCP_Crypto_Profile::provision_for_lifecycle(" not in activation
+assert activation.index("::complete_after_schema( 'activation' )") < activation.index("::activation_bootstrap()")
+assert "self::prepare_lifecycle_storage( $state )" in life
+assert "return true === self::complete_after_schema( $source );" in life
 build=(ROOT/'MAD4B-RUNTIME-BUILD.txt').read_text(encoding='utf-8')
 release_lines=[line.strip() for line in build.splitlines() if line.strip().startswith('release=')]
 assert len(release_lines)==1, release_lines
