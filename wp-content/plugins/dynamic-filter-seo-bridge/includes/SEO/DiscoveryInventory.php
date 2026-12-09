@@ -88,7 +88,7 @@ final class DiscoveryInventory {
                 $this->write("DELETE FROM `{$this->table}` WHERE scope_key=%s AND signature_key<>%s AND cycle_id<>%d",[$scope,self::STATE,$state['cycle']]);
                 $this->write("DELETE FROM `{$this->table}` WHERE profile_key=%s AND scope_key<>%s",[$profileKey,$scope]);
             }
-            $next=['window'=>$more?$state['window']+1:0,'cycle'=>$more?$state['cycle']:$state['cycle']+1,'completed_cycle'=>!$more];
+            $next=['window'=>$more?$state['window']+1:0,'cycle'=>$more?$state['cycle']:$state['cycle']+1,'completed_cycle'=>!$more,'refresh_after'=>(string)($state['refresh_after']??self::STATE)];
             $this->write("INSERT INTO `{$this->table}` (scope_key,profile_key,signature_key,cycle_id,payload) VALUES (%s,%s,%s,%d,%s) ON DUPLICATE KEY UPDATE cycle_id=VALUES(cycle_id),payload=VALUES(payload)",[$scope,$profileKey,self::STATE,$next['cycle'],json_encode($next)]);
             $this->write('COMMIT');$transaction=false;
             return true;
@@ -97,6 +97,32 @@ final class DiscoveryInventory {
             $this->db->get_var($this->sql('SELECT RELEASE_LOCK(%s)',[$lock]));
         }
     }
+    /** Claim a rotating slice for real HTTP observation, not publication.
+     * Share the discovery lock so a concurrent rescan cannot overwrite the
+     * visit cursor. Never hold a DB lock while making network requests. */
+    public function claimRefreshBatch(string $profile,string $revision,int $size=3):array{
+        if(!$this->available())return [];
+        $size=max(1,min(self::PAGE,$size));
+        $lock='dfsb_'.substr(hash('sha256',$this->table),0,40);
+        if((string)$this->db->get_var($this->sql('SELECT GET_LOCK(%s,0)',[$lock]))!=='1')return [];
+        try{
+            $state=$this->state($profile,$revision);
+            if($state===null)return [];
+            $scope=$this->scope($profile,$revision);
+            $after=(string)($state['refresh_after']??self::STATE);
+            if(!preg_match('/^[a-f0-9]{64}$/D',$after))$after=self::STATE;
+            $rows=$this->rows("SELECT signature_key,payload FROM {$this->table} WHERE scope_key=%s AND signature_key>%s ORDER BY signature_key ASC LIMIT %d",[$scope,$after,$size]);
+            if(!$rows && $after!==self::STATE){
+                $rows=$this->rows("SELECT signature_key,payload FROM {$this->table} WHERE scope_key=%s AND signature_key>%s ORDER BY signature_key ASC LIMIT %d",[$scope,self::STATE,$size]);
+            }
+            $state['refresh_after']=count($rows)===$size?(string)$rows[count($rows)-1]['signature_key']:self::STATE;
+            $this->write("UPDATE {$this->table} SET payload=%s WHERE scope_key=%s AND signature_key=%s",[json_encode($state),$scope,self::STATE]);
+            return array_map(static fn($row)=>(string)$row['payload'],$rows);
+        }finally{
+            $this->db->get_var($this->sql('SELECT RELEASE_LOCK(%s)',[$lock]));
+        }
+    }
+
     /** Keyset paging: never fetch the whole inventory into PHP. */
     public function signatures(string $profile,string $revision):\Generator{
         if(!$this->available())return;

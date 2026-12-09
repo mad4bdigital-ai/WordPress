@@ -3,6 +3,7 @@ namespace DynamicFilterSEOBridge\SEO;
 
 require_once __DIR__ . '/AutomaticPublication.php';
 require_once __DIR__ . '/DiscoveryInventory.php';
+require_once __DIR__ . '/AutomaticEvidenceRefresh.php';
 
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 
@@ -85,10 +86,45 @@ final class PublicationRegistry {
             }
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
+            if($inventory)$this->refreshNextBatch($inventory,$profile);
         } catch (\Throwable $error) {
             // Retain the previous cursor on discovery failure; try again on the next event.
         } finally {
             $this->scheduleDiscovery();
+        }
+    }
+
+    private function refreshNextBatch(DiscoveryInventory $inventory,array $profile):void{
+        if(!function_exists('wp_safe_remote_get')||!function_exists('home_url'))return;
+        require_once __DIR__ . '/NativeFeaturePriority.php';
+        if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return;
+        // Bound HTTP work per tick, not total coverage. Claimed candidates
+        // are revisited on the next rotating cycle if a visit fails.
+        $batch=$inventory->claimRefreshBatch((string)$profile['id'],$this->config->revision(),3);
+        foreach($batch as $signature){
+            try{
+                $parsed=$this->parseSignature($profile,$signature);
+                if(empty($parsed['valid'])||!AutomaticPublication::allows($profile,$parsed['filters']))continue;
+                $route=$this->singleRoute($profile);
+                if(!$route)continue;
+                $url=$this->buildUrl($profile,$parsed['language'],$parsed['filters'],$route);
+                if(empty($url['url'])||!AutomaticEvidenceRefresh::eligibleUrl($url['url'],home_url('/'),$parsed['language']))continue;
+                $candidate=$this->candidateForSignature($profile,$signature,true,false);
+                if(($candidate['url']??'')!==$url['url']||empty($candidate['content_ready'])
+                    || empty($candidate['result_count_authoritative'])||(int)($candidate['result_count']??0)<1)continue;
+                $reason=(string)($candidate['decision']['reason']??'');
+                if(empty($candidate['would_index'])&&!in_array($reason,[
+                    'provider_observation_not_verified','provider_observation_evidence_missing',
+                    'elementor_content_not_verified','result_count_parity_not_verified','result_count_parity_evidence_missing',
+                    'post_type_unobserved'
+                ],true))continue;
+                // The destination request independently observes the exact
+                // provider/rendering at shutdown. Do not manufacture or
+                // renew any evidence from HTTP status, headers or body here.
+                AutomaticEvidenceRefresh::request($url['url'],home_url('/'),$parsed['language']);
+            }catch(\Throwable $error){
+                // A failed visit does not block the rest of the rotation.
+            }
         }
     }
 

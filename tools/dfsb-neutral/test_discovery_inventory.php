@@ -53,6 +53,21 @@ check(count(iterator_to_array($store->signatures('tours','r1'),false))===3001,'f
 check($store->advance('tours','r1',static function($window)use($make){check($window===1,'resume window');return [$make(2500,7500),false];}),'second advance');
 $rows=iterator_to_array($store->signatures('tours','r1'),false);
 check(count($rows)===7500&&count(array_unique($rows))===7500&&!in_array('legacy',$rows,true),'dedup/prune mismatch');
+$visited=[];
+for($i=0;$i<38;$i++){
+    $slice=$store->claimRefreshBatch('tours','r1',200);
+    check(count($slice)<=200,'unbounded visit batch');
+    foreach($slice as $signature){check(!isset($visited[$signature]),'cursor repeated a candidate before end');$visited[$signature]=true;}
+}
+check(count($visited)===7500,'rotation did not reach all discovered candidates');
+$firstAgain=$store->claimRefreshBatch('tours','r1',3);
+check(count($firstAgain)===3&&$firstAgain===array_slice($rows,0,3),'visit cursor did not wrap');
+$cursor=$store->state('tours','r1')['refresh_after'];
+check($store->advance('tours','r1',static fn($window)=>[['retained'],true]),'next scan start');
+check($store->state('tours','r1')['refresh_after']===$cursor,'discovery overwrote visit cursor');
+// Remove the temporary next-cycle item by completing a normal scan.
+check($store->advance('tours','r1',static fn($window)=>[[],false]),'fixture cycle completion');
+check($store->advance('tours','r1',static fn($window)=>[$make(1,7500),false]),'fixture restore');
 check($db->maxRead<=200,'unbounded SQL result');
 $reopened=new DiscoveryInventory($db);
 check($reopened->state('tours','r1')['completed_cycle']&&count(iterator_to_array($reopened->signatures('tours','r1'),false))===7500,'durable reopen mismatch');
@@ -68,4 +83,4 @@ $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DF
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');
 check(!$store->advance('tours','r2',static function(){throw new RuntimeException('lock bypass');}),'concurrent worker admitted');
 $other->get_var($other->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
-echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true]).PHP_EOL;
+echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited)]).PHP_EOL;

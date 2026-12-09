@@ -13,6 +13,9 @@ namespace {
     function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
     function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
     function wp_clear_scheduled_hook($hook){unset($GLOBALS['scheduled'][$hook]);}
+    function wp_safe_remote_get($url,$args){$GLOBALS['http_requests'][]=[$url,$args];return ['response'=>['code'=>$GLOBALS['http_code']??200]];}
+    function is_wp_error($r){return false;}
+    function wp_remote_retrieve_response_code($r){return $r['response']['code'];}
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
     function sanitize_title($v){return sanitize_key($v);}
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
@@ -225,6 +228,31 @@ namespace {
     $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
     $deactivation=explode('});',explode('register_deactivation_hook(__FILE__, static function () {',$entry,2)[1],2)[0];
     check(strpos($deactivation,"wp_clear_scheduled_hook('dfsb_automatic_publication_discovery')")!==false,'deactivation does not clear discovery event');
+    $refresh=\DynamicFilterSEOBridge\SEO\AutomaticEvidenceRefresh::class;
+    $home='https://example.test/site/';
+    $url='https://example.test/site/tours/jsf/jet-engine:archive/tax/destinations:cairo/';
+    $GLOBALS['http_requests']=[];
+    check($refresh::request($url,$home,'en'),'valid local visit not issued');
+    check($refresh::eligibleUrl($url.'?lang=es',$home,'es'),'valid language query rejected');
+    foreach([
+        'https://other.test/site/tours/jsf/jet-engine:archive/tax/destinations:cairo/',
+        str_replace('https:','http:',$url),
+        str_replace('example.test','example.test:8443',$url),
+        str_replace('example.test','admin@example.test',$url),
+        str_replace('/site/','/outside/',$url),
+        str_replace('/tours/','/../',$url),
+        str_replace('/tours/','/%2e%2e/',$url),
+        str_replace('cairo','cairo%2fadmin',$url),
+        $url.'?action=delete',$url.'?lang=fr',$url.'#fragment'
+    ] as $unsafe)check(!$refresh::request($unsafe,$home,'en'),'unsafe URL visited: '.$unsafe);
+    check(count($GLOBALS['http_requests'])===1,'rejected URL reached transport');
+    $args=$GLOBALS['http_requests'][0][1];
+    check($args['redirection']===0&&$args['sslverify']===true&&$args['cookies']===[]&&$args['timeout']===5,'unsafe visit transport');
+    $GLOBALS['http_code']=302;check(!$refresh::request($url,$home,'en'),'redirect treated as success');
+    $GLOBALS['http_code']=503;check(!$refresh::request($url,$home,'en'),'failed visit treated as success');
+    $GLOBALS['http_code']=200;
+    $before=$cache->stats()['writes'];$refresh::request($url,$home,'en');
+    check($cache->stats()['writes']===$before,'HTTP status created publication proof');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

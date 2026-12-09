@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Rotate real anonymous same-origin observation visits using the durable inventory cursor; retain independent provider/render evidence checks and normal WordPress safe HTTP validation.
+
 - Persist automatic discovery in a native per-site InnoDB inventory, with transactional progress, unique signatures, legacy-cache import and paged reads rather than a single transient.
 
 - Remove fixed discovery inventory and per-window candidate ceilings; retain all distinct configured combinations across languages, shapes and scheduled windows, and prune stale candidates on completed scans.
