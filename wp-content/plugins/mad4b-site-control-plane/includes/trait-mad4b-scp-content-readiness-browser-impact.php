@@ -49,6 +49,9 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
         $types=get_post_types(['public'=>true],'objects');
         foreach($types as $type){
             if(!is_post_type_viewable($type))continue;
+            // Elementor Library documents are template definitions, not public routes,
+            // even when an administrator context makes the post type viewable.
+            if($type->name==='elementor_library')continue;
             // Native provider definitions are not standalone public page routes.
             if(MAD4B_SCP_Content_Readiness_Alerts::browser_is_definition_post_type($type->name))continue;
             if(!empty($type->has_archive)){
@@ -93,6 +96,10 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
             // A public taxonomy may still be non-viewable at runtime. Only
             // enumerate taxonomies whose archives WordPress can expose.
             if(!is_taxonomy_viewable($taxonomy))continue;
+            // Query-only taxonomy URLs cannot satisfy browser's canonical,
+            // query-free page contract. Their consumers remain covered by
+            // public pages and the native template/dependency inventory.
+            if(empty($taxonomy->rewrite)||!is_array($taxonomy->rewrite))continue;
             $last_term_id=0;
             do{
                 // Term IDs are globally monotonic; avoid OFFSET-based term scans.
@@ -111,8 +118,11 @@ trait MAD4B_SCP_Content_Readiness_Browser_Impact_Trait {
                     $terms[]=$term;
                 }
                 if(count($terms)!==count($term_ids))break;
-                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
-                if($terms)$last_term_id=(int)end($terms)->term_id;
+                // WPML can return a translated term object whose term_id differs
+                // from the original SQL row. The keyset cursor must follow the
+                // ordered SQL IDs, not locale-filtered get_term() results.
+                if($term_ids&&((int)reset($term_ids)<=$last_term_id||(int)end($term_ids)<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($term_ids)$last_term_id=(int)end($term_ids);
                 foreach($terms as $term){
                     $link=get_term_link($term);
                     if(is_wp_error($link)||!is_string($link)||$link==='')$blockers[]='taxonomy_link_resolution_failed:'.$taxonomy->name;

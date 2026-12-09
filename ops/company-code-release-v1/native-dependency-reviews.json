@@ -65,6 +65,13 @@
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
     ]
   },
+  "19b1cee24353d6107936419b065b77abda3ee50669eec889bbd52df1d55793dd": {
+    "scope": "shared_runtime",
+    "reason": "Read-only native browser impact inventory uses the SQL source term IDs for WPML-safe keyset pagination, rejects internal Elementor template documents as independent public routes, and excludes query-only taxonomy permalinks from the query-free browser observation contract. The existing hermetic presentation recheck fixture validates the literal source guards alongside native queue generation and scope behavior. No browser acknowledgement, site mutation authority, production readiness, or unresolved Elementor/JetEngine dependency coverage is inferred from this review.",
+    "tests": [
+      "tests/presentation-recheck-native-events-hermetic.php"
+    ]
+  },
   "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
     "scope": "shared_runtime",
     "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
