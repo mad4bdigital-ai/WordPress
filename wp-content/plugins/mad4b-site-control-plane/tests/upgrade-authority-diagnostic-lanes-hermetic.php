@@ -42,3 +42,29 @@ foreach ( array( 'staging', 'production', 'development', 'local' ) as $environme
     }
 }
 echo "upgrade authority diagnostic lanes: PASS (8 cases)\n";
+
+// Native diagnostics and remote MCP readiness are independent. The explicit
+// absence of a profile is not evidence of a foreign-site binding.
+foreach ( array( 'staging', 'production', 'development', 'local' ) as $environment ) {
+    foreach ( array( 'unconfigured', 'foreign_origin', 'unknown' ) as $binding ) {
+        $fixture = section( $complete );
+        $fixture['identity']['checks']['site_profile']['summary'] = array(
+            'configured' => 'unknown' === $binding ? null : 'unconfigured' !== $binding,
+            'binding_state' => $binding,
+            'exact_profile_bound' => false,
+            'local_wordpress_read_observed' => true,
+        );
+        $fixture['identity']['checks']['connection']['subject_ready'] = false;
+        $fixture['identity']['checks']['reconnect']['subject_ready'] = false;
+        $report = $summary->invoke( null, $fixture, false, array(), array( 'environment' => $environment ) );
+        check( 'OBSERVED' === $report['readiness_lanes']['local_wordpress_read'], 'Native read independently observed' );
+        check( ( 'unconfigured' === $binding ) === $report['readiness']['local_read_profile_optional'], 'Only explicit absence is optional' );
+        check( 'BLOCKED' === $report['readiness_lanes']['read'] && 'BLOCKED' === $report['readiness_lanes']['write'], 'No remote readiness promotion' );
+        check( false === $report['authorizing'], 'No authority issued' );
+    }
+}
+$fixture = section( $complete );
+$fixture['identity']['checks']['site_profile']['summary'] = array( 'configured' => false, 'binding_state' => 'unconfigured', 'local_wordpress_read_observed' => false );
+$report = $summary->invoke( null, $fixture, false, array(), array( 'environment' => 'production' ) );
+check( 'NOT_OBSERVED' === $report['readiness_lanes']['local_wordpress_read'] && ! $report['readiness']['local_read_profile_optional'], 'Absent authentication is not local readiness' );
+echo "Native WordPress diagnostic separation: PASS (13 cases)\n";
