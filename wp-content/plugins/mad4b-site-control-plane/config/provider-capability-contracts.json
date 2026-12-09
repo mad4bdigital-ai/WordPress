@@ -112,6 +112,41 @@
             "evidence_strength": "structural_runtime_read"
           }
         },
+        "query_builder.existing-query-update": {
+          "risk": "bounded_write",
+          "abilities": [
+            "jetengine/update-existing-query"
+          ],
+          "reversible": false,
+          "probes": [
+            {
+              "type": "adapter_available"
+            },
+            {
+              "type": "class_any",
+              "values": [
+                "Jet_Engine\\Query_Builder\\Manager"
+              ]
+            }
+          ],
+          "traits": {
+            "traits_scope": "mad4b_adapter_semantics",
+            "cancellation": "none",
+            "resume": "none",
+            "durable_wait": false,
+            "ordering_guarantees": "provider_defined",
+            "max_runtime_seconds": "unknown",
+            "max_payload_bytes": "unknown",
+            "execution_history_retention": "provider_defined",
+            "local_or_remote": "local_wordpress",
+            "idempotency_model": "mad4b_guarded",
+            "retry_semantics": "reconciliation_required_on_uncertain",
+            "callback_model": "none",
+            "concurrency_model": "mad4b_precondition_guarded",
+            "compensation_support": false,
+            "evidence_strength": "behavioral_readback_required"
+          }
+        },
         "post_meta.bounded-write": {
           "risk": "bounded_write",
           "abilities": [

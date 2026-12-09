@@ -28,6 +28,22 @@ final class MAD4B_SCP_Query_Intelligence {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'query_access_denied', 'Administrator permission required.' );
 		$m = self::manager();
 		if ( ! $m || ! isset( $m->editor, $m->data ) ) return new WP_Error( 'query_provider_unavailable', 'Native query editor unavailable.' );
+		$native_types = $m->editor->get_types();
+		// JetEngine registers editor types on admin_init or its native editor
+		// hook. Governed REST may run outside both; never infer types from rows.
+		if ( empty( $native_types ) ) {
+			$registration = array( $m->editor, 'register_query_types' );
+			if ( ! is_callable( $registration ) || false === has_action( 'jet-engine/query-builder/editor/types', $registration ) ) {
+				return new WP_Error( 'query_native_editor_types_unregistered', 'Native JetEngine editor registration unavailable in this context.' );
+			}
+			// This is JetEngine's own documented registration-only fallback.
+			// It updates in-memory editor descriptors; it never writes query data.
+			do_action( 'jet-engine/query-builder/editor/types' );
+			$native_types = $m->editor->get_types();
+			if ( empty( $native_types ) ) {
+				return new WP_Error( 'query_native_editor_types_unregistered', 'Native JetEngine editor has no registered query types.' );
+			}
+		}
 		$types = array(); $observed = array();
 		foreach ( $m->data->get_raw() as $row ) {
 			$args = self::decode( $row['args'] ?? null ); $type = $args['query_type'] ?? '';
@@ -35,7 +51,7 @@ final class MAD4B_SCP_Query_Intelligence {
 			$observed[$type]['count'] = ( $observed[$type]['count'] ?? 0 ) + 1;
 			foreach ( array_keys( (array) ( $args[$type] ?? array() ) ) as $key ) $observed[$type]['keys'][$key] = true;
 		}
-		foreach ( $m->editor->get_types() as $id => $editor ) {
+		foreach ( $native_types as $id => $editor ) {
 			$level = ob_get_level();
 			try {
 				$template = (string) $editor->editor_component_template();
