@@ -93,3 +93,35 @@ foreach (['mad4b/content-create-post','mad4b/taxonomy-create-term','mad4b/taxono
 ck(!in_array('mad4b/content-job-create',$journal,true)&&in_array('mad4b/content-job-create',$boundary,true),'boundary-only route not expanded');
 ck(!isset($declared['mad4b/database-raw-query'])&&!isset($declared['mad4b/plugin-activate']),'exceptional abilities not promoted');
 ck($d::native_principal_abilities_for_lane('unknown')===[],'unknown lane fails closed');
+
+ // Journal observation is separate from authorization and keeps v1 owner
+ // fingerprints stable across releases. No profile or epoch mutation.
+function current_user_can($cap){return $cap==='manage_options' && $GLOBALS['admin'];}
+class MAD4B_SCP_Restore_Epoch {
+ static $facts=[];
+ static $calls=0;
+ static function status($initialize=false,$refresh=false){
+  if($initialize!==false||$refresh!==true)throw new RuntimeException('Non-read-only epoch request');
+  self::$calls++;
+  return self::$facts;
+ }
+}
+$uuid='123e4567-e89b-42d3-a456-426614174000';
+$row=['principal_type'=>'wordpress_user','subject_type'=>'wordpress_user','wp_user_id'=>7,'subject_fingerprint'=>$c::fingerprint($uuid,7)];
+foreach (['matching_unenrolled','matching_enrolled','foreign','stale','unknown','non_admin','invalid_fingerprint','nhi'] as $case) {
+ $fixture=$row;
+ $GLOBALS['admin']=$case!=='non_admin';
+ MAD4B_SCP_Restore_Epoch::$facts=['site_uuid'=>$uuid,'storage_continuity_observed'=>true,'governed_site_identity_verified'=>$case==='matching_enrolled'];
+ if($case==='foreign')MAD4B_SCP_Restore_Epoch::$facts['site_uuid']='123e4567-e89b-42d3-a456-426614174099';
+ if($case==='stale')MAD4B_SCP_Restore_Epoch::$facts['storage_continuity_observed']=false;
+ if($case==='unknown')unset(MAD4B_SCP_Restore_Epoch::$facts['storage_continuity_observed']);
+ if($case==='invalid_fingerprint')$fixture['subject_fingerprint']='bad';
+ if($case==='nhi')$fixture['principal_type']='independent_nhi';
+ $before=MAD4B_SCP_Restore_Epoch::$calls;
+ $out=$c::observe_journal_owner_continuity($fixture);
+ $expected=in_array($case,['matching_unenrolled','matching_enrolled'],true)?true:($case==='foreign'?false:null);
+ ck($out['storage_owner_fingerprint_matches']===$expected && !$out['authorizing'] && !$out['undo_authorized'] && !$out['mutation_performed'],'journal continuity '.$case);
+ if(in_array($case,['non_admin','invalid_fingerprint','nhi'],true))ck($before===MAD4B_SCP_Restore_Epoch::$calls,'no storage probe '.$case);
+}
+$GLOBALS['admin']=true;
+echo "Journal owner continuity: PASS (8 cases)\n";
