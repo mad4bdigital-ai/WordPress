@@ -2167,6 +2167,30 @@ final class MAD4B_SCP_Runtime_Convergence {
 			&& hash_equals( $live['evidence_digest'], $persisted['evidence_digest'] );
 	}
 
+	/** MCP recovery already owns OAuth store convergence under the shared
+	 * lease. Only the independent OAuth lane calls the store directly. */
+	private static function converge_transport_phases( $lock, $automatic_ticket ) {
+		$changed = array();
+		if ( class_exists( 'MAD4B_SCP_MCP_Runtime_Recovery', false )
+			&& class_exists( 'MAD4B_SCP_Site_Profile', false )
+			&& MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) {
+			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
+			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+			$recovery = MAD4B_SCP_MCP_Runtime_Recovery::run( $lock );
+			if ( is_wp_error( $recovery ) ) return $recovery;
+			if ( ! empty( $recovery['local_oauth_store']['changed'] ) ) $changed[] = 'local_oauth_store';
+			$changed[] = 'mcp_runtime_bootstrap';
+		} elseif ( class_exists( 'MAD4B_SCP_Local_OAuth_Server', false )
+			&& method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'converge_store_for_lifecycle' ) ) {
+			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
+			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
+			$oauth_store = MAD4B_SCP_Local_OAuth_Server::converge_store_for_lifecycle();
+			if ( is_wp_error( $oauth_store ) ) return $oauth_store;
+			if ( is_array( $oauth_store ) && ! empty( $oauth_store['changed'] ) ) $changed[] = 'local_oauth_store';
+		}
+		return $changed;
+	}
+
 	private static function run_safe_phases( $source, array $plan, $automatic_ticket = null ) {
 		$lock = self::acquire_lock();
 		if ( is_wp_error( $lock ) ) return $lock;
@@ -2201,23 +2225,9 @@ final class MAD4B_SCP_Runtime_Convergence {
 				if ( true !== MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'runtime_convergence' ) )
 					return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion is not durably verified.' );
 			}
-			if ( class_exists( 'MAD4B_SCP_Local_OAuth_Server', false ) && method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'converge_store_for_lifecycle' ) ) {
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$oauth_store = MAD4B_SCP_Local_OAuth_Server::converge_store_for_lifecycle();
-				if ( is_wp_error( $oauth_store ) ) return $oauth_store;
-				if ( is_array( $oauth_store ) && ! empty( $oauth_store['changed'] ) ) {
-					$changed[] = 'local_oauth_store';
-					$changed = array_values( array_unique( $changed ) );
-				}
-			}
-			if ( class_exists( 'MAD4B_SCP_MCP_Runtime_Recovery', false ) && MAD4B_SCP_Site_Profile::nonproduction_governed( 'managed_runtime' ) ) {
-				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
-				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				$mcp_recovery = MAD4B_SCP_MCP_Runtime_Recovery::run( $lock );
-				if ( is_wp_error( $mcp_recovery ) ) return $mcp_recovery;
-				$changed[] = 'mcp_runtime_bootstrap';
-			}
+			$transport_changes = self::converge_transport_phases( $lock, $automatic_ticket );
+			if ( is_wp_error( $transport_changes ) ) return $transport_changes;
+			$changed = array_values( array_unique( array_merge( $changed, $transport_changes ) ) );
 			$profile = class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::status() : array();
 			$skills_pending = false;
 			$skills_persisted = array();
