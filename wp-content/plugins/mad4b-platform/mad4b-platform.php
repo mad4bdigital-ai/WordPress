@@ -286,3 +286,6 @@ if (!class_exists('MAD4B_Universal_Reviews_Visibility_V2', false)) require_once 
 
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Taxonomy_FAQ_Source', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-source.php';
+
+// Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
+if (!class_exists('MAD4B_Elementor_Copy_Coverage', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-coverage.php';
