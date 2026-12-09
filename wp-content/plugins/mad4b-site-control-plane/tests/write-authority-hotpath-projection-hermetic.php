@@ -1,6 +1,7 @@
 <?php
 define('ABSPATH', __DIR__);
 function get_option($key, $default = false) { return $GLOBALS['stored'] ?? $default; }
+function sanitize_key($value) { return strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string)$value)); }
 function wp_get_environment_type() { return $GLOBALS['environment']; }
 class MAD4B_SCP_Context_Authority {
     const AI_REVIEW_ABILITY = 'fixture/ai';
