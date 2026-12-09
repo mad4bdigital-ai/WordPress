@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -85,13 +86,79 @@ def verify(repo, directory, source, version, run_id, *, distribution_dir=None):
         return report
 
 
+
+def verify_distribution(repo, asset, source, version, run_id, *, installed_root=None):
+    """Consume a content-addressed release asset; verify signed evidence anew."""
+    if not re.fullmatch('[a-f0-9]{40}', source) or not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise ValueError('invalid distribution identity')
+    if asset.is_symlink() or not asset.is_file() or not 0 < asset.stat().st_size <= 256 * 1024 * 1024:
+        raise ValueError('invalid distribution asset')
+    raw = asset.read_bytes()
+    if asset.name != f'dfsb-verdict-evidence-{source}-{sha(raw)}.zip':
+        raise ValueError('distribution asset digest or source mismatch')
+    package_name = f'{SLUG}-{version}.zip'
+    names = {package_name, BINDING, VERDICT, BUNDLE}
+    with tempfile.TemporaryDirectory(prefix='dfsb-distribution-consume-') as tmp:
+        root = Path(tmp)
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            members = archive.infolist()
+            if len(members) != len(names) or {m.filename for m in members} != names:
+                raise ValueError('unexpected distribution members')
+            for member in members:
+                if (member.is_dir() or stat.S_IFMT(member.external_attr >> 16) not in (0, stat.S_IFREG)
+                        or not 0 < member.file_size <= 64 * 1024 * 1024):
+                    raise ValueError('unsafe distribution member')
+                (root / member.filename).write_bytes(archive.read(member))
+        report = verify(repo, root, source, version, run_id)
+        report['distribution_sha256'] = sha(raw)
+        if installed_root is not None:
+            report['installed_content'] = verify_installed(root / package_name, installed_root)
+        return report
+
+
+def verify_installed(package, installed_root):
+    """Exact on-disk parity against the already verified package, no writes."""
+    root = Path(installed_root)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('invalid installed plugin root')
+    prefix = SLUG + '/'
+    with zipfile.ZipFile(package) as archive:
+        expected = {m.filename[len(prefix):]: sha(archive.read(m)) for m in archive.infolist()
+                    if not m.is_dir()}
+    actual = {}
+    for path in root.rglob('*'):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise ValueError('unsafe installed plugin entry')
+        if path.is_file():
+            name = path.relative_to(root).as_posix()
+            if name not in expected:
+                raise ValueError('unexpected installed plugin file: ' + name)
+            actual[name] = sha(path.read_bytes())
+    if actual != expected:
+        raise ValueError('installed plugin differs from verified package')
+    return {'verified': True, 'files': len(expected), 'authorizing': False}
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
-    p.add_argument('--directory', type=Path, required=True)
+    inputs = p.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--directory', type=Path)
+    inputs.add_argument('--distribution-asset', type=Path)
+    p.add_argument('--installed-root', type=Path)
     p.add_argument('--source-sha', required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--run-id', type=int, required=True)
     p.add_argument('--distribution-dir', type=Path)
     a = p.parse_args()
-    print(json.dumps(verify(a.repo, a.directory, a.source_sha, a.version, a.run_id, distribution_dir=a.distribution_dir), indent=2, sort_keys=True))
+    if a.distribution_asset:
+        if a.distribution_dir:
+            p.error('--distribution-dir requires --directory')
+        report = verify_distribution(a.repo, a.distribution_asset, a.source_sha,
+                                     a.version, a.run_id, installed_root=a.installed_root)
+    else:
+        if a.installed_root:
+            p.error('--installed-root requires --distribution-asset')
+        report = verify(a.repo, a.directory, a.source_sha, a.version, a.run_id,
+                        distribution_dir=a.distribution_dir)
+    print(json.dumps(report, indent=2, sort_keys=True))

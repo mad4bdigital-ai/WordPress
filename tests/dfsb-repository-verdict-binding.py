@@ -222,5 +222,48 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn('cmp "$asset" "$readback/$(basename "$asset")"', job)
         self.assertNotIn('--clobber', job)
 
+    def test_durable_asset_consumption_and_installed_parity(self):
+        import zipfile
+        from unittest.mock import patch
+        from verify_repository_verdict_binding import verify_distribution
+        out = self.root / 'distribution'
+        report = self.consume(distribution_dir=out)
+        asset = out / report['distribution_asset']
+        with zipfile.ZipFile(self.package) as archive:
+            archive.extractall(self.root / 'installed')
+        installed = self.root / 'installed' / self.slug
+        real_run = subprocess.run
+        def run(args, **kwargs):
+            if args[0] == 'gh':
+                return subprocess.CompletedProcess(args, 0, json.dumps([
+                    {'verificationResult': {'statement': self.statement}}]), '')
+            return real_run(args, **kwargs)
+        with patch('verify_repository_verdict_binding.subprocess.run', side_effect=run):
+            result = verify_distribution(self.root, asset, self.head, '0.4.20', 1,
+                                         installed_root=installed)
+            self.assertEqual(result['installed_content']['files'], 3)
+            self.assertFalse(result['deployment_authorized'])
+            (installed / (self.slug + '.php')).write_bytes(b'tampered')
+            with self.assertRaisesRegex(ValueError, 'installed plugin differs'):
+                verify_distribution(self.root, asset, self.head, '0.4.20', 1,
+                                    installed_root=installed)
+            asset.write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'digest or source mismatch'):
+                verify_distribution(self.root, asset, self.head, '0.4.20', 1)
+
+    def test_distribution_rejects_extra_members(self):
+        import zipfile
+        from verify_repository_verdict_binding import verify_distribution
+        out = self.root / 'distribution'
+        report = self.consume(distribution_dir=out)
+        asset = out / report['distribution_asset']
+        with zipfile.ZipFile(asset, 'a') as archive:
+            archive.writestr('../unexpected', b'bad')
+        changed = out / f'dfsb-verdict-evidence-{self.head}-{sha(asset.read_bytes())}.zip'
+        asset.rename(changed)
+        with self.assertRaisesRegex(ValueError, 'unexpected distribution members'):
+            verify_distribution(self.root, changed, self.head, '0.4.20', 1)
+
+
 if __name__ == '__main__':
     unittest.main()

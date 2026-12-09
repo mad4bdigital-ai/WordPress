@@ -62,3 +62,13 @@ original evidence inputs in a content-addressed ZIP through the existing
 release channel. It never replaces a prior asset or changes the Control
 Plane update pointer. Downloaded bytes are compared with the local asset.
 This is durable review evidence, not an install or Full Boot permit.
+
+## Operator readback from durable evidence
+
+The same verifier accepts a downloaded content-addressed asset directly,
+checks the outer digest and exact member set, and re-verifies both signed
+subjects against GitHub. With `--installed-root`, it also compares the complete
+installed directory with the verified ZIP (no file writes; unexpected files
+are rejected). This strict readback applies to an unmodified package tree;
+a detached receipt stored inside that directory must be reviewed separately.
+Results remain diagnostic only and cannot clear BootGuard.
