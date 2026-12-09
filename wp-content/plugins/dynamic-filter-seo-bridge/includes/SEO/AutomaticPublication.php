@@ -60,6 +60,56 @@ final class AutomaticPublication {
                 || (is_numeric($context['result_count']??null) && (int)$context['result_count']===(int)$probe['count']));
     }
 
+    // Provider observation is a local, expiring cache of a real server
+    // request, not a profile approval or a browser/Elementor parity claim.
+    public const OBSERVATION_TTL = 1800;
+
+    public static function observationKey(array $context): string {
+        $filters=(array)($context['filters']??[]);ksort($filters,SORT_STRING);
+        $identity=[defined('DFSB_VERSION')?DFSB_VERSION:'', (string)($context['scope']['configuration_revision']??''),
+            (string)($context['profile_id']??''),(string)($context['provider']??''),
+            (string)($context['query_id']??''),(string)($context['language']??''),$filters];
+        if(in_array('',$identity,true) || !$filters) return '';
+        return 'automatic-provider-observation|'.hash('sha256',json_encode($identity));
+    }
+
+    public static function liveObservation(array $context,array $probe,int $now): array {
+        if (!self::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
+            || empty($context['active']) || empty($context['global_enabled']) || empty($context['authorizing'])
+            || empty($context['in_scope']) || empty($context['scope_valid']) || empty($context['runtime_ready'])
+            || !empty($context['evidence_only']) || !empty($context['synthetic']) || !empty($context['ajax_only'])
+            || ($context['state_transport']??'')==='ajax' || ($context['evidence_origin']??'')!=='authorizing_request'
+            || !empty($context['unsupported_query_params']) || !empty($context['malformed'])
+            || !empty($context['unknown_filters']) || !empty($context['missing_terms']) || !empty($context['translation_fallback'])
+            || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])
+            || empty($context['content_readiness']['ready']) || !empty($context['content_readiness']['reasons'])
+            || empty($context['result_count_authoritative']) || ($context['result_count_source']??'')!=='jet_engine_query_builder'
+            || !self::freshCountMatches($context,$probe) || (int)$probe['count']<1) return [];
+        $runtime=(array)($context['jet_smart_filters_provider']??[]);
+        $binding=(array)($context['post_type_binding']??[]);
+        if(empty($runtime['observed']) || ($runtime['provider']??'')!==($context['provider']??'')
+            || ($runtime['query_id']??'')!==($context['query_id']??'')
+            || (!empty($context['profile']['require_post_type_binding']) && (empty($binding['observed']) || empty($binding['matches_profile'])))) return [];
+        $key=self::observationKey($context);
+        if($key==='') return [];
+        return ['contract'=>'dfsb.automatic-provider-observation.v1','key'=>$key,'observed_at'=>$now,
+            'count'=>(int)$probe['count'],'internal_query_id'=>(string)$probe['internal_query_id'],
+            'custom_query_id'=>(string)$probe['query_builder_custom_query_id'],'source'=>'live_server_request',
+            'authorizing'=>false,'browser_verified'=>false,'elementor_verified'=>false];
+    }
+
+    public static function observationMatches(array $context,array $probe,array $row,int $now): bool {
+        $key=self::observationKey($context);
+        return $key!=='' && ($row['contract']??'')==='dfsb.automatic-provider-observation.v1'
+            && ($row['source']??'')==='live_server_request' && ($row['authorizing']??null)===false
+            && ($row['browser_verified']??null)===false && ($row['elementor_verified']??null)===false
+            && ($row['key']??'')===$key && is_int($row['observed_at']??null)
+            && $row['observed_at']<=$now && $now-$row['observed_at']<=self::OBSERVATION_TTL
+            && is_int($row['count']??null) && $row['count']>0 && self::freshCountMatches($context,$probe)
+            && $row['count']===(int)$probe['count'] && ($row['internal_query_id']??'')===$probe['internal_query_id']
+            && ($row['custom_query_id']??'')===$probe['query_builder_custom_query_id'];
+    }
+
     private static function signature(array $profile,string $language,array $filters): string {
         ksort($filters,SORT_STRING);
         $parts=[sanitize_key((string)$profile['id']),$language];

@@ -91,6 +91,30 @@ namespace {
     foreach(['count'=>2,'language'=>'es','provider_query_id'=>'different','post_types'=>['post'],'authoritative'=>false,'internal_query_id'=>''] as $field=>$value){
         $wrong=$proof;$wrong[$field]=$value;check(!$helper::freshCountMatches($countContext,$wrong),'mismatched count proof admitted: '.$field);
     }
+    $live=$countContext;
+    $live['scope']=['configuration_revision'=>'fixture-revision'];
+    $live['global_enabled']=true;$live['authorizing']=true;$live['evidence_origin']='authorizing_request';
+    $live['provider_server_observed']=true;$live['result_count_source']='jet_engine_query_builder';
+    $live['jet_smart_filters_provider']=['observed'=>true,'provider'=>'jet-engine','query_id'=>'archive'];
+    if(!defined('DFSB_VERSION')) define('DFSB_VERSION','0.4.21');
+    $now=time();$row=$helper::liveObservation($live,$proof,$now);
+    check($row&&$helper::observationMatches($live,$proof,$row,$now),'valid real provider observation missing');
+    foreach(['synthetic'=>true,'evidence_only'=>true,'ajax_only'=>true,'authorizing'=>false,'provider_server_observed'=>false,'global_enabled'=>false,'result_count_source'=>'legacy_filter'] as $field=>$value){
+        $wrong=$live;$wrong[$field]=$value;check(!$helper::liveObservation($wrong,$proof,$now),'invalid live observation '.$field);
+    }
+    $wrong=$live;$wrong['jet_smart_filters_provider']['query_id']='other';
+    check(!$helper::liveObservation($wrong,$proof,$now),'unrelated provider observed');
+    check(!$helper::observationMatches($live,$proof,$row,$now+1801),'expired proof accepted');
+    $wrong=$live;$wrong['scope']['configuration_revision']='changed';
+    check(!$helper::observationMatches($wrong,$proof,$row,$now),'stale config proof accepted');
+    $background=$live;$background['evidence_only']=true;$background['publication_evaluation']=true;
+    $background['automatic_provider_observation']=$row;$background['publication_count_evidence']=$proof;
+    check($policy->decide($background)['index']===true,'fresh exact provider observation not consumed');
+    $background['profile']['publication']['require_elementor_content']=true;
+    check($policy->decide($background)['index']===false,'provider observation must not stand in for Elementor proof');
+    $background['profile']['publication']['require_elementor_content']=false;
+    $background['profile']['publication']['require_result_count_parity_for_publication']=true;
+    check($policy->decide($background)['index']===false,'provider observation must not stand in for full frontend parity');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

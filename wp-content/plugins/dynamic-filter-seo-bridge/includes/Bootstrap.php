@@ -136,6 +136,14 @@ final class Bootstrap {
         $canonical=new CanonicalBuilder($this->config);
         $publicationCache=new PublicationCache($this->config);
         $publication=new PublicationRegistry($this->config,$profiles,$this->builder,$this->policy,$content,$gallery,$languages,new PublicationResultCountProbe($queryBindingResolver,$languages),$canonical,$publicationCache);
+        if($globalRuntimeEnabled){
+            foreach($profiles->all() as $profile){
+                if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])&&!empty($profile['publication']['metadata'])){
+                    add_action('shutdown',array($publication,'observeLiveProvider'),20);
+                    break;
+                }
+            }
+        }
 
         // Legacy Alpha13 CI marker only; diagnostics intentionally use the new non-persistent form instead of $topology->discover(false).
         // Diagnostics are read-only: bypass persistent topology cache for both

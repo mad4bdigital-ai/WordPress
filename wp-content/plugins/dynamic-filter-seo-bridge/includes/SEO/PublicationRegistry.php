@@ -18,6 +18,32 @@ final class PublicationRegistry {
 	private const MAX_PUBLICATION_URLS = 500;
 	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array();
 	public function __construct(Configuration $config,ProfileRegistry $profiles,FilterContextBuilder $builder,IndexingPolicy $policy,ContentComposer $content,GalleryComposer $gallery,LanguageResolverInterface $languages,PublicationResultCountProbe $countProbe,CanonicalBuilder $canonical,?PublicationCache $cache=null){$this->config=$config;$this->profiles=$profiles;$this->builder=$builder;$this->policy=$policy;$this->content=$content;$this->gallery=$gallery;$this->languages=$languages;$this->countProbe=$countProbe;$this->canonical=$canonical;$this->cache=$cache;}
+    public function observeLiveProvider(): void {
+        if (!$this->cache || !$this->config->enabled()
+            || (function_exists('is_admin') && is_admin())
+            || (function_exists('wp_doing_ajax') && wp_doing_ajax())
+            || (function_exists('wp_doing_cron') && wp_doing_cron())
+            || (defined('REST_REQUEST') && REST_REQUEST) || (defined('WP_CLI') && WP_CLI)
+            || (function_exists('is_user_logged_in') && is_user_logged_in())
+            || (function_exists('is_preview') && is_preview())
+            || (function_exists('is_404') && is_404())
+            || ($_SERVER['REQUEST_METHOD']??'')!=='GET' || http_response_code()!==200) return;
+        try {
+            // Rebuild at the end of the actual request; never use a synthetic URI.
+            $context=$this->builder->build();
+            if(!AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
+                || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])) return;
+            $probe=$this->countProbe->resolve($context);
+            $now=time();$row=AutomaticPublication::liveObservation($context,$probe,$now);
+            if(!$row) return;
+            $prior=$this->cache->get($row['key']);
+            if(is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
+                && $now-$prior['observed_at']<300) return;
+            $this->cache->set($row['key'],$row);
+        } catch (\Throwable $error) {
+            // Observation unavailable: do not affect the response or claim proof.
+        }
+    }
 	public function candidates(int $limit=50,bool $persistCache=true):array{$limit=max(1,min(self::MAX_PUBLICATION_URLS,$limit));$out=array();foreach($this->profiles->all() as $profile){$profileLimit=max(1,min($limit,(int)($profile['publication']['max_preview_urls']??50)));$profileCount=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileCount>=$profileLimit){break;}$out[]=$this->candidateForSignature((array)$profile,(string)$signature,false,$persistCache);$profileCount++;}}return $out;}
 	public function published(int $limit=self::MAX_PUBLICATION_URLS):array{if(!$this->config->enabled()){return array();}$limit=$this->effectivePublicationLimit($limit);$out=array();foreach($this->profiles->all() as $profile){if(empty($profile['enabled'])||empty($profile['publication']['sitemap'])){continue;}$profileLimit=max(1,min($limit,(int)($profile['publication']['max_publication_urls']??100)));$profileIncluded=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileIncluded>=$profileLimit){break;}$candidate=$this->candidateForSignature((array)$profile,(string)$signature,true);if(!empty($candidate['sitemap_included'])){$out[]=$candidate;$profileIncluded++;}}}return $out;}
 	public function publishedCount(int $limit=self::MAX_PUBLICATION_URLS):int{return count($this->published($limit));}
@@ -50,6 +76,13 @@ final class PublicationRegistry {
                 $context['result_count']=$count['count'];$context['result_count_source']=$count['source'];
                 $context['result_count_authoritative']=true;$context['result_count_detail']=$count['detail'];
                 $context['publication_count_evidence']=$count;
+                // A synthetic context cannot prove a frontend provider.
+                // Load only an exact fresh observation made by our live request path.
+                $key=AutomaticPublication::observationKey($context);
+                $observed=$key!==''&&$this->cache?$this->cache->get($key):null;
+                if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
+                    $context['automatic_provider_observation']=$observed;
+                }
             }else{
                 $context['result_count']=null;$context['result_count_authoritative']=false;
                 $context['result_count_source']='automatic_publication_count_recheck_failed';
