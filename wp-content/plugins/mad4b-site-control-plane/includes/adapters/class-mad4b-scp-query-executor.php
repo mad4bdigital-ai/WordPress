@@ -220,13 +220,80 @@ final class MAD4B_SCP_Query_Executor {
                 array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
         return true;
     }
+    /**
+     * The existing reversible manager owns the execution context. An exact
+     * persisted before-state is required before the provider transaction.
+     * No new actor, capability or approval is created here.
+     */
+    public static function update_journaled_query( $input ) {
+        $candidate = self::prepare_existing_query( $input );
+        if ( is_wp_error( $candidate ) ) return $candidate;
+        $state = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state( $candidate['row'] );
+        if ( is_wp_error( $state ) ) return $state;
+        $manager = 'MAD4B_SCP_Reversible_Adapter_Mutations';
+        if ( ! is_callable( array( $manager, 'current_mutation_context' ) ) ||
+             ! is_callable( array( 'MAD4B_SCP_Mutation_Manager', 'get' ) ) )
+            return self::reject( 'query_journal_execution_intent_missing' );
+        $context = $manager::current_mutation_context();
+        $hash = hash( 'sha256', wp_json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+        if ( ! is_array( $context ) ||
+             ( $context['contract'] ?? null ) !== 'mad4b.reversible-execution-context.v1' ||
+             ( $context['ability'] ?? null ) !== 'jetengine/update-existing-query' ||
+             ( $context['adapter_id'] ?? null ) !== 'jetengine' ||
+             ( $context['provider'] ?? null ) !== 'jetengine' ||
+             ( $context['target_type'] ?? null ) !== 'jetengine-query' ||
+             ( $context['target_id'] ?? null ) !== $candidate['target']['query_id'] ||
+             ( $context['before_sha256'] ?? null ) !== $hash ||
+             ! is_string( $context['mutation_id'] ?? null ) ||
+             ! is_string( $context['rollback_payload_sha256'] ?? null ) )
+            return self::reject( 'query_journal_execution_intent_mismatch' );
+        $record = MAD4B_SCP_Mutation_Manager::get( $context['mutation_id'] );
+        if ( ! is_array( $record ) || ( $record['status'] ?? null ) !== 'executing' ||
+             ( $record['after_sha256'] ?? null ) !== '' )
+            return self::reject( 'query_journal_execution_intent_missing' );
+        foreach ( array( 'mutation_id', 'provider', 'target_type', 'target_id',
+             'before_sha256', 'rollback_payload_sha256' ) as $field ) {
+            if ( ( $record[$field] ?? null ) !== $context[$field] )
+                return self::reject( 'query_journal_execution_intent_mismatch' );
+        }
+        if ( ( $record['ability_name'] ?? null ) !== $context['ability'] )
+            return self::reject( 'query_journal_execution_intent_mismatch' );
+        $raw = $record['rollback_payload'] ?? null;
+        if ( ! is_string( $raw ) || strlen( $raw ) > 262144 ||
+             ! hash_equals( $context['rollback_payload_sha256'], hash( 'sha256', $raw ) ) )
+            return self::reject( 'query_journal_execution_payload_invalid' );
+        $payload = json_decode( $raw, true );
+        if ( ! is_array( $payload ) ||
+             ( $payload['contract'] ?? null ) !== 'mad4b.rollback.adapter.v1' ||
+             ( $payload['adapter_id'] ?? null ) !== 'jetengine' ||
+             ( $payload['ability'] ?? null ) !== 'jetengine/update-existing-query' ||
+             ( $payload['restore_contract'] ?? null ) !== 'mad4b.rollback.jetengine-query.v1' ||
+             ( $payload['target'] ?? null ) !== $candidate['target'] ||
+             ( $payload['state'] ?? null ) !== $state )
+            return self::reject( 'query_journal_execution_payload_invalid' );
+        // The same prepared row is used by the exact CAS. Never replan after
+        // the journal comparison or accept an unrelated later row as success.
+        $wanted = $candidate['row'];
+        $wanted['args'] = $candidate['prepared']['candidate_raw_args'];
+        $after = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state( $wanted );
+        if ( is_wp_error( $after ) ) return $after;
+        $result = self::apply_candidate( $candidate, $input['expected_args_sha256'] );
+        if ( is_wp_error( $result ) ) return $result;
+        if ( true !== ( $result['cache_reset_ok'] ?? false ) )
+            return new WP_Error( 'query_journal_cache_unconfirmed', 'Query saved but cache delivery was not confirmed.',
+                array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+        $result['journal_expected_after_sha256'] = hash( 'sha256', wp_json_encode( $after, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+        return $result;
+    }
     public static function update_existing_query( $input ) {
         $candidate = self::prepare_existing_query( $input );
         if ( is_wp_error( $candidate ) ) return $candidate;
+        return self::apply_candidate( $candidate, $input['expected_args_sha256'] );
+    }
+    private static function apply_candidate( array $candidate, $sha ) {
         $prepared = $candidate['prepared'];
         $query_id = $candidate['target']['query_id'];
         $local = $candidate['local'];
-        $sha = $input['expected_args_sha256'];
         $store = self::query_store();
         if ( is_wp_error( $store ) ) return $store;
         $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::apply_isolated( $store, $prepared );

@@ -96,6 +96,10 @@ namespace {
  class MAD4B_SCP_Provider_Compatibility_Certification {
   static function mutation_guard($provider,$ability){return $provider==='jetengine'&&$ability==='jetengine/update-existing-query'&&($GLOBALS['qa_query_certified']??true);}
  }
+ class MAD4B_SCP_Reversible_Adapter_Mutations {
+  public static $context=[];
+  static function current_mutation_context(){return self::$context;}
+ }
  class MAD4B_SCP_Mutation_Manager {
   public static $row=null;
   static function get($id){return (self::$row['mutation_id']??null)===$id?self::$row:null;}
@@ -118,8 +122,41 @@ namespace {
  $GLOBALS['qa_query_admin']=false;
  check(is_wp_error($adapter->read_reversible_state($ability,$capture['target'])),'Readback requires current administrator');
  $GLOBALS['qa_query_admin']=true;
- $result=$adapter->update_existing_query($input);
- check(is_array($result)&&$result['changed']&&$wpdb->update_count===1,'Real adapter forward path still works under existing mock certification');
+ // The future registered callback must bind the existing executing record
+ // to the same captured row that will be locked by bounded CAS.
+ $executor=MAD4B_SCP_Query_Executor::class;
+ $journal=MAD4B_SCP_Reversible_Adapter_Mutations::class;
+ $hash_state=function($s){return hash('sha256',wp_json_encode($s,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));};
+ $payload=['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>'jetengine','ability'=>$ability,'restore_contract'=>'mad4b.rollback.jetengine-query.v1','target'=>$capture['target'],'state'=>$capture['state']];
+ $raw=wp_json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+ $ctx=['contract'=>'mad4b.reversible-execution-context.v1','mutation_id'=>'fixture-forward','ability'=>$ability,'adapter_id'=>'jetengine','provider'=>'jetengine','target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>$hash_state($capture['state']),'rollback_payload_sha256'=>hash('sha256',$raw)];
+ $rec=['mutation_id'=>'fixture-forward','status'=>'executing','ability_name'=>$ability,'provider'=>'jetengine','target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>$ctx['before_sha256'],'after_sha256'=>'','rollback_payload'=>$raw,'rollback_payload_sha256'=>$ctx['rollback_payload_sha256']];
+ $pre_deny=function($code)use($executor,$input,$wpdb){$error=$executor::update_journaled_query($input);check(is_wp_error($error)&&$error->get_error_code()===$code&&$wpdb->begin_count===0&&$wpdb->update_count===0,'Journal prewrite denial: '.$code);};
+ $pre_deny('query_journal_execution_intent_mismatch');
+ $journal::$context=$ctx;
+ $pre_deny('query_journal_execution_intent_missing');
+ MAD4B_SCP_Mutation_Manager::$row=$rec;
+ MAD4B_SCP_Mutation_Manager::$row['status']='planned';
+ $pre_deny('query_journal_execution_intent_missing');
+ MAD4B_SCP_Mutation_Manager::$row=$rec;
+ $wpdb->row['labels']='concurrent edit before dispatch';
+ $pre_deny('query_journal_execution_intent_mismatch');
+ $wpdb->row=$original;
+ MAD4B_SCP_Mutation_Manager::$row['rollback_payload'].=' ';
+ $pre_deny('query_journal_execution_payload_invalid');
+ MAD4B_SCP_Mutation_Manager::$row=$rec;
+ MAD4B_SCP_Mutation_Manager::$row['after_sha256']=str_repeat('1',64);
+ $pre_deny('query_journal_execution_intent_missing');
+ MAD4B_SCP_Mutation_Manager::$row=$rec;
+ $journal::$context['target_id']='999';
+ $pre_deny('query_journal_execution_intent_mismatch');
+ $journal::$context=$ctx;
+ $result=$executor::update_journaled_query($input);
+ check(is_array($result)&&$result['journal_expected_after_sha256']===$hash_state($adapter->read_reversible_state($ability,$capture['target'])),'Exact expected after-state matches independent provider readback');
+ check(!isset($result['rollback'])&&!isset($result['args_base64']),'Journaled writer exposes no raw recovery payload');
+ $journal::$context=[];
+ MAD4B_SCP_Mutation_Manager::$row=null;
+ check(is_array($result)&&$result['changed']&&$wpdb->update_count===1,'Journal-bound forward path writes once under existing mock certification');
  $state=$adapter->read_reversible_state($ability,$capture['target']);
  $hash=function($s){return hash('sha256',wp_json_encode($s,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));};
  $payload=['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>'jetengine','ability'=>$ability,'restore_contract'=>'mad4b.rollback.jetengine-query.v1','target'=>$capture['target'],'state'=>$capture['state']];
