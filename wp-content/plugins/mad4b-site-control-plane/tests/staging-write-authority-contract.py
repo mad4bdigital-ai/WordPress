@@ -1113,7 +1113,7 @@ for marker in [
         raise SystemExit('write runtime certification does not expose the live MCP peer mutation gate: ' + marker)
 
 effective_body = write.split("public static function effective()", 1)[1].split("public static function status()", 1)[0]
-if "candidate_binding_status()" not in effective_body:
+if "self::candidate_binding_for_status( $status )" not in effective_body or "self::binding_effective( $status," not in effective_body:
     raise SystemExit('authority effective() must fail closed on an exact packaged candidate mismatch')
 if "current_authority_status()" in effective_body:
     raise SystemExit('authority effective() may not recursively rebuild Live Truth/write inventory')

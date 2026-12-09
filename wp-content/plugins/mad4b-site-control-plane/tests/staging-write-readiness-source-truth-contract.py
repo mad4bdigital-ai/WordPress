@@ -12,6 +12,9 @@ for marker in ("'package_binding_drift' => ! empty( $binding['required'] ) && em
                "'ready' => (bool) $ready",
                "'mutation_performed' => false"):
     assert marker in part, marker
-assert "self::candidate_binding_status()" in part
+assert "self::candidate_binding_for_status( $status )" in part
+assert "self::binding_effective( $status, $binding )" in part
+assert "true === ( $plan['effective_ready'] ?? null )" in part
+assert "$binding === ( $plan['candidate_binding'] ?? null )" in part
 assert "self::reconciliation_plan()" in part
 print("STAGING_WRITE_READINESS_SOURCE_TRUTH: PASS")

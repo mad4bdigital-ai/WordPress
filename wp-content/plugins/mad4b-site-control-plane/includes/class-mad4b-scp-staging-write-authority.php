@@ -156,10 +156,12 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		// catalogue discovery; actual approval checks remain at execution.
 		$status = self::raw_status();
 		if ( empty( $status['ready'] ) ) return false;
-		$binding = self::candidate_binding_status();
-		return empty( $binding['required'] ) || ! empty( $binding['match'] );
+		return self::binding_effective( $status, self::candidate_binding_for_status( $status ) );
 	}
 
+	private static function binding_effective( array $status, array $binding ) {
+		return ! empty( $status['ready'] ) && ( empty( $binding['required'] ) || ! empty( $binding['match'] ) );
+	}
 
 	/**
 	 * Deep mutation-bound authority truth.
@@ -185,8 +187,9 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			);
 		}
 
-		$binding = self::candidate_binding_status();
-		$cheap_effective = self::effective();
+		$status = self::raw_status();
+		$binding = self::candidate_binding_for_status( $status );
+		$cheap_effective = self::binding_effective( $status, $binding );
 		$plan = self::reconciliation_plan();
 		if ( ! is_array( $plan ) ) {
 			return array(
@@ -202,6 +205,12 @@ final class MAD4B_SCP_Staging_Write_Authority {
 				'mutation_performed' => false,
 			);
 		}
+
+		// Provider/registry inspection may change request-local or persisted
+		// readiness. Require agreement at both ends of the bulk scan; neither
+		// an old successful binding nor an old grant plan can authorize alone.
+		$cheap_effective = $cheap_effective && true === ( $plan['effective_ready'] ?? null )
+			&& $binding === ( $plan['candidate_binding'] ?? null );
 
 		$blockers = isset( $plan['current_readiness_blockers'] ) && is_array( $plan['current_readiness_blockers'] )
 			? array_values( array_unique( array_map( 'sanitize_key', $plan['current_readiness_blockers'] ) ) )
@@ -488,7 +497,10 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	}
 
 	public static function candidate_binding_status() {
-		$status = self::raw_status();
+		return self::candidate_binding_for_status( self::raw_status() );
+	}
+
+	private static function candidate_binding_for_status( array $status ) {
 		$current = self::current_candidate_identity();
 		$stored = self::candidate_binding_snapshot( $status );
 		$stored_sha = $stored['source_commit_sha'];
@@ -1775,7 +1787,8 @@ final class MAD4B_SCP_Staging_Write_Authority {
 
 		$persisted_status = self::raw_status();
 		$persisted_ready = ! empty( $persisted_status['ready'] );
-		$effective_ready = self::effective();
+		$candidate_binding = self::candidate_binding_for_status( $persisted_status );
+		$effective_ready = self::binding_effective( $persisted_status, $candidate_binding );
 		$grant_rows_fingerprint = hash( 'sha256', wp_json_encode( $rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 		$grant_records = $grants; usort( $grant_records, static function ( $a, $b ) { return (int) ( $a['id'] ?? 0 ) <=> (int) ( $b['id'] ?? 0 ); } );
 		$persisted_grant_records_fingerprint = hash( 'sha256', wp_json_encode( self::canonical_plan_value( $grant_records ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
@@ -1842,7 +1855,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'grant_lookup_strategy' => 'bulk_agent_grant_snapshot',
 			'bulk_agent_grant_rows' => count( $grants ),
 			'breakglass_included' => in_array( 'mad4b/database-raw-query', $tools, true ),
-			'candidate_binding' => self::candidate_binding_status(),
+			'candidate_binding' => $candidate_binding,
 			'rows' => $rows,
 			'apply_requires_explicit_operator_action' => true,
 			'apply_method' => 'MAD4B_SCP_Staging_Write_Authority::reconcile',
