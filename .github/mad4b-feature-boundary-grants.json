@@ -850,6 +850,7 @@
         "governance/production-readiness/capability-coverage.json",
         "ops/company-code-release-v1/native-dependency-reviews.json",
         "specs/007-content-intelligence-workflow-platform/change-slices.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/historical-delivery-source-reviews.json",
         "tests/mad4b-native-destination-hierarchy-tags-hermetic.php",
         "tests/mutation-principal-first-party-hermetic.php",
         "tests/native-principal-and-lease-diagnostic-hermetic.php",
