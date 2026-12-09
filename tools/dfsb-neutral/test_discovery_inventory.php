@@ -1,0 +1,71 @@
+<?php
+// Real SQL integration fixture. Run only against a disposable database.
+require dirname(__DIR__,2).'/wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/DiscoveryInventory.php';
+use DynamicFilterSEOBridge\SEO\DiscoveryInventory;
+function check($ok,$message){if(!$ok)throw new RuntimeException($message);}
+if(getenv('DFSB_DISCOVERY_TEST_DB')!=='disposable')throw new RuntimeException('explicit disposable database required');
+mysqli_report(MYSQLI_REPORT_OFF);
+final class FixtureDb {
+    public $prefix='qa_dfsb_';
+    public $last_error='';
+    public $failStateWrite=false;
+    public $maxRead=0;
+    public function __construct(public mysqli $conn){}
+    public function esc_like($v){return addcslashes($v,'_%\\');}
+    public function prepare($sql,$args){
+        $i=0;
+        $out=preg_replace_callback('/%[sd]/',function($m)use($args,&$i){
+            $v=$args[$i++];return $m[0]==='%d'?(string)(int)$v:"'".$this->conn->real_escape_string((string)$v)."'";
+        },$sql);
+        check($i===count($args),'placeholder mismatch');return $out;
+    }
+    public function query($sql){
+        if($this->failStateWrite&&str_contains($sql,"'0000000000000000000000000000000000000000000000000000000000000000'")&&str_starts_with($sql,'INSERT')){
+            $this->last_error='injected state write failure';return false;
+        }
+        $result=$this->conn->query($sql);$this->last_error=$this->conn->error;
+        return $result===false?false:($result===true?$this->conn->affected_rows:$result->num_rows);
+    }
+    public function get_results($sql,$mode){
+        $result=$this->conn->query($sql);$this->last_error=$this->conn->error;
+        if(!$result instanceof mysqli_result)return null;
+        $rows=$result->fetch_all(MYSQLI_ASSOC);$result->free();$this->maxRead=max($this->maxRead,count($rows));return $rows;
+    }
+    public function get_var($sql){
+        $rows=$this->get_results($sql,'ARRAY_A');return $rows?array_values($rows[0])[0]:null;
+    }
+}
+$db=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable'));
+check(!$db->conn->connect_errno,'disposable SQL unavailable');
+$db->conn->set_charset('utf8mb4');
+$store=new DiscoveryInventory($db);
+check(!$store->available(),'fixture must start with empty schema');
+$make=static fn($from,$to)=>array_map(static fn($i)=>"tours|en|destination=term-".$i,range($from,$to));
+check($store->advance('tours','r1',static function($window)use($make){check($window===0,'first window');return [$make(1,3000),true];},['legacy']),'first advance');
+check($store->state('tours','r1')['window']===1,'cursor not committed');
+check(count(iterator_to_array($store->signatures('tours','r1'),false))===3001,'initial inventory mismatch');
+$db->failStateWrite=true;
+try{$store->advance('tours','r1',static fn($window)=>[['never-commit'],false]);throw new RuntimeException('injected failure accepted');}
+catch(RuntimeException $e){check($e->getMessage()==='discovery_database_write_failed','wrong failure');}
+$db->failStateWrite=false;
+check($store->state('tours','r1')['window']===1,'failed write advanced cursor');
+check(count(iterator_to_array($store->signatures('tours','r1'),false))===3001,'failed write changed inventory');
+check($store->advance('tours','r1',static function($window)use($make){check($window===1,'resume window');return [$make(2500,7500),false];}),'second advance');
+$rows=iterator_to_array($store->signatures('tours','r1'),false);
+check(count($rows)===7500&&count(array_unique($rows))===7500&&!in_array('legacy',$rows,true),'dedup/prune mismatch');
+check($db->maxRead<=200,'unbounded SQL result');
+$reopened=new DiscoveryInventory($db);
+check($reopened->state('tours','r1')['completed_cycle']&&count(iterator_to_array($reopened->signatures('tours','r1'),false))===7500,'durable reopen mismatch');
+check($store->advance('other','r1',static fn($window)=>[['other'],false]),'other profile');
+check($store->advance('tours','r2',static fn($window)=>[['fresh'],true]),'new revision');
+check(count(iterator_to_array($store->signatures('tours','r1'),false))===7500,'old revision removed before completion');
+check($store->advance('tours','r2',static fn($window)=>[['fresh2'],false]),'new revision completion');
+check($store->state('tours','r1')===null,'obsolete revision not pruned');
+check(count(iterator_to_array($store->signatures('tours','r2'),false))===2,'new revision rows');
+check(iterator_to_array($store->signatures('other','r1'),false)===['other'],'cross-profile prune');
+$lock='dfsb_'.substr(hash('sha256',$db->prefix.'dfsb_discovery'),0,40);
+$other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable'));
+check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');
+check(!$store->advance('tours','r2',static function(){throw new RuntimeException('lock bypass');}),'concurrent worker admitted');
+$other->get_var($other->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
+echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true]).PHP_EOL;
