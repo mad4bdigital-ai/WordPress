@@ -159,3 +159,20 @@ foreach ( array( 'authorizing', 'automatic_execution_allowed', 'mutation_perform
     assert_guided( 'not_observed' === $result['state'], 'Reject authority-bearing worklist: ' . $field );
 }
 echo "Capability-local convergence worklist: PASS (6 cases)\n";
+
+// Actual continuation return, rather than preflight intention, determines
+// whether this maintenance slice produced a successful repair.
+$outcome = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'continuation_slice_outcome' );
+if ( PHP_VERSION_ID < 80100 ) $outcome->setAccessible( true );
+$done = array( 'state' => 'completed', 'classification' => 'ZERO_DELTA_CONTINUATION', 'grant_changes' => 0, 'production_mutation' => false, 'breakglass' => false, 'candidate_binding' => array( 'match' => true ) );
+foreach ( array(
+    array( $done, 'COMPLETED' ),
+    array( array( 'state' => 'owner_gate' ), 'REVIEW_REQUIRED' ),
+    array( array( 'state' => 'blocked' ), 'HARD_BLOCK' ),
+    array( array( 'state' => 'pending_convergence' ), 'INVALID' ),
+    array( array_replace( $done, array( 'grant_changes' => 1 ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'candidate_binding' => array( 'match' => false ) ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'production_mutation' => true ) ), 'INVALID' ),
+    array( null, 'INVALID' ),
+) as $case ) assert_guided( $outcome->invoke( null, $case[0] ) === $case[1], 'Actual continuation outcome ' . $case[1] );
+echo "Continuation slice outcome: PASS (8 cases)\n";

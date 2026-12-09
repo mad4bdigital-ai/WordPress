@@ -2119,6 +2119,23 @@ final class MAD4B_SCP_Runtime_Convergence {
 		return true;
 	}
 
+	/** Classify the actual lifecycle return, never the preflight intention. */
+	private static function continuation_slice_outcome( $result ) {
+		if ( ! is_array( $result ) ) return 'INVALID';
+		$state = $result['state'] ?? '';
+		if ( 'completed' === $state ) {
+			return 'ZERO_DELTA_CONTINUATION' === ( $result['classification'] ?? '' )
+				&& 0 === ( $result['grant_changes'] ?? null )
+				&& false === ( $result['production_mutation'] ?? null )
+				&& false === ( $result['breakglass'] ?? null )
+				&& true === ( $result['candidate_binding']['match'] ?? null )
+				? 'COMPLETED' : 'INVALID';
+		}
+		if ( 'blocked' === $state ) return 'HARD_BLOCK';
+		if ( 'owner_gate' === $state ) return 'REVIEW_REQUIRED';
+		return 'INVALID';
+	}
+
 	private static function run_safe_phases( $source, array $plan, $automatic_ticket = null ) {
 		$lock = self::acquire_lock();
 		if ( is_wp_error( $lock ) ) return $lock;
@@ -2260,6 +2277,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 					$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 					if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 					$observed_continuation = MAD4B_SCP_Post_Update_Continuation::prepare_observed_update( $trusted_target, $lock );
+					// Preflight is not a successful claim. Route an actual claim
+					// failure through the existing bounded worker error policy.
+					if ( is_wp_error( $observed_continuation ) ) return $observed_continuation;
+					if ( ! is_array( $observed_continuation ) ) return new WP_Error( 'mad4b_runtime_continuation_claim_result_invalid', 'Observed continuation claim returned an invalid outcome.' );
 					$continuation_status = MAD4B_SCP_Post_Update_Continuation::status();
 				}
 			} else {
@@ -2278,8 +2299,22 @@ final class MAD4B_SCP_Runtime_Convergence {
 				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 				$continuation_result = MAD4B_SCP_Post_Update_Continuation::evaluate_and_rebind( $lock );
 				if ( is_wp_error( $continuation_result ) ) return $continuation_result;
-				$changed[] = 'post_update_continuation';
-				$changed = array_values( array_unique( $changed ) );
+				$outcome = self::continuation_slice_outcome( $continuation_result );
+				if ( 'INVALID' === $outcome ) return new WP_Error( 'mad4b_runtime_continuation_slice_result_invalid', 'Continuation returned an unrecognized outcome.' );
+				if ( 'COMPLETED' === $outcome ) {
+					$changed[] = 'post_update_continuation';
+					$changed = array_values( array_unique( $changed ) );
+				} else {
+					// Terminal review/block is a real outcome, not a successful
+					// repair. Preserve the decision without counting an effect.
+					$auto_reconciliation['disposition'] = $outcome;
+					$auto_reconciliation['retryable'] = false;
+					$auto_reconciliation['retry_after_seconds'] = 0;
+					$auto_reconciliation['reasons'] = array_values( array_unique( array_merge(
+						(array) ( $auto_reconciliation['reasons'] ?? array() ),
+						array( 'continuation_terminal_' . sanitize_key( (string) $continuation_result['state'] ) )
+					) ) );
+				}
 			}
 			// Recover only grants proven by a sealed pre-update baseline. The
 			// worker never creates OAuth authority for Cron; it defers when the
