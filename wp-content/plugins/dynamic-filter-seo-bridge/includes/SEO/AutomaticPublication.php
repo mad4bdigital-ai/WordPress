@@ -126,7 +126,8 @@ final class AutomaticPublication {
         return implode('|',$parts);
     }
 
-    public static function signatures(array $profile, LanguageResolverInterface $languages): array {
+    public static function signatures(array $profile, LanguageResolverInterface $languages, int $window=0, ?bool &$more=null): array {
+        $window=max(0,$window);$more=false;
         $out=array_slice(array_values(array_unique((array)($profile['indexable_combinations']??array()))),0,self::MAX_CANDIDATES);
         if (empty($profile['enabled']) || empty($profile['publication']['auto_publish'])
             || empty($profile['publication']['metadata']) || !function_exists('get_terms')) return $out;
@@ -145,15 +146,16 @@ final class AutomaticPublication {
             // Reserve room for observed combinations before the single-term list.
             if(count($out)<self::MAX_CANDIDATES && $queries<self::MAX_TERM_QUERIES) {
                 $queries++;
-                foreach(self::observedMulti($profile,$languages,$language) as $signature) $add($signature);
+                foreach(self::observedMulti($profile,$languages,$language,$window,$more) as $signature) $add($signature);
             }
             foreach (array_keys((array)($profile['taxonomy_rules']??array())) as $taxonomy) {
-                if(count($out)>=self::MAX_CANDIDATES || $queries>=self::MAX_TERM_QUERIES) return $out;
+                if(count($out)>=self::MAX_CANDIDATES || $queries>=self::MAX_TERM_QUERIES) {$more=true;return $out;}
                 if(!self::allows($profile,[$taxonomy=>'candidate'])) continue;
                 $queries++;
-                $execution=$languages->executeInLanguage($language,static function()use($taxonomy,$language,$languages,$profile){
-                    $terms=get_terms(['taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::MAX_CANDIDATES,'orderby'=>'term_id','order'=>'ASC']);
+                $execution=$languages->executeInLanguage($language,static function()use($taxonomy,$language,$languages,$profile,$window,&$more){
+                    $terms=get_terms(['taxonomy'=>$taxonomy,'hide_empty'=>true,'number'=>self::MAX_CANDIDATES,'offset'=>$window*self::MAX_CANDIDATES,'orderby'=>'term_id','order'=>'ASC']);
                     if(!is_array($terms)) return [];
+                    if(count($terms)>=self::MAX_CANDIDATES)$more=true;
                     $signatures=[];
                     foreach($terms as $term){
                         $slug=self::exactSlug($term,$taxonomy,$language,$languages);
@@ -168,9 +170,19 @@ final class AutomaticPublication {
         return $out;
     }
 
+    /** A bounded rotating inventory is discovery only, never publication evidence. */
+    public static function nextInventory(array $prior,array $batch,bool $more): array {
+        $window=max(0,(int)($prior['window']??0));
+        $existing=array_values(array_filter((array)($prior['signatures']??[]),'is_string'));
+        $combined=array_values(array_unique(array_merge($existing,$batch)));
+        return ['window'=>$more?min(10000,$window+1):0,
+            'signatures'=>array_slice($combined,-2000),'completed_cycle'=>!$more,
+            'truncated'=>count($combined)>2000];
+    }
+
     /** Only combinations attached to the SAME published object; never a
      * Cartesian product of unrelated site-wide taxonomy inventories. */
-    private static function observedMulti(array $profile,LanguageResolverInterface $languages,string $language): array {
+    private static function observedMulti(array $profile,LanguageResolverInterface $languages,string $language,int $window,bool &$more): array {
         if(!function_exists('get_posts') || !function_exists('wp_get_object_terms')) return [];
         $shapes=[];$taxonomies=[];
         foreach((array)($profile['allowed_taxonomy_sets']??[]) as $shape) {
@@ -182,15 +194,17 @@ final class AutomaticPublication {
             if(count($shapes)>=self::MAX_MULTI_SHAPES) break;
         }
         if(!$shapes) return [];
-        $execution=$languages->executeInLanguage($language,static function()use($profile,$languages,$language,$shapes,$taxonomies){
+        $execution=$languages->executeInLanguage($language,static function()use($profile,$languages,$language,$shapes,$taxonomies,$window,&$more){
             $out=[];$seenIds=[];
-            for($page=1;$page<=self::MAX_POST_PAGES;$page++){
+            $first=1+$window*self::MAX_POST_PAGES;
+            for($page=$first;$page<$first+self::MAX_POST_PAGES;$page++){
             $ids=get_posts(['post_type'=>array_values((array)$profile['post_types']),'post_status'=>'publish',
                 'has_password'=>false,'numberposts'=>self::POST_PAGE_SIZE,'paged'=>$page,'fields'=>'ids','orderby'=>'ID','order'=>'ASC',
                 'suppress_filters'=>false,'ignore_sticky_posts'=>true]);
             if(!is_array($ids) || !$ids) break;
             $ids=array_slice(array_values(array_unique(array_filter(array_map('intval',$ids)))),0,self::POST_PAGE_SIZE);
             $short=count($ids)<self::POST_PAGE_SIZE;
+            if(!$short&&$page===$first+self::MAX_POST_PAGES-1)$more=true;
             $ids=array_values(array_filter($ids,static fn($id)=>!isset($seenIds[$id])));
             if(!$ids) break;
             foreach($ids as $id) $seenIds[$id]=true;
@@ -223,7 +237,7 @@ final class AutomaticPublication {
                     foreach($rows as $row) {
                         $signature=self::signature($profile,$language,$row);
                         $out[$signature]=true;
-                        if(count($out)>=self::MAX_CANDIDATES) return array_keys($out);
+                        if(count($out)>=self::MAX_CANDIDATES) {$more=true;return array_keys($out);}
                     }
                 }
             }

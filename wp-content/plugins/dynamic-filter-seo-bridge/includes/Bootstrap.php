@@ -136,6 +136,8 @@ final class Bootstrap {
         $canonical=new CanonicalBuilder($this->config);
         $publicationCache=new PublicationCache($this->config);
         $publication=new PublicationRegistry($this->config,$profiles,$this->builder,$this->policy,$content,$gallery,$languages,new PublicationResultCountProbe($queryBindingResolver,$languages),$canonical,$publicationCache);
+        add_action('init',array($publication,'scheduleDiscovery'),30);
+        add_action(PublicationRegistry::DISCOVERY_HOOK,array($publication,'discoverNextBatch'));
         if($globalRuntimeEnabled){
             foreach($profiles->all() as $profile){
                 if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])&&!empty($profile['publication']['metadata'])){

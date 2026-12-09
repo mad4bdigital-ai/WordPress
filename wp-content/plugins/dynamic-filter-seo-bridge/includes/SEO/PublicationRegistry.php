@@ -18,6 +18,53 @@ final class PublicationRegistry {
 	private const MAX_PUBLICATION_URLS = 500;
 	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array(); private $renderObserver; private $liveObservationCache=array();
 	public function __construct(Configuration $config,ProfileRegistry $profiles,FilterContextBuilder $builder,IndexingPolicy $policy,ContentComposer $content,GalleryComposer $gallery,LanguageResolverInterface $languages,PublicationResultCountProbe $countProbe,CanonicalBuilder $canonical,?PublicationCache $cache=null){$this->config=$config;$this->profiles=$profiles;$this->builder=$builder;$this->policy=$policy;$this->content=$content;$this->gallery=$gallery;$this->languages=$languages;$this->countProbe=$countProbe;$this->canonical=$canonical;$this->cache=$cache;}
+    public const DISCOVERY_HOOK='dfsb_automatic_publication_discovery';
+
+    private function automaticProfiles(): array {
+        $out=[];
+        foreach($this->profiles->all() as $profile){
+            if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])
+                &&!empty($profile['publication']['metadata'])&&!empty($profile['publication']['sitemap'])){
+                $out[(string)$profile['id']]=$profile;
+            }
+        }
+        ksort($out,SORT_STRING);
+        return $out;
+    }
+
+    public function scheduleDiscovery(): void {
+        if(!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        if(!$this->config->enabled()||!$this->automaticProfiles()){
+            if(function_exists('wp_clear_scheduled_hook')&&wp_next_scheduled(self::DISCOVERY_HOOK))wp_clear_scheduled_hook(self::DISCOVERY_HOOK);
+            return;
+        }
+        if(!wp_next_scheduled(self::DISCOVERY_HOOK))wp_schedule_single_event(time()+300,self::DISCOVERY_HOOK);
+    }
+
+    public function discoverNextBatch(): void {
+        if(!$this->cache||!$this->config->enabled())return;
+        $profiles=$this->automaticProfiles();
+        if(!$profiles)return;
+        // Single WP-Cron job, one profile per execution. Cache identity already
+        // includes configuration revision and invalidation epoch.
+        $cursor=$this->cache->get('automatic-discovery-cursor');
+        $ids=array_keys($profiles);
+        $index=array_search((string)($cursor['next']??''),$ids,true);
+        if($index===false)$index=0;
+        $id=$ids[$index];$profile=$profiles[$id];
+        $key='automatic-discovery|'.$id;
+        try {
+            $prior=$this->cache->get($key)??[];
+            $more=false;
+            $batch=AutomaticPublication::signatures($profile,$this->languages,max(0,(int)($prior['window']??0)),$more);
+            $this->cache->set($key,AutomaticPublication::nextInventory($prior,$batch,$more));
+            $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
+            $this->signatureCache=[];
+        } finally {
+            $this->scheduleDiscovery();
+        }
+    }
+
     public function observeElementorWidget($html,$widget) {
         if(!is_string($html) || !$this->config->enabled() || ($_SERVER['REQUEST_METHOD']??'')!=='GET'
             || (function_exists('is_admin') && is_admin()) || (function_exists('is_user_logged_in') && is_user_logged_in())
@@ -94,7 +141,11 @@ final class PublicationRegistry {
 	private function publicationSignatures(array $profile):array {
         $key=(string)($profile['id']??'');
         if(!isset($this->signatureCache[$key])){
-            $this->signatureCache[$key]=AutomaticPublication::signatures($profile,$this->languages);
+            $initial=AutomaticPublication::signatures($profile,$this->languages);
+            $inventory=$this->cache&&!empty($profile['publication']['auto_publish'])?$this->cache->get('automatic-discovery|'.$key):null;
+            // Retain manual ordering; discovered candidates still go through
+            // exact current URL construction, provider/content and count policy.
+            $this->signatureCache[$key]=array_values(array_unique(array_merge($initial,(array)($inventory['signatures']??[]))));
         }
         return $this->signatureCache[$key];
     }

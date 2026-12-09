@@ -11,6 +11,11 @@ namespace {
     function get_terms($args){$GLOBALS['queries']++;return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];}
     function get_posts($args){
         check($args['post_status']==='publish' && $args['suppress_filters']===false && $args['has_password']===false && $args['numberposts']<=120,'unsafe discovery query');
+        if(!empty($GLOBALS['window_fixture'])){
+            $GLOBALS['pages'][]=$args['paged'];
+            if($args['paged']<=5)return range(100+120*($args['paged']-1),219+120*($args['paged']-1));
+            return $args['paged']===6?[700]:[];
+        }
         if(!empty($GLOBALS['paged_fixture'])){
             $GLOBALS['pages'][]=$args['paged'];
             return $args['paged']===1?range(100,219):($args['paged']===2?[220]:[]);
@@ -19,6 +24,9 @@ namespace {
     }
     function wp_get_object_terms($ids,$taxonomies,$args){
         check($args['fields']==='all_with_object_id','object membership required');
+        if(!empty($GLOBALS['window_fixture'])){
+            return in_array(700,$ids,true)?[new WP_Term(17,'destinations','later',700),new WP_Term(18,'types','cruise',700)]:[];
+        }
         if(!empty($GLOBALS['paged_fixture'])){
             return in_array(220,$ids,true)?[new WP_Term(7,'destinations','aswan',220),new WP_Term(8,'types','cruise',220)]:[];
         }
@@ -134,6 +142,16 @@ namespace {
     $background['profile']['publication']['require_elementor_content']=false;
     $background['profile']['publication']['require_result_count_parity_for_publication']=true;
     check($policy->decide($background)['index']===false,'provider observation must not stand in for full frontend parity');
+    $GLOBALS['window_fixture']=true;$GLOBALS['single_language']=true;$GLOBALS['pages']=[];
+    $more=false;$first=$helper::signatures($profile,$lang,0,$more);
+    check($more&&$GLOBALS['pages']===[1,2,3,4,5],'first discovery window did not report continuation');
+    $state=$helper::nextInventory([],$first,$more);
+    check($state['window']===1&&!$state['completed_cycle'],'cursor not advanced');
+    $GLOBALS['pages']=[];$next=$helper::signatures($profile,$lang,$state['window'],$more);
+    check(in_array('tours|en|destinations=later|types=cruise',$next,true)&&$GLOBALS['pages']===[6],'later window not discovered');
+    $state=$helper::nextInventory($state,$next,$more);
+    check($state['window']===0&&$state['completed_cycle']&&in_array('tours|en|destinations=later|types=cruise',$state['signatures'],true),'cycle did not retain later candidate');
+    check(count($helper::nextInventory([],array_map('strval',range(1,2100)),true)['signatures'])===2000,'inventory bound exceeded');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');
