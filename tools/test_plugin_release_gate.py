@@ -212,6 +212,48 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertTrue(row["review_inheritance_candidate"])
             self.assertEqual(row["changed_version_symbols"], ["ABK_CORE_VERSION"])
 
+    def test_nonfunctional_change_classes(self):
+        import tempfile, shutil
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args).stdout.strip()
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Fixture")
+            run("git", "config", "user.email", "fixture@example.invalid")
+            slug = "demo"
+            path = "wp-content/plugins/demo/demo.php"
+            main = root / path
+            main.parent.mkdir(parents=True)
+            old = "<?php\n/**\n * Plugin Name: Demo\n * Version: 1.0.0\n */\ndefine('DEMO_VERSION','1.0.0');\n// old comment\necho 1;\n"
+            main.write_text(old)
+            doc = main.parent / "README.md"
+            doc.write_text("Current plugin version: **1.0.0**.\nOld description.\n")
+            run("git","add","."); run("git","commit","-qm","base")
+            base = run("git","rev-parse","HEAD")
+            main.write_text(old.replace("1.0.0","1.0.1"))
+            doc.write_text("Current plugin version: **1.0.1**.\nNew description.\n")
+            run("git","add","."); run("git","commit","-qm","docs")
+            def impact():
+                return module.plugin_change_impact(base,"HEAD",slug,"1.0.0","1.0.1",path,repo=root)
+            r=impact()
+            self.assertEqual(r["classification"],"VERSION_AND_DOCUMENTATION_ONLY")
+            self.assertTrue(r["review_inheritance_candidate"])
+            self.assertTrue(r["documentation_review_required"])
+            self.assertEqual(r["documentation_paths"],["wp-content/plugins/demo/README.md"])
+            doc.write_text("Current plugin version: **1.0.0**.\nNew description.\n")
+            run("git","add","."); run("git","commit","-qm","stale")
+            self.assertFalse(impact()["review_inheritance_candidate"])
+            doc.write_text("Current plugin version: **1.0.1**.\nNew description.\n")
+            main.write_text(main.read_text().replace("// old comment","// new comment"))
+            run("git","add","."); run("git","commit","-qm","comment")
+            if shutil.which("php"):
+                self.assertEqual(impact()["classification"],"VERSION_AND_PHP_COMMENTS_ONLY")
+            self.assertFalse(impact()["review_inheritance_candidate"])
+            main.write_text(main.read_text().replace("echo 1;","echo 2;"))
+            run("git","add","."); run("git","commit","-qm","functional")
+            self.assertEqual(impact()["classification"],"SOURCE_REVIEW_REQUIRED")
+
     def test_metadata_equivalence_rejects_unrelated_changes(self):
         before = "<?php\n * Version: 1.2.7\ndefine('PLUGIN_VERSION', '1.2.7');\n"
         after = before.replace("1.2.7", "1.2.8")

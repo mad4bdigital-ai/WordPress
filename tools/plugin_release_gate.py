@@ -144,7 +144,7 @@ def release_file_plan(base, head, slug, old, current, target, main, read_current
             changes.append((path,revised))
     return changes
 
-def version_metadata_equivalence(before, after, old, new, pattern, *, entry=False):
+def restore_version_metadata(before, after, old, new, pattern, *, entry=False):
     """Prove the exact value substitutions on existing release declarations.
 
     No whitespace, comments, dependencies, PHP tokens or arbitrary matching
@@ -154,9 +154,9 @@ def version_metadata_equivalence(before, after, old, new, pattern, *, entry=Fals
         prior = release_declarations(before, pattern)
         current = release_declarations(after, pattern)
         if set(prior) != set(current):
-            return False
+            return None
         if not entry and (not prior or any(value != old for value, _ in prior.values())):
-            return False
+            return None
         edits = []
         for name, (value, _) in prior.items():
             actual, span = current[name]
@@ -164,22 +164,85 @@ def version_metadata_equivalence(before, after, old, new, pattern, *, entry=Fals
                 if entry and actual == old:
                     continue
                 if actual != new:
-                    return False
+                    return None
                 edits.append((span, old))
             elif actual != value:
-                return False
+                return None
         if entry:
             header = re.compile(r"(?m)^[ \t]*\*[ \t]*Version:[ \t]*([^ \t\r\n]+)[ \t]*\r?$")
             old_headers, new_headers = list(header.finditer(before)), list(header.finditer(after))
             if (len(old_headers) != 1 or len(new_headers) != 1
                     or old_headers[0].group(1) != old or new_headers[0].group(1) != new):
-                return False
+                return None
             edits.append((new_headers[0].span(1), old))
         for (start, end), value in sorted(edits, reverse=True):
             after = after[:start] + value + after[end:]
-        return after == before
+        return after
     except (TypeError, ValueError):
+        return None
+
+
+def version_metadata_equivalence(before, after, old, new, pattern, *, entry=False):
+    return restore_version_metadata(before, after, old, new, pattern, entry=entry) == before
+
+
+# Conventional root-level human documentation only. WordPress readme.txt,
+# config, executable examples, templates, added files and mode changes are
+# deliberately not included. Changed document text remains subject to review.
+DOCUMENTATION_NAMES = {"README.md", "readme.md", "CHANGELOG.md", "CHANGES.md", "HISTORY.md"}
+
+def documentation_delta(before, after, old, new, pattern=None):
+    if "\x00" in before or "\x00" in after or not after.strip():
         return False
+    if pattern is not None:
+        try:
+            a, b = release_declarations(before, pattern), release_declarations(after, pattern)
+            if set(a) != set(b):
+                return False
+            if any(value != old or b[name][0] != new for name, (value, _) in a.items()):
+                return False
+        except ValueError:
+            return False
+    return True
+
+
+def php_comment_fingerprint(source):
+    """Observe only lexical comment changes; never execute the input PHP.
+
+    Preserve docblocks, leading header comments, whitespace, token bytes and
+    line numbers. Even a matching digest is a diagnostic, not permission to
+    inherit source review: comments may be consumed by external tooling.
+    """
+    if len(source.encode("utf-8")) > 2 * 1024 * 1024:
+        return None
+    script = r'''
+$tokens = token_get_all(stream_get_contents(STDIN), TOKEN_PARSE);
+$seen = false;
+foreach ($tokens as &$t) {
+    if (!is_array($t)) { $seen = true; continue; }
+    if ($t[0] === T_COMMENT && $seen) {
+        $t[1] = preg_replace('/[^\r\n]/', '', $t[1]);
+    } elseif (!in_array($t[0], [T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+        $seen = true;
+    }
+}
+unset($t);
+echo hash('sha256', json_encode($tokens, JSON_THROW_ON_ERROR));
+'''
+    try:
+        result = subprocess.run(["php", "-r", script], input=source, text=True,
+                                capture_output=True, check=True, timeout=15)
+        value = result.stdout.strip()
+        return value if re.fullmatch(r"[a-f0-9]{64}", value) else None
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+
+
+def php_comments_only(before, after):
+    if before == after:
+        return False
+    a = php_comment_fingerprint(before)
+    return a is not None and a == php_comment_fingerprint(after)
 
 
 def owned_release_symbols(slug):
@@ -235,17 +298,28 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
         allowed = {main: ENTRY_RELEASE, prefix + "MAD4B-RUNTIME-BUILD.txt": BUILD_RELEASE,
                    prefix + "README.md": README_RELEASE, prefix + "readme.md": README_RELEASE}
         changed = []
+        documents = []
+        comments = []
         symbols = set()
         for index in range(0, len(parts) - 1, 2):
             fields = parts[index].decode("ascii").split()
             path = parts[index + 1].decode("utf-8")
             if (len(fields) != 5 or fields[0] != ":100644" or fields[1] != "100644"
-                    or fields[4] != "M" or path not in allowed or path in changed):
+                    or fields[4] != "M" or path in changed):
                 return result
             before = read_git("show", base + ":" + path).decode("utf-8")
             after = read_git("show", head + ":" + path).decode("utf-8")
-            if not version_metadata_equivalence(before, after, old, new, allowed[path], entry=path == main):
-                return result
+            pattern = allowed.get(path)
+            relative = path[len(prefix):]
+            restored = (restore_version_metadata(before, after, old, new, pattern, entry=path == main)
+                        if pattern is not None else None)
+            if restored != before:
+                if relative in DOCUMENTATION_NAMES and documentation_delta(before, after, old, new, pattern):
+                    documents.append(path)
+                elif path.endswith(".php") and php_comments_only(before, restored if path == main and restored is not None else after):
+                    comments.append(path)
+                else:
+                    return result
             if path == main:
                 symbols = changed_release_symbols(before, after)
                 prior_fields = release_declarations(before, ENTRY_RELEASE)
@@ -269,9 +343,15 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
         # Asset revisions and coincidentally equal dependency versions are
         # not evidence of source equivalence for review purposes.
         unowned = symbols - owned_release_symbols(slug)
-        result.update(classification="VERSION_DECLARATIONS_ONLY",
-                      review_inheritance_candidate=not unowned,
-                      metadata_paths=sorted(changed),
+        classification = ("VERSION_AND_PHP_COMMENTS_ONLY" if comments else
+                          "VERSION_AND_DOCUMENTATION_ONLY" if documents else
+                          "VERSION_DECLARATIONS_ONLY")
+        result.update(classification=classification,
+                      review_inheritance_candidate=not unowned and not comments,
+                      metadata_paths=sorted(set(changed)-set(documents)-set(comments)),
+                      documentation_paths=sorted(documents),
+                      documentation_review_required=bool(documents),
+                      php_comment_paths=sorted(comments),
                       changed_version_symbols=sorted(symbols),
                       unowned_version_symbols=sorted(unowned))
     except (OSError, UnicodeError, ValueError, subprocess.CalledProcessError):

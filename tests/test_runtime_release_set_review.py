@@ -120,6 +120,8 @@ class ReleaseReview(unittest.TestCase):
  def test_original_review_reuse_for_numeric_successor(self):
   import json
   self.plugin('mad4b-a','1.0.0',"define('MAD4B_A_VERSION', '1.0.0');")
+  readme=self.repo/'wp-content/plugins/mad4b-a/README.md'
+  readme.write_text('Original documentation.\n')
   prior=self.commit()
   registry=self.repo/'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
   registry.parent.mkdir(parents=True)
@@ -143,6 +145,12 @@ class ReleaseReview(unittest.TestCase):
   self.assertTrue(evidence['release_admission_required'])
   self.assertEqual(report['incremental_review']['historical_source_review_reused_components'],['mad4b-a'])
   self.assertFalse(report['release_certified'])
+  readme.write_text('Updated human documentation.\n')
+  docs=self.commit()
+  d=next(r for r in prepare(self.repo,base,docs)['components'] if r['plugin']=='mad4b-a')
+  self.assertTrue(d['source_review_reuse']['documentation_review_required'])
+  self.assertEqual(d['source_review_reuse']['change_classification'],'VERSION_AND_DOCUMENTATION_ONLY')
+  self.assertFalse(d['source_review_reuse']['authorizing'])
   self.plugin('mad4b-a','1.0.2',"define('MAD4B_A_VERSION', '1.0.2');",body='// actual source change')
   changed=self.commit()
   selected=next(r for r in prepare(self.repo,base,changed)['components'] if r['plugin']=='mad4b-a')

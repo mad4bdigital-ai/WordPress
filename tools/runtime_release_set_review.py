@@ -184,14 +184,16 @@ def inherit_source_review(repo, baseline, commit, slug, after, historical):
         from plugin_release_gate import plugin_change_impact
         impact = plugin_change_impact(prior, commit, slug, version, after['version'],
                                       after['entry'], repo=repo)
-        if (impact['classification'] != 'VERSION_DECLARATIONS_ONLY'
-                or not impact['review_inheritance_candidate']):
+        if not impact['review_inheritance_candidate']:
             return None
         return {'state': 'HISTORICAL_SOURCE_REVIEW_REUSED_CI_ONLY',
                 'prior_source_commit': prior, 'prior_version': version,
                 'source_commit': commit, 'source_version': after['version'],
                 'review_source_id': historical.get('id'),
                 'metadata_paths': impact['metadata_paths'],
+                'change_classification': impact['classification'],
+                'documentation_paths': impact.get('documentation_paths', []),
+                'documentation_review_required': impact.get('documentation_review_required', False),
                 'current_regression_tests_required': True,
                 'current_artifact_verification_required': True,
                 'dependency_review_required': True,
