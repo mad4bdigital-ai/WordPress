@@ -279,3 +279,7 @@ if (!class_exists('MAD4B_Tour_Viewpoint_Coverage_V1', false)) require_once __DIR
 if (!class_exists('MAD4B_Destination_Locale_Fallback', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-locale-fallback.php';
 if (!class_exists('MAD4B_Transport_Facts_Visibility_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-transport-facts-visibility-v1.php';
 if (!class_exists('MAD4B_UAEL_Server_Defer_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-uael-server-defer-v1.php';
+
+// Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
+if (!class_exists('MAD4B_Need_Help_Visibility_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-need-help-native-visibility.php';
+if (!class_exists('MAD4B_Universal_Reviews_Visibility_V2', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-single-reviews-native-visibility.php';
