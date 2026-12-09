@@ -540,3 +540,30 @@ check( 'HARD_BLOCK' === ( $preflight['disposition'] ?? '' ), 'Breakglass must ha
 check( in_array( 'breakglass_excluded', $preflight['reasons'] ?? array(), true ), 'Breakglass hard-block reason missing.' );
 check( $calls === MAD4B_SCP_Staging_Write_Authority::$calls && empty( $preflight['mutation_performed'] ), 'Breakglass preflight reached mutation.' );
 echo "Breakglass auto-reconciliation exclusion: PASS\n";
+
+ // A trusted, exact installed package with no binding work is an observation
+ // across all environments, not authorization of a candidate rebind.
+foreach ( array( 'staging', 'production', 'development', 'local' ) as $environment ) {
+ foreach ( array( 'current', 'not_required', 'unknown', 'untrusted', 'bad_manifest', 'foreign_site' ) as $case ) {
+  $target = setup_fixture();
+  MAD4B_SCP_Site_Profile::$environment = $environment;
+  MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+  if ('not_required' === $case) MAD4B_SCP_Staging_Write_Authority::$binding = array('required'=>false,'match'=>false);
+  elseif ('unknown' === $case) MAD4B_SCP_Staging_Write_Authority::$binding = array();
+  else {
+   foreach (array('source_commit_sha','build_fingerprint','package_manifest_digest','artifact_identity') as $key) {
+    MAD4B_SCP_Staging_Write_Authority::$binding['stored_'.$key]=$target[$key];
+    MAD4B_SCP_Staging_Write_Authority::$binding['current_'.$key]=$target[$key];
+   }
+  }
+  if ('untrusted' === $case) $target['release_root_trust_verified']=false;
+  if ('bad_manifest' === $case) $GLOBALS['integrity_failed']=true;
+  if ('foreign_site' === $case) MAD4B_SCP_Site_Profile::$origin_ok=false;
+  $calls=MAD4B_SCP_Staging_Write_Authority::$calls;
+  $result=MAD4B_SCP_Post_Update_Continuation::observed_reconciliation_preflight($target);
+  $expected=in_array($case,array('current','not_required'),true)?'NO_OP':'HARD_BLOCK';
+  check($expected===$result['disposition'] && !$result['mutation_performed'] && !$result['production_allowed'] && $calls===MAD4B_SCP_Staging_Write_Authority::$calls,'Environment-neutral no-op: '.$environment.'/'.$case);
+  if ('staging'!==$environment) check(empty($result['eligible']),'No non-Staging rebind authority');
+ }
+}
+echo "Environment-neutral verified no-op preflight: PASS (24 cases)\n";

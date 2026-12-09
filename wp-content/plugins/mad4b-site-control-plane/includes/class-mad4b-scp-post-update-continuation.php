@@ -448,10 +448,15 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		require_once __DIR__ . '/class-mad4b-scp-environment-convergence-policy.php';
 		$policy = MAD4B_SCP_Environment_Convergence_Policy::current();
 		$result['environment_policy'] = $policy['mode'];
-		if ( empty( $policy['auto_convergence_eligible'] ) || 'staging' !== $policy['environment'] ) {
+		// Verification of the installed package and the absence of a rebind
+		// requirement is meaningful in every environment. The actual candidate
+		// rebind executor retains its existing exact Staging authority boundary.
+		if ( true !== ( $policy['environment_authority_verified'] ?? null ) ) {
 			$result['reasons'][] = 'exact_nonproduction_environment_authority_required';
 			return $result;
 		}
+		$rebind_supported = ! empty( $policy['auto_convergence_eligible'] ) && 'staging' === $policy['environment'];
+		$result['automatic_rebind_supported'] = $rebind_supported;
 		if ( self::breakglass_enabled() ) {
 			$result['reasons'][] = 'breakglass_excluded';
 			return $result;
@@ -483,10 +488,18 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$binding = class_exists( 'MAD4B_SCP_Staging_Write_Authority' )
 			? MAD4B_SCP_Staging_Write_Authority::candidate_binding_status()
 			: array();
-		if ( empty( $binding['required'] ) || ! empty( $binding['match'] ) ) {
+		if ( ! is_array( $binding ) || ! is_bool( $binding['required'] ?? null ) || ! is_bool( $binding['match'] ?? null ) ) {
+			$result['reasons'][] = 'candidate_binding_observation_unavailable';
+			return $result;
+		}
+		if ( false === $binding['required'] || true === $binding['match'] ) {
 			$result['disposition'] = 'NO_OP';
-			$result['eligible'] = true;
-			$result['reasons'][] = empty( $binding['required'] ) ? 'candidate_binding_not_required' : 'candidate_binding_already_current';
+			$result['eligible'] = $rebind_supported;
+			$result['reasons'][] = false === $binding['required'] ? 'candidate_binding_not_required' : 'candidate_binding_already_current';
+			return $result;
+		}
+		if ( ! $rebind_supported ) {
+			$result['reasons'][] = 'candidate_rebind_executor_not_available_for_environment';
 			return $result;
 		}
 

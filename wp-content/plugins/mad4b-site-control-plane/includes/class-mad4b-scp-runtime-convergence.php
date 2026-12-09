@@ -2167,7 +2167,8 @@ final class MAD4B_SCP_Runtime_Convergence {
 			if ( class_exists( 'MAD4B_SCP_Schema_Lifecycle' ) && method_exists( 'MAD4B_SCP_Schema_Lifecycle', 'mark_current_package_applied' ) ) {
 				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 				if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
-				MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'runtime_convergence' );
+				if ( true !== MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'runtime_convergence' ) )
+					return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion is not durably verified.' );
 			}
 			if ( class_exists( 'MAD4B_SCP_Local_OAuth_Server', false ) && method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'converge_store_for_lifecycle' ) ) {
 				$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
