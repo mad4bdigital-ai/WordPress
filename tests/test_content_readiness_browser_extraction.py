@@ -93,7 +93,7 @@ APPROVED_CHANGES = [
                 // from the original SQL row. The keyset cursor must follow the
                 // ordered SQL IDs, not locale-filtered get_term() results.
                 if($term_ids&&((int)reset($term_ids)<=$last_term_id||(int)end($term_ids)<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
-                if($term_ids)$last_term_id=(int)end($term_ids)->term_id;
+                if($term_ids)$last_term_id=(int)end($term_ids);
 """, """                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
                 if($terms)$last_term_id=(int)end($terms)->term_id;
 """),
