@@ -13,11 +13,20 @@ class MAD4B_SCP_Post_Update_Continuation {
 }
 class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
     public static $calls = 0;
-    public static function can_execute() { return new WP_Error( 'oauth_required' ); }
-    public static function reconcile( $input ) { self::$calls++; throw new RuntimeException( 'No live grant mutation allowed in hermetic test' ); }
+    public static $authorized = false;
+    public static $result = null;
+    public static function can_execute() { return self::$authorized ? true : new WP_Error( 'oauth_required' ); }
+    public static function reconcile( $input ) {
+        if ( ! self::$authorized ) throw new RuntimeException( 'Unauthorized call' );
+        self::$calls++;
+        return self::$result; // Synthetic receipt only; no WordPress or grant storage.
+    }
 }
 class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
-    public static function plan() { throw new RuntimeException( 'No plan without OAuth' ); }
+    public static function plan() {
+        if ( ! MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized ) throw new RuntimeException( 'No plan without OAuth' );
+        return array( 'eligible' => true, 'blockers' => array(), 'write_binding' => array( 'expected_stale_grant_ids' => array() ) );
+    }
 }
 require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-approved-grant-recovery.php';
 $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
@@ -29,3 +38,29 @@ MAD4B_SCP_Post_Update_Continuation::$baseline = array( 'seal_verified' => true )
 $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
 if ( 'DEFER' !== $r['state'] || 'verified_oauth_step_up_required' !== $r['reason'] || MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls !== 0 ) throw new RuntimeException( 'Cron without OAuth must never mutate' );
 echo "POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)\n";
+
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized = true;
+$good = array( 'state'=>'candidate_rebound', 'runtime_reconciled'=>true, 'authority_ready'=>true,
+    'effective'=>true, 'candidate_binding_match'=>true, 'transport_grant_ready'=>true,
+    'candidate_binding_audit_recorded'=>true, 'mutation_performed'=>true, 'production_mutation'=>false,
+    'breakglass_included'=>false, 'candidate_rebound_without_grant_changes'=>true );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $good;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'COMPLETED' !== $r['state'] || true !== $r['mutation_performed'] || ! $r['result']['candidate_rebound'] )
+    throw new RuntimeException( 'Verified receipt must report committed recovery' );
+foreach ( array( 'runtime_reconciled', 'authority_ready', 'effective', 'candidate_binding_match',
+    'transport_grant_ready', 'candidate_binding_audit_recorded', 'mutation_performed',
+    'production_mutation', 'breakglass_included', 'state' ) as $field ) {
+    $bad = $good; unset( $bad[$field] );
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $bad;
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'BLOCKED' !== $r['state'] || 'reconciliation_result_not_verified' !== $r['reason']
+        || null !== $r['mutation_performed'] ) throw new RuntimeException( 'Missing receipt field: ' . $field );
+}
+foreach ( array( null, false, array_replace( $good, array( 'production_mutation'=>true ) ),
+    array_replace( $good, array( 'breakglass_included'=>true ) ), array_replace( $good, array( 'state'=>'pending' ) ) ) as $bad ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation::$result = $bad;
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'BLOCKED' !== $r['state'] || null !== $r['mutation_performed'] ) throw new RuntimeException( 'Invalid receipt must not complete' );
+}
+echo "POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)\n";

@@ -1107,6 +1107,8 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 				'candidate_binding_match' => ! empty( $binding['match'] ),
 				'candidate_rebound_without_grant_changes' => empty( $created_abilities ) && empty( $created_transport_abilities ) && empty( $revoked_stale_ids ),
 				'runtime_reconciled' => true,
+				// The audited commit point was reached, even for a binding no-op.
+				'mutation_performed' => true,
 				'authority_ready' => true,
 				'effective' => true,
 				'commit_point' => 'candidate_binding_transaction',

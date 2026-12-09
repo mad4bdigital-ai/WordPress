@@ -63,9 +63,27 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             $response['reason'] = sanitize_key( (string) $result->get_error_code() );
             return $response;
         }
+        // A successful transport return alone is not a committed recovery.
+        // Do not advertise completion on a partial or malformed readback.
+        if ( ! is_array( $result )
+            || ! in_array( $result['state'] ?? '', array( 'candidate_rebound', 'reconciled' ), true )
+            || true !== ( $result['runtime_reconciled'] ?? null )
+            || true !== ( $result['authority_ready'] ?? null )
+            || true !== ( $result['effective'] ?? null )
+            || true !== ( $result['candidate_binding_match'] ?? null )
+            || true !== ( $result['transport_grant_ready'] ?? null )
+            || true !== ( $result['candidate_binding_audit_recorded'] ?? null )
+            || true !== ( $result['mutation_performed'] ?? null )
+            || false !== ( $result['production_mutation'] ?? null )
+            || false !== ( $result['breakglass_included'] ?? null ) ) {
+            $response['state'] = 'BLOCKED';
+            $response['reason'] = 'reconciliation_result_not_verified';
+            $response['mutation_performed'] = null; // uncertain outcome; inspect, never blindly replay.
+            return $response;
+        }
         $response['state'] = 'COMPLETED';
         $response['reason'] = 'verified_audited_reconciliation';
-        $response['mutation_performed'] = ! empty( $result['mutation_performed'] );
+        $response['mutation_performed'] = true;
         $response['result'] = array( 'candidate_rebound' => ! empty( $result['candidate_rebound_without_grant_changes'] ) );
         return $response;
     }
