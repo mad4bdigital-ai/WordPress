@@ -315,3 +315,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-gallery-stage-policy-
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rate-facet-visibility-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-shared-query-v1.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-day-live-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-guide-daily-base-cost-v1.php';
