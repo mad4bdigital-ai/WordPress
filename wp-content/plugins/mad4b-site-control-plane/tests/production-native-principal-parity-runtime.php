@@ -32,7 +32,7 @@ class MAD4B_SCP_Governed_Runtime_Gates{
 }
 class MAD4B_SCP_Schema{static function is_ready(){return $GLOBALS['schema'];}}
 class MAD4B_SCP_Identity_Context{static function current(){return $GLOBALS['identity'];}}
-class MAD4B_SCP_Agent_Registry{}
+if ( ($argv[1] ?? '') !== 'no_registry' ) { class MAD4B_SCP_Agent_Registry{} }
 class MAD4B_SCP_OAuth_Resource_Bridge{
  static function verified_bearer_active(){return true;}
  static function verified_bearer_has_scope($scope){return $scope==='mad4b:read';}
@@ -75,6 +75,18 @@ if (($argv[1] ?? '')==='session') {
  exit;
 }
 ok('enrolled_native_wpcli_admin_can_write_without_oauth',$cls::can_mutate()===true);
+if ( ($argv[1] ?? '') === 'no_registry' ) {
+ ok('native_policy_does_not_depend_on_agent_registry',!class_exists('MAD4B_SCP_Agent_Registry') && $cls::can_mutate());
+ $GLOBALS['origin']=false;
+ ok('missing_site_binding_still_blocks_native_execution',!$cls::can_mutate());
+ $GLOBALS['origin']=true;$GLOBALS['env']='staging';
+ ok('staging_native_policy_without_agent_registry',$cls::can_mutate());
+ $GLOBALS['identity']=['authenticated'=>true,'subject_type'=>'service'];
+ ok('independent_subject_requires_registry',!$cls::can_mutate());
+ ok('no_registry_test_did_not_issue_grants',$GLOBALS['writes']===0);
+ echo json_encode(['state'=>'PASS','checks'=>$n,'mode'=>'no_registry'])."\n";
+ exit;
+}
 $GLOBALS['cli_user']='';ok('no_cli_user_must_not_impersonate_admin',!$cls::can_mutate());
 $GLOBALS['cli_user']='8';ok('mismatched_cli_user_denied',!$cls::can_mutate());
 $GLOBALS['cli_user']='7';$GLOBALS['identity']=['authenticated'=>true,'subject_type'=>'oauth','auth_method'=>'oauth2_bearer','origin'=>'mcp'];
@@ -88,6 +100,9 @@ $GLOBALS['identity']=[];$GLOBALS['enrolled']=false;ok('unenrolled_admin_denied',
 $GLOBALS['enrolled']=true;$GLOBALS['admin']=false;ok('reader_without_manage_options_denied',!$cls::can_mutate());
 $GLOBALS['admin']=true;$GLOBALS['write']=false;ok('site_write_feature_off_denied',!$cls::can_mutate());
 $GLOBALS['write']=true;$GLOBALS['origin']=false;ok('non_enrolled_origin_denied',!$cls::can_mutate());
+ok('verified_local_actor_classified_as_delegated_without_site_binding',MAD4B_SCP_Delegation_Mode::mode_for_identity([])===MAD4B_SCP_Delegation_Mode::DELEGATED);
+ok('missing_site_binding_never_skips_native_capability_check',is_wp_error(MAD4B_SCP_Delegation_Mode::authorize_ability([],'seo/update-meta',['post_id'=>1])));
+ok('missing_site_binding_cannot_borrow_independent_agent',!MAD4B_SCP_Delegation_Mode::agent_matches_user([],['wp_user_id'=>7]));
 $d=MAD4B_SCP_Delegation_Mode::diagnostic_status();
 ok('local CLI session observed without enrollment but no execution grant',$d['local_session_observed']&&!$d['site_origin_bound']&&!$d['execution_authorized']);
 $GLOBALS['cli_user']='8';

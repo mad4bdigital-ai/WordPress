@@ -37,7 +37,11 @@ final class MAD4B_SCP_Delegation_Mode {
         // Autonomous agents and Developer identities retain independent NHI.
         if ( in_array( $identity['subject_type'] ?? '', array( 'oauth', 'wp_app_password' ), true ) )
             return self::DELEGATED;
-        return self::verified_wordpress_user( $identity ) ? self::DELEGATED : self::INDEPENDENT;
+        // Classify an authenticated local WP session independently of site
+        // enrollment. A missing profile must not reclassify that user as an
+        // independent NHI or skip delegated capability checks.
+        // Actual execution still uses verified_wordpress_user().
+        return self::observe_wordpress_user( $identity ) ? self::DELEGATED : self::INDEPENDENT;
     }
 
     /**

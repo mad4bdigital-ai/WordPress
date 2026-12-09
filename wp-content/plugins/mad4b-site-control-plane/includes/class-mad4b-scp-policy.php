@@ -133,7 +133,7 @@ final class MAD4B_SCP_Policy {
             && ! empty( $gate['site_profile_governed_write_ready'] );
 		if ( empty( $gate['effective'] ) && ! $native_production_candidate ) return false;
 		if ( ! class_exists( 'MAD4B_SCP_Schema' ) || ! MAD4B_SCP_Schema::is_ready() ) return false;
-		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) || ! class_exists( 'MAD4B_SCP_Agent_Registry' ) ) return false;
+		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) ) return false;
 		$identity = MAD4B_SCP_Identity_Context::current();
 		if ( is_wp_error( $identity ) ) return false;
         // Native WordPress principal: the authenticated WP user is the actor.
@@ -161,7 +161,9 @@ final class MAD4B_SCP_Policy {
         // Independent NHI/MCP callers must still satisfy the original
         // Production mutation gate and their exact agent/grant policies.
         if ( empty( $gate['effective'] ) ) return false;
-		// Independent NHI still uses the existing exact agent/grant path.
+		// Only the independent Agent path requires its registry. Native users
+		// retain their original profile, capability and execution-boundary checks.
+		if ( ! class_exists( 'MAD4B_SCP_Agent_Registry' ) ) return false;
 		if ( ! MAD4B_SCP_Delegation_Mode::principal_allowed( $identity ) ) return false;
 		// Actor enrollment occurs only at the exact prepared write dispatch
 		// boundary (or explicitly scoped direct content mutation). This read-like
