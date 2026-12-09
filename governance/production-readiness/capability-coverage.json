@@ -34314,7 +34314,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-contract.py"
       ],
       "owner_role": "Technical source reviewer — nonauthorizing CI source review",
       "status": "reviewed_for_ci_only",
@@ -34322,8 +34322,8 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
-      "review_rationale": "Post-update grant recovery preserves exact current baseline and bounded recovery decisions; the changed runtime fixture verifies production behavior, consumed receipts, and safe no-op cases without issuing grants.",
-      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+      "review_rationale": "Post-update grant recovery preserves the exact current baseline and bounded recovery decisions. The changed source-owned contract regression validates recovery gates, nonproduction boundaries, and no implicit grant issuance.",
+      "execution_note": "Changed source-owned Python hermetic regression ran with exit code zero on PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; final exact-head readiness execution and GitHub CI remain required."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
@@ -34416,7 +34416,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py"
       ],
       "owner_role": "Technical source reviewer — nonauthorizing CI source review",
       "status": "reviewed_for_ci_only",
@@ -34424,8 +34424,8 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
-      "review_rationale": "Grant reconciliation planning is a nonauthorizing, source-observation preview; the changed owner grant preview fixture verifies bounded eligibility and leaves persisted grant mutation to separate explicit executor paths.",
-      "execution_note": "Selected changed hermetic regression passed with exit code zero on preceding PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; exact-head GitHub CI and live evidence remain separately required."
+      "review_rationale": "Grant reconciliation planning remains a nonauthorizing source-observation surface. The changed staging write-authority contract validates capability-scoped tenant admission and environment boundaries without issuing grants or enabling Production writes.",
+      "execution_note": "Changed source-owned Python hermetic regression ran with exit code zero on PR head 2593cd7b5bd26ad95b7764270796319d3e250be0; final exact-head readiness execution and GitHub CI remain required."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
