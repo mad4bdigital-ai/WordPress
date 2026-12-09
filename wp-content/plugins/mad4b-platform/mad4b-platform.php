@@ -292,3 +292,7 @@ if (!class_exists('MAD4B_Elementor_Copy_Coverage', false)) require_once __DIR__.
 
 // Taxonomy FAQ settings registration; native source loaded earlier in this plugin.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-settings.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dfsb-qa-panel-visibility-v1.php';
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-request-pay-token-visibility-v1.php';
