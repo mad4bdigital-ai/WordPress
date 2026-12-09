@@ -37,6 +37,12 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		if ( ! MAD4B_SCP_Schema::is_ready() || ! MAD4B_SCP_Schema::critical_ready() ) return false;
 		$state = get_option( self::STATE_OPTION, array() );
 		if ( ! is_array( $state ) ) $state = array();
+		// An unchanged, already finalized package does not need a new
+		// completion timestamp or another option write on every convergence.
+		if ( self::completion_matches( $state ) ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK );
+			return true;
+		}
 		$now = gmdate( 'c' );
 		$state['contract'] = self::CONTRACT;
 		$state['state'] = 'ready';
@@ -49,7 +55,26 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		$state['source'] = sanitize_key( (string) $source );
 		$state['attempted_at'] = isset( $state['attempted_at'] ) ? $state['attempted_at'] : $now;
 		$state['completed_at'] = $now;
+		if ( ! self::persist_completion( $state ) ) return false;
+		return true;
+	}
+
+	/** Package/schema metadata only; never changes execution authority. */
+	private static function completion_matches( array $state ) {
+		return self::CONTRACT === ( $state['contract'] ?? null )
+			&& 'ready' === ( $state['state'] ?? null )
+			&& '' === ( $state['error_code'] ?? null )
+			&& 0 === ( $state['attempts'] ?? null )
+			&& 0 === ( $state['next_attempt_at'] ?? null )
+			&& MAD4B_SCP_Schema::VERSION === ( $state['schema_version'] ?? null )
+			&& self::package_identity() === ( $state['package_identity'] ?? null )
+			&& self::package_identity() === ( $state['applied_package_identity'] ?? null );
+	}
+
+	private static function persist_completion( array $state ) {
 		update_option( self::STATE_OPTION, $state, false );
+		$stored = get_option( self::STATE_OPTION, null );
+		if ( ! is_array( $stored ) || $stored !== $state || ! self::completion_matches( $stored ) ) return false;
 		wp_clear_scheduled_hook( self::CRON_HOOK );
 		return true;
 	}
@@ -57,7 +82,11 @@ final class MAD4B_SCP_Schema_Lifecycle {
 	public static function needs_reconciliation() {
 		$state = get_option( self::STATE_OPTION, array() );
 		$applied = is_array( $state ) && isset( $state['applied_package_identity'] ) ? strtolower( (string) $state['applied_package_identity'] ) : '';
-		return ! MAD4B_SCP_Schema::is_ready() || ! hash_equals( self::package_identity(), $applied );
+		// Legacy completion markers remain readable; an explicitly failed
+		// lifecycle state must not be hidden by its previous applied identity.
+		$phase = is_array( $state ) ? ( $state['state'] ?? '' ) : '';
+		return ! MAD4B_SCP_Schema::is_ready() || ! hash_equals( self::package_identity(), $applied )
+			|| ( '' !== $phase && 'ready' !== $phase );
 	}
 
 	private static function restart_grace() {
@@ -271,8 +300,8 @@ final class MAD4B_SCP_Schema_Lifecycle {
 		$state['next_attempt_at'] = 0;
 		$state['applied_package_identity'] = self::package_identity();
 		$state['completed_at'] = gmdate( 'c' );
-		update_option( self::STATE_OPTION, $state, false );
-		wp_clear_scheduled_hook( self::CRON_HOOK );
+		if ( ! self::persist_completion( $state ) )
+			return new WP_Error( 'mad4b_schema_lifecycle_completion_readback_failed', 'Schema lifecycle completion could not be verified in persistent storage.' );
 		if ( class_exists( 'MAD4B_SCP_Runtime_Convergence' ) && method_exists( 'MAD4B_SCP_Runtime_Convergence', 'mark_activation_pending' ) ) MAD4B_SCP_Runtime_Convergence::mark_activation_pending();
 		return true;
 	}

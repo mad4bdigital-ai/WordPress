@@ -7,6 +7,7 @@ class MAD4B_SCP_Schema {
     const MIGRATION_ID = 'fixture-migration';
     public static $ready = true;
     public static function is_ready() { return self::$ready; }
+    public static function critical_ready() { return self::$ready; }
     public static function migration_contract_sha256() { return str_repeat( 'a', 64 ); }
 }
 class MAD4B_SCP_Runtime_Convergence {
@@ -16,6 +17,15 @@ class MAD4B_SCP_Runtime_Convergence {
     }
 }
 function get_option( $key, $default = false ) { return $GLOBALS['state'] ?? $default; }
+function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_-]/i', '', (string) $value ) ); }
+function update_option( $key, $value, $autoload = false ) {
+    ++$GLOBALS['writes'];
+    if ( ! empty( $GLOBALS['deny_write'] ) ) return false;
+    $GLOBALS['state'] = $value;
+    return true;
+}
+function wp_clear_scheduled_hook( $hook ) { ++$GLOBALS['clears']; }
+function wp_get_environment_type() { return $GLOBALS['environment']; }
 function absint( $value ) { return abs( (int) $value ); }
 function wp_next_scheduled( $hook ) { return false; }
 function wp_schedule_single_event( $when, $hook ) { ++$GLOBALS['scheduled']; return true; }
@@ -33,3 +43,26 @@ $GLOBALS['state']['applied_package_identity'] = str_repeat( 'b', 64 );
 MAD4B_SCP_Schema_Lifecycle::reconcile_scheduled();
 check( 2 === $GLOBALS['grace_reads'] && 2 === $GLOBALS['scheduled'], 'Changed schema identity bypassed original restart grace' );
 echo "PASS applied schema no-op; missing and changed schema preserve restart grace\n";
+
+$GLOBALS['writes'] = $GLOBALS['clears'] = 0;
+foreach ( array( 'production', 'staging', 'development', 'local' ) as $environment ) {
+    $GLOBALS['environment'] = $environment;
+    $GLOBALS['state'] = array();
+    $GLOBALS['deny_write'] = false;
+    check( true === MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'fixture' ), 'Completion readback: ' . $environment );
+    $state = $GLOBALS['state'];
+    $writes = $GLOBALS['writes'];
+    check( true === MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'fixture' ), 'Repeated completion: ' . $environment );
+    check( $writes === $GLOBALS['writes'] && $state === $GLOBALS['state'], 'No repeated metadata writes: ' . $environment );
+    $GLOBALS['state']['state'] = 'crypto_blocked';
+    check( MAD4B_SCP_Schema_Lifecycle::needs_reconciliation(), 'Previous identity cannot mask failed phase: ' . $environment );
+    $GLOBALS['deny_write'] = true;
+    $clears = $GLOBALS['clears'];
+    check( false === MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'fixture' ), 'Failed persistence detected: ' . $environment );
+    check( $clears === $GLOBALS['clears'], 'Failed persistence preserves scheduled hook: ' . $environment );
+    $GLOBALS['deny_write'] = false;
+    MAD4B_SCP_Schema::$ready = false;
+    check( false === MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'fixture' ), 'Physical readiness remains required: ' . $environment );
+    MAD4B_SCP_Schema::$ready = true;
+}
+echo "Environment-neutral schema completion: PASS (28 assertions)\n";
