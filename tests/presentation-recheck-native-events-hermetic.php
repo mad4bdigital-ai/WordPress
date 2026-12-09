@@ -12,6 +12,7 @@ $GLOBALS['wpdb']=new FixtureDB;
 $GLOBALS['fixture_posts']=[1=>new WP_Post(1,'page'),2=>new WP_Post(2,'elementor_library'),3=>new WP_Post(3,'elementor_library'),4=>new WP_Post(4,'page','draft'),5=>new WP_Post(5,'private_type'),6=>new WP_Post(6,'page')];
 $GLOBALS['fixture_options']=['elementor_active_kit'=>3];
 function get_post($id){return $GLOBALS['fixture_posts'][$id]??null;}
+function get_post_status($id){$post=get_post($id);return $post?$post->post_status:false;}
 function wp_is_post_revision($id){return $id===6;}
 function wp_is_post_autosave($id){return false;}
 function is_post_type_viewable($type){return $type==='page';}
