@@ -552,6 +552,26 @@ foreach ( array( 'staging', 'production', 'development', 'local' ) as $environme
 }
 echo "Environment-neutral verified no-op preflight: PASS (24 cases)\n";
 
+// Preview and actual permit consume the same prior authority evidence.
+$target = setup_fixture();
+$baseline_result = MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' );
+check( 'OBSERVED' === $baseline_result['state'], 'Common evidence baseline' );
+$baseline = $GLOBALS['baseline_option'];
+$project = new ReflectionMethod( MAD4B_SCP_Post_Update_Continuation::class, 'observed_authority_evidence' );
+if ( PHP_VERSION_ID < 80100 ) $project->setAccessible( true );
+MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
+MAD4B_SCP_Staging_Write_Authority::$binding['match'] = false;
+$prepared = MAD4B_SCP_Post_Update_Continuation::prepare_observed_update( $target, 'lease' );
+check( is_array( $prepared ) && ! empty( $prepared['active'] ), 'Common evidence actual permit' );
+$expected = $project->invoke( null, $baseline, $prepared['target_identity'], $prepared['release'] );
+foreach ( $expected as $field => $value ) check( array_key_exists( $field, $prepared ) && $prepared[$field] === $value, 'Common evidence field: ' . $field );
+check( count( $expected ) === 11, 'Complete authority evidence projection' );
+$legacy = $baseline;
+unset( $legacy['skills_enabled_before'], $legacy['approved_grants'], $legacy['write_contract_members'] );
+$legacy_projection = $project->invoke( null, $legacy, $prepared['target_identity'], $prepared['release'] );
+foreach ( array( 'skills_enabled_before', 'approved_grants', 'write_contract_members' ) as $field ) check( array_key_exists( $field, $legacy_projection ) && null === $legacy_projection[$field], 'Unknown legacy evidence preserved: ' . $field );
+echo "Common observed authority evidence: PASS\n";
+
 // Breakglass is process-global and is tested last so the fixture remains resettable.
 // Automatic reconciliation must hard-block before candidate-binding mutation.
 $target = setup_fixture();

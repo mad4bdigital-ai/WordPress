@@ -399,13 +399,10 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( self::permit_active( $current, true ) || is_array( $current ) && 'executing' === ( $current['state'] ?? '' ) ) return new WP_Error( 'mad4b_post_update_continuation_active_permit_exists', 'Another continuation is already active.' );
 		$permit = array( 'contract' => self::CONTRACT, 'permit_id' => wp_generate_uuid4(), 'generation' => (int) ( $current['generation'] ?? 0 ) + 1,
 			'state' => 'pending_convergence', 'classification' => self::CLASS_ZERO, 'classification_reasons' => array(), 'channel' => 'observed_manual_replacement',
-			'target_identity' => $target, 'release' => $release, 'site' => $baseline['site'], 'actor' => $baseline['actor'],
-			'previous_binding' => $baseline['previous_binding'], 'write_snapshot' => $baseline['write_snapshot'], 'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'write_contract_members' => $baseline['write_contract_members'] ?? null, 'baseline_digest' => self::digest( $baseline ),
-			'approved_grants' => $baseline['approved_grants'] ?? null,
-			'skills_enabled_before' => $baseline['skills_enabled_before'] ?? null,
+			'baseline_digest' => self::digest( $baseline ),
 			'authority_delta' => 'zero_required', 'mutation_class' => 'candidate_binding_only', 'production_allowed' => false, 'breakglass_allowed' => false,
-			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL );
+			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL )
+			+ self::observed_authority_evidence( $baseline, $target, $release );
 		$permit['update_plan_sha256'] = self::digest( array( 'target' => $target, 'baseline_digest' => $permit['baseline_digest'] ) );
 		$delta = self::classify_current_delta( $permit );
 		if ( self::CLASS_ZERO !== $delta['classification'] ) return new WP_Error( 'mad4b_observed_update_authority_delta', 'Automatic carry-forward requires identical contracts, grants, actor and Site Profile.', array( 'classification' => $delta['classification'], 'reasons' => $delta['reasons'], 'operation_state' => 'EXTERNAL_ACTION_REQUIRED' ) );
@@ -517,19 +514,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			return $result;
 		}
 
-		$preview = array(
-			'target_identity' => $target,
-			'release' => $release,
-			'site' => $baseline['site'],
-			'actor' => $baseline['actor'],
-			'previous_binding' => $baseline['previous_binding'],
-			'write_snapshot' => $baseline['write_snapshot'],
-			'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
-			'write_contract_members' => $baseline['write_contract_members'] ?? null,
-			'approved_grants' => $baseline['approved_grants'] ?? null,
-			'skills_enabled_before' => $baseline['skills_enabled_before'] ?? null,
-		);
+		$preview = self::observed_authority_evidence( $baseline, $target, $release );
 		$delta = self::classify_current_delta( $preview );
 		$result['write_contract_delta'] = $delta['write_contract_delta'];
 		$result['selective_reconciliation_plan'] = $delta['selective_reconciliation_plan'];
@@ -559,6 +544,23 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$result['eligible'] = true;
 		$result['reasons'] = array();
 		return $result;
+	}
+
+	/** Shared evidence projection; callers must independently verify the sealed baseline. */
+	private static function observed_authority_evidence( array $baseline, array $target, array $release ) {
+		return array(
+			'target_identity' => $target,
+			'release' => $release,
+			'site' => $baseline['site'],
+			'actor' => $baseline['actor'],
+			'previous_binding' => $baseline['previous_binding'],
+			'write_snapshot' => $baseline['write_snapshot'],
+			'transport_snapshot' => $baseline['transport_snapshot'],
+			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
+			'write_contract_members' => $baseline['write_contract_members'] ?? null,
+			'approved_grants' => $baseline['approved_grants'] ?? null,
+			'skills_enabled_before' => $baseline['skills_enabled_before'] ?? null,
+		);
 	}
 
 	private static function baseline_seal( array $baseline ) { unset( $baseline['seal'] ); return hash_hmac( 'sha256', self::digest( $baseline ), wp_salt( 'auth' ) ); }
