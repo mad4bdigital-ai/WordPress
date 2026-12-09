@@ -161,6 +161,8 @@ def version_metadata_equivalence(before, after, old, new, pattern, *, entry=Fals
         for name, (value, _) in prior.items():
             actual, span = current[name]
             if value == old:
+                if entry and actual == old:
+                    continue
                 if actual != new:
                     return False
                 edits.append((span, old))
@@ -246,6 +248,10 @@ def plugin_change_impact(base, head, slug, old, new, main, *, repo=None):
                 return result
             if path == main:
                 symbols = changed_release_symbols(before, after)
+                prior_fields = release_declarations(before, ENTRY_RELEASE)
+                if any(name in owned_release_symbols(slug) and value == old and name not in symbols
+                       for name, (value, _) in prior_fields.items()):
+                    return result
             changed.append(path)
         if main not in changed:
             return result
