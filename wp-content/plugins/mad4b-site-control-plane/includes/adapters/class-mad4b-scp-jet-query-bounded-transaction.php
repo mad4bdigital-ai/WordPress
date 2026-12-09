@@ -212,6 +212,78 @@ final class MAD4B_SCP_Jet_Query_Bounded_Transaction {
 			return self::error( $code );
 		}
 	}
+	/**
+	 * Internal candidate state for the existing reversible-adapter journal.
+	 * This is not a registered ability, a stored receipt, or a write grant.
+	 * Encode the serialized preimage losslessly for the journal's JSON envelope.
+	 */
+	public static function journal_state( $row ) {
+		if ( ! is_array( $row ) || ! isset( $row['id'], $row['args'] ) ||
+			! preg_match( '/^[1-9][0-9]*$/D', (string) $row['id'] ) ||
+			(int) $row['id'] < 1 || (string) (int) $row['id'] !== (string) $row['id'] ||
+			( $row['status'] ?? null ) !== 'query' || ! is_string( $row['args'] ) ||
+			strlen( $row['args'] ) > 131072 ) return self::error( 'query_journal_state_invalid' );
+		return array(
+			'contract' => 'mad4b.jet-query.journal-state.v1',
+			'query_id' => (string) $row['id'],
+			'row_sha256' => self::row_sha( $row ),
+			'args_base64' => base64_encode( $row['args'] ),
+		);
+	}
+	private static function journal_state_hash( array $state ) {
+		return hash( 'sha256', wp_json_encode( $state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+	}
+	/**
+	 * Derive the existing bounded reverse-CAS receipt from the original
+	 * journal's before/after hashes. This only plans; the central undo path
+	 * must still verify ownership, provider admission, expiry and claim intent.
+	 */
+	public static function journal_restore_plan( $row, array $target, array $before, array $record ) {
+		$current = self::journal_state( $row );
+		if ( is_wp_error( $current ) ) return $current;
+		$id = $current['query_id'];
+		$identity = $target['term_identity'] ?? null;
+		if ( ( $target['query_id'] ?? null ) !== $id ||
+			( $record['target_type'] ?? null ) !== 'jetengine-query' ||
+			( $record['target_id'] ?? null ) !== $id ||
+			( $record['ability_name'] ?? null ) !== 'jetengine/update-existing-query' ||
+			( $before['contract'] ?? null ) !== 'mad4b.jet-query.journal-state.v1' ||
+			( $before['query_id'] ?? null ) !== $id ||
+			! is_array( $identity ) || ! is_string( $before['args_base64'] ?? null ) ||
+			! is_string( $before['row_sha256'] ?? null ) ||
+			! is_string( $record['before_sha256'] ?? null ) ||
+			! is_string( $record['after_sha256'] ?? null ) ||
+			! hash_equals( $record['before_sha256'], self::journal_state_hash( $before ) ) ||
+			! hash_equals( $record['after_sha256'], self::journal_state_hash( $current ) ) )
+			return self::error( 'query_journal_binding_mismatch' );
+		if ( strlen( $before['args_base64'] ) > 174764 )
+			return self::error( 'query_journal_preimage_invalid' );
+		$raw = base64_decode( $before['args_base64'], true );
+		if ( ! is_string( $raw ) || base64_encode( $raw ) !== $before['args_base64'] )
+			return self::error( 'query_journal_preimage_invalid' );
+		$restored = $row;
+		$restored['args'] = $raw;
+		$reconstructed = self::journal_state( $restored );
+		if ( is_wp_error( $reconstructed ) || $reconstructed !== $before )
+			return self::error( 'query_journal_preimage_invalid' );
+		if ( ! self::native_local_term_proof( $row['args'], $raw, $identity, true ) )
+			return self::error( 'query_journal_term_unverified' );
+		// A genuine journaled no-op requires no reverse transaction.
+		if ( $current === $before )
+			return array( 'changed' => false, 'authorizing' => false, 'mutation_performed' => false );
+		if ( ! self::validate_exact_delta( $row['args'], $raw, $identity, true ) )
+			return self::error( 'query_journal_restore_unbounded' );
+		return array(
+			'changed' => true, 'authorizing' => false, 'mutation_performed' => false,
+			'receipt' => array(
+				'query_id' => (int) $id,
+				'expected_row_sha256' => $current['row_sha256'],
+				'expected_raw_args' => $row['args'],
+				'restore_raw_args' => $raw,
+				'term_identity' => $identity,
+			),
+		);
+	}
 	private static function require_native_write_authority() {
 		// Never treat a planner's non-authorizing receipt as a write grant.
 		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_options' ) )

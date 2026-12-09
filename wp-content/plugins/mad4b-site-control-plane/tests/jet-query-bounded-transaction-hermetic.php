@@ -239,5 +239,46 @@ namespace {
     check($uncertain->row['args']===$p['candidate_raw_args']&&$uncertain->commit_calls===1,'Committed effect retained without repeat write '.$case);
     check($uncertain->rollback_calls===(in_array($case,['lost_ack','throw_ack'],true)?1:0),'Rollback not attempted after acknowledged commit '.$case);
   }
+  // Use the exact existing journal's JSON state hash, not a second journal.
+  function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+  $hash_state=function($state){return hash('sha256',wp_json_encode($state,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));};
+  $journal_before=$c::journal_state($row);
+  $journal_store=new MemoryStore($row);
+  $journal_result=$c::apply_isolated($journal_store,$p);
+  $journal_after=$c::journal_state($journal_store->row);
+  $journal_target=['query_id'=>'186','term_identity'=>$decision['term_identity']];
+  $journal_record=['ability_name'=>'jetengine/update-existing-query','target_type'=>'jetengine-query','target_id'=>'186',
+    'before_sha256'=>$hash_state($journal_before),'after_sha256'=>$hash_state($journal_after)];
+  check(base64_decode($journal_before['args_base64'],true)===$row['args'],'Journal state preserves original raw bytes');
+  check(is_array($journal_result),'Existing bounded transaction produces journal candidate');
+  $plan=$c::journal_restore_plan($journal_store->row,$journal_target,$journal_before,$journal_record);
+  check(is_array($plan)&&$plan['changed']===true&&!$plan['authorizing']&&!$plan['mutation_performed'],'Restore plan remains nonauthorizing');
+  check($plan['receipt']===$journal_result['rollback'],'Durable state re-derives exact existing bounded receipt');
+  check($journal_store->commit_calls===1,'Planning makes no write');
+  $restored=$c::restore_isolated($journal_store,$plan['receipt']);
+  check(is_array($restored)&&$journal_store->row===$row,'Existing reverse CAS restores journal preimage in memory');
+  $altered=$journal_record;$altered['after_sha256']=str_repeat('f',64);
+  check(err($c::journal_restore_plan($journal_store->row,$journal_target,$journal_before,$altered))==='query_journal_binding_mismatch','Wrong after-state hash denied');
+  $after_row=$row;$after_row['args']=$p['candidate_raw_args'];
+  $altered=$journal_before;$altered['args_base64']=base64_encode('tampered');
+  check(err($c::journal_restore_plan($after_row,$journal_target,$altered,$journal_record))==='query_journal_binding_mismatch','Tampered before-state denied');
+  $drift=$after_row;$drift['labels']='unrelated concurrent edit';
+  check(err($c::journal_restore_plan($drift,$journal_target,$journal_before,$journal_record))==='query_journal_binding_mismatch','Unrelated row drift denied');
+  $altered=$journal_target;$altered['query_id']='999';
+  check(err($c::journal_restore_plan($after_row,$altered,$journal_before,$journal_record))==='query_journal_binding_mismatch','Foreign query identity denied');
+  $altered=$journal_target;$altered['term_identity']['language_code']='fr';
+  check(err($c::journal_restore_plan($after_row,$altered,$journal_before,$journal_record))==='query_journal_term_unverified','Changed semantic identity denied');
+  $forged=$row;$forged['labels']='foreign historical label';
+  $forged_state=$c::journal_state($forged);
+  $altered=$journal_record;$altered['before_sha256']=$hash_state($forged_state);
+  check(err($c::journal_restore_plan($after_row,$journal_target,$forged_state,$altered))==='query_journal_preimage_invalid','Unrelated historical field cannot be restored even with recalculated hash');
+  $noop_record=$journal_record;$noop_record['before_sha256']=$noop_record['after_sha256'];
+  $plan=$c::journal_restore_plan($after_row,$journal_target,$journal_after,$noop_record);
+  check(is_array($plan)&&$plan['changed']===false&&!isset($plan['receipt']),'Verified unchanged row needs no reverse CAS');
+  $oversize=$row;$oversize['args']=str_repeat('x',131073);
+  check(err($c::journal_state($oversize))==='query_journal_state_invalid','Oversized journal preimage rejected');
+  $binary=$row;$binary['args']="a\x00\xff";
+  $binary_state=$c::journal_state($binary);
+  check(base64_decode($binary_state['args_base64'],true)===$binary['args'],'Binary preimage encoding remains lossless');
   echo "TOTAL=$pass PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE\n";
 }
