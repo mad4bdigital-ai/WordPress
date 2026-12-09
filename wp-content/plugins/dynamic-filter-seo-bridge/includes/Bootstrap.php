@@ -140,6 +140,7 @@ final class Bootstrap {
             foreach($profiles->all() as $profile){
                 if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])&&!empty($profile['publication']['metadata'])){
                     add_action('shutdown',array($publication,'observeLiveProvider'),20);
+                    add_filter('elementor/widget/render_content',array($publication,'observeElementorWidget'),999,2);
                     break;
                 }
             }
@@ -165,6 +166,7 @@ final class Bootstrap {
         (new BrowserAcceptanceProvider($acceptanceProvider,function():array{return \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();}))->register();
 
         $provider=array($this,'context');
+        $seoProvider=function()use($publication):array{return $publication->withLiveRenderEvidence($this->context());};
         $evidenceProvider=function():array{return$this->builder?$this->builder->buildEvidence():array();};
         $slots=new ContentSlotRegistry('alpha13'===(string)$this->config->get('compatibility_profile',''));
         $catalog=new InventoryContentCatalog();
@@ -216,14 +218,14 @@ final class Bootstrap {
         // Resolve actual feature ownership afterwards, before normal init
         // consumers and parse_request. Never mutate vendor configuration.
         if($globalRuntimeEnabled&&$needsRankMath&&$compatibility->rankMath()){
-            add_action('init',function()use($provider,$content,$gallery,$canonical,$publication,$semanticCapabilities):void{
+            add_action('init',function()use($seoProvider,$content,$gallery,$canonical,$publication,$semanticCapabilities):void{
                 if(!NativeFeaturePriority::bridgeSeoFallbackAllowed()){return;}
-                (new MetadataAdapter($provider,$content,$gallery,$this->policy,$canonical,$publication))->register();
+                (new MetadataAdapter($seoProvider,$content,$gallery,$this->policy,$canonical,$publication))->register();
                 if(in_array('seo.sitemap',$semanticCapabilities,true)){(new PublicationSitemapRegistrar($publication))->register();}
             },-900);
         }
         if($globalRuntimeEnabled&&$needsWpml&&$compatibility->wpml()&&in_array('language.hreflang',$semanticCapabilities,true)){
-            (new HreflangAdapter($provider,$publication))->register();
+            (new HreflangAdapter($seoProvider,$publication))->register();
         }
 
         (new DecisionLogger($provider,$this->policy,$this->config))->register();

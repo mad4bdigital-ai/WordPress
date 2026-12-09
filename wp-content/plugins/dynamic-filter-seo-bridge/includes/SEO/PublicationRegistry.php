@@ -16,8 +16,38 @@ use WP_Term;
 
 final class PublicationRegistry {
 	private const MAX_PUBLICATION_URLS = 500;
-	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array();
+	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array(); private $renderObserver; private $liveObservationCache=array();
 	public function __construct(Configuration $config,ProfileRegistry $profiles,FilterContextBuilder $builder,IndexingPolicy $policy,ContentComposer $content,GalleryComposer $gallery,LanguageResolverInterface $languages,PublicationResultCountProbe $countProbe,CanonicalBuilder $canonical,?PublicationCache $cache=null){$this->config=$config;$this->profiles=$profiles;$this->builder=$builder;$this->policy=$policy;$this->content=$content;$this->gallery=$gallery;$this->languages=$languages;$this->countProbe=$countProbe;$this->canonical=$canonical;$this->cache=$cache;}
+    public function observeElementorWidget($html,$widget) {
+        if(!is_string($html) || !$this->config->enabled() || ($_SERVER['REQUEST_METHOD']??'')!=='GET'
+            || (function_exists('is_admin') && is_admin()) || (function_exists('is_user_logged_in') && is_user_logged_in())
+            || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) return $html;
+        if(!$this->renderObserver)$this->renderObserver=new RenderedContentObservation();
+        $this->renderObserver->capture($html);
+        return $html;
+    }
+
+    public function withLiveRenderEvidence(array $context): array {
+        if(!$this->cache || empty($context['authorizing']) || empty($context['global_enabled'])
+            || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])
+            || empty($context['result_count_authoritative']) || !empty($context['evidence_only'])
+            || !AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
+            || empty($context['profile']['publication']['require_elementor_content'])) return $context;
+        $key=AutomaticPublication::observationKey($context);
+        if($key==='')return $context;
+        if(!array_key_exists($key,$this->liveObservationCache)){
+            $row=$this->cache->get($key);
+            $this->liveObservationCache[$key]=is_array($row)&&!empty($row['server_rendered_content'])
+                ? [$row,$this->countProbe->resolve($context)] : [];
+        }
+        [$row,$probe]=array_pad($this->liveObservationCache[$key],2,[]);
+        if(AutomaticPublication::renderedContentMatches($context,$probe,$row,time())){
+            $context['automatic_provider_observation']=$row;
+            $context['publication_count_evidence']=$probe;
+        }
+        return $context;
+    }
+
     public function observeLiveProvider(): void {
         if (!$this->cache || !$this->config->enabled()
             || (function_exists('is_admin') && is_admin())
@@ -36,8 +66,14 @@ final class PublicationRegistry {
             $probe=$this->countProbe->resolve($context);
             $now=time();$row=AutomaticPublication::liveObservation($context,$probe,$now);
             if(!$row) return;
+            $rendered=$this->renderObserver?$this->renderObserver->proof($context):'';
+            if($rendered!=='') {
+                $row['server_rendered_content']=true;
+                $row['rendered_content_digest']=$rendered;
+            }
             $prior=$this->cache->get($row['key']);
             if(is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
+                && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
                 && $now-$prior['observed_at']<300) return;
             $this->cache->set($row['key'],$row);
         } catch (\Throwable $error) {

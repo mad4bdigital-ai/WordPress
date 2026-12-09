@@ -92,7 +92,7 @@ namespace {
         $wrong=$proof;$wrong[$field]=$value;check(!$helper::freshCountMatches($countContext,$wrong),'mismatched count proof admitted: '.$field);
     }
     $live=$countContext;
-    $live['scope']=['configuration_revision'=>'fixture-revision'];
+    $live['scope']=['configuration_revision'=>'fixture-revision'];$live['archive_path']='/tours/';
     $live['global_enabled']=true;$live['authorizing']=true;$live['evidence_origin']='authorizing_request';
     $live['provider_server_observed']=true;$live['result_count_source']='jet_engine_query_builder';
     $live['jet_smart_filters_provider']=['observed'=>true,'provider'=>'jet-engine','query_id'=>'archive'];
@@ -112,6 +112,25 @@ namespace {
     check($policy->decide($background)['index']===true,'fresh exact provider observation not consumed');
     $background['profile']['publication']['require_elementor_content']=true;
     check($policy->decide($background)['index']===false,'provider observation must not stand in for Elementor proof');
+    $renderContext=$background;
+    $renderContext['combo']=['title'=>'Cairo tours'];
+    $renderContext['terms']=['destination'=>['description'=>'Explore the historical monuments and local culture of Cairo with a qualified guide.']];
+    $render=new \DynamicFilterSEOBridge\SEO\RenderedContentObservation();
+    $render->capture('<h1>Cairo tours</h1><div hidden>Explore the historical monuments and local culture of Cairo with a qualified guide.</div>');
+    check($render->proof($renderContext)==='','hidden-only content admitted');
+    $render->capture('<script>Explore the historical monuments and local culture of Cairo with a qualified guide.</script>');
+    check($render->proof($renderContext)==='','script content admitted');
+    $render->capture('<div><p>Explore the historical monuments and local culture of Cairo with a qualified guide.</p></div>');
+    $digest=$render->proof($renderContext);check($digest!=='','matching server-rendered heading and copy not observed');
+    $renderRow=$row;$renderRow['server_rendered_content']=true;$renderRow['rendered_content_digest']=$digest;
+    $renderContext['automatic_provider_observation']=$renderRow;
+    check($policy->decide($renderContext)['index']===true,'exact server render proof not consumed');
+    $wrong=$renderContext;$wrong['terms']['destination']['description']='Changed content';
+    check($policy->decide($wrong)['index']===false,'changed content reused stale rendered evidence');
+    $wrong=$renderContext;$wrong['archive_path']='/other/';
+    check($policy->decide($wrong)['index']===false,'cross-archive evidence reused');
+    $renderContext['profile']['publication']['require_result_count_parity_for_publication']=true;
+    check($policy->decide($renderContext)['index']===false,'rendered HTML must not claim browser parity');
     $background['profile']['publication']['require_elementor_content']=false;
     $background['profile']['publication']['require_result_count_parity_for_publication']=true;
     check($policy->decide($background)['index']===false,'provider observation must not stand in for full frontend parity');

@@ -3,6 +3,8 @@ namespace DynamicFilterSEOBridge\SEO;
 
 use DynamicFilterSEOBridge\Language\LanguageResolverInterface;
 
+require_once __DIR__ . '/RenderedContentObservation.php';
+
 /** Bounded native discovery, never a standalone publication/configuration grant. */
 final class AutomaticPublication {
     private const MAX_CANDIDATES = 500;
@@ -68,7 +70,7 @@ final class AutomaticPublication {
         $filters=(array)($context['filters']??[]);ksort($filters,SORT_STRING);
         $identity=[defined('DFSB_VERSION')?DFSB_VERSION:'', (string)($context['scope']['configuration_revision']??''),
             (string)($context['profile_id']??''),(string)($context['provider']??''),
-            (string)($context['query_id']??''),(string)($context['language']??''),$filters];
+            (string)($context['query_id']??''),(string)($context['language']??''),(string)($context['archive_path']??''),$filters];
         if(in_array('',$identity,true) || !$filters) return '';
         return 'automatic-provider-observation|'.hash('sha256',json_encode($identity));
     }
@@ -108,6 +110,13 @@ final class AutomaticPublication {
             && is_int($row['count']??null) && $row['count']>0 && self::freshCountMatches($context,$probe)
             && $row['count']===(int)$probe['count'] && ($row['internal_query_id']??'')===$probe['internal_query_id']
             && ($row['custom_query_id']??'')===$probe['query_builder_custom_query_id'];
+    }
+
+    public static function renderedContentMatches(array $context,array $probe,array $row,int $now): bool {
+        $digest=RenderedContentObservation::digest($context);
+        return $digest!=='' && self::observationMatches($context,$probe,$row,$now)
+            && ($row['server_rendered_content']??null)===true
+            && ($row['rendered_content_digest']??'')===$digest;
     }
 
     private static function signature(array $profile,string $language,array $filters): string {
