@@ -158,5 +158,5 @@ HTML;
     }
 
 }
-add_action('wp_head',['MAD4B_Visible_Listing_Backgrounds_V1','boot_section_backgrounds'],-2);
-add_action('wp_head',['MAD4B_Visible_Listing_Backgrounds_V1','boot'],-1);
+add_action('wp_head',['MAD4B_Visible_Listing_Backgrounds_V1','boot_section_backgrounds'],-1);
+add_action('wp_head',['MAD4B_Visible_Listing_Backgrounds_V1','boot'],0);

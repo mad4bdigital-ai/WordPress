@@ -322,3 +322,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-guide-daily-base-cost
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
