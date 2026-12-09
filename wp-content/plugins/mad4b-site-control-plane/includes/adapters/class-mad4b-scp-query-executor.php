@@ -65,7 +65,7 @@ final class MAD4B_SCP_Query_Executor {
 
 	/** Native bounded update. Independent of fixture-only execution. */
     private static function reject( $code ) { return new WP_Error( $code, $code ); }
-    public static function update_existing_query( $input ) {
+    private static function prepare_existing_query( $input ) {
         if ( ! is_array( $input ) || ! function_exists( 'current_user_can' ) ||
              ! current_user_can( 'manage_options' ) ) return self::reject( 'query_update_admin_required' );
         $query_id = $input['query_id'] ?? null;
@@ -129,6 +129,14 @@ final class MAD4B_SCP_Query_Executor {
         );
         $prepared = $transaction::prepare( $row, $decision, array( $term, 'resolve' ) );
         if ( is_wp_error( $prepared ) ) return $prepared;
+        return array( 'row' => $row, 'prepared' => $prepared, 'local' => $local,
+            'target' => array( 'query_id' => $query_id, 'term_identity' => $decision['term_identity'] ) );
+    }
+    private static function query_store() {
+        global $wpdb;
+        if ( ! is_object( $wpdb ) || ! isset( $wpdb->prefix ) ||
+             ! preg_match( '/^[A-Za-z0-9_]+$/D', $wpdb->prefix ) )
+            return self::reject( 'query_update_storage_unavailable' );
         $native_data = null;
         $native_query_db = null;
         if ( class_exists( '\Jet_Engine\Query_Builder\Manager' ) ) {
@@ -140,8 +148,88 @@ final class MAD4B_SCP_Query_Executor {
             if ( is_object( $provider ) && isset( $provider->db ) && is_object( $provider->db ) )
                 $native_query_db = $provider->db;
         }
-        $store = new $store_class( $wpdb, $native_data, $native_query_db );
-        $result = $transaction::apply_isolated( $store, $prepared );
+        return new MAD4B_SCP_Jet_Query_Wpdb_Transaction_Store( $wpdb, $native_data, $native_query_db );
+    }
+
+    /** Internal adapter journal hooks; no registration or authorization effects. */
+    public static function capture_query_state( array $input ) {
+        $candidate = self::prepare_existing_query( $input );
+        if ( is_wp_error( $candidate ) ) return $candidate;
+        $state = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state( $candidate['row'] );
+        if ( is_wp_error( $state ) ) return $state;
+        return array( 'target_type' => 'jetengine-query',
+            'target_id' => $candidate['target']['query_id'], 'target' => $candidate['target'], 'state' => $state );
+    }
+    private static function read_query_row( array $target ) {
+        if ( ! current_user_can( 'manage_options' ) )
+            return self::reject( 'query_journal_admin_required' );
+        $id = $target['query_id'] ?? null;
+        if ( ! is_string( $id ) || ! preg_match( '/^[1-9][0-9]*$/D', $id ) ||
+            (string) (int) $id !== $id )
+            return self::reject( 'query_journal_target_invalid' );
+        $store = self::query_store();
+        if ( is_wp_error( $store ) ) return $store;
+        $row = $store->read_current( (int) $id );
+        if ( ! is_array( $row ) || (string) ( $row['id'] ?? '' ) !== $id )
+            return self::reject( 'query_journal_readback_unavailable' );
+        return array( 'row' => $row, 'store' => $store );
+    }
+    public static function read_query_state( array $target ) {
+        $observed = self::read_query_row( $target );
+        return is_wp_error( $observed ) ? $observed :
+            MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state( $observed['row'] );
+    }
+    /** Called only by the existing governed undo path after its durable claim. */
+    public static function restore_query_state( array $target, array $state, array $record ) {
+        if ( ! current_user_can( 'manage_options' ) ||
+             true !== MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard( 'jetengine', 'jetengine/update-existing-query' ) )
+            return self::reject( 'query_journal_restore_denied' );
+        $id = $record['mutation_id'] ?? null;
+        if ( ! is_string( $id ) || $id === '' || ! class_exists( 'MAD4B_SCP_Mutation_Manager' ) )
+            return self::reject( 'query_journal_undo_intent_missing' );
+        $claimed = MAD4B_SCP_Mutation_Manager::get( $id );
+        if ( ! is_array( $claimed ) || ( $claimed['status'] ?? null ) !== 'undo_pending' ||
+             ( $claimed['verification_code'] ?? null ) !== 'undo_intent_claimed' )
+            return self::reject( 'query_journal_undo_intent_missing' );
+        foreach ( array( 'mutation_id', 'ability_name', 'provider', 'target_type', 'target_id',
+            'before_sha256', 'after_sha256', 'rollback_payload_sha256' ) as $field ) {
+            if ( ! isset( $record[$field], $claimed[$field] ) || $record[$field] !== $claimed[$field] )
+                return self::reject( 'query_journal_undo_intent_changed' );
+        }
+        $raw = $claimed['rollback_payload'] ?? null;
+        if ( ! is_string( $raw ) || strlen( $raw ) > 262144 ||
+             ! hash_equals( $claimed['rollback_payload_sha256'], hash( 'sha256', $raw ) ) )
+            return self::reject( 'query_journal_undo_payload_invalid' );
+        $payload = json_decode( $raw, true );
+        if ( ! is_array( $payload ) ||
+             ( $payload['contract'] ?? null ) !== 'mad4b.rollback.adapter.v1' ||
+             ( $payload['adapter_id'] ?? null ) !== 'jetengine' ||
+             ( $payload['ability'] ?? null ) !== 'jetengine/update-existing-query' ||
+             ( $payload['restore_contract'] ?? null ) !== 'mad4b.rollback.jetengine-query.v1' ||
+             ( $payload['target'] ?? null ) !== $target || ( $payload['state'] ?? null ) !== $state )
+            return self::reject( 'query_journal_undo_payload_invalid' );
+        $observed = self::read_query_row( $target );
+        if ( is_wp_error( $observed ) ) return $observed;
+        $plan = MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_restore_plan( $observed['row'], $target, $state, $claimed );
+        if ( is_wp_error( $plan ) ) return $plan;
+        if ( ! $plan['changed'] ) return true;
+        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::restore_isolated( $observed['store'], $plan['receipt'] );
+        if ( is_wp_error( $result ) ) return $result;
+        if ( true !== ( $result['cache_reset_ok'] ?? false ) )
+            return new WP_Error( 'query_journal_restore_cache_unconfirmed', 'Query restored but cache delivery was not confirmed.',
+                array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+        return true;
+    }
+    public static function update_existing_query( $input ) {
+        $candidate = self::prepare_existing_query( $input );
+        if ( is_wp_error( $candidate ) ) return $candidate;
+        $prepared = $candidate['prepared'];
+        $query_id = $candidate['target']['query_id'];
+        $local = $candidate['local'];
+        $sha = $input['expected_args_sha256'];
+        $store = self::query_store();
+        if ( is_wp_error( $store ) ) return $store;
+        $result = MAD4B_SCP_Jet_Query_Bounded_Transaction::apply_isolated( $store, $prepared );
         if ( is_wp_error( $result ) ) return $result;
         return array(
             'contract' => 'mad4b.jet-query.existing-update.v1',

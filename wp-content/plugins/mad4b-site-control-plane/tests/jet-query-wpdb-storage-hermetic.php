@@ -2,7 +2,7 @@
 namespace {
  define('ABSPATH',__DIR__.'/'); define('ARRAY_A','ARRAY_A');
  class FakeQueryDb {
-  public $prefix='wp_'; public $row;public $backup;public $tx=false;public $engine='InnoDB';public $begin_count=0;public $commit_count=0;public $rollback_count=0;public $update_count=0;public $wrong_engine=false;public $external_tx=false;public $fail_commit=false;public $last_update_query='';
+  public $prefix='wp_'; public $terms='wp_terms';public $term_taxonomy='wp_term_taxonomy';public $row;public $backup;public $tx=false;public $engine='InnoDB';public $begin_count=0;public $commit_count=0;public $rollback_count=0;public $update_count=0;public $wrong_engine=false;public $external_tx=false;public $fail_commit=false;public $last_update_query='';
   public function __construct($row){$this->row=$row;}
   public function prepare($query,...$args){return json_encode(['template'=>$query,'args'=>$args]);}
   private function unpack($q){$x=json_decode($q,true);return is_array($x)&&isset($x['template'],$x['args'])?$x:null;}
@@ -15,7 +15,13 @@ namespace {
     if(!$this->tx||!is_int($id)||$id!==(int)$this->row['id']||$status!=='query'||$this->row['status']!=='query'||$old!==$this->row['args'])return 0;
     $this->row['args']=$replace;return 1;
   }
-  public function get_results($q,$mode){$x=$this->unpack($q);if(!$x||$mode!==ARRAY_A)return []; $locked=str_contains($x['template'],'LIMIT 2 FOR UPDATE');$plain=str_contains($x['template'],'LIMIT 2')&&!$locked; if(($locked&&!$this->tx)||(!$locked&&!$plain))return []; [$id,$status]=$x['args'];return $id===(int)$this->row['id']&&$status==='query'&&$this->row['status']==='query'?[$this->row]:[];}
+  public function get_results($q,$mode){$x=$this->unpack($q);if(!$x||$mode!==ARRAY_A)return [];
+    if(str_contains($x['template'],'JOIN `wp_icl_translations`')){
+      $args=$x['args'];$correct=str_contains($x['template'],'WHERE t.term_id=%d')?
+        $args===['tax_tour-types',2893,'tour-types']:$args===['tax_tour-types','tour-types','combined-tours','en'];
+      return $correct?[['term_id'=>'2893','slug'=>'combined-tours','taxonomy'=>'tour-types','term_taxonomy_id'=>'2902','language_code'=>'en']]:[];
+    }
+    $locked=str_contains($x['template'],'LIMIT 2 FOR UPDATE');$plain=str_contains($x['template'],'LIMIT 2')&&!$locked; if(($locked&&!$this->tx)||(!$locked&&!$plain))return []; [$id,$status]=$x['args'];return $id===(int)$this->row['id']&&$status==='query'&&$this->row['status']==='query'?[$this->row]:[];}
  }
  class NativeCacheStub {public $reset_count=0;public function reset_raw_cache(){++$this->reset_count;}}
  class NativeQueryCacheStub {public $query_cache=['query-186'=>'stale_native_result'];}
@@ -79,5 +85,67 @@ namespace {
  check($dstore->commit(),'Cache failure does not mask successful database commit');
  check($durable->row===$updated&&!$dstore->cache_reset_ok(),'Committed data retained and cache failure recorded');
  check($n>=30,'Full SQL storage test coverage complete');
+ // Actual JetEngine adapter hooks with synthetic authority and storage.
+ class WP_Error {private $code;function __construct($code,$message='',$data=null){$this->code=$code;}function get_error_code(){return $this->code;}}
+ function is_wp_error($x){return $x instanceof WP_Error;}
+ function current_user_can($cap){return $cap==='manage_options'&&($GLOBALS['qa_query_admin']??true);}
+ function taxonomy_exists($tax){return $tax==='tour-types';}
+ function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+ class Jet_Engine {}
+ class MAD4B_SCP_Adapter_Base {}
+ class MAD4B_SCP_Provider_Compatibility_Certification {
+  static function mutation_guard($provider,$ability){return $provider==='jetengine'&&$ability==='jetengine/update-existing-query'&&($GLOBALS['qa_query_certified']??true);}
+ }
+ class MAD4B_SCP_Mutation_Manager {
+  public static $row=null;
+  static function get($id){return (self::$row['mutation_id']??null)===$id?self::$row:null;}
+ }
+ require dirname(__DIR__).'/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+ $adapter=new MAD4B_SCP_JetEngine_Adapter();
+ $ability='jetengine/update-existing-query';
+ $args=['query_type'=>'posts','posts'=>['post_type'=>['tour'],'tax_query'=>[['_id'=>'exact-clause','taxonomy'=>'tour-types','field'=>'term_id','operator'=>'IN','terms'=>'0']]]];
+ $original=['id'=>'186','status'=>'query','labels'=>'unchanged','args'=>serialize($args)];
+ $wpdb=new FakeQueryDb($original);
+ $input=['query_id'=>'186','expected_args_sha256'=>hash('sha256',$original['args']),'taxonomy'=>'tour-types','term_slug'=>'combined-tours','language_code'=>'en'];
+ $capture=$adapter->capture_reversible_state($ability,$input);
+ check(is_array($capture)&&$capture['target_type']==='jetengine-query'&&$capture['target_id']==='186','Real adapter captures native query state');
+ check(base64_decode($capture['state']['args_base64'],true)===$original['args']&&$wpdb->begin_count===0,'Capture preserves exact bytes without write');
+ check($adapter->read_reversible_state($ability,$capture['target'])===$capture['state'],'Real adapter readback matches captured state');
+ $bad=$input;$bad['expected_args_sha256']=str_repeat('0',64);
+ check(is_wp_error($adapter->capture_reversible_state($ability,$bad))&&$wpdb->begin_count===0,'Capture refuses stale input');
+ $bad=$capture['target'];$bad['query_id']='0186';
+ check(is_wp_error($adapter->read_reversible_state($ability,$bad)),'Readback rejects noncanonical query identity');
+ $GLOBALS['qa_query_admin']=false;
+ check(is_wp_error($adapter->read_reversible_state($ability,$capture['target'])),'Readback requires current administrator');
+ $GLOBALS['qa_query_admin']=true;
+ $result=$adapter->update_existing_query($input);
+ check(is_array($result)&&$result['changed']&&$wpdb->update_count===1,'Real adapter forward path still works under existing mock certification');
+ $state=$adapter->read_reversible_state($ability,$capture['target']);
+ $hash=function($s){return hash('sha256',wp_json_encode($s,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));};
+ $payload=['contract'=>'mad4b.rollback.adapter.v1','adapter_id'=>'jetengine','ability'=>$ability,'restore_contract'=>'mad4b.rollback.jetengine-query.v1','target'=>$capture['target'],'state'=>$capture['state']];
+ $raw=wp_json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+ $record=['mutation_id'=>'fixture-original','status'=>'verified','ability_name'=>$ability,'provider'=>'jetengine','target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>$hash($capture['state']),'after_sha256'=>$hash($state),'rollback_payload'=>$raw,'rollback_payload_sha256'=>hash('sha256',$raw)];
+ $target=$capture['target'];$before=$capture['state'];
+ $deny=function($x,$code)use($wpdb){check(is_wp_error($x)&&$x->get_error_code()===$code&&$wpdb->update_count===1,'Restore denial: '.$code);};
+ $deny($adapter->restore_reversible_state($ability,$target,$before,$record),'query_journal_undo_intent_missing');
+ MAD4B_SCP_Mutation_Manager::$row=$record+['verification_code'=>'undo_intent_claimed'];
+ MAD4B_SCP_Mutation_Manager::$row['status']='undo_pending';
+ $GLOBALS['qa_query_certified']=false;
+ $deny($adapter->restore_reversible_state($ability,$target,$before,$record),'query_journal_restore_denied');
+ $GLOBALS['qa_query_certified']=true;
+ $GLOBALS['qa_query_admin']=false;
+ $deny($adapter->restore_reversible_state($ability,$target,$before,$record),'query_journal_restore_denied');
+ $GLOBALS['qa_query_admin']=true;
+ $bad=$record;$bad['after_sha256']=str_repeat('1',64);
+ $deny($adapter->restore_reversible_state($ability,$target,$before,$bad),'query_journal_undo_intent_changed');
+ $bad=$before;$bad['args_base64']=base64_encode('tampered');
+ $deny($adapter->restore_reversible_state($ability,$target,$bad,$record),'query_journal_undo_payload_invalid');
+ $wpdb->row['labels']='another writer';
+ $deny($adapter->restore_reversible_state($ability,$target,$before,$record),'query_journal_binding_mismatch');
+ $wpdb->row['labels']=$original['labels'];
+ check($adapter->restore_reversible_state($ability,$target,$before,$record)===true,'Actual adapter reverse CAS works with claimed synthetic journal');
+ check($wpdb->row===$original&&$wpdb->update_count===2,'Actual adapter restores byte-exact original row');
+ check($adapter->read_reversible_state($ability,$target)===$before,'Independent adapter readback confirms original state');
+ unset($GLOBALS['qa_query_certified'],$GLOBALS['qa_query_admin']);
  echo "TOTAL=$n PASS HERMETIC_FAKE_DB_NO_SITE_WRITE\n";
 }

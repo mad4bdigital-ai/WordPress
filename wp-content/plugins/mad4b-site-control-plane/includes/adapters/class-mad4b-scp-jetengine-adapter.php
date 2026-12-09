@@ -540,6 +540,10 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	public function capture_reversible_state( $ability_name, array $input ) {
+		if ( 'jetengine/update-existing-query' === $ability_name ) {
+			if ( ! $this->is_available() ) return $this->unavailable_error();
+			return MAD4B_SCP_Query_Executor::capture_query_state( $input );
+		}
 		if ( 'jetengine/update-post-meta' !== $ability_name ) return parent::capture_reversible_state( $ability_name, $input );
 		if ( ! $this->is_available() ) return $this->unavailable_error();
 		$id = isset( $input['post_id'] ) ? absint( $input['post_id'] ) : 0; $field = $this->validate_write_target( $id, $input );
@@ -551,6 +555,10 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		return array( 'target_type' => 'jetengine-post-meta', 'target_id' => $id . ':' . $field, 'target' => array( 'post_id' => $id, 'field' => $field ), 'state' => array( 'exists' => $exists, 'value' => $current ) );
 	}
 	public function read_reversible_state( $ability_name, array $target ) {
+		if ( 'jetengine/update-existing-query' === $ability_name ) {
+			if ( ! $this->is_available() ) return $this->unavailable_error();
+			return MAD4B_SCP_Query_Executor::read_query_state( $target );
+		}
 		if ( 'jetengine/update-post-meta' !== $ability_name ) return parent::read_reversible_state( $ability_name, $target );
 		$id = isset( $target['post_id'] ) ? absint( $target['post_id'] ) : 0; $field = isset( $target['field'] ) ? $this->exact_field_name( $target['field'] ) : new WP_Error( 'mad4b_jetengine_invalid_field', 'Missing field.' );
 		if ( is_wp_error( $field ) ) return $field;
@@ -561,6 +569,10 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		return $this->single_post_meta_state( $id, $field );
 	}
 	public function restore_reversible_state( $ability_name, array $target, array $state, array $record ) {
+		if ( 'jetengine/update-existing-query' === $ability_name ) {
+			if ( ! $this->is_available() ) return $this->unavailable_error();
+			return MAD4B_SCP_Query_Executor::restore_query_state( $target, $state, $record );
+		}
 		if ( 'jetengine/update-post-meta' !== $ability_name ) return parent::restore_reversible_state( $ability_name, $target, $state, $record );
 		$id = isset( $target['post_id'] ) ? absint( $target['post_id'] ) : 0; $field = isset( $target['field'] ) ? $this->exact_field_name( $target['field'] ) : new WP_Error( 'mad4b_jetengine_invalid_field', 'Missing field.' );
 		if ( is_wp_error( $field ) ) return $field;
