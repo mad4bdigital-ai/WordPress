@@ -513,7 +513,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		// not equivalent to a source tree that never had package provenance.
 		$required = ! empty( $current['available'] ) || ! empty( $current['manifest_present'] )
 			|| 'unbound' !== $stored['identity_completeness'] || ! empty( $status['candidate_bound_at'] )
-			|| self::CANDIDATE_BINDING_CONTRACT === ( $status['candidate_binding_contract'] ?? null );
+			|| true === ( $status['candidate_binding_invalidated'] ?? false );
 		$match = ! empty( $current['available'] )
 			&& $identity_complete
 			&& hash_equals( (string) $current['source_commit_sha'], $stored_sha )
@@ -932,6 +932,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			$next['package_manifest_digest'] = (string) $current['package_manifest_digest'];
 			$next['artifact_identity'] = (string) $current['artifact_identity'];
 			$next['candidate_bound_at'] = gmdate( 'c' );
+			unset( $next['candidate_binding_invalidated'] );
 			$updated = $wpdb->update(
 				$wpdb->options,
 				array( 'option_value' => maybe_serialize( $next ) ),
@@ -2345,14 +2346,13 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		}
 		if ( $changed ) {
 			// Never carry a binding from the superseded checkpoint into a new
-			// grant state. Preserve only the existing binding contract marker
-			// when the old ready checkpoint required binding, so removal of an
-			// installed manifest cannot disguise invalidation as legacy absence.
-			if ( is_array( $stored ) && ! empty( $stored['ready'] )
-				&& ( self::CANDIDATE_BINDING_CONTRACT === ( $stored['candidate_binding_contract'] ?? null )
+			// grant state. Record actual invalidation separately from legacy
+			// records containing only the contract name and no binding evidence.
+			if ( is_array( $stored )
+				&& ( true === ( $stored['candidate_binding_invalidated'] ?? false )
 					|| 'unbound' !== self::candidate_binding_snapshot( $stored )['identity_completeness']
 					|| ! empty( $stored['candidate_bound_at'] ) ) ) {
-				$status['candidate_binding_contract'] = self::CANDIDATE_BINDING_CONTRACT;
+				$status['candidate_binding_invalidated'] = true;
 			}
 			foreach ( array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at' ) as $key ) unset( $status[ $key ] );
 			if ( class_exists( 'MAD4B_SCP_Audit' ) ) {
@@ -2390,7 +2390,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			if ( self::CONTRACT === ( $stored['contract'] ?? null ) && 'ready' === ( $stored['state'] ?? null )
 				&& 0 === (int) $granted && 0 === (int) $revoked && 0 === (int) $subjects_disabled
 				&& empty( $status['broad_environment_grants_revoked'] ) && empty( $status['duplicate_exact_allow_grants_revoked'] ) ) {
-				foreach ( array( 'candidate_binding_contract', 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at' ) as $key ) {
+				foreach ( array( 'candidate_binding_contract', 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity', 'candidate_bound_at', 'candidate_binding_invalidated' ) as $key ) {
 					if ( array_key_exists( $key, $stored ) ) $status[ $key ] = $stored[ $key ];
 				}
 			}

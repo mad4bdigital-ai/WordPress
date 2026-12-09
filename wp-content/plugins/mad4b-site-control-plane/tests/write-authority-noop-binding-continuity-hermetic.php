@@ -32,7 +32,7 @@ foreach(['production','staging','development','local'] as $env){
   if($case==='duplicate_revoked')$status['duplicate_exact_allow_grants_revoked']=1;
   if($case==='unbound')$stored=$base;
   if($case==='changed_grant_missing_build'){$granted=1;$current=['available'=>false];}
-  if($case==='invalidated_marker'){$stored=$base+['candidate_binding_contract'=>$c::CANDIDATE_BINDING_CONTRACT];$current=['available'=>false];}
+  if($case==='invalidated_marker'){$stored=$base+['candidate_binding_invalidated'=>true];$current=['available'=>false];}
   if($case==='write_failed')$granted=1;
   $GLOBALS['fail_write']=$case==='write_failed';
   $GLOBALS['stored']=$stored;$GLOBALS['writes']=0;
