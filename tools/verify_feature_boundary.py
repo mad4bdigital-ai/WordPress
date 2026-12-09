@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -182,9 +183,117 @@ class GovernanceScopeError(RuntimeError):
         self.scope = scope
 
 
+def canonical_scope_path(path: object) -> bool:
+    return (type(path) is str and bool(path)
+            and all(part not in ("", ".", "..") for part in path.split("/"))
+            and not any(ord(c) < 32 or ord(c) == 127 for c in path)
+            and chr(92) not in path)
+
+
+def validate_scope_paths(paths: list[str]) -> bool:
+    return all(canonical_scope_path(p) for p in paths) and len(set(paths)) == len(paths)
+
+
+def qualification_inventory(base: str, head: str, changed: list[str]) -> dict:
+    """Branch-neutral, non-authorizing impact inventory for the exact Git diff.
+
+    Every path is classified once, including unknown components. Classification
+    is evidence for qualification, not permission to change or skip a gate.
+    """
+    if not validate_scope_paths(changed):
+        fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+    groups = {}
+    for path in sorted(changed):
+        if path.startswith(".github/workflows/"):
+            impact = "ci_workflow"
+        elif path in SENSITIVE_REPOSITORY_ROOT_PATHS or path.startswith((".github/", ".specify/", ".githooks/")):
+            impact = "repository_controls"
+        elif path.startswith("wp-content/plugins/"):
+            parts = path.split("/")
+            impact = "plugin:" + parts[2]
+        elif path.startswith("specs/"):
+            impact = "specification:" + path.split("/")[1]
+        elif path.startswith("governance/"):
+            impact = "readiness_evidence"
+        elif path.startswith("tests/"):
+            impact = "repository_tests"
+        elif path.startswith("tools/"):
+            impact = "repository_tools"
+        elif path.startswith("docs/"):
+            impact = "documentation"
+        else:
+            impact = "other_repository_source"
+        groups.setdefault(impact, []).append(path)
+    paths = sorted(changed)
+    digest = hashlib.sha256(json.dumps(
+        paths, ensure_ascii=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    return {
+        "contract": "mad4b.repository-qualification-inventory.v1",
+        "base_sha": base,
+        "head_sha": head,
+        "changed_paths_sha256": digest,
+        "changed_file_count": len(paths),
+        "impact_groups": groups,
+        "inventory_source": "git_diff",
+        "authorizing": False,
+        "waives_existing_checks": False,
+        "runtime_certification_inferred": False,
+    }
+
+
+def admits_mixed_scope_extension(catalog: dict, approved: set[str],
+                                 observed: set[str]) -> bool:
+    """Only baseline policy may admit additive ordinary paths.
+
+    Protected-root approval stays exact. An existing mixed binding is required;
+    this policy cannot grant a new root, change the approval identity, remove
+    approved paths, or admit changes to governance controls. Current-head
+    attestation and independent CI remain mandatory in the existing caller.
+    """
+    policy = catalog.get("mixed_scope_evolution")
+    if policy is None:
+        return False
+    if (not isinstance(policy, dict)
+            or set(policy) != {"contract", "allowed_added_path_prefixes",
+                               "allowed_added_exact_paths"}
+            or policy["contract"] != "mad4b.mixed-scope-evolution.v1"):
+        fail("REPOSITORY_MIXED_SCOPE_EVOLUTION_POLICY_INVALID")
+    prefixes = policy["allowed_added_path_prefixes"]
+    exact = policy["allowed_added_exact_paths"]
+    blocked = (".github/", ".specify/", ".githooks/", "tools/")
+    if (not isinstance(prefixes, list) or not isinstance(exact, list)
+            or any(type(p) is not str or not p.endswith("/")
+                   or not canonical_scope_path(p[:-1])
+                   or not p.startswith("wp-content/plugins/")
+                   or p.count("/") < 4
+                   for p in prefixes)
+            or any(not canonical_scope_path(p)
+                   or p in SENSITIVE_REPOSITORY_ROOT_PATHS
+                   or p.startswith(blocked) for p in exact)
+            or len(set(prefixes)) != len(prefixes)
+            or len(set(exact)) != len(exact)):
+        fail("REPOSITORY_MIXED_SCOPE_EVOLUTION_PATHS_INVALID")
+    # Never turn a root-of-trust or governance-support change into an
+    # evolving mixed grant. Release-critical workflows still need their
+    # existing explicit baseline binding and exact-head owner review.
+    roots = approved & SENSITIVE_REPOSITORY_ROOT_PATHS
+    if (not roots or not roots <= RELEASE_CRITICAL_ROOT_PATHS
+            or observed & SENSITIVE_REPOSITORY_ROOT_PATHS != roots
+            or not approved < observed):
+        return False
+    # A permitted subtree may contain protected descendants. The exact
+    # observed path and unchanged root set are checked, never just its prefix.
+    added = observed - approved
+    return all(canonical_scope_path(p)
+               and not p.startswith(blocked)
+               and p not in SENSITIVE_REPOSITORY_ROOT_PATHS
+               and (p in exact or starts_with_any(p, prefixes))
+               for p in added)
+
+
 def reviewed_mixed_scope(catalog: dict, branch: str, pr_number: int,
                          changed: list[str]) -> tuple[bool, str]:
-    """Read existing baseline-owned mixed grants; optional exact paths narrow a grant."""
+    """Read baseline-owned mixed grants; allow bounded ordinary evolution only by policy."""
     bindings = catalog.get("reviewed_mixed_integration_prs", [])
     if not isinstance(bindings, list):
         fail("REPOSITORY_MIXED_INTEGRATION_GRANTS_INVALID")
@@ -209,15 +318,15 @@ def reviewed_mixed_scope(catalog: dict, branch: str, pr_number: int,
         fail("REPOSITORY_MIXED_INTEGRATION_CATALOG_INVALID")
     paths = row["exact_paths"]
     if (not isinstance(paths, list) or not paths
-            or any(type(p) is not str or not p
-                   or any(part in ("", ".", "..") for part in p.split("/"))
-                   or any(ord(c) < 32 or ord(c) == 127 for c in p)
-                   or chr(92) in p for p in paths)
-            or len(set(paths)) != len(paths)):
+            or not validate_scope_paths(paths)):
         fail("REPOSITORY_MIXED_INTEGRATION_EXACT_PATHS_INVALID")
-    if set(paths) != set(changed):
-        fail("REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
-    return True, "exact_path_binding"
+    if not validate_scope_paths(changed):
+        fail("REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+    if set(paths) == set(changed):
+        return True, "exact_path_binding"
+    if admits_mixed_scope_extension(catalog, set(paths), set(changed)):
+        return True, "baseline_policy_scope_extension"
+    fail("REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
 
 
 def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
@@ -228,8 +337,31 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
     )
     if ancestry.returncode != 0:
         fail(f"FEATURE_BASE_NOT_ANCESTOR:base={base}:head={head}")
-    match = FEATURE_BRANCH_RE.match(head_branch)
     changed = changed_paths(base, head)
+    inventory = qualification_inventory(base, head, changed)
+    try:
+        result = verify_scope(base, head, head_branch, pr_number, changed)
+    except RuntimeError as exc:
+        exc.qualification_inventory = inventory
+        raise
+    result["qualification_inventory"] = inventory
+    result["qualification_state"] = {
+        "contract": "mad4b.repository-qualification-state.v1",
+        "inventory_status": "complete",
+        "boundary_status": "pass",
+        "owner_attestation_required": result["owner_attestation_required"],
+        "owner_attestation_verified_here": False,
+        "required_ci_verified_here": False,
+        "merge_authorized": False,
+        "production_authorized": False,
+    }
+    return result
+
+
+def verify_scope(base: str, head: str, head_branch: str, pr_number: int,
+                 changed: list[str]) -> dict:
+    """Apply existing baseline admission to the same discovered inventory."""
+    match = FEATURE_BRANCH_RE.match(head_branch)
     if not match:
         root_changes = sorted(
             p for p in changed
@@ -240,7 +372,8 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
             bootstrap = bootstrap_branch_match and int(pr_number or 0) == BOOTSTRAP_PR_NUMBER
             if bootstrap_branch_match and not bootstrap:
                 fail("REPOSITORY_BOOTSTRAP_PR_MISMATCH:" + str(pr_number or 0))
-            # Only an exact baseline-owned PR binding can admit mixed scope.
+            # A baseline-owned PR binding remains mandatory for protected roots.
+            # Only its ordinary additions may evolve under baseline-owned policy.
             # PR-supplied changes to this catalog cannot self-authorize.
             catalog = load_json_at(base, GRANT_CATALOG_PATH)
             mixed_scope = sorted(p for p in changed if p not in SENSITIVE_REPOSITORY_ROOT_PATHS)
@@ -262,6 +395,13 @@ def verify(base: str, head: str, head_branch: str, pr_number: int = 0) -> dict:
                 reviewed_mixed, binding_kind = reviewed_mixed_scope(
                     catalog, head_branch, pr_number, changed)
                 scope["mixed_review_binding"] = binding_kind
+                if binding_kind == "baseline_policy_scope_extension":
+                    approved = next(row["exact_paths"] for row in
+                                    catalog["reviewed_mixed_integration_prs"]
+                                    if row.get("branch") == head_branch
+                                    and row.get("pull_request") == pr_number)
+                    scope["scope_extension_policy_source"] = "base"
+                    scope["scope_extension_added_paths"] = sorted(set(changed) - set(approved))
                 if not (bootstrap or head_branch.startswith("chore/governance-")
                         or head_branch.startswith("gov/") or reviewed_mixed):
                     fail("REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN:" + head_branch)
@@ -505,6 +645,18 @@ def main() -> int:
         }
         if isinstance(exc, GovernanceScopeError):
             result["governance_scope"] = exc.scope
+        inventory = getattr(exc, "qualification_inventory", None)
+        if inventory is not None:
+            result["qualification_inventory"] = inventory
+            result["qualification_state"] = {
+                "contract": "mad4b.repository-qualification-state.v1",
+                "inventory_status": "complete",
+                "boundary_status": "fail",
+                "owner_attestation_verified_here": False,
+                "required_ci_verified_here": False,
+                "merge_authorized": False,
+                "production_authorized": False,
+            }
         if args.output:
             args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("FEATURE_BOUNDARY: FAIL:", exc)

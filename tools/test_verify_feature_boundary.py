@@ -531,4 +531,159 @@ with patch.object(mod.subprocess, "check_output",
     assert "--no-renames" in command.call_args.args[0]
     assert "-z" in command.call_args.args[0]
 
+# A single baseline policy admits ordinary additive paths without an additional
+# per-file governance PR. This is NOT a new protected-root grant.
+evolution_paths = [
+    ".github/workflows/mad4b-site-control-plane.yml",
+    "wp-content/plugins/mad4b-site-control-plane/includes/class-example.php",
+]
+evolution_branch = "fix/ordinary-extension-fixture"
+evolution_pr = 4321
+evolution_catalog = dict(GRANT_CATALOG)
+evolution_catalog["reviewed_mixed_integration_prs"] = [
+    {"branch": evolution_branch, "pull_request": evolution_pr, "exact_paths": evolution_paths},
+]
+evolution_catalog["mixed_scope_evolution"] = {
+    "contract": "mad4b.mixed-scope-evolution.v1",
+    "allowed_added_path_prefixes": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/",
+        "wp-content/plugins/mad4b-site-control-plane/assets/",
+        "wp-content/plugins/mad4b-site-control-plane/config/",
+        "wp-content/plugins/mad4b-site-control-plane/tests/",
+        "wp-content/plugins/mad4b-site-control-plane/docs/",
+        "wp-content/plugins/mad4b-site-control-plane/languages/"
+    ],
+    "allowed_added_exact_paths": [
+        "wp-content/plugins/mad4b-site-control-plane/README.md",
+        "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+        "governance/production-readiness/capability-coverage.json",
+        "specs/007-content-intelligence-workflow-platform/change-slices.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/historical-delivery-source-reviews.json"
+    ]
+}
+ordinary_test = "wp-content/plugins/mad4b-site-control-plane/tests/new-regression.php"
+ordinary_source = "wp-content/plugins/mad4b-site-control-plane/includes/new-source.php"
+historical_review = "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/historical-delivery-source-reviews.json"
+for additions in ([ordinary_test], [ordinary_source], [historical_review],
+                  [ordinary_test, ordinary_source, historical_review]):
+    evolved = run_case(evolution_paths + additions, branch=evolution_branch,
+                       pr_number=evolution_pr, grant_catalog=evolution_catalog)
+    assert evolved["mode"] == "reviewed_mixed_integration"
+    assert evolved["owner_attestation_required"] is True
+    assert evolved["owner_attestation_scope"] == "exact_head"
+    assert evolved["governance_scope"]["mixed_review_binding"] == "baseline_policy_scope_extension"
+    assert evolved["governance_scope"]["scope_extension_policy_source"] == "base"
+    assert evolved["governance_scope"]["scope_extension_added_paths"] == sorted(additions)
+    assert evolved["governance_scope"]["relationship_discovery_grants_authority"] is False
+    assert evolved["repository_root_changes"] == evolution_paths[:1]
+    state = evolved["qualification_state"]
+    assert state["boundary_status"] == "pass"
+    assert state["owner_attestation_required"] is True
+    assert state["owner_attestation_verified_here"] is False
+    assert state["required_ci_verified_here"] is False
+    assert state["merge_authorized"] is False
+    assert state["production_authorized"] is False
+unchanged_scope = run_case(evolution_paths, branch=evolution_branch,
+                           pr_number=evolution_pr, grant_catalog=evolution_catalog)
+assert unchanged_scope["governance_scope"]["mixed_review_binding"] == "exact_path_binding"
+
+for foreign in (
+    ".github/workflows/mad4b-release-verdict.yml",
+    ".github/workflows/mad4b-control-plane-package.yml",
+    ".github/workflows/new-unreviewed.yml",
+    ".github/mad4b-feature-boundary-grants.json",
+    "tools/verify_feature_boundary.py",
+    "tools/unreviewed.py",
+    "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-retirement-contract.py",
+    "wp-content/plugins/mad4b-site-control-plane/tests/repository-governance-bootstrap-tool-contract.py",
+    "specs/008-unreviewed/feature.json",
+    "wp-content/plugins/foreign-plugin/new.php",
+    "wp-content/plugins/mad4b-site-control-plane/private/new.php",
+):
+    run_case(evolution_paths + [foreign], branch=evolution_branch,
+             pr_number=evolution_pr, grant_catalog=evolution_catalog,
+             expect_error="REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+for invalid in ("wp-content/plugins/mad4b-site-control-plane/tests/../unsafe.php",
+                "wp-content/plugins/mad4b-site-control-plane/tests//unsafe.php"):
+    run_case(evolution_paths + [invalid], branch=evolution_branch,
+             pr_number=evolution_pr, grant_catalog=evolution_catalog,
+             expect_error="REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+run_case(evolution_paths + [ordinary_test, ordinary_test], branch=evolution_branch,
+         pr_number=evolution_pr, grant_catalog=evolution_catalog,
+         expect_error="REPOSITORY_MIXED_INTEGRATION_OBSERVED_PATHS_INVALID")
+run_case([evolution_paths[0], ordinary_test], branch=evolution_branch,
+         pr_number=evolution_pr, grant_catalog=evolution_catalog,
+         expect_error="REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+for wrong_branch, wrong_pr in ((evolution_branch, evolution_pr + 1),
+                               ("fix/unbound-extension", evolution_pr)):
+    run_case(evolution_paths + [ordinary_test], branch=wrong_branch,
+             pr_number=wrong_pr, grant_catalog=evolution_catalog,
+             expect_error="REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN")
+without_policy = dict(evolution_catalog)
+without_policy.pop("mixed_scope_evolution")
+run_case(evolution_paths + [ordinary_test], branch=evolution_branch,
+         pr_number=evolution_pr, grant_catalog=without_policy,
+         expect_error="REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+
+# A root-of-trust policy change cannot be given evolving ordinary scope.
+root_catalog = dict(evolution_catalog)
+root_paths = [".github/mad4b-feature-boundary-grants.json", evolution_paths[1]]
+root_catalog["reviewed_mixed_integration_prs"] = [
+    {"branch": evolution_branch, "pull_request": evolution_pr, "exact_paths": root_paths},
+]
+run_case(root_paths + [ordinary_test], branch=evolution_branch,
+         pr_number=evolution_pr, grant_catalog=root_catalog,
+         expect_error="REPOSITORY_MIXED_INTEGRATION_EXACT_SCOPE_MISMATCH")
+# Invalid policy configuration fails closed, even from a trusted baseline.
+for key, value in (("allowed_added_path_prefixes", ["wp-content/plugins/"]),
+                   ("allowed_added_exact_paths", [".github/workflows/mad4b-release-verdict.yml"]),
+                   ("allowed_added_path_prefixes", [None])):
+    invalid_policy = dict(evolution_catalog)
+    invalid_policy["mixed_scope_evolution"] = dict(evolution_catalog["mixed_scope_evolution"])
+    invalid_policy["mixed_scope_evolution"][key] = value
+    run_case(evolution_paths + [ordinary_test], branch=evolution_branch,
+             pr_number=evolution_pr, grant_catalog=invalid_policy,
+             expect_error="REPOSITORY_MIXED_SCOPE_EVOLUTION_PATHS_INVALID")
+print("MIXED_SCOPE_EVOLUTION: PASS (bounded additions, root binding, exact-head review, negative cases)")
+
+# Unified impact evidence applies to every branch type and cannot grant admission.
+qualification_paths = [
+    ".github/workflows/mad4b-site-control-plane.yml",
+    ".github/mad4b-feature-boundary-grants.json",
+    "wp-content/plugins/mad4b-site-control-plane/tests/example.php",
+    "wp-content/plugins/another-plugin/example.php",
+    "specs/007-example/feature.json",
+    "governance/production-readiness/capability-coverage.json",
+    "tests/fixture.py", "tools/example.py", "docs/example.md", "other.txt",
+]
+inventory = mod.qualification_inventory(BASE, HEAD, qualification_paths)
+assert inventory == mod.qualification_inventory(BASE, HEAD, list(reversed(qualification_paths)))
+assert inventory["changed_file_count"] == len(qualification_paths)
+assert sorted(p for group in inventory["impact_groups"].values() for p in group) == sorted(qualification_paths)
+assert inventory["impact_groups"]["ci_workflow"] == qualification_paths[:1]
+assert inventory["impact_groups"]["repository_controls"] == qualification_paths[1:2]
+assert inventory["impact_groups"]["plugin:another-plugin"] == qualification_paths[3:4]
+assert inventory["authorizing"] is False and inventory["waives_existing_checks"] is False
+assert inventory["runtime_certification_inferred"] is False
+assert inventory["changed_paths_sha256"] != mod.qualification_inventory(
+    BASE, HEAD, qualification_paths[:-1])["changed_paths_sha256"]
+for branch in ("fix/ordinary-example", "integration/example", "gov/example"):
+    accepted = run_case(["docs/example.md"], branch=branch)
+    assert accepted["qualification_inventory"] == mod.qualification_inventory(
+        BASE, HEAD, ["docs/example.md"])
+    assert accepted["qualification_state"]["merge_authorized"] is False
+    assert accepted["qualification_state"]["boundary_status"] == "pass"
+for branch in ("fix/unreviewed-example", "integration/unreviewed-example"):
+    with patch.object(mod.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+         patch.object(mod, "changed_paths", return_value=qualification_paths), \
+         patch.object(mod, "load_json_at", side_effect=fake_load):
+        try:
+            mod.verify(BASE, HEAD, branch, 9000)
+        except mod.GovernanceScopeError as error:
+            assert error.qualification_inventory == inventory
+            assert "REPOSITORY_ROOT_CHANGE_BRANCH_FORBIDDEN" in str(error)
+        else:
+            raise AssertionError("Unified impact inventory must never authorize unreviewed roots")
+print("UNIFIED_QUALIFICATION_INVENTORY: PASS (branch-neutral evidence, complete coverage, no admission bypass)")
+
 print("mad4b.repository-feature-boundary.v1: PASS")
