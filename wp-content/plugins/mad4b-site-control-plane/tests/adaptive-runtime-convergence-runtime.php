@@ -67,6 +67,10 @@ class MAD4B_SCP_Staging_Write_Authority {
  }
 }
 class MAD4B_SCP_Schema { static function is_ready() { return true; } }
+class MAD4B_SCP_Skill_Runtime_Certification {
+ static $live = array();
+ static function current_status() { return self::$live; }
+}
 class MAD4B_SCP_Skill_Provider_Discovery {
  static $calls = 0; static $state = 'ready'; static $inspect_ready = true; static $conflicts = array();
  static function reconcile() {
@@ -448,6 +452,36 @@ $retry['failure_code']='runtime_observation_failed';$retry['failure_state']='RET
 $GLOBALS['options'][MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION]=$retry;
 MAD4B_SCP_Adaptive_Runtime_Convergence::maybe_schedule();
 check($GLOBALS['scheduled']>=$retry['retry_not_before'] && get_option(MAD4B_SCP_Adaptive_Runtime_Convergence::EVENT_OPTION)===$retry,'lost retry ignored existing backoff');
+
+// A fresh, exact local file inspection is enough to avoid re-installation.
+// It deliberately does not assert external build certification.
+$checks = array_fill_keys( array('site_profile_enrolled','skills_feature_enabled','storage_initialized','seed_pack_ready','provider_reconciliation_ready','provider_mutation_absent','provider_skill_delete_absent'), true );
+$checks['build_provenance_identity_ready'] = false;
+$live = array('ready'=>false,'persistence'=>'read_only_live_inspection','checks'=>$checks,'repair_guidance'=>array('skills_reconcile_required'=>false));
+$method = new ReflectionMethod(MAD4B_SCP_Adaptive_Runtime_Convergence::class,'managed_skill_files_current');
+if(PHP_VERSION_ID<80100)$method->setAccessible(true);
+foreach(array('current','historical','unknown','seed_drift','provider_drift','missing_check','unsafe_provider','truthy_check') as $case){
+ $candidate=$live;
+ if($case==='historical')$candidate['persistence']='historical_evidence_only';
+ if($case==='unknown')$candidate['repair_guidance']['skills_reconcile_required']=null;
+ if($case==='seed_drift')$candidate['checks']['seed_pack_ready']=false;
+ if($case==='provider_drift')$candidate['checks']['provider_reconciliation_ready']=false;
+ if($case==='missing_check')unset($candidate['checks']['storage_initialized']);
+ if($case==='unsafe_provider')$candidate['checks']['provider_mutation_absent']=false;
+ if($case==='truthy_check')$candidate['checks']['provider_reconciliation_ready']='true';
+ MAD4B_SCP_Skill_Runtime_Certification::$live=$candidate;
+ check($method->invoke(null)===($case==='current'),'File observation scope: '.$case);
+}
+MAD4B_SCP_Skill_Runtime_Certification::$live=$live;
+MAD4B_SCP_Provider_Compatibility_Certification::$version='8.99.140';
+$before_skills=MAD4B_SCP_Skill_Provider_Discovery::$calls;
+MAD4B_SCP_Adaptive_Runtime_Convergence::enqueue();
+MAD4B_SCP_Adaptive_Runtime_Convergence::observe();MAD4B_SCP_Adaptive_Runtime_Convergence::observe();
+$observed_skills=MAD4B_SCP_Adaptive_Runtime_Convergence::status()['managed_skills'];
+check($before_skills===MAD4B_SCP_Skill_Provider_Discovery::$calls,'Healthy local files must not trigger installer');
+check('RECONCILED'===$observed_skills['state']&&false===$observed_skills['reconciliation_performed']&&true===$observed_skills['readback_verified'],'No-op must report actual inspection, not a repair');
+MAD4B_SCP_Skill_Runtime_Certification::$live=[];
+echo "Adaptive local file independence: PASS (8 evidence + 2 worker checks)\n";
 
 // A disabled WP-Cron scheduler cannot promise hands-off observation even in
 // Staging. No read should repair or mutate the current persisted receipt.
