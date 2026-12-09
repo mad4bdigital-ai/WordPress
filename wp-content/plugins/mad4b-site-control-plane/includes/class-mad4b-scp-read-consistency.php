@@ -714,6 +714,19 @@ final class MAD4B_SCP_Read_Consistency {
 		// This is diagnostic projection only, never an execution grant.
 		$identity = isset( $sections['identity']['checks'] ) && is_array( $sections['identity']['checks'] )
 			? $sections['identity']['checks'] : array();
+		$environment = isset( $snapshot['environment'] ) ? sanitize_key( (string) $snapshot['environment'] ) : '';
+		$build_identity = isset( $identity['build']['summary'] ) && is_array( $identity['build']['summary'] ) ? $identity['build']['summary'] : array();
+		// Missing package evidence is not a grant delta. Repair the installation
+		// first, without assigning authority or selecting a Staging-only action.
+		$package_identity_missing = ! empty( $write['candidate_binding_required'] )
+			&& array_key_exists( 'source_commit_sha', $build_identity )
+			&& ( ! self::is_sha( $build_identity['source_commit_sha'], 40 )
+				|| ! self::is_sha( $build_identity['build_fingerprint'] ?? '', 64 )
+				|| ! self::is_sha( $build_identity['package_manifest_digest'] ?? '', 64 )
+				|| ! is_string( $build_identity['artifact_identity'] ?? null )
+				|| '' === trim( $build_identity['artifact_identity'] ) );
+		$authority_action = 'staging' === $environment ? 'reconcile_exact_staging_write_authority' : 'inspect_existing_write_authority';
+		if ( $package_identity_missing ) $authority_action = 'inspect_installed_package_provenance';
 		$site_bound = ! empty( $identity['site_profile']['summary']['exact_profile_bound'] );
 		$build_loaded = isset( $identity['build']['state'] ) && 'ready' === $identity['build']['state'];
 		$connection_read_ready = isset( $identity['connection']['subject_ready'] ) && true === $identity['connection']['subject_ready'];
@@ -741,6 +754,10 @@ final class MAD4B_SCP_Read_Consistency {
 
 		$reasons = self::bounded_scalar_list( $subject_blockers, 12 );
 		$actions = array();
+		if ( $package_identity_missing ) {
+			$reasons[] = 'installed_package_identity_incomplete';
+			$actions[] = 'inspect_installed_package_provenance';
+		}
 		$blocking = false;
 		if ( false === $adapter_lifecycle_ready ) {
 			$reasons[] = 'adapter_ability_lifecycle_incomplete';
@@ -748,15 +765,15 @@ final class MAD4B_SCP_Read_Consistency {
 		}
 		if ( false === $write_ready ) {
 			$reasons[] = 'write_authority_not_current';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		if ( false === $candidate_match ) {
 			$reasons[] = 'runtime_authority_candidate_not_reconciled';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		if ( false === $grant_snapshot_ready ) {
 			$reasons[] = 'exact_write_grants_not_current';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		foreach ( isset( $write['current_readiness_blockers'] ) && is_array( $write['current_readiness_blockers'] ) ? $write['current_readiness_blockers'] : array() as $reason ) {
 			$reason = sanitize_key( (string) $reason );
@@ -809,7 +826,7 @@ final class MAD4B_SCP_Read_Consistency {
 		return array(
 			'contract' => self::SESSION_SAFE_OPERATOR_SUMMARY_CONTRACT,
 			'state' => $state,
-			'effective_environment' => isset( $snapshot['environment'] ) ? sanitize_key( (string) $snapshot['environment'] ) : '',
+			'effective_environment' => $environment,
 			'reasons' => $reasons,
 			'next_actions' => $actions,
 			'readiness' => $readiness,
@@ -1728,16 +1745,30 @@ final class MAD4B_SCP_Read_Consistency {
 		// Dependency order is independent of the order blockers were collected.
 		// Never ask for grant convergence while its runtime or writer is blocked.
 		$operator_actions = array_values( array_intersect( array(
+			'inspect_installed_package_provenance',
 			'deploy_exact_certified_runtime_release',
 			'inspect_database_writer_topology',
 			'repair_query_monitor_db_attribution_then_retry',
 			'inspect_operational_readiness',
 			'repair_adapter_ability_lifecycle_registration',
 			'reconcile_exact_staging_write_authority',
+			'inspect_existing_write_authority',
 			'reconcile_managed_skills',
 		), $operator_actions ) );
 		foreach ( $operator_actions as $action ) {
 			$action = sanitize_key( (string) $action );
+			if ( 'inspect_installed_package_provenance' === $action || 'inspect_existing_write_authority' === $action ) {
+				return array(
+					'action' => $action,
+					'ability' => '',
+					'why' => 'inspect_installed_package_provenance' === $action
+						? 'verify_or_restore_the_exact_certified_package_before_authority_reconciliation'
+						: 'inspect_existing_environment_specific_grants_without_staging_enrollment_or_privilege_changes',
+					'read_only' => true,
+					'explicit_authority_required' => false,
+					'automatic_apply_allowed' => false,
+				);
+			}
 			if ( 'repair_adapter_ability_lifecycle_registration' === $action ) {
 				return array(
 					'action' => 'materialize_governed_read_adapter_lifecycle_then_retry',

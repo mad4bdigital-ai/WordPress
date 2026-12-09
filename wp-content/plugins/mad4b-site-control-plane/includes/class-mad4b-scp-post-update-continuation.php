@@ -102,6 +102,9 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			);
 		}
 		$write_snapshot = self::write_snapshot( $plan );
+		// Carry exact historical grant evidence into the sealed continuation
+		// for capability-local diagnostics. Missing evidence never grants access.
+		$observed_grants = self::approved_grant_pairs( $write_snapshot );
 		$write_contracts = self::write_contract_fingerprint( $contract_members );
 		if ( '' === $write_contracts ) return new WP_Error( 'mad4b_post_update_continuation_contract_unavailable', 'Exact write contracts must be observed before preparing update continuation.' );
 		$update_plan_sha256 = strtolower( trim( (string) $update_plan_sha256 ) );
@@ -158,6 +161,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'write_snapshot' => $write_snapshot,
 			'write_contract_fingerprint' => $write_contracts,
 			'write_contract_members' => $contract_members,
+			'approved_grants' => is_array( $observed_grants ) ? $observed_grants : null,
 			'transport_snapshot' => $transport,
 			'previous_binding' => $previous_binding,
 			'authority_delta' => 'zero_required',
@@ -369,6 +373,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'target_identity' => $target, 'release' => $release, 'site' => $baseline['site'], 'actor' => $baseline['actor'],
 			'previous_binding' => $baseline['previous_binding'], 'write_snapshot' => $baseline['write_snapshot'], 'transport_snapshot' => $baseline['transport_snapshot'],
 			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'write_contract_members' => $baseline['write_contract_members'] ?? null, 'baseline_digest' => self::digest( $baseline ),
+			'approved_grants' => $baseline['approved_grants'] ?? null,
 			'authority_delta' => 'zero_required', 'mutation_class' => 'candidate_binding_only', 'production_allowed' => false, 'breakglass_allowed' => false,
 			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL );
 		$permit['update_plan_sha256'] = self::digest( array( 'target' => $target, 'baseline_digest' => $permit['baseline_digest'] ) );
