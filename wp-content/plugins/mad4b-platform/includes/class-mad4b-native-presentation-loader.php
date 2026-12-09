@@ -222,6 +222,13 @@ final class MAD4B_Native_Presentation_Loader_V1 {
                  ['Presentation_Policy_Context_v1'],'class'],
             ], ['service_channel_owner','service_channel_mode','service_channel_allowed'], [], false);
         }
+        if (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED
+            && !(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED)) {
+            self::$results['service_visibility']=self::group([
+                ['modules/presentation/098-service-visibility-elementor.php',
+                 ['service_visibility_choices','service_visibility_active'],'function'],
+            ], ['service_channel_allowed','service_visible_in_current_page']);
+        }
         // Navigation retains the existing policy owner and runtime decisions.
         self::$results['navigation'] = self::group(self::navigation_modules(),
             ['service_channel_allowed'], ['Presentation_Policy_Context_v1']);
@@ -257,8 +264,9 @@ final class MAD4B_Native_Presentation_Loader_V1 {
     /** Experience resolves its brand context at plugins_loaded priority 110. */
     public static function boot_brand_tags(): void {
         if (function_exists('company_brand_presentation_context')) return;
-        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
-            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+        $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+        $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+        if ($presentation===$commerce
             || !function_exists('company_brand_context') || did_action('elementor/dynamic_tags/register')
             || did_action('init')) return;
         $file = dirname(__DIR__).'/modules/presentation/company-brand-dynamic-tags.php';
@@ -277,8 +285,9 @@ final class MAD4B_Native_Presentation_Loader_V1 {
     public static function boot_taxonomy_archive_tag(): void {
         if (function_exists('shared_archive_presentation_current') || class_exists('Shared_Taxonomy_Archive_Dynamic_Tag',false)
             || class_exists('MAD4B_MU_File_Resolver_V1',false)) return;
-        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
-            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
+        $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+        $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+        if ($presentation===$commerce
             || !class_exists('MAD4B_Commerce_Modules_V1',false)
             || !class_exists('MAD4B_Company_Runtime_Capability_Contract_V1',false)
             || !function_exists('service_channel_allowed') || did_action('elementor/dynamic_tags/register')
