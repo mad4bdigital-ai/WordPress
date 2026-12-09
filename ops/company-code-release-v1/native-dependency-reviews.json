@@ -99,7 +99,6 @@
     "scope": "shared_runtime",
     "reason": "Profile Manager adds only the auto_publish checkbox to the existing bounded structured profile mutation. Existing manage_options, action nonce, configuration revision, option lease, global-off editing boundary and exact persisted readback remain unchanged. Candidate discovery and eligibility are tested separately for same-object combinations, missing translations, thin content, authoritative counts and AJAX denial. CI evidence only; no live or deployment authority.",
     "tests": [
-      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-admin-action-contract.py",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },

@@ -72,5 +72,20 @@ namespace {
     check($policy->decide($multi)['index']===false,'optional-content setting must not promote thin automatic page');
     $multi['content_readiness']=['ready'=>true];$multi['result_count_authoritative']=false;
     check($policy->decide($multi)['index']===false,'unverified pair count admitted');
+    // Native dependency runner executes hermetic PHP fixtures. Verify the
+    // actual admin source boundary here as well as in the Python UI contract.
+    $admin=file_get_contents($root.'Admin/PublicationPage.php');
+    $start=strpos($admin,'public function saveStructuredProfile():void{');
+    $end=strpos($admin,'private function jsonDownload',$start);
+    $save=substr($admin,$start,$end-$start);
+    $write=strpos($save,'$pub[\'auto_publish\']=isset($_POST[\'auto_publish\'])');
+    check($write!==false,'automatic publication setting not persisted');
+    foreach (["current_user_can('manage_options')","checkActionNonce('etg_dfsb_save_structured_profile'","OptionMutationGate::acquire(Configuration::OPTION_NAME)",
+        'hash_equals($expectedRevision,$this->config->revision())','$this->config->enabled()'] as $guard) {
+        $position=strpos($save,$guard);
+        check($position!==false&&$position<$write,'admin guard missing before automatic setting: '.$guard);
+    }
+    $persist=strpos($save,'update_option(Configuration::OPTION_NAME,$target,false)');
+    check($persist!==false&&$persist>$write&&strpos($save,'get_option(Configuration::OPTION_NAME,array())!==$target')!==false,'config write/readback boundary missing');
     echo "DFSB_AUTOMATIC_PUBLICATION: PASS\n";
 }
