@@ -360,6 +360,26 @@ namespace {
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,"!defined('WP_CLI')||!WP_CLI")!==false,'browser import must remain local CLI');
     check(strpos($source,"->claimRefreshBatch(\$profileId,\$this->config->revision(),1,true)")!==false,'independent browser cursor missing');
+    $traversal=\DynamicFilterSEOBridge\SEO\PublicationTraversal::class;
+    $traverseProfiles=[
+        ['id'=>'manual','enabled'=>true,'publication'=>['sitemap'=>true,'max_publication_urls'=>2]],
+        ['id'=>'auto','enabled'=>true,'publication'=>['sitemap'=>true,'metadata'=>true,'auto_publish'=>true,'max_publication_urls'=>1]],
+        ['id'=>'disabled','enabled'=>false,'publication'=>['sitemap'=>true,'auto_publish'=>true]],
+        ['id'=>'manual2','enabled'=>true,'publication'=>['sitemap'=>true,'max_publication_urls'=>5]]
+    ];
+    $walk=static function()use($traversal,$traverseProfiles){
+        return $traversal::eligible($traverseProfiles,3,
+            static function($p){for($n=1;$n<=($p['id']==='auto'?7500:10);$n++)yield (string)$n;},
+            static function($p,$s){return ['url'=>$p['id'].'/'.$s,'sitemap_included'=>$p['id']!=='auto'||(int)$s%2===0];});
+    };
+    check($traversal::count($walk())===3753,'automatic publication still truncated or legacy limits lost');
+    check($traversal::count($walk(),500)===500,'explicit diagnostic limit lost');
+    $tail=iterator_to_array($traversal::page($walk(),500,8),false);
+    check(count($tail)===253&&$tail[252]['url']==='manual2/1','final sitemap page lost candidates');
+    $middle=iterator_to_array($traversal::page($walk(),500,2),false);
+    check(count($middle)===500&&$middle[0]['url']==='auto/998','page offset mismatch');
+    check(iterator_to_array($traversal::page($walk(),500,9),false)===[],'out of range page returned links');
+    check(iterator_to_array($traversal::page($walk(),1000,PHP_INT_MAX),false)===[],'page arithmetic overflow');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

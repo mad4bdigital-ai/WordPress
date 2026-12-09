@@ -3,13 +3,14 @@ namespace RankMath\Sitemap\Providers { interface Provider {} }
 namespace RankMath\Sitemap { class Cache { public static $types=[];public static function invalidate_storage($type){self::$types[]=$type;} } }
 namespace DynamicFilterSEOBridge\Config { class Configuration { const OPTION_NAME='etg_dfsb_settings'; } }
 namespace DynamicFilterSEOBridge\SEO {
- class PublicationRegistry {public $invalidations=0;public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
+ class PublicationRegistry {public $invalidations=0;public $auto=false;public function hasAutomaticSitemap(){return $this->auto;}public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
 }
 namespace {
  function add_action($name,$callback,$priority=10,$args=1){$GLOBALS['actions'][$name]=$callback;}
  function add_filter($name,$callback,$priority=10,$args=1){$GLOBALS['filters'][$name]=$callback;}
  function has_action($name,$callback){return !empty($GLOBALS['native_hook'])?0:false;}
  function installNativeVendor(){function jet_smart_filters(){return $GLOBALS['vendor']??null;}}
+ function get_query_var($name){return $GLOBALS['query_type']??'';}
  function home_url($path){return 'https://example.test'.$path;}
  function verify($ok,$message){if(!$ok)throw new \RuntimeException($message);}
  require dirname(__DIR__).'/includes/SEO/NativeFeaturePriority.php';
@@ -35,6 +36,14 @@ namespace {
  $provider=$providers['etg-filter-seo'];verify($provider->handles_type('etg-filter-seo')&&!$provider->handles_type('dfsb'),'no new published route');
  verify(array_column($provider->get_index_links(2),'loc')===['https://example.test/etg-filter-seo-sitemap1.xml','https://example.test/etg-filter-seo-sitemap2.xml'],'existing sitemap pagination');
  verify($provider->get_sitemap_links('etg-filter-seo',2,1)===[2,1],'native publication result');
+ $cacheFilter=$GLOBALS['filters']['rank_math/sitemap/enable_caching'];
+ $GLOBALS['query_type']='etg-filter-seo';
+ verify($cacheFilter(true)===true,'manual sitemap caching changed');
+ $registry->auto=true;
+ verify($cacheFilter(true)===false,'automatic XML cache can outlive evidence');
+ $GLOBALS['query_type']='index';verify($cacheFilter(true)===false,'index cache can outlive automatic pages');
+ $GLOBALS['query_type']='post';verify($cacheFilter(true)===true,'unrelated sitemap cache disabled');
+ $GLOBALS['query_type']='';verify($cacheFilter(true)===true&&$cacheFilter(false)===false,'non sitemap cache changed');
  $settings->is_seo_enabled=true;$settings->raw='true';
  verify($provider->get_index_links(2)===[]&&$provider->get_sitemap_links('etg-filter-seo',2,1)===[],'late native ownership blocks existing provider output');
  verify($registrar->providers(['existing'=>'keep'])===['existing'=>'keep'],'native provider remains unique');
