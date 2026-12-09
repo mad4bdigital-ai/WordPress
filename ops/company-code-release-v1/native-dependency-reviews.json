@@ -168,6 +168,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "671f9175fcea6831658fcc985baf0619dc805907153f571aa14c0b3ee8dcffbd": {
+    "scope": "shared_runtime",
+    "reason": "Query preparation still requires current WordPress manage_options before provider or database access. The newly integrated existing behavioral-recertification path is scoped to its request-local provider, exact ability and target-input digest; ordinary uncertified calls remain denied. Journal-bound execution retains preimage, local semantic identity and exact CAS requirements. Exact-head isolated bridge and public recertification fixtures exercise admin/ticket denial, successful exact journal undo, uncertain effects without evidence issuance and scope cleanup. This review is CI source/fixture evidence only, not runtime certification or a production grant.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+    ]
+  },
   "6950debe2af94669ceaf1dd4fd4139c334721ce98f6d44a74e0e362635186a1e": {
     "scope": "shared_runtime",
     "reason": "Commercial decisions require pricing and post-edit capabilities, a supported rate/status, exact expected mode and bounded reason; they reject caller-owned transactions and commit decision, publication-receipt invalidation and audit together. Ambiguous commit is reconciled by unique event readback, never retried or treated as checkout authority.",
