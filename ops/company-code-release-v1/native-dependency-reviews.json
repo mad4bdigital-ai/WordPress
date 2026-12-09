@@ -138,6 +138,14 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
     ]
   },
+  "465dc12a129b63de4b944cc01ad5e9663ef5a2e20775127eee774cd9f4b19b17": {
+    "scope": "shared_runtime",
+    "reason": "BootGuard preserves the existing manage_options and nonce checks for manual retry and requires exact trusted master release evidence or legacy provider certification before full boot. The option is limited to boot lifecycle state and is not a write grant. The hermetic fixture exercises denied capability, nonce, absent/revoked release evidence, successful retry and boot state persistence; separate runtime binding fixture covers exact identity matching. CI evidence only, no live or deployment authority.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
+    ]
+  },
   "4990f8e26518a08ef7f3d8c596e32f9b10692015c767c1a28767d37ae0e0b2d3": {
     "scope": "shared_runtime",
     "reason": "Component observation storage is site-scoped, bounded and non-authorizing; the existing hermetic local-import fixture validates site origin, freshness, symlink refusal, locale completeness and preservation of the last valid observation. No browser execution or production permission is introduced.",
