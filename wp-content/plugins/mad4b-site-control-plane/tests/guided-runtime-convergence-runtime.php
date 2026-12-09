@@ -193,6 +193,23 @@ foreach ( array(
 ) as $case ) assert_guided( $outcome->invoke( null, $case[0] ) === $case[1], 'Actual continuation outcome ' . $case[1] );
 echo "Continuation slice outcome: PASS (8 cases)\n";
 
+// A completed, independently verified zero-delta continuation needs no
+// second grant executor call. A malformed or terminal result is not proof.
+require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-approved-grant-recovery.php';
+$receipt_method = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'completed_continuation_recovery_receipt' );
+if ( PHP_VERSION_ID < 80100 ) $receipt_method->setAccessible( true );
+$receipt = $receipt_method->invoke( null, $done );
+assert_guided( 'NO_OP' === $receipt['state'] && false === $receipt['mutation_performed']
+    && false === $receipt['production_allowed'], 'Verified continuation needs no duplicate grant recovery' );
+foreach ( array( null, array(), array( 'state'=>'owner_gate' ), array( 'state'=>'blocked' ),
+    array_replace( $done, array( 'grant_changes'=>1 ) ),
+    array_replace( $done, array( 'production_mutation'=>true ) ),
+    array_replace( $done, array( 'breakglass'=>true ) ),
+    array_replace( $done, array( 'candidate_binding'=>array( 'match'=>false ) ) ) ) as $invalid ) {
+    assert_guided( null === $receipt_method->invoke( null, $invalid ), 'Unverified continuation cannot suppress recovery' );
+}
+echo "Duplicate grant recovery no-op: PASS (9 cases)\n";
+
 $skill_current = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'skill_certification_current' );
 if ( PHP_VERSION_ID < 80100 ) $skill_current->setAccessible( true );
 $live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'evidence_digest' => str_repeat( 'a', 64 ) );

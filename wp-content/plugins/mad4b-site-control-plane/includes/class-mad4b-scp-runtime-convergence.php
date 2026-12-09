@@ -2163,6 +2163,23 @@ final class MAD4B_SCP_Runtime_Convergence {
 		return 'INVALID';
 	}
 
+	/**
+	 * A verified zero-delta continuation already proves the current package,
+	 * unchanged write and transport authority, and atomic permit consumption.
+	 * No second grant recovery is needed in that maintenance slice.
+	 */
+	private static function completed_continuation_recovery_receipt( $result ) {
+		if ( 'COMPLETED' !== self::continuation_slice_outcome( $result ) ) return null;
+		return array(
+			'contract' => MAD4B_SCP_Post_Update_Approved_Grant_Recovery::CONTRACT,
+			'state' => 'NO_OP',
+			'reason' => 'verified_zero_delta_continuation_completed',
+			'mutation_performed' => false,
+			'production_allowed' => false,
+			'result' => array( 'candidate_rebound' => false ),
+		);
+	}
+
 	/** The same live evidence and current persisted certificate need no renewal. */
 	private static function skill_certification_current( array $live, array $persisted ) {
 		return true === ( $live['ready'] ?? null )
@@ -2389,7 +2406,10 @@ final class MAD4B_SCP_Runtime_Convergence {
 			$automatic_gate = self::guard_automatic_ticket( $automatic_ticket );
 			if ( is_wp_error( $automatic_gate ) ) return $automatic_gate;
 			require_once __DIR__ . '/class-mad4b-scp-post-update-approved-grant-recovery.php';
-			$approved_grant_recovery = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+			$approved_grant_recovery = self::completed_continuation_recovery_receipt( $continuation_result );
+			if ( null === $approved_grant_recovery ) {
+				$approved_grant_recovery = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+			}
 			if ( 'COMPLETED' === ( $approved_grant_recovery['state'] ?? '' ) ) {
 				$changed[] = 'approved_grant_recovery';
 				$changed = array_values( array_unique( $changed ) );
