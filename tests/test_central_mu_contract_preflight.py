@@ -16,4 +16,11 @@ class ContractPreflightTests(unittest.TestCase):
             self.assertEqual(result['files'][0]['static_hooks'][0]['name'],'example')
             self.assertFalse(result['migration_authorized'])
             self.assertEqual(result['files'][0]['behavioral_contract'],'NOT_TESTED')
+    def test_container_lint_uses_runtime_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mu=Path(tmp);(mu/'a.php').write_text('<?php')
+            with patch.object(mod.subprocess,'run',return_value=CompletedProcess([],0,'ok','')) as run:
+                result=mod.inspect({'qualification_batches':[{'batch':1,'files':['a.php']}]},mu,container='php-container')
+            self.assertEqual(run.call_args.args[0],['docker','exec','php-container','php','-l','/var/www/html/wp-content/mu-plugins/a.php'])
+            self.assertEqual(result['lint_pass'],1)
 if __name__=='__main__':unittest.main()
