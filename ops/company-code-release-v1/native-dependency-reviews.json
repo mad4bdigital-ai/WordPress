@@ -420,6 +420,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
     ]
   },
+  "c194d0efed57fa0536eaf6b188414aa2b3d19be406fcd26568f1142bbb64c678": {
+    "scope": "shared_runtime",
+    "reason": "Topology discovers Elementor data on pages in addition to library documents and invalidates on page saves. An internal-only native query identity requires unique actual Listing Grid locator, a matching JetSmartFilters provider surface and non-truncated topology; no provider numeric shortcut, custom ID creation or publication grant. Fixture tests correct native binding, raw numeric rejection, conflicting locators, duplicate query IDs, unmatched filter surface and exact count evidence. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "c3886a1c4b167e12715e944ea123905d375de97f9881218aa2a041d943e6d319": {
     "scope": "shared_runtime",
     "reason": "Runtime Convergence presents environment-specific capability discovery while keeping Staging write actions scoped; a verified completed zero-delta continuation avoids redundant approved-grant recovery without authorizing new grants. The admitted guided-convergence and post-update continuation PHP fixtures cover completed/no-op and changed-state recovery boundaries. Review is source/fixture evidence only, not production authorization.",
