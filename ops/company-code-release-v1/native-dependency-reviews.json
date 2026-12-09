@@ -89,10 +89,9 @@
   },
   "2edc2df392cbd37912e8d4579b447b5f1c03b0ff05d27832ed9b09b978efcd05": {
     "scope": "shared_runtime",
-    "reason": "DFSB plugin release metadata advances from 0.4.19 to 0.4.20 in the plugin header, runtime version and asset version without altering the neutral public API or adding activation authority. Existing isolated BuildIdentity checks compare package and boot identity, and release evidence tests exercise exact-version candidate behavior; this is source/fixture evidence only, not release approval.",
+    "reason": "DFSB version metadata advances to 0.4.20 in plugin header, runtime constant and asset version without changing the neutral public API or granting activation authority. The admitted isolated BuildIdentity PHP fixture checks package and boot identity. This review covers source and fixtures only; it does not certify approval or authorize release.",
     "tests": [
-      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
-      "tests/dfsb-repository-verdict-binding.py"
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
   "324f68a62fd7ab765af65ddb3fc53d5b5ca25abad3737b08bb222076a722ad94": {
@@ -362,10 +361,9 @@
   },
   "c3886a1c4b167e12715e944ea123905d375de97f9881218aa2a041d943e6d319": {
     "scope": "shared_runtime",
-    "reason": "Runtime Convergence presents capability discovery appropriate to the observed environment and uses a verified completed zero-delta continuation receipt to avoid redundant approved-grant recovery. It leaves existing Staging-only apply actions scoped, retains the actual grant recovery on other outcomes and does not autonomously authorize Production. Guided-convergence, approved-grant recovery, and post-update guard fixtures exercise no-op, changed state and bounded recovery behavior; CI fixture review only.",
+    "reason": "Runtime Convergence presents environment-specific capability discovery while keeping Staging write actions scoped; a verified completed zero-delta continuation avoids redundant approved-grant recovery without authorizing new grants. The admitted guided-convergence and post-update continuation PHP fixtures cover completed/no-op and changed-state recovery boundaries. Review is source/fixture evidence only, not production authorization.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
-      "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-contract.py",
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
