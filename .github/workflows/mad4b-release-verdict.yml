@@ -1947,6 +1947,9 @@ jobs:
       actions: read
       attestations: write
       id-token: write
+    outputs:
+      changed: ${{ steps.scope.outputs.changed }}
+      version: ${{ steps.bind.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1995,6 +1998,7 @@ jobs:
           python3 tools/dfsb-neutral/bind_repository_verdict.py --package "$package" --source-sha "$SOURCE_SHA" --version "$version" --run-id "$GITHUB_RUN_ID" --verdict "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" --output "$out/first-party-verdict-binding.json"
           cp "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" "$out/"
           echo "package=$package" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Attest exact verdict binding and review ZIP
         if: steps.scope.outputs.changed == 'true'
         id: attest
@@ -2024,3 +2028,58 @@ jobs:
           path: ${{ runner.temp }}/dfsb-verdict-binding/
           retention-days: 30
           if-no-files-found: error
+
+  publish-first-party-dfsb-evidence:
+    name: Publish exact DFSB verdict evidence
+    needs: attest-first-party-dfsb
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.attest-first-party-dfsb.result == 'success' &&
+      needs.attest-first-party-dfsb.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    env:
+      UPDATE_TAG: mad4b-site-control-plane-update-channel
+      VERSION: ${{ needs.attest-first-party-dfsb.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mad4b-dfsb-verdict-binding-${{ github.sha }}
+          path: ${{ runner.temp }}/dfsb-distribution-input
+      - name: Verify and publish content-addressed evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = mad4bdigital-ai/WordPress
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+          out="$RUNNER_TEMP/dfsb-distribution"
+          python3 tools/dfsb-neutral/verify_repository_verdict_binding.py \
+            --directory "$RUNNER_TEMP/dfsb-distribution-input" \
+            --source-sha "$SOURCE_SHA" --version "$VERSION" --run-id "$GITHUB_RUN_ID" \
+            --distribution-dir "$out" > "$RUNNER_TEMP/dfsb-distribution.json"
+          name="$(jq -er '.distribution_asset' "$RUNNER_TEMP/dfsb-distribution.json")"
+          [[ "$name" =~ ^dfsb-verdict-evidence-[a-f0-9]{40}-[a-f0-9]{64}\.zip$ ]]
+          asset="$out/$name"
+          test "$(sha256sum "$asset" | awk '{print $1}')" = "$(jq -er '.distribution_sha256' "$RUNNER_TEMP/dfsb-distribution.json")"
+          # Reuse the existing durable release channel; do not touch its
+          # stable pointer, replace prior evidence or publish an install permit.
+          assets="$(gh release view "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+          if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<<"$assets" >/dev/null; then
+            gh release upload "$UPDATE_TAG" "$asset" --repo "$GITHUB_REPOSITORY"
+          fi
+          readback="$(mktemp -d)"
+          gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$readback"
+          cmp "$asset" "$readback/$(basename "$asset")"

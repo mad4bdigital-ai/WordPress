@@ -3,6 +3,8 @@
 import argparse
 import base64
 import json
+import io
+import zipfile
 from pathlib import Path
 import re
 import shutil
@@ -18,7 +20,7 @@ VERDICT = 'MAD4B-RELEASE-VERDICT.json'
 BUNDLE = 'attestation-bundle.json'
 
 
-def verify(repo, directory, source, version, run_id):
+def verify(repo, directory, source, version, run_id, *, distribution_dir=None):
     if not re.fullmatch('[a-f0-9]{40}', source) or not re.fullmatch(r'\d+\.\d+\.\d+', version) or type(run_id) is not int or run_id < 1:
         raise ValueError('invalid exact verdict identity')
     package_name = f'{SLUG}-{version}.zip'
@@ -54,9 +56,33 @@ def verify(repo, directory, source, version, run_id):
                     row.get('verificationResult', {}).get('statement') == statement for row in reports
                 ):
                     raise ValueError('verified statement differs from exact bundle')
-        return {'contract': 'mad4b.first-party-verdict-binding-verification.v1',
+        report = {'contract': 'mad4b.first-party-verdict-binding-verification.v1',
                 'verified': True, 'binding': expected, 'review_only': True,
                 'authorizing': False, 'deployment_authorized': False}
+
+        if distribution_dir is not None:
+            # Publish only the four inputs just re-verified in our private
+            # snapshot. No local report is a substitute for signed evidence.
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_STORED) as archive:
+                for name in sorted((package_name, BINDING, VERDICT, BUNDLE)):
+                    info = zipfile.ZipInfo(name, (2026, 10, 28, 0, 0, 0))
+                    info.external_attr = 0o100644 << 16
+                    archive.writestr(info, (root / name).read_bytes())
+            payload = buffer.getvalue()
+            digest = sha(payload)
+            destination = Path(distribution_dir)
+            destination.mkdir(parents=True, exist_ok=True)
+            asset = destination / f'dfsb-verdict-evidence-{source}-{digest}.zip'
+            try:
+                with asset.open('xb') as output:
+                    output.write(payload)
+            except FileExistsError:
+                if asset.is_symlink() or not asset.is_file() or sha(asset.read_bytes()) != digest:
+                    raise ValueError('existing distribution asset differs')
+            report['distribution_asset'] = asset.name
+            report['distribution_sha256'] = digest
+        return report
 
 
 if __name__ == '__main__':
@@ -66,5 +92,6 @@ if __name__ == '__main__':
     p.add_argument('--source-sha', required=True)
     p.add_argument('--version', required=True)
     p.add_argument('--run-id', type=int, required=True)
+    p.add_argument('--distribution-dir', type=Path)
     a = p.parse_args()
-    print(json.dumps(verify(a.repo, a.directory, a.source_sha, a.version, a.run_id), indent=2, sort_keys=True))
+    print(json.dumps(verify(a.repo, a.directory, a.source_sha, a.version, a.run_id, distribution_dir=a.distribution_dir), indent=2, sort_keys=True))

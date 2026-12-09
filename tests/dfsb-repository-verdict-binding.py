@@ -110,7 +110,7 @@ class ConsumerTests(unittest.TestCase):
         (self.root/'attestation-bundle.json').write_text(json.dumps({'dsseEnvelope':{
             'payload':base64.b64encode(json.dumps(self.statement).encode()).decode()}}))
 
-    def consume(self, *, signature_failure=False, statement_mismatch=False):
+    def consume(self, *, signature_failure=False, statement_mismatch=False, distribution_dir=None):
         from unittest.mock import patch
         from verify_repository_verdict_binding import verify
         report = json.dumps([{'verificationResult':{'statement':{} if statement_mismatch else self.statement}}])
@@ -122,7 +122,7 @@ class ConsumerTests(unittest.TestCase):
                 return subprocess.CompletedProcess(args, 0, report, '')
             return original_run(args, **kwargs)
         with patch('verify_repository_verdict_binding.subprocess.run', side_effect=invoke):
-            return verify(self.root, self.root, self.head, '0.4.20', 1)
+            return verify(self.root, self.root, self.head, '0.4.20', 1, distribution_dir=distribution_dir)
 
     def test_consumer_exact_binding(self):
         result = self.consume()
@@ -168,6 +168,42 @@ class ConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'missing or unsafe evidence'):
             self.consume()
 
+
+    def test_distribution_exact_and_idempotent(self):
+        import zipfile
+        out = self.root / 'distribution'
+        report = self.consume(distribution_dir=out)
+        asset = out / report['distribution_asset']
+        self.assertIn(self.head, asset.name)
+        self.assertEqual(sha(asset.read_bytes()), report['distribution_sha256'])
+        self.assertEqual(self.consume(distribution_dir=out), report)
+        with zipfile.ZipFile(asset) as z:
+            self.assertEqual(set(z.namelist()), {self.package.name,
+                'first-party-verdict-binding.json', 'MAD4B-RELEASE-VERDICT.json',
+                'attestation-bundle.json'})
+            for name in z.namelist():
+                self.assertEqual(z.read(name), (self.root / name).read_bytes())
+        self.assertFalse(report['deployment_authorized'])
+        asset.write_bytes(b'wrong')
+        with self.assertRaisesRegex(ValueError, 'existing distribution asset differs'):
+            self.consume(distribution_dir=out)
+
+    def test_distribution_not_created_on_verification_failure(self):
+        out = self.root / 'distribution'
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.consume(distribution_dir=out, signature_failure=True)
+        self.assertFalse(out.exists())
+
+    def test_distribution_workflow_keeps_master_and_attestation_boundary(self):
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/mad4b-release-verdict.yml').read_text()
+        job = workflow.split('  publish-first-party-dfsb-evidence:', 1)[1]
+        self.assertIn("github.event_name == 'push'", job)
+        self.assertIn("github.ref == 'refs/heads/master'", job)
+        self.assertIn("needs.attest-first-party-dfsb.result == 'success'", job)
+        self.assertIn("needs.attest-first-party-dfsb.outputs.changed == 'true'", job)
+        self.assertIn('verify_repository_verdict_binding.py', job)
+        self.assertIn('cmp "$asset" "$readback/$(basename "$asset")"', job)
+        self.assertNotIn('--clobber', job)
 
 if __name__ == '__main__':
     unittest.main()

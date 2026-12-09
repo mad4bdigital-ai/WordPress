@@ -53,3 +53,12 @@ specific workflow invocation, and re-verifies both attested subjects with
 the exact master signer using the bundle and GitHub's online index.
 Its result remains review evidence only. The durable distribution and
 native runtime decision integration still need separate implementation.
+
+## Durable verdict distribution
+
+After a successful master verdict and exact-source attestation, the
+publication job re-verifies both signed subjects and distributes the four
+original evidence inputs in a content-addressed ZIP through the existing
+release channel. It never replaces a prior asset or changes the Control
+Plane update pointer. Downloaded bytes are compared with the local asset.
+This is durable review evidence, not an install or Full Boot permit.
