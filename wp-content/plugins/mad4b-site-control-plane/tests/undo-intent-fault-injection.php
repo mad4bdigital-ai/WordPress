@@ -124,3 +124,78 @@ foreach(array('success','claim_fail','insert_fail','restore_fail','bad_readback'
     }
 }
 echo "PASS undo intent original CAS, child-before-restore, retry fencing and injected DB/provider failures\n";
+
+
+// Exact Query Builder journal state and reverse-CAS, with the original undo
+// manager and fake storage. This fixture does not register a runtime ability.
+function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower($s));}
+function sanitize_text_field($s){return trim($s);}
+function current_user_can($cap){return $cap==='manage_options'&&($GLOBALS['query_fixture_admin']??true);}
+class MAD4B_SCP_Provider_Compatibility_Certification {
+    static function mutation_guard($provider,$ability){return $provider==='jetengine'&&$ability==='jetengine/update-existing-query'&&($GLOBALS['query_fixture_certified']??true);}
+}
+class MAD4B_SCP_Jet_Query_Native_Term_Resolver {
+    static function resolve($id,$tax){return $id===42&&$tax==='tour-types'?['id'=>42,'taxonomy'=>$tax,'slug'=>'combined-tours','language_code'=>'en']:null;}
+}
+require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php';
+class QueryUndoStoreFixture {
+    public $row;public $original;public $active=false;public $writes=0;public $begins=0;
+    function __construct($row){$this->row=$row;}
+    function begin(){if($this->active)return false;$this->active=true;$this->original=$this->row;++$this->begins;return true;}
+    function read_current($id){return !$this->active&&$id===186?$this->row:null;}
+    function read_for_update($id){return $this->active&&$id===186?$this->row:null;}
+    function cas_args($id,$before,$after){if(!$this->active||$id!==186||$this->row['args']!==$before)return false;$this->row['args']=$after;++$this->writes;return true;}
+    function commit(){$this->active=false;return true;}
+    function rollback(){$this->row=$this->original;$this->active=false;return true;}
+}
+class QueryUndoFixtureAdapter extends UndoFixtureAdapter {
+    public $store;
+    function id(){return 'jetengine';}
+    function reversible_contract_for($name){return $name==='jetengine/update-existing-query'?'mad4b.rollback.jetengine-query.v1':'';}
+    function read_reversible_state($name,$target){return MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_state($this->store->row);}
+    function restore_reversible_state($name,$target,$state,$record){
+        global $wpdb;
+        $children=array_values(array_filter($wpdb->rows,static function($r){return ($r['parent_mutation_id']??null)==='original';}));
+        test_assert(($wpdb->rows['original']['status']??'')==='undo_pending'&&count($children)===1&&$children[0]['status']==='executing','query reverse CAS requires durable original and child intent');
+        ++$this->restore_calls;
+        $plan=MAD4B_SCP_Jet_Query_Bounded_Transaction::journal_restore_plan($this->store->row,$target,$state,$record);
+        if(is_wp_error($plan))return $plan;
+        return !$plan['changed']?true:MAD4B_SCP_Jet_Query_Bounded_Transaction::restore_isolated($this->store,$plan['receipt']);
+    }
+}
+$c=MAD4B_SCP_Jet_Query_Bounded_Transaction::class;
+$j=MAD4B_SCP_Reversible_Adapter_Mutations::class;
+$before_args=['query_type'=>'posts','posts'=>['post_type'=>['tour'],'tax_query'=>[['_id'=>'clause','taxonomy'=>'tour-types','field'=>'term_id','operator'=>'IN','terms'=>'0']]]];
+$after_args=$before_args;$after_args['posts']['tax_query'][0]['terms']='42';
+$before_row=['id'=>'186','status'=>'query','labels'=>'original labels','args'=>serialize($before_args)];
+$after_row=$before_row;$after_row['args']=serialize($after_args);
+$before=$c::journal_state($before_row);$after=$c::journal_state($after_row);
+$target=['query_id'=>'186','term_identity'=>['taxonomy'=>'tour-types','slug'=>'combined-tours','language_code'=>'en']];
+$hash=function($s){return hash('sha256',wp_json_encode($s,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));};
+foreach(['success','claim_fail','insert_fail','row_drift','payload_tamper','provider_denied','admin_denied','child_commit_fail'] as $case){
+    $wpdb=new UndoFixtureDB();
+    $adapter=new QueryUndoFixtureAdapter();$adapter->store=new QueryUndoStoreFixture($after_row);
+    MAD4B_SCP_Adapter_Registry::$adapter=$adapter;
+    $json=$j::encode_rollback_envelope($adapter,'jetengine/update-existing-query',['target_type'=>'jetengine-query','target_id'=>'186','target'=>$target,'state'=>$before]);
+    test_assert(is_string($json)&&json_decode($json,true)['state']===$before,'query preimage survives original rollback envelope');
+    $wpdb->rows['original']=['mutation_id'=>'original','reversible'=>1,'status'=>'verified','undo_expires_at'=>gmdate('Y-m-d H:i:s',time()+3600),
+        'rollback_payload'=>$json,'rollback_payload_sha256'=>hash('sha256',$json),'ability_name'=>'jetengine/update-existing-query','agent_id'=>7,'provider'=>'jetengine','provider_version'=>'fixture',
+        'target_type'=>'jetengine-query','target_id'=>'186','before_sha256'=>$hash($before),'after_sha256'=>$hash($after)];
+    $wpdb->fail_claim=$case==='claim_fail';$wpdb->fail_insert=$case==='insert_fail';$wpdb->fail_child_commit=$case==='child_commit_fail';
+    if($case==='row_drift')$adapter->store->row['labels']='another writer';
+    if($case==='payload_tamper')$wpdb->rows['original']['rollback_payload'].=' ';
+    $GLOBALS['query_fixture_certified']=$case!=='provider_denied';
+    $GLOBALS['query_fixture_admin']=$case!=='admin_denied';
+    $result=$j::undo('original');
+    $writes=in_array($case,['success','child_commit_fail'],true)?1:0;
+    test_assert($adapter->store->writes===$writes,'query reverse write count '.$case);
+    if($case==='success'){
+        test_assert(is_array($result)&&$result['status']==='undone'&&$result['verified']&&$adapter->store->row===$before_row,'original journal verifies exact restored query');
+    }else{
+        test_assert(is_wp_error($result),'query journal fault must return error '.$case);
+        if($case==='child_commit_fail')test_assert($wpdb->rows['original']['status']==='undo_pending'&&$adapter->retained&&is_wp_error($j::undo('original')),'query child journal failure retains retry fence');
+        if(in_array($case,['provider_denied','admin_denied'],true))test_assert($adapter->store->begins===0,'denied query reverse CAS never starts transaction');
+    }
+}
+unset($GLOBALS['query_fixture_certified'],$GLOBALS['query_fixture_admin']);
+echo "PASS query state through original undo journal: 8 isolated scenarios\n";
