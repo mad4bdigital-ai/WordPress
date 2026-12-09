@@ -253,6 +253,25 @@ namespace {
     $GLOBALS['http_code']=200;
     $before=$cache->stats()['writes'];$refresh::request($url,$home,'en');
     check($cache->stats()['writes']===$before,'HTTP status created publication proof');
+    $small=$refresh::plan(6,1,['seconds_per_candidate'=>0.2]);
+    $largePlan=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2]);
+    $slow=$refresh::plan(7500,1,['seconds_per_candidate'=>4]);
+    $backoff=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2,'failures'=>2]);
+    check($small['batch']===2&&$largePlan['batch']===60&&$slow['batch']===3&&$backoff['batch']===15,'adaptive batch mismatch');
+    check($largePlan['capacity_limited']&&$largePlan['projected_cycle_seconds']>1800,'capacity shortfall hidden');
+    check($refresh::plan(0,1)['batch']===0,'empty inventory scheduled work');
+    $failure=$refresh::feedback([],1,5,1,1);
+    check($failure['failures']===1&&$failure['retry_after']>time(),'origin failure did not back off');
+    $recovered=$refresh::feedback($failure,10,1,10,0);
+    check($recovered['failures']===0&&$recovered['seconds_per_candidate']<$failure['seconds_per_candidate'],'successful requests did not recover rate');
+    $firstObservation='automatic-provider-observation|0';
+    for($n=0;$n<750;$n++){
+        $identity='automatic-provider-observation|'.$n;
+        $cache->setObservation($identity,['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time()]);
+    }
+    check($cache->getObservation($firstObservation)!==null&&$cache->getObservation('automatic-provider-observation|749')!==null,'observations evicted at old cache ceiling');
+    $cache->invalidate();
+    check($cache->getObservation($firstObservation)===null,'old epoch observation reused');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

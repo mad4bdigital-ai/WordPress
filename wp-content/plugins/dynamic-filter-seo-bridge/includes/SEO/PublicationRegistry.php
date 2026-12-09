@@ -54,7 +54,7 @@ final class PublicationRegistry {
             if(function_exists('wp_clear_scheduled_hook')&&wp_next_scheduled(self::DISCOVERY_HOOK))wp_clear_scheduled_hook(self::DISCOVERY_HOOK);
             return;
         }
-        if(!wp_next_scheduled(self::DISCOVERY_HOOK))wp_schedule_single_event(time()+300,self::DISCOVERY_HOOK);
+        if(!wp_next_scheduled(self::DISCOVERY_HOOK))wp_schedule_single_event(time()+AutomaticEvidenceRefresh::DISCOVERY_INTERVAL,self::DISCOVERY_HOOK);
     }
 
     public function discoverNextBatch(): void {
@@ -86,7 +86,7 @@ final class PublicationRegistry {
             }
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
-            if($inventory)$this->refreshNextBatch($inventory,$profile);
+            if($inventory)$this->refreshNextBatch($inventory,$profile,count($profiles));
         } catch (\Throwable $error) {
             // Retain the previous cursor on discovery failure; try again on the next event.
         } finally {
@@ -94,14 +94,23 @@ final class PublicationRegistry {
         }
     }
 
-    private function refreshNextBatch(DiscoveryInventory $inventory,array $profile):void{
+    private function refreshNextBatch(DiscoveryInventory $inventory,array $profile,int $profileCount):void{
         if(!function_exists('wp_safe_remote_get')||!function_exists('home_url'))return;
         require_once __DIR__ . '/NativeFeaturePriority.php';
         if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return;
-        // Bound HTTP work per tick, not total coverage. Claimed candidates
-        // are revisited on the next rotating cycle if a visit fails.
-        $batch=$inventory->claimRefreshBatch((string)$profile['id'],$this->config->revision(),3);
-        foreach($batch as $signature){
+        $id=(string)$profile['id'];$revision=$this->config->revision();
+        $feedbackKey='automatic-refresh-feedback|'.$id;
+        $previous=$this->cache->get($feedbackKey)??[];
+        if((int)($previous['retry_after']??0)>time())return;
+        $plan=AutomaticEvidenceRefresh::plan($inventory->candidateCount($id,$revision),$profileCount,$previous);
+        $started=microtime(true);$processed=0;$attempts=0;$failed=0;
+        // Claim one at a time so a time-budget stop cannot skip an unprocessed
+        // tail of a claimed batch. No DB locks are held during HTTP.
+        for($n=0;$n<$plan['batch'];$n++){
+            if($n>0&&microtime(true)-$started>=AutomaticEvidenceRefresh::WORK_SECONDS)break;
+            $batch=$inventory->claimRefreshBatch($id,$revision,1);
+            if(!$batch)break;
+            $signature=$batch[0];$processed++;
             try{
                 $parsed=$this->parseSignature($profile,$signature);
                 if(empty($parsed['valid'])||!AutomaticPublication::allows($profile,$parsed['filters']))continue;
@@ -121,11 +130,15 @@ final class PublicationRegistry {
                 // The destination request independently observes the exact
                 // provider/rendering at shutdown. Do not manufacture or
                 // renew any evidence from HTTP status, headers or body here.
-                AutomaticEvidenceRefresh::request($url['url'],home_url('/'),$parsed['language']);
+                $attempts++;
+                if(!AutomaticEvidenceRefresh::request($url['url'],home_url('/'),$parsed['language'])){$failed++;break;}
             }catch(\Throwable $error){
-                // A failed visit does not block the rest of the rotation.
+                // Back off after unexpected failures instead of hammering the origin.
+                $attempts++;$failed++;break;
             }
         }
+        $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$attempts,$failed);
+        $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'attempts'=>$attempts,'failed'=>$failed]);
     }
 
     public function observeElementorWidget($html,$widget) {
@@ -146,7 +159,7 @@ final class PublicationRegistry {
         $key=AutomaticPublication::observationKey($context);
         if($key==='')return $context;
         if(!array_key_exists($key,$this->liveObservationCache)){
-            $row=$this->cache->get($key);
+            $row=$this->cache->getObservation($key);
             $this->liveObservationCache[$key]=is_array($row)&&!empty($row['server_rendered_content'])
                 ? [$row,$this->countProbe->resolve($context)] : [];
         }
@@ -181,11 +194,11 @@ final class PublicationRegistry {
                 $row['server_rendered_content']=true;
                 $row['rendered_content_digest']=$rendered;
             }
-            $prior=$this->cache->get($row['key']);
+            $prior=$this->cache->getObservation($row['key']);
             if(is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
                 && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
                 && $now-$prior['observed_at']<300) return;
-            $this->cache->set($row['key'],$row);
+            $this->cache->setObservation($row['key'],$row);
         } catch (\Throwable $error) {
             // Observation unavailable: do not affect the response or claim proof.
         }
@@ -260,7 +273,7 @@ final class PublicationRegistry {
                 // A synthetic context cannot prove a frontend provider.
                 // Load only an exact fresh observation made by our live request path.
                 $key=AutomaticPublication::observationKey($context);
-                $observed=$key!==''&&$this->cache?$this->cache->get($key):null;
+                $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
                 if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
                     $context['automatic_provider_observation']=$observed;
                 }

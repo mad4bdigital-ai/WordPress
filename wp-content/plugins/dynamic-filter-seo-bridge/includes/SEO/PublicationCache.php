@@ -7,6 +7,7 @@ final class PublicationCache {
     public const EPOCH_OPTION = 'etg_dfsb_publication_cache_epoch';
     public const KEYS_OPTION = 'etg_dfsb_publication_cache_keys';
     public const KEY_PREFIX = 'etg_dfsb_pub_';
+    private const OBSERVATION_PREFIX = 'dfsb_obs_';
     public const MAX_TRACKED_KEYS = 500;
 
     private $config;
@@ -39,6 +40,29 @@ final class PublicationCache {
         ), $ttl );
         $this->trackKey( $key );
         $this->writes++;
+    }
+
+    // Short-lived native observations are not generic candidate cache entries.
+    // An epoch/revision change makes them unreachable, and WordPress expires
+    // them normally. Do not evict a valid observation just because another
+    // candidate was discovered; no global list of observation keys is needed.
+    private function observationKey(string $identity):string {
+        return self::OBSERVATION_PREFIX.hash('sha256',$this->epoch().'|'.$this->config->revision().'|'.$identity);
+    }
+
+    public function getObservation(string $identity):?array{
+        if(!function_exists('get_transient'))return null;
+        $row=get_transient($this->observationKey($identity));
+        return is_array($row)?$row:null;
+    }
+
+    public function setObservation(string $identity,array $row):void{
+        if(!function_exists('set_transient')||($row['key']??'')!==$identity
+            || ($row['contract']??'')!=='dfsb.automatic-provider-observation.v1'
+            || !is_int($row['observed_at']??null))return;
+        $ttl=AutomaticPublication::OBSERVATION_TTL-(time()-$row['observed_at']);
+        if($ttl>0&&$ttl<=AutomaticPublication::OBSERVATION_TTL)
+            set_transient($this->observationKey($identity),$row,$ttl);
     }
 
     public function invalidate(): void {

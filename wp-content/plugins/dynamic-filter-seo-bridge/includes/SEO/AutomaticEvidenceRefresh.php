@@ -3,6 +3,33 @@ namespace DynamicFilterSEOBridge\SEO;
 
 /** Request a public page on this site's exact origin. HTTP status is not evidence. */
 final class AutomaticEvidenceRefresh {
+    // A time budget is a per-run resource guard, not an inventory ceiling.
+    public const WORK_SECONDS=12.0;
+    public const DISCOVERY_INTERVAL=300;
+
+    public static function plan(int $inventory,int $profiles,array $previous=[]):array{
+        $profiles=max(1,$profiles);$inventory=max(0,$inventory);
+        $cost=max(0.1,min(30.0,(float)($previous['seconds_per_candidate']??1.0)));
+        $failures=max(0,(int)($previous['failures']??0));
+        $interval=self::DISCOVERY_INTERVAL;
+        $target=max(1,AutomaticPublication::OBSERVATION_TTL-$interval);
+        $needed=min($inventory,(int)ceil($inventory*$interval*$profiles/$target));
+        $capacity=max(1,(int)floor(self::WORK_SECONDS/$cost));
+        $batch=min($needed,$capacity);
+        if($failures>0)$batch=min($batch,max(1,(int)floor($capacity/pow(2,min(4,$failures)))));
+        return ['batch'=>$batch,'needed'=>$needed,'capacity'=>$capacity,'projected_cycle_seconds'=>$batch>0?(int)ceil($inventory/$batch)*$interval*$profiles:0,
+            'capacity_limited'=>$batch<$needed,'seconds_per_candidate'=>$cost];
+    }
+
+    public static function feedback(array $prior,int $processed,float $elapsed,int $attempts,int $failed):array{
+        $cost=max(0.1,min(30.0,(float)($prior['seconds_per_candidate']??1.0)));
+        if($processed>0)$cost=0.5*$cost+0.5*max(0.1,min(30.0,$elapsed/$processed));
+        $failures=(int)($prior['failures']??0);
+        if($attempts>0)$failures=$failed>0?min(4,$failures+1):max(0,$failures-1);
+        return ['seconds_per_candidate'=>$cost,'failures'=>$failures,
+            'retry_after'=>$failures>0?time()+self::DISCOVERY_INTERVAL*(2**$failures):0];
+    }
+
     public static function eligibleUrl(string $url,string $home,string $language):bool{
         if(strlen($url)>8192||preg_match('/[\x00-\x20\x7f\\\\]/',$url))return false;
         $u=parse_url($url);$h=parse_url($home);

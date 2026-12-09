@@ -53,6 +53,7 @@ check(count(iterator_to_array($store->signatures('tours','r1'),false))===3001,'f
 check($store->advance('tours','r1',static function($window)use($make){check($window===1,'resume window');return [$make(2500,7500),false];}),'second advance');
 $rows=iterator_to_array($store->signatures('tours','r1'),false);
 check(count($rows)===7500&&count(array_unique($rows))===7500&&!in_array('legacy',$rows,true),'dedup/prune mismatch');
+check($store->candidateCount('tours','r1')===7500,'inventory count mismatch');
 $visited=[];
 for($i=0;$i<38;$i++){
     $slice=$store->claimRefreshBatch('tours','r1',200);

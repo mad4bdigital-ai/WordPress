@@ -97,6 +97,12 @@ final class DiscoveryInventory {
             $this->db->get_var($this->sql('SELECT RELEASE_LOCK(%s)',[$lock]));
         }
     }
+    public function candidateCount(string $profile,string $revision):int{
+        if(!$this->available())return 0;
+        $rows=$this->rows("SELECT COUNT(*) AS total FROM {$this->table} WHERE scope_key=%s AND signature_key<>%s",[$this->scope($profile,$revision),self::STATE]);
+        return max(0,(int)($rows[0]['total']??0));
+    }
+
     /** Claim a rotating slice for real HTTP observation, not publication.
      * Share the discovery lock so a concurrent rescan cannot overwrite the
      * visit cursor. Never hold a DB lock while making network requests. */

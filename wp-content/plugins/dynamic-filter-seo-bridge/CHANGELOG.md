@@ -2,6 +2,8 @@
 
 ## 0.4.21 — Native guarded runtime lifecycle
 
+- Adapt evidence visit batch size to discovered inventory and measured latency, back off after origin failures, and separate expiring observation storage from the fixed-size candidate cache.
+
 - Rotate real anonymous same-origin observation visits using the durable inventory cursor; retain independent provider/render evidence checks and normal WordPress safe HTTP validation.
 
 - Persist automatic discovery in a native per-site InnoDB inventory, with transactional progress, unique signatures, legacy-cache import and paged reads rather than a single transient.
