@@ -342,3 +342,6 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-rights-content-
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-gallery-presentation.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-private-optional-preview-cache.php';
+
+// Hash-qualified native presentation migration batch.
+require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-wpml-schema-guard.php';
