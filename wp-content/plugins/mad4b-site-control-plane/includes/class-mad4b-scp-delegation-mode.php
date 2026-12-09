@@ -609,10 +609,11 @@ final class MAD4B_SCP_Delegation_Mode {
             && method_exists( 'MAD4B_SCP_Site_Profile', 'origin_enrolled' )
             && true === MAD4B_SCP_Site_Profile::origin_enrolled();
         $observed = null;
-        if ( self::DELEGATED === self::selected_mode() && class_exists( 'MAD4B_SCP_Identity_Context', false ) ) {
+        if ( class_exists( 'MAD4B_SCP_Identity_Context', false ) ) {
             $identity = MAD4B_SCP_Identity_Context::current();
-            // Observe only core cookie / explicit CLI here. Remote subject
-            // authentication remains in its original governed connection flow.
+            // A local WordPress session is a fact independent of the selected
+            // MCP principal model. Observe only a core cookie / explicit CLI;
+            // never promote this diagnostic into delegated execution authority.
             if ( is_array( $identity ) && empty( $identity['authenticated'] )
                 && '' === (string) ( $identity['subject_type'] ?? '' ) )
                 $observed = self::observe_wordpress_user( $identity );

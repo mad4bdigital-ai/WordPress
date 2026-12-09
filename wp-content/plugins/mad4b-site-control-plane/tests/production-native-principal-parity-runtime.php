@@ -20,7 +20,7 @@ function is_wp_error($r){return $r instanceof WP_Error;}
 class WP_Error{function __construct($code='error'){$this->code=$code;}}
 class WP_CLI{static function get_config($name){return $name==='user'?$GLOBALS['cli_user']:null;}}
 class MAD4B_SCP_Site_Profile{
- static function configured(){return true;}
+ static function configured(){return $GLOBALS['configured']??true;}
  static function governed_write_ready(){return $GLOBALS['write'] && $GLOBALS['origin'];}
  static function current_environment(){return $GLOBALS['env'];}
  static function origin_enrolled(){return $GLOBALS['origin'];}
@@ -49,6 +49,31 @@ $kill=new ReflectionMethod('MAD4B_SCP_Execution_Commit_Guard','kill_switch_mater
 if(PHP_VERSION_ID<80100)$kill->setAccessible(true);
 $n=0;function ok($what,$valid){global $n;if(!$valid){fwrite(STDERR,'FAIL '.$what."\n");exit(10);} $n++;echo 'PASS '.$what."\n";}
 $cls='MAD4B_SCP_Policy';
+// Local diagnostic observations are independent of an optional Site Profile
+// and the selected MCP principal model. No change to execution policy.
+foreach (['production','staging','development','local'] as $env) {
+ foreach (['delegated_user','independent_nhi'] as $mode) {
+  foreach (['unconfigured','foreign','bound','invalid_session','remote','nonadmin'] as $case) {
+   $GLOBALS['env']=$env;$GLOBALS['mode']=$mode;
+   $GLOBALS['configured']=$case!=='unconfigured';
+   $GLOBALS['origin']=!in_array($case,['unconfigured','foreign'],true);
+   $GLOBALS['cli_user']=$case==='invalid_session'?'8':'7';
+   $GLOBALS['session_valid']=$case!=='invalid_session';
+   $GLOBALS['admin']=$case!=='nonadmin';
+   $GLOBALS['identity']=$case==='remote'?['authenticated'=>true,'subject_type'=>'oauth']:[];
+   $diagnostic=MAD4B_SCP_Delegation_Mode::diagnostic_status();
+   $valid=in_array($case,['unconfigured','foreign','bound'],true);
+   ok('local diagnostic '.$env.'/'.$mode.'/'.$case,$case==='nonadmin'?is_wp_error($diagnostic):
+       is_array($diagnostic)&&$diagnostic['local_session_observed']===$valid
+       &&$diagnostic['site_origin_bound']===$GLOBALS['origin']
+       &&$diagnostic['execution_authorized']===false&&$diagnostic['delegated_execution_evaluated']===false
+       &&$diagnostic['mutation_performed']===false);
+  }
+ }
+}
+$GLOBALS['env']='production';$GLOBALS['origin']=true;$GLOBALS['configured']=true;$GLOBALS['admin']=true;
+$GLOBALS['cli_user']='7';$GLOBALS['session_valid']=true;$GLOBALS['identity']=[];
+unset($GLOBALS['mode']);
 $gate=$cls::mutation_gate_status();
 ok('production_remote_gate_remains_disabled',!$gate['effective'] && !$gate['production_mutation_enabled']);
 if (!defined('MAD4B_MCP_MUTATION_ENABLED')) {
