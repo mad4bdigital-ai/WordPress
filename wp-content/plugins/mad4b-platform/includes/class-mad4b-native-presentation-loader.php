@@ -268,9 +268,8 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         if (function_exists('shared_destination_tag_current') || class_exists('MAD4B_MU_File_Resolver_V1',false)
             || class_exists('Shared_Destination_Ancestor_Dynamic_Tag',false)
             || class_exists('Shared_Destination_Hierarchy_Heading_Tag',false)) return;
-        if (!(defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true)
-            || (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
-            || !function_exists('native_destination_activation_visible') || did_action('elementor/dynamic_tags/register')
+        // Hierarchy tags depend on destination eligibility, not commercial runtime mode.
+        if (!function_exists('native_destination_activation_visible') || did_action('elementor/dynamic_tags/register')
             || did_action('init')) return;
         $file=dirname(__DIR__).'/modules/presentation/destination-hierarchy-dynamic-tags.php';
         if (is_readable($file)) require_once $file;
