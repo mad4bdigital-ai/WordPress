@@ -27,6 +27,16 @@ final class PublicationTraversal {
         return $count;
     }
 
+    /** Rebuild one page after conditional cleanup; bound synchronous repair
+     * to one additional page traversal, not an inventory-wide scan. */
+    public static function repairedPage(callable $select):array{
+        $changed=false;
+        $first=iterator_to_array($select($changed),false);
+        if(!$changed)return $first;
+        $changed=false;
+        return iterator_to_array($select($changed),false);
+    }
+
     public static function page(iterable $eligible,int $size,int $page):\Generator{
         $size=max(1,min(1000,$size));$page=max(1,$page);
         if($page-1>intdiv(PHP_INT_MAX,$size))return;

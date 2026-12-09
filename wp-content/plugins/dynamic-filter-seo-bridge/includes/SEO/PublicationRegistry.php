@@ -81,6 +81,7 @@ final class PublicationRegistry {
                     return [$batch,$more];
                 },(array)($prior['signatures']??[]));
                 if(!$advanced)return;
+                $inventory->installPublicationIndex();
             }else{
                 // Standalone compatibility when no native database is present.
                 $more=false;
@@ -310,15 +311,37 @@ final class PublicationRegistry {
             $prior=$this->cache->getObservation($row['key']);
             if(!$correlated&&is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
                 && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
-                && $now-$prior['observed_at']<300) return;
-            if($this->cache->setObservation($row['key'],$row)&&$correlated){
-                AutomaticEvidenceRefresh::acknowledge($token,$row['key']);
+                && $now-$prior['observed_at']<300){
+                $this->indexObservedCandidate($context,$prior);
+                return;
+            }
+            if($this->cache->setObservation($row['key'],$row)){
+                if($correlated)AutomaticEvidenceRefresh::acknowledge($token,$row['key']);
+                // The worker already re-evaluates its own correlated visit.
+                // Ordinary visitors can seed the index without waiting for rotation.
+                if(!$correlated)$this->indexObservedCandidate($context,$row);
             }
         } catch (\Throwable $error) {
             // Observation unavailable: do not affect the response or claim proof.
         }
     }
 	public function candidates(int $limit=50,bool $persistCache=true):array{$limit=max(1,min(self::MAX_PUBLICATION_URLS,$limit));$out=array();foreach($this->profiles->all() as $profile){$profileLimit=max(1,min($limit,(int)($profile['publication']['max_preview_urls']??50)));$profileCount=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileCount>=$profileLimit){break;}$out[]=$this->candidateForSignature((array)$profile,(string)$signature,false,$persistCache);$profileCount++;}}return $out;}
+    private function indexObservedCandidate(array $context,array $row):void{
+        if(!$this->cache||!$this->discoveryEnabled()||!NativeFeaturePriority::bridgeSeoFallbackAllowed())return;
+        $id=(string)($context['profile_id']??'');
+        $profile=$this->automaticProfiles()[$id]??null;
+        if(!$profile)return;
+        $signature=$this->signature($id,(string)($context['language']??''),(array)($context['filters']??[]));
+        $inventory=$this->inventory();$revision=$this->config->revision();$epoch=$this->publicationEpoch();
+        if(!$inventory||!$inventory->publicationAvailable()||!$inventory->hasSignature($id,$revision,$signature))return;
+        $expiry=(int)($row['observed_at']??0)+AutomaticPublication::OBSERVATION_TTL;
+        if($inventory->eligibilityExpiry($id,$revision,$epoch,$signature)>=$expiry)return;
+        $this->candidateCache=[];
+        $candidate=$this->candidateForSignature($profile,$signature,true,false);
+        if(($candidate['automatic_observation_key']??'')!==($row['key']??'')||$epoch!==$this->publicationEpoch())return;
+        $this->recordPublicationEligibility($inventory,$profile,$signature,$candidate);
+    }
+
     private function publicationEpoch():string{
         // Build identity is small, and guarded boot has already verified it.
         static $build=null;
@@ -330,8 +353,12 @@ final class PublicationRegistry {
     }
     private function recordPublicationEligibility(DiscoveryInventory $inventory,array $profile,string $signature,array $candidate):void{
         if(!$this->cache||!$this->discoveryEnabled())return;
-        $expires=!empty($candidate['sitemap_included'])?(int)($candidate['automatic_observation_expires_at']??0):0;
-        $inventory->recordEligibility((string)$profile['id'],$this->config->revision(),$this->publicationEpoch(),$signature,$expires,time());
+        $epoch=$this->publicationEpoch();
+        // A candidate evaluated against another epoch cannot populate this one.
+        if(isset($candidate['automatic_publication_epoch'])&&$candidate['automatic_publication_epoch']!==$epoch)return;
+        $expires=!empty($candidate['sitemap_included'])&&($candidate['automatic_publication_epoch']??'')===$epoch
+            ?(int)($candidate['automatic_observation_expires_at']??0):0;
+        $inventory->recordEligibility((string)$profile['id'],$this->config->revision(),$epoch,$signature,$expires,time());
     }
 
     public function hasAutomaticSitemap():bool{
@@ -374,7 +401,7 @@ final class PublicationRegistry {
         $manual=PublicationTraversal::count($this->manualPublication(),$limit);
         return min($limit,$manual+$this->indexedAutomaticCount(time()));
     }
-    private function indexedSitemapPage(int $size,int $page):\Generator{
+    private function indexedSitemapPass(int $size,int $page,bool &$changed):\Generator{
         if(!$this->config->enabled())return;
         $size=max(1,min(1000,$size));$page=max(1,$page);
         if($page-1>intdiv(PHP_INT_MAX,$size))return;
@@ -393,13 +420,16 @@ final class PublicationRegistry {
                 $count=$inventory->eligibleCount($id,$revision,$epoch,$now);
                 if($offset>=$count){$offset-=$count;continue;}
                 $take=min($remaining,$count-$offset);
-                $signatures=$inventory->eligiblePage($id,$revision,$epoch,$now,$offset,$take);
-                foreach($signatures as $signature){
+                $rows=$inventory->eligiblePageRows($id,$revision,$epoch,$now,$offset,$take);
+                foreach($rows as $row){
+                    $signature=$row['signature'];
                     $candidate=$this->candidateForSignature($profile,$signature,true,false);
-                    // A shortlist is not authority. Revalidate actual data and
-                    // evidence on this page; never emit an expired/missing proof.
+                    // Recheck against current data; remove only the exact
+                    // selected stale row, never a concurrently renewed expiry.
+                    if($epoch!==$this->publicationEpoch())return;
                     if(!empty($candidate['sitemap_included'])&&($candidate['automatic_observation_expires_at']??0)>time()
-                        &&$epoch===$this->publicationEpoch())yield $candidate;
+                        &&($candidate['automatic_publication_epoch']??'')===$epoch)yield $candidate;
+                    elseif($inventory->discardEligibility($id,$revision,$epoch,$signature,$row['expires_at']))$changed=true;
                 }
                 $remaining-=$take;$offset=0;
                 if($remaining<=0)return;
@@ -408,7 +438,10 @@ final class PublicationRegistry {
     }
     public function sitemapLinks(int $maxEntries,int $currentPage):array{
         $links=[];
-        foreach($this->indexedSitemapPage($maxEntries,$currentPage) as $candidate){
+        $candidates=PublicationTraversal::repairedPage(function(bool &$changed)use($maxEntries,$currentPage):iterable{
+            return $this->indexedSitemapPass($maxEntries,$currentPage,$changed);
+        });
+        foreach($candidates as $candidate){
             $publishedUrl=(string)$candidate['url'];
             if(function_exists('apply_filters'))$publishedUrl=(string)apply_filters('etg_filter_seo_publication_url',$publishedUrl);
             $link=['loc'=>$publishedUrl];
@@ -470,6 +503,7 @@ final class PublicationRegistry {
 	private function candidateFromParts(array $profile,string $signature,string $language,array $filters,array $route,string $url,bool $forPublication,bool $includeImages):array{$execution=$this->languages->executeInLanguage($language,function()use($profile,$signature,$language,$filters,$route,$url,$forPublication,$includeImages):array{return $this->candidateFromPartsInLanguage($profile,$signature,$language,$filters,$route,$url,$forPublication,$includeImages);});if(empty($execution['available'])||!is_array($execution['result']??null)){$result=$this->baseCandidate($profile,$signature,$language,$filters);$result['route']=$route;$result['url']=$url;$result['exclusion_reasons'][]=(string)($execution['reason']??'language_context_unavailable');return$result;}return$execution['result'];}
 	private function candidateFromPartsInLanguage(array $profile,string $signature,string $language,array $filters,array $route,string $url,bool $forPublication,bool $includeImages):array{$result=$this->baseCandidate($profile,$signature,$language,$filters);$result['route']=$route;$result['url']=$url;$context=$this->builder->buildEvidence($url,$language);$context['publication_evaluation']=true;$automatic=AutomaticPublication::allows($profile,$filters);
         if($automatic){
+            if($this->cache)$result['automatic_publication_epoch']=$this->publicationEpoch();
             $count=$this->countProbe->resolve($context);
             $exactContext=($context['profile_id']??'')===($profile['id']??'')
                 && ($context['language']??'')===$language

@@ -185,11 +185,35 @@ final class DiscoveryInventory {
         $rows=$this->rows("SELECT COUNT(*) AS total".$this->publicationFrom(),[$this->scope($profile,$revision),$epoch,$now]);
         return max(0,(int)($rows[0]['total']??0));
     }
-    public function eligiblePage(string $profile,string $revision,string $epoch,int $now,int $offset,int $size):array{
+    public function eligiblePageRows(string $profile,string $revision,string $epoch,int $now,int $offset,int $size):array{
         if(!$this->available()||!$this->publicationAvailable())return [];
-        $rows=$this->rows("SELECT d.payload".$this->publicationFrom()." ORDER BY p.signature_key ASC LIMIT %d OFFSET %d",
+        $rows=$this->rows("SELECT d.payload,p.expires_at".$this->publicationFrom()." ORDER BY p.signature_key ASC LIMIT %d OFFSET %d",
             [$this->scope($profile,$revision),$epoch,$now,max(1,min(1000,$size)),max(0,$offset)]);
-        return array_map(static fn($r)=>(string)$r['payload'],$rows);
+        return array_map(static fn($r)=>['signature'=>(string)$r['payload'],'expires_at'=>(int)$r['expires_at']],$rows);
+    }
+    public function eligiblePage(string $profile,string $revision,string $epoch,int $now,int $offset,int $size):array{
+        return array_column($this->eligiblePageRows($profile,$revision,$epoch,$now,$offset,$size),'signature');
+    }
+    /** Conditional cleanup: do not delete an entry renewed after page selection. */
+    public function discardEligibility(string $profile,string $revision,string $epoch,string $signature,int $expectedExpiry):bool{
+        if(!$this->publicationAvailable())return false;
+        $table=$this->publicationTable();
+        $affected=$this->db->query($this->sql("DELETE FROM {$table} WHERE scope_key=%s AND signature_key=%s AND epoch_key=%s AND expires_at=%d",
+            [$this->scope($profile,$revision),hash('sha256',strtolower($signature)),$epoch,$expectedExpiry]));
+        if($affected===false)throw new \RuntimeException('publication_index_repair_failed');
+        return (int)$affected>0;
+    }
+    public function hasSignature(string $profile,string $revision,string $signature):bool{
+        if(!$this->available()||$signature==='')return false;
+        return (string)$this->db->get_var($this->sql("SELECT 1 FROM {$this->table} WHERE scope_key=%s AND signature_key=%s",
+            [$this->scope($profile,$revision),hash('sha256',strtolower($signature))]))==='1';
+    }
+    public function eligibilityExpiry(string $profile,string $revision,string $epoch,string $signature):int{
+        if(!$this->publicationAvailable())return 0;
+        $table=$this->publicationTable();
+        $rows=$this->rows("SELECT expires_at FROM {$table} WHERE scope_key=%s AND signature_key=%s AND epoch_key=%s",
+            [$this->scope($profile,$revision),hash('sha256',strtolower($signature)),$epoch]);
+        return (int)($rows[0]['expires_at']??0);
     }
 
     /** Keyset paging: never fetch the whole inventory into PHP. */

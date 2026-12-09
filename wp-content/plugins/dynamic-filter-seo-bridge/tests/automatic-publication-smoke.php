@@ -381,9 +381,26 @@ namespace {
     check(iterator_to_array($traversal::page($walk(),500,9),false)===[],'out of range page returned links');
     check(iterator_to_array($traversal::page($walk(),1000,PHP_INT_MAX),false)===[],'page arithmetic overflow');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
-    check(strpos($source,'$inventory->eligiblePage($id,$revision,$epoch,$now,$offset,$take)')!==false,'SQL offset missing');
+    check(strpos($source,'$inventory->eligiblePageRows($id,$revision,$epoch,$now,$offset,$take)')!==false,'SQL offset missing');
     check(strpos($source,"(\$candidate['automatic_observation_expires_at']??0)>time()")!==false,'page evidence expiry check missing');
     check(strpos($source,'$inventory->installPublicationIndex();')!==false,'worker index initialization missing');
+    $pageRows=range(1,10);$passes=0;$evaluated=0;
+    $repaired=$traversal::repairedPage(static function(bool &$changed)use(&$pageRows,&$passes,&$evaluated):\Generator{
+        $passes++;
+        foreach(array_slice($pageRows,2,3) as $item){
+            $evaluated++;
+            if($item===3||$item===4){
+                $pageRows=array_values(array_diff($pageRows,[$item]));
+                $changed=true;continue;
+            }
+            yield $item;
+        }
+    });
+    check($repaired===[5,6,7]&&$passes===2&&$evaluated===6,'page repair failed to refill after stale entries');
+    $passes=0;
+    check($traversal::repairedPage(static function(bool &$changed)use(&$passes):\Generator{$passes++;$changed=true;yield $passes;})===[2]&&$passes===2,'repair must not loop indefinitely');
+    check(strpos($source,'$this->indexObservedCandidate($context,$row)')!==false,'live observations cannot seed publication index');
+    check(strpos($source,'$inventory->discardEligibility($id,$revision,$epoch,$signature,$row[\'expires_at\'])')!==false,'conditional cleanup missing');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

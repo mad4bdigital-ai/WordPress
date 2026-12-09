@@ -60,6 +60,16 @@ for($i=0;$i<7500;$i++)$store->recordEligibility('tours','r1',$epoch,$rows[$i],$n
 check($store->eligibleCount('tours','r1',$epoch,$now)===7500,'eligible SQL count');
 check($store->eligiblePage('tours','r1',$epoch,$now,7300,200)===array_slice($rows,7300,200),'late SQL page mismatch');
 check($store->eligibleCount('tours','r1',$nextEpoch,$now)===0,'old epoch exposed');
+check($store->hasSignature('tours','r1',$rows[0])&&!$store->hasSignature('tours','r1','unknown'),'membership mismatch');
+$selected=$store->eligiblePageRows('tours','r1',$epoch,$now,7300,200);
+check($selected[0]['signature']===$rows[7300]&&$selected[0]['expires_at']===$now+1800,'selected expiry binding missing');
+$store->recordEligibility('tours','r1',$epoch,$rows[7300],$now+1900,$now);
+check(!$store->discardEligibility('tours','r1',$epoch,$rows[7300],$now+1800),'stale selection deleted renewed row');
+check($store->eligibilityExpiry('tours','r1',$epoch,$rows[7300])===$now+1900,'renewed row lost');
+check($store->discardEligibility('tours','r1',$epoch,$rows[7300],$now+1900),'conditional repair failed');
+check($store->eligibleCount('tours','r1',$epoch,$now)===7499,'count not repaired');
+check($store->eligiblePage('tours','r1',$epoch,$now,7300,200)===array_slice($rows,7301,199),'repaired page mismatch');
+$store->recordEligibility('tours','r1',$epoch,$rows[7300],$now+1800,$now);
 check($store->eligibleCount('tours','r1',$epoch,$now+1800)===0,'expired eligibility exposed');
 $store->recordEligibility('tours','r1',$epoch,$rows[0],0,$now);
 check($store->eligibleCount('tours','r1',$epoch,$now)===7499,'eligibility removal failed');
@@ -97,4 +107,4 @@ $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DF
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');
 check(!$store->advance('tours','r2',static function(){throw new RuntimeException('lock bypass');}),'concurrent worker admitted');
 $other->get_var($other->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
-echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited),'publication_index_rows'=>7500,'late_page_offset'=>7300]).PHP_EOL;
+echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited),'publication_index_rows'=>7500,'late_page_offset'=>7300,'conditional_index_repair'=>true]).PHP_EOL;
