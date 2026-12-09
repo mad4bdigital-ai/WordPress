@@ -33880,6 +33880,114 @@
       "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
       "review_rationale": "Native editor hook fallback registers in-memory descriptors only; absent registration fails closed; preview preserves unrelated settings and grants no write authority.",
       "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/provider-capability-contracts.json",
+      "source_blob_sha": "67bbfd35b7db0489403c5b2617c23e87b4b70b26",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Adds a single bounded existing-query term-update capability with native Query Builder presence probes and descriptive compensation support. No unrelated catalog entries changed. Actual registered ability fixture verifies the matching reversible contract, original journal completion, owner-bound undo, provider denial and uncertain-effect handling. Provider compatibility and recertification contracts also executed separately; exact baseline and behavioral admission remain governed by their existing logic, with no live certification asserted.",
+      "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jet-query-bounded-transaction.php",
+      "source_blob_sha": "52c463212f17995793b8f45c0eb68c170afa557c",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Bounded transaction uses exact serialized row preconditions, local semantic term proof and reversible CAS. Commit acknowledgment loss, failed rollback and postcommit drift are explicit uncertain outcomes. Journal state encodes the original raw args losslessly, validates both state hashes and re-derives only a bounded inverse; unrelated row changes and forged preimages are rejected. Exact-head isolated memory and SQL fixtures passed, including the original undo manager fault scenarios.",
+      "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "59aa2fb0c5bcc1420423b45fc5a87a7077b67ec7",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Registers the existing admin query update with the original reversible callback and matching rollback contract. Query-specific capture, readback and restore delegate to the bounded executor without changing existing post-meta contracts or adding a new principal lane. Actual registration fixture exercises provider and administrator denial, journal-first forward execution, foreign actor refusal and byte-exact undo; external authority and storage are synthetic.",
+      "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-executor.php",
+      "source_blob_sha": "84bef6160bcecb3e0a527063bdccdf8952c64401",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Requires current administrator, provider certification, unique local taxonomy identity and expected args before preparation. The registered writer binds the exact captured row to the existing executing journal and verifies the persisted payload digest, target and before state before CAS. Restore binds the claimed original journal, typed payload and before/after states. Raw recovery material is not returned; cache uncertainty requires reconciliation. Exact-head callback and storage-model fixtures passed.",
+      "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-reversible-adapter-mutations.php",
+      "source_blob_sha": "195c47f7a4f9b9dee2ab6a9fda515a9b57a62199",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/undo-intent-fault-injection.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new grant or live certification is asserted.",
+      "review_rationale": "Query-only completion compares the independently observed journal-state hash to the exact expected result and uses an executing-row CAS when finalizing. Uncertain provider errors retain the original preimage without a recoverable after hash, preventing automatic undo based on unrelated observed edits. The original registered callback fixture verifies journal insert and executing-transition failure, postcommit drift, finalization failure, owner-bound undo, no-op and uncertain commit. Other adapter completion and native scalar checkpoint rules remain intact; live WordPress runtime regression not claimed.",
+      "execution_note": "Exact-head isolated VPS fixture and source review evidence; independent CI, live qualification and owner approval remain separate."
     }
   ],
   "code_change_rules": {
