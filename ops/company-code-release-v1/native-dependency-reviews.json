@@ -6,6 +6,14 @@
       "tests/group-plugins/integration/native-package-lab.php"
     ]
   },
+  "055400f5d48c43cb93a044590a023ae30210a4f197589a6d802cfd2d551201ed": {
+    "scope": "shared_runtime",
+    "reason": "Existing-query preparation requires current WordPress manage_options before provider or database access, then existing provider certification, unique local term identity and exact preimage. Registered journal callback verifies persisted intent before transaction. Actual isolated bridge and journal fixtures prove administrator and provider denial, stale input, missing intent and successful bounded execution without granting a new principal or production authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php"
+    ]
+  },
   "05a6e94ed56cf55c067031b2cea2ed3186ee47a40b65aa5c38109c35ce893d57": {
     "scope": "shared_runtime",
     "reason": "Supplier key enrollment is tenant-bound, actor-bound and proof-of-possession verified; the registry write is serialized and read back under the shared lock. The fixture exercises valid and invalid signatures, duplicate identity, public-key-only persistence and absence of commercial authority.",
@@ -20,6 +28,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
+    ]
+  },
+  "0bbf8332033d78a406f444ccf228f4a718c026930c6dbdade922ca75d0289914": {
+    "scope": "shared_runtime",
+    "reason": "Read-only reverse native term identity lookup validates registered taxonomy and positive local ID, uses prepared exact SQL with native WPML element type, and rechecks uniqueness by semantic slug/language before returning. Native resolver SQL-model fixture checks duplicate and corrupt rows and independent semantic agreement; no site write or runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
     ]
   },
   "0ee8f5f63e4d669c8d7cd29b20e636a956b9094309a9a0eb4942b0c1093749c0": {
@@ -225,6 +240,13 @@
     "reason": "Closure within persist_modes is reached through existing manage_options, exact revision, source-owned CAS lease and append-only audit checks. Remote entry retains ticket, OAuth and site binding. No userless CLI path or permission change is admitted.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
+    ]
+  },
+  "9f2678a790f5fb92bfb72df642eddaf0cec1e6aa88964077b5ce354359960e13": {
+    "scope": "shared_runtime",
+    "reason": "Read-only semantic term lookup requires registered taxonomy, bounded SQL identifiers and prepared taxonomy, slug and language values; exactly one matching local WPML identity is required and numeric source IDs are not imported. Native resolver fixture covers duplicate, alias, language, and missing identity rejection; CI source review only, no runtime authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
     ]
   },
   "9f6a7a801b72ae8fac76c6d4676ae72f0f92a4636d28cc330968c870361c2da4": {
