@@ -31,3 +31,12 @@ assert_same(['error'=>'404'], mad4b_destination_taxonomy_query_fix(['destination
 assert_same(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384]]]], mad4b_destination_taxonomy_query_fix(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384]]]]), 'term id query unchanged');
 $GLOBALS['env']='production';
 assert_same(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384],'include_children'=>true]]], mad4b_destination_taxonomy_query_fix(['destination'=>'cairo']), 'production uses same rewrite');
+
+/* Verify that all old include paths converge on the same Platform owner. */
+define('WP_PLUGIN_DIR', dirname(__DIR__).'/wp-content/plugins');
+require dirname(__DIR__).'/wp-content/mu-plugins/061-mad4b-destination-taxonomy-query-fix.php';
+require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-localized-destination-route.php';
+require WP_PLUGIN_DIR.'/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php';
+$owner = new ReflectionFunction('mad4b_destination_taxonomy_query_fix');
+assert_same(realpath(WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php'), $owner->getFileName(), 'native Platform owns resolver');
+assert_same(['mad4b_destination_taxonomy_query_fix'=>PHP_INT_MAX], $filters['request'], 'single named request hook after legacy loads');
