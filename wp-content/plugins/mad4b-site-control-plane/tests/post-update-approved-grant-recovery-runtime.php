@@ -142,3 +142,43 @@ MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = false;
 $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
 if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls ) throw new RuntimeException( 'Read permission denied' );
 echo "POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)\n";
+
+// Mixed inventory drift must survive the recovery coordinator as diagnostic
+// work, without turning a blocked plan into an executable sub-plan.
+MAD4B_SCP_Post_Update_Continuation::$baseline = array( 'seal_verified' => true );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized = true;
+$partition = array( 'contract'=>'mad4b.write-authority-continuity-review.v1',
+    'read_only'=>true, 'authorizing'=>false, 'mutation_performed'=>false,
+    'partial_apply_authorized'=>false, 'candidate_binding_match'=>false,
+    'reviewed_missing_pairs'=>array(array('ability'=>'mad4b/known','provider'=>'core')),
+    'unreviewed_missing_pairs'=>array(array('ability'=>'mad4b/new','provider'=>'core')),
+    'provider_conflicts'=>array(), 'reviewed_retirement_candidates'=>array(array('id'=>7)),
+    'other_blockers'=>array(), 'next_action'=>'review_unapproved_capabilities_separately' );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = array(
+    'eligible'=>false, 'blockers'=>array('missing_outside_allowlist:mad4b/new'),
+    'continuity_review'=>$partition );
+$calls = MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'BLOCKED' !== $r['state'] || 'exact_plan_not_eligible' !== $r['reason']
+    || 1 !== ($r['continuity_summary']['reviewed_missing_count'] ?? null)
+    || 1 !== ($r['continuity_summary']['unreviewed_missing_count'] ?? null)
+    || 1 !== ($r['continuity_summary']['retirement_review_count'] ?? null)
+    || true !== ($r['continuity_summary']['read_only'] ?? null)
+    || false !== ($r['continuity_summary']['authorizing'] ?? null)
+    || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'Mixed blocked plan needs non-authorizing work summary' );
+foreach ( array( 'authorizing'=>true, 'partial_apply_authorized'=>true, 'mutation_performed'=>true,
+    'read_only'=>false, 'reviewed_missing_pairs'=>null, 'contract'=>'other' ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['continuity_review'] = array_replace($partition,array($field=>$value));
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( isset($r['continuity_summary']) || 'BLOCKED' !== $r['state']
+        || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+        throw new RuntimeException( 'Malformed continuity projection must not be accepted: '.$field );
+}
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['continuity_review'] = $partition;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized = false;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( isset($r['continuity_summary']) || 'DEFER' !== $r['state']
+    || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'No authenticated plan, no projection' );
+echo "POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)\n";

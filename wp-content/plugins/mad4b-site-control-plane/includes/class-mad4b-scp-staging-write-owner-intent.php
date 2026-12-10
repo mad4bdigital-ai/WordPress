@@ -230,6 +230,32 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
         return $result;
     }
 
+    /** Project diagnostic groups, never an executable grant plan or owner proof. */
+    private static function continuity_worklist( $plan ) {
+        $review = is_array( $plan ) ? ( $plan['continuity_review'] ?? null ) : null;
+        if ( ! is_array( $review )
+            || 'mad4b.write-authority-continuity-review.v1' !== ( $review['contract'] ?? null )
+            || true !== ( $review['read_only'] ?? null )
+            || false !== ( $review['authorizing'] ?? null )
+            || false !== ( $review['mutation_performed'] ?? null )
+            || false !== ( $review['partial_apply_authorized'] ?? null )
+            || ! is_bool( $review['candidate_binding_match'] ?? null ) ) return null;
+        $result = array( 'read_only' => true, 'authorizing' => false, 'mutation_performed' => false,
+            'candidate_binding_match' => $review['candidate_binding_match'] );
+        foreach ( array( 'reviewed_missing_pairs', 'unreviewed_missing_pairs', 'provider_conflicts',
+            'reviewed_retirement_candidates' ) as $field ) {
+            if ( ! is_array( $review[$field] ?? null ) ) return null;
+            $result[$field] = array();
+            foreach ( $review[$field] as $row ) {
+                if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null )
+                    || '' === $row['ability'] || ! is_string( $row['provider'] ?? null )
+                    || '' === $row['provider'] ) return null;
+                $result[$field][] = array( 'ability' => $row['ability'], 'provider' => $row['provider'] );
+            }
+        }
+        return $result;
+    }
+
     public static function review() {
         if ( ! self::owner() ) return new WP_Error( 'mad4b_owner_explicit_enrollment_required', 'Explicit Staging owner required.' );
         $local = function_exists( 'is_admin' ) && is_admin()
@@ -247,6 +273,7 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
             return new WP_Error( 'mad4b_owner_plan_not_ready', 'Fresh eligible Staging Write plan required.',
                 array( 'blockers' => array_slice( $blockers, 0, 20 ),
                     'exact_grant_blockers' => array_slice( $grant_blockers, 0, 20 ),
+                    'continuity_review' => self::continuity_worklist( $plan ),
                     'read_only' => true, 'mutation_performed' => false ) );
         }
         // Return only the exact identity needed for owner review, not the
@@ -678,6 +705,7 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
                 && is_array( $blocked_plan['exact_grant_plan_blockers'] )
                 ? array_slice( array_values( array_map( 'sanitize_text_field',
                     $blocked_plan['exact_grant_plan_blockers'] ) ), 0, 20 ) : array(),
+            'continuity_review' => self::continuity_worklist( $blocked_plan ),
             'stale_authority_resolution' => $blocked_plan
                 && in_array( 'unreviewed_stale_write_authority',
                     (array) ( $blocked_plan['hard_blockers'] ?? array() ), true )
@@ -731,6 +759,26 @@ final class MAD4B_SCP_Staging_Write_Owner_Intent {
                 . '">Inspect the current blocking gate and recommended next step</a></p>';
             $details = $review->get_error_data();
             if ( is_array( $details ) ) {
+                $work = $details['continuity_review'] ?? null;
+                if ( is_array( $work ) ) {
+                    echo '<p>Review worklists only. No permission is granted or restored by this display.</p>';
+                    $groups = array(
+                        'reviewed_missing_pairs' => 'Previously source-reviewed missing capabilities',
+                        'unreviewed_missing_pairs' => 'New capabilities requiring source review',
+                        'provider_conflicts' => 'Provider conflicts requiring review',
+                        'reviewed_retirement_candidates' => 'Retirement candidates requiring review',
+                    );
+                    foreach ( $groups as $key => $label ) {
+                        $items = $work[$key];
+                        echo '<h2>' . esc_html( $label ) . ' (' . count( $items ) . ')</h2>';
+                        if ( ! $items ) continue;
+                        echo '<ul>';
+                        foreach ( $items as $item )
+                            echo '<li><code>' . esc_html( $item['ability'] ) . '</code> — '
+                                . esc_html( $item['provider'] ) . '</li>';
+                        echo '</ul>';
+                    }
+                }
                 foreach ( array( 'blockers', 'exact_grant_blockers' ) as $key ) {
                     $items = isset( $details[ $key ] ) && is_array( $details[ $key ] ) ? $details[ $key ] : array();
                     if ( ! $items ) continue;

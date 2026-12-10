@@ -71,22 +71,22 @@ function check( $ok, $message ) {
 }
 function classify() {
 	$method = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'post_update_continuation_policy' );
-	$method->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 	return $method->invoke( null );
 }
 function maintenance_projection() {
 	$method = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'maintenance_status_projection' );
-	$method->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 	return $method->invoke( null );
 }
 function maintenance_gate() {
 	$method = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'maintenance_preflight' );
-	$method->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 	return $method->invoke( null, 'self_update_replacement' );
 }
 function continuation_projection() {
 	$method = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'continuation_policy_projection' );
-	$method->setAccessible( true );
+	if ( PHP_VERSION_ID < 80100 ) $method->setAccessible( true );
 	return $method->invoke( null );
 }
 
@@ -282,7 +282,7 @@ check( empty( $production['production_mutation_allowed'] ), 'Production mutation
 MAD4B_SCP_Site_Profile::$environment = 'staging';
 MAD4B_SCP_Site_Profile::$authority_ready = false;
 $site_eligible = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'bootstrap_site_eligible' );
-$site_eligible->setAccessible( true );
+if ( PHP_VERSION_ID < 80100 ) $site_eligible->setAccessible( true );
 check( false === $site_eligible->invoke( null ),
     'missing authenticated Site Profile status admitted bootstrap recovery' );
 MAD4B_SCP_Site_Profile::$authority_ready = true;

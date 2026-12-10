@@ -10555,6 +10555,88 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "d28543c5489a0b42bc1c349aff349e163f1ccd83",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Blocked recovery projects only counts of a validated, nonauthorizing continuity review; invalid or authorizing worklists are rejected and no write binding is returned.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "source_blob_sha": "dff7e222ad1ba671141805b511f69679a9370783",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-convergence-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Convergence projects the continuity review from the existing exact plan as diagnostics; executable plan eligibility and digest remain tied to the original grant policy. The contract checks the projection and existing mutation order.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "source_blob_sha": "5dbe3a3fac37b9d11f99466338d5b2e62621cfed",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Partitioning reviewed missing pairs, unreviewed pairs, provider conflicts and retirement candidates is advisory only. Mixed-drift and healthy fixtures preserve original read lane, deterministic ordering and no partial apply authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
+      "source_blob_sha": "e7f0a0d43c8c6818dea4308a40b8a2b06f9b829f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Enrolled owner diagnostic renders separately validated and escaped worklists without an executable grant plan, owner proof, persisted decision or submit form. Invalid worklist flags are rejected by the changed fixture.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
       "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
       "control_ids": [
@@ -34610,6 +34692,50 @@
       "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
       "review_rationale": "The 0.4.150 bootstrap differs from the reviewed 0.4.149 blob only in its two paired numeric release declarations. Byte-exact forward equivalence is verified with the existing reviewed_version_equivalence implementation and negative cases. This compatibility record is for historical consumers requiring an exact current blob, not a new authority or executable behavior approval.",
       "execution_note": "Version successor regression passed against exact source at 3b22d5703ef5d2c5278247a25bd7c93c2f3903bb. Historical source and prior review remain unchanged; current-head CI is still required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php",
+      "source_blob_sha": "ce1e541fb9a07af8037713003aa33143d659c42c",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/mad4b-destination-route-normalization-hermetic.php",
+        "tests/test_capability_driven_runtime_policy.py"
+      ],
+      "review_rationale": "The historical include now delegates to the existing Platform presentation owner via require_once; no independent query hook or resolver remains. Regression checks demonstrate one named request hook, preserved locale and ancestor checks, and rejection of encoded separator and dot segments.",
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover ownership relocation; no new capability, grant, deployment permission, or live acceptance is issued.",
+      "execution_note": "Exact source head 03bf5f70191f2239d3016ecdb6a4df80206a8c81; VPS detached-source verification passed 20 PHP assertions and 14 Python tests. Current-head CI and live deployment verification remain required. No owner attestation is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "15e5d57e80e0a3976f164fd83209fdce0832c2fe",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "tests/test_capability_driven_runtime_policy.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "review_rationale": "Byte-exact fork-base reconstruction verifies only the obsolete destination bootstrap line and paired numeric version declarations change. The historical source integrity suite and migrated ownership contracts pass without modifying private operations, authentication, or authority hooks.",
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover ownership relocation; no new capability, grant, deployment permission, or live acceptance is issued.",
+      "execution_note": "Exact source head 03bf5f70191f2239d3016ecdb6a4df80206a8c81; VPS detached-source verification passed 20 PHP assertions and 14 Python tests. Current-head CI and live deployment verification remain required. No owner attestation is claimed."
     }
   ],
   "code_change_rules": {

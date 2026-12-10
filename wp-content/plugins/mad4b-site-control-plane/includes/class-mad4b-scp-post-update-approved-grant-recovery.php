@@ -27,6 +27,38 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             && array() === ( $live['blockers'] ?? null );
     }
 
+    /** Bounded diagnostic projection only; never carries an apply binding. */
+    private static function continuity_summary( array $plan ) {
+        $review = $plan['continuity_review'] ?? null;
+        if ( ! is_array( $review )
+            || 'mad4b.write-authority-continuity-review.v1' !== ( $review['contract'] ?? null )
+            || true !== ( $review['read_only'] ?? null )
+            || false !== ( $review['authorizing'] ?? null )
+            || false !== ( $review['mutation_performed'] ?? null )
+            || false !== ( $review['partial_apply_authorized'] ?? null )
+            || ! is_bool( $review['candidate_binding_match'] ?? null ) ) return null;
+        $fields = array(
+            'reviewed_missing_count' => 'reviewed_missing_pairs',
+            'unreviewed_missing_count' => 'unreviewed_missing_pairs',
+            'provider_conflict_count' => 'provider_conflicts',
+            'retirement_review_count' => 'reviewed_retirement_candidates',
+            'other_blocker_count' => 'other_blockers',
+        );
+        $summary = array( 'contract' => 'mad4b.post-update-continuity-summary.v1',
+            'read_only' => true, 'authorizing' => false,
+            'mutation_performed' => false, 'partial_apply_authorized' => false,
+            'candidate_binding_match' => $review['candidate_binding_match'] );
+        foreach ( $fields as $field => $source ) {
+            if ( ! is_array( $review[$source] ?? null ) ) return null;
+            $summary[$field] = count( $review[$source] );
+        }
+        $summary['next_action'] = $summary['other_blocker_count'] || $summary['provider_conflict_count']
+            ? 'resolve_existing_policy_blockers'
+            : ( $summary['unreviewed_missing_count'] ? 'review_unapproved_capabilities_separately'
+                : 'obtain_fresh_exact_owner_review' );
+        return $summary;
+    }
+
     public static function attempt() {
         $response = array(
             'contract' => self::CONTRACT,
@@ -80,6 +112,10 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             || empty( $plan['write_binding'] ) || ! is_array( $plan['write_binding'] ) ) {
             $response['state'] = 'BLOCKED';
             $response['reason'] = 'exact_plan_not_eligible';
+            if ( is_array( $plan ) ) {
+                $summary = self::continuity_summary( $plan );
+                if ( null !== $summary ) $response['continuity_summary'] = $summary;
+            }
             return $response;
         }
         $input = $plan['write_binding'];

@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.150
+ * Version: 0.4.151
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -12,8 +12,6 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-// Register destination archive routing before foreign REST zero-touch fastpaths.
-require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
@@ -29,7 +27,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.150' );
+define( 'MAD4B_SCP_VERSION', '0.4.151' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 // Lightweight, source-verified JetEngine Tour Highlights consumer.
