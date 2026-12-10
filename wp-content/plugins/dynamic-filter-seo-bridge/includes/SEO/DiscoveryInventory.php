@@ -175,8 +175,35 @@ final class DiscoveryInventory {
             ON DUPLICATE KEY UPDATE epoch_key=VALUES(epoch_key),expires_at=VALUES(expires_at)",
             [$epoch,$expires,$scope,$signatureKey]);
     }
+    /** A zero expiry is a settled negative decision, not a missing evaluation.
+     * Reuse the existing index; no schema changes or additional queue. */
+    public function pendingNativeBatch(string $profile,string $revision,string $epoch,int $size=200):array{
+        if(!$this->available()||!$this->publicationAvailable())return [];
+        $table=$this->publicationTable();
+        $rows=$this->rows("SELECT d.payload FROM {$this->table} d
+            LEFT JOIN {$table} p ON p.scope_key=d.scope_key AND p.signature_key=d.signature_key AND p.epoch_key=%s
+            WHERE d.scope_key=%s AND d.signature_key<>%s
+              AND (p.signature_key IS NULL OR (p.expires_at<>0 AND p.expires_at<>%d))
+            ORDER BY d.signature_key ASC LIMIT %d",[$epoch,$this->scope($profile,$revision),self::STATE,self::UNTIL_INVALIDATED,max(1,min(self::PAGE,$size))]);
+        return array_map(static fn($row)=>(string)$row['payload'],$rows);
+    }
+    public function recordNativeEvaluation(string $profile,string $revision,string $epoch,string $signature,bool $eligible):bool{
+        if(!$this->publicationAvailable())return false;
+        $table=$this->publicationTable();$scope=$this->scope($profile,$revision);
+        $prior=$this->eligibilityExpiry($profile,$revision,$epoch,$signature)>time();
+        $this->write("INSERT INTO {$table} (scope_key,signature_key,epoch_key,expires_at)
+            SELECT scope_key,signature_key,%s,%d FROM {$this->table}
+            WHERE scope_key=%s AND signature_key=%s AND signature_key<>%s
+            ON DUPLICATE KEY UPDATE epoch_key=VALUES(epoch_key),expires_at=VALUES(expires_at)",
+            [$epoch,$eligible?self::UNTIL_INVALIDATED:0,$scope,hash('sha256',strtolower($signature)),self::STATE]);
+        return $prior!==$eligible;
+    }
     public function prunePublicationIndex(int $now):void{
-        if($this->publicationAvailable())$this->write("DELETE FROM ".$this->publicationTable()." WHERE expires_at<=%d LIMIT 200",[$now]);
+        if(!$this->publicationAvailable())return;
+        $table=$this->publicationTable();
+        // Preserve negative decisions; remove legacy expirations and orphaned signatures in bounded work.
+        $this->write("DELETE FROM {$table} WHERE expires_at>0 AND expires_at<=%d LIMIT 200",[$now]);
+        $this->write("DELETE FROM {$table} WHERE NOT EXISTS (SELECT 1 FROM {$this->table} d WHERE d.scope_key={$table}.scope_key AND d.signature_key={$table}.signature_key) LIMIT 200");
     }
     private function publicationFrom():string{
         return " FROM ".$this->publicationTable()." p INNER JOIN {$this->table} d ON d.scope_key=p.scope_key AND d.signature_key=p.signature_key

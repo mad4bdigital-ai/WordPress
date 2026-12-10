@@ -76,13 +76,17 @@ final class PublicationRegistry {
             $inventory=$this->inventory();
             $prior=$this->cache->get($key)??[];
             if($inventory){
-                $advanced=$inventory->advance($id,$this->config->revision(),function(int $window)use($profile):array{
+                $revision=$this->config->revision();
+                $epoch=$this->publicationEpoch();
+                $before=$inventory->eligibleCount($id,$revision,$epoch,time());
+                $advanced=$inventory->advance($id,$revision,function(int $window)use($profile):array{
                     $more=false;$batch=AutomaticPublication::signatures($profile,$this->languages,$window,$more);
                     return [$batch,$more];
                 },(array)($prior['signatures']??[]));
                 if(!$advanced)return;
                 $inventory->installPublicationIndex();
-                $this->notifyIndexChanged();
+                if($before!==$inventory->eligibleCount($id,$revision,$epoch,time()))$this->notifyIndexChanged();
+                if($inventory->pendingNativeBatch($id,$revision,$epoch,1))$this->requestRefreshSoon();
             }else{
                 // Standalone compatibility when no native database is present.
                 $more=false;
@@ -97,6 +101,14 @@ final class PublicationRegistry {
         } finally {
             $this->scheduleDiscovery();
         }
+    }
+
+    private function requestRefreshSoon():void{
+        if(!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        $next=wp_next_scheduled(self::REFRESH_HOOK);
+        if($next&&$next<=time()+5)return;
+        if($next&&function_exists('wp_clear_scheduled_hook'))wp_clear_scheduled_hook(self::REFRESH_HOOK);
+        if(!wp_next_scheduled(self::REFRESH_HOOK))wp_schedule_single_event(time()+5,self::REFRESH_HOOK);
     }
 
     public function scheduleRefresh():void{
@@ -155,19 +167,26 @@ final class PublicationRegistry {
         $inventory->prunePublicationIndex(time());
         $feedbackKey='automatic-refresh-feedback|'.$id;
         $previous=$this->cache->get($feedbackKey)??[];
-        // A time budget is a resource guard; the durable cursor covers every signature.
-        $started=microtime(true);$processed=0;$failed=0;
-        $total=$inventory->candidateCount($id,$revision);
-        $plan=['batch'=>$total,'capacity_limited'=>false];$changed=false;
+        // First settle only new/invalidated decisions. Negative results are
+        // stored too. A small rotating audit catches changes outside native hooks.
+        $started=microtime(true);$processed=0;$failed=0;$changed=false;
+        $total=$inventory->candidateCount($id,$revision);$epoch=$this->publicationEpoch();
+        $pending=$inventory->pendingNativeBatch($id,$revision,$epoch);
+        $audit=!$pending;
+        $budget=$audit?min($total,max(1,(int)ceil($total*max(1,$interval)*max(1,$profileCount)/86400))):count($pending);
+        $plan=['batch'=>$budget,'capacity_limited'=>false,'audit'=>$audit];
         try{
-            for($n=0;$n<$total;$n++){
+            for($n=0;$n<$budget;$n++){
                 if($n>0&&microtime(true)-$started>=AutomaticEvidenceRefresh::WORK_SECONDS){$plan['capacity_limited']=true;break;}
-                $batch=$inventory->claimRefreshBatch($id,$revision,1);
+                if($epoch!==$this->publicationEpoch())break;
+                $batch=$audit?$inventory->claimRefreshBatch($id,$revision,1):[$pending[$n]];
                 if(!$batch)break;
                 $signature=$batch[0];$processed++;
                 $candidate=$this->candidateForSignature($profile,$signature,true,false);
+                if($epoch!==$this->publicationEpoch())break;
                 $changed=$this->recordPublicationEligibility($inventory,$profile,$signature,$candidate)||$changed;
             }
+            if($inventory->pendingNativeBatch($id,$revision,$epoch,1))$plan['capacity_limited']=true;
         }catch(\Throwable $error){$failed=1;}
         if($changed)$this->notifyIndexChanged();
         $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$processed,$failed);
@@ -309,13 +328,8 @@ final class PublicationRegistry {
         if(!$this->cache||!$this->discoveryEnabled())return false;
         $epoch=$this->publicationEpoch();
         if(isset($candidate['automatic_publication_epoch'])&&$candidate['automatic_publication_epoch']!==$epoch)return false;
-        $expires=!empty($candidate['sitemap_included'])&&($candidate['automatic_publication_epoch']??'')===$epoch
-            ?DiscoveryInventory::UNTIL_INVALIDATED:0;
-        $id=(string)$profile['id'];$revision=$this->config->revision();
-        $prior=$inventory->eligibilityExpiry($id,$revision,$epoch,$signature);
-        if($prior===$expires)return false;
-        $inventory->recordEligibility($id,$revision,$epoch,$signature,$expires,time());
-        return true;
+        $eligible=!empty($candidate['sitemap_included'])&&($candidate['automatic_publication_epoch']??'')===$epoch;
+        return $inventory->recordNativeEvaluation((string)$profile['id'],$this->config->revision(),$epoch,$signature,$eligible);
     }
 
     public function hasAutomaticSitemap():bool{

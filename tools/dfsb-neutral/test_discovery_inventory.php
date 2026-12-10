@@ -112,6 +112,18 @@ check($store->state('tours','r1')===null,'obsolete revision not pruned');
 check($store->eligibleCount('tours','r1',$epoch,$now)===0,'pruned discovery still exposed in publication index');
 check(count(iterator_to_array($store->signatures('tours','r2'),false))===2,'new revision rows');
 check(iterator_to_array($store->signatures('other','r1'),false)===['other'],'cross-profile prune');
+// Native evaluation tracks both positive and negative decisions without expiring them.
+$native=['qa|en|destination=cairo','qa|en|destination=luxor','qa|en|destination=cairo|type=day','qa|en|destination=cairo-east'];
+check($store->advance('qa','native',static fn($window)=>[$native,false]),'native inventory');
+check(count($store->pendingNativeBatch('qa','native',$epoch,200))===4,'new candidates must be pending');
+foreach($native as $signature)$store->recordNativeEvaluation('qa','native',$epoch,$signature,$signature!==$native[1]);
+check($store->pendingNativeBatch('qa','native',$epoch,200)===[],'settled negative decision was reevaluated as missing');
+check($store->eligibleCount('qa','native',$epoch,$now+86400)===3,'durable native eligibility expired');
+$store->prunePublicationIndex($now+86400);
+check($store->pendingNativeBatch('qa','native',$epoch,200)===[],'pruning removed native negative decision');
+check(count($store->pendingNativeBatch('qa','native',$nextEpoch,200))===4,'changed epoch did not prioritize every stale candidate');
+check($store->advance('qa','native',static fn($window)=>[array_merge($native,['qa|en|destination=aswan']),false]),'new candidate discovery');
+check($store->pendingNativeBatch('qa','native',$epoch,200)===['qa|en|destination=aswan'],'new candidate must precede settled candidates');
 $lock='dfsb_'.substr(hash('sha256',$db->prefix.'dfsb_discovery'),0,40);
 $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable'));
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');

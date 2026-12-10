@@ -225,7 +225,7 @@ namespace {
     check($GLOBALS['schedule_calls']===2&&wp_next_scheduled($refreshHook)>time(),'duplicate/missing refresh event');
     $refreshAt=wp_next_scheduled($refreshHook);
     unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
-    check(wp_next_scheduled($refreshHook)===$refreshAt,'discovery modified refresh schedule');
+    check(wp_next_scheduled($refreshHook)===$refreshAt,'standalone discovery modified refresh schedule');
     check($cache->get('automatic-discovery|tours')['window']===1&&wp_next_scheduled($hook)>time(),'worker did not persist continuation');
     unset($GLOBALS['scheduled'][$hook]);$publication->discoverNextBatch();
     $inventory=$cache->get('automatic-discovery|tours');
@@ -420,7 +420,7 @@ namespace {
     check(iterator_to_array($traversal::page($walk(),1000,PHP_INT_MAX),false)===[],'page arithmetic overflow');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,'$inventory->eligiblePageRows($id,$revision,$epoch,$now,$offset,$take)')!==false,'SQL offset missing');
-    check(strpos($source,'DiscoveryInventory::UNTIL_INVALIDATED')!==false&&strpos($source,'automatic_observation_expires_at')===false,'native eligibility expires on a diagnostic clock');
+    check(strpos($source,'->recordNativeEvaluation(')!==false&&strpos($source,'automatic_observation_expires_at')===false,'native eligibility expires on a diagnostic clock');
     check(strpos($source,'$inventory->installPublicationIndex();')!==false,'worker index initialization missing');
     $pageRows=range(1,10);$passes=0;$evaluated=0;
     $repaired=$traversal::repairedPage(static function(bool &$changed)use(&$pageRows,&$passes,&$evaluated):\Generator{
