@@ -245,6 +245,13 @@
       "tests/group-plugins/integration/native-package-lab.php"
     ]
   },
+  "5a0ca373b1192433f2c4f4285018f1fac02cf47e0222a04efd79ddb545582207": {
+    "scope": "shared_runtime",
+    "reason": "Native topology scheduling registers the WordPress init callback with zero accepted arguments, preserving the typed delay default and existing derived-state boundaries. Exact-head automatic-publication fixture verifies the native empty init argument is not forwarded. Isolated WordPress 7.1.3, PHP 8.5.12 and MariaDB 11.8.9 execution on source e99d76b7be967cf4eba254d4dcff2f31993ab7c5 also verified automatic boot, actual JetEngine query identity, 105 Elementor documents across two batches, scoped binding, discovery index and deactivation cleanup. This is a source review and isolated test observation, not production certification or deployment authority.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "5c2d8238ab86e029eda4cf9a01e13e3875abb16a3795888c5716aa8f096c1799": {
     "scope": "shared_runtime",
     "reason": "Observed-authority baseline capture retains an existing lifecycle lease or verified OAuth context, checks enrolled Staging identity and exact binding, preserves sealed actor/grant evidence, and verifies persisted readback. It does not grant new write authority or certify deployment.",
