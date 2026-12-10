@@ -24,6 +24,12 @@ final class JetEngineResultCountAdapter {
     }
 
     public function resolve( array $context ): array {
+        // A synthetic candidate URI is not the live JetSmartFilters request.
+        // PublicationRegistry obtains its exact count from the native
+        // Query Builder background probe, not ambient request arguments.
+        if ( ! empty( $context['synthetic'] ) || 'synthetic_uri' === ( $context['evidence_origin'] ?? '' ) ) {
+            return $this->unavailable( 'synthetic_uri_has_no_live_filtered_request' );
+        }
         if ( ! function_exists( 'jet_smart_filters' ) ) { return $this->unavailable( 'jet_smart_filters_unavailable' ); }
         $jsf = jet_smart_filters();
         if ( ! is_object( $jsf ) || ! isset( $jsf->query ) || ! is_object( $jsf->query ) || ! method_exists( $jsf->query, 'get_query_from_request' ) ) {
