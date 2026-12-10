@@ -448,6 +448,7 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			'write_reconciliation' => $write,
 			'exact_grant_plan_eligible' => $grant_plan_eligible,
 			'exact_grant_plan_blockers' => $grant_plan_blockers,
+			'continuity_review' => is_array( $exact_grant_plan ) ? ( $exact_grant_plan['continuity_review'] ?? null ) : null,
 			'exact_grant_plan_sha256' => $grant_plan_eligible && isset( $exact_grant_plan['plan_sha256'] ) ? (string) $exact_grant_plan['plan_sha256'] : '',
 			'write_subject_preflight_blockers' => $subject_blockers,
 			'nonreconcilable_write_drift' => $nonreconcilable_write_drift,

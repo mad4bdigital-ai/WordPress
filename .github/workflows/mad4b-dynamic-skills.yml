@@ -298,6 +298,7 @@ jobs:
           set -euo pipefail
           root='wp-content/plugins/mad4b-site-control-plane/tests'
           php "$root/staging-write-grant-reviewed-inventory-runtime.php"
+          php "$root/staging-write-grant-plan-read-lane-runtime.php"
           php "$root/staging-write-dynamic-skills-exact-provider-review-runtime.php"
           php "$root/dynamic-company-environment-provider-parity-runtime.php"
           python3 tests/test_purpose_specific_environment_operations.py

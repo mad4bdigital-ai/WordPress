@@ -91,6 +91,57 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 		return true;
 	}
 
+	/**
+	 * Separate live drift into review worklists without altering the exact
+	 * grant policy, owner review digest or execution eligibility. A reviewed
+	 * source pair is NOT evidence of a previously granted permission.
+	 */
+	public static function continuity_review( array $missing_providers, array $allowed_providers,
+		array $reviewed_stale, array $blockers, $binding_match ) {
+		ksort( $missing_providers, SORT_STRING );
+		$reviewed = array();
+		$unreviewed = array();
+		$conflicts = array();
+		foreach ( $missing_providers as $ability => $provider ) {
+			$row = array( 'ability' => $ability, 'provider' => $provider );
+			if ( ! isset( $allowed_providers[ $ability ] ) ) {
+				$unreviewed[] = $row;
+			} elseif ( (string) $allowed_providers[ $ability ] !== (string) $provider ) {
+				$conflicts[] = $row;
+			} else {
+				$reviewed[] = $row;
+			}
+		}
+		$other = array();
+		foreach ( $blockers as $blocker ) {
+			if ( 0 === strpos( $blocker, 'missing_outside_allowlist:' )
+				|| 0 === strpos( $blocker, 'provider_mismatch:' ) ) continue;
+			$other[] = $blocker;
+		}
+		$other = array_values( array_unique( $other ) );
+		sort( $other, SORT_STRING );
+		usort( $reviewed_stale, static function ( $a, $b ) { return (int) $a['id'] <=> (int) $b['id']; } );
+		return array(
+			'contract' => 'mad4b.write-authority-continuity-review.v1',
+			'read_only' => true,
+			'authorizing' => false,
+			'mutation_performed' => false,
+			'partial_apply_authorized' => false,
+			'candidate_binding_match' => (bool) $binding_match,
+			'reviewed_missing_pairs' => $reviewed,
+			'unreviewed_missing_pairs' => $unreviewed,
+			'provider_conflicts' => $conflicts,
+			'reviewed_retirement_candidates' => $reviewed_stale,
+			'other_blockers' => $other,
+			'reviewed_pair_is_existing_grant_evidence' => false,
+			'next_action' => $other || $conflicts ? 'resolve_existing_policy_blockers'
+				: ( $unreviewed ? 'review_unapproved_capabilities_separately'
+					: ( $reviewed || $reviewed_stale || ! $binding_match
+						? 'obtain_fresh_exact_owner_review'
+						: 'verify_current_authority' ) ),
+		);
+	}
+
 	private static function canonicalize( $value ) {
 		if ( ! is_array( $value ) ) return $value;
 		if ( array_keys( $value ) !== range( 0, count( $value ) - 1 ) ) {
@@ -414,6 +465,9 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 			'expected_missing_transport_abilities' => $payload['expected_missing_transport_abilities'],
 			'confirmation' => MAD4B_SCP_Staging_Write_Grant_Reconciliation::required_confirmation(),
 		);
+		// Advisory output only; never part of the executable write binding.
+		$payload['continuity_review'] = self::continuity_review( $missing_providers, $allowed_providers,
+			$stale_grants, $blockers, ! empty( $binding['match'] ) );
 		return $payload;
 	}
 }
