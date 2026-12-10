@@ -343,9 +343,13 @@ final class MAD4B_SCP_Connector_Resilience {
 		$original_error_code = isset( $result['error_code'] ) ? sanitize_key( (string) $result['error_code'] ) : '';
 		$original_error_code = substr( $original_error_code, 0, 96 );
 		$google_connection_failure = 0 === strpos( $original_error_code, 'mad4b_google_' );
+		$recovery = isset( $result['recovery'] ) && is_array( $result['recovery'] ) ? $result['recovery'] : array();
+		$binding_detail = ! empty( $recovery['agent_binding_blockers'] )
+			? ' Agent binding blockers: ' . implode( ', ', $recovery['agent_binding_blockers'] ) . '.'
+			: '';
 		return new WP_Error(
 			'mad4b_read_dispatch_execution_failed',
-			'Governed read execution failed. Blocker: ' . $original_error_code . '. Inspect structured recovery metadata before retrying.',
+			'Governed read execution failed. Blocker: ' . $original_error_code . '.' . $binding_detail . ' Inspect structured recovery metadata before retrying.',
 			array(
 				'target' => $target,
 				'original_error_code' => $original_error_code,
@@ -671,6 +675,9 @@ final class MAD4B_SCP_Connector_Resilience {
 		$code = strtolower( (string) $error->get_error_code() );
 		$message = strtolower( (string) $error->get_error_message() );
 		$haystack = $code . ' ' . $message;
+		if ( in_array( $code, array( 'mad4b_grant_reconcile_plan_agent_invalid', 'mad4b_grant_local_preview_agent_not_exact' ), true ) ) {
+			return array( 'category' => 'authorization', 'retryable' => false, 'auto_retry' => false, 'client_action' => 'repair_authority_or_scope' );
+		}
 		if ( 'mad4b_mcp_runtime_restart_grace' === $code || self::contains_any( $haystack, array( 'runtime_restart_grace', 'runtime restart grace', 'post-update restart grace' ) ) ) {
 			return array( 'category' => 'runtime_restart', 'retryable' => true, 'auto_retry' => false, 'client_action' => 'retry_after_restart_grace' );
 		}
@@ -756,6 +763,19 @@ final class MAD4B_SCP_Connector_Resilience {
 				if ( count( $blockers ) >= 12 ) break;
 			}
 			$out['topology_blockers'] = array_values( array_unique( $blockers ) );
+		}
+		// Only expose fixed, non-identifying binding predicates from the exact
+		// reconciliation planner error. Never relay arbitrary provider strings.
+		if ( in_array( self::safe_error_code( $error ), array( 'mad4b_grant_reconcile_plan_agent_invalid', 'mad4b_grant_local_preview_agent_not_exact' ), true )
+			&& isset( $data['blockers'] ) && is_array( $data['blockers'] ) ) {
+			$known = array( 'canonical_agent_missing', 'canonical_agent_invalid', 'agent_not_enabled', 'agent_environment_mismatch', 'agent_user_mismatch', 'authenticated_user_not_enrolled' );
+			$blockers = array();
+			foreach ( $known as $blocker ) {
+				if ( in_array( $blocker, $data['blockers'], true ) ) $blockers[] = $blocker;
+			}
+			$out['agent_binding_blockers'] = $blockers;
+			$out['authorizing'] = false;
+			$out['blind_retry_allowed'] = false;
 		}
 		foreach ( array( 'blind_retry_allowed', 'authorizing' ) as $key ) {
 			// Error metadata is guidance, never a source of retry or authority.
