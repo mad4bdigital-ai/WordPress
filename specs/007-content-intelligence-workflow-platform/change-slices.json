@@ -1,11 +1,11 @@
 {
   "contract": "mad4b.change-slices.v2",
   "authorizing": false,
-  "reviewed_base_sha": "6e416dbfc386c5075e7747e91d7cb44025c4a4c4",
+  "reviewed_base_sha": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 201,
-  "changed_paths_sha256": "a3c8a2794bdefc3a84067f4e98b1adaf9f65eaaf999991ef77dfb3b7722e83c4",
+  "changed_file_count": 709,
+  "changed_paths_sha256": "a0b5dc07970429f657a1627b7a9a437dca83b5d7964dde3f95613b639390015f",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -11200,7 +11200,9 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connector-resilience.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-browser-qualification",
@@ -11209,7 +11211,9 @@
       "certification": "exact_head",
       "path_globs": [
         ".github/workflows/central-tour-browser-equivalence.yml"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-content-presentation",
@@ -11235,7 +11239,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-gallery-presentation.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-delivery-performance",
@@ -11268,7 +11274,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-secondary-paint.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-uael-server-defer-v1.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/tour-share-dropbar-first-paint.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-destination-navigation",
@@ -11291,7 +11299,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-mobile-destination-toc.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-experience-schema",
@@ -11301,7 +11311,9 @@
       "path_globs": [
         "wp-content/plugins/mad4b-experience/src/presentation/modules/141-mad4b-tour-rate-view-inheritance.php",
         "wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-localized-presentation",
@@ -11315,7 +11327,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-elementor-wpml-schema-guard.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-card-wpml-conversion.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-wpml-translation-batch.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-migration-engine",
@@ -11354,7 +11368,9 @@
         "tools/test_audit_central_mu_inventory.py",
         "tools/test_central_mu_presentation_role_plan.php",
         "tools/test_central_mu_unmapped_dependency_audit.py"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-migration-regressions",
@@ -11388,7 +11404,9 @@
         "tests/test_central_mu_smart_planner.py",
         "tests/test_central_mu_smart_planner_qualification.py",
         "tests/test_central_mu_targeted_http_smoke.py"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-native-frontend-operations",
@@ -11413,7 +11431,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-service-inquiry-cta-v1.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-viewpoint-coverage-v1.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-visitor-state-batch.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-native-presentation-regressions",
@@ -11428,7 +11448,9 @@
         "wp-content/plugins/mad4b-platform/tests/native-composite-media-dependency-hermetic.php",
         "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php",
         "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     },
     {
       "id": "pr1136-tour-commercial-presentation",
@@ -11446,7 +11468,9 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-rate-plan-company-policy-recheck-v1.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-request-pay-token-visibility-v1.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-transport-facts-visibility-v1.php"
-      ]
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
