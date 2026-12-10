@@ -473,6 +473,23 @@ namespace {
     check(!$deep['truncated']&&$deep['templates_processed']===120&&$deep['referenced_templates_scanned']===119&&$deep['template_reference_count']===120,'deep reference graph clipped');
     check(in_array('cycle_detected',array_column($deep['template_references'],'status'),true),'reference cycle not terminated');
     $topology->invalidate();
+    require_once $root.'JetSmartFilters/FilterDefinitionInspector.php';
+    $filterDocs=[];
+    for($n=1;$n<=602;$n++){
+        $nodes=[];
+        for($i=0;$i<20;$i++)$nodes[]=['id'=>'heading-'.$i,'widgetType'=>'heading'];
+        for($i=0;$i<2;$i++)$nodes[]=['id'=>'filter-'.$i,'widgetType'=>'jet-smart-filters-checkboxes','settings'=>['filter_id'=>$n,'query_id'=>'grid-'.$n,'content_provider'=>'jet-engine']];
+        $filterDocs[]=['id'=>$n,'data'=>$nodes];
+    }
+    $inspector=new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector(static fn()=>$filterDocs,static fn($id)=>['data_source'=>'taxonomies','source_taxonomy'=>'destinations','query_var'=>'_tax_query::types']);
+    $report=$inspector->inspect(true);
+    check($report['evidence_complete']&&!$report['surfaces_truncated']&&$report['templates_scanned']===602&&$report['elements_scanned']===13244&&$report['surface_count']===1204&&count($report['drift'])===1204,'filter inspector clipped late evidence');
+    $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
+    foreach($filterDocs as $document)$GLOBALS['topology_data'][$document['id']]=json_encode($document['data']);
+    $nativeFilters=new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector(null,static fn($id)=>['data_source'=>'taxonomies','source_taxonomy'=>'destinations']);
+    $report=$nativeFilters->inspect(true);
+    check($report['evidence_complete']&&$report['surface_count']===1204&&$GLOBALS['topology_pages']===range(1,7),'native filter catalogue incomplete');
+    unset($GLOBALS['topology_data']);
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

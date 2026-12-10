@@ -56,7 +56,7 @@ final class ListingConfigurationInspector {
         }
         $expectedPostTypes = array_values( array_unique( $expectedPostTypes ) );
         sort( $expectedPostTypes, SORT_STRING );
-        $templateIds = array_slice( array_keys( $templateIds ), 0, self::MAX_TEMPLATES );
+        $templateIds = array_keys($templateIds);
         sort( $templateIds, SORT_NUMERIC );
         if ( ! $templateIds || ! $expectedPostTypes ) {
             $base['available'] = true;
@@ -69,9 +69,8 @@ final class ListingConfigurationInspector {
         $truncated = false;
         $templatesScanned = 0;
         foreach ( $templateIds as $templateId ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS || count( $drift ) >= self::MAX_DRIFT ) { $truncated = true; break; }
             $raw = $this->templateData( $templateId );
-            if ( ! $raw ) { continue; }
+            if ( ! $raw ) { $truncated=true;continue; }
             $templatesScanned++;
             $this->walk(
                 $raw,
@@ -83,7 +82,6 @@ final class ListingConfigurationInspector {
                 $elementsScanned,
                 $truncated
             );
-            if ( $truncated ) { break; }
         }
 
         usort( $drift, static function ( $a, $b ) {
@@ -105,13 +103,12 @@ final class ListingConfigurationInspector {
             'elements_scanned' => $elementsScanned,
             'truncated' => $truncated,
             'drift_count' => count( $drift ),
-            'drift' => array_slice( $drift, 0, self::MAX_DRIFT ),
+            'drift' => $drift,
         );
     }
 
     private function walk( array $nodes, int $templateId, string $providerQueryId, array $expectedPostTypes, array $taxonomies, array &$drift, int &$elementsScanned, bool &$truncated ): void {
         foreach ( $nodes as $node ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS || count( $drift ) >= self::MAX_DRIFT ) { $truncated = true; return; }
             if ( ! is_array( $node ) ) { continue; }
             $elementsScanned++;
             $settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
@@ -198,7 +195,6 @@ final class ListingConfigurationInspector {
 
             if ( isset( $node['elements'] ) && is_array( $node['elements'] ) ) {
                 $this->walk( $node['elements'], $templateId, $providerQueryId, $expectedPostTypes, $taxonomies, $drift, $elementsScanned, $truncated );
-                if ( $truncated ) { return; }
             }
         }
     }
@@ -209,7 +205,6 @@ final class ListingConfigurationInspector {
         try { $raw = get_post_meta( $templateId, '_elementor_data', true ); } catch ( \Throwable $error ) { $raw = array(); }
         if ( is_string( $raw ) ) { $decoded = json_decode( $raw, true ); $raw = is_array( $decoded ) ? $decoded : array(); }
         if ( ! is_array( $raw ) ) { $raw = array(); }
-        $this->templateMemoryCache[$templateId] = $raw;
         return $raw;
     }
 

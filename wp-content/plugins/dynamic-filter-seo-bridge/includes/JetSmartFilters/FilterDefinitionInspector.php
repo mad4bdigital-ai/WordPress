@@ -4,6 +4,8 @@ namespace DynamicFilterSEOBridge\JetSmartFilters;
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 
 use DynamicFilterSEOBridge\Identifiers\QueryId;
+require_once dirname(__DIR__).'/Runtime/RuntimeTopologyDiscoverer.php';
+use DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer;
 
 final class FilterDefinitionInspector {
     const CONTRACT = 'etg.dfsb.jet-smart-filters-definition-inspection.v1';
@@ -40,16 +42,15 @@ final class FilterDefinitionInspector {
         $truncated = false;
 
         foreach ( $templates['items'] as $template ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS ) { $truncated = true; break; }
             $templateId = absint( $template['id'] ?? 0 );
-            $data = $template['data'] ?? array();
+            $data = $template['data'] ?? get_post_meta($templateId,'_elementor_data',true);
             if ( is_string( $data ) ) {
                 $decoded = json_decode( $data, true );
+                if(trim($data)!==''&&json_last_error()!==JSON_ERROR_NONE)$truncated=true;
                 $data = is_array( $decoded ) ? $decoded : array();
             }
             if ( ! is_array( $data ) ) { continue; }
             $this->walk( $data, $templateId, $surfaces, $definitions, $surfaceCount, $candidateSurfaceCount, $controlSurfaceCount, $resolvedSurfaceCount, $unresolvedSurfaceCount, $elementsScanned, $truncated );
-            if ( $truncated ) { break; }
         }
 
         $drift = array();
@@ -122,7 +123,7 @@ final class FilterDefinitionInspector {
         if ( ! $available ) { $evidenceReasons[] = 'definition_sources_unavailable'; }
         if ( $unresolvedSurfaceCount > 0 ) { $evidenceReasons[] = 'filter_identity_unresolved'; }
         if ( $definitionUnavailableCount > 0 ) { $evidenceReasons[] = 'filter_definition_unavailable'; }
-        if ( $truncated || ! empty( $templates['truncated'] ) || $surfaceCount > self::MAX_SURFACES ) { $evidenceReasons[] = 'filter_observation_truncated'; }
+        if ( $truncated || ! empty( $templates['truncated'] ) ) { $evidenceReasons[] = 'filter_observation_truncated'; }
         $evidenceReasons = array_values( array_unique( $evidenceReasons ) );
         $evidenceComplete = $available && empty( $evidenceReasons );
         $evidenceState = ! $available ? 'unavailable' : ( $evidenceComplete ? 'complete' : 'incomplete' );
@@ -147,9 +148,9 @@ final class FilterDefinitionInspector {
             'resolved_surface_count' => $resolvedSurfaceCount,
             'unresolved_surface_count' => $unresolvedSurfaceCount,
             'identity_resolution_counts' => $identityResolutionCounts,
-            'identity_resolution_counts_truncated' => $surfaceCount > self::MAX_SURFACES,
-            'surfaces' => array_slice( $surfaces, 0, self::MAX_SURFACES ),
-            'surfaces_truncated' => $surfaceCount > self::MAX_SURFACES,
+            'identity_resolution_counts_truncated' => false,
+            'surfaces' => $surfaces,
+            'surfaces_truncated' => false,
             'definition_count' => count( $definitions ),
             'definition_available_count' => $definitionAvailableCount,
             'definition_unavailable_count' => $definitionUnavailableCount,
@@ -160,8 +161,8 @@ final class FilterDefinitionInspector {
             'evidence_state' => $evidenceState,
             'evidence_reasons' => $evidenceReasons,
             'drift_count' => count( $drift ),
-            'drift' => array_slice( $drift, 0, self::MAX_DRIFT ),
-            'drift_truncated' => count( $drift ) > self::MAX_DRIFT,
+            'drift' => $drift,
+            'drift_truncated' => false,
         );
         if ( $native ) { self::$nativeMemoryCache = $result; }
         return $result;
@@ -176,43 +177,18 @@ final class FilterDefinitionInspector {
                 return array(
                     'available'=>true,
                     'source'=>'injected_template_provider',
-                    'items'=>array_slice( array_values( $items ), 0, self::MAX_TEMPLATES ),
-                    'truncated'=>count( $items ) > self::MAX_TEMPLATES,
+                    'items'=>array_values($items),
+                    'truncated'=>false,
                 );
             } catch ( \Throwable $error ) {
                 return array( 'available'=>false, 'source'=>'injected_template_provider_exception', 'items'=>array(), 'truncated'=>false );
             }
         }
-        if ( ! function_exists( 'get_posts' ) || ! function_exists( 'get_post_meta' ) ) {
-            return array( 'available'=>false, 'source'=>'elementor_template_api_unavailable', 'items'=>array(), 'truncated'=>false );
-        }
-        try {
-            $ids = get_posts( array(
-                'post_type'=>'elementor_library',
-                'post_status'=>array( 'publish','draft','private' ),
-                'posts_per_page'=>self::MAX_TEMPLATES + 1,
-                'orderby'=>'ID',
-                'order'=>'ASC',
-                'fields'=>'ids',
-                'no_found_rows'=>true,
-                'suppress_filters'=>true,
-            ) );
-            $ids = is_array( $ids ) ? array_values( array_filter( array_map( 'absint', $ids ) ) ) : array();
-            $truncated = count( $ids ) > self::MAX_TEMPLATES;
-            $items = array();
-            foreach ( array_slice( $ids, 0, self::MAX_TEMPLATES ) as $id ) {
-                $raw = get_post_meta( $id, '_elementor_data', true );
-                if ( is_string( $raw ) && '' !== trim( $raw ) ) { $items[] = array( 'id'=>$id, 'data'=>$raw ); }
-            }
-            return array( 'available'=>true, 'source'=>'elementor_library_elementor_data', 'items'=>$items, 'truncated'=>$truncated );
-        } catch ( \Throwable $error ) {
-            return array( 'available'=>false, 'source'=>'elementor_template_scan_exception', 'items'=>array(), 'truncated'=>false );
-        }
+        return RuntimeTopologyDiscoverer::nativeDocumentCatalogue();
     }
 
     private function walk( array $nodes, int $templateId, array &$surfaces, array &$definitions, int &$surfaceCount, int &$candidateSurfaceCount, int &$controlSurfaceCount, int &$resolvedSurfaceCount, int &$unresolvedSurfaceCount, int &$elementsScanned, bool &$truncated ): void {
         foreach ( $nodes as $node ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS ) { $truncated = true; return; }
             if ( ! is_array( $node ) ) { continue; }
             $elementsScanned++;
             $widgetType = sanitize_key( (string) ( $node['widgetType'] ?? '' ) );
@@ -246,7 +222,6 @@ final class FilterDefinitionInspector {
                 if ( 'taxonomies' === sanitize_key( (string) ( $definition['data_source'] ?? '' ) ) && '' !== $sourceTaxonomy && '' !== $targetTaxonomy ) {
                     $taxonomySemanticStatus = $sourceTaxonomy === $targetTaxonomy ? 'aligned' : 'mismatch_observed';
                 }
-                if ( count( $surfaces ) < self::MAX_SURFACES ) {
                     $surfaces[] = array(
                         'template_id'=>$templateId,
                         'node_id'=>sanitize_text_field( (string) ( $node['id'] ?? '' ) ),
@@ -277,12 +252,10 @@ final class FilterDefinitionInspector {
                         'custom_query_enabled'=>! empty( $definition['custom_query_enabled'] ),
                         'query_builder_query'=>sanitize_text_field( (string) ( $definition['query_builder_query'] ?? '' ) ),
                     );
-                }
             }
             if ( isset( $node['elements'] ) && is_array( $node['elements'] ) ) {
                 $this->walk( $node['elements'], $templateId, $surfaces, $definitions, $surfaceCount, $candidateSurfaceCount, $controlSurfaceCount, $resolvedSurfaceCount, $unresolvedSurfaceCount, $elementsScanned, $truncated );
             }
-            if ( $truncated ) { return; }
         }
     }
 

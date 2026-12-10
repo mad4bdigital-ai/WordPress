@@ -125,3 +125,16 @@ expect_same(RuntimeInventory::CONTRACT,$emptyQueries['contract'],'empty but vali
 expect_same(true,$emptyQueries['inventory']['query_builder']['available'],'empty query array is distinguishable from unavailable source');
 
 fwrite(STDOUT,"Runtime inventory smoke tests passed.\n");
+
+$largeQueries=static function(){
+    $out=[];for($n=1;$n<=2105;$n++)$out[]=new InventoryQueryMock($n,'q'.$n,'posts',['post_type'=>'tour']);
+    for($n=1;$n<=120;$n++)$out[]=new InventoryQueryMock(5000+$n,'q'.$n,'posts',['post_type'=>'tour']);
+    return $out;
+};
+$large=(new RuntimeInventory($largeQueries,$languages))->collect();
+$qb=$large['inventory']['query_builder'];
+expect_same(true,$qb['identity_index_complete'],'full query identity census');
+expect_same(2225,count($qb['identity_index']),'late query identity retained');
+expect_same(120,count($qb['identity_conflicts']),'late collision retained');
+expect_same(100,count($qb['queries']),'display remains bounded');
+echo 'UNBOUNDED_QUERY_IDENTITY_PASS'.PHP_EOL;

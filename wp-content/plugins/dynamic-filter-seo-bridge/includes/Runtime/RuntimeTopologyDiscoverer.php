@@ -36,10 +36,10 @@ final class RuntimeTopologyDiscoverer {
     }
 
     public function discover( bool $refresh = false, bool $persistCache = true ): array {
-        if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===2 ) { return self::$memoryCache; }
+        if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===3 ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
             $cached = get_transient( 'etg_dfsb_runtime_topology_v1' );
-            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && ($cached['topology_scan_revision']??0)===2 ) {
+            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && ($cached['topology_scan_revision']??0)===3 ) {
                 self::$memoryCache = $cached;
                 return $cached;
             }
@@ -166,7 +166,7 @@ final class RuntimeTopologyDiscoverer {
         $result = array(
             'contract' => self::CONTRACT,
             'native_internal_binding_revision'=>1,
-            'topology_scan_revision'=>2,
+            'topology_scan_revision'=>3,
             'authorizing' => false,
             'read_only' => true,
             'profile_mutation' => false,
@@ -191,9 +191,9 @@ final class RuntimeTopologyDiscoverer {
             'query_surfaces' => $querySurfaces,
             'query_surface_count' => $querySurfaceCount,
             'query_surfaces_truncated' => false,
-            'provider_group_drift' => array_slice( $drift, 0, self::MAX_PROVIDER_GROUP_DRIFT ),
+            'provider_group_drift' => $drift,
             'provider_group_drift_count' => count( $drift ),
-            'provider_group_drift_truncated' => count( $drift ) > self::MAX_PROVIDER_GROUP_DRIFT,
+            'provider_group_drift_truncated' => false,
         );
         self::$memoryCache = $result;
         if ( $persistCache && function_exists( 'set_transient' ) ) { set_transient( 'etg_dfsb_runtime_topology_v1', $result, self::CACHE_TTL ); }
@@ -210,6 +210,10 @@ final class RuntimeTopologyDiscoverer {
                 return array( 'available' => false, 'source' => 'injected_template_provider_exception', 'items' => array(), 'truncated' => false );
             }
         }
+        return self::nativeDocumentCatalogue();
+    }
+
+    public static function nativeDocumentCatalogue():array{
         if ( ! function_exists( 'get_posts' ) || ! function_exists( 'get_post_meta' ) ) {
             return array( 'available' => false, 'source' => 'elementor_template_api_unavailable', 'items' => array(), 'truncated' => false );
         }

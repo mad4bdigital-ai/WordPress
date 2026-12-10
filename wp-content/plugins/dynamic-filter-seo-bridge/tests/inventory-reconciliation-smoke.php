@@ -274,3 +274,13 @@ check(!$planner->plan($bad,['properties'=>$np])['proposals']['properties']['safe
 $bad=$native;$bad['inventory']['query_builder']['identity_index'][]=$bad['inventory']['query_builder']['identity_index'][2];
 check(!\DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding::resolve('jet-engine','native-grid',$np['routes'][0],$bad['inventory']['query_builder'],$bad['inventory']['elementor_topology']),'duplicate internal identity accepted');
 echo 'NATIVE_INVENTORY_BINDING_PASS'.PHP_EOL;
+
+$bigTopology=['available'=>true,'bindings'=>[['provider'=>'jet-engine','provider_query_id'=>'large-grid','status'=>'verified','post_types'=>['property'],'template_ids'=>range(10001,10060)]]];
+for($i=10001;$i<=10060;$i++){
+    $nodes=array_fill(0,100,['widgetType'=>'heading']);
+    $nodes[]=['id'=>'grid','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'large-grid','custom_query'=>'yes','custom_post_types'=>['product'],'posts_query'=>[['type'=>'tax_query','tax_query_taxonomy'=>'brand']]]];
+    $GLOBALS['etg_listing_config_test_meta'][$i]=json_encode($nodes);
+}
+$bigInspection=(new \DynamicFilterSEOBridge\Diagnostics\ListingConfigurationInspector())->inspectRoute('large-grid',$bigTopology,['brand'=>['object_type'=>['product']]]);
+check(!$bigInspection['truncated']&&$bigInspection['templates_scanned']===60&&$bigInspection['elements_scanned']===6060&&$bigInspection['drift_count']===120&&count($bigInspection['drift'])===120,'listing late drift clipped');
+echo 'UNBOUNDED_LISTING_INSPECTION_PASS'.PHP_EOL;
