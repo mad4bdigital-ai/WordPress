@@ -7,6 +7,7 @@ function add_filter($name, $cb, $priority) { global $filters; $filters[$name][$c
 function wp_get_environment_type() { return $GLOBALS['env']; }
 function taxonomy_exists($name) { return $name === 'destinations'; }
 function get_term_by($field, $slug, $taxonomy) { return $slug === 'cairo' ? (object)['term_id'=>2384,'slug'=>'cairo'] : false; }
+function sanitize_title($slug) { return $slug; }
 function is_wp_error($term) { return false; }
 function get_term_parents_list($id) { return ""; }
 function get_ancestors($id, $taxonomy, $type) { return []; }
@@ -19,7 +20,7 @@ class MAD4B_Test_Destination_WPDB {
     public function get_var($sql) { return 1; }
 }
 $GLOBALS['wpdb'] = new MAD4B_Test_Destination_WPDB();
-require __DIR__ . '/../wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php';
+require __DIR__ . '/../wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
 function assert_same($expected, $actual, $case) { if ($expected !== $actual) { fwrite(STDERR, "FAIL $case\n" . var_export($actual,true) . "\n"); exit(1); } echo "PASS $case\n"; }
 $GLOBALS['env']='staging';
 assert_same(['tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[2384],'include_children'=>true]]], mad4b_destination_taxonomy_query_fix(['destination'=>'cairo']), 'staging slug converted');
