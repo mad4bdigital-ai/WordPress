@@ -116,6 +116,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "1ea05df51a8bb77ada8b5dfe7f98dec981cb9c91da2480599bdf29d96a808883": {
+    "reason": "Repair is limited to configured source-gallery identity and preserves valid local or concurrent changes; update uses prior value and verifies readback. Fixture covers remap, preservation, failed update and intervening edit. No production approval.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
   "202b5aaa79d7d89963b030a190d1712a561323c08d502b55445e2fe462f843b3": {
     "reason": "Elementor menu projection is limited to widgets carrying the product-native-navigation class and the tours key. Hermetic test verifies unrelated documents remain unchanged. Existing targeted document tracking and navigation data checks remain unchanged; this review does not certify live presentation parity.",
     "scope": "shared_runtime",
@@ -136,6 +143,13 @@
     "tests": [
       "tests/mad4b-native-service-policy-apply-hermetic.php",
       "tests/mad4b-native-service-policy-hermetic.php"
+    ]
+  },
+  "2e0078ac7d7cdb32ad4f96a25609078dc4b2af1e635725ccd4c9c0d38bd0a492": {
+    "reason": "Tenant-local attachment resolution requires relative file, exact checksum and WPML language. Fixture uses disposable local media and rejects traversal and wrong digest; no real media storage accessed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
   },
   "2edc2df392cbd37912e8d4579b447b5f1c03b0ff05d27832ed9b09b978efcd05": {
@@ -457,6 +471,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
+  "a159f9e52c0735c7368d6a741187b02e22628cbc18e94f263cac848b4d7367ac": {
+    "reason": "Native CLI evidence import verifies nonempty site identity, freshness and complete check inventory, rejects stale evidence and requires exact option readback. Fixture exercises denial and failed persistence as well as valid storage; no live site mutation or authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
   "a2c8050c4d0af1360f309c3b11a0d2230b6486b22149285c018b205845ae7b17": {
     "reason": "Persist filter surfaces and definition identity records in the existing append-only checkpoint parts. Fixture verifies per-batch deltas, replay, failure preservation and completed shared report. Derived state only. CI evidence only.",
     "scope": "shared_runtime",
@@ -758,6 +779,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "fc0ab20b54cd2b82ab50e7f2c99261ae1f6077eb0f6832ff937e2acb8b0788f8": {
+    "reason": "Optional request-scoped native WPML prefetch preserves JetEngine arguments. Fixture proves off/admin/AJAX/unknown taxonomy and mismatched vendor identity do not call the provider or query storage. Positive vendor execution remains unverified in this fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
   },
   "fdf0f6ba35e7fb4935ec7bef5bd8e5a5fb8d8230085693858b347024e5e4300d": {
