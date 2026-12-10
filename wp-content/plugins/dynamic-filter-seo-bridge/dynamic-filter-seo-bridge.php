@@ -73,6 +73,7 @@ register_deactivation_hook(__FILE__, static function () {
     if(function_exists('wp_clear_scheduled_hook')){
         wp_clear_scheduled_hook('dfsb_automatic_publication_discovery');
         wp_clear_scheduled_hook('dfsb_automatic_publication_refresh');
+        wp_clear_scheduled_hook('dfsb_runtime_topology_scan');
     }
 });
 

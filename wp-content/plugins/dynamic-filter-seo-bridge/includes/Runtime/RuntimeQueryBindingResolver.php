@@ -54,6 +54,7 @@ final class RuntimeQueryBindingResolver {
         }
 
         $topology = $this->topology->discover();
+        if(empty($topology['available'])||!empty($topology['truncated']))return $this->failure('topology_inventory_pending_or_incomplete',$provider,$providerQueryId,0,$topology);
         $matches = array();
         $blocked = array();
         foreach ( (array) ( $topology['bindings'] ?? array() ) as $binding ) {

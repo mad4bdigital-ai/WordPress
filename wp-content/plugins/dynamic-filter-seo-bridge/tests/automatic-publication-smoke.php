@@ -453,6 +453,20 @@ namespace {
     check(!$large['truncated']&&!$large['bindings_truncated']&&!$large['query_surfaces_truncated'],'large topology clipped');
     check($large['templates_processed']===602&&$large['query_builder_records_observed']===2105&&$large['binding_count']===602&&$large['query_surface_count']===2408&&$large['elements_scanned']===13846,'large topology coverage mismatch');
     check($resolver->resolve('jet-engine','grid-2105')['resolved'],'late binding not discovered');
+    $checkpoint=[];$ticks=0;
+    do{
+        $resumed=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(static function()use(&$documents){return $documents;},static function()use(&$queries){return $queries;});
+        $step=$resumed->scanBatch($checkpoint,100);$ticks++;
+        $checkpoint=json_decode(json_encode($checkpoint),true);
+        if(($step['scan_state']??'')==='pending')check(!$step['available']&&!$step['bindings']&&$step['truncated'],'partial scan exposed binding');
+    }while(($step['scan_state']??'')==='pending'&&$ticks<10);
+    check($ticks===7&&$step===$large&&$checkpoint===[],'resumed scan differs from full scan');
+    $checkpoint=[];$first=$topology->scanBatch($checkpoint,100);
+    $queries[0]->query_id='changed-during-scan';
+    $restart=$topology->scanBatch($checkpoint,100);
+    check($restart['documents_processed']===100,'query inventory change did not restart checkpoint');
+    $queries[0]->query_id=null;$checkpoint=[];
+
     $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
     foreach($documents as $document)$GLOBALS['topology_data'][$document['id']]=json_encode($document['data']);
     $nativeCatalogue=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(null,static function()use(&$queries){return $queries;});

@@ -10,6 +10,12 @@ final class RuntimeTopologyDiscoverer {
     const DOCUMENT_PAGE_SIZE = 100;
     const MAX_PROVIDER_GROUP_DRIFT = 200;
     const CACHE_TTL = 300;
+    const SCAN_HOOK='dfsb_runtime_topology_scan';
+    const CHECKPOINT='dfsb_topology_scan_checkpoint';
+    const COMPLETE='dfsb_topology_scan_complete';
+    const GENERATION='dfsb_topology_scan_generation';
+    const BATCH_DOCUMENTS=100;
+    const MAX_STALENESS=1800;
 
     private $templateProvider;
     private $queryProvider;
@@ -27,15 +33,101 @@ final class RuntimeTopologyDiscoverer {
             add_action( 'save_post_elementor_library', array( $this, 'invalidate' ), 20, 0 );
             add_action( 'save_post_page', array( $this, 'invalidate' ), 20, 0 );
             add_action( 'deleted_post', array( $this, 'invalidate' ), 20, 0 );
+            add_action('save_post_jet_post_types',[$this,'invalidate'],20,0);
+            foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
+                add_action($hook,[$this,'documentMetaChanged'],20,3);
+            add_action('init',[$this,'scheduleScan'],30);
+            add_action(self::SCAN_HOOK,[$this,'runScan']);
+        }
+    }
+
+    public function documentMetaChanged($metaId,$postId,$key):void{
+        if($key==='_elementor_data')$this->invalidate();
+    }
+
+    private function nativeWorkerAvailable():bool{
+        return !$this->templateProvider&&!$this->queryProvider&&!$this->templateReferenceProvider
+            &&isset($GLOBALS['wpdb']->options)&&function_exists('get_option')&&function_exists('update_option')&&function_exists('delete_option');
+    }
+
+    private function generation():string{
+        return (string)get_option(self::GENERATION,'initial');
+    }
+    private function buildIdentity():string{
+        static $identity=null;
+        if($identity===null){
+            $path=dirname(__DIR__,2).'/build-identity.json';
+            $identity=is_file($path)?(string)hash_file('sha256',$path):(defined('DFSB_VERSION')?DFSB_VERSION:'source');
+        }
+        return $identity;
+    }
+    private function pendingResult():array{
+        return ['contract'=>self::CONTRACT,'topology_scan_revision'=>3,'available'=>false,'truncated'=>true,
+            'scan_state'=>'pending','bindings'=>[],'query_surfaces'=>[],'authorizing'=>false,'read_only'=>true,'profile_mutation'=>false];
+    }
+    public function scheduleScan(int $delay=60):void{
+        if(!$this->nativeWorkerAvailable()||!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        if(!wp_next_scheduled(self::SCAN_HOOK))wp_schedule_single_event(time()+max(1,$delay),self::SCAN_HOOK);
+    }
+    public function runScan():void{
+        if(!$this->nativeWorkerAvailable())return;
+        $db=$GLOBALS['wpdb'];$lock='dfsb_topology_'.substr(hash('sha256',(string)$db->options),0,40);
+        $delay=60;$held=false;
+        try{
+            $held=(string)$db->get_var($db->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1';
+            if(!$held)return;
+            $generation=$this->generation();$build=$this->buildIdentity();
+            $stored=get_option(self::CHECKPOINT,[]);
+            $checkpoint=is_array($stored)&&($stored['generation']??null)===$generation&&($stored['build']??null)===$build
+                ?($stored['scan']??[]):[];
+            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS);
+            if($this->generation()!==$generation)return;
+            if(($result['scan_state']??'')==='pending'){
+                update_option(self::CHECKPOINT,['generation'=>$generation,'build'=>$build,'scan'=>$checkpoint],false);
+            }elseif(!empty($result['available'])&&empty($result['truncated'])){
+                $result['scan_state']='complete';
+                $complete=['generation'=>$generation,'build'=>$build,'completed_at'=>time(),'snapshot'=>$result];
+                // Keep last complete snapshot until replacement is confirmed.
+                if(update_option(self::COMPLETE,$complete,false)||get_option(self::COMPLETE) === $complete){
+                    delete_option(self::CHECKPOINT);
+                    self::$memoryCache=null;
+                    $delay=self::CACHE_TTL;
+                }
+            }else{
+                // Never promote incomplete evidence. Restart a failed scan.
+                delete_option(self::CHECKPOINT);
+            }
+        }catch(\Throwable $error){
+            // Durable progress survives transient DB or worker failure.
+        }finally{
+            if($held)$db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
+            $this->scheduleScan($delay);
         }
     }
 
     public function invalidate(): void {
         self::$memoryCache = null;
+        if($this->nativeWorkerAvailable()){
+            update_option(self::GENERATION,bin2hex(random_bytes(16)),false);
+            $this->scheduleScan(1);
+        }
         if ( function_exists( 'delete_transient' ) ) { delete_transient( 'etg_dfsb_runtime_topology_v1' ); }
     }
 
     public function discover( bool $refresh = false, bool $persistCache = true ): array {
+        // Runtime readers never start a site-wide scan inside a page request.
+        // Explicit diagnostic refresh remains synchronous and read-only.
+        if(!$refresh&&$persistCache&&$this->nativeWorkerAvailable()){
+            $complete=get_option(self::COMPLETE,[]);
+            if(is_array($complete)&&($complete['generation']??null)===$this->generation()
+                &&($complete['build']??null)===$this->buildIdentity()
+                &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
+                &&is_array($complete['snapshot']??null)){
+                return $complete['snapshot'];
+            }
+            $this->scheduleScan(1);
+            return $this->pendingResult();
+        }
         if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===3 ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
             $cached = get_transient( 'etg_dfsb_runtime_topology_v1' );
@@ -45,9 +137,21 @@ final class RuntimeTopologyDiscoverer {
             }
         }
 
-        $queries = $this->queries();
-        $templates = $this->templates();
-        $queryIndex = $this->queryIndex( $queries['items'] );
+        $checkpoint=[];
+        $result=$this->scanBatch($checkpoint,PHP_INT_MAX);
+        self::$memoryCache=$result;
+        if($persistCache&&function_exists('set_transient'))set_transient('etg_dfsb_runtime_topology_v1',$result,self::CACHE_TTL);
+        return $result;
+    }
+
+    /** A checkpoint holds only derived records, IDs and cursors, not native objects. */
+    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS):array{
+        $queries=$this->queries();
+        $queryIndex=$this->queryIndex($queries['items']);
+        if(empty($queries['available']))return $this->pendingResult()+['reason'=>'query_inventory_unavailable'];
+        $fingerprint=$this->queryFingerprint($queryIndex);
+        if(($checkpoint['fingerprint']??null)!==$fingerprint)$checkpoint=[];
+        $templates=$checkpoint['templates']??$this->templates();
         $bindings = array();
         $providerIds = array();
         $querySurfaces = array();
@@ -63,6 +167,10 @@ final class RuntimeTopologyDiscoverer {
         $scheduled = array();
         $scanned = array();
 
+        if($checkpoint){
+            foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned'] as $key)
+                $key=$checkpoint[$key];
+        }else{
         foreach ( $templates['items'] as $template ) {
             $templateId = absint( $template['id'] ?? 0 );
             if ( ! $templateId || isset( $scheduled[$templateId] ) ) { continue; }
@@ -79,7 +187,10 @@ final class RuntimeTopologyDiscoverer {
             );
         }
 
-        for ( $queueIndex = 0; $queueIndex < count( $scanQueue ); $queueIndex++ ) {
+        }
+        $queueIndex=(int)($checkpoint['queueIndex']??0);
+        $processed=0;
+        for ( ; $queueIndex < count( $scanQueue ) && $processed<max(1,$budget); $queueIndex++,$processed++ ) {
             $scan = $scanQueue[$queueIndex];
             $templateId = absint( $scan['template_id'] ?? 0 );
             if ( ! $templateId || isset( $scanned[$templateId] ) ) { continue; }
@@ -129,7 +240,7 @@ final class RuntimeTopologyDiscoverer {
                             $scheduled[$targetId] = true;
                             $scanQueue[] = array(
                                 'template_id' => $targetId,
-                                'data' => $targetData,
+                                'data' => $this->templateReferenceProvider?$targetData:null,
                                 'depth' => $nextDepth,
                                 'reference_chain' => array_merge( $chain, array( $targetId ) ),
                                 'origin' => 'reference',
@@ -155,6 +266,13 @@ final class RuntimeTopologyDiscoverer {
             }
         }
 
+        if($queueIndex<count($scanQueue)){
+            $checkpoint=compact('fingerprint','templates','bindings','providerIds','querySurfaces','querySurfaceCount',
+                'elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated',
+                'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex');
+            return $this->pendingResult()+['documents_processed'=>$queueIndex,'documents_queued'=>count($scanQueue)];
+        }
+        $checkpoint=[];
         usort( $templateReferences, static function ( $a, $b ) {
             $ak = sprintf( '%010d|%s|%010d|%s', (int) ( $a['source_template_id'] ?? 0 ), (string) ( $a['source_node_id'] ?? '' ), (int) ( $a['target_template_id'] ?? 0 ), (string) ( $a['status'] ?? '' ) );
             $bk = sprintf( '%010d|%s|%010d|%s', (int) ( $b['source_template_id'] ?? 0 ), (string) ( $b['source_node_id'] ?? '' ), (int) ( $b['target_template_id'] ?? 0 ), (string) ( $b['status'] ?? '' ) );
@@ -195,9 +313,18 @@ final class RuntimeTopologyDiscoverer {
             'provider_group_drift_count' => count( $drift ),
             'provider_group_drift_truncated' => false,
         );
-        self::$memoryCache = $result;
-        if ( $persistCache && function_exists( 'set_transient' ) ) { set_transient( 'etg_dfsb_runtime_topology_v1', $result, self::CACHE_TTL ); }
         return $result;
+    }
+
+    private function queryFingerprint(array $index):string{
+        $records=[];
+        foreach(['internal','custom'] as $group){
+            foreach($index[$group] as $items)foreach($items as $item){
+                unset($item['query']);$records[]=json_encode($item);
+            }
+        }
+        sort($records,SORT_STRING);
+        return hash('sha256',implode("\n",$records));
     }
 
     private function templates(): array {
