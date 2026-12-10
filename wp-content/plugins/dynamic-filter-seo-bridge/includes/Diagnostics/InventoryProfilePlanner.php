@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\Diagnostics;
 
+require_once __DIR__.'/InventoryNativeQueryBinding.php';
+
 final class InventoryProfilePlanner {
     const CONTRACT = 'etg.dfsb.inventory-profile-plan.v1';
     const MAX_PROFILES = 50;
@@ -39,7 +41,7 @@ final class InventoryProfilePlanner {
                     $blocked[] = 'route_identity_missing';
                     continue;
                 }
-                $resolved = $this->resolveRoute( $provider, $providerQueryId, $route, $identityIndex, $conflicts, $topology );
+                $resolved = $this->resolveRoute( $provider, $providerQueryId, $route, $identityIndex, $conflicts, $topology, $queryBuilder );
                 if ( empty( $resolved['resolved'] ) ) {
                     $routeEvidence[] = $resolved;
                     $blocked[] = (string) ( $resolved['reason'] ?? 'route_unresolved' );
@@ -116,36 +118,28 @@ final class InventoryProfilePlanner {
         );
     }
 
-    private function resolveRoute( string $provider, string $providerQueryId, array $route, array $identityIndex, array $conflicts, array $topology ): array {
+    private function resolveRoute( string $provider, string $providerQueryId, array $route, array $identityIndex, array $conflicts, array $topology, array $builder=[] ): array {
         $explicit = $this->key( (string) ( $route['query_builder_query_id'] ?? '' ) );
         $queryId = '';
         $source = '';
         if ( '' !== $explicit ) {
             $queryId = $explicit;
             $source = 'profile_explicit_query_builder_query_id';
-        } elseif ( ! isset( $conflicts[ $providerQueryId ] ) && isset( $identityIndex[ $providerQueryId ] ) ) {
+        } elseif ( ! isset( $conflicts[ $providerQueryId ] ) && isset( $identityIndex[ $providerQueryId ] ) && ($identityIndex[$providerQueryId]['custom_query_id']??'')===$providerQueryId ) {
             $queryId = $providerQueryId;
             $source = 'provider_query_id_equals_query_builder_custom_id';
         } else {
-            $matches = array();
-            foreach ( (array) ( $topology['bindings'] ?? array() ) as $binding ) {
-                if ( ! is_array( $binding ) || 'verified' !== (string) ( $binding['status'] ?? '' ) ) { continue; }
-                if ( $provider !== $this->key( (string) ( $binding['provider'] ?? '' ) ) ) { continue; }
-                if ( $providerQueryId !== $this->key( (string) ( $binding['provider_query_id'] ?? '' ) ) ) { continue; }
-                $candidate = $this->key( (string) ( $binding['query_builder_custom_query_id'] ?? '' ) );
-                if ( '' !== $candidate ) { $matches[ $candidate ][] = $binding; }
-            }
-            if ( 1 !== count( $matches ) ) {
-                return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'reason'=>count($matches)>1?'topology_ambiguous':'query_builder_identity_unresolved' );
-            }
-            $queryId = (string) array_key_first( $matches );
-            $source = 'elementor_runtime_topology';
+            $decision=InventoryNativeQueryBinding::resolveSnapshotTopology($provider,$providerQueryId,$route,$builder,$topology);
+            if(empty($decision['resolved']))return ['resolved'=>false,'provider'=>$provider,'provider_query_id'=>$providerQueryId,'reason'=>$decision['reason']??'query_builder_identity_unresolved'];
+            return ['resolved'=>true,'provider'=>$provider,'provider_query_id'=>$providerQueryId,'query_builder_query_id'=>$decision['query_builder_query_id'],
+                'query_builder_internal_id'=>$decision['query_builder_internal_id'],'query_type'=>'posts','post_types'=>$this->keys($decision['query']['post_types']),'source'=>$decision['source'],'reason'=>'verified'];
+
         }
         if ( isset( $conflicts[ $queryId ] ) ) {
             return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'query_builder_query_id'=>$queryId, 'reason'=>'query_builder_identity_collision' );
         }
         $query = (array) ( $identityIndex[ $queryId ] ?? array() );
-        if ( ! $query ) { return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'query_builder_query_id'=>$queryId, 'reason'=>'query_builder_identity_missing' ); }
+        if ( ! $query || ($query['custom_query_id']??'')!==$queryId ) { return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'query_builder_query_id'=>$queryId, 'reason'=>'query_builder_identity_missing' ); }
         if ( 'posts' !== (string) ( $query['type'] ?? '' ) ) { return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'query_builder_query_id'=>$queryId, 'reason'=>'query_builder_query_not_posts' ); }
         if ( empty( $query['post_type_bounded'] ) ) { return array( 'resolved'=>false, 'provider'=>$provider, 'provider_query_id'=>$providerQueryId, 'query_builder_query_id'=>$queryId, 'reason'=>'query_builder_post_type_unbounded' ); }
         $postTypes = $this->keys( (array) ( $query['post_types'] ?? array() ) );

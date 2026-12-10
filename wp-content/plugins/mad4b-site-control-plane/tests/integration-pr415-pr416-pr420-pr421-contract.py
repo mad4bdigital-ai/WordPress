@@ -3,6 +3,9 @@
 import hashlib
 import json
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+from reviewed_version_equivalence import reviewed_version_equivalence
 
 ROOT = Path("wp-content/plugins/mad4b-site-control-plane")
 SPECS = Path("specs/007-content-intelligence-workflow-platform/extensions/competitive-experience")
@@ -202,7 +205,8 @@ def reviewed_source_supersedes_snapshot(path):
             b"'mad4b-frontend-impact-priority' =>",
         )
         return blob_sha == expected and all(p in data for p in required)
-    return (path, blob_sha) in reviewed_exact_blobs
+    return ((path, blob_sha) in reviewed_exact_blobs
+            or reviewed_version_equivalence(path, data, coverage["reviewed_changes"]) is not None)
 
 
 verified = 0

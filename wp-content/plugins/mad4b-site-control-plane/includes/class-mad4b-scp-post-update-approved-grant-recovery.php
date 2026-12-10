@@ -8,6 +8,25 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  */
 final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
     const CONTRACT = 'mad4b.post-update-approved-grant-recovery.v1';
+    /** Read-only verification of an already healthy binding and both grant inventories. */
+    private static function verified_existing_authority( array $plan ) {
+        if ( true !== ( $plan['eligible'] ?? null ) || array() !== ( $plan['blockers'] ?? null )
+            || 'staging' !== ( $plan['environment'] ?? null )
+            || true !== ( $plan['candidate_binding_match'] ?? null )
+            || false !== ( $plan['breakglass_included'] ?? null )
+            || false !== ( $plan['production_mutation'] ?? null )
+            || array() !== ( $plan['expected_missing_abilities'] ?? null )
+            || array() !== ( $plan['expected_missing_transport_abilities'] ?? null )
+            || array() !== ( $plan['expected_stale_grant_ids'] ?? null )
+            || ! class_exists( 'MAD4B_SCP_Staging_Write_Authority' )
+            || ! method_exists( 'MAD4B_SCP_Staging_Write_Authority', 'current_execution_readiness' ) ) return false;
+        $live = MAD4B_SCP_Staging_Write_Authority::current_execution_readiness();
+        return is_array( $live ) && true === ( $live['ready'] ?? null )
+            && true === ( $live['candidate_binding_match'] ?? null )
+            && true === ( $live['current_grant_snapshot_ready'] ?? null )
+            && array() === ( $live['blockers'] ?? null );
+    }
+
     public static function attempt() {
         $response = array(
             'contract' => self::CONTRACT,
@@ -55,6 +74,12 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             $response['reason'] = 'stale_grants_require_review';
             return $response;
         }
+        if ( self::verified_existing_authority( $plan ) ) {
+            $response['state'] = 'NO_OP';
+            $response['reason'] = 'existing_authority_verified_without_reconciliation';
+            $response['result'] = array( 'candidate_rebound' => false );
+            return $response;
+        }
         unset( $input['confirmation'] );
         $input['nonproduction_approved_auto'] = true;
         $result = MAD4B_SCP_Staging_Write_Grant_Reconciliation::reconcile( $input );
@@ -63,9 +88,27 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
             $response['reason'] = sanitize_key( (string) $result->get_error_code() );
             return $response;
         }
-        $response['state'] = 'COMPLETED';
-        $response['reason'] = 'verified_audited_reconciliation';
-        $response['mutation_performed'] = ! empty( $result['mutation_performed'] );
+        // A successful transport return alone is not a committed recovery.
+        // Do not advertise completion on a partial or malformed readback.
+        if ( ! is_array( $result )
+            || ! in_array( $result['state'] ?? '', array( 'candidate_rebound', 'reconciled', 'already_bound' ), true )
+            || true !== ( $result['runtime_reconciled'] ?? null )
+            || true !== ( $result['authority_ready'] ?? null )
+            || true !== ( $result['effective'] ?? null )
+            || true !== ( $result['candidate_binding_match'] ?? null )
+            || true !== ( $result['transport_grant_ready'] ?? null )
+            || true !== ( $result['candidate_binding_audit_recorded'] ?? null )
+            || ( 'already_bound' !== ( $result['state'] ?? '' ) ) !== ( $result['mutation_performed'] ?? null )
+            || false !== ( $result['production_mutation'] ?? null )
+            || false !== ( $result['breakglass_included'] ?? null ) ) {
+            $response['state'] = 'BLOCKED';
+            $response['reason'] = 'reconciliation_result_not_verified';
+            $response['mutation_performed'] = null; // uncertain outcome; inspect, never blindly replay.
+            return $response;
+        }
+        $response['state'] = 'already_bound' === $result['state'] ? 'NO_OP' : 'COMPLETED';
+        $response['reason'] = 'NO_OP' === $response['state'] ? 'existing_authority_verified' : 'verified_audited_reconciliation';
+        $response['mutation_performed'] = $result['mutation_performed'];
         $response['result'] = array( 'candidate_rebound' => ! empty( $result['candidate_rebound_without_grant_changes'] ) );
         return $response;
     }

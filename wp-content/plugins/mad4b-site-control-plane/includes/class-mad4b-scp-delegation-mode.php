@@ -37,7 +37,11 @@ final class MAD4B_SCP_Delegation_Mode {
         // Autonomous agents and Developer identities retain independent NHI.
         if ( in_array( $identity['subject_type'] ?? '', array( 'oauth', 'wp_app_password' ), true ) )
             return self::DELEGATED;
-        return self::verified_wordpress_user( $identity ) ? self::DELEGATED : self::INDEPENDENT;
+        // Classify an authenticated local WP session independently of site
+        // enrollment. A missing profile must not reclassify that user as an
+        // independent NHI or skip delegated capability checks.
+        // Actual execution still uses verified_wordpress_user().
+        return self::observe_wordpress_user( $identity ) ? self::DELEGATED : self::INDEPENDENT;
     }
 
     /**
@@ -188,6 +192,7 @@ final class MAD4B_SCP_Delegation_Mode {
             'mad4b/content-create-post',
             'mad4b/taxonomy-create-term',
             'mad4b/taxonomy-set-object-terms',
+            'jetengine/update-existing-query',
         ) as $name ) $contracts[$name] = array( 'execution_boundary' => false, 'reversible_journal' => true );
         foreach ( array(
             'seo/update-meta',
@@ -377,6 +382,15 @@ final class MAD4B_SCP_Delegation_Mode {
      */
     public static function authorize_ability( $identity, $ability_name, $input ) {
         if ( self::INDEPENDENT === self::mode_for_identity( $identity ) ) return true;
+        return self::authorize_delegated_ability( $identity, $ability_name, $input );
+    }
+
+    /**
+     * A caller that selected the WordPress principal must reverify that
+     * principal, not silently switch to the independent lane. This checks
+     * capabilities only; the original mutation/provider guards still apply.
+     */
+    public static function authorize_delegated_ability( $identity, $ability_name, $input ) {
         $user = self::verified_wordpress_user( $identity );
         if ( ! $user ) return new WP_Error( 'mad4b_delegation_identity_unverified',
             'An authenticated, enrolled WordPress user must be verified for the delegated MCP request.' );
@@ -409,6 +423,12 @@ final class MAD4B_SCP_Delegation_Mode {
             }
             return true;
         }
+
+        // Query Builder already requires manage_options. Journal ownership
+        // inherits that same administrator capability, not new role grants.
+        if ( 'jetengine/update-existing-query' === $ability_name )
+            return user_can( $user, 'manage_options' ) ? true :
+                new WP_Error( 'query_update_admin_required', 'WordPress administrator permission required.' );
 
         // Exact native SEO/media adapter scope: real enrolled WP administrator
         // + WordPress object's own edit capability + native reversible journal.
@@ -555,7 +575,7 @@ final class MAD4B_SCP_Delegation_Mode {
                 || in_array( $input['ability'], array( 'mad4b/write-execute', 'mad4b/approval-plan' ), true ) )
                 return new WP_Error( 'mad4b_delegation_nested_target_invalid',
                     'A bounded, non-recursive target is required for delegated write planning.' );
-            return self::authorize_ability( $identity, $input['ability'], $input['input'] );
+            return self::authorize_delegated_ability( $identity, $input['ability'], $input['input'] );
         }
 
         if ( in_array( $ability_name, array( 'mad4b/plugin-activate', 'mad4b/plugin-deactivate' ), true ) ) {
@@ -596,10 +616,11 @@ final class MAD4B_SCP_Delegation_Mode {
             && method_exists( 'MAD4B_SCP_Site_Profile', 'origin_enrolled' )
             && true === MAD4B_SCP_Site_Profile::origin_enrolled();
         $observed = null;
-        if ( self::DELEGATED === self::selected_mode() && class_exists( 'MAD4B_SCP_Identity_Context', false ) ) {
+        if ( class_exists( 'MAD4B_SCP_Identity_Context', false ) ) {
             $identity = MAD4B_SCP_Identity_Context::current();
-            // Observe only core cookie / explicit CLI here. Remote subject
-            // authentication remains in its original governed connection flow.
+            // A local WordPress session is a fact independent of the selected
+            // MCP principal model. Observe only a core cookie / explicit CLI;
+            // never promote this diagnostic into delegated execution authority.
             if ( is_array( $identity ) && empty( $identity['authenticated'] )
                 && '' === (string) ( $identity['subject_type'] ?? '' ) )
                 $observed = self::observe_wordpress_user( $identity );

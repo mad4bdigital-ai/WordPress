@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.22 — Exact background count isolation
+
+- Synthetic publication candidates no longer consume ambient JetSmartFilters request arguments. Native exact-count validation, live request and explicit AJAX counts remain independent.
+
+## 0.4.21 — Native guarded runtime lifecycle
+
+- Reuse the existing MAD4B origin bypass header for automatic evidence visits and require a per-visit exact observation acknowledgement; cached HTTP 200 responses no longer count as verified refreshes.
+
+- Separate native discovery and evidence refresh scheduling, with adaptive refresh cadence and independent profile rotation.
+
+- Adapt evidence visit batch size to discovered inventory and measured latency, back off after origin failures, and separate expiring observation storage from the fixed-size candidate cache.
+
+- Rotate real anonymous same-origin observation visits using the durable inventory cursor; retain independent provider/render evidence checks and normal WordPress safe HTTP validation.
+
+- Persist automatic discovery in a native per-site InnoDB inventory, with transactional progress, unique signatures, legacy-cache import and paged reads rather than a single transient.
+
+- Remove fixed discovery inventory and per-window candidate ceilings; retain all distinct configured combinations across languages, shapes and scheduled windows, and prune stale candidates on completed scans.
+
+- Resolve native SEO feature ownership after JetSmartFilters initializes; allow Rank Math fallback when native SEO is confirmed disabled, retain priority for active or unknown native SEO.
+
+- Add profile-level automatic SEO publication for eligible native single-term and observed multi-taxonomy routes, without per-term manual approval; preserve global/profile policy, existing explicit combinations, provider and content validation, and bounded sitemap discovery.
+
+- Separate release distribution approval from local runtime integrity; no Control Plane, provider certificate or host binding dependency for boot.
+- Automatically attempt a guarded first boot on activation or upgrade. Preserve real faults and explicit holds for the same build; retain administrator capability and nonce checks for retry.
+- Keep installed package integrity, release signing, deployment verification and existing SEO publication policy independent.
+
 ## 0.4.0-alpha.13 — Deep runtime audit hardening
 
 - Added profile-governed semantic live acceptance through `etg.dfsb.live-acceptance-provider.v1`, deriving bounded cases from registered Surface Profiles, exact archive/provider/query authority, allowed taxonomies and real WordPress Terms while rejecting arbitrary URL/query/taxonomy/SQL/callback/browser-script inputs.

@@ -3,6 +3,11 @@
 define('ABSPATH',__DIR__);
 define('WP_CLI',true);
 class WP_Error {}
+class WP_CLI {
+ public static $arguments=[];
+ public static function get_runner(){return (object)['arguments'=>self::$arguments];}
+}
+require dirname(__DIR__).'/includes/class-mad4b-scp-wpcli-passive-gate.php';
 function is_wp_error($v){return $v instanceof WP_Error;}
 function is_admin(){return false;}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
@@ -28,10 +33,10 @@ function check_order($yes,$why){if(!$yes){fwrite(STDERR,'FAIL '.$why.PHP_EOL);ex
 class BootStub {public static function __callStatic($name,$args){}}
 class MAD4B_SCP_Schema {
     const OPTION='schema_version',VERSION=9;
-    public static function is_ready(){return true;}
+    public static function is_ready(){++$GLOBALS['schema_checks'];return true;}
     public static function critical_ready(){return true;}
 }
-class MAD4B_SCP_Audit {const LEGACY_OPTION='legacy_audit'; public static function ensure_head_initialized(){return true;}}
+class MAD4B_SCP_Audit {const LEGACY_OPTION='legacy_audit'; public static function ensure_head_initialized(){++$GLOBALS['audit_checks'];return true;}}
 class MAD4B_SCP_Adapter_Registry {
     public static function instance(){return new self();}
     public function register_defaults(){$GLOBALS['sequence'][]='adapter_defaults';}
@@ -55,7 +60,13 @@ foreach([
  'Skill_Runtime_Certification','MCP_Registration_Bridge'
 ] as $suffix)class_alias('BootStub','MAD4B_SCP_'.$suffix);
 $mode=$argv[1]??'normal';
-$GLOBALS['argv']=$mode==='plugin_update'?['wp','plugin','update','fixture']:['wp','eval','fixture'];
+$commands=['plugin_update'=>['plugin','update','fixture'],'read_status'=>['mad4b','status'],'read_schema'=>['mad4b','diagnostics','schema'],'read_write'=>['mad4b','diagnostics','write'],'read_plan'=>['mad4b','readiness','plan'],'write_run'=>['mad4b','readiness','run'],'read_script'=>['mad4b','status'],'native_post_read'=>['post','list'],'native_meta_read'=>['post','meta','get','7','fixture'],'company_read'=>['mad4b','company-local-readback'],'authority_read'=>['mad4b','authority','auto-plan'],'native_post_write'=>['post','update','7']];
+WP_CLI::$arguments=$commands[$mode]??['eval','fixture'];
+$GLOBALS['argv']=array_merge(['wp'],WP_CLI::$arguments);
+$_SERVER['argv']=$GLOBALS['argv'];
+if($mode==='read_script')$_SERVER['argv'][]='--require=fixture.php';
+$passive=in_array($mode,['read_status','read_schema','read_write','read_plan','native_post_read','native_meta_read','company_read','authority_read'],true);
+$GLOBALS['schema_checks']=$GLOBALS['audit_checks']=0;
 $GLOBALS['sequence']=[];$GLOBALS['hooks']=[];
 require dirname(__DIR__).'/includes/class-mad4b-scp-plugin.php';
 if($core!==''){
@@ -76,8 +87,9 @@ if($core!==''){
     do_action('init');
     check_order(did_action('wp_abilities_api_init')===0,'Core registry not prematurely instantiated during init');
     do_action('wp_loaded');
-    if($mode==='plugin_update'){
-        check_order($GLOBALS['observed']===null,'native plugin lifecycle skips census');
+    if($mode==='plugin_update'||$passive){
+        check_order($GLOBALS['schema_checks']===0&&$GLOBALS['audit_checks']===0,'read/lifecycle bootstrap skips schema and audit maintenance');
+        check_order($GLOBALS['observed']===null,'read/lifecycle bootstrap skips census');
         exit(0);
     }
     check_order($GLOBALS['observed']===true,'Core lazy registry observes enabled native provider');
@@ -89,10 +101,12 @@ if($core!==''){
 MAD4B_SCP_Plugin::boot();
 check_order($GLOBALS['sequence']===[],'no Skill provider census during early init');
 $callbacks=$GLOBALS['hooks']['wp_loaded']??[];
-if($mode==='plugin_update'){
-    check_order(count($callbacks)===0,'plugin update lifecycle does not schedule Skill reconciliation');
+if($mode==='plugin_update'||$passive){
+    check_order($GLOBALS['schema_checks']===0&&$GLOBALS['audit_checks']===0,'read/lifecycle bootstrap skips schema and audit maintenance');
+    check_order(count($callbacks)===0,'read/lifecycle bootstrap does not schedule Skill reconciliation');
     exit(0);
 }
+check_order($GLOBALS['schema_checks']===1&&$GLOBALS['audit_checks']===1,'existing CLI execution retains maintenance');
 check_order(count($callbacks)===1,'one late CLI reconciliation hook');
 $GLOBALS['sequence'][]='native_provider_init_complete';
 foreach($callbacks as $callback)call_user_func($callback);

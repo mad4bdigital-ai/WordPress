@@ -279,6 +279,20 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 	 * necessary but not sufficient: the event, Site Profile and installed
 	 * artifact identity must all remain current at the side-effect boundary.
 	 */
+	/** Local mapping evidence, not a build certificate or a mutation grant. */
+	private static function managed_skill_files_current() {
+		if ( ! class_exists( 'MAD4B_SCP_Skill_Runtime_Certification', false ) ) return false;
+		$live = MAD4B_SCP_Skill_Runtime_Certification::current_status();
+		if ( ! is_array( $live ) || 'read_only_live_inspection' !== ( $live['persistence'] ?? null )
+			|| false !== ( $live['repair_guidance']['skills_reconcile_required'] ?? null ) ) return false;
+		foreach ( array( 'site_profile_enrolled', 'skills_feature_enabled', 'storage_initialized',
+			'seed_pack_ready', 'provider_reconciliation_ready', 'provider_mutation_absent',
+			'provider_skill_delete_absent' ) as $key ) {
+			if ( true !== ( $live['checks'][ $key ] ?? null ) ) return false;
+		}
+		return true;
+	}
+
 	private static function worker_fence_current( $lock, array $event, $profile_digest, array $identity ) {
 		if ( is_wp_error( MAD4B_SCP_Runtime_Maintenance_Lease::refresh( $lock, 'adaptive_runtime_observation' ) )
 			|| ! self::eligible()
@@ -673,44 +687,52 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 						self::schedule( 5 );
 						return;
 					}
-					$skills_ticket = self::begin_automatic_handoff( 'managed-skills', 'reconcile', $lock, $event, $profile_digest, $identity );
-					$skills = $skills_ticket;
-					if ( ! is_wp_error( $skills_ticket ) ) {
-						try { $skills = MAD4B_SCP_Skill_Provider_Discovery::reconcile(); }
-						catch ( Throwable $error ) { $skills = new WP_Error( 'mad4b_automation_skills_handoff_exception', 'Managed Skills automatic handoff failed.' ); }
-					}
-					// A bounded installer often reports a normal status array even when
-					// the seed pack, audit storage or registry is unavailable. Mere
-					// absence of WP_Error is not evidence of successful convergence.
-					$skills_ready = is_array( $skills ) && 'ready' === ( $skills['state'] ?? '' )
-						&& ! empty( $skills['current_request_observed'] )
-						&& empty( $skills['skipped_conflict'] );
-					try {
-						$inspection = $skills_ready && method_exists( 'MAD4B_SCP_Skill_Provider_Discovery', 'inspect' )
-							? MAD4B_SCP_Skill_Provider_Discovery::inspect() : array( 'ready' => false );
-					} catch ( Throwable $error ) {
-						$skills = new WP_Error( 'mad4b_automation_skills_readback_exception', 'Managed Skills automatic readback failed.' );
-						$skills_ready = false; $inspection = array( 'ready' => false );
-					}
-					$inspection_ready = is_array( $inspection ) && ! empty( $inspection['ready'] )
-						&& 'ready' === ( $inspection['state'] ?? '' );
-					if ( ! is_wp_error( $skills_ticket ) ) {
-						$skills = self::finish_automatic_handoff( $skills_ticket, $skills, $lock, $event, $profile_digest, $identity );
-						$skills_ready = $skills_ready && ! is_wp_error( $skills );
-					}
-					if ( $skills_ready && $inspection_ready ) {
-						$registry['managed_skills'] = array( 'state' => 'RECONCILED', 'readback_verified' => true );
+					// A generation change calls for observation, not automatic file
+					// installation. Keep the existing guarded repair for actual or
+					// unverified drift; never use a historical certificate as proof.
+					if ( self::managed_skill_files_current() ) {
+						$registry['managed_skills'] = array( 'state' => 'RECONCILED', 'readback_verified' => true,
+							'reconciliation_performed' => false, 'evidence_source' => 'current_local_file_inspection' );
 					} else {
-						$reason = 'skill_result_unverified';
-						if ( is_wp_error( $skills ) ) $reason = sanitize_key( (string) $skills->get_error_code() );
-						elseif ( is_array( $skills ) ) {
-							if ( ! empty( $skills['skipped_conflict'] ) ) $reason = 'skill_reconciliation_conflicts';
-							elseif ( 'ready' !== ( $skills['state'] ?? '' ) ) $reason = sanitize_key( (string) ( $skills['state'] ?? 'skill_result_unverified' ) );
-							elseif ( empty( $skills['current_request_observed'] ) ) $reason = 'skill_receipt_unverified';
-							else $reason = 'skill_mapping_readback_incomplete';
+						$skills_ticket = self::begin_automatic_handoff( 'managed-skills', 'reconcile', $lock, $event, $profile_digest, $identity );
+						$skills = $skills_ticket;
+						if ( ! is_wp_error( $skills_ticket ) ) {
+							try { $skills = MAD4B_SCP_Skill_Provider_Discovery::reconcile(); }
+							catch ( Throwable $error ) { $skills = new WP_Error( 'mad4b_automation_skills_handoff_exception', 'Managed Skills automatic handoff failed.' ); }
 						}
-						$registry['managed_skills'] = array( 'state' => 'RECONCILIATION_REQUIRED', 'readback_verified' => false, 'reason' => $reason );
-						self::schedule( 300 );
+						// A bounded installer often reports a normal status array even when
+						// the seed pack, audit storage or registry is unavailable. Mere
+						// absence of WP_Error is not evidence of successful convergence.
+						$skills_ready = is_array( $skills ) && 'ready' === ( $skills['state'] ?? '' )
+							&& ! empty( $skills['current_request_observed'] )
+							&& empty( $skills['skipped_conflict'] );
+						try {
+							$inspection = $skills_ready && method_exists( 'MAD4B_SCP_Skill_Provider_Discovery', 'inspect' )
+								? MAD4B_SCP_Skill_Provider_Discovery::inspect() : array( 'ready' => false );
+						} catch ( Throwable $error ) {
+							$skills = new WP_Error( 'mad4b_automation_skills_readback_exception', 'Managed Skills automatic readback failed.' );
+							$skills_ready = false; $inspection = array( 'ready' => false );
+						}
+						$inspection_ready = is_array( $inspection ) && ! empty( $inspection['ready'] )
+							&& 'ready' === ( $inspection['state'] ?? '' );
+						if ( ! is_wp_error( $skills_ticket ) ) {
+							$skills = self::finish_automatic_handoff( $skills_ticket, $skills, $lock, $event, $profile_digest, $identity );
+							$skills_ready = $skills_ready && ! is_wp_error( $skills );
+						}
+						if ( $skills_ready && $inspection_ready ) {
+							$registry['managed_skills'] = array( 'state' => 'RECONCILED', 'readback_verified' => true );
+						} else {
+							$reason = 'skill_result_unverified';
+							if ( is_wp_error( $skills ) ) $reason = sanitize_key( (string) $skills->get_error_code() );
+							elseif ( is_array( $skills ) ) {
+								if ( ! empty( $skills['skipped_conflict'] ) ) $reason = 'skill_reconciliation_conflicts';
+								elseif ( 'ready' !== ( $skills['state'] ?? '' ) ) $reason = sanitize_key( (string) ( $skills['state'] ?? 'skill_result_unverified' ) );
+								elseif ( empty( $skills['current_request_observed'] ) ) $reason = 'skill_receipt_unverified';
+								else $reason = 'skill_mapping_readback_incomplete';
+							}
+							$registry['managed_skills'] = array( 'state' => 'RECONCILIATION_REQUIRED', 'readback_verified' => false, 'reason' => $reason );
+							self::schedule( 300 );
+						}
 					}
 
 				}

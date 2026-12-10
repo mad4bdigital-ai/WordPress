@@ -108,7 +108,10 @@ final class MAD4B_SCP_Skills_Admin_UI {
 			? MAD4B_SCP_Skill_Runtime_Certification::current_status() : array();
 		$persisted = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' )
 			? MAD4B_SCP_Skill_Runtime_Certification::persisted_status() : array();
-		$checks = isset( $live['checks'] ) && is_array( $live['checks'] ) ? $live['checks'] : array();
+		// current_status may return historical evidence during reentrant
+		// observation. Only fresh live inspection can describe current readiness.
+		$checks = 'read_only_live_inspection' === ( $live['persistence'] ?? null )
+			&& isset( $live['checks'] ) && is_array( $live['checks'] ) ? $live['checks'] : array();
 		$dimensions = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' )
 			&& method_exists( 'MAD4B_SCP_Skill_Runtime_Certification', 'capability_readiness' )
 			? MAD4B_SCP_Skill_Runtime_Certification::capability_readiness( $checks ) : array();
@@ -196,9 +199,9 @@ final class MAD4B_SCP_Skills_Admin_UI {
 		echo '<p><strong>' . esc_html__( 'Company:', 'mad4b-site-control-plane' ) . '</strong> ' . esc_html( $view['company_origin'] ) . '</p>';
 		echo '<table class="widefat striped"><thead><tr><th>Operating dimension</th><th>Live state</th></tr></thead><tbody>';
 		$rows = array(
-			'Local Skills & Master Admin operations' => ! empty( $view['local_operations_ready'] ) ? 'Ready (no ChatGPT App required)' : 'Needs catalog or role repair',
+			'Local Skills & Master Admin operations' => ! empty( $view['local_operations_ready'] ) ? 'Ready (local catalog; no external App required)' : 'Needs catalog or role repair',
 			'Company Skill catalog' => ! empty( $d['catalog_read_ready'] ) ? 'Ready to read' : 'Needs repair',
-			'External ChatGPT App (optional)' => ! empty( $d['external_app_projection_ready'] ) ? 'Connected' : 'Not connected; local operation unaffected',
+			'External ChatGPT App (optional)' => ! empty( $d['external_app_projection_ready'] ) ? 'Connected' : 'External projection not qualified',
 			'Skill authoring' => ! empty( $d['authoring_ready'] ) ? 'Enabled' : 'Disabled by environment policy',
 			'Catalog size (enabled / total)' => $view['catalog_enabled_count'] . ' / ' . $view['catalog_count'],
 			'Historical full-stack certificate' => $view['historical_certificate_ready'] ? 'Previously ready (not live evidence)' : 'Incomplete for external integration; not local read access',

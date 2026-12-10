@@ -152,6 +152,7 @@
         "wp-content/plugins/mad4b-platform/modules/compat/354-mad4b-jetengine-brand-dynamic-tags.php",
         "wp-content/plugins/mad4b-platform/modules/compat/product-navigation.php",
         "wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/098-service-visibility-elementor.php",
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-module-registry-admin.php",
         "wp-content/plugins/mad4b-platform/modules/compat/098-presentation-policy-context.php",
         "wp-content/plugins/mad4b-platform/modules/operations/company-presentation-dynamic-tags.php",

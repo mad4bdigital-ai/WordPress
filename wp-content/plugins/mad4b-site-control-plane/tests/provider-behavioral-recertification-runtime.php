@@ -101,6 +101,7 @@ class FakeAdapter extends MAD4B_SCP_Adapter_Base {
 		if ( ! MAD4B_SCP_Provider_Behavioral_Recertification::probe_context_allows( 'jetsmartfilters', 'jetsmartfilters/update-filter-meta', $input ) ) return new WP_Error( 'fixture_probe_context_missing', 'Exact probe context is required for provider write.' );
 		$GLOBALS['provider_state']['value'] = (string) $input['value'];
 		if ( 'fail_after_side_effect' === $GLOBALS['probe_mode'] ) return new WP_Error( 'provider_failed_after_side_effect', 'fixture failure' );
+		if ( 'uncertain_commit' === $GLOBALS['probe_mode'] ) return new WP_Error( 'fixture_commit_unconfirmed', 'fixture uncertainty', array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
 		return array( 'updated' => true, 'sha256' => hash( 'sha256', (string) $input['value'] ) );
 	}
 }
@@ -231,5 +232,17 @@ expect_same( false, MAD4B_SCP_Provider_Behavioral_Recertification::probe_context
 $GLOBALS['ticket_status'] = 'used';
 $failed_receipts = MAD4B_SCP_Provider_Behavioral_Recertification::provide_receipts( array(), $context );
 expect_same( 0, count( $failed_receipts ), 'failed probe cannot manufacture behavioral receipt' );
+
+$GLOBALS['ticket_id'] = '44444444-4444-4444-4444-444444444444';
+$GLOBALS['ticket_status'] = 'executing';
+$GLOBALS['probe_mode'] = 'uncertain_commit';
+$GLOBALS['provider_state']['value'] = 'before_uncertain';
+$uncertain = MAD4B_SCP_Provider_Behavioral_Recertification::run( $input );
+expect_true( is_wp_error( $uncertain ), 'uncertain commit remains failed' );
+expect_same( 'fixture_commit_unconfirmed', $uncertain->get_error_code(), 'uncertainty evidence is retained' );
+expect_same( $input['target_input']['value'], $GLOBALS['provider_state']['value'], 'uncertain probe never performs blind compensation' );
+expect_same( false, MAD4B_SCP_Provider_Behavioral_Recertification::probe_context_allows( 'jetsmartfilters', 'jetsmartfilters/update-filter-meta', $input['target_input'] ), 'uncertain probe context is cleared' );
+$GLOBALS['ticket_status'] = 'used';
+expect_same( 0, count( MAD4B_SCP_Provider_Behavioral_Recertification::provide_receipts( array(), $context ) ), 'uncertain probe cannot manufacture behavioral receipt' );
 
 echo "Provider behavioral recertification runtime: PASS\n";

@@ -127,6 +127,145 @@ class PluginReleaseGateTests(unittest.TestCase):
             self.assertNotEqual(run(sys.executable,str(gate),"--base",base,"--head","HEAD","--output",str(root/"manifest.json"),check=False).returncode,0)
             self.assertTrue(any("release metadata out of sync" in x for x in json.loads((root/"manifest.json").read_text())["failures"]))
 
+    def test_exact_version_metadata_impact_across_plugin_trees(self):
+        import tempfile
+        gate = pathlib.Path(__file__).with_name("plugin_release_gate.py").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args)
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Impact fixture")
+            run("git", "config", "user.email", "impact@example.invalid")
+            plugins = root / "wp-content/plugins"
+            slugs = ("sample-one", "sample-two")
+            files = {}
+            for slug in slugs:
+                plugin = plugins / slug
+                plugin.mkdir(parents=True)
+                main = plugin / ("bootstrap.php" if slug == "sample-two" else slug + ".php")
+                source = "<?php\n/**\n * Plugin Name: Example\n * Version: 1.2.7\n */\ndefine('EXAMPLE_VERSION', '1.2.7');\ndefine('OTHER_VERSION', '9.0.0');\n"
+                source = source.replace("EXAMPLE_VERSION", slug.upper().replace("-", "_") + "_VERSION")
+                main.write_text(source)
+                (plugin / "README.md").write_text("Current plugin version: **1.2.7**.\n")
+                (plugin / "MAD4B-RUNTIME-BUILD.txt").write_text("release=1.2.7\ncontract=fixture\n")
+                (plugin / "asset.css").write_text("a{}\n")
+                files[slug] = (main, source)
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "base")
+            base = run("git", "rev-parse", "HEAD").stdout.strip()
+            for slug, (main, source) in files.items():
+                main.write_text(source.replace("1.2.7", "1.2.8"))
+                for name in ("README.md", "MAD4B-RUNTIME-BUILD.txt"):
+                    path = main.parent / name
+                    path.write_text(path.read_text().replace("1.2.7", "1.2.8"))
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "release")
+            def report():
+                import sys
+                run(sys.executable, str(gate), "--base", base, "--head", "HEAD",
+                    "--output", str(root / "report.json"))
+                return {row["slug"]: row["change_impact"] for row in
+                        json.loads((root / "report.json").read_text())["plugins"]}
+            initial = report()
+            for slug in slugs:
+                self.assertEqual(initial[slug]["classification"], "VERSION_DECLARATIONS_ONLY")
+                self.assertEqual(len(initial[slug]["metadata_paths"]), 3)
+                self.assertTrue(initial[slug]["review_inheritance_candidate"])
+                self.assertTrue(initial[slug]["tests_required"])
+                self.assertFalse(initial[slug]["production_authorized"])
+            first = files["sample-one"][0]
+            first.write_text(first.read_text().replace("'9.0.0'", "'9.0.1'"))
+            (files["sample-two"][0].parent / "asset.css").write_text("b{}\n")
+            run("git", "add", ".")
+            run("git", "commit", "-qm", "functional")
+            self.assertTrue(all(row["classification"] == "SOURCE_REVIEW_REQUIRED"
+                                for row in report().values()))
+
+    def test_shared_review_symbol_boundary(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args).stdout.strip()
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Fixture")
+            run("git", "config", "user.email", "fixture@example.invalid")
+            slug = "accommodation-booking-core"
+            path = "wp-content/plugins/" + slug + "/" + slug + ".php"
+            main = root / path
+            main.parent.mkdir(parents=True)
+            before = "<?php\n/**\n * Plugin Name: ABK\n * Version: 1.0.0\n */\nif (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '1.0.0');\ndefine('DEPENDENCY_VERSION', '1.0.0');\ndefine('ABK_CORE_ASSET_VERSION', '1.0.0');\n"
+            main.write_text(before)
+            run("git", "add", "."); run("git", "commit", "-qm", "base")
+            base = run("git", "rev-parse", "HEAD")
+            # Asset/dependency changes cannot masquerade as a review inheritance.
+            main.write_text(before.replace("1.0.0", "1.0.1"))
+            run("git", "add", "."); run("git", "commit", "-qm", "all")
+            row = module.plugin_change_impact(base, "HEAD", slug, "1.0.0", "1.0.1", path, repo=root)
+            self.assertEqual(row["classification"], "VERSION_DECLARATIONS_ONLY")
+            self.assertFalse(row["review_inheritance_candidate"])
+            self.assertEqual(row["unowned_version_symbols"], ["ABK_CORE_ASSET_VERSION", "DEPENDENCY_VERSION"])
+            main.write_text(before.replace("Version: 1.0.0", "Version: 1.0.1").replace("ABK_CORE_VERSION', '1.0.0", "ABK_CORE_VERSION', '1.0.1"))
+            run("git", "add", "."); run("git", "commit", "-qm", "owned")
+            row = module.plugin_change_impact(base, "HEAD", slug, "1.0.0", "1.0.1", path, repo=root)
+            self.assertTrue(row["review_inheritance_candidate"])
+            self.assertEqual(row["changed_version_symbols"], ["ABK_CORE_VERSION"])
+
+    def test_nonfunctional_change_classes(self):
+        import tempfile, shutil
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            def run(*args):
+                return fixture_run(root, *args).stdout.strip()
+            run("git", "init", "-q")
+            run("git", "config", "user.name", "Fixture")
+            run("git", "config", "user.email", "fixture@example.invalid")
+            slug = "demo"
+            path = "wp-content/plugins/demo/demo.php"
+            main = root / path
+            main.parent.mkdir(parents=True)
+            old = "<?php\n/**\n * Plugin Name: Demo\n * Version: 1.0.0\n */\ndefine('DEMO_VERSION','1.0.0');\n// old comment\necho 1;\n"
+            main.write_text(old)
+            doc = main.parent / "README.md"
+            doc.write_text("Current plugin version: **1.0.0**.\nOld description.\n")
+            run("git","add","."); run("git","commit","-qm","base")
+            base = run("git","rev-parse","HEAD")
+            main.write_text(old.replace("1.0.0","1.0.1"))
+            doc.write_text("Current plugin version: **1.0.1**.\nNew description.\n")
+            run("git","add","."); run("git","commit","-qm","docs")
+            def impact():
+                return module.plugin_change_impact(base,"HEAD",slug,"1.0.0","1.0.1",path,repo=root)
+            r=impact()
+            self.assertEqual(r["classification"],"VERSION_AND_DOCUMENTATION_ONLY")
+            self.assertTrue(r["review_inheritance_candidate"])
+            self.assertTrue(r["documentation_review_required"])
+            self.assertEqual(r["documentation_paths"],["wp-content/plugins/demo/README.md"])
+            doc.write_text("Current plugin version: **1.0.0**.\nNew description.\n")
+            run("git","add","."); run("git","commit","-qm","stale")
+            self.assertFalse(impact()["review_inheritance_candidate"])
+            doc.write_text("Current plugin version: **1.0.1**.\nNew description.\n")
+            main.write_text(main.read_text().replace("// old comment","// new comment"))
+            run("git","add","."); run("git","commit","-qm","comment")
+            if shutil.which("php"):
+                self.assertEqual(impact()["classification"],"VERSION_AND_PHP_COMMENTS_ONLY")
+            self.assertFalse(impact()["review_inheritance_candidate"])
+            main.write_text(main.read_text().replace("echo 1;","echo 2;"))
+            run("git","add","."); run("git","commit","-qm","functional")
+            self.assertEqual(impact()["classification"],"SOURCE_REVIEW_REQUIRED")
+
+    def test_metadata_equivalence_rejects_unrelated_changes(self):
+        before = "<?php\n * Version: 1.2.7\ndefine('PLUGIN_VERSION', '1.2.7');\n"
+        after = before.replace("1.2.7", "1.2.8")
+        self.assertTrue(module.version_metadata_equivalence(before, after,
+            "1.2.7", "1.2.8", module.ENTRY_RELEASE, entry=True))
+        for altered in (after + "// extra\n", after + "echo '1.2.8';\n",
+                        after.replace("define", "other"), after.replace("Version: 1.2.8", "Version: 1.2.9"),
+                        after.replace("PLUGIN_VERSION", "DEPENDENCY_VERSION"),
+                        after + " * Version: 1.2.8\n"):
+            self.assertFalse(module.version_metadata_equivalence(before, altered,
+                "1.2.7", "1.2.8", module.ENTRY_RELEASE, entry=True))
+
     def test_staged_precommit_version_planning(self):
         import subprocess, sys, tempfile
         sync = pathlib.Path(__file__).with_name("plugin_auto_version.py").resolve()

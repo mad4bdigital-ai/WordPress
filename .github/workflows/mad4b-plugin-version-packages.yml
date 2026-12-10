@@ -38,7 +38,9 @@ jobs:
           echo "base=$EVENT_BASE" >> "$GITHUB_OUTPUT"
           echo "head=$EVENT_HEAD" >> "$GITHUB_OUTPUT"
       - name: Unit-test plugin release gate
-        run: python3 -m unittest discover -s tools -p 'test_plugin_release_gate.py'
+        run: |
+          python3 -m unittest discover -s tools -p 'test_plugin_release_gate.py'
+          python3 -m unittest discover -s tools -p 'test_exact_plugin_package_parity.py'
       - name: Enforce numeric version increase for changed plugin sources
         run: |
           python3 tools/plugin_release_gate.py --base "${{ steps.scope.outputs.base }}" --head "${{ steps.scope.outputs.head }}" --output plugin-release-manifest.json
@@ -55,12 +57,19 @@ jobs:
               prefix=f'wp-content/plugins/{slug}/'
               paths=subprocess.check_output(['git','ls-tree','-r','--name-only',manifest['head'],'--',prefix],text=True).splitlines()
               archive=out/f'{slug}-{version}.zip'
-              with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
-                  for path in paths:
-                      if not path.startswith(prefix) or path.endswith('/'):
-                          continue
-                      data=subprocess.check_output(['git','show',f"{manifest['head']}:{path}"])
-                      z.writestr(path[len('wp-content/plugins/'):],data)
+              if slug == 'dynamic-filter-seo-bridge':
+                  subprocess.run(['python3','tools/dfsb-neutral/build_release_candidate.py',
+                                  '--expected-source-sha',manifest['head'],'--expected-version',version,
+                                  '--output',str(archive)],check=True)
+                  plugin['package_identity']='dfsb-exact-source-manifest'
+                  plugin['review_only']=True
+              else:
+                  with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+                      for path in paths:
+                          if not path.startswith(prefix) or path.endswith('/'):
+                              continue
+                          data=subprocess.check_output(['git','show',f"{manifest['head']}:{path}"])
+                          z.writestr(path[len('wp-content/plugins/'):],data)
               plugin['archive']=archive.name
               plugin['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
           pathlib.Path('dist/plugin-package-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
@@ -74,7 +83,8 @@ jobs:
           manifest=json.loads(Path('dist/plugin-package-manifest.json').read_text())
           for plugin in manifest['plugins']:
               slug=plugin['slug']
-              print(verify_exact_git_package('.',Path('dist/plugins')/plugin['archive'],slug,manifest['head']))
+              print(verify_exact_git_package('.',Path('dist/plugins')/plugin['archive'],slug,manifest['head'],
+                                             dfsb_identity=(slug=='dynamic-filter-seo-bridge')))
               source=Path('wp-content/plugins')/slug
               if any('reconcil' in str(p.relative_to(source)).lower() for p in source.rglob('*') if p.is_file()):
                   result=verify('.',Path('dist/plugins')/plugin['archive'],slug)

@@ -25,32 +25,38 @@ final class BootGuard {
         ));
     }
 
+    // Runtime admission is local integrity + health, not release approval.
+    // A new build receives its first guarded boot automatically; existing
+    // faults and explicit holds for the same build survive subsequent requests.
+    private static function stateHeld(array $state): bool {
+        if (self::$build === '') { return true; }
+        if ((string)($state['build'] ?? '') !== self::$build) { return false; }
+        if (!empty($state['faulted'])) { return true; }
+        if (in_array($state['reason'] ?? '', array('activation', 'package_change'), true)) { return false; }
+        return !empty($state['hold']);
+    }
+
     public static function shouldHold(): bool {
-        // Persistent hold=false is NOT release authority. Recheck the source,
-        // detached receipt and independent provider certificate every request,
-        // including when a previously trusted certificate has been revoked.
-        if ( empty( self::releaseReadiness()['ready'] ) ) { return true; }
-        // Development overrides can only bypass the manual hold after an
-        // independently certified exact package has passed the authority gate.
-        if (defined('DFSB_FORCE_FULL_BOOT') && DFSB_FORCE_FULL_BOOT) { return false; }
-        $state = self::state();
-        if (self::$build === '' || (string)($state['build'] ?? '') !== self::$build) { return true; }
-        return !empty($state['hold']) || !empty($state['faulted']);
+        return empty(self::releaseReadiness()['ready']) || self::stateHeld(self::state());
     }
 
     public static function run(callable $boot): bool {
-        if ( empty( self::releaseReadiness()['ready'] ) ) { return false; }
+        if (self::shouldHold()) { return false; }
         self::$monitoring = true;
         try {
             $boot();
             self::$monitoring = false;
-            self::writeState(array(
-                'build' => self::$build,
-                'hold' => false,
-                'faulted' => false,
-                'reason' => 'boot_ok',
-                'updated_at' => time(),
-            ));
+            $state = self::state();
+            if (($state['build'] ?? '') !== self::$build || !empty($state['hold'])
+                || !empty($state['faulted']) || ($state['reason'] ?? '') !== 'boot_ok') {
+                self::writeState(array(
+                    'build' => self::$build,
+                    'hold' => false,
+                    'faulted' => false,
+                    'reason' => 'boot_ok',
+                    'updated_at' => time(),
+                ));
+            }
             return true;
         } catch (\Throwable $e) {
             self::$monitoring = false;
@@ -99,12 +105,12 @@ final class BootGuard {
     public static function retryFullBoot(): void {
         if (!current_user_can('manage_options')) { wp_die('Forbidden', 'Forbidden', array('response' => 403)); }
         check_admin_referer(self::RETRY_ACTION);
-        // A successful nonce is not proof that installed release bytes match
-        // their source manifest. Never clear Safe Boot for an uncertified tree.
+        // A successful nonce is not proof of installed content integrity.
+        // Keep capability, nonce and exact local integrity independent.
         $release = self::releaseReadiness();
         if (empty($release['ready'])) {
-            wp_die('Package integrity has not been certified. Rebuild and verify the release before retrying.',
-                'Release certification required', array('response' => 409));
+            wp_die('Installed package integrity is invalid. Repair the installation before retrying.',
+                'Package integrity required', array('response' => 409));
         }
         self::writeState(array(
             'build' => self::$build,
@@ -129,7 +135,8 @@ final class BootGuard {
         }
         $release = self::releaseReadiness();
         if (empty($release['ready'])) {
-            echo '<p><strong>Full boot blocked:</strong> installed package integrity is not certified. <code>'
+            $message = 'Installed package integrity is not verified.';
+            echo '<p><strong>Full boot blocked:</strong> ' . esc_html($message) . ' <code>'
                 . esc_html((string) $release['reason']) . '</code></p></div>';
             return;
         }
@@ -142,71 +149,31 @@ final class BootGuard {
     }
 
     /**
-     * Read-only release authority. Neither an embedded identity, a locally
-     * written receipt nor a signed source build independently authorizes boot.
-     * All three must be bound to the exact approved provider/package row.
+     * Compatibility projection of local runtime readiness, NOT certification.
+     * Distribution verifies GitHub release evidence at install/update time.
+     * Runtime never consults a host binding, provider certificate, remote
+     * service or WordPress-writable approval receipt for permission to boot.
+     * A missing/invalid embedded identity, manifest or contradictory detached
+     * provenance remains an integrity fault. No publishing/write grant follows.
      */
     public static function releaseReadiness(): array {
         $identity = \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();
-        $version = (string) ( $identity['plugin_version'] ?? '' );
-        $sourceSha = strtolower( (string) ( $identity['git_sha'] ?? '' ) );
-        $packageSha = strtolower( (string) ( $identity['package_sha256'] ?? '' ) );
-
-        $integrity = ! empty( $identity['valid'] )
-            && ! empty( $identity['installed_content_valid'] )
-            && ! empty( $identity['provenance_complete'] )
-            && ! empty( $identity['package_provenance_valid'] )
-            && 'ok' === (string) ( $identity['exact_build_reason'] ?? '' )
-            && 1 === preg_match( '/^[a-f0-9]{64}$/D', $packageSha );
-
-        $provider = array();
-        $source = array();
-        $authorityAvailable = class_exists( 'MAD4B_SCP_Provider_Contracts' )
-            && method_exists( 'MAD4B_SCP_Provider_Contracts', 'get_for_version' )
-            && class_exists( 'MAD4B_SCP_Cross_Plugin_Deployment' )
-            && method_exists( 'MAD4B_SCP_Cross_Plugin_Deployment', 'sources' );
-        if ( $authorityAvailable && $integrity ) {
-            $provider = \MAD4B_SCP_Provider_Contracts::get_for_version( 'dynamic-filter-seo-bridge', $version );
-            $sources = \MAD4B_SCP_Cross_Plugin_Deployment::sources();
-            $source = isset( $sources['dynamic-filter-seo-bridge'] )
-                && is_array( $sources['dynamic-filter-seo-bridge'] )
-                ? $sources['dynamic-filter-seo-bridge'] : array();
-        }
-
-        $plugin = 'dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php';
-        $certified = $integrity
-            && $authorityAvailable
-            && is_array( $provider ) && ! empty( $provider )
-            && is_array( $source ) && ! empty( $source )
-            && (string) ( $provider['plugin_file'] ?? '' ) === $plugin
-            && (string) ( $source['plugin_file'] ?? '' ) === $plugin
-            && (string) ( $source['provider_id'] ?? '' ) === 'dynamic-filter-seo-bridge'
-            && (string) ( $provider['version'] ?? '' ) === $version
-            && (string) ( $source['artifact_version'] ?? '' ) === $version
-            && (string) ( $source['candidate_artifact_version'] ?? '' ) === $version
-            && (string) ( $source['package_certification'] ?? '' ) === 'certified'
-            && (string) ( $source['review_state'] ?? '' ) === 'source_reviewed_artifact_certified'
-            && (string) ( $source['source_commit_sha'] ?? '' ) === $sourceSha
-            && (string) ( $source['candidate_source_commit_sha'] ?? '' ) === $sourceSha
-            && hash_equals( $packageSha, strtolower( (string) ( $provider['archive_sha256'] ?? '' ) ) )
-            && hash_equals( $packageSha, strtolower( (string) ( $source['artifact_sha256'] ?? '' ) ) )
-            && ! empty( $provider['require_runtime_integrity'] );
-
-        $reason = (string) ( $identity['exact_build_reason'] ?? 'unverified' );
-        if ( 'ok' === $reason ) {
-            if ( ! $integrity ) {
-                $reason = 'certified_release_receipt_required';
-            } elseif ( ! $certified ) {
-                $reason = 'independent_provider_certificate_required';
-            }
-        }
+        $integrity = !empty($identity['valid'])
+            && !empty($identity['installed_content_valid'])
+            && !empty($identity['provenance_complete'])
+            && ($identity['exact_build_reason'] ?? '') === 'ok';
         return array(
-            'ready' => (bool) $certified,
-            'reason' => $certified ? 'ok' : $reason,
-            'installed_content_valid' => ! empty( $identity['installed_content_valid'] ),
-            'provenance_complete' => ! empty( $identity['provenance_complete'] ),
-            'package_provenance_valid' => ! empty( $identity['package_provenance_valid'] ),
-            'provider_certificate_valid' => (bool) $certified,
+            'ready' => $integrity,
+            'reason' => $integrity ? 'ok' : (string)($identity['exact_build_reason'] ?? 'installed_integrity_invalid'),
+            'package_integrity_valid' => $integrity,
+            'installed_content_valid' => !empty($identity['installed_content_valid']),
+            'provenance_complete' => !empty($identity['provenance_complete']),
+            'package_provenance_valid' => !empty($identity['package_provenance_valid']),
+            // Legacy fields remain explicit: runtime did not certify anything.
+            'first_party_release_valid' => false,
+            'provider_certificate_valid' => false,
+            'release_evidence_checked' => false,
+            'release_authority' => 'not_required_for_runtime',
             'authorizing' => false,
         );
     }
@@ -219,9 +186,8 @@ final class BootGuard {
         $stateHold = ! empty( $state['hold'] );
         $faulted = ! empty( $state['faulted'] );
         $forced = defined( 'DFSB_FORCE_FULL_BOOT' ) && DFSB_FORCE_FULL_BOOT;
-        // Report the same authority gate as shouldHold(), even after revocation.
         $release = self::releaseReadiness();
-        $effectiveHold = empty($release['ready']) || (!$forced && (!$buildMatches || $stateHold || $faulted));
+        $effectiveHold = empty($release['ready']) || self::stateHeld($state);
         $reason = sanitize_key( (string) ( $state['reason'] ?? '' ) );
         return array(
             'contract' => 'etg.dfsb.safe-boot-status.v1',
@@ -236,6 +202,12 @@ final class BootGuard {
             'effective_hold' => $effectiveHold,
             'release_ready' => !empty($release['ready']),
             'release_reason' => (string)($release['reason'] ?? 'unverified'),
+            'package_integrity_valid' => !empty($release['package_integrity_valid']),
+            'provider_certificate_valid' => !empty($release['provider_certificate_valid']),
+            'first_party_release_valid' => !empty($release['first_party_release_valid']),
+            'release_authority' => (string) ($release['release_authority'] ?? 'none'),
+            'release_evidence_checked' => false,
+            'force_full_boot_effective' => false,
             'faulted' => $faulted,
             'force_full_boot' => $forced,
             'monitoring' => self::$monitoring,

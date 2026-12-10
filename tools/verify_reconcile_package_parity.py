@@ -41,7 +41,7 @@ def verify(root, archive, slug, exclude_tests=False):
         raise ValueError(f"RECONCILIATION_PACKAGE_DRIFT missing={missing} extra={extra} changed={changed}")
     return {"contract": "mad4b.reconcile.package-parity.v1", "slug": slug, "verified_files": len(expected), "valid": True, "write_admitted": False}
 
-def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
+def verify_exact_git_package(root, archive, slug, head, *, candidate=False, dfsb_identity=False):
     """Compare every archived regular file to its exact Git blob.
     Candidate exclusions mirror the existing ZIP builder. Build provenance
     is the only generated member allowed and is verified separately.
@@ -70,6 +70,12 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
         expected[slug+"/"+rel]=oid
     if not expected:
         raise ValueError("EMPTY_PACKAGE_SOURCE")
+    if dfsb_identity and (slug != 'dynamic-filter-seo-bridge' or candidate):
+        raise ValueError('INVALID_DFSB_PACKAGE_MODE')
+    identity_names = {slug+'/build-identity.json', slug+'/installed-content-manifest.json'} if dfsb_identity else set()
+    if identity_names & expected.keys():
+        raise ValueError('GENERATED_DFSB_IDENTITY_COLLIDES_WITH_SOURCE')
+    identity_files = {}
     generated=slug+"/MAD4B-BUILD-PROVENANCE.json"
     if candidate and slug=="mad4b-site-control-plane" and generated in expected:
         raise ValueError("GENERATED_PROVENANCE_COLLIDES_WITH_SOURCE")
@@ -84,6 +90,9 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
             members.add(name)
             if item.is_dir():continue
             data=z.read(item)
+            if name in identity_names:
+                identity_files[name] = json.loads(data)
+                continue
             if candidate and slug=="mad4b-site-control-plane" and name==generated:
                 provenance=json.loads(data)
                 continue
@@ -95,6 +104,18 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
         changed=sorted(k for k in expected.keys()&actual.keys() if expected[k]!=actual[k])
         if missing or extra or changed:
             raise ValueError(f"EXACT_PACKAGE_DRIFT missing={missing} extra={extra} changed={changed}")
+        if dfsb_identity:
+            main = z.read(slug+'/dynamic-filter-seo-bridge.php').decode('utf-8')
+            version = re.search(r'(?m)^\s*\* Version: ([^\s]+)', main)
+            expected_identity = {'contract': 'etg.dfsb.embedded-build-identity.v1',
+                                 'git_sha': head, 'tree_sha': git('rev-parse',head+'^{tree}').decode().strip(),
+                                 'plugin_version': version.group(1) if version else None}
+            if not version or identity_files.get(slug+'/build-identity.json') != expected_identity:
+                raise ValueError('DFSB_BUILD_IDENTITY_MISMATCH')
+            manifest = {'contract': 'etg.dfsb.installed-content-manifest.v1', 'algorithm': 'sha256',
+                        'files': {name[len(slug)+1:]: hashlib.sha256(z.read(name)).hexdigest() for name in actual}}
+            if identity_files.get(slug+'/installed-content-manifest.json') != manifest:
+                raise ValueError('DFSB_CONTENT_MANIFEST_MISMATCH')
         if candidate and slug=="mad4b-site-control-plane":
             if not isinstance(provenance,dict) or provenance.get("source_commit_sha")!=head:
                 raise ValueError("PACKAGE_PROVENANCE_SOURCE_MISMATCH")
@@ -113,7 +134,7 @@ def verify_exact_git_package(root, archive, slug, head, *, candidate=False):
                 if row.get("bytes")!=len(data) or row.get("sha256")!=hashlib.sha256(data).hexdigest():
                     raise ValueError("PACKAGE_PROVENANCE_BYTES_MISMATCH:"+name)
     return {"contract":"mad4b.exact-plugin-package-parity.v1","slug":slug,"source_commit_sha":head,
-            "verified_files":len(actual),"generated_provenance_verified":provenance is not None,
+            "verified_files":len(actual),"generated_provenance_verified":provenance is not None or dfsb_identity,
             "valid":True,"write_admitted":False}
 
 def main():

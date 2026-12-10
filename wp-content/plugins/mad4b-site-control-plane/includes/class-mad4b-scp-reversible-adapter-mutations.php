@@ -226,12 +226,30 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			return self::attach_failure_evidence( $error, self::failure_evidence( $mutation_id, $ability_name, $provider, $before, $before_hash, '', 'verification_failed', false ) );
 		}
 		$after_hash = self::state_hash( $after_state );
+		$query_journal = 'jetengine/update-existing-query' === $ability_name && 'jetengine' === $provider;
+		if ( $query_journal ) {
+			$expected = is_array( $result ) ? ( $result['journal_expected_after_sha256'] ?? null ) : null;
+			if ( ! is_string( $expected ) || ! preg_match( '/^[a-f0-9]{64}$/D', $expected ) ||
+				! hash_equals( $expected, $after_hash ) ) {
+				$error = new WP_Error( 'query_journal_expected_readback_mismatch', 'Query result changed before journal verification.',
+					array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+				return self::finalize_provider_failure( $adapter, $ability_name, $provider, $mutation_id, $before, $before_hash, $error, $error->get_error_code() );
+			}
+			$result['before_args_sha256'] = $result['before_sha256'];
+			$result['after_args_sha256'] = $result['after_sha256'];
+			unset( $result['journal_expected_after_sha256'] );
+		}
         $finalChanges=['status'=>'verified','after_sha256'=>$after_hash,'verification_code'=>'provider_readback_recorded','error_code'=>''];
         if($nativeCustom){
             $finalChanges['updated_at']=gmdate('Y-m-d H:i:s');
             $stage=$before['state']['value']===$input['value']?'native_hooks_not_required':'native_hooks_returned';
             $finalized=$wpdb->update($t['mutations'],$finalChanges,['mutation_id'=>$mutation_id,'status'=>'executing','verification_code'=>$stage,'before_sha256'=>$before_hash,'after_sha256'=>'','rollback_payload_sha256'=>hash('sha256',$rollback_json),'error_code'=>'']);
-        }else $finalized=self::update_record($mutation_id,$finalChanges);
+        } elseif ( $query_journal ) {
+            $finalChanges['updated_at'] = gmdate( 'Y-m-d H:i:s' );
+            $finalized = $wpdb->update( $t['mutations'], $finalChanges,
+                array( 'mutation_id' => $mutation_id, 'status' => 'executing', 'before_sha256' => $before_hash,
+                    'after_sha256' => '', 'rollback_payload_sha256' => hash( 'sha256', $rollback_json ) ) );
+        } else $finalized=self::update_record($mutation_id,$finalChanges);
         if(1!==$finalized){
 			$journal_scope_uncertain = true;
 			MAD4B_SCP_Audit::record( 'mad4b/reversible-adapter-journal-recovery', array( 'mutation_id' => $mutation_id, 'ability' => $ability_name, 'adapter' => $adapter->id(), 'after_sha256' => $after_hash ), 'failure' );
@@ -248,6 +266,7 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 			'restore_contract' => $contract,
 			'undo_expires_at' => $record ? $record['undo_expires_at'] : '',
 		);
+		if ( $query_journal ) $evidence['rollback_receipt_retained_on_server'] = true;
 		if ( is_array( $result ) ) return array_merge( $result, $evidence );
 		return array_merge( array( 'result' => $result ), $evidence );
 		} finally {
@@ -648,6 +667,29 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 	}
 
 	private static function finalize_provider_failure( $adapter, $ability_name, $provider, $mutation_id, array $before, $before_hash, $error, $error_code ) {
+        // A Query Builder error cannot certify an arbitrary observed row as
+        // our own effect. Retain the original preimage, but require independent
+        // reconciliation before any retry or undo of an uncertain mutation.
+        if ( 'jetengine/update-existing-query' === $ability_name && 'jetengine' === $provider ) {
+            $row = MAD4B_SCP_Mutation_Manager::get( $mutation_id );
+            if ( ! is_array( $row ) || ( $row['status'] ?? null ) !== 'executing' ||
+                ( $row['ability_name'] ?? null ) !== $ability_name || ( $row['provider'] ?? null ) !== $provider ||
+                ( $row['target_type'] ?? null ) !== $before['target_type'] || ( $row['target_id'] ?? null ) !== $before['target_id'] ||
+                ( $row['before_sha256'] ?? null ) !== $before_hash || ( $row['after_sha256'] ?? null ) !== '' ||
+                ! is_string( $row['rollback_payload_sha256'] ?? null ) )
+                return self::journal_recovery_error( $mutation_id, 'Query uncertainty journal identity changed.' );
+            global $wpdb;
+            $table = MAD4B_SCP_Schema::tables()['mutations'];
+            if ( 1 !== $wpdb->update( $table, array( 'status' => 'verification_failed', 'verification_code' => 'query_reconciliation_required',
+                'error_code' => $error_code, 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ),
+                array( 'mutation_id' => $mutation_id, 'status' => 'executing', 'before_sha256' => $before_hash,
+                    'after_sha256' => '', 'rollback_payload_sha256' => $row['rollback_payload_sha256'] ) ) )
+                return self::journal_recovery_error( $mutation_id, 'Query uncertainty could not be persisted.' );
+            $evidence = self::failure_evidence( $mutation_id, $ability_name, $provider, $before, $before_hash, '', 'verification_failed', false );
+            $evidence['postcondition_recovery']['retry_reclaim_eligible'] = false;
+            $evidence['postcondition_recovery']['reconciliation_required'] = true;
+            return self::attach_failure_evidence( $error, $evidence );
+        }
         // Native commit, cache and hook uncertainty are not undo evidence.
         // A logical read may be stale or reflect only one of several effects.
         $nativeUncertain=[
@@ -808,6 +850,12 @@ final class MAD4B_SCP_Reversible_Adapter_Mutations {
 		if ( ! class_exists( 'MAD4B_SCP_Provider_Contracts' ) ) return new WP_Error( 'mad4b_provider_contracts_unavailable', 'Adapter undo is denied because the provider certification authority is unavailable.' );
 		$provider = $adapter->provider_key();
 		if ( '' === $provider || ! hash_equals( (string) $record['provider'], $provider ) ) return new WP_Error( 'mad4b_undo_provider_mismatch', 'Recorded provider no longer matches the registered adapter provider contract.' );
+        if ( 'jetengine' === $provider && 'jetengine/update-existing-query' === ( $record['ability_name'] ?? null ) ) {
+            $probe = 'MAD4B_SCP_Provider_Behavioral_Recertification';
+            if ( class_exists( $probe, false ) && $probe::probe_query_undo_allows( $record ) ) return true;
+            $guard = MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard( $provider, $record['ability_name'], (bool) $adapter->is_available(), $adapter );
+            return true === $guard ? true : ( is_wp_error( $guard ) ? $guard : new WP_Error( 'mad4b_provider_mutation_not_certified', 'Query undo requires exact ability certification.' ) );
+        }
 		$guard = MAD4B_SCP_Provider_Contracts::mutation_guard( $provider, (bool) $adapter->is_available() );
 		if ( is_wp_error( $guard ) || true !== $guard ) return is_wp_error( $guard ) ? $guard : new WP_Error( 'mad4b_provider_mutation_not_certified', 'Adapter undo is denied until the exact provider runtime contract is certified.' );
 		return true;

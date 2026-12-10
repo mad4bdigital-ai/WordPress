@@ -40,3 +40,58 @@ class ExactPackageParity(unittest.TestCase):
     def test_unsafe_member(self):
         self.package([('../outside.php',b'wrong')])
         with self.assertRaisesRegex(ValueError,'UNSAFE_OR_DUPLICATE'):self.verify()
+
+
+class DfsbPackageParity(unittest.TestCase):
+    git = ExactPackageParity.git
+    package = ExactPackageParity.package
+
+    def setUp(self):
+        ExactPackageParity.setUp(self)
+        old = self.src
+        self.slug = 'dynamic-filter-seo-bridge'
+        self.src = old.parent / self.slug
+        old.rename(self.src)
+        self.main = b'<?php\n/**\n * Version: 0.4.20\n */\n'
+        (self.src/'main.php').unlink()
+        (self.src/'dynamic-filter-seo-bridge.php').write_bytes(self.main)
+        self.git('add','-A')
+        self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','dfsb fixture')
+        self.head = self.git('rev-parse','HEAD').decode().strip()
+
+    def dfsb_rows(self):
+        payload = [('dynamic-filter-seo-bridge.php',self.main),('tests/unit.php',b'<?php // test')]
+        identity = {'contract':'etg.dfsb.embedded-build-identity.v1','git_sha':self.head,
+                    'tree_sha':self.git('rev-parse','HEAD^{tree}').decode().strip(),'plugin_version':'0.4.20'}
+        manifest = {'contract':'etg.dfsb.installed-content-manifest.v1','algorithm':'sha256',
+                    'files':{name:hashlib.sha256(data).hexdigest() for name,data in payload}}
+        return payload, identity, manifest
+
+    def dfsb_package(self, payload, identity, manifest):
+        self.package(payload+[('build-identity.json',json.dumps(identity)),
+                              ('installed-content-manifest.json',json.dumps(manifest))])
+
+    def test_dfsb_exact(self):
+        self.dfsb_package(*self.dfsb_rows())
+        result=verify_exact_git_package(self.root,self.archive,self.slug,self.head,dfsb_identity=True)
+        self.assertTrue(result['generated_provenance_verified'])
+        self.assertEqual(result['verified_files'],2)
+
+    def test_dfsb_wrong_identity(self):
+        payload, identity, manifest = self.dfsb_rows()
+        identity['git_sha']='0'*40
+        self.dfsb_package(payload,identity,manifest)
+        with self.assertRaisesRegex(ValueError,'DFSB_BUILD_IDENTITY_MISMATCH'):
+            verify_exact_git_package(self.root,self.archive,self.slug,self.head,dfsb_identity=True)
+
+    def test_dfsb_wrong_manifest(self):
+        payload, identity, manifest = self.dfsb_rows()
+        manifest['files']['tests/unit.php']='0'*64
+        self.dfsb_package(payload,identity,manifest)
+        with self.assertRaisesRegex(ValueError,'DFSB_CONTENT_MANIFEST_MISMATCH'):
+            verify_exact_git_package(self.root,self.archive,self.slug,self.head,dfsb_identity=True)
+
+    def test_dfsb_missing_identity(self):
+        self.package(self.dfsb_rows()[0])
+        with self.assertRaisesRegex(ValueError,'DFSB_BUILD_IDENTITY_MISMATCH'):
+            verify_exact_git_package(self.root,self.archive,self.slug,self.head,dfsb_identity=True)

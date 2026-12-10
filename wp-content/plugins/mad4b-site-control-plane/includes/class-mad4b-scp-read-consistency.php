@@ -714,7 +714,29 @@ final class MAD4B_SCP_Read_Consistency {
 		// This is diagnostic projection only, never an execution grant.
 		$identity = isset( $sections['identity']['checks'] ) && is_array( $sections['identity']['checks'] )
 			? $sections['identity']['checks'] : array();
-		$site_bound = ! empty( $identity['site_profile']['summary']['exact_profile_bound'] );
+		$environment = isset( $snapshot['environment'] ) ? sanitize_key( (string) $snapshot['environment'] ) : '';
+		$build_identity = isset( $identity['build']['summary'] ) && is_array( $identity['build']['summary'] ) ? $identity['build']['summary'] : array();
+		// Missing package evidence is not a grant delta. Repair the installation
+		// first, without assigning authority or selecting a Staging-only action.
+		$package_identity_missing = ! empty( $write['candidate_binding_required'] )
+			&& array_key_exists( 'source_commit_sha', $build_identity )
+			&& ( ! self::is_sha( $build_identity['source_commit_sha'], 40 )
+				|| ! self::is_sha( $build_identity['build_fingerprint'] ?? '', 64 )
+				|| ! self::is_sha( $build_identity['package_manifest_digest'] ?? '', 64 )
+				|| ! is_string( $build_identity['artifact_identity'] ?? null )
+				|| '' === trim( $build_identity['artifact_identity'] ) );
+		$authority_action = 'staging' === $environment ? 'reconcile_exact_staging_write_authority' : 'inspect_existing_write_authority';
+		if ( $package_identity_missing ) $authority_action = 'inspect_installed_package_provenance';
+		$site_profile = isset( $identity['site_profile']['summary'] ) && is_array( $identity['site_profile']['summary'] ) ? $identity['site_profile']['summary'] : array();
+		$site_bound = ! empty( $site_profile['exact_profile_bound'] );
+		// Local core-authenticated administrators can inspect native WordPress
+		// readiness without a Site Profile. This is separate evidence, never
+		// MCP session certification or a delegated mutation grant.
+		$local_read_observed = true === ( $site_profile['local_wordpress_read_observed'] ?? null );
+		$profile_absent = false === ( $site_profile['configured'] ?? null )
+			&& 'unconfigured' === ( $site_profile['binding_state'] ?? null );
+		$local_profile_optional = $local_read_observed && $profile_absent;
+		$local_read_lane = $local_read_observed ? 'OBSERVED' : 'NOT_OBSERVED';
 		$build_loaded = isset( $identity['build']['state'] ) && 'ready' === $identity['build']['state'];
 		$connection_read_ready = isset( $identity['connection']['subject_ready'] ) && true === $identity['connection']['subject_ready'];
 		$reconnect_read_ready = isset( $identity['reconnect']['subject_ready'] ) && true === $identity['reconnect']['subject_ready'];
@@ -731,6 +753,9 @@ final class MAD4B_SCP_Read_Consistency {
 			'write_operation_specific_authorization_still_required' => true,
 			'optional_skill_certification_is_not_runtime_gate' => true,
 			'read_does_not_require_write_grants' => true,
+			'local_wordpress_read_observed' => $local_read_observed,
+			'local_read_profile_optional' => $local_profile_optional,
+			'local_read_observation_does_not_certify_mcp' => true,
 			'protocol_transport_ready' => true === $protocol_ready,
 			'canonical_mcp_evaluated_in_this_request' => $canonical_protocol_evaluated,
 			'canonical_mcp_ready_in_this_request' => $canonical_protocol_ready,
@@ -741,6 +766,14 @@ final class MAD4B_SCP_Read_Consistency {
 
 		$reasons = self::bounded_scalar_list( $subject_blockers, 12 );
 		$actions = array();
+		if ( $local_profile_optional ) {
+			$reasons[] = 'site_profile_unconfigured_for_governed_transport';
+			$actions[] = 'inspect_native_wordpress_read_status';
+		}
+		if ( $package_identity_missing ) {
+			$reasons[] = 'installed_package_identity_incomplete';
+			$actions[] = 'inspect_installed_package_provenance';
+		}
 		$blocking = false;
 		if ( false === $adapter_lifecycle_ready ) {
 			$reasons[] = 'adapter_ability_lifecycle_incomplete';
@@ -748,15 +781,15 @@ final class MAD4B_SCP_Read_Consistency {
 		}
 		if ( false === $write_ready ) {
 			$reasons[] = 'write_authority_not_current';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		if ( false === $candidate_match ) {
 			$reasons[] = 'runtime_authority_candidate_not_reconciled';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		if ( false === $grant_snapshot_ready ) {
 			$reasons[] = 'exact_write_grants_not_current';
-			$actions[] = 'reconcile_exact_staging_write_authority';
+			$actions[] = $authority_action;
 		}
 		foreach ( isset( $write['current_readiness_blockers'] ) && is_array( $write['current_readiness_blockers'] ) ? $write['current_readiness_blockers'] : array() as $reason ) {
 			$reason = sanitize_key( (string) $reason );
@@ -809,13 +842,14 @@ final class MAD4B_SCP_Read_Consistency {
 		return array(
 			'contract' => self::SESSION_SAFE_OPERATOR_SUMMARY_CONTRACT,
 			'state' => $state,
-			'effective_environment' => isset( $snapshot['environment'] ) ? sanitize_key( (string) $snapshot['environment'] ) : '',
+			'effective_environment' => $environment,
 			'reasons' => $reasons,
 			'next_actions' => $actions,
 			'readiness' => $readiness,
 			'readiness_lanes' => array(
 				'runtime' => $runtime_ready ? 'READY' : 'BLOCKED',
 				'read' => $read_ready ? 'READY' : 'BLOCKED',
+				'local_wordpress_read' => $local_read_lane,
 				'write' => $write_scope_ready ? 'PRECHECK_READY' : 'BLOCKED',
 				'exact_protocol_certified' => $protocol_ready,
 				'canonical_mcp_scope_evaluated' => $canonical_protocol_evaluated,
@@ -899,6 +933,7 @@ final class MAD4B_SCP_Read_Consistency {
 			'contract', 'ready', 'state', 'supported', 'configured', 'environment', 'revision',
 			'expected_count', 'registered_count', 'registration_only', 'authority_evaluated',
 			'profile_digest', 'exact_profile_bound', 'write_enabled', 'skills_enabled',
+			'binding_state', 'local_wordpress_read_observed',
 			'version', 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest',
 			'artifact_identity', 'mcp_adapter_version', 'runtime_manifest_match', 'stale',
 			'local_transport_ready', 'local_transport_validation_state', 'local_transport_deep_validation_ready',
@@ -1200,11 +1235,28 @@ final class MAD4B_SCP_Read_Consistency {
 		) );
 	}
 
+	/** Use the existing native session observer, never caller-provided identity. */
+	private static function local_wordpress_read_observation() {
+		if ( ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+			|| ! method_exists( 'MAD4B_SCP_Delegation_Mode', 'diagnostic_status' )
+			|| ! class_exists( 'MAD4B_SCP_Policy' )
+			|| true !== MAD4B_SCP_Policy::can_read() ) return false;
+		try {
+			$observation = MAD4B_SCP_Delegation_Mode::diagnostic_status();
+			return is_array( $observation )
+				&& true === ( $observation['local_session_observed'] ?? null )
+				&& false === ( $observation['execution_authorized'] ?? null )
+				&& false === ( $observation['mutation_performed'] ?? null );
+		} catch ( Throwable $error ) { return false; }
+	}
+
 	private static function profile_projection() {
 		$status = class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::status() : array();
 		if ( is_wp_error( $status ) ) return $status;
 		return array(
-			'configured' => ! empty( $status['configured'] ),
+			'configured' => isset( $status['configured'] ) && is_bool( $status['configured'] ) ? $status['configured'] : null,
+			'binding_state' => isset( $status['binding_state'] ) ? sanitize_key( (string) $status['binding_state'] ) : '',
+			'local_wordpress_read_observed' => self::local_wordpress_read_observation(),
 			'environment' => isset( $status['environment'] ) ? sanitize_key( (string) $status['environment'] ) : '',
 			'revision' => isset( $status['revision'] ) ? (int) $status['revision'] : 0,
 			'profile_digest' => isset( $status['profile_digest'] ) ? strtolower( (string) $status['profile_digest'] ) : '',
@@ -1728,16 +1780,42 @@ final class MAD4B_SCP_Read_Consistency {
 		// Dependency order is independent of the order blockers were collected.
 		// Never ask for grant convergence while its runtime or writer is blocked.
 		$operator_actions = array_values( array_intersect( array(
+			'inspect_native_wordpress_read_status',
+			'inspect_installed_package_provenance',
 			'deploy_exact_certified_runtime_release',
 			'inspect_database_writer_topology',
 			'repair_query_monitor_db_attribution_then_retry',
 			'inspect_operational_readiness',
 			'repair_adapter_ability_lifecycle_registration',
 			'reconcile_exact_staging_write_authority',
+			'inspect_existing_write_authority',
 			'reconcile_managed_skills',
 		), $operator_actions ) );
 		foreach ( $operator_actions as $action ) {
 			$action = sanitize_key( (string) $action );
+			if ( 'inspect_native_wordpress_read_status' === $action ) {
+				return array(
+					'action' => $action,
+					'ability' => '',
+					'why' => 'native_wordpress_read_observed_without_site_profile_mcp_certification_remains_separate',
+					'read_only' => true,
+					'explicit_authority_required' => false,
+					'automatic_apply_allowed' => false,
+				);
+			}
+			if ( 'inspect_installed_package_provenance' === $action || 'inspect_existing_write_authority' === $action ) {
+				return array(
+					'action' => $action,
+					'ability' => 'inspect_existing_write_authority' === $action
+						? 'mad4b/write-authority-reconciliation-plan' : '',
+					'why' => 'inspect_installed_package_provenance' === $action
+						? 'verify_or_restore_the_exact_certified_package_before_authority_reconciliation'
+						: 'inspect_existing_environment_specific_grants_without_staging_enrollment_or_privilege_changes',
+					'read_only' => true,
+					'explicit_authority_required' => false,
+					'automatic_apply_allowed' => false,
+				);
+			}
 			if ( 'repair_adapter_ability_lifecycle_registration' === $action ) {
 				return array(
 					'action' => 'materialize_governed_read_adapter_lifecycle_then_retry',

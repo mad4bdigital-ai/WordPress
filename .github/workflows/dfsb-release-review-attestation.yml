@@ -137,6 +137,16 @@ jobs:
             > "$out/release-boundary.json"
           echo "DFSB_VERSIONED_REVIEW_ATTESTATION: PASS"
 
+      - name: Derive exact first-party release evidence and receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/dfsb-first-party-release-evidence.py
+          python3 tools/dfsb-neutral/derive_release_evidence.py \
+            --directory "$RUNNER_TEMP/dfsb-release-review" \
+            --source-sha "$SOURCE_SHA" --version "$VERSION" \
+            --run-id "$GITHUB_RUN_ID" --pr-number "$PR_NUMBER"
+
       - name: Upload review evidence only
         uses: actions/upload-artifact@v4
         with:
@@ -151,3 +161,5 @@ jobs:
             ${{ runner.temp }}/dfsb-release-review/bundle-verification.json
             ${{ runner.temp }}/dfsb-release-review/github-verification.json
             ${{ runner.temp }}/dfsb-release-review/release-boundary.json
+            ${{ runner.temp }}/dfsb-release-review/first-party-release-evidence.json
+            ${{ runner.temp }}/dfsb-release-review/etg-dfsb-provenance.txt

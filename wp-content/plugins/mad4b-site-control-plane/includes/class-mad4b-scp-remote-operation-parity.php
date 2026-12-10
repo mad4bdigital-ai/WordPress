@@ -962,7 +962,7 @@ final class MAD4B_SCP_Remote_Operation_Parity {
 		if ( 'staging' !== MAD4B_SCP_Site_Profile::current_environment() ) return new WP_Error( 'mad4b_remote_operation_staging_only', 'Remote maintenance parity operations are Staging-only.' );
 		if ( ! MAD4B_SCP_Site_Profile::origin_enrolled() || ! MAD4B_SCP_Site_Profile::site_urls_match_enrollment() ) return new WP_Error( 'mad4b_remote_operation_origin_mismatch', 'Current origin and URLs must exactly match the enrolled Site Profile.' );
 		$user_id = get_current_user_id();
-		if ( $user_id < 1 || ! MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id ) ) return new WP_Error( 'mad4b_remote_operation_subject_not_enrolled', 'The authenticated administrator is not enrolled in this Site Profile.' );
+		if ( $user_id < 1 || ! user_can( $user_id, 'manage_options' ) ) return new WP_Error( 'mad4b_remote_operation_subject_not_authorized', 'The authenticated WordPress user lacks administrator authority.' );
 		return true;
 	}
 

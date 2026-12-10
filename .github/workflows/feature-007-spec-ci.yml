@@ -310,7 +310,12 @@ jobs:
                   else {workflow, prefix + "rebind-delivery.py",
                         "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"}
               )
-              if {row.get("path") for row in added} != expected or len(added) != len(expected):
+              # The closed reviewable universe is unchanged. Require precisely
+              # the affected members, rather than forcing unrelated source edits
+              # to reproduce the original integration's three-file batch.
+              expected = expected & changed_all
+              if (not expected or not all(isinstance(row, dict) for row in added) or
+                  {row.get("path") for row in added} != expected or len(added) != len(expected)):
                   raise SystemExit("FEATURE007_UNEXPECTED_ADDITIVE_REVIEW_PATH:" + name)
               for row in added:
                   file = row["path"]

@@ -60,6 +60,37 @@ jobs:
           set -euo pipefail
           find wp-content/plugins/mad4b-site-control-plane -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Verify typed JetEngine Listing references (18 hermetic cases)
+        if: matrix.php == '8.3' || matrix.php == '8.5'
+        shell: bash
+        run: |
+          set -euo pipefail
+          php wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php
+
+      - name: Verify native JetEngine Query 186 exact-update contracts (178 hermetic cases)
+        if: matrix.php == '8.3' || matrix.php == '8.5'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in \
+            query-intelligence-native-editor-lifecycle \
+            jet-query-bounded-transaction \
+            jet-query-wpdb-storage \
+            jet-query-native-term-resolver \
+            jet-query-native-update-executor; do
+            php "wp-content/plugins/mad4b-site-control-plane/tests/${suite}-hermetic.php"
+          done
+
+      - name: Verify native presentation retirement and discovery refresh
+        if: matrix.php == '8.3' || matrix.php == '8.5'
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-asset-intelligence.php
+          php -l wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-presentation-discovery.php
+          php wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-change-events.php
+          php wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php
+
       - name: Verify pointer-first self-update contract
         if: matrix.php == '8.1'
         shell: bash

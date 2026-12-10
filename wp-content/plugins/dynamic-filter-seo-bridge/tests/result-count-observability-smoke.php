@@ -24,3 +24,38 @@ etg_result_count_expect(false !== strpos($observer, "return { count: ids.length,
 etg_result_count_expect(false === strpos($observer, '.jet-listing-dynamic-field'), 'browser observer must not scrape arbitrary JetEngine dynamic-field numbers');
 
 echo "Alpha13 result-count observability smoke tests passed.\n";
+
+// A background candidate URI is not the ambient JetSmartFilters request.
+function sanitize_key($value) { return preg_replace('/[^a-z0-9_-]/', '', strtolower((string) $value)); }
+function jet_smart_filters() { return (object) ['query' => $GLOBALS['dfsb_ambient_fixture']]; }
+class DfsbAmbientFilterFixture {
+    public int $reads = 0;
+    public function get_query_from_request() {
+        $this->reads++;
+        return ['post_type' => 'tours-and-activities', 'tax_query' => []];
+    }
+}
+class DfsbCountQueryFixture {
+    public $id = 5;
+    public $query_id = 'tours_query_archive';
+    public function setup_query() {}
+    public function set_filtered_prop($key, $value) {}
+    public function get_items_total_count() { return 31; }
+}
+require_once $root . '/includes/SEO/JetEngineResultCountAdapter.php';
+$GLOBALS['dfsb_ambient_fixture'] = new DfsbAmbientFilterFixture();
+$identity = new \DynamicFilterSEOBridge\JetEngine\QueryIdentityResolver(static fn() => [new DfsbCountQueryFixture()]);
+$adapter = new \DynamicFilterSEOBridge\SEO\JetEngineResultCountAdapter($identity);
+$context = ['provider'=>'jet-engine','query_id'=>'tours_query_archive',
+    'provider_observation_matches_url'=>true,'filters'=>['destinations'=>'cairo'],
+    'profile'=>['routes'=>[['provider'=>'jet-engine','query_id'=>'tours_query_archive']]]];
+$synthetic = $context + ['evidence_only'=>true,'synthetic'=>true,'evidence_origin'=>'synthetic_uri'];
+$result = $adapter->resolve($synthetic);
+etg_result_count_expect($result['count'] === null && !$result['authoritative'], 'synthetic URI inherited the ambient archive count');
+etg_result_count_expect($GLOBALS['dfsb_ambient_fixture']->reads === 0, 'synthetic URI consulted the ambient JSF request');
+$actual = $adapter->resolve($context + ['evidence_only'=>true,'synthetic'=>false,'evidence_origin'=>'live_request']);
+etg_result_count_expect($actual['count'] === 31 && $actual['authoritative'], 'genuine live request count was lost');
+etg_result_count_expect($GLOBALS['dfsb_ambient_fixture']->reads === 1, 'live request adapter was not exercised');
+$ajax = $adapter->resolveFilteredQuery($context + ['ajax_only'=>true,'evidence_origin'=>'live_ajax'], ['tax_query'=>[['taxonomy'=>'destinations','terms'=>[1]]]]);
+etg_result_count_expect($ajax['count'] === 31 && $ajax['authoritative'], 'explicit AJAX query count was lost');
+echo "Ambient request isolation regression passed.\n";

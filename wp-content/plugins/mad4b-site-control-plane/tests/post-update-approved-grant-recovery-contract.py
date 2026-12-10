@@ -18,6 +18,8 @@ for value in (
 assert "'production_allowed' => false" in s
 assert r.index("MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt()") < r.index("$baseline = class_exists( 'MAD4B_SCP_Post_Update_Continuation' )",r.index("MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt()"))
 assert "'approved_grant_recovery' => $approved_grant_recovery" in r
+assert "$approved_grant_recovery = self::completed_continuation_recovery_receipt( $continuation_result );" in r
+assert "if ( null === $approved_grant_recovery )" in r
 # Execute the hermetic behavior fixture, not just static source markers.
 # Permission-denied and Production branches must not reach mutation.
 import subprocess

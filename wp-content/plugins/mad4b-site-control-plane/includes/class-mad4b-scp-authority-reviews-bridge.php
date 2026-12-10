@@ -20,7 +20,8 @@ final class MAD4B_SCP_Authority_Reviews_Bridge {
     private static function rows($p) {
         $rows=array();
         $missing=is_array($p['missing_exact_grants']??null)?$p['missing_exact_grants']:array();
-        $baseline=class_exists('MAD4B_SCP_Post_Update_Continuation')
+        // A baseline scan is only relevant to actual missing exact grants.
+        $baseline=$missing && class_exists('MAD4B_SCP_Post_Update_Continuation')
             ? MAD4B_SCP_Post_Update_Continuation::approved_grant_baseline():array();
         $sealed=is_array($baseline)&&!empty($baseline['seal_verified'])
             &&!empty($baseline['captured_before_update'])
@@ -84,15 +85,22 @@ final class MAD4B_SCP_Authority_Reviews_Bridge {
         // Old reviewed items are retained as resolved evidence, never silently
         // deleted; reopening the same item is deterministic.
         foreach($existing as $id=>$old) {
-            if(isset($active[$id])||!is_array($old)
-                ||($old['site_uuid']??'')!==$p['site_uuid'])continue;
-            $old['resolved']=true;
-            $old['state']='RESOLVED_BY_CURRENT_READBACK';
-            $old['last_seen']=time();
+            if(isset($active[$id])||!is_array($old))continue;
+            // A different company is not evidence of resolution or deletion.
+            if(($old['site_uuid']??'')===$p['site_uuid'] && empty($old['resolved'])){
+                $old['resolved']=true;
+                $old['state']='RESOLVED_BY_CURRENT_READBACK';
+                $old['last_seen']=time();
+            }
             $active[$id]=$old;
         }
+        // Bound historical retention, never the unresolved worklist. The
+        // oldest resolved rows go first; a hash order is not a time order.
+        $closed=array_filter($active,static function($r){return true===($r['resolved']??null);});
+        uasort($closed,static function($a,$b){return (int)($a['last_seen']??0)<=>(int)($b['last_seen']??0);});
+        $excess=max(0,count($active)-250);
+        foreach(array_keys(array_slice($closed,0,$excess,true)) as $id)unset($active[$id]);
         ksort($active,SORT_STRING);
-        if(count($active)>250)$active=array_slice($active,-250,null,true);
         update_option(self::OPTION,$active,false);
         do_action('mad4b_authority_review_intake_updated',array(
             'site_uuid'=>$p['site_uuid'],'plan_sha256'=>$p['plan_sha256'],

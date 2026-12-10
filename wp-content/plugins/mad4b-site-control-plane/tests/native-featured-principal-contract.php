@@ -85,7 +85,17 @@ ck(is_array($r)&&$r['principal_type']==='independent_nhi','autonomous non-delega
 $declared=$d::native_principal_contracts();
 $boundary=$d::native_write_abilities();
 $journal=$c::allowed_native_abilities();
-ck(count($boundary)===16 && count($journal)===6,'existing reviewed lane coverage preserved');
+ck(count($boundary)===16 && count($journal)===7,'Only exact query journal membership added; original boundary preserved');
+$q='jetengine/update-existing-query';
+ck(in_array($q,$journal,true)&&!in_array($q,$boundary,true),'Query uses existing journal lane only');
+$qprincipal=$c::resolve([],$q,[]);
+ck(is_array($qprincipal)&&$qprincipal['principal_type']==='wordpress_user'&&$qprincipal['agent_id']===null,'Existing administrator uses native journal principal');
+$qrecord=['principal_type'=>'wordpress_user','ability_name'=>$q,'wp_user_id'=>7,'subject_fingerprint'=>$c::fingerprint('fixture-site',7)];
+ck(is_array($c::owner_for_undo([],$qrecord,null,[])),'Original query owner may undo');
+$GLOBALS['admin']=false;
+ck(is_wp_error($c::resolve([],$q,[])),'Query journal rejects nonadministrator');
+ck(is_wp_error($c::owner_for_undo([],$qrecord,null,[])),'Query undo rejects revoked administrator permission');
+$GLOBALS['admin']=true;
 foreach (['seo/update-meta','media/update-metadata','media/set-featured'] as $name)
  ck(in_array($name,$boundary,true)&&in_array($name,$journal,true),'shared native contract '.$name);
 foreach (['mad4b/content-create-post','mad4b/taxonomy-create-term','mad4b/taxonomy-set-object-terms'] as $name)
@@ -93,3 +103,68 @@ foreach (['mad4b/content-create-post','mad4b/taxonomy-create-term','mad4b/taxono
 ck(!in_array('mad4b/content-job-create',$journal,true)&&in_array('mad4b/content-job-create',$boundary,true),'boundary-only route not expanded');
 ck(!isset($declared['mad4b/database-raw-query'])&&!isset($declared['mad4b/plugin-activate']),'exceptional abilities not promoted');
 ck($d::native_principal_abilities_for_lane('unknown')===[],'unknown lane fails closed');
+
+ // Journal observation is separate from authorization and keeps v1 owner
+ // fingerprints stable across releases. No profile or epoch mutation.
+function current_user_can($cap){return $cap==='manage_options' && $GLOBALS['admin'];}
+class MAD4B_SCP_Restore_Epoch {
+ static $facts=[];
+ static $calls=0;
+ static function status($initialize=false,$refresh=false){
+  if($initialize!==false||$refresh!==true)throw new RuntimeException('Non-read-only epoch request');
+  self::$calls++;
+  return self::$facts;
+ }
+}
+$uuid='123e4567-e89b-42d3-a456-426614174000';
+$row=['principal_type'=>'wordpress_user','subject_type'=>'wordpress_user','wp_user_id'=>7,'subject_fingerprint'=>$c::fingerprint($uuid,7)];
+foreach (['matching_unenrolled','matching_enrolled','foreign','stale','unknown','non_admin','invalid_fingerprint','nhi'] as $case) {
+ $fixture=$row;
+ $GLOBALS['admin']=$case!=='non_admin';
+ MAD4B_SCP_Restore_Epoch::$facts=['site_uuid'=>$uuid,'storage_continuity_observed'=>true,'governed_site_identity_verified'=>$case==='matching_enrolled'];
+ if($case==='foreign')MAD4B_SCP_Restore_Epoch::$facts['site_uuid']='123e4567-e89b-42d3-a456-426614174099';
+ if($case==='stale')MAD4B_SCP_Restore_Epoch::$facts['storage_continuity_observed']=false;
+ if($case==='unknown')unset(MAD4B_SCP_Restore_Epoch::$facts['storage_continuity_observed']);
+ if($case==='invalid_fingerprint')$fixture['subject_fingerprint']='bad';
+ if($case==='nhi')$fixture['principal_type']='independent_nhi';
+ $before=MAD4B_SCP_Restore_Epoch::$calls;
+ $out=$c::observe_journal_owner_continuity($fixture);
+ $expected=in_array($case,['matching_unenrolled','matching_enrolled'],true)?true:($case==='foreign'?false:null);
+ ck($out['storage_owner_fingerprint_matches']===$expected && !$out['authorizing'] && !$out['undo_authorized'] && !$out['mutation_performed'],'journal continuity '.$case);
+ if(in_array($case,['non_admin','invalid_fingerprint','nhi'],true))ck($before===MAD4B_SCP_Restore_Epoch::$calls,'no storage probe '.$case);
+}
+$GLOBALS['admin']=true;
+echo "Journal owner continuity: PASS (8 cases)\n";
+
+ // Exercise the public evidence adapter, not only its underlying observer.
+require dirname(__DIR__).'/includes/class-mad4b-scp-governed-ability-overrides.php';
+class MAD4B_SCP_Mutation_Manager {
+ static $record=null;
+ static $requested=[];
+ static function get($id){self::$requested[]=$id;return self::$record;}
+}
+$override=MAD4B_SCP_Governed_Ability_Overrides::class;
+$input=['mutation_id'=>'fixture-mutation'];
+$record=$row+['rollback_payload'=>'private-fixture','rollback_payload_sha256'=>str_repeat('b',64)];
+foreach (['matching','foreign','unknown','non_admin'] as $case) {
+ MAD4B_SCP_Mutation_Manager::$record=$record;
+ $GLOBALS['admin']=$case!=='non_admin';
+ MAD4B_SCP_Restore_Epoch::$facts=[
+  'site_uuid'=>$case==='foreign'?'123e4567-e89b-42d3-a456-426614174099':$uuid,
+  'storage_continuity_observed'=>$case!=='unknown',
+  'governed_site_identity_verified'=>false
+ ];
+ $before=MAD4B_SCP_Restore_Epoch::$calls;
+ $result=$override::mutation_get($input);
+ $expected=$case==='matching'?true:($case==='foreign'?false:null);
+ ck(is_array($result)&&isset($result['owner_continuity'])&&$result['owner_continuity']['storage_owner_fingerprint_matches']===$expected,'mutation evidence continuity '.$case);
+ ck(!$result['owner_continuity']['authorizing']&&!$result['owner_continuity']['undo_authorized']&&!$result['owner_continuity']['mutation_performed'],'mutation evidence remains observational '.$case);
+ ck(!array_key_exists('rollback_payload',$result['mutation'])&&!array_key_exists('rollback_payload_sha256',$result['mutation'])&&$result['mutation']['subject_fingerprint']===substr($record['subject_fingerprint'],0,16),'mutation evidence redaction '.$case);
+ ck(MAD4B_SCP_Mutation_Manager::$record===$record,'journal unchanged '.$case);
+ if($case==='non_admin')ck(MAD4B_SCP_Restore_Epoch::$calls===$before,'no owner probe without admin');
+}
+$GLOBALS['admin']=true;
+MAD4B_SCP_Mutation_Manager::$record=null;
+$missing=$override::mutation_get($input);
+ck(is_wp_error($missing)&&$missing->code==='mad4b_mutation_missing','missing mutation remains missing');
+ck(MAD4B_SCP_Mutation_Manager::$requested===array_fill(0,5,$input['mutation_id']),'only requested mutation queried');

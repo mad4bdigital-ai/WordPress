@@ -26,7 +26,8 @@ export async function deliverObservations({packet, endpoint, authorization, rech
  if(!response.ok)throw Error('diagnostic_delivery_http_'+response.status);
  const receipt=await response.json();if(receipt.readback_verified!==true||receipt.ledger_reconciled!==true)throw Error('diagnostic_delivery_unverified');if(packet.component_instances&&receipt.component_observation_readback!==true)throw Error('component_observation_delivery_unverified');if(packet.ajax_lifecycle&&receipt.ajax_observation_readback!==true)throw Error('ajax_observation_delivery_unverified');return receipt;
 }
-export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,readPostGrant,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch,signal}){
+export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,provider='auto',env=process.env,probeInteractions=false,endpoint,authorization,recheck,readPostGrant,trustedOrigins=[],observe=observeRuntime,connect=connectWithFallback,fetchImpl=fetch,signal,publicationOracle}){
+ if(publicationOracle&&(endpoint||sourceUrl||probeInteractions||readPostGrant))throw Error('publication_diagnostic_local_report_only');
  for(const url of [sourceUrl,targetUrl].filter(Boolean))originHostname(url);
  if(readPostGrant&&readPostGrant.page!==targetUrl)throw Error('diagnostic_post_grant_target_mismatch');
  const scan=async(url,expected={})=>{let connection,closing;
@@ -41,7 +42,7 @@ export async function runDiagnostics({chromium,sourceUrl,targetUrl,viewport,prov
   signal?.throwIfAborted();return packet;
  }finally{signal?.removeEventListener('abort',abort);await close();}};
  const source=sourceUrl?await scan(sourceUrl):null;
- const target=await scan(targetUrl,{readPostGrant,expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedLayerStack:source?.page_layer_stack_contract||null,expectedInteractions:source?.interaction_contract||[]});
+ const target=await scan(targetUrl,{publicationOracle,readPostGrant,expectedCarousels:source?.carousel_contract||[],expectedLayout:source?.layout_contract||[],expectedLayerStack:source?.page_layer_stack_contract||null,expectedInteractions:source?.interaction_contract||[]});
  const receipt=endpoint?await deliverObservations({packet:target,endpoint,authorization,recheck,trustedOrigins,fetchImpl,signal}):null;
  return {source,target,receipt};
 }

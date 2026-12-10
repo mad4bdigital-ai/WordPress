@@ -51,7 +51,13 @@ class MAD4B_SCP_Delegation_Mode {
     return (object)['ID'=>17];
   return null;
  }
- public static function authorize_ability($identity,$ability,$input) {
+ // This isolated principal fixture models the canonical registry's exact journal lane.
+ public static function native_principal_abilities_for_lane($lane) {
+  return $lane==='reversible_journal' ? array('mad4b/content-create-post',
+   'mad4b/taxonomy-create-term','mad4b/taxonomy-set-object-terms',
+   'seo/update-meta','media/update-metadata','media/set-featured') : array();
+ }
+ public static function authorize_delegated_ability($identity,$ability,$input) {
   return $GLOBALS['native_ability_allowed'];
  }
 }

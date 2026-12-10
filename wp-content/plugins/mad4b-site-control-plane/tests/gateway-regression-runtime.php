@@ -53,6 +53,8 @@ class MAD4B_SCP_Authorization {
  static function clear_execution_callback_observation( $name ) { ++$GLOBALS['observation_clear_calls']; unset( $GLOBALS['observation_started'][$name] ); }
 }
 class MAD4B_SCP_Identity_Context {
+ static function current() { return $GLOBALS['fixture_delegated_identity'] ?? null; }
+
  static function with_approval_ticket_for_request( $id, $callback ) {
   ++$GLOBALS['approval_scope_calls'];
   $previous = $GLOBALS['approval_scope_active'];
@@ -60,6 +62,14 @@ class MAD4B_SCP_Identity_Context {
   $GLOBALS['approval_scope_active'] = $id;
   try { return $callback(); } finally { $GLOBALS['approval_scope_active'] = $previous; }
  }
+}
+class MAD4B_SCP_Delegation_Mode {
+ const DELEGATED='delegated';
+ static $strict_calls=0; static $legacy_calls=0; static $actor_calls=0; static $result=false;
+ static function mode_for_identity($identity){return self::DELEGATED;}
+ static function authorize_ability($identity,$ability,$input){self::$legacy_calls++;return true;}
+ static function authorize_delegated_ability($identity,$ability,$input){self::$strict_calls++;return self::$result;}
+ static function ensure_content_actor($identity,$prepared=false){self::$actor_calls++;throw new RuntimeException('Denied request attempted actor enrollment');}
 }
 class MAD4B_SCP_Connector_Resilience {
  const CONTRACT = 'fixture';
@@ -426,3 +436,24 @@ $drift_summary = MAD4B_SCP_ChatGPT_Tool_Projection::status();
 check_gateway( 'binding_drift' === $drift_summary['projection_state'] && 'plan_optional_projection_rebind' === $drift_summary['projection_next_action'], 'Stored optional binding drift was hidden' );
 check_gateway( false === $drift_summary['fixed_dispatch_health_evaluated'] && false === $drift_summary['projection_changes_authority'] && 0 === $drift_summary['ability_contract_scan_count'], 'Optional projection summary claimed authority or scanned schemas' );
 echo "PASS optional projection state is independent of fixed-dispatch health\n";
+
+// A signed prepared draft still must revalidate the selected delegated actor.
+$name='mad4b/content-apply-bundle';
+$a=new GatewayFixture($name,'content',false);
+$GLOBALS['abilities'][$name]=$a;
+$GLOBALS['mounted']['mad4b-content'][$name]=true;
+$GLOBALS['mounted']['mad4b-write'][$name]=true;
+$GLOBALS['fixture_delegated_identity']=['subject_type'=>'oauth','authenticated'=>true];
+$identity=prepared_dispatch_identity($name);
+check_gateway(!is_wp_error($identity),'delegated prepared fixture identity');
+$input=array_merge(['ability_name'=>$name,'input'=>['post_status'=>'draft'],'_mad4b_approval_ticket_id'=>'00000000-0000-4000-8000-000000000123'],$identity);
+$d=MAD4B_SCP_Delegation_Mode::class;
+foreach([new WP_Error('fixture_actor_drift'),false] as $denial){
+ $d::$result=$denial;
+ $scope=$GLOBALS['approval_scope_calls'];$before=$d::$strict_calls;
+ $out=$dispatcher->can_write_dispatch($input);
+ check_gateway(is_wp_error($out)&&$out->get_error_code()===($denial instanceof WP_Error?'fixture_actor_drift':'mad4b_delegation_capability_denied'),'selected delegated dispatch must reject actor drift');
+ check_gateway($d::$strict_calls===$before+1&&$d::$legacy_calls===0&&$d::$actor_calls===0&&$a->calls===0&&$GLOBALS['approval_scope_calls']===$scope,'no independent fallback or actor enrollment');
+}
+unset($GLOBALS['fixture_delegated_identity']);
+echo "PASS: two selected delegated dispatch denial cases\n";

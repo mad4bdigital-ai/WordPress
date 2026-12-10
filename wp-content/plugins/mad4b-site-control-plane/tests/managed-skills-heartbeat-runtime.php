@@ -227,3 +227,10 @@ foreach ([[1,false],[true,null],[true,0]] as $signals) {
 if(!MAD4B_SCP_Remote_Operation_Parity::skills_checkpoint_resume_policy($running,true,false)['resume_eligible_after_fresh_permission'])
  throw new RuntimeException('Exact idle checkpoint resume lost');
 echo "PASS typed checkpoint identity, certification and resume signals\n";
+
+$parity_source = file_get_contents(__DIR__ . '/../includes/class-mad4b-scp-remote-operation-parity.php');
+if (!is_string($parity_source)
+    || strpos($parity_source, "user_can( \$user_id, 'manage_options' )") === false
+    || strpos($parity_source, 'MAD4B_SCP_Site_Profile::user_is_enrolled( $user_id )') !== false) {
+    throw new RuntimeException('Remote operation parity must use WordPress capability, not Site Profile user enrollment');
+}

@@ -59,6 +59,17 @@ final class MAD4B_SCP_Provider_Behavioral_Recertification {
 		return true;
 	}
 
+	/** Only the verified journal created by the active exact probe may be undone. */
+	public static function probe_query_undo_allows( array $record ) {
+		if ( ! self::probe_context_allows( 'jetengine', 'jetengine/update-existing-query' ) ) return false;
+		$scope = self::$probe_context['query_undo'] ?? null;
+		if ( ! is_array( $scope ) || count( $scope ) !== 8 ) return false;
+		foreach ( $scope as $field => $expected ) {
+			if ( ! isset( $record[$field] ) || $record[$field] !== $expected ) return false;
+		}
+		return true;
+	}
+
 	private static function activate_probe_context( array $context ) {
 		if ( ! empty( self::$probe_context ) ) return new WP_Error( 'mad4b_provider_recertification_probe_reentry_denied', 'A behavioral recertification probe is already active in this request.' );
 		$required = array( 'provider_id', 'capability_id', 'target_ability', 'artifact_fingerprint', 'capability_contract_digest', 'target_input_digest' );
@@ -241,7 +252,7 @@ final class MAD4B_SCP_Provider_Behavioral_Recertification {
 		if ( is_wp_error( $probe ) ) {
 			$failure = $audit_base;
 			$failure['reason_code'] = $probe->get_error_code();
-			$failure['rollback_attempted'] = true;
+			$failure['rollback_outcome_verified'] = false;
 			MAD4B_SCP_Audit::record( 'mad4b/provider-behavioral-recertification-failed', $failure, 'failed' );
 			return $probe;
 		}
@@ -295,6 +306,8 @@ final class MAD4B_SCP_Provider_Behavioral_Recertification {
 		$adapter = $context['adapter'];
 		$ability = $context['target_ability'];
 		$input = $context['target_input'];
+		if ( 'jetengine/update-existing-query' === $ability )
+			return self::probe_journaled_query( $context );
 		$before = $adapter->capture_reversible_state( $ability, $input );
 		if ( is_wp_error( $before ) ) return $before;
 		$before = self::bounded_snapshot( $before );
@@ -329,10 +342,58 @@ final class MAD4B_SCP_Provider_Behavioral_Recertification {
 		return array( 'before_sha256' => $before_hash, 'after_sha256' => $after_hash, 'restored_sha256' => $restored_hash, 'provider_result_digest' => $result_digest );
 	}
 
+	/** Use the original durable mutation and undo lifecycle, not probe-local compensation. */
+	private static function probe_journaled_query( array $context ) {
+		$journal = 'MAD4B_SCP_Reversible_Adapter_Mutations';
+		if ( ! class_exists( $journal, false ) || ! class_exists( 'MAD4B_SCP_Mutation_Manager', false ) )
+			return new WP_Error( 'query_probe_journal_unavailable', 'The original reversible journal is required.' );
+		$result = $journal::execute( $context['adapter'], $context['target_ability'], $context['method'], $context['target_input'] );
+		if ( is_wp_error( $result ) ) return $result;
+		if ( ! is_array( $result ) || ( $result['verified'] ?? null ) !== true ||
+			( $result['reversible'] ?? null ) !== true || ( $result['rollback_receipt_retained_on_server'] ?? null ) !== true || ! is_string( $result['mutation_id'] ?? null ) )
+			return new WP_Error( 'query_probe_journal_unverified', 'Query mutation journal is unverified.', array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+		if ( ( $result['changed'] ?? null ) === false && ( $result['before_sha256'] ?? null ) === ( $result['after_sha256'] ?? null ) )
+			return new WP_Error( 'mad4b_provider_recertification_no_effect', 'Behavioral probe requires an observable bounded change.' );
+		$record = MAD4B_SCP_Mutation_Manager::get( $result['mutation_id'] );
+		if ( ! is_array( $record ) || ( $record['status'] ?? null ) !== 'verified' ||
+			( $record['mutation_id'] ?? null ) !== $result['mutation_id'] ||
+			( $record['provider'] ?? null ) !== 'jetengine' || ( $record['ability_name'] ?? null ) !== $context['target_ability'] ||
+			( $record['target_type'] ?? null ) !== 'jetengine-query' || ( $record['target_id'] ?? null ) !== ( $context['target_input']['query_id'] ?? null ) ||
+			( $record['before_sha256'] ?? null ) !== ( $result['before_sha256'] ?? null ) ||
+			( $record['after_sha256'] ?? null ) !== ( $result['after_sha256'] ?? null ) ||
+			( $record['before_sha256'] ?? null ) === ( $record['after_sha256'] ?? null ) || ( $result['changed'] ?? null ) !== true ||
+			! preg_match( '/^[a-f0-9]{64}$/D', (string) ( $record['before_sha256'] ?? '' ) ) ||
+			! preg_match( '/^[a-f0-9]{64}$/D', (string) ( $record['after_sha256'] ?? '' ) ) ||
+			! preg_match( '/^[a-f0-9]{64}$/D', (string) ( $record['rollback_payload_sha256'] ?? '' ) ) )
+			return new WP_Error( 'query_probe_journal_binding_unverified', 'Query probe has no exact owned postcondition.', array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+		self::$probe_context['query_undo'] = array_intersect_key( $record, array_flip( array(
+			'mutation_id', 'provider', 'ability_name', 'target_type', 'target_id', 'before_sha256', 'after_sha256', 'rollback_payload_sha256' ) ) );
+		try {
+			$restored = $journal::undo( $result['mutation_id'] );
+		} finally {
+			unset( self::$probe_context['query_undo'] );
+		}
+		if ( is_wp_error( $restored ) ) return $restored;
+		if ( ! is_array( $restored ) || ( $restored['verified'] ?? null ) !== true || ( $restored['status'] ?? null ) !== 'undone' ||
+			( $restored['restored_sha256'] ?? null ) !== $record['before_sha256'] )
+			return new WP_Error( 'query_probe_undo_unverified', 'Exact journal undo was not verified.', array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+		return array( 'before_sha256' => $record['before_sha256'], 'after_sha256' => $record['after_sha256'],
+			'restored_sha256' => $restored['restored_sha256'], 'provider_result_digest' => self::stable_digest( $result ) );
+	}
+
 	private static function recover_after_probe_failure( $adapter, $ability, array $before, $before_hash, $error ) {
+		// A lost COMMIT/ROLLBACK acknowledgement or uncertain cache delivery
+		// is not proof of an owned side effect. Never compensate such a probe.
+		$data = is_wp_error( $error ) && method_exists( $error, 'get_error_data' ) ? $error->get_error_data() : null;
+		if ( is_array( $data ) && ( true === ( $data['reconciliation_required'] ?? false ) ||
+			true === ( $data['recovery_required'] ?? false ) || false === ( $data['blind_retry_allowed'] ?? true ) ) ) return $error;
+
 		$current = $adapter->read_reversible_state( $ability, $before['target'] );
 		$current_hash = is_array( $current ) ? self::state_hash( $current ) : '';
-		if ( '' !== $current_hash && hash_equals( $before_hash, $current_hash ) ) return $error;
+		if ( '' === $current_hash ) return new WP_Error( 'mad4b_provider_recertification_failure_state_unconfirmed',
+			'Provider probe failed and current state is unavailable; reconciliation is required before recovery.',
+			array( 'reconciliation_required' => true, 'blind_retry_allowed' => false ) );
+		if ( hash_equals( $before_hash, $current_hash ) ) return $error;
 
 		$restored = $adapter->restore_reversible_state( $ability, $before['target'], $before['state'], array( 'recertification_recovery' => true, 'ability_name' => $ability ) );
 		if ( is_wp_error( $restored ) || true !== $restored ) return new WP_Error( 'mad4b_provider_recertification_failure_rollback_failed', 'Provider probe failed after a possible side effect and recovery rollback failed. No compatibility receipt was issued.', array( 'provider_error' => is_wp_error( $error ) ? $error->get_error_code() : 'probe_failed' ) );

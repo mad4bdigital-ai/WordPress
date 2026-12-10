@@ -33,6 +33,38 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed standalone source fixtures: exact paths, isolated WP stubs,
+    # actual CLI execution and exact positive terminal receipts below.
+    'tests/skills-operations-source-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/auto-reconcile-scenario-registry-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/cli-skill-init-order-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/query-intelligence-native-editor-lifecycle-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-transport-lifecycle-owner-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/upgrade-authority-diagnostic-lanes-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php',
     # Exact Alpha13 legacy-only service fixture; fake WordPress, no network or writes.
     'tests/dfsb-alpha13-unified-read-hermetic.php',
     # DFSB unified writer fixture uses in-memory WordPress option/slot stubs.
@@ -151,6 +183,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Isolated signed Central source+Company rollout fixture uses an ephemeral
     # RSA key and an .invalid origin; executes assertions with zero live grants.
     "tests/central-company-release-signed-readonly-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/first-party-release-evidence-inspection.php",
     # Original ChatbotX 11-read/3-write source registration and negative
     # mutation checks, using only in-memory fake WordPress / no network.
     "tests/chatbotx-native-adapter-surface-hermetic.php",
@@ -753,6 +786,36 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': ('Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php': ('Authority review retention and baseline scan isolation: PASS (9 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/auto-reconcile-scenario-registry-runtime.php': ('Non-Staging no-work scenario guards: PASS (21 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php': ('browser-template-retirement-queue-runtime: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/cli-skill-init-order-runtime.php': ('PASS native provider initialization precedes existing Skill reconciliation order',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/delegated-boundary-revalidation-hermetic.php': ('PASS: 6 selected delegated boundary denial cases; no downstream effects',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php': ('RESULT 18/18 PASS; NO WRITE ATTEMPTED',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php': ('G8_CRON_GENERATION_GUARD: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php': ('PASS: two selected delegated dispatch denial cases',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php': ('Current Skill certification no-op: PASS (8 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php': ('TOTAL=104 PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php': ('TOTAL=39 PASS QUERY_PUBLIC_RECERTIFICATION_HERMETIC_NO_SITE_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php': ('TOTAL=26 PASS HERMETIC_WPML_SQL_MODEL_NO_SITE_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-update-executor-hermetic.php': ('TOTAL=18 PASS ISOLATED_BRIDGE_NO_WORDPRESS_MUTATION',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-wpdb-storage-hermetic.php': ('TOTAL=69 PASS HERMETIC_FAKE_DB_NO_SITE_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php': ('PASS: one activation storage preparation and four failure propagation cases',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/production-native-principal-parity-runtime.php': ('{"state":"PASS","checks":78,"mode":"production_native_parity"}',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/query-intelligence-native-editor-lifecycle-hermetic.php': ('TOTAL=22 ALL_PASS HERMETIC_NO_WORDPRESS_WRITE',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/restore-epoch-runtime.php': ('mad4b.restore-authority-epoch.runtime.v1: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php': ('mad4b.runtime-restart-barrier.v1: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/runtime-transport-lifecycle-owner-hermetic.php': ('Transport lifecycle ownership: PASS (40 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php': ('Migration contract change: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php': ('Explicit completion continuity: PASS (4 checks)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/upgrade-authority-diagnostic-lanes-hermetic.php': ('Native WordPress diagnostic separation: PASS (13 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php': ('mad4b.wpcli-passive-gate.v1: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php': ('Write authority hotpath projection isolation: PASS (24 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php': ('Registry change preparation: PASS (20 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php': ('Coherent authority snapshot: PASS (28 cases)',),
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
     'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),

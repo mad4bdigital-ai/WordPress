@@ -26,6 +26,8 @@ def reconstruct(facade, bodies):
 # A changed or missing anchor fails closed instead of silently refreshing the baseline.
 APPROVED_CHANGES = [
     ("        add_action('wp',[MAD4B_SCP_Elementor_Runtime_Trace::class,'register'],100);\n", ""),
+    # Explicit lifecycle integration; the historical extraction baseline remains unchanged.
+    ("            // Retired template events cannot retain a stable object-specific scope.\n            // Consolidate under the existing queue lock, without touching recovery jobs.\n            $retired=false;\n            foreach($queue as $pending_key=>$pending){\n                if(!is_array($pending)||!in_array($pending['reason']??null,['template_changed','template_status_changed'],true))continue;\n                $id=(int)($pending['object_id']??0);\n                if($id>0&&get_post_status($id)!=='publish'){\n                    unset($queue[$pending_key]);\n                    $retired=true;\n                }\n            }\n            if(in_array($reason,['template_changed','template_status_changed'],true)&&$object_id>0&&get_post_status($object_id)!=='publish'){\n                $reason='sitewide_recheck';$object_id=0;\n            }\n            // Advance the generation so pre-retirement receipts cannot close the new scope.\n            if($retired&&$reason!=='sitewide_recheck'){\n                $queue['sitewide']=['reason'=>'sitewide_recheck','object_id'=>0,'generation'=>wp_generate_uuid4(),'requested_at'=>gmdate('c')];\n            }\n            if($reason==='sitewide_recheck'&&$object_id===0)unset($queue[hash('sha256','sitewide_recheck|0')]);\n            $key=$reason==='sitewide_recheck'&&$object_id===0?'sitewide':hash('sha256',$reason.'|'.$object_id);\n            $previous=$queue[$key]??null;", "            $key=hash('sha256',$reason.'|'.$object_id);\n            $previous=$queue[$key]??null;"),
     ("$dependency_snapshot=null;$direct_invocation_candidates=[];$direct_invocation_inventory=[];$direct_invocation_dynamic_sites=[];",
      "$dependency_snapshot=null;"),
     ("'root'=>'elementor_template:'.$id,'include_direct_invocations'=>true,'include_diagnostics'=>true",
@@ -63,6 +65,38 @@ APPROVED_CHANGES = [
      """            // The snapshot identity must change when the template's rules or dependency graph changes,
             // even if the resulting public URLs happen to remain identical.
             'scope_digest'=>hash('sha256',wp_json_encode(['urls'=>$urls,'conditions'=>$conditions,'nodes'=>$nodes,'blockers'=>$blockers,'trusted_origins'=>$trusted_origins,'elementor_condition_inventory'=>$elementor_inventory,'dependency_snapshot'=>$dependency_snapshot,'viewport_plan'=>$viewport_plan]))];"""),
+    # Exact native definition routing and shared public-locale permalink integration.
+    ("    public static function browser_is_definition_post_type($type):bool {\n        return self::browser_definition_family($type)!=='';\n    }\n",
+     ""),
+    ("        // Internal JetEngine listings and filters are definition dependencies, not public pages.\n        if($reason==='public_content_changed'&&$object_id>0){\n            $post=get_post($object_id);\n            if(!$post||$post->post_status!=='publish')return false;\n            $type_object=get_post_type_object($post->post_type);\n            $family=self::browser_definition_family($post->post_type);\n            if($family!==''||!$type_object||empty($type_object->publicly_queryable)){\n                if(!in_array($family,['listing','smart_filter'],true))return false;\n                $resource_root=self::browser_resource_root($family,$object_id);\n                if(!$resource_root)return false;\n                $reason=$family.'_definition_changed';\n                $object_id=0;\n            }\n        }\n",
+     ""),
+    ("            // Native provider definitions are not standalone public page routes.\n            if(MAD4B_SCP_Content_Readiness_Alerts::browser_is_definition_post_type($type->name))continue;\n",
+     ""),
+    ("                    $permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)\n                        ?get_permalink($post_id)\n                        :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$post_id);",
+     "                    $permalink=get_permalink($post_id);"),
+    ("                        $translated_permalink=$type->name==='elementor_library'||empty($type->publicly_queryable)\n                            ?get_permalink((int)$translated)\n                            :MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$translated,$lang);",
+     "                        $translated_permalink=get_permalink((int)$translated);"),
+    ("                $item['page']=MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$item['object_id']);",
+     "                $item['page']=get_permalink((int)$item['object_id']);"),
+    # Exact reviewed public-route enumeration corrections: the original
+    # extraction remains immutable, and runtime fixtures cover this behavior.
+    ("""            // Elementor Library documents are template definitions, not public routes,
+            // even when an administrator context makes the post type viewable.
+            if($type->name==='elementor_library')continue;
+""", ""),
+    ("""            // Query-only taxonomy URLs cannot satisfy browser's canonical,
+            // query-free page contract. Their consumers remain covered by
+            // public pages and the native template/dependency inventory.
+            if(empty($taxonomy->rewrite)||!is_array($taxonomy->rewrite))continue;
+""", ""),
+    ("""                // WPML can return a translated term object whose term_id differs
+                // from the original SQL row. The keyset cursor must follow the
+                // ordered SQL IDs, not locale-filtered get_term() results.
+                if($term_ids&&((int)reset($term_ids)<=$last_term_id||(int)end($term_ids)<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($term_ids)$last_term_id=(int)end($term_ids);
+""", """                if($terms&&((int)reset($terms)->term_id<=$last_term_id||(int)end($terms)->term_id<=$last_term_id)){$blockers[]='taxonomy_inventory_nonprogress:'.$taxonomy->name;break;}
+                if($terms)$last_term_id=(int)end($terms)->term_id;
+"""),
 ]
 def remove_approved_integrations(reconstructed):
     for current, baseline in APPROVED_CHANGES:
@@ -89,7 +123,7 @@ class Extraction(unittest.TestCase):
         self.assertNotEqual(reconstruct(facade,modified),original)
     def test_approved_integrations_are_exact_and_required(self):
         # The historical baseline is never silently advanced.
-        self.assertEqual(len(APPROVED_CHANGES), 6)
+        self.assertEqual(len(APPROVED_CHANGES), 16)
         for current, baseline in APPROVED_CHANGES:
             self.assertNotEqual(current, baseline)
             with self.assertRaises(AssertionError):

@@ -131,3 +131,18 @@ assert "'_elementor_data','_elementor_page_settings'" in s
 assert "!self::browser_index_response_fresh($input,$item,$validated_raw)" in s
 assert "$receipt['request_started_ms']>$item['origin_acknowledged_ms']" in s
 assert "($item['origin_pending']??null)!==false" in s
+
+# Execute queue lifecycle regression alongside the existing impact contract.
+subprocess.run(['php',str(source.parent.parent / 'tests/browser-template-retirement-queue-runtime.php')],check=True)
+
+# Native definition filtering and language-scoped public permalink consumers.
+locale=(source.parent / "class-mad4b-scp-locale-experience-alerts.php").read_text(encoding="utf-8")
+dispatch=(source.parent / "trait-mad4b-scp-content-readiness-browser-dispatch.php").read_text(encoding="utf-8")
+events=(source.parent / "trait-mad4b-scp-content-readiness-browser-events.php").read_text(encoding="utf-8")
+assert "browser_public_post_permalink((int)$item['object_id'])" in dispatch
+assert "browser_is_definition_post_type($type->name)" in impact_trait
+assert "browser_public_post_permalink((int)$post_id)" in impact_trait
+assert "browser_public_post_permalink((int)$translated,$lang)" in impact_trait
+assert "$reason=$family.'_definition_changed';" in events
+assert "'tours-and-activities'" not in locale
+subprocess.run(['php',str(source.parent.parent / 'tests/browser-wpml-origin-runtime.php')],check=True)

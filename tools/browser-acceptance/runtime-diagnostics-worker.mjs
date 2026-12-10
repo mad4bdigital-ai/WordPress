@@ -3,6 +3,7 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {consumeRechecks} from './runtime-diagnostics-runner.mjs';
 import {loadProviderContracts,configuredProviders} from './providers.mjs';
+import {runLocalPublicationCycle} from './run-publication-browser-cycle.mjs';
 
 export function repairWorkerPolicy(env={}){
  const number=(key,fallback,min,max)=>{
@@ -17,7 +18,7 @@ export function repairWorkerPolicy(env={}){
   maxRepairContexts:number('MAD4B_DIAGNOSTIC_MAX_REPAIR_CONTEXTS',Math.min(2,max),1,max)};
 }
 
-export async function watchRepairQueue({signal,env=process.env,provider,consume=consumeRechecks,wait=(ms,s)=>sleep(ms,undefined,{signal:s}),report=()=>{},...options}={}){
+export async function watchRepairQueue({signal,env=process.env,provider,consume=consumeRechecks,publication=runLocalPublicationCycle,wait=(ms,s)=>sleep(ms,undefined,{signal:s}),report=()=>{},...options}={}){
  if(!signal||typeof signal.throwIfAborted!=='function')throw Error('repair_worker_signal_required');
  const policy=repairWorkerPolicy(env),contracts=loadProviderContracts();
  // A continuous worker must not silently fall back to another billable service.
@@ -29,7 +30,10 @@ export async function watchRepairQueue({signal,env=process.env,provider,consume=
  if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||
   !endpoint.pathname.endsWith('/wp-json/mad4b-content-readiness/v1/browser-observations')||
   typeof options.authorization!=='string'||!options.authorization.trim())throw Error('repair_worker_endpoint_invalid');
- let delay=policy.pollSeconds;
+ const publicationEnabled=env.MAD4B_DFSB_PUBLICATION_WATCH==='1';
+ // Local WP-CLI is deliberately scoped to the operator's configured site.
+ if(publicationEnabled&&(provider!=='local'||!env.MAD4B_DFSB_WP_PATH))throw Error('publication_watch_local_site_required');
+ let delay=policy.pollSeconds,publicationDue=0,publicationDelay=policy.pollSeconds;
  while(!signal.aborted){
   let rows=[],failed=false;
   try{
@@ -44,7 +48,19 @@ export async function watchRepairQueue({signal,env=process.env,provider,consume=
   report({contract:'mad4b.repair-worker-cycle.v1',requests:rows.length,completed,progressed,retry,certifies_behavior:false});
   if(progressed&&!retry)delay=policy.pollSeconds;
   else delay=Math.min(policy.maxBackoffSeconds,Math.max(policy.pollSeconds,delay*2));
-  try{await wait(delay*1000,signal);}catch(e){if(!signal.aborted)throw e;}
+  if(publicationEnabled&&!signal.aborted&&Date.now()>=publicationDue){
+   let state='unavailable';
+   try{
+    const result=await publication({env,signal,chromium:options.chromium});
+    if(['stored','empty','skipped','incomplete','unavailable','rejected'].includes(result?.state))state=result.state;
+   }catch{}
+   if(signal.aborted)break;
+   report({contract:'dfsb.publication-worker-cycle.v1',state,certifies_publication:false});
+   publicationDelay=state==='stored'||state==='skipped'?policy.pollSeconds:Math.min(policy.maxBackoffSeconds,publicationDelay*2);
+   publicationDue=Date.now()+publicationDelay*1000;
+  }
+  const sleepMs=publicationEnabled?Math.min(delay*1000,Math.max(1,publicationDue-Date.now())):delay*1000;
+  try{await wait(sleepMs,signal);}catch(e){if(!signal.aborted)throw e;}
  }
  return {state:'stopped',certifies_behavior:false};
 }

@@ -112,6 +112,10 @@ def incremental_review(rows, dependencies):
     return {
         'contract':'mad4b.incremental-component-source-review.v1',
         'changed_source_components':sorted(changed),
+        'historical_source_review_reused_components':sorted(n for n in changed
+            if by_name[n].get('source_review_reuse', {}).get('state') == 'HISTORICAL_SOURCE_REVIEW_REUSED_CI_ONLY'),
+        'new_source_review_required_components':sorted(n for n in changed
+            if by_name[n].get('source_review_reuse', {}).get('state') != 'HISTORICAL_SOURCE_REVIEW_REUSED_CI_ONLY'),
         'unchanged_dependency_review_components':sorted(affected-changed),
         'unchanged_outside_observed_impact':sorted(set(by_name)-affected),
         'observed_dependency_issue_components':sorted(blockers),
@@ -121,11 +125,90 @@ def incremental_review(rows, dependencies):
         'release_authorized':False,
     }
 
+SOURCE_REGISTRY = PREFIX + 'mad4b-site-control-plane/config/cross-plugin-sources.json'
+
+
+def historical_source_reviews(repo, baseline):
+    """Use only the already recorded source reviews in the immutable baseline."""
+    try:
+        raw = git_bytes(repo, 'show', baseline + ':' + SOURCE_REGISTRY)
+        doc = json.loads(raw)
+        if doc.get('contract') != 'mad4b.cross-plugin-sources.v1' or not isinstance(doc.get('sources'), list):
+            return {}
+        grouped = {}
+        for record in doc['sources']:
+            if not isinstance(record, dict):
+                return {}
+            path = record.get('plugin_subdirectory', '')
+            if isinstance(path, str) and re.fullmatch(r'wp-content/plugins/[a-z0-9][a-z0-9-]{1,79}', path):
+                grouped.setdefault(path[len(PREFIX):], []).append(record)
+        return {slug: rows[0] for slug, rows in grouped.items() if len(rows) == 1}
+    except (SourceReviewError, ValueError, TypeError):
+        return {}
+
+
+def inherit_source_review(repo, baseline, commit, slug, after, historical):
+    """Derive a CI-only source review reference from the original pinned tree.
+
+    This is not an artifact certificate: the new archive, current tests,
+    dependencies and original release admission must still be verified.
+    """
+    if after is None or not isinstance(historical, dict):
+        return None
+    if (historical.get('repository') != 'mad4bdigital-ai/WordPress'
+            or historical.get('review_state') not in ('source_reviewed_artifact_pending',
+                                                        'source_reviewed_artifact_certified')
+            or historical.get('plugin_subdirectory') != PREFIX + slug
+            or historical.get('plugin_file') != after['entry'][len(PREFIX):]):
+        return None
+    # Use the reviewed candidate identity, never an arbitrary caller-provided
+    # SHA. A certified record may instead carry its original reviewed source.
+    if historical.get('review_state') == 'source_reviewed_artifact_pending':
+        prior = historical.get('candidate_source_commit_sha')
+        version = historical.get('candidate_artifact_version')
+        if historical.get('candidate_state') != 'REVIEW_ONLY_SOURCE_PINNED':
+            return None
+    else:
+        prior = historical.get('source_commit_sha')
+        version = historical.get('artifact_version')
+    if not isinstance(prior, str) or not re.fullmatch(r'[a-f0-9]{40}', prior):
+        return None
+    try:
+        git_bytes(repo, 'merge-base', '--is-ancestor', prior, baseline)
+        before = header(repo, prior, slug)
+        if not before or before['version'] != version or before['entry'] != after['entry']:
+            return None
+        if before['declared_dependencies'] != after['declared_dependencies']:
+            return None
+        # One shared proof, including package-owned symbol classification.
+        from plugin_release_gate import plugin_change_impact
+        impact = plugin_change_impact(prior, commit, slug, version, after['version'],
+                                      after['entry'], repo=repo)
+        if not impact['review_inheritance_candidate']:
+            return None
+        return {'state': 'HISTORICAL_SOURCE_REVIEW_REUSED_CI_ONLY',
+                'prior_source_commit': prior, 'prior_version': version,
+                'source_commit': commit, 'source_version': after['version'],
+                'review_source_id': historical.get('id'),
+                'metadata_paths': impact['metadata_paths'],
+                'change_classification': impact['classification'],
+                'documentation_paths': impact.get('documentation_paths', []),
+                'documentation_review_required': impact.get('documentation_review_required', False),
+                'current_regression_tests_required': True,
+                'current_artifact_verification_required': True,
+                'dependency_review_required': True,
+                'release_admission_required': True,
+                'release_certified': False, 'authorizing': False}
+    except (SourceReviewError, UnicodeError, ValueError, TypeError, KeyError):
+        return None
+
+
 def prepare(repo,baseline,commit):
     old=discover(repo,baseline);new=discover(repo,commit)
     try:git_bytes(repo,'merge-base','--is-ancestor',baseline,commit)
     except SourceReviewError:raise SourceReviewError('BASELINE_NOT_ANCESTOR')
     rows=[]
+    historical = historical_source_reviews(repo, baseline)
     for name in sorted(set(old)|set(new)):
         before=header(repo,baseline,name) if name in old else None
         after=header(repo,commit,name) if name in new else None
@@ -140,6 +223,11 @@ def prepare(repo,baseline,commit):
              'asset_version_constants':after['asset_version_constants'] if after else {},
              'other_version_constants':after['other_version_constants'] if after else [],
              'dependency_certified':False,'release_authorized':False}
+        if changed and state == 'EXPLICIT_VERSION_CHANGE_REVIEW_REQUIRED':
+            inherited = inherit_source_review(repo, baseline, commit, name, after, historical.get(name))
+            if inherited is not None:
+                row['source_review_reuse'] = inherited
+                row['state'] = 'VERSION_CHANGE_SOURCE_REVIEW_REUSED'
         rows.append(row)
     # Preserve the separately protected original Control Plane + Adapter pair.
     adapter_path=PREFIX+'mcp-adapter.zip'

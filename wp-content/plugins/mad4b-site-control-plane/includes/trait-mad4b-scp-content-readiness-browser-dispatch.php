@@ -126,7 +126,7 @@ trait MAD4B_SCP_Content_Readiness_Browser_Dispatch_Trait {
         foreach($requests as &$item){
             if(isset($item['dispatch_lease']))unset($item['dispatch_lease']['token_sha256']);
             if(($item['reason']??'')==='public_content_changed'&&get_post_status((int)$item['object_id'])==='publish'){
-                $item['page']=get_permalink((int)$item['object_id']);
+                $item['page']=MAD4B_SCP_Locale_Experience_Alerts::browser_public_post_permalink((int)$item['object_id']);
                 if(is_string($item['page'])&&$item['page']!=='')$item['page_scope_digest']=MAD4B_SCP_Browser_Context_Coverage::page_scope($item['page'],$plan);
             }
         }unset($item);

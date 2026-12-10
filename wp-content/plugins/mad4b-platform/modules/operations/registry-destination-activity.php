@@ -20,7 +20,10 @@ function registry_destination_activity_term_ready(int $term_id):bool{
 	if(!is_array($options)||($options['discovery_enabled']??'disabled')!=='enabled')return false;
 	$surfaces=(array)($options['discovery_surfaces']??[]);
 	if(!in_array('destination',$surfaces,true)||!in_array('tour',$surfaces,true))return false;
-	if(!function_exists('destinations_activation_allowed')||!destinations_activation_allowed($term_id))return false;
+	// Preserve the legacy authority where present; otherwise use the site's native destination policy.
+	if(function_exists('destinations_activation_allowed')){
+		if(!destinations_activation_allowed($term_id))return false;
+	}elseif(!function_exists('native_destination_activation_visible')||!native_destination_activation_visible($term_id))return false;
 	$chain=array_merge([$term_id],array_map('intval',get_ancestors($term_id,'destinations','taxonomy')));
 	$countries=[];$continents=[];
 	foreach($chain as $id){

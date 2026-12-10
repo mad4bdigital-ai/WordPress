@@ -3,8 +3,17 @@ name: DFSB Neutral Source Integrity (unsigned candidate)
 on:
   push:
     branches:
+      - master
       - integration/unified-provider-legacy-cleanup-20261207
     paths:
+      - 'tools/dfsb-neutral/**'
+      - 'tests/dfsb-release-review-workflow-contract.py'
+      - 'tests/dfsb-first-party-release-evidence.py'
+      - 'tests/dfsb-release-evidence-consumer.py'
+      - 'tests/dfsb-repository-verdict-binding.py'
+      - 'tests/dfsb-release-boot-authority.php'
+      - 'tests/dfsb-first-party-runtime-binding.php'
+      - '.github/workflows/dfsb-release-review-attestation.yml'
       - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
       - 'tests/dfsb-read-adapter-original-hermetic.php'
       - 'tests/dfsb-source-transition-readiness-regression.py'
@@ -21,7 +30,11 @@ on:
       - '.github/workflows/dfsb-owner-command-review-dispatch.yml'
       - 'tests/dfsb-owner-command-dispatch-contract.py'
       - 'tests/dfsb-release-review-workflow-contract.py'
+      - 'tests/dfsb-first-party-release-evidence.py'
+      - 'tests/dfsb-release-evidence-consumer.py'
+      - 'tests/dfsb-repository-verdict-binding.py'
       - 'tests/dfsb-release-boot-authority.php'
+      - 'tests/dfsb-first-party-runtime-binding.php'
       - 'tests/dfsb-neutral-read-service-contract.php'
       - 'tests/dfsb-neutral-brand-surface-contract.py'
       - 'tests/dfsb-read-adapter-original-hermetic.php'
@@ -38,6 +51,7 @@ concurrency:
 
 jobs:
   source-contract:
+    name: DFSB neutral exact source contract
     runs-on: ubuntu-latest
     env:
       EXACT_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -56,6 +70,12 @@ jobs:
           coverage: none
       - name: Verify versioned attestation workflow stays non-authorizing
         run: python3 tests/dfsb-release-review-workflow-contract.py
+      - name: Verify first-party release evidence derivation
+        run: python3 tests/dfsb-first-party-release-evidence.py
+      - name: Verify host release evidence consumer
+        run: python3 tests/dfsb-release-evidence-consumer.py
+      - name: Verify binding to repository release verdict
+        run: python3 tests/dfsb-repository-verdict-binding.py
       - name: Verify governed owner-comment signing dispatch remains fail-closed
         run: python3 tests/dfsb-owner-command-dispatch-contract.py
       - name: Lint all neutral PHP sources
@@ -75,6 +95,7 @@ jobs:
           python3 wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-admin-action-contract.py
           python3 wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-settings-sitemap-contract.py
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php
+          php wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-rest-route-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-route-smoke.php
           php wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-browser-freshness-smoke.php
@@ -139,6 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           php tests/dfsb-release-boot-authority.php
+          php tests/dfsb-first-party-runtime-binding.php
       - name: Verify package integrity and fail-closed governance
         shell: bash
         run: |

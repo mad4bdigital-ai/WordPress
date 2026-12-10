@@ -91,6 +91,16 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         This source-ancestry proof is not a runtime compatibility certificate.
         The historical ETG bootstrap and immutable earlier reviews stay intact.
         """
+        # Normalize only the paired numeric release declarations. All executable
+        # bootstrap bytes remain subject to the exact historical blob proof.
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_spans, version_tuple
+        parsed = version_spans(actual)
+        if parsed and version_tuple(parsed[0]) > (0, 4, 145):
+            normalized = replace_version(actual, b'0.4.145')
+            self.assertIsNotNone(normalized)
+            actual = normalized
         canonical=(
             b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-adapter.php';\n"
             b"require_once MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-dfsb-write-adapter.php';\n"

@@ -52,6 +52,12 @@ final class MAD4B_SCP_Auto_Reconcile_Scenarios {
 
 	private static function builtins() {
 		return array(
+			// No work is not a denied mutation. Only an explicit, known no-op
+			// can avoid the existing Production candidate-mutation prohibition.
+			array( 'id' => 'nonstaging_binding_no_work', 'priority' => 1000,
+				'signals_all' => array( 'environment_nonstaging_known', 'binding_no_work_observed', 'runtime_identity_complete' ),
+				'signals_none' => array( 'reconcile_needed', 'untrusted_package', 'breakglass_enabled', 'grant_inventory_drift', 'write_contract_drift', 'site_profile_drift', 'actor_identity_drift', 'transport_contract_drift', 'baseline_expired', 'continuation_conflict', 'concurrent_permit', 'continuation_blocked', 'continuation_owner_gate', 'continuation_executing', 'maintenance_busy', 'continuation_active' ),
+				'decision' => self::DECISION_NO_OP, 'reason' => 'no_candidate_rebind_work_observed' ),
 			array( 'id' => 'production_never_auto', 'priority' => 1000, 'signals_all' => array( 'environment_production' ), 'decision' => self::DECISION_HARD_BLOCK, 'reason' => 'production_is_never_auto_reconciled' ),
 			array( 'id' => 'untrusted_package_never_auto', 'priority' => 995, 'signals_all' => array( 'untrusted_package' ), 'decision' => self::DECISION_HARD_BLOCK, 'reason' => 'package_provenance_must_be_trusted_before_reconciliation' ),
 			array( 'id' => 'breakglass_never_auto', 'priority' => 990, 'signals_all' => array( 'breakglass_enabled' ), 'decision' => self::DECISION_HARD_BLOCK, 'reason' => 'breakglass_state_requires_explicit_operator_control' ),
@@ -276,6 +282,10 @@ final class MAD4B_SCP_Auto_Reconcile_Scenarios {
 		$signals = array(
 			'environment_staging' => 'staging' === $environment,
 			'environment_production' => 'production' === $environment,
+			'environment_nonstaging_known' => in_array( $environment, array( 'production', 'development', 'local' ), true ),
+			'binding_no_work_observed' => is_bool( $binding['required'] ?? null ) && is_bool( $binding['match'] ?? null )
+				&& ( false === $binding['required'] || true === $binding['match'] ),
+			'continuation_active' => ! empty( $continuation['active'] ),
 			'breakglass_enabled' => ! empty( $context['breakglass_enabled'] ),
 			'runtime_identity_complete' => ! empty( $context['runtime_identity_complete'] ),
 			'runtime_identity_incomplete' => empty( $context['runtime_identity_complete'] ),
@@ -336,6 +346,7 @@ final class MAD4B_SCP_Auto_Reconcile_Scenarios {
 			'mad4b_runtime_convergence_skills_readback_failed',
 			'mad4b_runtime_convergence_skills_persist_failed',
 			'mad4b_runtime_convergence_skills_persisted_identity_stale',
+			'mad4b_schema_lifecycle_completion_readback_failed',
 			'installed_package_manifest_unverified',
 			'runtime_observation_failed',
 		);

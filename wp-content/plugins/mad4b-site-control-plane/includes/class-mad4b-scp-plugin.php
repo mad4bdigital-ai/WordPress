@@ -19,13 +19,11 @@ final class MAD4B_SCP_Plugin {
 		update_option( 'mad4b_scp_version', MAD4B_SCP_VERSION, false );
 		if ( false === get_option( MAD4B_SCP_Audit::LEGACY_OPTION, false ) ) add_option( MAD4B_SCP_Audit::LEGACY_OPTION, array(), '', false );
 		if ( ! is_wp_error( self::$schema_error ) ) {
-			$audit = MAD4B_SCP_Audit::ensure_head_initialized();
-			if ( is_wp_error( $audit ) ) self::$schema_error = $audit;
-		}
-		if ( ! is_wp_error( self::$schema_error ) && class_exists( 'MAD4B_SCP_Crypto_Profile' ) ) {
-			$profile_id = MAD4B_SCP_Crypto_Profile::default_profile( 'execution_receipt' );
-			$crypto = is_wp_error( $profile_id ) ? $profile_id : MAD4B_SCP_Crypto_Profile::provision_for_lifecycle( $profile_id );
-			if ( is_wp_error( $crypto ) ) self::$schema_error = $crypto;
+			// Activation and convergence share the same schema completion owner.
+			// Preserve the original audit and crypto errors before host binding
+			// or Skill initialization; never run the same preparation twice.
+			$completion = MAD4B_SCP_Schema_Lifecycle::complete_after_schema( 'activation' );
+			if ( is_wp_error( $completion ) ) self::$schema_error = $completion;
 		}
 		// Locally authenticated WordPress activation may establish a
 		// previously enrolled exact host identity once. Missing Site Profiles
@@ -35,9 +33,6 @@ final class MAD4B_SCP_Plugin {
 			if ( ! class_exists( 'MAD4B_SCP_Deployment_Binding_Native', false ) )
 				require_once __DIR__ . '/class-mad4b-scp-deployment-binding-native.php';
 			MAD4B_SCP_Deployment_Binding_Native::activation_bootstrap();
-		}
-		if ( ! is_wp_error( self::$schema_error ) && class_exists( 'MAD4B_SCP_Schema_Lifecycle' ) ) {
-			MAD4B_SCP_Schema_Lifecycle::mark_current_package_applied( 'activation' );
 		}
 		// Staging's exact-build convergence already includes audited Skill seed
 		// reconciliation. Avoid synchronously copying every seed during the HTTP
@@ -274,41 +269,15 @@ final class MAD4B_SCP_Plugin {
 		return in_array( $action, array( 'upload-plugin', 'install-plugin', 'update-plugin', 'activate', 'deactivate', 'delete-selected' ), true );
 	}
 
+	/** CLI full bootstrap is not itself an instruction to repair storage. */
 	private static function request_requires_schema_reconciliation() {
-		if ( defined( 'WP_CLI' ) && constant( 'WP_CLI' ) ) return true;
-		// Keep the historical MAD4B admin classifier explicit, but make it a
-		// negative gate. Viewing a Control Plane screen is request-serving work,
-		// not permission to run physical schema probes or dbDelta.
-		if ( is_admin() ) {
-			$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- lifecycle classification only.
-			if ( 0 === strpos( $page, 'mad4b-control-plane' ) ) return false;
-		}
-		// Activation, governed self-update and Runtime Convergence own schema
-		// lifecycle repair. All other web/admin reads remain zero-repair.
-		return false;
+		if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) ) return false;
+		return ! class_exists( 'MAD4B_SCP_WPCLI_Passive_Gate', false )
+			|| ! MAD4B_SCP_WPCLI_Passive_Gate::full_boot_read_only_request();
 	}
 
 	private static function request_requires_skill_reconciliation() {
-		if ( defined( 'WP_CLI' ) && constant( 'WP_CLI' ) ) return true;
-
-		// Preserve the explicit protocol-hotpath invariant for the refresh/MCP
-		// contract, then apply the stronger rule below: no ordinary web/admin read
-		// request owns Skill/provider reconciliation.
-		if ( class_exists( 'MAD4B_SCP_MCP_Request_Scope', false )
-			&& MAD4B_SCP_MCP_Request_Scope::current_request_requires_mcp_runtime() ) return false;
-
-		// Keep the historical MAD4B admin classification explicit for compatibility,
-		// but invert its authority: rendering a MAD4B page is also read-serving work
-		// and therefore cannot trigger reconciliation.
-		if ( is_admin() ) {
-			$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- routing observation only.
-			if ( 0 === strpos( $page, 'mad4b-control-plane' ) ) return false;
-		}
-
-		// Seed/provider reconciliation performs filesystem and provider discovery.
-		// It is owned by activation, explicit Skills reconciliation, or Runtime
-		// Convergence after a deployment. Read-only admin rendering never owns it.
-		return false;
+		return self::request_requires_schema_reconciliation();
 	}
 
 	private static function bind_local_oauth_subject_compatibility() {

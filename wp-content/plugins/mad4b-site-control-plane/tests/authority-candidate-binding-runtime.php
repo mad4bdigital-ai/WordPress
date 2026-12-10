@@ -139,7 +139,37 @@ $binding = MAD4B_SCP_Staging_Write_Authority::candidate_binding_status();
 $ok( ! empty( $binding['required'] ) && ! empty( $binding['stored_bound'] ) && empty( $binding['match'] ), 'Missing provenance did not invalidate an already package-bound authority.' );
 $ok( ! MAD4B_SCP_Staging_Write_Authority::effective(), 'Authority remained effective after bound provenance disappeared.' );
 
+// The status and audit snapshot must agree even for partial bindings.
+$project = new ReflectionMethod( MAD4B_SCP_Staging_Write_Authority::class, 'candidate_binding_snapshot' );
+if ( PHP_VERSION_ID < 80100 ) $project->setAccessible( true );
+$keys = array( 'source_commit_sha', 'build_fingerprint', 'package_manifest_digest', 'artifact_identity' );
+foreach ( $keys as $key ) {
+    $partial = $persisted;
+    foreach ( $keys as $drop ) if ( $key !== $drop ) unset( $partial[$drop] );
+    unset( $partial['candidate_bound_at'] );
+    update_option( MAD4B_SCP_Staging_Write_Authority::OPTION, $partial, false );
+    $binding = MAD4B_SCP_Staging_Write_Authority::candidate_binding_status();
+    $audit = $project->invoke( null, $partial );
+    $ok( 'legacy_partial' === $binding['identity_completeness'] && $binding['identity_completeness'] === $audit['identity_completeness'], 'Status/audit partial identity differs: ' . $key );
+    $ok( $binding['required'] && ! $binding['match'] && ! MAD4B_SCP_Staging_Write_Authority::effective(), 'Partial identity treated as unbound: ' . $key );
+}
+$unbound = $persisted;
+foreach ( $keys as $key ) unset( $unbound[$key] );
+unset( $unbound['candidate_bound_at'] );
+update_option( MAD4B_SCP_Staging_Write_Authority::OPTION, $unbound, false );
+$ok( MAD4B_SCP_Staging_Write_Authority::effective(), 'Genuinely unbound source tree changed' );
+foreach ( array( '{invalid', '{}', '{"source_commit_sha":"invalid"}' ) as $invalid ) {
+    file_put_contents( $tmp . '/MAD4B-BUILD-PROVENANCE.json', $invalid );
+    $reset_candidate_cache();
+    $binding = MAD4B_SCP_Staging_Write_Authority::candidate_binding_status();
+    $ok( $binding['required'] && ! $binding['match'] && ! MAD4B_SCP_Staging_Write_Authority::effective(), 'Malformed installed manifest treated as source tree' );
+}
 @unlink( $tmp . '/MAD4B-BUILD-PROVENANCE.json' );
+$reset_candidate_cache();
+$unbound['candidate_bound_at'] = '2026-01-01T00:00:00Z';
+update_option( MAD4B_SCP_Staging_Write_Authority::OPTION, $unbound, false );
+$ok( ! MAD4B_SCP_Staging_Write_Authority::effective(), 'Historical binding timestamp cannot be ignored' );
 @rmdir( $tmp );
 
+echo "Candidate identity continuity: PASS (9 cases)\n";
 echo "mad4b.governed-write-authority-candidate-binding.v2: PASS\n";

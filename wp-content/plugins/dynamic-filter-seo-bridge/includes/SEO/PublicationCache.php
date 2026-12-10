@@ -7,6 +7,7 @@ final class PublicationCache {
     public const EPOCH_OPTION = 'etg_dfsb_publication_cache_epoch';
     public const KEYS_OPTION = 'etg_dfsb_publication_cache_keys';
     public const KEY_PREFIX = 'etg_dfsb_pub_';
+    private const OBSERVATION_PREFIX = 'dfsb_obs_';
     public const MAX_TRACKED_KEYS = 500;
 
     private $config;
@@ -39,6 +40,32 @@ final class PublicationCache {
         ), $ttl );
         $this->trackKey( $key );
         $this->writes++;
+    }
+
+    // Browser diagnostics are not generic candidate cache entries.
+    // An epoch/revision change makes them unreachable, and WordPress expires
+    // them normally. Do not evict a valid observation just because another
+    // candidate was discovered; no global list of observation keys is needed.
+    private function observationKey(string $identity):string {
+        return self::OBSERVATION_PREFIX.hash('sha256',$this->epoch().'|'.$this->config->revision().'|'.$identity);
+    }
+
+    public function browserScope():string{
+        return hash('sha256',$this->epoch().'|'.$this->config->revision());
+    }
+    public function getBrowserEvidence(string $identity):array{
+        $row=get_transient($this->observationKey('browser|'.$identity));
+        return is_array($row)?$row:[];
+    }
+    public function setBrowserEvidence(string $identity,array $row):bool{
+        $prior=$this->getBrowserEvidence($identity);
+        if(($row['contract']??'')!=='dfsb.browser-publication-evidence.v1'||($row['key']??'')!==$identity
+            ||!is_int($row['observed_at']??null)||!in_array($row['status']??'',['passed','failed'],true)
+            ||($row['authorizing']??null)!==false)return false;
+        if(($prior['content_digest']??null)===($row['content_digest']??null)&&($prior['observed_at']??0)>$row['observed_at'])return false;
+        $ttl=BrowserPublicationEvidence::TTL-(time()-$row['observed_at']);
+        return $ttl>0&&$ttl<=BrowserPublicationEvidence::TTL
+            &&(bool)set_transient($this->observationKey('browser|'.$identity),$row,$ttl);
     }
 
     public function invalidate(): void {

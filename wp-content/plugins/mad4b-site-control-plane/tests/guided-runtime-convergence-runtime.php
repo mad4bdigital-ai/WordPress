@@ -61,6 +61,22 @@ $v = MAD4B_SCP_Runtime_Convergence::guided_next_actions( $phases, array_keys( $p
 assert_guided( $v['next_phase'] === 'schema', 'schema first eligible safe step' );
 assert_guided( $v['steps'][2]['processing_lane'] === 'exact_owner_gate', 'owner gate retained' );
 assert_guided( ! $v['mutation_performed'] && ! $v['owner_approval_bypassed'] && ! $v['production_authorized'], 'never authorizes' );
+// A read-only runtime handoff cannot send Production or unclassified
+// environments to Staging enrollment. Actual write gates are unchanged.
+foreach ( array(
+    'staging' => 'mad4b/staging-write-authority-convergence-handshake',
+    'production' => 'mad4b/staging-write-grant-reconciliation-plan',
+    'local' => 'mad4b/write-authority-reconciliation-plan',
+    'development' => 'mad4b/write-authority-reconciliation-plan',
+    'unknown' => 'mad4b/write-authority-reconciliation-plan',
+    '' => 'mad4b/write-authority-reconciliation-plan',
+) as $env => $ability ) {
+    $guided = MAD4B_SCP_Runtime_Convergence::guided_next_actions( $phases, array_keys( $phases ), $env );
+    assert_guided( $guided['steps'][2]['next_read_or_plan_ability'] === $ability, 'Exact environment repair route: ' . $env );
+    assert_guided( $guided['steps'][2]['processing_lane'] === 'exact_owner_gate'
+        && ! $guided['owner_approval_bypassed'] && ! $guided['production_authorized']
+        && ! $guided['mutation_performed'], 'No authorization from read guidance: ' . $env );
+}
 $policy = MAD4B_SCP_Runtime_Convergence::diagnostic_retry_policy();
 assert_guided( $policy['fallback_read'] === 'mad4b/read-snapshot-header', 'bounded fallback available' );
 assert_guided( ! $policy['retry_uncertain_mutation_allowed'] && ! $policy['parallel_deep_probe_allowed'], 'no dangerous retries' );
@@ -144,3 +160,70 @@ assert_guided( $can( $checkpoint, $current_identity, $changed ), 'owner-only gat
 
 fwrite( STDOUT, "PASS guided-convergence v1: checkpoint, owner, bounded retry
 " );
+
+// The actual convergence decision retains scoped review evidence, not authority.
+$review_worklist = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'reconciliation_review_worklist' );
+if ( PHP_VERSION_ID < 80100 ) $review_worklist->setAccessible( true );
+$review = array( 'state' => 'observed', 'authorizing' => false, 'automatic_execution_allowed' => false, 'mutation_performed' => false, 'rows' => array( array( 'ability' => 'fixture/write', 'action' => 'retain_existing_grant', 'execution_authorized' => false ) ), 'counts' => array( 'retain_existing_grant' => 1 ) );
+foreach ( array( 'REVIEW_REQUIRED', 'HARD_BLOCK', 'AUTO_REBIND' ) as $disposition ) {
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $review ), $disposition );
+    assert_guided( $result['rows'] === $review['rows'] && $result['effective_disposition'] === $disposition && true === $result['read_only'] && false === $result['authorizing'], 'Scoped worklist and final disposition retained' );
+}
+foreach ( array( 'authorizing', 'automatic_execution_allowed', 'mutation_performed' ) as $field ) {
+    $bad = $review; $bad[$field] = true;
+    $result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' );
+    assert_guided( 'not_observed' === $result['state'], 'Reject authority-bearing worklist: ' . $field );
+}
+echo "Capability-local convergence worklist: PASS (6 cases)\n";
+
+// Actual continuation return, rather than preflight intention, determines
+// whether this maintenance slice produced a successful repair.
+$outcome = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'continuation_slice_outcome' );
+if ( PHP_VERSION_ID < 80100 ) $outcome->setAccessible( true );
+$done = array( 'state' => 'completed', 'classification' => 'ZERO_DELTA_CONTINUATION', 'grant_changes' => 0, 'production_mutation' => false, 'breakglass' => false, 'candidate_binding' => array( 'match' => true ) );
+foreach ( array(
+    array( $done, 'COMPLETED' ),
+    array( array( 'state' => 'owner_gate' ), 'REVIEW_REQUIRED' ),
+    array( array( 'state' => 'blocked' ), 'HARD_BLOCK' ),
+    array( array( 'state' => 'pending_convergence' ), 'INVALID' ),
+    array( array_replace( $done, array( 'grant_changes' => 1 ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'candidate_binding' => array( 'match' => false ) ) ), 'INVALID' ),
+    array( array_replace( $done, array( 'production_mutation' => true ) ), 'INVALID' ),
+    array( null, 'INVALID' ),
+) as $case ) assert_guided( $outcome->invoke( null, $case[0] ) === $case[1], 'Actual continuation outcome ' . $case[1] );
+echo "Continuation slice outcome: PASS (8 cases)\n";
+
+// A completed, independently verified zero-delta continuation needs no
+// second grant executor call. A malformed or terminal result is not proof.
+require_once dirname( __DIR__ ) . '/includes/class-mad4b-scp-post-update-approved-grant-recovery.php';
+$receipt_method = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'completed_continuation_recovery_receipt' );
+if ( PHP_VERSION_ID < 80100 ) $receipt_method->setAccessible( true );
+$receipt = $receipt_method->invoke( null, $done );
+assert_guided( 'NO_OP' === $receipt['state'] && false === $receipt['mutation_performed']
+    && false === $receipt['production_allowed'], 'Verified continuation needs no duplicate grant recovery' );
+foreach ( array( null, array(), array( 'state'=>'owner_gate' ), array( 'state'=>'blocked' ),
+    array_replace( $done, array( 'grant_changes'=>1 ) ),
+    array_replace( $done, array( 'production_mutation'=>true ) ),
+    array_replace( $done, array( 'breakglass'=>true ) ),
+    array_replace( $done, array( 'candidate_binding'=>array( 'match'=>false ) ) ) ) as $invalid ) {
+    assert_guided( null === $receipt_method->invoke( null, $invalid ), 'Unverified continuation cannot suppress recovery' );
+}
+echo "Duplicate grant recovery no-op: PASS (9 cases)\n";
+
+$skill_current = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'skill_certification_current' );
+if ( PHP_VERSION_ID < 80100 ) $skill_current->setAccessible( true );
+$live = array( 'ready' => true, 'persistence' => 'read_only_live_inspection', 'evidence_digest' => str_repeat( 'a', 64 ) );
+$persisted = array( 'ready' => true, 'build_identity_current' => true, 'evidence_digest' => str_repeat( 'a', 64 ) );
+assert_guided( $skill_current->invoke( null, $live, $persisted ), 'Current identical Skill evidence must be a no-op' );
+foreach ( array(
+    array( array( 'ready' => false ), array() ),
+    array( array( 'persistence' => 'historical_evidence_only' ), array() ),
+    array( array( 'evidence_digest' => '' ), array( 'evidence_digest' => '' ) ),
+    array( array(), array( 'ready' => false ) ),
+    array( array(), array( 'build_identity_current' => false ) ),
+    array( array(), array( 'evidence_digest' => str_repeat( 'b', 64 ) ) ),
+    array( array(), array( 'evidence_digest' => null ) ),
+) as $case ) {
+    assert_guided( ! $skill_current->invoke( null, array_replace( $live, $case[0] ), array_replace( $persisted, $case[1] ) ), 'Missing or changed Skill evidence must renew through the original guarded path' );
+}
+echo "Current Skill certification no-op: PASS (8 cases)\n";

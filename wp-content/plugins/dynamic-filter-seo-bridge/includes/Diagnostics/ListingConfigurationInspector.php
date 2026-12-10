@@ -30,7 +30,12 @@ final class ListingConfigurationInspector {
             'drift_count' => 0,
             'drift' => array(),
         );
-        if ( '' === $providerQueryId || ! function_exists( 'get_post_meta' ) ) { return $base; }
+        $shared = array_key_exists( 'listing_documents', $topology );
+        if ( '' === $providerQueryId || ( ! $shared && ! function_exists( 'get_post_meta' ) ) ) { return $base; }
+        if ( $shared && ( ! is_array( $topology['listing_documents'] ) || empty( $topology['available'] ) || ! empty( $topology['truncated'] ) ) ) {
+            $base['truncated'] = true;
+            return $base;
+        }
 
         $bindings = array();
         foreach ( (array) ( $topology['bindings'] ?? array() ) as $binding ) {
@@ -56,7 +61,7 @@ final class ListingConfigurationInspector {
         }
         $expectedPostTypes = array_values( array_unique( $expectedPostTypes ) );
         sort( $expectedPostTypes, SORT_STRING );
-        $templateIds = array_slice( array_keys( $templateIds ), 0, self::MAX_TEMPLATES );
+        $templateIds = array_keys($templateIds);
         sort( $templateIds, SORT_NUMERIC );
         if ( ! $templateIds || ! $expectedPostTypes ) {
             $base['available'] = true;
@@ -69,10 +74,18 @@ final class ListingConfigurationInspector {
         $truncated = false;
         $templatesScanned = 0;
         foreach ( $templateIds as $templateId ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS || count( $drift ) >= self::MAX_DRIFT ) { $truncated = true; break; }
-            $raw = $this->templateData( $templateId );
-            if ( ! $raw ) { continue; }
+            $sources = null;
+            if ( $shared ) {
+                $document = $topology['listing_documents'][$templateId] ?? null;
+                if ( ! is_array( $document ) || ! is_array( $document['nodes'] ?? null ) || ! is_array( $document['sources'] ?? null ) || ! is_int( $document['elements_scanned'] ?? null ) ) { $truncated = true; continue; }
+                $raw = $document['nodes'];
+                $sources = $document['sources'];
+            } else {
+                $raw = $this->templateData( $templateId );
+                if ( ! $raw ) { $truncated = true; continue; }
+            }
             $templatesScanned++;
+            $walked = 0;
             $this->walk(
                 $raw,
                 $templateId,
@@ -80,10 +93,11 @@ final class ListingConfigurationInspector {
                 $expectedPostTypes,
                 $taxonomies,
                 $drift,
-                $elementsScanned,
-                $truncated
+                $walked,
+                $truncated,
+                $sources
             );
-            if ( $truncated ) { break; }
+            $elementsScanned += $shared ? $document['elements_scanned'] : $walked;
         }
 
         usort( $drift, static function ( $a, $b ) {
@@ -98,20 +112,56 @@ final class ListingConfigurationInspector {
             'read_only' => true,
             'profile_mutation' => false,
             'available' => true,
-            'source' => 'elementor_library_elementor_data_via_verified_topology_binding',
+            'source' => $shared ? 'shared_topology_listing_documents' : 'elementor_library_elementor_data_via_verified_topology_binding',
             'provider_query_id' => $providerQueryId,
             'expected_post_types' => $expectedPostTypes,
             'templates_scanned' => $templatesScanned,
             'elements_scanned' => $elementsScanned,
             'truncated' => $truncated,
             'drift_count' => count( $drift ),
-            'drift' => array_slice( $drift, 0, self::MAX_DRIFT ),
+            'drift' => $drift,
         );
     }
 
-    private function walk( array $nodes, int $templateId, string $providerQueryId, array $expectedPostTypes, array $taxonomies, array &$drift, int &$elementsScanned, bool &$truncated ): void {
+    /** Persist only the observations required by route inspection, never the full Elementor document. */
+    public function scanDocument( array $nodes ): array {
+        $record = array( 'elements_scanned' => 0, 'nodes' => array(), 'sources' => array() );
+        $this->collectDocument( $nodes, $record );
+        return $record;
+    }
+
+    private function collectDocument( array $nodes, array &$record ): void {
         foreach ( $nodes as $node ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS || count( $drift ) >= self::MAX_DRIFT ) { $truncated = true; return; }
+            if ( ! is_array( $node ) ) { continue; }
+            $record['elements_scanned']++;
+            $settings = is_array( $node['settings'] ?? null ) ? $node['settings'] : array();
+            $provider = QueryId::normalize( $settings['_element_id'] ?? '' );
+            if ( 'jet-listing-grid' === sanitize_key( (string) ( $node['widgetType'] ?? '' ) ) && '' !== $provider
+                && ! empty( $settings['custom_query'] ) && in_array( strtolower( trim( (string) $settings['custom_query'] ) ), array( '1', 'yes', 'true', 'on' ), true ) ) {
+                $id = $this->listingId( $settings );
+                $taxonomies = array();
+                foreach ( $this->localTaxonomies( (array) ( $settings['posts_query'] ?? array() ) ) as $taxonomy ) {
+                    $taxonomies[] = array( 'type' => 'tax_query', 'tax_query_taxonomy' => $taxonomy );
+                }
+                $record['nodes'][] = array(
+                    'id' => sanitize_text_field( (string) ( $node['id'] ?? '' ) ),
+                    'widgetType' => 'jet-listing-grid',
+                    'settings' => array( '_element_id' => $provider, 'custom_query' => 'yes',
+                        'custom_post_types' => $this->cleanKeys( (array) ( $settings['custom_post_types'] ?? array() ) ),
+                        'posts_query' => $taxonomies, 'listing_id' => $id ),
+                );
+                if ( $id && ! array_key_exists( $id, $record['sources'] ) ) {
+                    $data = $this->listingData( $id );
+                    $record['sources'][$id] = array( 'source' => sanitize_key( (string) ( $data['source'] ?? '' ) ),
+                        'post_type' => $this->cleanKeys( (array) ( $data['post_type'] ?? array() ) ) );
+                }
+            }
+            if ( is_array( $node['elements'] ?? null ) ) { $this->collectDocument( $node['elements'], $record ); }
+        }
+    }
+
+    private function walk( array $nodes, int $templateId, string $providerQueryId, array $expectedPostTypes, array $taxonomies, array &$drift, int &$elementsScanned, bool &$truncated, ?array $listingSources = null ): void {
+        foreach ( $nodes as $node ) {
             if ( ! is_array( $node ) ) { continue; }
             $elementsScanned++;
             $settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
@@ -173,7 +223,8 @@ final class ListingConfigurationInspector {
 
                 $listingId = $this->listingId( $settings );
                 if ( $listingId ) {
-                    $listingData = $this->listingData( $listingId );
+                    $listingData = null === $listingSources ? $this->listingData( $listingId ) : ( $listingSources[$listingId] ?? array() );
+                    if ( null !== $listingSources && ! array_key_exists( $listingId, $listingSources ) ) { $truncated = true; }
                     $source = sanitize_key( (string) ( $listingData['source'] ?? '' ) );
                     $listingPostTypes = 'posts' === $source ? $this->cleanKeys( (array) ( $listingData['post_type'] ?? array() ) ) : array();
                     if ( $listingPostTypes && $listingPostTypes !== $expectedPostTypes ) {
@@ -197,8 +248,7 @@ final class ListingConfigurationInspector {
             }
 
             if ( isset( $node['elements'] ) && is_array( $node['elements'] ) ) {
-                $this->walk( $node['elements'], $templateId, $providerQueryId, $expectedPostTypes, $taxonomies, $drift, $elementsScanned, $truncated );
-                if ( $truncated ) { return; }
+                $this->walk( $node['elements'], $templateId, $providerQueryId, $expectedPostTypes, $taxonomies, $drift, $elementsScanned, $truncated, $listingSources );
             }
         }
     }
@@ -209,7 +259,6 @@ final class ListingConfigurationInspector {
         try { $raw = get_post_meta( $templateId, '_elementor_data', true ); } catch ( \Throwable $error ) { $raw = array(); }
         if ( is_string( $raw ) ) { $decoded = json_decode( $raw, true ); $raw = is_array( $decoded ) ? $decoded : array(); }
         if ( ! is_array( $raw ) ) { $raw = array(); }
-        $this->templateMemoryCache[$templateId] = $raw;
         return $raw;
     }
 

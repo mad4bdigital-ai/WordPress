@@ -183,6 +183,69 @@ final class MAD4B_SCP_Central_Release_Registry {
         return $receipt;
     }
 
+    /**
+     * Diagnostic verification only. Uses the existing source-pinned issuer;
+     * no caller-selected key, host mount, option write or boot authorization.
+     * A Central Staging readback is not a repository release binding.
+     */
+    public static function inspect_first_party_release_evidence( $record ) {
+        return self::inspect_signed_release_binding( $record, self::pinned_public_key() );
+    }
+
+    private static function inspect_signed_release_binding( $record, $public_key ) {
+        $result = array(
+            'contract' => 'mad4b.first-party-release-binding-observation.v1',
+            'signature_verified' => false, 'binding' => null,
+            'authorizing' => false, 'deployment_authorized' => false,
+        );
+        if ( ! is_array( $record ) ||
+            ( $record['contract'] ?? '' ) !== 'mad4b.first-party-release-binding-envelope.v1' ||
+            ! is_array( $record['binding'] ?? null ) ||
+            ! is_string( $record['signature_b64'] ?? null ) ||
+            ! is_string( $public_key ) || strlen( $public_key ) < 80 ||
+            ! function_exists( 'openssl_verify' ) ||
+            ! function_exists( 'openssl_pkey_get_public' ) ||
+            ! function_exists( 'openssl_pkey_get_details' ) ) {
+            return $result;
+        }
+        $binding = $record['binding'];
+        if ( ( $binding['contract'] ?? '' ) !== 'mad4b.first-party-repository-verdict-binding.v1' ||
+            ( $binding['repository'] ?? '' ) !== 'mad4bdigital-ai/WordPress' ||
+            ! is_string( $binding['plugin'] ?? null ) ||
+            ! preg_match( '/^[a-z0-9][a-z0-9-]*$/D', $binding['plugin'] ) ||
+            ! is_string( $binding['version'] ?? null ) ||
+            ! preg_match( '/^[0-9]+\.[0-9]+\.[0-9]+$/D', $binding['version'] ) ||
+            true !== ( $binding['review_only'] ?? null ) ||
+            false !== ( $binding['authorizing'] ?? null ) ) {
+            return $result;
+        }
+        foreach ( array( 'source_sha', 'tree_sha' ) as $field ) {
+            if ( ! is_string( $binding[$field] ?? null ) || ! preg_match( '/^[a-f0-9]{40}$/D', $binding[$field] ) ) return $result;
+        }
+        foreach ( array( 'archive_sha256', 'embedded_identity_sha256', 'installed_manifest_sha256', 'repository_verdict_sha256' ) as $field ) {
+            if ( ! self::hash_ok( $binding[$field] ?? null ) ) return $result;
+        }
+        foreach ( array( 'repository_verdict_run_id', 'critical_check_count', 'installed_file_count' ) as $field ) {
+            if ( ! is_int( $binding[$field] ?? null ) || $binding[$field] < 1 ) return $result;
+        }
+        $signature = base64_decode( $record['signature_b64'], true );
+        $public = openssl_pkey_get_public( $public_key );
+        $details = $public ? openssl_pkey_get_details( $public ) : false;
+        if ( false === $signature || strlen( $signature ) < 128 || strlen( $signature ) > 1024 ||
+            ! is_array( $details ) || (int) ( $details['bits'] ?? 0 ) < 2048 ||
+            (int) ( $details['type'] ?? -1 ) !== OPENSSL_KEYTYPE_RSA ) return $result;
+        // Domain separation prevents a signed Staging readback from being
+        // reinterpreted as a repository binding. Sign this exact object.
+        $encoded = json_encode( self::canonicalize( array(
+            'contract' => $record['contract'], 'binding' => $binding,
+        ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+        if ( ! is_string( $encoded ) || strlen( $encoded ) > self::MAX_BODY_BYTES ||
+            1 !== openssl_verify( $encoded, $signature, $public, OPENSSL_ALGO_SHA256 ) ) return $result;
+        $result['signature_verified'] = true;
+        $result['binding'] = $binding;
+        return $result;
+    }
+
     private static function hash_ok( $v ) {
         return is_string( $v ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $v );
     }

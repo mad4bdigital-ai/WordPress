@@ -34,6 +34,33 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		);
 	}
 
+	/**
+	 * A feature explicitly disabled in an authoritative profile has no Skills
+	 * certification dependency. Unknown or legacy evidence stays conservative.
+	 * This observation never grants access or alters the profile.
+	 */
+	private static function observed_skills_enabled() {
+		if ( ! class_exists( 'MAD4B_SCP_Site_Profile' )
+			|| ! method_exists( 'MAD4B_SCP_Site_Profile', 'skills_enabled' ) ) return null;
+		$status = MAD4B_SCP_Site_Profile::status();
+		if ( ! is_array( $status ) || true !== ( $status['authority_ready'] ?? null )
+			|| ! is_bool( $status['skills_enabled'] ?? null ) ) return null;
+		$enabled = MAD4B_SCP_Site_Profile::skills_enabled();
+		return $enabled === $status['skills_enabled'] ? $enabled : null;
+	}
+
+	private static function continuation_skill_dependency_ready( array $permit ) {
+		// Only a sealed prior observation of the same disabled feature can make
+		// this dependency inapplicable. Existing package, grant, actor, profile
+		// and transport checks still govern the candidate-binding transaction.
+		if ( false === ( $permit['skills_enabled_before'] ?? null ) && false === self::observed_skills_enabled() ) return true;
+		$skills = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' )
+			? MAD4B_SCP_Skill_Runtime_Certification::persisted_status()
+			: array();
+		return ! empty( $skills['ready'] ) && ! empty( $skills['build_identity_current'] )
+			&& self::identity_matches( $permit['target_identity'], $skills );
+	}
+
 	public static function status() {
 		$permit = self::read_permit();
 		if ( ! is_array( $permit ) || self::CONTRACT !== ( isset( $permit['contract'] ) ? (string) $permit['contract'] : '' ) ) {
@@ -102,6 +129,9 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			);
 		}
 		$write_snapshot = self::write_snapshot( $plan );
+		// Carry exact historical grant evidence into the sealed continuation
+		// for capability-local diagnostics. Missing evidence never grants access.
+		$observed_grants = self::approved_grant_pairs( $write_snapshot );
 		$write_contracts = self::write_contract_fingerprint( $contract_members );
 		if ( '' === $write_contracts ) return new WP_Error( 'mad4b_post_update_continuation_contract_unavailable', 'Exact write contracts must be observed before preparing update continuation.' );
 		$update_plan_sha256 = strtolower( trim( (string) $update_plan_sha256 ) );
@@ -158,6 +188,8 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'write_snapshot' => $write_snapshot,
 			'write_contract_fingerprint' => $write_contracts,
 			'write_contract_members' => $contract_members,
+			'approved_grants' => is_array( $observed_grants ) ? $observed_grants : null,
+			'skills_enabled_before' => self::observed_skills_enabled(),
 			'transport_snapshot' => $transport,
 			'previous_binding' => $previous_binding,
 			'authority_delta' => 'zero_required',
@@ -337,6 +369,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$approved_grants = self::approved_grant_pairs( $snapshot, $reusable_grants );
 		if ( is_wp_error( $approved_grants ) ) return $approved_grants;
 		$baseline = array( 'contract' => self::BASELINE_CONTRACT, 'approved_grants' => $approved_grants, 'unconstrained_grant_members' => $reusable_grants,
+			'skills_enabled_before' => self::observed_skills_enabled(),
 			'site' => array( 'site_uuid' => strtolower( MAD4B_SCP_Site_Profile::site_uuid() ), 'origin' => untrailingslashit( MAD4B_SCP_Site_Profile::current_origin() ), 'environment' => 'staging', 'profile_revision' => MAD4B_SCP_Site_Profile::revision(), 'profile_digest' => MAD4B_SCP_Site_Profile::profile_digest() ),
 			'actor' => $actor, 'previous_binding' => self::bounded_binding( $binding ), 'write_snapshot' => $snapshot, 'transport_snapshot' => $transport,
 			'write_contract_fingerprint' => $contracts, 'write_contract_members' => $contract_members, 'captured_at' => time(), 'expires_at' => time() + self::BASELINE_TTL, 'authorizing' => false );
@@ -366,11 +399,10 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( self::permit_active( $current, true ) || is_array( $current ) && 'executing' === ( $current['state'] ?? '' ) ) return new WP_Error( 'mad4b_post_update_continuation_active_permit_exists', 'Another continuation is already active.' );
 		$permit = array( 'contract' => self::CONTRACT, 'permit_id' => wp_generate_uuid4(), 'generation' => (int) ( $current['generation'] ?? 0 ) + 1,
 			'state' => 'pending_convergence', 'classification' => self::CLASS_ZERO, 'classification_reasons' => array(), 'channel' => 'observed_manual_replacement',
-			'target_identity' => $target, 'release' => $release, 'site' => $baseline['site'], 'actor' => $baseline['actor'],
-			'previous_binding' => $baseline['previous_binding'], 'write_snapshot' => $baseline['write_snapshot'], 'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'], 'write_contract_members' => $baseline['write_contract_members'] ?? null, 'baseline_digest' => self::digest( $baseline ),
+			'baseline_digest' => self::digest( $baseline ),
 			'authority_delta' => 'zero_required', 'mutation_class' => 'candidate_binding_only', 'production_allowed' => false, 'breakglass_allowed' => false,
-			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL );
+			'one_time' => true, 'consumed' => false, 'claimed' => false, 'created_at' => gmdate( 'c' ), 'expires_at' => time() + self::TTL, 'ttl_seconds' => self::TTL )
+			+ self::observed_authority_evidence( $baseline, $target, $release );
 		$permit['update_plan_sha256'] = self::digest( array( 'target' => $target, 'baseline_digest' => $permit['baseline_digest'] ) );
 		$delta = self::classify_current_delta( $permit );
 		if ( self::CLASS_ZERO !== $delta['classification'] ) return new WP_Error( 'mad4b_observed_update_authority_delta', 'Automatic carry-forward requires identical contracts, grants, actor and Site Profile.', array( 'classification' => $delta['classification'], 'reasons' => $delta['reasons'], 'operation_state' => 'EXTERNAL_ACTION_REQUIRED' ) );
@@ -413,10 +445,15 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		require_once __DIR__ . '/class-mad4b-scp-environment-convergence-policy.php';
 		$policy = MAD4B_SCP_Environment_Convergence_Policy::current();
 		$result['environment_policy'] = $policy['mode'];
-		if ( empty( $policy['auto_convergence_eligible'] ) || 'staging' !== $policy['environment'] ) {
+		// Verification of the installed package and the absence of a rebind
+		// requirement is meaningful in every environment. The actual candidate
+		// rebind executor retains its existing exact Staging authority boundary.
+		if ( true !== ( $policy['environment_authority_verified'] ?? null ) ) {
 			$result['reasons'][] = 'exact_nonproduction_environment_authority_required';
 			return $result;
 		}
+		$rebind_supported = ! empty( $policy['auto_convergence_eligible'] ) && 'staging' === $policy['environment'];
+		$result['automatic_rebind_supported'] = $rebind_supported;
 		if ( self::breakglass_enabled() ) {
 			$result['reasons'][] = 'breakglass_excluded';
 			return $result;
@@ -448,10 +485,31 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$binding = class_exists( 'MAD4B_SCP_Staging_Write_Authority' )
 			? MAD4B_SCP_Staging_Write_Authority::candidate_binding_status()
 			: array();
-		if ( empty( $binding['required'] ) || ! empty( $binding['match'] ) ) {
+		if ( ! is_array( $binding ) || ! is_bool( $binding['required'] ?? null ) || ! is_bool( $binding['match'] ?? null ) ) {
+			$result['reasons'][] = 'candidate_binding_observation_unavailable';
+			return $result;
+		}
+		if ( false === $binding['required'] || true === $binding['match'] ) {
+			// No binding work does not establish that the live grant set is
+			// complete. Keep this observation separate from write admission.
+			$live_plan = MAD4B_SCP_Staging_Write_Authority::reconciliation_plan();
+			$result['binding_work_required'] = false;
+			$result['write_authority_observation'] = 'unverified';
+			if ( is_array( $live_plan ) && true === ( $live_plan['current_ready'] ?? null )
+				&& self::snapshot_clean( self::write_snapshot( $live_plan ) )
+				&& MAD4B_SCP_Staging_Write_Authority::effective() ) {
+				$result['write_authority_observation'] = 'verified';
+			} elseif ( is_array( $live_plan ) && false === ( $live_plan['current_ready'] ?? null ) ) {
+				$result['write_authority_observation'] = 'reconciliation_required';
+			}
+			$result['write_authority_reconciliation_ability'] = 'mad4b/write-authority-reconciliation-plan';
 			$result['disposition'] = 'NO_OP';
-			$result['eligible'] = true;
-			$result['reasons'][] = empty( $binding['required'] ) ? 'candidate_binding_not_required' : 'candidate_binding_already_current';
+			$result['eligible'] = $rebind_supported;
+			$result['reasons'][] = false === $binding['required'] ? 'candidate_binding_not_required' : 'candidate_binding_already_current';
+			return $result;
+		}
+		if ( ! $rebind_supported ) {
+			$result['reasons'][] = 'candidate_rebind_executor_not_available_for_environment';
 			return $result;
 		}
 
@@ -469,18 +527,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			return $result;
 		}
 
-		$preview = array(
-			'target_identity' => $target,
-			'release' => $release,
-			'site' => $baseline['site'],
-			'actor' => $baseline['actor'],
-			'previous_binding' => $baseline['previous_binding'],
-			'write_snapshot' => $baseline['write_snapshot'],
-			'transport_snapshot' => $baseline['transport_snapshot'],
-			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
-			'write_contract_members' => $baseline['write_contract_members'] ?? null,
-			'approved_grants' => $baseline['approved_grants'] ?? null,
-		);
+		$preview = self::observed_authority_evidence( $baseline, $target, $release );
 		$delta = self::classify_current_delta( $preview );
 		$result['write_contract_delta'] = $delta['write_contract_delta'];
 		$result['selective_reconciliation_plan'] = $delta['selective_reconciliation_plan'];
@@ -498,10 +545,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			return $result;
 		}
 
-		$skills = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' )
-			? MAD4B_SCP_Skill_Runtime_Certification::persisted_status()
-			: array();
-		if ( empty( $skills['ready'] ) || empty( $skills['build_identity_current'] ) || ! self::identity_matches( $target, $skills ) ) {
+		if ( ! self::continuation_skill_dependency_ready( $preview ) ) {
 			$result['disposition'] = 'DEFER';
 			$result['reasons'] = array( 'current_build_skill_certification_pending' );
 			$result['retryable'] = true;
@@ -513,6 +557,23 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$result['eligible'] = true;
 		$result['reasons'] = array();
 		return $result;
+	}
+
+	/** Shared evidence projection; callers must independently verify the sealed baseline. */
+	private static function observed_authority_evidence( array $baseline, array $target, array $release ) {
+		return array(
+			'target_identity' => $target,
+			'release' => $release,
+			'site' => $baseline['site'],
+			'actor' => $baseline['actor'],
+			'previous_binding' => $baseline['previous_binding'],
+			'write_snapshot' => $baseline['write_snapshot'],
+			'transport_snapshot' => $baseline['transport_snapshot'],
+			'write_contract_fingerprint' => $baseline['write_contract_fingerprint'],
+			'write_contract_members' => $baseline['write_contract_members'] ?? null,
+			'approved_grants' => $baseline['approved_grants'] ?? null,
+			'skills_enabled_before' => $baseline['skills_enabled_before'] ?? null,
+		);
 	}
 
 	private static function baseline_seal( array $baseline ) { unset( $baseline['seal'] ); return hash_hmac( 'sha256', self::digest( $baseline ), wp_salt( 'auth' ) ); }
@@ -595,10 +656,26 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		$live = array();
 		foreach ( $plan['rows'] as $row ) {
 			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || ! isset( $after[$row['ability']] )
-				|| isset( $live[$row['ability']] ) || true !== ( $row['mounted'] ?? null )
-				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
-				|| ! is_string( $row['grant_state'] ?? null ) ) return $result;
+				|| isset( $live[$row['ability']] ) || ! is_bool( $row['mounted'] ?? null )
+				|| ! is_string( $row['provider'] ?? null ) || ! is_bool( $row['exact_grant_present'] ?? null )
+				|| ! in_array( $row['grant_state'] ?? null, array( 'unmounted', 'explicit_deny', 'exact_current_environment', 'missing_exact_grant', 'broad_environment_grant' ), true ) ) return $result;
+			// A known unmounted provider is a local observation, not removal
+			// of the Ability or loss of the entire inventory.
+			if ( ! $row['mounted'] ) {
+				if ( '' !== $row['provider'] || 'unmounted' !== $row['grant_state'] || $row['exact_grant_present'] ) return $result;
+			} elseif ( '' === $row['provider'] || 'unmounted' === $row['grant_state']
+				|| ( 'exact_current_environment' === $row['grant_state'] ) !== $row['exact_grant_present'] ) return $result;
 			$live[$row['ability']] = $row;
+		}
+		// Conflicting or incomplete grant evidence cannot establish a clean
+		// retain action. The worklist is not authorization and never restores.
+		$conflicts = array();
+		foreach ( array( 'duplicate_exact_allow_grants', 'broad_environment_grants', 'stale_allow_grants', 'unreviewed_stale_allow_grants' ) as $field ) {
+			if ( ! is_array( $plan[$field] ?? null ) ) return $result;
+			foreach ( $plan[$field] as $conflict ) {
+				if ( ! is_array( $conflict ) || ! is_string( $conflict['ability'] ?? null ) || '' === $conflict['ability'] ) return $result;
+				$conflicts[$conflict['ability']] = true;
+			}
 		}
 		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
 		sort( $names, SORT_STRING );
@@ -607,12 +684,14 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			$provider = $row['provider'] ?? null; $grant = $row['grant_state'] ?? null;
 			if ( null === $row ) $action = 'review_retirement';
 			elseif ( 'explicit_deny' === $grant ) $action = 'preserve_deny';
+			elseif ( isset( $conflicts[$name] ) ) $action = 'review_grant_conflict';
+			elseif ( 'unmounted' === $grant ) $action = 'review_provider_unavailable';
 			elseif ( null === $old ) $action = 'evaluate_new_capability';
 			elseif ( $old !== $provider || ! hash_equals( $before[$name], $after[$name] ) ) $action = 'review_changed_contract';
-			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = 'retain_existing_grant';
+			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = self::CLASS_HARD === $classification ? 'hold_existing_grant_shared_blocker' : 'retain_existing_grant';
 			elseif ( 'missing_exact_grant' === $grant && false === ( $row['exact_grant_present'] ?? null ) ) $action = 'review_missing_prior_grant';
 			else $action = 'review_grant_conflict';
-			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action );
+			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action, 'execution_authorized' => false );
 			$result['counts'][$action] = ( $result['counts'][$action] ?? 0 ) + 1;
 		}
 		ksort( $result['counts'], SORT_STRING );
@@ -635,8 +714,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			return self::transition_terminal( $permit, $terminal, $classification['classification'], $classification['reasons'], $classification );
 		}
 
-		$skills = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' ) ? MAD4B_SCP_Skill_Runtime_Certification::persisted_status() : array();
-		if ( empty( $skills['ready'] ) || empty( $skills['build_identity_current'] ) || ! self::identity_matches( $permit['target_identity'], $skills ) ) return new WP_Error( 'mad4b_post_update_continuation_skills_certification_required', 'Exact current-build persisted Skill certification is required before claiming continuation.' );
+		if ( ! self::continuation_skill_dependency_ready( $permit ) ) return new WP_Error( 'mad4b_post_update_continuation_skills_certification_required', 'Exact current-build Skill certification is required when the feature is enabled or its prior state is unknown.' );
 
 		$claimed = self::transition( $permit, array(
 			'state' => 'executing',
@@ -698,6 +776,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( ! self::integrity_valid( $permit ) ) return new WP_Error( 'mad4b_post_update_continuation_integrity_failed', 'Claimed continuation permit integrity failed.' );
 		$delta = self::classify_current_delta( $permit );
 		if ( self::CLASS_ZERO !== $delta['classification'] ) return new WP_Error( 'mad4b_post_update_continuation_live_delta_changed', 'Continuation authority changed before candidate binding.' );
+		if ( ! self::continuation_skill_dependency_ready( $permit ) ) return new WP_Error( 'mad4b_post_update_continuation_skills_certification_required', 'Skill dependency changed before candidate binding.' );
 		$ctx = isset( $context['continuation_permit'] ) && is_array( $context['continuation_permit'] ) ? $context['continuation_permit'] : array();
 		if ( empty( $ctx['permit_id'] ) || empty( $ctx['permit_digest'] )
 			|| ! hash_equals( (string) $permit['permit_id'], (string) $ctx['permit_id'] )
@@ -722,6 +801,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		if ( ! is_array( $permit ) || ! self::integrity_valid( $permit ) || ! self::permit_active( $permit, true ) || 'executing' !== $permit['state'] || (int) $permit['generation'] !== (int) ( $context['continuation_permit']['generation'] ?? -1 ) ) return new WP_Error( 'mad4b_post_update_continuation_consume_fence_lost', 'Continuation claim changed inside candidate transaction.' );
 		$delta = self::classify_current_delta( $permit, true );
 		if ( self::CLASS_ZERO !== $delta['classification'] ) return new WP_Error( 'mad4b_post_update_continuation_postcondition_drift', 'Continuation postconditions changed inside candidate transaction.' );
+		if ( ! self::continuation_skill_dependency_ready( $permit ) ) return new WP_Error( 'mad4b_post_update_continuation_skills_certification_required', 'Skill dependency changed inside candidate binding transaction.' );
 		$consumed = self::transition( $permit, array( 'state' => 'consumed', 'consumed' => true, 'consumed_at' => gmdate( 'c' ), 'classification' => self::CLASS_ZERO, 'candidate_binding_match' => true ) );
 		if ( is_wp_error( $consumed ) ) return $consumed;
 		$audit = self::audit( 'consumed', $consumed, array( 'binding_mutation_performed' => true, 'grant_mutation_performed' => false ), true );
