@@ -59,6 +59,11 @@
             local_update_state: view.local_update?.authorizing === false && view.local_update?.execution_dispatched === false &&
                 ['NOT_REQUESTED','AWAITING_CURRENT_SOURCE_OBSERVATION','SOURCE_CHANGED_NEW_REQUEST_REQUIRED','AWAITING_EXACT_BUILD','AWAITING_TECHNICAL_QUALIFICATION'].includes(view.local_update.state) ? view.local_update.state : 'Unavailable',
             local_update_commit: view.local_update?.authorizing === false && /^[a-f0-9]{40}$/.test(view.local_update.target_commit) ? view.local_update.target_commit : 'Not requested',
+            master_head: view.master_source?.observation_only === true && view.master_source?.authorizing === false &&
+                /^[a-f0-9]{40}$/.test(view.master_source.master_head) ? view.master_source.master_head : 'Unavailable',
+            master_source_state: view.master_source?.observation_only === true && view.master_source?.authorizing === false &&
+                ['AWAITING_MASTER_OBSERVATION','LOCAL_MASTER_AVAILABLE_NOT_SELECTED','PINNED_COMPARISON_PRESERVED','AWAITING_SELECTED_HEAD','MASTER_CURRENT','MASTER_OBSERVATION_CHANGED','OTHER_REF_SAME_COMMIT','OTHER_REF_DIFFERENT_COMMIT'].includes(view.master_source.state) ?
+                view.master_source.state : 'Unavailable',
             source_state: view.source_state,
             host_reconciliation: view.host_reconciliation,
             conflicts: current && Number.isSafeInteger(view.conflicts) && view.conflicts >= 0 ?
