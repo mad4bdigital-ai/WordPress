@@ -427,6 +427,17 @@ namespace {
     $bound=$resolver->resolve('jet-engine','native-grid');
     check($bound['resolved']&&$bound['query_builder_internal_id']==='42'&&$bound['query_builder_custom_query_id']===''&&$bound['source']==='elementor_runtime_topology_internal','native listing locator failed');
     check(!$resolver->resolve('jet-engine','42')['resolved'],'bare provider number became internal locator');
+    $cachedTopology=$topology->discover();
+    $sharedClass=\DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding::class;
+    $snapshotBuilder=['identity_index_complete'=>true,'identity_index'=>[['id'=>'42','custom_query_id'=>'','type'=>'posts','post_types'=>['tour'],'post_type_bounded'=>true]]];
+    $snapshotDecision=$sharedClass::resolveSnapshotTopology('jet-engine','native-grid',[],$snapshotBuilder,$cachedTopology);
+    check($snapshotDecision['resolved']&&$snapshotDecision['source']===$bound['source']&&$snapshotDecision['query_builder_internal_id']===$bound['query_builder_internal_id'],'runtime and inventory topology binding disagree');
+    $snapshotBuilder['identity_index'][0]['post_types']=['other'];
+    check(!$sharedClass::resolveSnapshotTopology('jet-engine','native-grid',[],$snapshotBuilder,$cachedTopology)['resolved'],'changed snapshot post types accepted');
+    $wrongLookup=static fn($id,$internal)=>['resolved'=>true,'internal_query_id'=>'42','custom_query_id'=>'','type'=>'posts','post_types'=>['other']];
+    check(!$sharedClass::resolveTopology('jet-engine','native-grid',$cachedTopology,['reason'=>'query_identity_not_found'],$wrongLookup)['resolved'],'changed runtime post types accepted');
+    $partial=$cachedTopology;$partial['bindings_truncated']=true;
+    check(!$sharedClass::resolveTopology('jet-engine','native-grid',$partial,['reason'=>'query_identity_not_found'],$wrongLookup)['resolved'],'partial topology accepted');
     $internalProof=$proof;$internalProof['query_builder_custom_query_id']='';$internalProof['binding_source']=$bound['source'];
     check($helper::freshCountMatches($live,$internalProof),'native binding count proof rejected');
     unset($internalProof['binding_source']);check(!$helper::freshCountMatches($live,$internalProof),'unbound empty custom ID accepted');

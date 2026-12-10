@@ -12,14 +12,16 @@ trait InventoryReconcilerBindingTrait {
         if(''!==$explicit){if(isset($queryIndex[$explicit])&&($queryIndex[$explicit]['custom_query_id']??'')==='')return ['resolved'=>false,'code'=>'profile_query_missing','details'=>['reason'=>'explicit_custom_id_missing']];return array('resolved'=>true,'query_builder_query_id'=>$explicit,'source'=>'profile_explicit_query_builder_query_id');}
         if(isset($conflicts[$providerQueryId])){return array('resolved'=>false,'code'=>'profile_query_identity_collision','details'=>array('conflict'=>$conflicts[$providerQueryId]));}
         if(isset($queryIndex[$providerQueryId])&&QueryId::normalize($queryIndex[$providerQueryId]['custom_query_id']??'')===$providerQueryId){return array('resolved'=>true,'query_builder_query_id'=>$providerQueryId,'source'=>'provider_query_id_equals_query_builder_custom_id');}
-        $native=InventoryNativeQueryBinding::resolve($provider,$providerQueryId,$route,$builder,$topology);if($native)return $native;
-        $matches=array();$blocked=array();
-        foreach((array)($topology['bindings']??array()) as $binding){if(!is_array($binding)){continue;}if($provider!==sanitize_key((string)($binding['provider']??''))||$providerQueryId!==QueryId::normalize($binding['provider_query_id']??'')){continue;}if('verified'===(string)($binding['status']??'')){$qid=QueryId::normalize($binding['query_builder_custom_query_id']??'');if(''!==$qid){$matches[$qid][]=$binding;}}else{$blocked[]=$binding;}}
-        if(1===count($matches)){$qid=(string)array_key_first($matches);return array('resolved'=>true,'query_builder_query_id'=>$qid,'source'=>'elementor_runtime_topology','details'=>array('topology_evidence'=>array_slice(reset($matches),0,5)));}
-        if(count($matches)>1){return array('resolved'=>false,'code'=>'profile_query_topology_ambiguous','details'=>array('provider_query_id'=>$providerQueryId,'query_builder_query_ids'=>array_keys($matches)));}
-        if($blocked){return array('resolved'=>false,'code'=>'profile_query_topology_blocked','details'=>array('provider_query_id'=>$providerQueryId,'topology_reason'=>(string)($blocked[0]['reason']??'blocked')));}
-        $code=$this->queryIdentityCompleteFromTopology($topology)?'profile_query_missing':'profile_query_unresolved_inventory_truncated';
-        return array('resolved'=>false,'code'=>$code,'details'=>array('provider_query_id'=>$providerQueryId,'topology_available'=>!empty($topology['available'])));
+        $decision=InventoryNativeQueryBinding::resolveSnapshotTopology($provider,$providerQueryId,$route,$builder,$topology);
+        if(!empty($decision['resolved']))return $decision;
+        $reason=(string)($decision['reason']??'query_identity_inventory_unavailable');
+        if($reason==='topology_binding_ambiguous')$code='profile_query_topology_ambiguous';
+        elseif($reason==='query_identity_ambiguous')$code='profile_query_identity_collision';
+        elseif($reason==='topology_binding_not_found')$code='profile_query_missing';
+        elseif(in_array($reason,['topology_inventory_pending_or_incomplete','query_identity_inventory_unavailable'],true))$code='profile_query_unresolved_inventory_truncated';
+        else $code='profile_query_topology_blocked';
+        return ['resolved'=>false,'code'=>$code,'details'=>['provider_query_id'=>$providerQueryId,'topology_reason'=>$reason,'topology_available'=>!empty($topology['available'])]];
+
     }
 
     private function routeProviderGroupDrift(string $providerQueryId,array $topology):array{

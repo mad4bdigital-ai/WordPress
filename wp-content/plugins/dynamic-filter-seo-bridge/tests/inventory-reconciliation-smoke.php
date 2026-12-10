@@ -273,6 +273,14 @@ $bad=$native;$bad['inventory']['elementor_topology']['truncated']=true;refreshFi
 check(!$planner->plan($bad,['properties'=>$np])['proposals']['properties']['safe_to_apply'],'partial topology accepted');
 $bad=$native;$bad['inventory']['query_builder']['identity_index'][]=$bad['inventory']['query_builder']['identity_index'][2];
 check(!\DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding::resolve('jet-engine','native-grid',$np['routes'][0],$bad['inventory']['query_builder'],$bad['inventory']['elementor_topology']),'duplicate internal identity accepted');
+$custom=$native;$custom['inventory']['query_builder']['identity_index'][2]['custom_query_id']='renamed';
+$custom['inventory']['query_builder']['identity_index'][2]['identity_key']='renamed';
+$custom['inventory']['elementor_topology']['bindings'][0]['query_builder_custom_query_id']='renamed';
+$bindingClass=\DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding::class;
+$customResult=$bindingClass::resolveSnapshotTopology('jet-engine','native-grid',$np['routes'][0],$custom['inventory']['query_builder'],$custom['inventory']['elementor_topology']);
+check(!empty($customResult['resolved'])&&$customResult['source']==='elementor_runtime_topology'&&$customResult['query_builder_query_id']==='renamed','custom topology adapter failed');
+$custom['inventory']['elementor_topology']['bindings'][0]['query_builder_internal_id']='43';
+check(empty($bindingClass::resolveSnapshotTopology('jet-engine','native-grid',$np['routes'][0],$custom['inventory']['query_builder'],$custom['inventory']['elementor_topology'])['resolved']),'stale custom topology locator accepted');
 echo 'NATIVE_INVENTORY_BINDING_PASS'.PHP_EOL;
 
 $bigTopology=['available'=>true,'bindings'=>[['provider'=>'jet-engine','provider_query_id'=>'large-grid','status'=>'verified','post_types'=>['property'],'template_ids'=>range(10001,10060)]]];
