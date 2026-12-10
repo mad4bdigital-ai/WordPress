@@ -31,7 +31,7 @@ namespace {
         }
         return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];
     }
-    function get_post_meta($id,$key,$single=true){$GLOBALS['topology_reads'][]=$id;return $GLOBALS['topology_data'][$id]??'';}
+    function get_post_meta($id,$key,$single=true){if($key==='_elementor_data'){$GLOBALS['topology_reads'][]=$id;return $GLOBALS['topology_data'][$id]??'';}return $GLOBALS['fixture_filter_meta'][$id][$key]??'';}
     function get_posts($args){
         if(isset($GLOBALS['topology_data'])&&($args['meta_key']??'')==='_elementor_data'){
             check($args['fields']==='ids'&&$args['posts_per_page']===100&&$args['update_post_meta_cache']===false,'topology must page IDs');
@@ -526,12 +526,14 @@ namespace {
         }
     };
     $GLOBALS['worker_queries']=[];
+    $GLOBALS['fixture_filter_meta']=[];
     $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
     for($n=1;$n<=205;$n++){
         $q=clone $nativeQuery;$q->id=$n;$GLOBALS['worker_queries'][]=$q;
+        $GLOBALS['fixture_filter_meta'][$n]=['_data_source'=>'taxonomies','_source_taxonomy'=>'destinations','_query_var'=>'_tax_query::types'];
         $GLOBALS['topology_data'][$n]=json_encode([
             ['id'=>'listing','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'grid-'.$n,'custom_query'=>'yes','custom_query_id'=>(string)$n]],
-            ['id'=>'filter','widgetType'=>'jet-smart-filters-checkboxes','settings'=>['query_id'=>'grid-'.$n,'content_provider'=>'jet-engine']]
+            ['id'=>'filter','widgetType'=>'jet-smart-filters-checkboxes','settings'=>['filter_id'=>$n,'query_id'=>'grid-'.$n,'content_provider'=>'jet-engine']]
         ]);
     }
     $class=\DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer::class;
@@ -557,6 +559,7 @@ namespace {
     $tick();$secondManifest=get_option($class::CHECKPOINT);
     check($secondManifest['scan']['queueIndex']===200&&$secondManifest['parts']===2,'worker did not resume');
     check(get_option($part1)===$firstPart,'first chunk rewritten');
+    check(count($firstPart['delta']['filterSurfaces'])===100&&count($firstPart['delta']['filterDefinitions'])===100,'filter inspection not persisted with topology');
     $part2='dfsb_topology_part_'.$saved['run'].'_2';$secondPart=get_option($part2);
     check(count($secondPart['delta']['bindings'])===100&&count($secondPart['delta']['querySurfaces'])===100&&!isset($secondPart['delta']['templates']),'second chunk contains earlier results');
     check(count($store::load($secondManifest)['bindings'])===200,'chunk replay lost earlier bindings');
@@ -568,9 +571,18 @@ namespace {
     $tick();$complete=get_option($class::COMPLETE);
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
     check((new $class())->discover()['binding_count']===205,'complete snapshot unavailable');
+    $shared=$complete['snapshot']['filter_definition_inspection'];
+    check($shared['surface_count']===205&&$shared['definition_count']===205&&$shared['drift_count']===205&&$shared['evidence_complete'],'shared filter report incomplete');
+    $reads=count($GLOBALS['topology_reads']);
+    $read=(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect();
+    check($read===$shared&&count($GLOBALS['topology_reads'])===$reads,'filter reader rescanned documents');
+    $explicit=(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect(true);
+    $explicit['cache_scope']='shared_topology_snapshot';
+    check($explicit===$shared,'shared and standalone filter reports differ');
     check(!get_option($part1)&&!get_option($part2),'completed chunks not reclaimed');
     $tick();check(get_option($class::COMPLETE)===$complete&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
-    $worker->invalidate();check(($worker->discover()['scan_state']??'')==='pending','invalidated snapshot reused');
+    $worker->documentMetaChanged(1,1,'_source_taxonomy');check(($worker->discover()['scan_state']??'')==='pending','invalidated snapshot reused');
+    check(!(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect()['evidence_complete'],'partial filter report accepted');
     $tick();check(get_option($class::CHECKPOINT)['generation']!==$saved['generation']&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'generation did not restart scan');
     $tick();$tick();
     $GLOBALS['worker_queries'][0]->query_id='new-native-id';

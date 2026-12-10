@@ -153,8 +153,8 @@ final class Bootstrap {
         // Legacy Alpha13 CI marker only; diagnostics intentionally use the new non-persistent form instead of $topology->discover(false).
         // Diagnostics are read-only: bypass persistent topology cache for both
         // operational and catalog inventory surfaces.
-        $runtimeInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->discover(true,false);});
-        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->discover(false,false);});
+        $runtimeInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(true,false);});
+        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(false,false);});
         $reconciler=new InventoryReconciler();
         $profilePlanner=new InventoryProfilePlanner();
 

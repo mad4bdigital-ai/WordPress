@@ -27,32 +27,52 @@ final class FilterDefinitionInspector {
 
     public function inspect( bool $refresh = false ): array {
         $native = ! $this->templateProvider && ! $this->filterProvider;
+        if($native&&!$refresh){
+            $snapshot=(new RuntimeTopologyDiscoverer())->readInventorySnapshot();
+            if(isset($snapshot['filter_definition_inspection']))return $snapshot['filter_definition_inspection'];
+            if(($snapshot['scan_state']??'')==='pending'){
+                $result=$this->summarize(['available'=>false,'items'=>[],'truncated'=>true],[],[],[]);
+                $result['evidence_reasons'][]='shared_topology_scan_pending';
+                return $result;
+            }
+        }
         if ( $native && ! $refresh && is_array( self::$nativeMemoryCache ) ) { return self::$nativeMemoryCache; }
 
         $templates = $this->templates();
-        $definitionSourceAvailable = (bool) $this->filterProvider || function_exists( 'get_post_meta' );
-        $surfaces = array();
-        $definitions = array();
-        $elementsScanned = 0;
-        $surfaceCount = 0;
-        $candidateSurfaceCount = 0;
-        $controlSurfaceCount = 0;
-        $resolvedSurfaceCount = 0;
-        $unresolvedSurfaceCount = 0;
-        $truncated = false;
-
-        foreach ( $templates['items'] as $template ) {
-            $templateId = absint( $template['id'] ?? 0 );
-            $data = $template['data'] ?? get_post_meta($templateId,'_elementor_data',true);
-            if ( is_string( $data ) ) {
-                $decoded = json_decode( $data, true );
-                if(trim($data)!==''&&json_last_error()!==JSON_ERROR_NONE)$truncated=true;
-                $data = is_array( $decoded ) ? $decoded : array();
+        $surfaces=[];$definitions=[];$counters=[];
+        foreach($templates['items'] as $template){
+            $id=absint($template['id']??0);
+            $data=$template['data']??get_post_meta($id,'_elementor_data',true);
+            if(is_string($data)){
+                $decoded=json_decode($data,true);
+                if(trim($data)!==''&&json_last_error()!==JSON_ERROR_NONE)$counters['truncated']=true;
+                $data=$decoded;
             }
-            if ( ! is_array( $data ) ) { continue; }
-            $this->walk( $data, $templateId, $surfaces, $definitions, $surfaceCount, $candidateSurfaceCount, $controlSurfaceCount, $resolvedSurfaceCount, $unresolvedSurfaceCount, $elementsScanned, $truncated );
+            if(is_array($data))$this->scanDocument($data,$id,$surfaces,$definitions,$counters);
         }
+        $result=$this->summarize($templates,$surfaces,$definitions,$counters);
+        if($native)self::$nativeMemoryCache=$result;
+        return $result;
+    }
 
+    /** Consume the same decoded document as the topology worker. */
+    public function scanDocument(array $data,int $id,array &$surfaces,array &$definitions,array &$counters):void{
+        $counters+=['surfaceCount'=>0,'candidateSurfaceCount'=>0,'controlSurfaceCount'=>0,'resolvedSurfaceCount'=>0,
+            'unresolvedSurfaceCount'=>0,'elementsScanned'=>0,'truncated'=>false];
+        $this->walk($data,$id,$surfaces,$definitions,$counters['surfaceCount'],$counters['candidateSurfaceCount'],
+            $counters['controlSurfaceCount'],$counters['resolvedSurfaceCount'],$counters['unresolvedSurfaceCount'],
+            $counters['elementsScanned'],$counters['truncated']);
+    }
+
+    public function summarize(array $templates,array $surfaces,array $definitions,array $counters):array{
+        $definitionSourceAvailable=(bool)$this->filterProvider||function_exists('get_post_meta');
+        $surfaceCount=(int)($counters['surfaceCount']??0);
+        $candidateSurfaceCount=(int)($counters['candidateSurfaceCount']??0);
+        $controlSurfaceCount=(int)($counters['controlSurfaceCount']??0);
+        $resolvedSurfaceCount=(int)($counters['resolvedSurfaceCount']??0);
+        $unresolvedSurfaceCount=(int)($counters['unresolvedSurfaceCount']??0);
+        $elementsScanned=(int)($counters['elementsScanned']??0);
+        $truncated=(bool)($counters['truncated']??false);
         $drift = array();
         foreach ( $surfaces as $surface ) {
             if ( ! is_array( $surface ) || empty( $surface['definition_available'] ) ) { continue; }
@@ -139,7 +159,7 @@ final class FilterDefinitionInspector {
                 'filter_definitions' => $this->filterProvider ? 'injected_filter_provider' : ( $definitionSourceAvailable ? 'wordpress_post_meta' : 'wordpress_post_meta_unavailable' ),
             ),
             'cache_scope' => 'request_memory_only',
-            'templates_scanned' => count( $templates['items'] ),
+            'templates_scanned' => (int)($templates['processed_count']??count($templates['items']??[])),
             'elements_scanned' => $elementsScanned,
             'truncated' => $truncated || ! empty( $templates['truncated'] ),
             'surface_count' => $surfaceCount,
@@ -164,7 +184,6 @@ final class FilterDefinitionInspector {
             'drift' => $drift,
             'drift_truncated' => false,
         );
-        if ( $native ) { self::$nativeMemoryCache = $result; }
         return $result;
     }
 

@@ -39,7 +39,9 @@ final class RuntimeInventory {
         $taxonomiesResult = $this->taxonomies();
         $queriesResult = $this->queries();
         $topology = $this->topology();
-        $filterDefinitions = $this->filterDefinitions();
+        $shared=$topology['filter_definition_inspection']??null;
+        unset($topology['filter_definition_inspection']);
+        $filterDefinitions = !$this->filterDefinitionInspectorProvider&&is_array($shared)?$shared:$this->filterDefinitions();
         $filterDefinitions = $this->reconcileFilterDefinitionEvidence( $filterDefinitions, $topology );
         $availability = array(
             'post_types' => $postTypesResult['availability'],

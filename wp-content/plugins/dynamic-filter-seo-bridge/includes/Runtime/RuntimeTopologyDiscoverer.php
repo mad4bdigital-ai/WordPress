@@ -3,6 +3,8 @@ namespace DynamicFilterSEOBridge\Runtime;
 
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 require_once __DIR__.'/TopologyCheckpoint.php';
+require_once dirname(__DIR__).'/JetSmartFilters/FilterDefinitionInspector.php';
+use DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector;
 
 use DynamicFilterSEOBridge\Identifiers\QueryId;
 
@@ -35,6 +37,7 @@ final class RuntimeTopologyDiscoverer {
             add_action( 'save_post_page', array( $this, 'invalidate' ), 20, 0 );
             add_action( 'deleted_post', array( $this, 'invalidate' ), 20, 0 );
             add_action('save_post_jet_post_types',[$this,'invalidate'],20,0);
+            add_action('save_post_jet-smart-filters',[$this,'invalidate'],20,0);
             foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
                 add_action($hook,[$this,'documentMetaChanged'],20,3);
             add_action('init',[$this,'scheduleScan'],30);
@@ -43,7 +46,7 @@ final class RuntimeTopologyDiscoverer {
     }
 
     public function documentMetaChanged($metaId,$postId,$key):void{
-        if($key==='_elementor_data')$this->invalidate();
+        if($key==='_elementor_data'||in_array($key,['_data_source','_source_taxonomy','_query_var','_is_custom_query_var','_custom_query_var','_query_builder_query'],true))$this->invalidate();
     }
 
     private function nativeWorkerAvailable():bool{
@@ -82,7 +85,7 @@ final class RuntimeTopologyDiscoverer {
             $checkpoint=($stored['generation']??null)===$generation&&($stored['build']??null)===$build
                 ?TopologyCheckpoint::load($stored):[];
             $before=$checkpoint;
-            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS);
+            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS,true);
             if($this->generation()!==$generation)return;
             if(($result['scan_state']??'')==='pending'){
                 if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint);
@@ -123,21 +126,9 @@ final class RuntimeTopologyDiscoverer {
         // Runtime readers never start a site-wide scan inside a page request.
         // Explicit diagnostic refresh remains synchronous and read-only.
         if(!$refresh&&$persistCache&&$this->nativeWorkerAvailable()){
-            $complete=get_option(self::COMPLETE,[]);
-            if(is_array($complete)&&($complete['generation']??null)===$this->generation()
-                &&($complete['build']??null)===$this->buildIdentity()
-                &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
-                &&is_array($complete['snapshot']??null)){
-                // An edit to a Query Builder record can bypass WP post hooks.
-                // Recheck live query identities before reusing a topology binding.
-                try{
-                    $queries=$this->queries();
-                    if(!empty($queries['available'])&&($complete['snapshot']['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))
-                        return $complete['snapshot'];
-                }catch(\Throwable $error){}
-            }
-            $this->scheduleScan(1);
-            return $this->pendingResult();
+            $snapshot=$this->readInventorySnapshot();
+            if(($snapshot['scan_state']??'')==='pending')$this->scheduleScan(1);
+            return $snapshot;
         }
         if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===3 ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
@@ -155,13 +146,32 @@ final class RuntimeTopologyDiscoverer {
         return $result;
     }
 
+    /** Read-only inventory view; does not start a scan from diagnostics. */
+    public function readInventorySnapshot():array{
+        if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
+            $complete=get_option(self::COMPLETE,[]);
+            if(is_array($complete)&&($complete['generation']??null)===$this->generation()
+                &&($complete['build']??null)===$this->buildIdentity()
+                &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
+                &&is_array($complete['snapshot']??null)&&isset($complete['snapshot']['filter_definition_inspection'])){
+                // An edit to a Query Builder record can bypass WP post hooks.
+                // Recheck live query identities before reusing a topology binding.
+                try{
+                    $queries=$this->queries();
+                    if(!empty($queries['available'])&&($complete['snapshot']['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))
+                        return $complete['snapshot'];
+                }catch(\Throwable $error){}
+            }
+        return $this->pendingResult();
+    }
+
     /** A checkpoint holds only derived records, IDs and cursors, not native objects. */
-    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS):array{
+    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS,bool $includeFilters=false):array{
         $queries=$this->queries();
         $queryIndex=$this->queryIndex($queries['items']);
         if(empty($queries['available']))return $this->pendingResult()+['reason'=>'query_inventory_unavailable'];
         $fingerprint=$this->queryFingerprint($queryIndex);
-        if(($checkpoint['fingerprint']??null)!==$fingerprint)$checkpoint=[];
+        if(($checkpoint['fingerprint']??null)!==$fingerprint||($checkpoint['includeFilters']??false)!==$includeFilters)$checkpoint=[];
         $templates=$checkpoint['templates']??$this->templates();
         $bindings = array();
         $providerIds = array();
@@ -177,9 +187,11 @@ final class RuntimeTopologyDiscoverer {
         $scanQueue = array();
         $scheduled = array();
         $scanned = array();
+        $filterSurfaces=[];$filterDefinitions=[];$filterCounters=[];
+        $inspector=$includeFilters?new FilterDefinitionInspector():null;
 
         if($checkpoint){
-            foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned'] as $key)
+            foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned','filterSurfaces','filterDefinitions','filterCounters'] as $key)
                 ${$key}=$checkpoint[$key];
         }else{
         foreach ( $templates['items'] as $template ) {
@@ -216,6 +228,7 @@ final class RuntimeTopologyDiscoverer {
             unset($scanQueue[$queueIndex]['data'],$raw);
             if(!$data)continue;
             $scanned[$templateId] = true;
+            if($inspector)$inspector->scanDocument($data,$templateId,$filterSurfaces,$filterDefinitions,$filterCounters);
             if ( 'reference' === (string) ( $scan['origin'] ?? '' ) ) { $referencedTemplatesScanned++; }
 
             $referenceCandidates = array();
@@ -283,7 +296,7 @@ final class RuntimeTopologyDiscoverer {
         if($queueIndex<count($scanQueue)){
             $checkpoint=compact('fingerprint','templates','bindings','providerIds','querySurfaces','querySurfaceCount',
                 'elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated',
-                'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex');
+                'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex','includeFilters','filterSurfaces','filterDefinitions','filterCounters');
             return $this->pendingResult()+['documents_processed'=>$queueIndex,'documents_queued'=>count($scanQueue)];
         }
         $checkpoint=[];
@@ -328,6 +341,13 @@ final class RuntimeTopologyDiscoverer {
             'provider_group_drift_count' => count( $drift ),
             'provider_group_drift_truncated' => false,
         );
+        if($inspector){
+            $filterCatalogue=$templates;
+            $filterCatalogue['processed_count']=count($templates['items'])+$referencedTemplatesScanned;
+            $filterCatalogue['truncated']=$result['truncated'];
+            $result['filter_definition_inspection']=$inspector->summarize($filterCatalogue,$filterSurfaces,$filterDefinitions,$filterCounters);
+            $result['filter_definition_inspection']['cache_scope']='shared_topology_snapshot';
+        }
         return $result;
     }
 

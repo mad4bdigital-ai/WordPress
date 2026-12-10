@@ -4,8 +4,8 @@ namespace DynamicFilterSEOBridge\Runtime;
 /** Append-only derived checkpoint. The manifest is the only commit point. */
 final class TopologyCheckpoint {
     const PREFIX='dfsb_topology_part_';
-    const LISTS=['bindings','querySurfaces','templateReferences','scanQueue'];
-    const MAPS=['providerIds','scheduled','scanned'];
+    const LISTS=['bindings','querySurfaces','templateReferences','scanQueue','filterSurfaces'];
+    const MAPS=['providerIds','scheduled','scanned','filterDefinitions'];
 
     private static function key(string $run,int $seq):string{return self::PREFIX.$run.'_'.$seq;}
     private static function valid(array $m):bool{
