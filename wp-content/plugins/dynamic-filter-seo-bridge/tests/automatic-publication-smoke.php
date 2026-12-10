@@ -6,7 +6,7 @@ namespace DynamicFilterSEOBridge\Config {
 namespace {
     class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
     function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
-    function update_option($k,$v,$autoload=false){if(($GLOBALS['fail_option_write']??'')===$k)return false;$GLOBALS['options'][$k]=$v;return true;}
+    function update_option($k,$v,$autoload=false){if(($GLOBALS['fail_option_write']??'')===$k||(!empty($GLOBALS['fail_part_write'])&&str_starts_with($k,'dfsb_topology_part_')))return false;$GLOBALS['options'][$k]=$v;return true;}
     function delete_option($k){unset($GLOBALS['options'][$k]);return true;}
     function get_transient($k){return $GLOBALS['transients'][$k]??false;}
     function set_transient($k,$v,$ttl){if(!empty($GLOBALS['fail_observation_write'])&&str_starts_with($k,'dfsb_obs_'))return false;$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
@@ -519,6 +519,11 @@ namespace {
         public $options='fixture_options',$last_error='';
         public function prepare($sql,$args){return $sql;}
         public function get_var($sql){return str_contains($sql,'GET_LOCK')&&!empty($GLOBALS['deny_scan_lock'])?'0':'1';}
+        public function esc_like($s){return $s;}
+        public function get_col($sql){
+            $active=$GLOBALS['options']['dfsb_topology_scan_checkpoint']['run']??'';
+            return array_slice(array_values(array_filter(array_keys($GLOBALS['options']),static fn($k)=>str_starts_with($k,'dfsb_topology_part_')&&($active===''||!str_starts_with($k,'dfsb_topology_part_'.$active.'_')))),0,20);
+        }
     };
     $GLOBALS['worker_queries']=[];
     $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
@@ -535,15 +540,35 @@ namespace {
     check(count($GLOBALS['topology_reads'])===0,'public request scanned documents');
     $tick=static function()use($class){wp_clear_scheduled_hook($class::SCAN_HOOK);(new $class())->runScan();};
     $tick();$saved=get_option($class::CHECKPOINT);
+    $store=\DynamicFilterSEOBridge\Runtime\TopologyCheckpoint::class;
+    $part1='dfsb_topology_part_'.$saved['run'].'_1';$firstPart=get_option($part1);
+    check($saved['parts']===1&&!isset($saved['scan']['bindings'])&&count($firstPart['delta']['bindings'])===100,'manifest rewrites full graph');
     check($saved['scan']['queueIndex']===100&&!get_option($class::COMPLETE),'first checkpoint not saved');
     $GLOBALS['deny_scan_lock']=true;$tick();unset($GLOBALS['deny_scan_lock']);
     check(get_option($class::CHECKPOINT)===$saved,'contending worker advanced checkpoint');
     $GLOBALS['fail_option_write']=$class::CHECKPOINT;$tick();unset($GLOBALS['fail_option_write']);
     check(get_option($class::CHECKPOINT)===$saved,'failed write lost prior checkpoint');
-    $tick();check(get_option($class::CHECKPOINT)['scan']['queueIndex']===200,'worker did not resume');
+    $GLOBALS['fail_part_write']=true;
+    // Remove the uncommitted second part from the failed manifest write
+    // to exercise a failure before any new chunk is persisted.
+    delete_option('dfsb_topology_part_'.$saved['run'].'_2');
+    $tick();unset($GLOBALS['fail_part_write']);
+    check(get_option($class::CHECKPOINT)===$saved,'failed chunk write advanced manifest');
+    $tick();$secondManifest=get_option($class::CHECKPOINT);
+    check($secondManifest['scan']['queueIndex']===200&&$secondManifest['parts']===2,'worker did not resume');
+    check(get_option($part1)===$firstPart,'first chunk rewritten');
+    $part2='dfsb_topology_part_'.$saved['run'].'_2';$secondPart=get_option($part2);
+    check(count($secondPart['delta']['bindings'])===100&&count($secondPart['delta']['querySurfaces'])===100&&!isset($secondPart['delta']['templates']),'second chunk contains earlier results');
+    check(count($store::load($secondManifest)['bindings'])===200,'chunk replay lost earlier bindings');
+    delete_option($part2);check($store::load($secondManifest)===[],'missing chunk accepted');
+    update_option($part2,$secondPart,false);
+    $bad=$secondPart;$bad['delta']['bindings']=[];update_option($part2,$bad,false);
+    check($store::load($secondManifest)===[],'corrupt chunk accepted');
+    update_option($part2,$secondPart,false);
     $tick();$complete=get_option($class::COMPLETE);
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
     check((new $class())->discover()['binding_count']===205,'complete snapshot unavailable');
+    check(!get_option($part1)&&!get_option($part2),'completed chunks not reclaimed');
     $tick();check(get_option($class::COMPLETE)===$complete&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
     $worker->invalidate();check(($worker->discover()['scan_state']??'')==='pending','invalidated snapshot reused');
     $tick();check(get_option($class::CHECKPOINT)['generation']!==$saved['generation']&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'generation did not restart scan');

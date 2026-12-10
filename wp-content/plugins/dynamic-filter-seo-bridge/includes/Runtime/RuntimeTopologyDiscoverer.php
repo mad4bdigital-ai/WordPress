@@ -2,6 +2,7 @@
 namespace DynamicFilterSEOBridge\Runtime;
 
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
+require_once __DIR__.'/TopologyCheckpoint.php';
 
 use DynamicFilterSEOBridge\Identifiers\QueryId;
 
@@ -77,13 +78,14 @@ final class RuntimeTopologyDiscoverer {
             $held=(string)$db->get_var($db->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1';
             if(!$held)return;
             $generation=$this->generation();$build=$this->buildIdentity();
-            $stored=get_option(self::CHECKPOINT,[]);
-            $checkpoint=is_array($stored)&&($stored['generation']??null)===$generation&&($stored['build']??null)===$build
-                ?($stored['scan']??[]):[];
+            $stored=(array)get_option(self::CHECKPOINT,[]);
+            $checkpoint=($stored['generation']??null)===$generation&&($stored['build']??null)===$build
+                ?TopologyCheckpoint::load($stored):[];
+            $before=$checkpoint;
             $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS);
             if($this->generation()!==$generation)return;
             if(($result['scan_state']??'')==='pending'){
-                update_option(self::CHECKPOINT,['generation'=>$generation,'build'=>$build,'scan'=>$checkpoint],false);
+                if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint);
             }elseif(!empty($result['available'])&&empty($result['truncated'])){
                 $result['scan_state']='complete';
                 $complete=['generation'=>$generation,'build'=>$build,'completed_at'=>time(),'snapshot'=>$result];
@@ -100,7 +102,10 @@ final class RuntimeTopologyDiscoverer {
         }catch(\Throwable $error){
             // Durable progress survives transient DB or worker failure.
         }finally{
-            if($held)$db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
+            if($held){
+                try{TopologyCheckpoint::prune($db,(array)get_option(self::CHECKPOINT,[]));}catch(\Throwable $error){}
+                $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
+            }
             $this->scheduleScan($delay);
         }
     }
