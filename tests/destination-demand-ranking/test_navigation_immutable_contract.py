@@ -75,11 +75,25 @@ def qualify_independent_generation(result):
         builder=fixture/paths[0]
         generated=json.loads(subprocess.check_output([sys.executable,str(builder),'--native-write'],text=True))
         assert generated['code_sha256']!=result['code_sha256']
+        checked=json.loads(subprocess.check_output([sys.executable,str(builder),'--native-check'],text=True))
+        assert checked==generated
+        stale=subprocess.run([sys.executable,str(builder),'--check'],capture_output=True,text=True)
+        assert stale.returncode!=0 and 'NAV_NATIVE_RELEASE_MEMBERSHIP_DRIFT' in stale.stderr
+        assert all((fixture/rel).read_bytes()==data for rel,data in frozen.items())
+        catalog_path=fixture/COMPONENT.relative_to(ROOT)
+        catalog=json.loads(catalog_path.read_text())
+        native=[x for x in catalog['components'] if x.get('id')=='mad4b-platform-native-presentation-support']
+        assert len(native)==1
+        native[0]['files'].append(generated['asset'])
+        catalog_path.write_text(json.dumps(catalog))
         checked=json.loads(subprocess.check_output([sys.executable,str(builder),'--check'],text=True))
         assert checked['native']==generated and checked['code_sha256']==result['code_sha256']
         retired=subprocess.run([sys.executable,str(builder),'--write'],capture_output=True,text=True)
         assert retired.returncode!=0 and 'LEGACY_NAV_GENERATION_RETIRED_USE_NATIVE_WRITE' in retired.stderr
-        assert all((fixture/rel).read_bytes()==data for rel,data in frozen.items())
+        assert all((fixture/rel).read_bytes()==frozen[rel] for rel in result['release_paths'])
+        original=json.loads(frozen[COMPONENT.relative_to(ROOT).as_posix()])
+        expected=[x for x in original['components'] if x.get('id')!='mad4b-platform-native-presentation-support']
+        assert [x for x in catalog['components'] if x.get('id')!='mad4b-platform-native-presentation-support']==expected
         print('NAV_NATIVE_BUILD_INDEPENDENT_OF_FROZEN_MU_PASS')
 
 
