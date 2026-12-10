@@ -574,14 +574,22 @@ namespace {
     check(count($firstPart['delta']['filterSurfaces'])===100&&count($firstPart['delta']['filterDefinitions'])===100,'filter inspection not persisted with topology');
     $part2='dfsb_topology_part_'.$saved['run'].'_2';$secondPart=get_option($part2);
     check(count($secondPart['delta']['bindings'])===100&&count($secondPart['delta']['querySurfaces'])===100&&!isset($secondPart['delta']['templates']),'second chunk contains earlier results');
+    $working=$store::load($secondManifest,true);
+    check($working['queueIndex']===200&&count($working['filterDefinitions'])===200&&count($working['scanned'])===200,'working checkpoint lost discovery state');
+    foreach($store::OBSERVATIONS as $field)check($working[$field]===[],'working checkpoint restored historical '.$field);
+    $historical=$store::restoreObservations($secondManifest);
+    check(count($historical['bindings'])===200&&count($historical['listingDocuments'])===200&&count($historical['filterSurfaces'])===200,'historical observations lost');
     check(count($store::load($secondManifest)['bindings'])===200,'chunk replay lost earlier bindings');
-    delete_option($part2);check($store::load($secondManifest)===[],'missing chunk accepted');
+    delete_option($part2);check($store::load($secondManifest)===[]&&$store::load($secondManifest,true)===[],'missing chunk accepted');
+    $rejected=false;try{$store::restoreObservations($secondManifest);}catch(\RuntimeException $error){$rejected=true;}
+    check($rejected,'missing historical chunk accepted at finalization');
     update_option($part2,$secondPart,false);
     $bad=$secondPart;$bad['delta']['bindings']=[];update_option($part2,$bad,false);
     check($store::load($secondManifest)===[],'corrupt chunk accepted');
     update_option($part2,$secondPart,false);
     $tick();$complete=get_option($class::COMPLETE);
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
+    check(count($complete['snapshot']['listing_documents'])===205&&$complete['snapshot']['query_surface_count']===205,'final historical observations incomplete');
     check((new $class())->discover()['binding_count']===205,'complete snapshot unavailable');
     $shared=$complete['snapshot']['filter_definition_inspection'];
     check($shared['surface_count']===205&&$shared['definition_count']===205&&$shared['drift_count']===205&&$shared['evidence_complete'],'shared filter report incomplete');

@@ -85,12 +85,13 @@ final class RuntimeTopologyDiscoverer {
             $generation=$this->generation();$build=$this->buildIdentity();
             $stored=(array)get_option(self::CHECKPOINT,[]);
             $checkpoint=($stored['generation']??null)===$generation&&($stored['build']??null)===$build
-                ?TopologyCheckpoint::load($stored):[];
+                ?TopologyCheckpoint::load($stored,true):[];
             $before=$checkpoint;
-            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS,true);
+            $restore=$checkpoint?static fn()=>TopologyCheckpoint::restoreObservations($stored):null;
+            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS,true,$restore);
             if($this->generation()!==$generation)return;
             if(($result['scan_state']??'')==='pending'){
-                if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint);
+                if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint,true);
             }elseif(!empty($result['available'])&&empty($result['truncated'])){
                 $result['scan_state']='complete';
                 $complete=['generation'=>$generation,'build'=>$build,'completed_at'=>time(),'snapshot'=>$result];
@@ -168,12 +169,12 @@ final class RuntimeTopologyDiscoverer {
     }
 
     /** A checkpoint holds only derived records, IDs and cursors, not native objects. */
-    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS,bool $includeFilters=false):array{
+    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS,bool $includeFilters=false,?callable $restoreObservations=null):array{
         $queries=$this->queries();
         $queryIndex=$this->queryIndex($queries['items']);
         if(empty($queries['available']))return $this->pendingResult()+['reason'=>'query_inventory_unavailable'];
         $fingerprint=$this->queryFingerprint($queryIndex);
-        if(($checkpoint['fingerprint']??null)!==$fingerprint||($checkpoint['includeFilters']??false)!==$includeFilters)$checkpoint=[];
+        if(($checkpoint['fingerprint']??null)!==$fingerprint||($checkpoint['includeFilters']??false)!==$includeFilters){$checkpoint=[];$restoreObservations=null;}
         $templates=$checkpoint['templates']??$this->templates();
         $bindings = array();
         $providerIds = array();
@@ -302,6 +303,16 @@ final class RuntimeTopologyDiscoverer {
                 'elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated',
                 'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex','includeFilters','filterSurfaces','filterDefinitions','filterCounters','listingDocuments');
             return $this->pendingResult()+['documents_processed'=>$queueIndex,'documents_queued'=>count($scanQueue)];
+        }
+        // Intermediate batches hold only their own observations. Restore the
+        // historical records once, after the final document has been visited.
+        if($restoreObservations){
+            $historical=$restoreObservations();
+            foreach(TopologyCheckpoint::OBSERVATIONS as $field){
+                if(!is_array($historical[$field]??null))throw new \RuntimeException('topology_checkpoint_observations_invalid');
+                ${$field}=in_array($field,TopologyCheckpoint::LISTS,true)?array_merge($historical[$field],${$field}):($historical[$field]+${$field});
+                unset($historical[$field]);
+            }
         }
         $checkpoint=[];
         usort( $templateReferences, static function ( $a, $b ) {
