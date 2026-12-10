@@ -46,6 +46,20 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         if ( ! class_exists( 'MAD4B_SCP_Post_Update_Continuation' )
             || ! method_exists( 'MAD4B_SCP_Post_Update_Continuation', 'approved_grant_baseline' )
             || empty( MAD4B_SCP_Post_Update_Continuation::approved_grant_baseline() ) ) {
+            // A historical recovery permit is necessary for a repair, not for
+            // reporting an independently verified healthy current authority.
+            // Use the exact read planner's own admission, never the write path.
+            if ( class_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan' )
+                && method_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan', 'can_plan' )
+                && true === MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::can_plan() ) {
+                $observation = MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::plan();
+                if ( is_array( $observation ) && self::verified_existing_authority( $observation ) ) {
+                    $response['state'] = 'NO_OP';
+                    $response['reason'] = 'existing_authority_verified_without_reconciliation';
+                    $response['result'] = array( 'candidate_rebound' => false );
+                    return $response;
+                }
+            }
             $response['reason'] = 'sealed_previous_baseline_or_permit_required';
             return $response;
         }
