@@ -9,6 +9,7 @@ final class PublicationSitemapRegistrar {
 	// Preserve the existing public route and its native cache namespace.
 	public const SITEMAP_TYPE = 'etg-filter-seo';
 	private $publication;
+    private $beforeTerm=[];
 	public function __construct( PublicationRegistry $publication ) { $this->publication=$publication; }
 	public function register(): void {
 		if (!NativeFeaturePriority::bridgeSeoFallbackAllowed()) { return; }
@@ -19,9 +20,31 @@ final class PublicationSitemapRegistrar {
             add_action($hook,array($this,'postMetaChanged'),20,3);
         foreach(['update_option_permalink_structure','update_option_home','update_option_siteurl'] as $hook)
             add_action($hook,array($this,'invalidate'),20,0);
-		foreach(array('save_post','deleted_post','set_object_terms','edited_term','created_term','delete_term','added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
+        add_action('edit_terms',array($this,'beforeTermEdit'),10,2);
+        add_action('edited_term',array($this,'afterTermEdit'),20,3);
+		foreach(array('save_post','deleted_post','set_object_terms','created_term','delete_term','added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
 		add_action('update_option_'.Configuration::OPTION_NAME,array($this,'invalidate'),20,3);
 	}
+    public function beforeTermEdit($termId,$taxonomy):void{
+        if(!function_exists('get_term'))return;
+        $term=get_term((int)$termId,(string)$taxonomy);
+        if($term instanceof \WP_Term)$this->beforeTerm[(int)$termId]=clone $term;
+    }
+    public function afterTermEdit($termId,$ttId,$taxonomy):void{
+        $before=$this->beforeTerm[(int)$termId]??null;
+        unset($this->beforeTerm[(int)$termId]);
+        $after=function_exists('get_term')?get_term((int)$termId,(string)$taxonomy):null;
+        if($before instanceof \WP_Term&&$after instanceof \WP_Term){
+            $same=true;
+            foreach(['term_id','term_taxonomy_id','taxonomy','name','slug','parent','term_group','count'] as $field)
+                if($before->$field!==$after->$field){$same=false;break;}
+            if($same&&$before->description!==$after->description
+                &&$this->publication->invalidateTermContent((string)$taxonomy,(string)$after->slug)){
+                $this->invalidateXml();return;
+            }
+        }
+        $this->invalidate();
+    }
     public function postMetaChanged($metaId,$postId,$key):void{
         if(in_array($key,['_edit_lock','_edit_last'],true))return;
         $this->invalidate();

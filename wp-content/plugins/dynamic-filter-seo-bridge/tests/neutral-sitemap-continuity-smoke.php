@@ -3,13 +3,15 @@ namespace RankMath\Sitemap\Providers { interface Provider {} }
 namespace RankMath\Sitemap { class Cache { public static $types=[];public static function invalidate_storage($type){self::$types[]=$type;} } }
 namespace DynamicFilterSEOBridge\Config { class Configuration { const OPTION_NAME='etg_dfsb_settings'; } }
 namespace DynamicFilterSEOBridge\SEO {
- class PublicationRegistry {public $invalidations=0;public $auto=false;public function hasAutomaticSitemap(){return $this->auto;}public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
+ class PublicationRegistry {public $invalidations=0;public $termInvalidations=[];public $auto=false;public function invalidateTermContent($taxonomy,$slug){$this->termInvalidations[]=[$taxonomy,$slug];return true;}public function hasAutomaticSitemap(){return $this->auto;}public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
 }
 namespace {
  function add_action($name,$callback,$priority=10,$args=1){$GLOBALS['actions'][$name]=$callback;}
  function add_filter($name,$callback,$priority=10,$args=1){$GLOBALS['filters'][$name]=$callback;}
  function has_action($name,$callback){return !empty($GLOBALS['native_hook'])?0:false;}
  function installNativeVendor(){function jet_smart_filters(){return $GLOBALS['vendor']??null;}}
+ class WP_Term {public $term_id=1,$term_taxonomy_id=1,$taxonomy='category',$name='Cairo',$slug='cairo',$parent=0,$term_group=0,$count=3,$description='before';}
+ function get_term($id,$taxonomy){return $GLOBALS['fixture_term'];}
  function get_query_var($name){return $GLOBALS['query_type']??'';}
  function home_url($path){return 'https://example.test'.$path;}
  function verify($ok,$message){if(!$ok)throw new \RuntimeException($message);}
@@ -41,6 +43,15 @@ namespace {
  verify($registry->invalidations===1&&\RankMath\Sitemap\Cache::$types===['etg-filter-seo','index','etg-filter-seo','index'],'index updates invalidate only native XML caches');
  $GLOBALS['actions']['dfsb/runtime_topology_changed']();
  verify($registry->invalidations===2,'topology changes do not invalidate native eligibility');
+ $GLOBALS['fixture_term']=new WP_Term();
+ $GLOBALS['actions']['edit_terms'](1,'category');
+ $GLOBALS['fixture_term']->description='after';
+ $GLOBALS['actions']['edited_term'](1,1,'category');
+ verify($registry->termInvalidations===[['category','cairo']]&&$registry->invalidations===2,'copy-only edit reset unrelated eligibility');
+ $GLOBALS['actions']['edit_terms'](1,'category');
+ $GLOBALS['fixture_term']->slug='new-cairo';
+ $GLOBALS['actions']['edited_term'](1,1,'category');
+ verify($registry->invalidations===3&&count($registry->termInvalidations)===1,'structural edit did not invalidate globally');
  $settings->is_seo_enabled=true;$settings->raw='true';
  verify($provider->get_index_links(2)===[]&&$provider->get_sitemap_links('etg-filter-seo',2,1)===[],'late native ownership blocks existing provider output');
  verify($registrar->providers(['existing'=>'keep'])===['existing'=>'keep'],'native provider remains unique');

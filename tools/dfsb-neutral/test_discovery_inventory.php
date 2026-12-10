@@ -124,6 +124,18 @@ check($store->pendingNativeBatch('qa','native',$epoch,200)===[],'pruning removed
 check(count($store->pendingNativeBatch('qa','native',$nextEpoch,200))===4,'changed epoch did not prioritize every stale candidate');
 check($store->advance('qa','native',static fn($window)=>[array_merge($native,['qa|en|destination=aswan']),false]),'new candidate discovery');
 check($store->pendingNativeBatch('qa','native',$epoch,200)===['qa|en|destination=aswan'],'new candidate must precede settled candidates');
+// A content-only term update invalidates exact token matches, not slug prefixes.
+$store->invalidateNativeTerm('qa','native','destination','cairo');
+$pending=$store->pendingNativeBatch('qa','native',$epoch,200);sort($pending);
+$expected=[$native[0],$native[2],'qa|en|destination=aswan'];sort($expected);
+check($pending===$expected,'selective term invalidation mismatch');
+check($store->eligibleCount('qa','native',$epoch,$now)===1,'unrelated published term was invalidated');
+check($store->eligibilityExpiry('qa','native',$epoch,$native[3])===DiscoveryInventory::UNTIL_INVALIDATED,'prefix collision');
+check($store->acquireNativeLock(),'native evaluation lock unavailable');
+$contender=new DiscoveryInventory(new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable')));
+check(!$contender->acquireNativeLock(),'concurrent native evaluation admitted');
+$store->releaseNativeLock();
+check($contender->acquireNativeLock(),'native lock not released');$contender->releaseNativeLock();
 $lock='dfsb_'.substr(hash('sha256',$db->prefix.'dfsb_discovery'),0,40);
 $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable'));
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');

@@ -181,10 +181,15 @@ final class PublicationRegistry {
                 if($epoch!==$this->publicationEpoch())break;
                 $batch=$audit?$inventory->claimRefreshBatch($id,$revision,1):[$pending[$n]];
                 if(!$batch)break;
-                $signature=$batch[0];$processed++;
-                $candidate=$this->candidateForSignature($profile,$signature,true,false);
-                if($epoch!==$this->publicationEpoch())break;
-                $changed=$this->recordPublicationEligibility($inventory,$profile,$signature,$candidate)||$changed;
+                $signature=$batch[0];
+                if(!$inventory->acquireNativeLock()){$plan['capacity_limited']=true;break;}
+                try{
+                    if($epoch!==$this->publicationEpoch())break;
+                    $processed++;
+                    $candidate=$this->candidateForSignature($profile,$signature,true,false);
+                    if($epoch!==$this->publicationEpoch())break;
+                    $changed=$this->recordPublicationEligibility($inventory,$profile,$signature,$candidate)||$changed;
+                }finally{$inventory->releaseNativeLock();}
             }
             if($inventory->pendingNativeBatch($id,$revision,$epoch,1))$plan['capacity_limited']=true;
         }catch(\Throwable $error){$failed=1;}
@@ -425,6 +430,25 @@ final class PublicationRegistry {
 	public function candidateMetadataForContext(array $context):array{if(!$this->resolved($context)){return array();}$title=$this->content->metaTitle($context);$description=$this->content->metaDescription($context);$canonical=$this->canonical->build($context,'');$ids=$this->gallery->ids($context,'priority');$image='';if($ids&&function_exists('wp_get_attachment_image_url')){$candidate=wp_get_attachment_image_url((int)reset($ids),'full');if(is_string($candidate)){$image=$candidate;}}return array('title'=>$title,'description'=>$description,'canonical'=>$canonical,'focus_keyword'=>$this->content->keyword($context),'og_title'=>$title,'og_description'=>$description,'og_image'=>$image,'twitter_title'=>$title,'twitter_description'=>$description,'twitter_image'=>$image);}
 	public function alternatesForContext(array $context):array{if(!$this->resolved($context)){return array();}$profile=(array)($context['profile']??array());if(empty($profile['publication']['hreflang'])){return array();}$decision=$this->policy->decide($context);if(true!==($decision['index']??null)){return array();}$profileId=sanitize_key((string)($profile['id']??''));$route=$this->singleRoute($profile);if(!$route){return array();}$approved=array_fill_keys(array_map('strtolower',(array)($profile['indexable_combinations']??array())),true);$languages=$this->languages->activeLanguages();if(!$languages){return array();}$out=array();foreach(array_keys($languages) as $language){$filters=$this->translatedFilters($context,$language);if(!$filters){continue;}$signature=$this->signature($profileId,$language,$filters);if(!isset($approved[strtolower($signature)])&&!AutomaticPublication::allows($profile,$filters)){continue;}$urlResult=$this->buildUrl($profile,$language,$filters,$route);if(empty($urlResult['url'])){continue;}$candidate=$this->candidateFromParts($profile,$signature,$language,$filters,$route,$urlResult['url'],true,false);if(!empty($candidate['sitemap_included'])){$out[$language]=function_exists('apply_filters')?(string)apply_filters('etg_filter_seo_publication_url',(string)$candidate['url']):(string)$candidate['url'];}}$default=sanitize_key($this->languages->defaultLanguage());if($default&&isset($out[$default])){$out['x-default']=$out[$default];}return $out;}
 	public function schemaForContext(array $context,string $canonical='',string $title='',string $description=''):array{$profile=(array)($context['profile']??array());if(empty($profile['publication']['schema'])||!$this->resolved($context)){return array();}if(''===$canonical){$canonical=$this->canonical->build($context,'');}if(''===$title){$title=$this->content->metaTitle($context);}if(''===$description){$description=$this->content->metaDescription($context);}$about=array();foreach((array)($context['terms']??array()) as $term){if(is_array($term)&&!empty($term['name'])){$about[]=array('@type'=>'Thing','name'=>(string)$term['name']);}}$schema=array('@type'=>'CollectionPage','@id'=>$canonical?$canonical.'#etg-filtered-collection':'','url'=>$canonical,'name'=>$title,'description'=>$description,'inLanguage'=>(string)($context['language']??''),'about'=>$about);return array_filter($schema,static function($value){return !(null===$value||''===$value||array()===$value);});}
+    /** Only a term's copy changed: preserve native eligibility for other signatures.
+     * Structural/unknown edits still use the ordinary global invalidation path. */
+    public function invalidateTermContent(string $taxonomy,string $slug):bool{
+        if(!$this->cache||!$this->discoveryEnabled()||$taxonomy===''||$slug==='')return false;
+        $inventory=$this->inventory();
+        if(!$inventory||!$inventory->available()||!$inventory->acquireNativeLock(1))return false;
+        try{
+            foreach($this->automaticProfiles() as $id=>$profile){
+                $inventory->invalidateNativeTerm($id,$this->config->revision(),$taxonomy,$slug);
+            }
+            $this->candidateCache=[];$this->signatureCache=[];$this->liveObservationCache=[];
+            // Legacy manual candidate transients may contain term copy.
+            PublicationCache::deleteTrackedTransients();
+            $this->requestRefreshSoon();
+            return true;
+        }catch(\Throwable $error){return false;}
+        finally{$inventory->releaseNativeLock();}
+    }
+
     public function invalidateCache():void{
         $this->candidateCache=[];$this->signatureCache=[];
         if($this->cache)$this->cache->invalidate();

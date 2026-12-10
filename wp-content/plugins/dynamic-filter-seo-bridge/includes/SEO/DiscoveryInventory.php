@@ -198,6 +198,25 @@ final class DiscoveryInventory {
             [$epoch,$eligible?self::UNTIL_INVALIDATED:0,$scope,hash('sha256',strtolower($signature)),self::STATE]);
         return $prior!==$eligible;
     }
+    /** Serialize native evaluation with targeted invalidation, never with HTTP. */
+    private function nativeLockName():string{return 'dfsb_native_'.substr(hash('sha256',$this->table),0,40);}
+    public function acquireNativeLock(int $seconds=0):bool{
+        return (string)$this->db->get_var($this->sql('SELECT GET_LOCK(%s,%d)',[$this->nativeLockName(),max(0,$seconds)]))==='1';
+    }
+    public function releaseNativeLock():void{
+        $this->db->get_var($this->sql('SELECT RELEASE_LOCK(%s)',[$this->nativeLockName()]));
+    }
+    /** Delete both accepted and rejected decisions for the exact taxonomy/slug.
+     * Signature delimiters prevent prefix collisions; no PHP inventory scan. */
+    public function invalidateNativeTerm(string $profile,string $revision,string $taxonomy,string $slug):void{
+        if(!$this->available()||!$this->publicationAvailable())return;
+        if($taxonomy===''||$slug===''||strpbrk($taxonomy.$slug,'|=')!==false)throw new \InvalidArgumentException('invalid_native_term');
+        $table=$this->publicationTable();
+        $this->write("DELETE p FROM {$table} p INNER JOIN {$this->table} d
+            ON d.scope_key=p.scope_key AND d.signature_key=p.signature_key
+            WHERE d.scope_key=%s AND LOCATE(%s,CONCAT('|',LOWER(d.payload),'|'))>0",
+            [$this->scope($profile,$revision),'|'.strtolower($taxonomy).'='.strtolower($slug).'|']);
+    }
     public function prunePublicationIndex(int $now):void{
         if(!$this->publicationAvailable())return;
         $table=$this->publicationTable();
