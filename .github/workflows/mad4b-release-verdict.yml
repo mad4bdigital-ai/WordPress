@@ -1983,7 +1983,7 @@ jobs:
           fi
           git cat-file -e "$PUSH_BASE_SHA^{commit}"
           git merge-base --is-ancestor "$PUSH_BASE_SHA" "$SOURCE_SHA"
-          changed="$(git diff --name-only "$PUSH_BASE_SHA" "$SOURCE_SHA" -- wp-content/plugins/dynamic-filter-seo-bridge/)"
+          changed="$(git diff --name-only "$PUSH_BASE_SHA" "$SOURCE_SHA" -- wp-content/plugins/dynamic-filter-seo-bridge/ tools/dfsb-neutral/)"
           if test -n "$changed"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -2008,8 +2008,9 @@ jobs:
           python3 tools/dfsb-neutral/build_release_candidate.py --expected-source-sha "$SOURCE_SHA" --expected-version "$version" --output "$package"
           python3 tools/dfsb-neutral/build_release_candidate.py --expected-source-sha "$SOURCE_SHA" --expected-version "$version" --output "$RUNNER_TEMP/dfsb-repeat.zip"
           cmp "$package" "$RUNNER_TEMP/dfsb-repeat.zip"
-          python3 tools/dfsb-neutral/bind_repository_verdict.py --package "$package" --source-sha "$SOURCE_SHA" --version "$version" --run-id "$GITHUB_RUN_ID" --verdict "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" --output "$out/first-party-verdict-binding.json"
-          cp "$RUNNER_TEMP/dfsb-verdict/MAD4B-RELEASE-VERDICT.json" "$out/"
+          verdict_root="$(python3 tools/dfsb-neutral/resolve_artifact_root.py "$RUNNER_TEMP/dfsb-verdict" MAD4B-RELEASE-VERDICT.json)"
+          python3 tools/dfsb-neutral/bind_repository_verdict.py --package "$package" --source-sha "$SOURCE_SHA" --version "$version" --run-id "$GITHUB_RUN_ID" --verdict "$verdict_root/MAD4B-RELEASE-VERDICT.json" --output "$out/first-party-verdict-binding.json"
+          cp "$verdict_root/MAD4B-RELEASE-VERDICT.json" "$out/"
           echo "package=$package" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Attest exact verdict binding and review ZIP
@@ -2079,8 +2080,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
           out="$RUNNER_TEMP/dfsb-distribution"
+          input="$(python3 tools/dfsb-neutral/resolve_artifact_root.py "$RUNNER_TEMP/dfsb-distribution-input" "dynamic-filter-seo-bridge-$VERSION.zip" first-party-verdict-binding.json MAD4B-RELEASE-VERDICT.json attestation-bundle.json)"
           python3 tools/dfsb-neutral/verify_repository_verdict_binding.py \
-            --directory "$RUNNER_TEMP/dfsb-distribution-input" \
+            --directory "$input" \
             --source-sha "$SOURCE_SHA" --version "$VERSION" --run-id "$GITHUB_RUN_ID" \
             --distribution-dir "$out" > "$RUNNER_TEMP/dfsb-distribution.json"
           name="$(jq -er '.distribution_asset' "$RUNNER_TEMP/dfsb-distribution.json")"
