@@ -34508,6 +34508,88 @@
       "coverage_reuse_rationale": "Existing release-source, cross-plugin, recovery and rollout controls cover read-only inspection; no new promotion or runtime authorization is issued.",
       "review_rationale": "The added inspector verifies a domain-separated canonical first-party binding with the existing pinned RSA issuer, validates exact repository and binding digest shape, and returns only nonauthorizing diagnostics. The ephemeral-key fixture rejects tampering, cross-contract and unsigned evidence and rejects the test key at the pinned public entrypoint. Existing Central read-only signature and Company compatibility regression also passed on b606542. New signed-invalid-input cases must pass on the final head.",
       "execution_note": "Original inspection and Central signed-readonly fixtures passed on exact source head b60654274deb96431061043f0b4e9835c5a5d593; additional negative cases require current-head execution. No live issuer, production approval or site mutation is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connector-resilience.php",
+      "source_blob_sha": "1633fd29b061b7fe61a035027bad1bbb66d38322",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
+      "review_rationale": "Exact actor-binding errors remain authorization denials with no automatic retry; only enumerated nonidentifying blocker predicates are projected. Regression covers hostile provider strings, duplicate and nested blocker values, unrelated errors, and false authority/retry flags.",
+      "execution_note": "Exact source head c1bdb51bc9bdfa9add9428039412053e6289ab44; associated changed runtime fixture and three related contract suites passed in isolated source validation (7/7 total). Current-head CI must independently rerun required checks; no owner attestation or production approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "ef891d995f49992c29ccafe8ce5abb64692357ca",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
+      "review_rationale": "An already healthy authority may return NO_OP only after the exact read planner admits the caller and both plan and current readiness agree. Missing historical permit still prevents repair; negative cases cover drift, denied read, production, breakglass and missing grants without a write call.",
+      "execution_note": "Exact source head c1bdb51bc9bdfa9add9428039412053e6289ab44; associated changed runtime fixture and three related contract suites passed in isolated source validation (7/7 total). Current-head CI must independently rerun required checks; no owner attestation or production approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority.php",
+      "source_blob_sha": "b3bea337a6c8a02832a9c8cd9e5f5c7088df5abd",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
+      "review_rationale": "Live mounted inventory is deterministically ordered and compared with the persisted fingerprint without replacing it or changing execution admission. Four environments exercise unbound history, match, drift and incomplete inventory; the diagnostic wrapper delegates actor observation to the existing read planner.",
+      "execution_note": "Exact source head c1bdb51bc9bdfa9add9428039412053e6289ab44; associated changed runtime fixture and three related contract suites passed in isolated source validation (7/7 total). Current-head CI must independently rerun required checks; no owner attestation or production approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "source_blob_sha": "595804f900bd7e51aa565bb8c096d8e3ae1e4b35",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
+      "review_rationale": "Actor observation reuses can_plan and the exact current-agent resolver, emits only fixed blocker names, and never provides execution authority or performs mutation. Tests cover both staging and production, missing bearer, actor mismatch, non-admin and identifier nondisclosure.",
+      "execution_note": "Exact source head c1bdb51bc9bdfa9add9428039412053e6289ab44; associated changed runtime fixture and three related contract suites passed in isolated source validation (7/7 total). Current-head CI must independently rerun required checks; no owner attestation or production approval is claimed."
     }
   ],
   "code_change_rules": {
