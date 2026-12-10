@@ -3,6 +3,8 @@ namespace DynamicFilterSEOBridge\SEO;
 
 /** Durable derived inventory; rows do not confer publication authority. */
 final class DiscoveryInventory {
+    // Existing SQL schema; eligibility is valid until its scope/epoch changes.
+    public const UNTIL_INVALIDATED=PHP_INT_MAX;
     private const STATE='0000000000000000000000000000000000000000000000000000000000000000';
     private const PAGE=200;
     private $db;

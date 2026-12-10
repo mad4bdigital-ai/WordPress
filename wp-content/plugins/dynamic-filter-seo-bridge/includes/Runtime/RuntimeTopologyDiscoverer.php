@@ -40,6 +40,7 @@ final class RuntimeTopologyDiscoverer {
             add_action( 'save_post_page', array( $this, 'invalidate' ), 20, 0 );
             add_action( 'deleted_post', array( $this, 'invalidate' ), 20, 0 );
             add_action('save_post_jet_post_types',[$this,'invalidate'],20,0);
+            foreach(['jet-engine/query-builder/after-query-update','jet-engine/query-builder/after-query-delete'] as $hook)add_action($hook,[$this,'invalidate'],20,0);
             add_action('save_post_jet-smart-filters',[$this,'invalidate'],20,0);
             foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
                 add_action($hook,[$this,'documentMetaChanged'],20,3);
@@ -123,6 +124,7 @@ final class RuntimeTopologyDiscoverer {
         self::$memoryCache = null;
         if($this->nativeWorkerAvailable()){
             update_option(self::GENERATION,bin2hex(random_bytes(16)),false);
+            if(function_exists('do_action'))do_action('dfsb/runtime_topology_changed');
             $this->scheduleScan(1);
         }
         if ( function_exists( 'delete_transient' ) ) { delete_transient( 'etg_dfsb_runtime_topology_v1' ); }

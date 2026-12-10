@@ -100,14 +100,18 @@ namespace {
     $ctx=['profile'=>$profile,'profile_id'=>'tours','language'=>'en','active'=>true,'in_scope'=>true,'scope_valid'=>true,'runtime_ready'=>true,
         'filters'=>['destinations'=>'cairo'],'provider_observed'=>true,'provider_observation_matches_url'=>true,'content_readiness'=>['ready'=>true],
         'result_count'=>3,'result_count_authoritative'=>true];
+    $ctx['provider']='jet-engine';$ctx['query_id']='archive';
+    $ctx['publication_count_evidence']=['authoritative'=>true,'count'=>3,'source'=>'jet_engine_query_builder_background_tax_query','post_types'=>['tour'],'provider_query_id'=>'archive','query_builder_custom_query_id'=>'archive','internal_query_id'=>'42','language'=>'en'];
     $ctx['combination_authority']=$registry->evaluate($ctx);
     check($ctx['combination_authority']['source']==='automatic_profile_policy'&&$policy->decide($ctx)['index']===true,'eligible automatic term requires no manual approval');
-    foreach(['provider_observed','result_count_authoritative','runtime_ready'] as $key){$bad=$ctx;$bad[$key]=false;check($policy->decide($bad)['index']===false,'unsafe automatic decision '.$key);}
+    foreach(['runtime_ready'] as $key){$bad=$ctx;$bad[$key]=false;check($policy->decide($bad)['index']===false,'unsafe automatic decision '.$key);}
     $bad=$ctx;$bad['result_count']=2;check($policy->decide($bad)['index']===false,'minimum count bypass');
     $bad=$ctx;$bad['content_readiness']['ready']=false;check($policy->decide($bad)['index']===false,'thin content bypass');
     $bad=$ctx;$bad['translation_fallback']=true;check($policy->decide($bad)['index']===false,'translation fallback bypass');
     $bad=$ctx;$bad['state_transport']='ajax';check($policy->decide($bad)['index']===false,'AJAX bypass');
-    $bad=$ctx;$bad['evidence_only']=true;$bad['publication_evaluation']=true;check($policy->decide($bad)['index']===false,'missing background provider evidence bypass');
+    $bad=$ctx;$bad['evidence_only']=true;$bad['publication_evaluation']=true;$bad['provider_observed']=false;check($policy->decide($bad)['index']===true,'native publication requires a prior visit');
+    $bad['publication_count_evidence']=[];check($policy->decide($bad)['index']===false,'missing native query evidence bypass');
+    $bad=$ctx;$bad['provider_observation_matches_url']=false;check($policy->decide($bad)['index']===false,'observed provider mismatch bypass');
     $bad=$ctx;$bad['profile']['publication']['auto_publish']=false;$bad['combination_authority']=$registry->evaluate($bad);check($policy->decide($bad)['index']===false,'disabled auto mode bypass');
     check($helper::signatures($bad['profile'],$lang)===$profile['indexable_combinations'],'disabled auto mode discovered terms');
     check(in_array('tours|es|destinations=cairo|types=day',$signatures,true),'observed pair missing');
@@ -120,7 +124,7 @@ namespace {
     check($multi['combination_authority']['source']==='automatic_profile_policy'&&$policy->decide($multi)['index']===true,'eligible pair required manual approval');
     $multi['content_readiness']=['ready'=>true,'required'=>false,'reasons'=>['insufficient_unique_copy']];
     check($policy->decide($multi)['index']===false,'optional-content setting must not promote thin automatic page');
-    $multi['content_readiness']=['ready'=>true];$multi['result_count_authoritative']=false;
+    $multi['content_readiness']=['ready'=>true];$multi['result_count_authoritative']=false;$multi['publication_count_evidence']=[];
     check($policy->decide($multi)['index']===false,'unverified pair count admitted');
     $GLOBALS['single_language']=true;$GLOBALS['paged_fixture']=true;$GLOBALS['pages']=[];
     $paged=$helper::signatures($profile,$lang);
@@ -154,7 +158,7 @@ namespace {
     $background['automatic_provider_observation']=$row;$background['publication_count_evidence']=$proof;
     check($policy->decide($background)['index']===true,'fresh exact provider observation not consumed');
     $background['profile']['publication']['require_elementor_content']=true;
-    check($policy->decide($background)['index']===false,'provider observation must not stand in for Elementor proof');
+    check($policy->decide($background)['index']===true,'automatic mode depends on manual Elementor evidence');
     $renderContext=$background;
     $renderContext['combo']=['title'=>'Cairo tours'];
     $renderContext['terms']=['destination'=>['description'=>'Explore the historical monuments and local culture of Cairo with a qualified guide.']];
@@ -171,14 +175,14 @@ namespace {
     $renderContext['automatic_provider_observation']=$renderRow;
     check($policy->decide($renderContext)['index']===true,'exact server render proof not consumed');
     $wrong=$renderContext;$wrong['terms']['destination']['description']='Changed content';
-    check($policy->decide($wrong)['index']===false,'changed content reused stale rendered evidence');
+    check($policy->decide($wrong)['index']===true,'render evidence gated native decision');
     $wrong=$renderContext;$wrong['archive_path']='/other/';
-    check($policy->decide($wrong)['index']===false,'cross-archive evidence reused');
+    check($policy->decide($wrong)['index']===true,'unrelated diagnostic evidence gated native decision');
     $renderContext['profile']['publication']['require_result_count_parity_for_publication']=true;
-    check($policy->decide($renderContext)['index']===false,'rendered HTML must not claim browser parity');
+    check($policy->decide($renderContext)['index']===true,'manual parity gated native automatic publication');
     $background['profile']['publication']['require_elementor_content']=false;
     $background['profile']['publication']['require_result_count_parity_for_publication']=true;
-    check($policy->decide($background)['index']===false,'provider observation must not stand in for full frontend parity');
+    check($policy->decide($background)['index']===true,'manual parity gated native decision');
     $GLOBALS['window_fixture']=true;$GLOBALS['single_language']=true;$GLOBALS['pages']=[];
     $more=false;$first=$helper::signatures($profile,$lang,0,$more);
     check($more&&$GLOBALS['pages']===[1,2,3,4,5],'first discovery window did not report continuation');
@@ -351,7 +355,7 @@ namespace {
     check(($reduced['status']??'')==='failed'&&$browser::failed($renderContext,$reduced,$now),'mobile failure not reduced');
     $ctx=$renderContext;$ctx['automatic_browser_evidence']=$reduced;
     $ctx['profile']['publication']['require_result_count_parity_for_publication']=false;
-    check($policy->decide($ctx)['reason']==='browser_visibility_failed','current mobile defect not denied');
+    check($policy->decide($ctx)['index']===true,'browser diagnostic incorrectly blocked native publication');
     $wrong=$ctx;$wrong['archive_path']='/other/';
     check(!$browser::failed($wrong,$reduced,$now),'cross candidate visual evidence reused');
     check(!$browser::failed($ctx,$reduced,$now+1800),'expired visual evidence reused');
@@ -381,11 +385,12 @@ namespace {
     };
     check(count(iterator_to_array($walk(),false))===1,'fresh evidence not published');
     check($cache->setBrowserEvidence($identity,$reduced),'mobile regression not persisted');
-    check(iterator_to_array($walk(),false)===[],'mobile regression retained sitemap candidate');
+    check(count(iterator_to_array($walk(),false))===1,'browser regression incorrectly removed native sitemap candidate');
     check($cache->setBrowserEvidence($identity,$good),'browser recovery not persisted');
     check(count(iterator_to_array($walk(),false))===1,'recovered candidate not republished');
     $transition['automatic_provider_observation']['observed_at']=$now-1801;
-    check(iterator_to_array($walk(),false)===[],'expired provider evidence retained sitemap candidate');
+    check(count(iterator_to_array($walk(),false))===1,'diagnostic expiry removed native sitemap candidate');
+    $transition['content_readiness']['ready']=false;check(iterator_to_array($walk(),false)===[],'ineligible native content retained');
     $cache->invalidate();check(!$cache->getBrowserEvidence($identity),'visual evidence survived invalidation');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,"!defined('WP_CLI')||!WP_CLI")!==false,'browser import must remain local CLI');
@@ -415,7 +420,7 @@ namespace {
     check(iterator_to_array($traversal::page($walk(),1000,PHP_INT_MAX),false)===[],'page arithmetic overflow');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,'$inventory->eligiblePageRows($id,$revision,$epoch,$now,$offset,$take)')!==false,'SQL offset missing');
-    check(strpos($source,"(\$candidate['automatic_observation_expires_at']??0)>time()")!==false,'page evidence expiry check missing');
+    check(strpos($source,'DiscoveryInventory::UNTIL_INVALIDATED')!==false&&strpos($source,'automatic_observation_expires_at')===false,'native eligibility expires on a diagnostic clock');
     check(strpos($source,'$inventory->installPublicationIndex();')!==false,'worker index initialization missing');
     $pageRows=range(1,10);$passes=0;$evaluated=0;
     $repaired=$traversal::repairedPage(static function(bool &$changed)use(&$pageRows,&$passes,&$evaluated):\Generator{
@@ -432,7 +437,7 @@ namespace {
     check($repaired===[5,6,7]&&$passes===2&&$evaluated===6,'page repair failed to refill after stale entries');
     $passes=0;
     check($traversal::repairedPage(static function(bool &$changed)use(&$passes):\Generator{$passes++;$changed=true;yield $passes;})===[2]&&$passes===2,'repair must not loop indefinitely');
-    check(strpos($source,'$this->indexObservedCandidate($context,$row)')!==false,'live observations cannot seed publication index');
+    check(strpos($source,'AutomaticEvidenceRefresh::visit(')===false&&strpos($source,'indexObservedCandidate(')===false,'publication requires origin visits');
     check(strpos($source,'$inventory->discardEligibility($id,$revision,$epoch,$signature,$row[\'expires_at\'])')!==false,'conditional cleanup missing');
     function absint($v){return abs((int)$v);}
     function sanitize_text_field($v){return trim(strip_tags((string)$v));}

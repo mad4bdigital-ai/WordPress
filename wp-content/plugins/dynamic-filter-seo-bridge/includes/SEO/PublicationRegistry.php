@@ -82,6 +82,7 @@ final class PublicationRegistry {
                 },(array)($prior['signatures']??[]));
                 if(!$advanced)return;
                 $inventory->installPublicationIndex();
+                $this->notifyIndexChanged();
             }else{
                 // Standalone compatibility when no native database is present.
                 $more=false;
@@ -147,7 +148,6 @@ final class PublicationRegistry {
     }
 
     private function refreshNextBatch(DiscoveryInventory $inventory,array $profile,int $profileCount,int $interval):int{
-        if(!function_exists('wp_safe_remote_get')||!function_exists('home_url'))return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         require_once __DIR__ . '/NativeFeaturePriority.php';
         if(!NativeFeaturePriority::bridgeSeoFallbackAllowed())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
         $id=(string)$profile['id'];$revision=$this->config->revision();
@@ -155,55 +155,28 @@ final class PublicationRegistry {
         $inventory->prunePublicationIndex(time());
         $feedbackKey='automatic-refresh-feedback|'.$id;
         $previous=$this->cache->get($feedbackKey)??[];
-        if((int)($previous['retry_after']??0)>time())return AutomaticEvidenceRefresh::REFRESH_MAX_INTERVAL;
-        $plan=AutomaticEvidenceRefresh::plan($inventory->candidateCount($id,$revision),$profileCount,$previous,$interval);
-        $started=microtime(true);$processed=0;$attempts=0;$failed=0;$unconfirmed=0;$observed=0;
-        // Claim one at a time so a time-budget stop cannot skip an unprocessed
-        // tail of a claimed batch. No DB locks are held during HTTP.
-        for($n=0;$n<$plan['batch'];$n++){
-            if($n>0&&microtime(true)-$started>=AutomaticEvidenceRefresh::WORK_SECONDS)break;
-            $batch=$inventory->claimRefreshBatch($id,$revision,1);
-            if(!$batch)break;
-            $signature=$batch[0];$processed++;
-            try{
+        // A time budget is a resource guard; the durable cursor covers every signature.
+        $started=microtime(true);$processed=0;$failed=0;
+        $total=$inventory->candidateCount($id,$revision);
+        $plan=['batch'=>$total,'capacity_limited'=>false];$changed=false;
+        try{
+            for($n=0;$n<$total;$n++){
+                if($n>0&&microtime(true)-$started>=AutomaticEvidenceRefresh::WORK_SECONDS){$plan['capacity_limited']=true;break;}
+                $batch=$inventory->claimRefreshBatch($id,$revision,1);
+                if(!$batch)break;
+                $signature=$batch[0];$processed++;
                 $candidate=$this->candidateForSignature($profile,$signature,true,false);
-                $this->recordPublicationEligibility($inventory,$profile,$signature,$candidate);
-                $parsed=$this->parseSignature($profile,$signature);
-                if(empty($parsed['valid'])||!AutomaticPublication::allows($profile,$parsed['filters']))continue;
-                $route=$this->singleRoute($profile);
-                if(!$route)continue;
-                $url=$this->buildUrl($profile,$parsed['language'],$parsed['filters'],$route);
-                if(empty($url['url'])||!AutomaticEvidenceRefresh::eligibleUrl($url['url'],home_url('/'),$parsed['language']))continue;
-                if(($candidate['url']??'')!==$url['url']||empty($candidate['content_ready'])
-                    || empty($candidate['result_count_authoritative'])||(int)($candidate['result_count']??0)<1)continue;
-                $reason=(string)($candidate['decision']['reason']??'');
-                if(empty($candidate['would_index'])&&!in_array($reason,[
-                    'provider_observation_not_verified','provider_observation_evidence_missing',
-                    'elementor_content_not_verified','result_count_parity_not_verified','result_count_parity_evidence_missing',
-                    'post_type_unobserved','browser_visibility_failed'
-                ],true))continue;
-                // The destination request independently observes the exact
-                // provider/rendering at shutdown. Do not manufacture or
-                // renew any evidence from HTTP status, headers or body here.
-                $identity=(string)($candidate['automatic_observation_key']??'');
-                if($identity==='')continue;
-                $attempts++;
-                $outcome=AutomaticEvidenceRefresh::visit($url['url'],home_url('/'),$parsed['language'],$identity);
-                if($outcome==='observed'){
-                    $observed++;
-                    $this->candidateCache=[];
-                    $this->recordPublicationEligibility($inventory,$profile,$signature,$this->candidateForSignature($profile,$signature,true,false));
-                }
-                elseif($outcome==='origin_observation_missing'){$unconfirmed++;}
-                else{$failed++;break;}
-            }catch(\Throwable $error){
-                // Back off after unexpected failures instead of hammering the origin.
-                $attempts++;$failed++;break;
+                $changed=$this->recordPublicationEligibility($inventory,$profile,$signature,$candidate)||$changed;
             }
-        }
-        $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$attempts,$failed+($attempts>0&&$unconfirmed===$attempts?1:0));
-        $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'attempts'=>$attempts,'failed'=>$failed,'observed'=>$observed,'origin_observation_missing'=>$unconfirmed]);
+        }catch(\Throwable $error){$failed=1;}
+        if($changed)$this->notifyIndexChanged();
+        $feedback=AutomaticEvidenceRefresh::feedback($previous,$processed,microtime(true)-$started,$processed,$failed);
+        $this->cache->set($feedbackKey,$feedback+['plan'=>$plan,'processed'=>$processed,'native_evaluation'=>true]);
         return AutomaticEvidenceRefresh::nextInterval($plan,$feedback);
+    }
+
+    private function notifyIndexChanged():void{
+        if(function_exists('do_action'))do_action('dfsb/publication_index_changed');
     }
 
     // These methods are exposed only through the existing local WP-CLI command set.
@@ -256,13 +229,7 @@ final class PublicationRegistry {
         $row=BrowserPublicationEvidence::reduce($plan,(array)($input['reports']??[]),time());
         if(!$row||!$this->cache->setBrowserEvidence($plan['identity'],$row))return $reject;
         delete_transient($key);
-        // Re-evaluate against the newly imported evidence. A failed browser
-        // check immediately removes the indexed candidate where available.
-        try{
-            $inventory=$this->inventory();$this->candidateCache=[];
-            if($inventory)$this->recordPublicationEligibility($inventory,$profile,(string)$plan['oracle']['signature'],
-                $this->candidateForSignature($profile,(string)$plan['oracle']['signature'],true,false));
-        }catch(\Throwable $error){}
+        // Browser reports are diagnostic only and cannot mutate SEO eligibility.
         return ['state'=>'stored','status'=>$row['status'],'authorizing'=>false];
     }
 
@@ -276,24 +243,15 @@ final class PublicationRegistry {
     }
 
     public function withLiveRenderEvidence(array $context): array {
-        if(!$this->cache || empty($context['authorizing']) || empty($context['global_enabled'])
-            || !empty($context['evidence_only'])
-            || !AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))) return $context;
-        $key=AutomaticPublication::observationKey($context);
-        if($key==='')return $context;
-        $context['automatic_browser_evidence']=$this->cache->getBrowserEvidence($key);
-        if(empty($context['profile']['publication']['require_elementor_content'])||empty($context['provider_server_observed'])
-            ||empty($context['provider_observation_matches_url'])||empty($context['result_count_authoritative']))return $context;
-        if(!array_key_exists($key,$this->liveObservationCache)){
-            $row=$this->cache->getObservation($key);
-            $this->liveObservationCache[$key]=is_array($row)&&!empty($row['server_rendered_content'])
-                ? [$row,$this->countProbe->resolve($context)] : [];
-        }
-        [$row,$probe]=array_pad($this->liveObservationCache[$key],2,[]);
-        if(AutomaticPublication::renderedContentMatches($context,$probe,$row,time())){
-            $context['automatic_provider_observation']=$row;
+        if(!AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
+            ||empty($context['active'])||empty($context['runtime_ready'])||empty($context['scope_valid']))return $context;
+        $probe=$this->countProbe->resolve($context);
+        if(AutomaticPublication::freshCountMatches($context,$probe)){
+            $context['result_count']=$probe['count'];
+            $context['result_count_source']=$probe['source'];
+            $context['result_count_authoritative']=true;
             $context['publication_count_evidence']=$probe;
-        }
+        }else{$context['publication_count_evidence']=[];}
         return $context;
     }
 
@@ -327,36 +285,17 @@ final class PublicationRegistry {
             if(!$correlated&&is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
                 && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
                 && $now-$prior['observed_at']<300){
-                $this->indexObservedCandidate($context,$prior);
                 return;
             }
             if($this->cache->setObservation($row['key'],$row)){
                 if($correlated)AutomaticEvidenceRefresh::acknowledge($token,$row['key']);
-                // The worker already re-evaluates its own correlated visit.
-                // Ordinary visitors can seed the index without waiting for rotation.
-                if(!$correlated)$this->indexObservedCandidate($context,$row);
+                // Preserve observations for troubleshooting only.
             }
         } catch (\Throwable $error) {
             // Observation unavailable: do not affect the response or claim proof.
         }
     }
 	public function candidates(int $limit=50,bool $persistCache=true):array{$limit=max(1,min(self::MAX_PUBLICATION_URLS,$limit));$out=array();foreach($this->profiles->all() as $profile){$profileLimit=max(1,min($limit,(int)($profile['publication']['max_preview_urls']??50)));$profileCount=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileCount>=$profileLimit){break;}$out[]=$this->candidateForSignature((array)$profile,(string)$signature,false,$persistCache);$profileCount++;}}return $out;}
-    private function indexObservedCandidate(array $context,array $row):void{
-        if(!$this->cache||!$this->discoveryEnabled()||!NativeFeaturePriority::bridgeSeoFallbackAllowed())return;
-        $id=(string)($context['profile_id']??'');
-        $profile=$this->automaticProfiles()[$id]??null;
-        if(!$profile)return;
-        $signature=$this->signature($id,(string)($context['language']??''),(array)($context['filters']??[]));
-        $inventory=$this->inventory();$revision=$this->config->revision();$epoch=$this->publicationEpoch();
-        if(!$inventory||!$inventory->publicationAvailable()||!$inventory->hasSignature($id,$revision,$signature))return;
-        $expiry=(int)($row['observed_at']??0)+AutomaticPublication::OBSERVATION_TTL;
-        if($inventory->eligibilityExpiry($id,$revision,$epoch,$signature)>=$expiry)return;
-        $this->candidateCache=[];
-        $candidate=$this->candidateForSignature($profile,$signature,true,false);
-        if(($candidate['automatic_observation_key']??'')!==($row['key']??'')||$epoch!==$this->publicationEpoch())return;
-        $this->recordPublicationEligibility($inventory,$profile,$signature,$candidate);
-    }
-
     private function publicationEpoch():string{
         // Build identity is small, and guarded boot has already verified it.
         static $build=null;
@@ -366,14 +305,17 @@ final class PublicationRegistry {
         }
         return hash('sha256',$this->cache->browserScope().'|'.$build);
     }
-    private function recordPublicationEligibility(DiscoveryInventory $inventory,array $profile,string $signature,array $candidate):void{
-        if(!$this->cache||!$this->discoveryEnabled())return;
+    private function recordPublicationEligibility(DiscoveryInventory $inventory,array $profile,string $signature,array $candidate):bool{
+        if(!$this->cache||!$this->discoveryEnabled())return false;
         $epoch=$this->publicationEpoch();
-        // A candidate evaluated against another epoch cannot populate this one.
-        if(isset($candidate['automatic_publication_epoch'])&&$candidate['automatic_publication_epoch']!==$epoch)return;
+        if(isset($candidate['automatic_publication_epoch'])&&$candidate['automatic_publication_epoch']!==$epoch)return false;
         $expires=!empty($candidate['sitemap_included'])&&($candidate['automatic_publication_epoch']??'')===$epoch
-            ?(int)($candidate['automatic_observation_expires_at']??0):0;
-        $inventory->recordEligibility((string)$profile['id'],$this->config->revision(),$epoch,$signature,$expires,time());
+            ?DiscoveryInventory::UNTIL_INVALIDATED:0;
+        $id=(string)$profile['id'];$revision=$this->config->revision();
+        $prior=$inventory->eligibilityExpiry($id,$revision,$epoch,$signature);
+        if($prior===$expires)return false;
+        $inventory->recordEligibility($id,$revision,$epoch,$signature,$expires,time());
+        return true;
     }
 
     public function hasAutomaticSitemap():bool{
@@ -442,9 +384,8 @@ final class PublicationRegistry {
                     // Recheck against current data; remove only the exact
                     // selected stale row, never a concurrently renewed expiry.
                     if($epoch!==$this->publicationEpoch())return;
-                    if(!empty($candidate['sitemap_included'])&&($candidate['automatic_observation_expires_at']??0)>time()
-                        &&($candidate['automatic_publication_epoch']??'')===$epoch)yield $candidate;
-                    elseif($inventory->discardEligibility($id,$revision,$epoch,$signature,$row['expires_at']))$changed=true;
+                    if(!empty($candidate['sitemap_included'])&&($candidate['automatic_publication_epoch']??'')===$epoch)yield $candidate;
+                    elseif($inventory->discardEligibility($id,$revision,$epoch,$signature,$row['expires_at'])){$changed=true;$this->notifyIndexChanged();}
                 }
                 $remaining-=$take;$offset=0;
                 if($remaining<=0)return;
@@ -470,7 +411,17 @@ final class PublicationRegistry {
 	public function candidateMetadataForContext(array $context):array{if(!$this->resolved($context)){return array();}$title=$this->content->metaTitle($context);$description=$this->content->metaDescription($context);$canonical=$this->canonical->build($context,'');$ids=$this->gallery->ids($context,'priority');$image='';if($ids&&function_exists('wp_get_attachment_image_url')){$candidate=wp_get_attachment_image_url((int)reset($ids),'full');if(is_string($candidate)){$image=$candidate;}}return array('title'=>$title,'description'=>$description,'canonical'=>$canonical,'focus_keyword'=>$this->content->keyword($context),'og_title'=>$title,'og_description'=>$description,'og_image'=>$image,'twitter_title'=>$title,'twitter_description'=>$description,'twitter_image'=>$image);}
 	public function alternatesForContext(array $context):array{if(!$this->resolved($context)){return array();}$profile=(array)($context['profile']??array());if(empty($profile['publication']['hreflang'])){return array();}$decision=$this->policy->decide($context);if(true!==($decision['index']??null)){return array();}$profileId=sanitize_key((string)($profile['id']??''));$route=$this->singleRoute($profile);if(!$route){return array();}$approved=array_fill_keys(array_map('strtolower',(array)($profile['indexable_combinations']??array())),true);$languages=$this->languages->activeLanguages();if(!$languages){return array();}$out=array();foreach(array_keys($languages) as $language){$filters=$this->translatedFilters($context,$language);if(!$filters){continue;}$signature=$this->signature($profileId,$language,$filters);if(!isset($approved[strtolower($signature)])&&!AutomaticPublication::allows($profile,$filters)){continue;}$urlResult=$this->buildUrl($profile,$language,$filters,$route);if(empty($urlResult['url'])){continue;}$candidate=$this->candidateFromParts($profile,$signature,$language,$filters,$route,$urlResult['url'],true,false);if(!empty($candidate['sitemap_included'])){$out[$language]=function_exists('apply_filters')?(string)apply_filters('etg_filter_seo_publication_url',(string)$candidate['url']):(string)$candidate['url'];}}$default=sanitize_key($this->languages->defaultLanguage());if($default&&isset($out[$default])){$out['x-default']=$out[$default];}return $out;}
 	public function schemaForContext(array $context,string $canonical='',string $title='',string $description=''):array{$profile=(array)($context['profile']??array());if(empty($profile['publication']['schema'])||!$this->resolved($context)){return array();}if(''===$canonical){$canonical=$this->canonical->build($context,'');}if(''===$title){$title=$this->content->metaTitle($context);}if(''===$description){$description=$this->content->metaDescription($context);}$about=array();foreach((array)($context['terms']??array()) as $term){if(is_array($term)&&!empty($term['name'])){$about[]=array('@type'=>'Thing','name'=>(string)$term['name']);}}$schema=array('@type'=>'CollectionPage','@id'=>$canonical?$canonical.'#etg-filtered-collection':'','url'=>$canonical,'name'=>$title,'description'=>$description,'inLanguage'=>(string)($context['language']??''),'about'=>$about);return array_filter($schema,static function($value){return !(null===$value||''===$value||array()===$value);});}
-	public function invalidateCache():void{$this->candidateCache=array();$this->signatureCache=array();if($this->cache){$this->cache->invalidate();}}
+    public function invalidateCache():void{
+        $this->candidateCache=[];$this->signatureCache=[];
+        if($this->cache)$this->cache->invalidate();
+        if(!$this->discoveryEnabled()||!$this->automaticProfiles()||!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        foreach([self::DISCOVERY_HOOK,self::REFRESH_HOOK] as $hook){
+            $next=wp_next_scheduled($hook);
+            if($next&&$next<=time()+5)continue;
+            if($next&&function_exists('wp_clear_scheduled_hook'))wp_clear_scheduled_hook($hook);
+            if(!wp_next_scheduled($hook))wp_schedule_single_event(time()+5,$hook);
+        }
+    }
 	public function cacheStats():array{return $this->cache?$this->cache->stats():array('contract'=>'etg.dfsb.publication-cache-stats.v1', 'canonical_contract' => 'dfsb.publication-cache-stats.v1','hits'=>0,'misses'=>0,'writes'=>0,'epoch'=>null,'ttl_seconds'=>null);}
 	private function publicationSignatures(array $profile):iterable {
         $key=(string)($profile['id']??'');
@@ -529,17 +480,10 @@ final class PublicationRegistry {
                 $context['result_count']=$count['count'];$context['result_count_source']=$count['source'];
                 $context['result_count_authoritative']=true;$context['result_count_detail']=$count['detail'];
                 $context['publication_count_evidence']=$count;
-                // A synthetic context cannot prove a frontend provider.
-                // Load only an exact fresh observation made by our live request path.
+                // Browser diagnostics share the candidate identity, not its authority.
                 $key=AutomaticPublication::observationKey($context);
                 $result['automatic_observation_key']=$key;
-                if($key!==''&&$this->cache)$context['automatic_browser_evidence']=$this->cache->getBrowserEvidence($key);
                 $result['automatic_render_oracle']=RenderedContentObservation::browserOracle($context,$url,$signature);
-                $observed=$key!==''&&$this->cache?$this->cache->getObservation($key):null;
-                if(is_array($observed)&&AutomaticPublication::observationMatches($context,$count,$observed,time())){
-                    $context['automatic_provider_observation']=$observed;
-                    $result['automatic_observation_expires_at']=$observed['observed_at']+AutomaticPublication::OBSERVATION_TTL;
-                }
             }else{
                 $context['result_count']=null;$context['result_count_authoritative']=false;
                 $context['result_count_source']='automatic_publication_count_recheck_failed';
