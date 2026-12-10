@@ -43,7 +43,7 @@ final class RuntimeTopologyDiscoverer {
             add_action('save_post_jet-smart-filters',[$this,'invalidate'],20,0);
             foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
                 add_action($hook,[$this,'documentMetaChanged'],20,3);
-            add_action('init',[$this,'scheduleScan'],30);
+            add_action('init',[$this,'scheduleScan'],30,0);
             add_action(self::SCAN_HOOK,[$this,'runScan']);
         }
     }

@@ -5,6 +5,7 @@ namespace DynamicFilterSEOBridge\Config {
 }
 namespace {
     class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
+    function add_action($hook,$callback,$priority=10,$acceptedArgs=1){$GLOBALS['fixture_hooks'][$hook][]=['callback'=>$callback,'accepted_args'=>$acceptedArgs];}
     function get_option($k,$default=null){if(isset($GLOBALS['option_reads']))$GLOBALS['option_reads'][]=$k;return $GLOBALS['options'][$k]??$default;}
     function update_option($k,$v,$autoload=false){if(($GLOBALS['fail_option_write']??'')===$k||(!empty($GLOBALS['fail_part_write'])&&str_starts_with($k,'dfsb_topology_part_')))return false;$GLOBALS['options'][$k]=$v;return true;}
     function delete_option($k){unset($GLOBALS['options'][$k]);return true;}
@@ -572,6 +573,10 @@ namespace {
     }
     $class=\DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer::class;
     $worker=new $class();
+    $worker->registerInvalidationHooks();
+    $scheduledHook=array_values(array_filter($GLOBALS['fixture_hooks']['init'],static fn($h)=>$h['callback']===[$worker,'scheduleScan']));
+    check(count($scheduledHook)===1&&$scheduledHook[0]['accepted_args']===0,'WordPress init must not pass its empty action argument into typed delay');
+    ($scheduledHook[0]['callback'])(...array_slice([''],0,$scheduledHook[0]['accepted_args']));
     check(($worker->discover()['scan_state']??'')==='pending'&&wp_next_scheduled($class::SCAN_HOOK),'runtime must not build on page request');
     check(count($GLOBALS['topology_reads'])===0,'public request scanned documents');
     $tick=static function()use($class){wp_clear_scheduled_hook($class::SCAN_HOOK);(new $class())->runScan();};
