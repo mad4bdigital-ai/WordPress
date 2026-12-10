@@ -432,6 +432,42 @@
       ],
       "review_rationale": "Exact immutable predecessor comparison on 4ae03e1534ec6c6997055b912308ed59c3b89010 proves only the single declared release label changed from 0.4.148 to 0.4.149. Preserve all prior rows and original UI archive SHA/bytes. Numeric version and immutable delivery regression execution required; CI-only evidence, no production authorization or live acceptance.",
       "prior_source_blob_sha": "2960cf5acfcb4b52ad94ba25fabd5182451d8dce"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "abd5e2c67b7ca16cd72856fe17692095af56e192",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison against Master 6e416dbfc386c5075e7747e91d7cb44025c4a4c4 verifies only the single release marker changes from 0.4.149 to 0.4.150, matching both current bootstrap declarations. Historical archive hashes and previous review rows remain unchanged. Numeric version and bootstrap successor tests passed; CI-only technical evidence, no live acceptance or owner approval.",
+      "prior_source_blob_sha": "e536fcab145bcb4d5dedecf40bb72369505e649a"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "12113da0259f7275a086dd3ecaa4b364b264dd10",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison against Master 6e416dbfc386c5075e7747e91d7cb44025c4a4c4 verifies only the single release marker changes from 0.4.149 to 0.4.150, matching both current bootstrap declarations. Historical archive hashes and previous review rows remain unchanged. Numeric version and bootstrap successor tests passed; CI-only technical evidence, no live acceptance or owner approval.",
+      "prior_source_blob_sha": "36f8e1d2ba918376a3aa52fc5d6ba5f78b60b8f0"
     }
   ]
 }
