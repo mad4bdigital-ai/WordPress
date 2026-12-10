@@ -249,3 +249,28 @@ check($role->invoke($builder,'destinations',['composition_mode'=>'travel'])==='l
 check($role->invoke($builder,'location_jet',['composition_mode'=>'travel'])==='location_jet','no implicit legacy context role');
 check($role->invoke($builder,'property_city',['taxonomy_rules'=>['property_city'=>['role'=>'location']]])==='location','explicit generic taxonomy remains supported');
 echo 'CANONICAL_SEO_GEOGRAPHY_PASS'.PHP_EOL;
+
+$native=inventory();
+$native['inventory']['query_builder']['queries'][]=['id'=>'42','custom_query_id'=>'','identity_key'=>'42','type'=>'posts','post_types'=>['property'],'post_type_bounded'=>true,'taxonomies'=>['property_city']];
+$native['inventory']['query_builder']['identity_index']=$native['inventory']['query_builder']['queries'];
+$native['inventory']['query_builder']['identity_index_complete']=true;
+$native['inventory']['elementor_topology']=['contract'=>'etg.dfsb.runtime-topology.v1','available'=>true,'native_internal_binding_revision'=>1,'bindings'=>[
+ ['provider'=>'jet-engine','provider_query_id'=>'native-grid','status'=>'verified','query_builder_internal_id'=>'42','query_builder_custom_query_id'=>'','query_type'=>'posts','post_types'=>['property'],'template_ids'=>[9001]]],
+ 'query_surfaces'=>[['template_id'=>9001,'query_id'=>'native-grid','content_provider'=>'jet-engine','widget_type'=>'jet-smart-filters-checkboxes']]];
+$GLOBALS['etg_listing_config_test_meta'][9001]=json_encode([['id'=>'native','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'native-grid','custom_query'=>'yes','custom_query_id'=>'42']]]);
+$np=$profile;$np['routes']=[['provider'=>'jet-engine','query_id'=>'native-grid']];
+refreshFingerprint($native);
+$out=$r->analyze($native,['properties'=>$np]);
+check($out['summary']['blocking']===0&&in_array('profile_query_binding_verified',array_column($out['findings'],'code'),true),'native snapshot binding reconciliation failed');
+$proposal=$planner->plan($native,['properties'=>$np])['proposals']['properties'];
+check($proposal['safe_to_apply']&&$proposal['route_evidence'][0]['query_builder_internal_id']==='42'&&$proposal['proposed_profile']['routes'][0]['query_builder_query_id']==='','planner invented custom ID');
+check($proposal['proposed_profile']['enabled']===false,'planner granted publication');
+$bare=$np;$bare['routes'][0]['query_id']='42';
+check($r->analyze($native,['properties'=>$bare])['summary']['blocking']>0,'bare internal ID accepted by reconciliation');
+$bad=$native;$bad['inventory']['elementor_topology']['query_surfaces'][0]['template_id']=9002;refreshFingerprint($bad);
+check(!$planner->plan($bad,['properties'=>$np])['proposals']['properties']['safe_to_apply'],'cross document accepted');
+$bad=$native;$bad['inventory']['elementor_topology']['truncated']=true;refreshFingerprint($bad);
+check(!$planner->plan($bad,['properties'=>$np])['proposals']['properties']['safe_to_apply'],'partial topology accepted');
+$bad=$native;$bad['inventory']['query_builder']['identity_index'][]=$bad['inventory']['query_builder']['identity_index'][2];
+check(!\DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding::resolve('jet-engine','native-grid',$np['routes'][0],$bad['inventory']['query_builder'],$bad['inventory']['elementor_topology']),'duplicate internal identity accepted');
+echo 'NATIVE_INVENTORY_BINDING_PASS'.PHP_EOL;

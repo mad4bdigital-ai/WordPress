@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\Diagnostics;
 
+require_once __DIR__.'/InventoryNativeQueryBinding.php';
+
 final class InventoryProfilePlanner {
     const CONTRACT = 'etg.dfsb.inventory-profile-plan.v1';
     const MAX_PROFILES = 50;
@@ -39,7 +41,7 @@ final class InventoryProfilePlanner {
                     $blocked[] = 'route_identity_missing';
                     continue;
                 }
-                $resolved = $this->resolveRoute( $provider, $providerQueryId, $route, $identityIndex, $conflicts, $topology );
+                $resolved = $this->resolveRoute( $provider, $providerQueryId, $route, $identityIndex, $conflicts, $topology, $queryBuilder );
                 if ( empty( $resolved['resolved'] ) ) {
                     $routeEvidence[] = $resolved;
                     $blocked[] = (string) ( $resolved['reason'] ?? 'route_unresolved' );
@@ -116,7 +118,7 @@ final class InventoryProfilePlanner {
         );
     }
 
-    private function resolveRoute( string $provider, string $providerQueryId, array $route, array $identityIndex, array $conflicts, array $topology ): array {
+    private function resolveRoute( string $provider, string $providerQueryId, array $route, array $identityIndex, array $conflicts, array $topology, array $builder=[] ): array {
         $explicit = $this->key( (string) ( $route['query_builder_query_id'] ?? '' ) );
         $queryId = '';
         $source = '';
@@ -127,6 +129,8 @@ final class InventoryProfilePlanner {
             $queryId = $providerQueryId;
             $source = 'provider_query_id_equals_query_builder_custom_id';
         } else {
+            $native=InventoryNativeQueryBinding::resolve($provider,$providerQueryId,$route,$builder,$topology);
+            if($native){return ['resolved'=>true,'provider'=>$provider,'provider_query_id'=>$providerQueryId,'query_builder_query_id'=>'','query_builder_internal_id'=>$native['query_builder_internal_id'],'query_type'=>'posts','post_types'=>$this->keys($native['query']['post_types']),'source'=>$native['source'],'reason'=>'verified'];}
             $matches = array();
             foreach ( (array) ( $topology['bindings'] ?? array() ) as $binding ) {
                 if ( ! is_array( $binding ) || 'verified' !== (string) ( $binding['status'] ?? '' ) ) { continue; }
