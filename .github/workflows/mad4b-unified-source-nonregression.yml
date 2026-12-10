@@ -177,6 +177,7 @@ jobs:
           php ops/adaptive-css-dependency-epoch-20261116/tests/test-adaptive-epoch.php wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-asset-intelligence.php
           php wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/contract.php
           php tests/composite-media-integrity-gallery-contract.php
+          php tests/composite-media-integrity-gallery-contract.php --native
           # Site-native origin cache admission, candidate-only Nginx
           # segmentation and Wayfatours provider evidence remain isolated.
           python3 ops/adaptive-css-dependency-epoch-20261116/test-nginx-accept-family.py

@@ -152,6 +152,9 @@ jobs:
             read -r preview editor admin ajax <<< "$mode"
             for plugin in need-help single-reviews home-reviews; do
               MAD4B_TEST_PLUGIN="$plugin" MAD4B_TEST_PREVIEW="$preview" MAD4B_TEST_EDITOR="$editor" MAD4B_TEST_ADMIN="$admin" MAD4B_TEST_AJAX="$ajax" php tests/native-visibility-preview/preview-guards.php
+              if [[ "$plugin" != home-reviews ]]; then
+                MAD4B_TEST_PLUGIN="$plugin" MAD4B_TEST_PREVIEW="$preview" MAD4B_TEST_EDITOR="$editor" MAD4B_TEST_ADMIN="$admin" MAD4B_TEST_AJAX="$ajax" php tests/native-visibility-preview/preview-guards.php --native
+              fi
             done
           done
 

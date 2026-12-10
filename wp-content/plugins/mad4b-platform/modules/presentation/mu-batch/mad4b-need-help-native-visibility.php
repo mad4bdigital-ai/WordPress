@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B — Company-Aware Need Help Visibility
  * Description: Show Help sections only when company support destinations are configured; supports WPML and all public templates.
- * Version: 1.0.1
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 
@@ -12,7 +12,23 @@ final class MAD4B_Need_Help_Visibility_V1 {
     private static array $documents = [];
 
     private static function frontend(): bool {
-        return !is_admin() && !wp_doing_ajax() && !is_preview();
+        if (is_admin() || wp_doing_ajax()) return false;
+        // WordPress post previews should reflect published visibility.
+        // Elementor's live editor stays exempt so authors can adjust templates.
+        static $is_editor = null;
+        if ($is_editor === null) {
+            $is_editor = false;
+            try {
+                if (class_exists('\\Elementor\\Plugin') &&
+                    isset(\Elementor\Plugin::$instance->editor) &&
+                    method_exists(\Elementor\Plugin::$instance->editor, 'is_edit_mode')) {
+                    $is_editor = (bool) \Elementor\Plugin::$instance->editor->is_edit_mode();
+                }
+            } catch (\Throwable $ignored) {
+                $is_editor = false;
+            }
+        }
+        return !$is_editor;
     }
 
     public static function valid_destination($raw): bool {

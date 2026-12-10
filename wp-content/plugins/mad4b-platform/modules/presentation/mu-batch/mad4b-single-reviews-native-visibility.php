@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B — Universal Reviews Section Visibility
  * Description: Dynamically suppress only empty Elementor Reviews sections across page types, WPML and companies.
- * Version: 2.0.0
+ * Version: 2.0.1
  */
 defined('ABSPATH') || exit;
 
@@ -12,7 +12,23 @@ final class MAD4B_Universal_Reviews_Visibility_V2 {
     private static array $cache_policy = [];
 
     private static function is_frontend(): bool {
-        return !is_admin() && !wp_doing_ajax() && !is_preview();
+        if (is_admin() || wp_doing_ajax()) return false;
+        // WordPress post previews should reflect published visibility.
+        // Elementor's live editor stays exempt so authors can adjust templates.
+        static $is_editor = null;
+        if ($is_editor === null) {
+            $is_editor = false;
+            try {
+                if (class_exists('\\Elementor\\Plugin') &&
+                    isset(\Elementor\Plugin::$instance->editor) &&
+                    method_exists(\Elementor\Plugin::$instance->editor, 'is_edit_mode')) {
+                    $is_editor = (bool) \Elementor\Plugin::$instance->editor->is_edit_mode();
+                }
+            } catch (\Throwable $ignored) {
+                $is_editor = false;
+            }
+        }
+        return !$is_editor;
     }
 
     private static function has_content(): bool {

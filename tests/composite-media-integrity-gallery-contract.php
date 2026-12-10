@@ -22,7 +22,10 @@ $GLOBALS['wpdb']=new class {
  function prepare($sql,...$args){return $sql;}
  function get_var($query){return $GLOBALS['test_raw'];}
 };
-require __DIR__.'/../wp-content/mu-plugins/mad4b-media-composite-integrity.php';
+$source = in_array('--native',$argv??[],true)
+ ? '/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'
+ : '/wp-content/mu-plugins/';
+require dirname(__DIR__).$source.'mad4b-media-composite-integrity.php';
 $tests=0;
 function fixture($input,$want,$kind='post',$raw=null){
  global $tests;
