@@ -31,8 +31,18 @@ def bind(repo, package, verdict_path, source, version, run_id):
             or verdict.get('source_commit_sha') != source
             or verdict.get('owner_attestation_required_for_exact_head') is not False
             or any(verdict.get(k) is not True for k in (
-                'repository_release_ready', 'repository_merge_gate_ready', 'repository_governance_ready'))
+                'repository_merge_gate_ready', 'repository_governance_ready'))
             or verdict.get('production_authorized') is not False):
+        raise ValueError('exact master release verdict not ready')
+    if 'component_release_evidence' in verdict:
+        component = verdict['component_release_evidence'].get(SLUG, {})
+        if (component.get('source_commit_sha') != source or component.get('version') != version
+                or component.get('archive_sha256') != sha(package.read_bytes())
+                or component.get('package_verified') is not True or component.get('ready') is not True
+                or component.get('review_only') is not True or component.get('deployment_authorized') is not False):
+            raise ValueError('exact DFSB component release evidence not ready')
+    elif verdict.get('repository_release_ready') is not True:
+        # Historical signed verdicts retain their original verification contract.
         raise ValueError('exact master release verdict not ready')
     checks = verdict.get('critical_checks')
     if not isinstance(checks, dict) or not checks or len(checks) != verdict.get('critical_check_count'):
