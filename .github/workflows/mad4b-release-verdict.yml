@@ -1003,6 +1003,14 @@ jobs:
           dfsb_required = any(fnmatch.fnmatch(path, pattern) for path in changed for pattern in dfsb_trigger_patterns)
           if dfsb_required:
               required = list(required) + ['DFSB neutral exact source contract']
+          import unittest
+          suite=unittest.defaultTestLoader.loadTestsFromName('tools.test_component_release_evidence')
+          if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+              raise SystemExit('component release evidence regression failed')
+          from tools.component_release_evidence import changed_slugs, PACKAGE_CHECK
+          plugin_slugs = changed_slugs(changed)
+          if plugin_slugs:
+              required = list(required) + [PACKAGE_CHECK]
           # Every exact-head release must have shared runtime portability evidence.
           required = list(required) + ['Shared runtime brand portability']
           required = list(dict.fromkeys(required))
@@ -1015,6 +1023,7 @@ jobs:
                   'artifact_required': artifact_required,
                   'content_hub_artifact_required': content_hub_required,
                   'dfsb_check_required': dfsb_required,
+                  'plugin_slugs': plugin_slugs,
                   'changed_files': changed,
                   'required_checks': required,
                   'bootstrap_exception': bootstrap_exception,
@@ -1462,6 +1471,15 @@ jobs:
                   hub_artifact_error=str(exc)
                   hub_artifact={'verified':False,'reason':hub_artifact_error}
 
+          from tools.component_release_evidence import collect
+          event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+          component_base=(event.get('before') if os.environ.get('GITHUB_EVENT_NAME')=='push'
+                          else os.environ.get('BASE_SHA'))
+          component_evidence, component_errors=collect(
+              Path.cwd(), source=os.environ['SOURCE_SHA'], base=component_base,
+              paths=scope.get('changed_files',[]), dfsb_required=bool(scope.get('dfsb_check_required')),
+              jobs=latest, ready=merge_gate_ready and governance_ready)
+
           # Reporting only: do not feed either snapshot into merge/release predicates.
           from tools.capture_exact_head_action_jobs import release_startup_diagnostics
           current_startup_diagnostics=release_startup_diagnostics(
@@ -1507,6 +1525,8 @@ jobs:
               'governance_apply_repair_bootstrap_status':governance_apply_repair_status,
               'context_authority_affecting':bool(scope.get('context_authority_affecting')),
               'repository_merge_gate_ready':merge_gate_ready,
+              'component_release_evidence':component_evidence,
+              'component_release_errors':component_errors,
               'repository_release_ready':bool(
                   merge_gate_ready
                   and governance_ready
@@ -1574,6 +1594,8 @@ jobs:
           verdict=json.load(open('MAD4B-RELEASE-VERDICT.json',encoding='utf-8'))
           if verdict.get('repository_merge_gate_ready') is not True:
               raise SystemExit('repository merge gate is not ready')
+          if verdict.get('component_release_errors'):
+              raise SystemExit('exact component package evidence failed: '+json.dumps(verdict['component_release_errors'],sort_keys=True))
           if (verdict.get('artifact_required') or verdict.get('content_hub_artifact_required')) and verdict.get('repository_release_ready') is not True:
               raise SystemExit('repository release artifact identity or repository governance is not ready')
           print('repository release verdict enforcement: PASS')

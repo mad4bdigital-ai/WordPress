@@ -64,6 +64,38 @@ class BindingTests(unittest.TestCase):
         self.row['repository_release_ready']=False
         with self.assertRaises(ValueError):self.invoke()
 
+    def component(self):
+        self.row['repository_release_ready'] = False
+        self.row['component_release_evidence'] = {self.slug: {
+            'source_commit_sha': self.head, 'version': '0.4.20',
+            'archive_sha256': sha(self.package.read_bytes()), 'package_verified': True,
+            'ready': True, 'review_only': True, 'deployment_authorized': False}}
+        return self.row['component_release_evidence'][self.slug]
+
+    def test_component_independent_of_control_plane(self):
+        self.component()
+        self.assertFalse(self.invoke()['authorizing'])
+
+    def test_component_missing_or_mismatched(self):
+        for field, bad in [('source_commit_sha', '0'*40), ('archive_sha256', '0'*64),
+                           ('version', '0.4.21'), ('ready', False), ('package_verified', False),
+                           ('deployment_authorized', True), ('review_only', False)]:
+            with self.subTest(field=field):
+                self.component()[field] = bad
+                with self.assertRaises(ValueError):
+                    self.invoke()
+        self.component()
+        self.row['component_release_evidence'] = {}
+        self.row['repository_release_ready'] = True
+        with self.assertRaises(ValueError):
+            self.invoke()
+
+    def test_component_still_requires_common_checks(self):
+        self.component()
+        self.row['repository_merge_gate_ready'] = False
+        with self.assertRaises(ValueError):
+            self.invoke()
+
     def test_pr_verdict(self):
         self.row['owner_attestation_required_for_exact_head']=True
         with self.assertRaises(ValueError):self.invoke()
