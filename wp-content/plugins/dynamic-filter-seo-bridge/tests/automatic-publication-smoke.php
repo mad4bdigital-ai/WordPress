@@ -458,7 +458,10 @@ namespace {
         $resumed=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(static function()use(&$documents){return $documents;},static function()use(&$queries){return $queries;});
         $step=$resumed->scanBatch($checkpoint,100);$ticks++;
         $checkpoint=json_decode(json_encode($checkpoint),true);
-        if(($step['scan_state']??'')==='pending')check(!$step['available']&&!$step['bindings']&&$step['truncated'],'partial scan exposed binding');
+        if(($step['scan_state']??'')==='pending'){
+            check(!$step['available']&&!$step['bindings']&&$step['truncated'],'partial scan exposed binding');
+            check($step['documents_processed']===$ticks*100,'resume cursor not monotonic');
+        }
     }while(($step['scan_state']??'')==='pending'&&$ticks<10);
     check($ticks===7&&$step===$large&&$checkpoint===[],'resumed scan differs from full scan');
     $checkpoint=[];$first=$topology->scanBatch($checkpoint,100);

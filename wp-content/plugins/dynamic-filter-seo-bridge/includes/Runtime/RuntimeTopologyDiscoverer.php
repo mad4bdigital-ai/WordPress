@@ -123,7 +123,13 @@ final class RuntimeTopologyDiscoverer {
                 &&($complete['build']??null)===$this->buildIdentity()
                 &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
                 &&is_array($complete['snapshot']??null)){
-                return $complete['snapshot'];
+                // An edit to a Query Builder record can bypass WP post hooks.
+                // Recheck live query identities before reusing a topology binding.
+                try{
+                    $queries=$this->queries();
+                    if(!empty($queries['available'])&&($complete['snapshot']['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))
+                        return $complete['snapshot'];
+                }catch(\Throwable $error){}
             }
             $this->scheduleScan(1);
             return $this->pendingResult();
@@ -169,7 +175,7 @@ final class RuntimeTopologyDiscoverer {
 
         if($checkpoint){
             foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned'] as $key)
-                $key=$checkpoint[$key];
+                ${$key}=$checkpoint[$key];
         }else{
         foreach ( $templates['items'] as $template ) {
             $templateId = absint( $template['id'] ?? 0 );
@@ -195,7 +201,10 @@ final class RuntimeTopologyDiscoverer {
             $templateId = absint( $scan['template_id'] ?? 0 );
             if ( ! $templateId || isset( $scanned[$templateId] ) ) { continue; }
             $raw=$scan['data']??null;
-            if($raw===null)$raw=get_post_meta($templateId,'_elementor_data',true);
+            if($raw===null){
+                $raw=get_post_meta($templateId,'_elementor_data',true);
+                if(!empty($GLOBALS['wpdb']->last_error))$truncated=true;
+            }
             $data=$this->normalizeTemplateData($raw);
             // An invalid stored document is not proof of absence.
             if(is_string($raw)&&trim($raw)!==''&&json_last_error()!==JSON_ERROR_NONE)$truncated=true;
@@ -282,6 +291,7 @@ final class RuntimeTopologyDiscoverer {
         $bindings = $this->normalizeBindings( $bindings );
         $drift = $this->providerGroupDrift( $bindings, $querySurfaces, $queryIndex );
         $result = array(
+            'query_fingerprint'=>$fingerprint,
             'contract' => self::CONTRACT,
             'native_internal_binding_revision'=>1,
             'topology_scan_revision'=>3,
