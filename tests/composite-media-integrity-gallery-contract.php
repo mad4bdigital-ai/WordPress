@@ -12,13 +12,19 @@ $GLOBALS['testdir']=sys_get_temp_dir().'/mad4b-gallery-contract-'.getmypid();
 mkdir($GLOBALS['testdir'].'/2025/12',0770,true);
 file_put_contents($GLOBALS['testdir'].'/2025/12/exists.jpg','test-fixture');
 function wp_get_upload_dir(){return ['basedir'=>$GLOBALS['testdir'],'baseurl'=>'https://wayfatours.com/wp-content/uploads'];}
+function get_taxonomies($args,$format){return [];}
+function get_post_types($args,$format){return ['units'];}
+function apply_filters($name,$default,...$args){return $name==='wpml_element_trid'?($args[0]===11?10:$args[0]):$default;}
+function is_wp_error($value){return $value instanceof WP_Error;}
 function get_post_type($id){return in_array($id,[101,102],true)?'attachment':'units';}
 function get_post_mime_type($id){return 'image/jpeg';}
 function get_attached_file($id){return $id===101?$GLOBALS['testdir'].'/2025/12/exists.jpg':($id===102?$GLOBALS['testdir'].'/2025/12/exists.jpg':false);}
 function get_term_meta($id,$key,$single=true){return $GLOBALS['test_value'];}
 function get_post_meta($id,$key,$single=true){return $GLOBALS['test_value'];}
 $GLOBALS['wpdb']=new class {
- public string $termmeta='wp_termmeta';public string $postmeta='wp_postmeta';
+ public string $termmeta='wp_termmeta';public string $postmeta='wp_postmeta';public string $posts='wp_posts';public string $last_error='';
+ public array $ids=[10,11,12,13];
+ function get_col($query){return $this->ids;}
  function prepare($sql,...$args){return $sql;}
  function get_var($query){return $GLOBALS['test_raw'];}
 };
@@ -50,5 +56,16 @@ fixture($foreignLocal,['local_missing_count'=>0,'external_unresolved_count'=>0,'
 fixture('101,'.$local.','.$remote,['local_missing_count'=>0,'external_unresolved_count'=>1,'issues'=>['gallery_stored_foreign_host','gallery_external_source_unresolved','gallery_foreign_host_media']]);
 fixture('https://wayfatours.com/wp-content/uploads/../private.txt',['local_missing_count'=>0,'issues'=>['gallery_invalid_url']]);
 fixture($local,['local_missing_count'=>0,'raw_foreign_count'=>1,'issues'=>['gallery_stored_foreign_host']], 'term',$foreignLocal);
+// Signals aggregate distinct WPML families and preserve incomplete scans.
+$GLOBALS['test_value']='101,102,101';$GLOBALS['test_raw']=$GLOBALS['test_value'];
+$signals=MAD4B_Composite_Media_Integrity_V1::signals([]);
+if(array_column($signals,'code')!==['gallery_shared_across_distinct_posts'])throw new RuntimeException('Distinct family aggregation failed');
+$tests++;
+$GLOBALS['wpdb']->ids=[10,11,12];
+if(MAD4B_Composite_Media_Integrity_V1::signals([])!==[])throw new RuntimeException('Translated family counted twice');
+$tests++;
+$GLOBALS['wpdb']->last_error='fixture query failed';
+if(MAD4B_Composite_Media_Integrity_V1::signals([])!==[]||empty($GLOBALS['mad4b_configuration_discovery_incomplete']))throw new RuntimeException('Incomplete scan not preserved');
+$tests++;
 file_put_contents('php://stdout',json_encode(['contract'=>'mad4b.composite-media-integrity-gallery-regression.v1','pass'=>$tests])."\n");
 unlink($GLOBALS['testdir'].'/2025/12/exists.jpg');rmdir($GLOBALS['testdir'].'/2025/12');rmdir($GLOBALS['testdir'].'/2025');rmdir($GLOBALS['testdir']);

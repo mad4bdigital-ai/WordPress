@@ -1,4 +1,11 @@
 {
+  "00c83ef56400d52d799ce351661111998d7132057a60cb653f9a97259b9890d7": {
+    "reason": "Native navigation invalidation selects published Elementor documents with the native menu marker; fixture proves targeted cache metadata removal, unrelated cache preservation, scoped event and request deduplication.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
   "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
     "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
     "scope": "shared_runtime",
@@ -205,6 +212,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "48ac9b45ec0cfbf1493a5769aad140d0150c9c08b716d3d2beafb1b0616dc271": {
+    "reason": "Native ranking queries distinct published password-free tours using exact local destinations and WPML language. Fixture verifies argument order, duplicate IDs, unrelated taxonomy rejection and error fallback.",
+    "scope": "web_only",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
   "4990f8e26518a08ef7f3d8c596e32f9b10692015c767c1a28767d37ae0e0b2d3": {
     "reason": "Component observation storage is site-scoped, bounded and non-authorizing; the existing hermetic local-import fixture validates site origin, freshness, symlink refusal, locale completeness and preservation of the last valid observation. No browser execution or production permission is introduced.",
     "scope": "shared_runtime",
@@ -273,6 +287,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "6601eb7f86343c0bdfabc6ded772aa67cfb880da3ce60f257feb0a2379cfe7ad": {
+    "reason": "Restored Master 1.0.1 composite inspection classifies raw gallery storage, local attachment files and external dependencies. Native-only fixture covers valid and missing IDs, local and remote paths and invalid traversal without content writes.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-composite-media-dependency-hermetic.php"
+    ]
+  },
   "671f9175fcea6831658fcc985baf0619dc805907153f571aa14c0b3ee8dcffbd": {
     "reason": "Query preparation still requires current WordPress manage_options before provider or database access. The newly integrated existing behavioral-recertification path is scoped to its request-local provider, exact ability and target-input digest; ordinary uncertified calls remain denied. Journal-bound execution retains preimage, local semantic identity and exact CAS requirements. Exact-head isolated bridge and public recertification fixtures exercise admin/ticket denial, successful exact journal undo, uncertain effects without evidence issuance and scope cleanup. This review is CI source/fixture evidence only, not runtime certification or a production grant.",
     "scope": "shared_runtime",
@@ -331,6 +352,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "7b5ae159bbc13aa0f86558ad0ec7e8d651a7d3bc6e6cf5f4eb5fad4df506a24e": {
+    "reason": "Native dirty tracking is restricted to Elementor metadata on non-revision documents; fixture verifies unrelated changes cause no option write and exact document identity is recorded.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
   "7c012a1869791933a9096292734eeacb738150488b51e5286becf8f5c88124fa": {
@@ -412,6 +440,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "a03f228b658667c6dd0b9bf63960f2f892f155bac4c3b1edd91a350575f95214": {
+    "reason": "Native gallery advisory reads published tour gallery hashes under the readiness policy; fixture verifies translation-family deduplication, unrelated policy rejection and incomplete scan evidence without content writes.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
   "a04643c5f52e5fd9e5fe12a0b22d9b6cc0a41da4571b0347c5740f6bedbbd60a": {
@@ -501,6 +536,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php"
     ]
   },
+  "b4ee7b2131868beeb83b9fe5703ddad0f00cd28341795df95b5d044a8d600e7e": {
+    "reason": "Native review refresh targets the template family and matching published Elementor consumers; fixture verifies unique cache invalidation and scoped post purge, without purge-all or unrelated metadata writes.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
   "b75b963175f8677f28b41ff5ea45689c8e7f4c3aede9d6453de4d89b975bd21c": {
     "reason": "Exact mapped Property meal-base save callback: nonce, edit_post capability, autosave, mapped property type and validated meal term are checked before one scoped metadata write/delete. The native package lab executes valid save, invalid nonce, unauthorized actor, wrong post type and read-only recommendation semantics. This CI review grants no checkout or supplier-cost authority.",
     "scope": "shared_runtime",
@@ -528,6 +570,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
+  "bedaebcc546b1c302a7b7b5301e98c7c88798c0ed47c5a5ae434112a5b55a66a": {
+    "reason": "Native form rendering validates the configured numeric shortcode and reads the exact published form; invalid and draft forms are hidden from visitors and only administrators see a warning. Isolated fixture proves no stored mutation.",
+    "scope": "web_only",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
   "c194d0efed57fa0536eaf6b188414aa2b3d19be406fcd26568f1142bbb64c678": {
@@ -564,6 +613,13 @@
     "scope": "web_only",
     "tests": [
       "tests/mad4b-meta-admin-toolkit-hermetic.php"
+    ]
+  },
+  "c8dfd4cc442bf329325338de505f19baf4f2f4d245e62c05a2ee530f2eddcaa1": {
+    "reason": "Native stage save preserves edit capability, nonce, revision and cruise exclusions. Fixture verifies only existing itinerary rows receive validated times and invalid reverse intervals are removed from stage metadata.",
+    "scope": "web_only",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
   "caf4b8538640f5560998f743c4c0b050a3b25e91d2ef164c7d17f2c1f0210c11": {
@@ -647,6 +703,13 @@
       "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
     ]
   },
+  "eec66d3f6dcbae8af916b45d1e7188ac556401a52b611106fa051df6727f9c4d": {
+    "reason": "Native composite signal collection aggregates distinct WPML gallery families and marks database read failures incomplete. Native-only fixture tests translated-family collapse, distinct-family advisory and query failure; no content mutation.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-composite-media-dependency-hermetic.php"
+    ]
+  },
   "eecc2196ed154d3edbd1f367b436bc59a719df9c50149d5d1f5d1c38a147dc24": {
     "reason": "Schema lifecycle failure recording uses bounded retry attempts, native WP-Cron scheduling and the existing lifecycle option. It preserves a failed state rather than treating an incomplete migration as ready and does not add execution authority.",
     "scope": "shared_runtime",
@@ -681,6 +744,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "f9bc5d4d134cfbf59d06e986c7c1fbbaeee5566e0fef408f52ee4aaf724c2b25": {
+    "reason": "Native copy inventory reads Elementor source and language metadata; fixture verifies read-only preview, explicit inventory persistence and dirty acknowledgement with no content edits. Database failure/concurrency and live certification are not established by this fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
   "fb1b6bfd4747b6aab123cdedce81247dacc5f25820d66d2501133c8d97acd626": {
