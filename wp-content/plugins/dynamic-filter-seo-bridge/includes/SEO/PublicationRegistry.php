@@ -20,7 +20,7 @@ use WP_Term;
 
 final class PublicationRegistry {
 	private const MAX_PUBLICATION_URLS = 500;
-	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array(); private $renderObserver; private $liveObservationCache=array();
+	private $config; private $profiles; private $builder; private $policy; private $content; private $gallery; private $languages; private $countProbe; private $canonical; private $cache; private $candidateCache=array(); private $signatureCache=array();
 	public function __construct(Configuration $config,ProfileRegistry $profiles,FilterContextBuilder $builder,IndexingPolicy $policy,ContentComposer $content,GalleryComposer $gallery,LanguageResolverInterface $languages,PublicationResultCountProbe $countProbe,CanonicalBuilder $canonical,?PublicationCache $cache=null){$this->config=$config;$this->profiles=$profiles;$this->builder=$builder;$this->policy=$policy;$this->content=$content;$this->gallery=$gallery;$this->languages=$languages;$this->countProbe=$countProbe;$this->canonical=$canonical;$this->cache=$cache;}
     private $discoveryInventory;
     private function inventory():?DiscoveryInventory{
@@ -95,7 +95,7 @@ final class PublicationRegistry {
             }
             $this->cache->set('automatic-discovery-cursor',['next'=>$ids[($index+1)%count($ids)]]);
             $this->signatureCache=[];
-            // Evidence refresh runs on its independent event.
+            // Native evaluation runs on its independent event.
         } catch (\Throwable $error) {
             // Retain the previous cursor on discovery failure; try again on the next event.
         } finally {
@@ -223,7 +223,7 @@ final class PublicationRegistry {
         return $plan;
     }
 
-    /** Rotate eligible profiles independently of HTTP refresh and discovery. */
+    /** Rotate eligible profiles independently of native evaluation and discovery. */
     private function nextBrowserPlan():array{
         $profiles=$this->automaticProfiles();
         if(!$profiles)return ['state'=>'empty'];
@@ -257,16 +257,7 @@ final class PublicationRegistry {
         return ['state'=>'stored','status'=>$row['status'],'authorizing'=>false];
     }
 
-    public function observeElementorWidget($html,$widget) {
-        if(!is_string($html) || !$this->config->enabled() || ($_SERVER['REQUEST_METHOD']??'')!=='GET'
-            || (function_exists('is_admin') && is_admin()) || (function_exists('is_user_logged_in') && is_user_logged_in())
-            || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) return $html;
-        if(!$this->renderObserver)$this->renderObserver=new RenderedContentObservation();
-        $this->renderObserver->capture($html);
-        return $html;
-    }
-
-    public function withLiveRenderEvidence(array $context): array {
+    public function withNativeCount(array $context): array {
         if(!AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
             ||empty($context['active'])||empty($context['runtime_ready'])||empty($context['scope_valid']))return $context;
         $probe=$this->countProbe->resolve($context);
@@ -279,46 +270,6 @@ final class PublicationRegistry {
         return $context;
     }
 
-    public function observeLiveProvider(): void {
-        if (!$this->cache || !$this->config->enabled()
-            || (function_exists('is_admin') && is_admin())
-            || (function_exists('wp_doing_ajax') && wp_doing_ajax())
-            || (function_exists('wp_doing_cron') && wp_doing_cron())
-            || (defined('REST_REQUEST') && REST_REQUEST) || (defined('WP_CLI') && WP_CLI)
-            || (function_exists('is_user_logged_in') && is_user_logged_in())
-            || (function_exists('is_preview') && is_preview())
-            || (function_exists('is_404') && is_404())
-            || ($_SERVER['REQUEST_METHOD']??'')!=='GET' || http_response_code()!==200) return;
-        try {
-            // Rebuild at the end of the actual request; never use a synthetic URI.
-            $context=$this->builder->build();
-            if(!AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
-                || empty($context['provider_server_observed']) || empty($context['provider_observation_matches_url'])) return;
-            $probe=$this->countProbe->resolve($context);
-            $now=time();$row=AutomaticPublication::liveObservation($context,$probe,$now);
-            if(!$row) return;
-            $rendered=$this->renderObserver?$this->renderObserver->proof($context):'';
-            if($rendered!=='') {
-                $row['server_rendered_content']=true;
-                $row['rendered_content_digest']=$rendered;
-            }
-            $token=(string)($_SERVER['HTTP_X_DFSB_OBSERVATION_TOKEN']??'');
-            $correlated=AutomaticEvidenceRefresh::pendingMatches($token,$row['key']);
-            if($correlated)$row['refresh_token_hash']=hash('sha256',$token);
-            $prior=$this->cache->getObservation($row['key']);
-            if(!$correlated&&is_array($prior) && AutomaticPublication::observationMatches($context,$probe,$prior,$now)
-                && ($prior['rendered_content_digest']??'')===($row['rendered_content_digest']??'')
-                && $now-$prior['observed_at']<300){
-                return;
-            }
-            if($this->cache->setObservation($row['key'],$row)){
-                if($correlated)AutomaticEvidenceRefresh::acknowledge($token,$row['key']);
-                // Preserve observations for troubleshooting only.
-            }
-        } catch (\Throwable $error) {
-            // Observation unavailable: do not affect the response or claim proof.
-        }
-    }
 	public function candidates(int $limit=50,bool $persistCache=true):array{$limit=max(1,min(self::MAX_PUBLICATION_URLS,$limit));$out=array();foreach($this->profiles->all() as $profile){$profileLimit=max(1,min($limit,(int)($profile['publication']['max_preview_urls']??50)));$profileCount=0;foreach($this->publicationSignatures($profile) as $signature){if(count($out)>=$limit){break 2;}if($profileCount>=$profileLimit){break;}$out[]=$this->candidateForSignature((array)$profile,(string)$signature,false,$persistCache);$profileCount++;}}return $out;}
     private function publicationEpoch():string{
         // Build identity is small, and guarded boot has already verified it.
@@ -440,7 +391,7 @@ final class PublicationRegistry {
             foreach($this->automaticProfiles() as $id=>$profile){
                 $inventory->invalidateNativeTerm($id,$this->config->revision(),$taxonomy,$slug);
             }
-            $this->candidateCache=[];$this->signatureCache=[];$this->liveObservationCache=[];
+            $this->candidateCache=[];$this->signatureCache=[];
             // Legacy manual candidate transients may contain term copy.
             PublicationCache::deleteTrackedTransients();
             $this->requestRefreshSoon();
@@ -465,7 +416,7 @@ final class PublicationRegistry {
                 $inventory->invalidateNativeProfile($id,$this->config->revision());
                 $affected=true;
             }
-            $this->candidateCache=[];$this->signatureCache=[];$this->liveObservationCache=[];
+            $this->candidateCache=[];$this->signatureCache=[];
             PublicationCache::deleteTrackedTransients();
             if($affected){
                 $this->requestRefreshSoon();

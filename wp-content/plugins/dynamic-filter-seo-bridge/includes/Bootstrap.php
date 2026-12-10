@@ -140,16 +140,6 @@ final class Bootstrap {
         add_action(PublicationRegistry::DISCOVERY_HOOK,array($publication,'discoverNextBatch'));
         add_action('init',array($publication,'scheduleRefresh'),30);
         add_action(PublicationRegistry::REFRESH_HOOK,array($publication,'refreshEvidence'));
-        if($globalRuntimeEnabled){
-            foreach($profiles->all() as $profile){
-                if(!empty($profile['enabled'])&&!empty($profile['publication']['auto_publish'])&&!empty($profile['publication']['metadata'])){
-                    add_action('shutdown',array($publication,'observeLiveProvider'),20);
-                    add_filter('elementor/widget/render_content',array($publication,'observeElementorWidget'),999,2);
-                    break;
-                }
-            }
-        }
-
         // Legacy Alpha13 CI marker only; diagnostics intentionally use the new non-persistent form instead of $topology->discover(false).
         // Diagnostics are read-only: bypass persistent topology cache for both
         // operational and catalog inventory surfaces.
@@ -170,7 +160,7 @@ final class Bootstrap {
         (new BrowserAcceptanceProvider($acceptanceProvider,function():array{return \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();}))->register();
 
         $provider=array($this,'context');
-        $seoProvider=function()use($publication):array{return $publication->withLiveRenderEvidence($this->context());};
+        $seoProvider=function()use($publication):array{return $publication->withNativeCount($this->context());};
         $evidenceProvider=function():array{return$this->builder?$this->builder->buildEvidence():array();};
         $slots=new ContentSlotRegistry('alpha13'===(string)$this->config->get('compatibility_profile',''));
         $catalog=new InventoryContentCatalog();

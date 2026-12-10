@@ -15,9 +15,7 @@ namespace {
     function wp_next_scheduled($hook){return $GLOBALS['scheduled'][$hook]??false;}
     function wp_schedule_single_event($when,$hook){$GLOBALS['scheduled'][$hook]=$when;$GLOBALS['schedule_calls']++;return true;}
     function wp_clear_scheduled_hook($hook){unset($GLOBALS['scheduled'][$hook]);}
-    function wp_safe_remote_get($url,$args){$GLOBALS['http_requests'][]=[$url,$args];if(isset($GLOBALS['origin_fixture']))($GLOBALS['origin_fixture'])($url,$args);return ['response'=>['code'=>$GLOBALS['http_code']??200]];}
     function is_wp_error($r){return false;}
-    function wp_remote_retrieve_response_code($r){return $r['response']['code'];}
     function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
     function sanitize_title($v){return sanitize_key($v);}
     function get_taxonomy($t){return (object)['public'=>true,'object_type'=>['tour']];}
@@ -138,42 +136,21 @@ namespace {
     foreach(['count'=>2,'language'=>'es','provider_query_id'=>'different','post_types'=>['post'],'authoritative'=>false,'internal_query_id'=>''] as $field=>$value){
         $wrong=$proof;$wrong[$field]=$value;check(!$helper::freshCountMatches($countContext,$wrong),'mismatched count proof admitted: '.$field);
     }
-    $live=$countContext;
-    $live['scope']=['configuration_revision'=>'fixture-revision'];$live['archive_path']='/tours/';
-    $live['global_enabled']=true;$live['authorizing']=true;$live['evidence_origin']='authorizing_request';
-    $live['provider_server_observed']=true;$live['result_count_source']='jet_engine_query_builder';
-    $live['jet_smart_filters_provider']=['observed'=>true,'provider'=>'jet-engine','query_id'=>'archive'];
     if(!defined('DFSB_VERSION')) define('DFSB_VERSION','0.4.21');
-    $now=time();$row=$helper::liveObservation($live,$proof,$now);
-    check($row&&$helper::observationMatches($live,$proof,$row,$now),'valid real provider observation missing');
-    foreach(['synthetic'=>true,'evidence_only'=>true,'ajax_only'=>true,'authorizing'=>false,'provider_server_observed'=>false,'global_enabled'=>false,'result_count_source'=>'legacy_filter'] as $field=>$value){
-        $wrong=$live;$wrong[$field]=$value;check(!$helper::liveObservation($wrong,$proof,$now),'invalid live observation '.$field);
-    }
-    $wrong=$live;$wrong['jet_smart_filters_provider']['query_id']='other';
-    check(!$helper::liveObservation($wrong,$proof,$now),'unrelated provider observed');
-    check(!$helper::observationMatches($live,$proof,$row,$now+1801),'expired proof accepted');
-    $wrong=$live;$wrong['scope']['configuration_revision']='changed';
-    check(!$helper::observationMatches($wrong,$proof,$row,$now),'stale config proof accepted');
-    $background=$live;$background['evidence_only']=true;$background['publication_evaluation']=true;
-    $background['automatic_provider_observation']=$row;$background['publication_count_evidence']=$proof;
-    check($policy->decide($background)['index']===true,'fresh exact provider observation not consumed');
+    $background=$countContext;
+    $background['scope']=['configuration_revision'=>'fixture-revision'];$background['archive_path']='/tours/';
+    $background['evidence_only']=true;$background['publication_evaluation']=true;
+    $background['publication_count_evidence']=$proof;
+    check($policy->decide($background)['index']===true,'native count requires a live visit');
     $background['profile']['publication']['require_elementor_content']=true;
     check($policy->decide($background)['index']===true,'automatic mode depends on manual Elementor evidence');
     $renderContext=$background;
     $renderContext['combo']=['title'=>'Cairo tours'];
     $renderContext['terms']=['destination'=>['description'=>'Explore the historical monuments and local culture of Cairo with a qualified guide.']];
-    $render=new \DynamicFilterSEOBridge\SEO\RenderedContentObservation();
-    $render->capture('<h1>Cairo tours</h1><div hidden>Explore the historical monuments and local culture of Cairo with a qualified guide.</div>');
-    check($render->proof($renderContext)==='','hidden-only content admitted');
-    $render->capture('<script>Explore the historical monuments and local culture of Cairo with a qualified guide.</script>');
-    check($render->proof($renderContext)==='','script content admitted');
-    $render->capture('<div><p>Explore the historical monuments and local culture of Cairo with a qualified guide.</p></div>');
-    $digest=$render->proof($renderContext);check($digest!=='','matching server-rendered heading and copy not observed');
+    $digest=\DynamicFilterSEOBridge\SEO\RenderedContentObservation::digest($renderContext);
     $oracle=\DynamicFilterSEOBridge\SEO\RenderedContentObservation::browserOracle($renderContext,'https://example.test/tours/jsf/jet-engine:archive/tax/destinations:cairo/','tours|en|destinations=cairo');
-    check($oracle['content_digest']===$digest&&$oracle['heading']==='Cairo tours'&&count($oracle['segments'])===1&&$oracle['authorizing']===false,'browser diagnostic oracle mismatch');
-    $renderRow=$row;$renderRow['server_rendered_content']=true;$renderRow['rendered_content_digest']=$digest;
-    $renderContext['automatic_provider_observation']=$renderRow;
-    check($policy->decide($renderContext)['index']===true,'exact server render proof not consumed');
+    check($digest!==''&&$oracle['content_digest']===$digest&&$oracle['heading']==='Cairo tours'&&count($oracle['segments'])===1&&$oracle['authorizing']===false,'browser diagnostic oracle mismatch');
+    check($policy->decide($renderContext)['index']===true,'native policy requires render proof');
     $wrong=$renderContext;$wrong['terms']['destination']['description']='Changed content';
     check($policy->decide($wrong)['index']===true,'render evidence gated native decision');
     $wrong=$renderContext;$wrong['archive_path']='/other/';
@@ -247,6 +224,9 @@ namespace {
     check(wp_next_scheduled($hook)===false,'disabled global scheduled job');
     $config->on=true;$profiles->profiles=[];$publication->scheduleDiscovery();
     check(wp_next_scheduled($hook)===false,'no auto profiles scheduled job');
+    $boot=file_get_contents($root.'Bootstrap.php');
+    check(strpos($boot,"'observeLiveProvider'")===false&&strpos($boot,"'observeElementorWidget'")===false,'legacy HTTP observation still runs on frontend');
+    check(!method_exists(\DynamicFilterSEOBridge\SEO\AutomaticEvidenceRefresh::class,'visit'),'obsolete HTTP visit transport retained');
     $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
     $deactivation=explode('});',explode('register_deactivation_hook(__FILE__, static function () {',$entry,2)[1],2)[0];
     check(strpos($deactivation,"wp_clear_scheduled_hook('dfsb_automatic_publication_discovery')")!==false,'deactivation does not clear discovery event');
@@ -254,8 +234,7 @@ namespace {
     $refresh=\DynamicFilterSEOBridge\SEO\AutomaticEvidenceRefresh::class;
     $home='https://example.test/site/';
     $url='https://example.test/site/tours/jsf/jet-engine:archive/tax/destinations:cairo/';
-    $GLOBALS['http_requests']=[];
-    check($refresh::request($url,$home,'en'),'valid local visit not issued');
+    check($refresh::eligibleUrl($url,$home,'en'),'valid local diagnostic URL rejected');
     check($refresh::eligibleUrl($url.'?lang=es',$home,'es'),'valid language query rejected');
     foreach([
         'https://other.test/site/tours/jsf/jet-engine:archive/tax/destinations:cairo/',
@@ -267,80 +246,14 @@ namespace {
         str_replace('/tours/','/%2e%2e/',$url),
         str_replace('cairo','cairo%2fadmin',$url),
         $url.'?action=delete',$url.'?lang=fr',$url.'#fragment'
-    ] as $unsafe)check(!$refresh::request($unsafe,$home,'en'),'unsafe URL visited: '.$unsafe);
-    check(count($GLOBALS['http_requests'])===1,'rejected URL reached transport');
-    $args=$GLOBALS['http_requests'][0][1];
-    check($args['redirection']===0&&$args['sslverify']===true&&$args['cookies']===[]&&$args['timeout']===5,'unsafe visit transport');
-    $GLOBALS['http_code']=302;check(!$refresh::request($url,$home,'en'),'redirect treated as success');
-    $GLOBALS['http_code']=503;check(!$refresh::request($url,$home,'en'),'failed visit treated as success');
-    $GLOBALS['http_code']=200;
-    $before=$cache->stats()['writes'];$refresh::request($url,$home,'en');
-    check($cache->stats()['writes']===$before,'HTTP status created publication proof');
-    check($args['headers']['X-MAD4B-BYPASS-CACHE']==='1'&&$args['headers']['Cache-Control']==='no-cache, no-store','missing existing origin bypass header');
-    $identity='automatic-provider-observation|correlated';
-    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','cached 200 treated as origin proof');
-    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
-        $token=$args['headers']['X-DFSB-Observation-Token'];
-        check($refresh::pendingMatches($token,$identity),'pending visit not visible to observer');
-        check(!$refresh::pendingMatches($token,'other'),'wrong candidate accepted');
-        $refresh::acknowledge($token,'other');
-    };
-    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','wrong candidate receipt accepted');
-    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
-        $token=$args['headers']['X-DFSB-Observation-Token'];
-        $row=['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time(),'refresh_token_hash'=>hash('sha256',$token)];
-        check($cache->setObservation($identity,$row),'fixture observation write failed');
-        $refresh::acknowledge($token,$identity);
-        $GLOBALS['last_probe_token']=$token;
-    };
-    check($refresh::visit($url,$home,'en',$identity)==='observed','exact origin receipt not recognized');
-    check(!$refresh::pendingMatches($GLOBALS['last_probe_token'],$identity),'completed token remained pending');
-    $GLOBALS['origin_fixture']=static function($url,$args)use($refresh,$identity,$cache){
-        $token=$args['headers']['X-DFSB-Observation-Token'];
-        $GLOBALS['fail_observation_write']=true;
-        $row=['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time(),'refresh_token_hash'=>hash('sha256',$token)];
-        $written=$cache->setObservation($identity,$row);
-        $GLOBALS['fail_observation_write']=false;
-        check(!$written,'failed transient write reported success');
-        if($written)$refresh::acknowledge($token,$identity);
-    };
-    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','failed evidence persistence acknowledged');
-    unset($GLOBALS['origin_fixture']);
-    check($refresh::visit($url,$home,'en',$identity)==='origin_observation_missing','old observation treated as fresh receipt');
-    $source=file_get_contents($root.'SEO/PublicationRegistry.php');
-    $writeBlock=strpos($source,"if(\$this->cache->setObservation(\$row['key'],\$row)){");
-    $ackBlock=strpos($source,"if(\$correlated)AutomaticEvidenceRefresh::acknowledge(\$token,\$row['key']);");
-    check($writeBlock!==false&&$ackBlock!==false&&$ackBlock>$writeBlock&&$ackBlock-$writeBlock<200,'runtime acknowledgement not bound to successful evidence persistence');
-    $small=$refresh::plan(6,1,['seconds_per_candidate'=>0.2]);
-    $largePlan=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2]);
-    $slow=$refresh::plan(7500,1,['seconds_per_candidate'=>4]);
-    $backoff=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2,'failures'=>2]);
-    check($small['batch']===2&&$largePlan['batch']===60&&$slow['batch']===3&&$backoff['batch']===15,'adaptive batch mismatch');
-    check($largePlan['capacity_limited']&&$largePlan['projected_cycle_seconds']>1800,'capacity shortfall hidden');
-    check($refresh::plan(0,1)['batch']===0,'empty inventory scheduled work');
-    $fastInterval=$refresh::plan(7500,1,['seconds_per_candidate'=>0.2],60);
-    check($fastInterval['projected_cycle_seconds']<$largePlan['projected_cycle_seconds'],'independent faster refresh not reflected');
-    check($refresh::nextInterval($largePlan,[])===60&&$refresh::nextInterval($small,[])===300&&$refresh::nextInterval($largePlan,['failures'=>1])===300,'adaptive cadence mismatch');
+    ] as $unsafe)check(!$refresh::eligibleUrl($unsafe,$home,'en'),'unsafe browser diagnostic URL accepted: '.$unsafe);
+    check($refresh::nextInterval(['batch'=>10,'capacity_limited'=>true],[])===60
+        &&$refresh::nextInterval(['batch'=>1,'capacity_limited'=>false],[])===300
+        &&$refresh::nextInterval(['batch'=>10,'capacity_limited'=>true],['failures'=>1])===300,'native evaluation cadence mismatch');
     $failure=$refresh::feedback([],1,5,1,1);
     check($failure['failures']===1&&$failure['retry_after']>time(),'origin failure did not back off');
     $recovered=$refresh::feedback($failure,10,1,10,0);
     check($recovered['failures']===0&&$recovered['seconds_per_candidate']<$failure['seconds_per_candidate'],'successful requests did not recover rate');
-    $firstObservation='automatic-provider-observation|0';
-    for($n=0;$n<750;$n++){
-        $identity='automatic-provider-observation|'.$n;
-        $cache->setObservation($identity,['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>time()]);
-    }
-    check($cache->getObservation($firstObservation)!==null&&$cache->getObservation('automatic-provider-observation|749')!==null,'observations evicted at old cache ceiling');
-    foreach($GLOBALS['transient_ttls'] as $key=>$ttl){
-        if(str_starts_with($key,'dfsb_obs_'))check($ttl>0&&$ttl<=1800,'observation TTL extended');
-    }
-    foreach(['expired'=>time()-1801,'future'=>time()+100] as $label=>$stamp){
-        $identity='automatic-provider-observation|'.$label;
-        $cache->setObservation($identity,['key'=>$identity,'contract'=>'dfsb.automatic-provider-observation.v1','observed_at'=>$stamp]);
-        check($cache->getObservation($identity)===null,'invalid observation timestamp persisted');
-    }
-    $cache->invalidate();
-    check($cache->getObservation($firstObservation)===null,'old epoch observation reused');
     $browser=\DynamicFilterSEOBridge\SEO\BrowserPublicationEvidence::class;
     $now=time();$identity=$helper::observationKey($renderContext);
     $plan=['oracle'=>$oracle,'identity'=>$identity,'issued_at'=>$now-10];
@@ -371,11 +284,9 @@ namespace {
     check(($good['status']??'')==='passed'&&!$browser::failed($ctx,$good,$now),'recovered browser observation failed');
     check($cache->setBrowserEvidence($identity,$reduced)&&$cache->getBrowserEvidence($identity)===$reduced,'visual evidence not stored');
     check($cache->setBrowserEvidence($identity,$good)&&$cache->getBrowserEvidence($identity)===$good,'visual recovery not stored');
-    // Exercise the same policy and traversal used by publication: fresh
-    // provider/render proof, current mobile defect, recovery, then expiry.
+    // Browser outcomes remain diagnostic; native eligibility is independent.
     $transition=$renderContext;
     $transition['profile']['publication']['require_result_count_parity_for_publication']=false;
-    $transition['automatic_provider_observation']=$renderRow;
     $signature=$oracle['signature'];
     $walk=static function()use(&$transition,$policy,$cache,$identity,$signature,$oracle):iterable{
         $transition['automatic_browser_evidence']=$cache->getBrowserEvidence($identity);
@@ -388,14 +299,14 @@ namespace {
     check(count(iterator_to_array($walk(),false))===1,'browser regression incorrectly removed native sitemap candidate');
     check($cache->setBrowserEvidence($identity,$good),'browser recovery not persisted');
     check(count(iterator_to_array($walk(),false))===1,'recovered candidate not republished');
-    $transition['automatic_provider_observation']['observed_at']=$now-1801;
+    $transition['automatic_browser_evidence']['observed_at']=$now-1801;
     check(count(iterator_to_array($walk(),false))===1,'diagnostic expiry removed native sitemap candidate');
     $transition['content_readiness']['ready']=false;check(iterator_to_array($walk(),false)===[],'ineligible native content retained');
     $cache->invalidate();check(!$cache->getBrowserEvidence($identity),'visual evidence survived invalidation');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,"!defined('WP_CLI')||!WP_CLI")!==false,'browser import must remain local CLI');
     check(strpos($source,"->claimRefreshBatch(\$profileId,\$this->config->revision(),1,true)")!==false,'independent browser cursor missing');
-    $browserMethod=substr($source,strpos($source,'public function browserResult'),strpos($source,'public function observeElementorWidget')-strpos($source,'public function browserResult'));
+    $browserMethod=substr($source,strpos($source,'public function browserResult'),strpos($source,'public function withNativeCount')-strpos($source,'public function browserResult'));
     check(strpos($browserMethod,'->setBrowserEvidence(')<strpos($browserMethod,'delete_transient($key)'),'browser retry plan lost before durable evidence');
     check(strpos($source,'$persistCache=false;unset($this->candidateCache[$identity]);')!==false,'automatic candidate reused stale request cache');
     $traversal=\DynamicFilterSEOBridge\SEO\PublicationTraversal::class;

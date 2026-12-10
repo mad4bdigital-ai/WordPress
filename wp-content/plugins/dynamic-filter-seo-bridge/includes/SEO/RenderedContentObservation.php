@@ -1,15 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\SEO;
 
-/** Bounded server-render evidence; not a browser visibility or parity proof. */
+/** Expected content for optional browser diagnostics, never publication authority. */
 final class RenderedContentObservation {
-    private const MAX_BYTES=262144;
-    private const MAX_WIDGETS=64;
-    private $bytes=0;
-    private $widgets=0;
-    private $headings=[];
-    private $texts=[];
-
     private static function plain(string $html): string {
         $text=html_entity_decode(strip_tags(preg_replace('/<(?:\/?p|\/?div|br|\/?li|\/?section)\b[^>]*>/i',' ',$html)??''),ENT_QUOTES|ENT_HTML5,'UTF-8');
         return trim(preg_replace('/\s+/u',' ',$text)??'');
@@ -51,38 +44,4 @@ final class RenderedContentObservation {
         return is_string($json)?hash('sha256',$json):'';
     }
 
-    public function capture(string $html): void {
-        if($html==='' || $this->widgets>=self::MAX_WIDGETS || $this->bytes+strlen($html)>self::MAX_BYTES
-            || !class_exists('\DOMDocument')) return;
-        $this->widgets++;$this->bytes+=strlen($html);
-        $doc=new \DOMDocument();
-        if(!@$doc->loadHTML('<?xml encoding="UTF-8"><html><body>'.$html.'</body></html>',LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)) return;
-        $xpath=new \DOMXPath($doc);
-        // Exclude non-content and explicitly hidden markup. CSS/layout and
-        // JS visibility still require a real browser; never infer them here.
-        $nodes=$xpath->query('//script|//style|//noscript|//template|//*[@hidden or @aria-hidden="true"]');
-        if($nodes!==false){
-            $drop=[];foreach($nodes as $node)$drop[]=$node;
-            foreach($drop as $node)if($node->parentNode)$node->parentNode->removeChild($node);
-        }
-        foreach($xpath->query('//h1') as $node){
-            $text=self::plain($doc->saveHTML($node)?:'');
-            if($text!=='')$this->headings[$text]=true;
-        }
-        $body=$doc->getElementsByTagName('body')->item(0);
-        if($body){$text=self::plain($doc->saveHTML($body)?:'');if($text!=='')$this->texts[]=$text;}
-    }
-
-    public function proof(array $context): string {
-        $digest=self::digest($context);
-        if($digest==='')return '';
-        [$title,$segments]=self::expected($context);
-        if(!isset($this->headings[$title]))return '';
-        foreach($segments as $segment){
-            $found=false;
-            foreach($this->texts as $text)if(strpos($text,$segment)!==false){$found=true;break;}
-            if(!$found)return '';
-        }
-        return $digest;
-    }
 }

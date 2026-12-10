@@ -1,27 +1,13 @@
 <?php
 namespace DynamicFilterSEOBridge\SEO;
 
-/** Request a public page on this site's exact origin. HTTP status is not evidence. */
+/** Native publication scheduling and same-origin browser diagnostic URL validation. */
 final class AutomaticEvidenceRefresh {
     // A time budget is a per-run resource guard, not an inventory ceiling.
     public const WORK_SECONDS=12.0;
     public const DISCOVERY_INTERVAL=300;
     public const REFRESH_MIN_INTERVAL=60;
     public const REFRESH_MAX_INTERVAL=300;
-
-    public static function plan(int $inventory,int $profiles,array $previous=[],int $interval=self::DISCOVERY_INTERVAL):array{
-        $profiles=max(1,$profiles);$inventory=max(0,$inventory);
-        $cost=max(0.1,min(30.0,(float)($previous['seconds_per_candidate']??1.0)));
-        $failures=max(0,(int)($previous['failures']??0));
-        $interval=max(self::REFRESH_MIN_INTERVAL,min(self::REFRESH_MAX_INTERVAL,$interval));
-        $target=max(1,AutomaticPublication::OBSERVATION_TTL-$interval);
-        $needed=min($inventory,(int)ceil($inventory*$interval*$profiles/$target));
-        $capacity=max(1,(int)floor(self::WORK_SECONDS/$cost));
-        $batch=min($needed,$capacity);
-        if($failures>0)$batch=min($batch,max(1,(int)floor($capacity/pow(2,min(4,$failures)))));
-        return ['batch'=>$batch,'needed'=>$needed,'capacity'=>$capacity,'projected_cycle_seconds'=>$batch>0?(int)ceil($inventory/$batch)*$interval*$profiles:0,
-            'capacity_limited'=>$batch<$needed,'seconds_per_candidate'=>$cost];
-    }
 
     public static function nextInterval(array $plan,array $feedback):int{
         if(empty($plan['batch'])||!empty($feedback['failures']))return self::REFRESH_MAX_INTERVAL;
@@ -59,54 +45,4 @@ final class AutomaticEvidenceRefresh {
         return true;
     }
 
-    private const PROBE_TTL=60;
-
-    private static function probeKey(string $token,string $kind):string{
-        return 'dfsb_refresh_'.$kind.'_'.hash('sha256',$token);
-    }
-
-    private static function validToken(string $token):bool{
-        return (bool)preg_match('/^[a-f0-9]{32}$/D',$token);
-    }
-
-    /** Correlation only: a pending token does not grant access or evidence. */
-    public static function pendingMatches(string $token,string $identity):bool{
-        if(!self::validToken($token)||!function_exists('get_transient'))return false;
-        $pending=get_transient(self::probeKey($token,'pending'));
-        return is_array($pending)&&($pending['identity']??'')===$identity
-            && is_int($pending['expires']??null)&&$pending['expires']>=time();
-    }
-
-    public static function acknowledge(string $token,string $identity):void{
-        if(self::pendingMatches($token,$identity)&&function_exists('set_transient'))
-            set_transient(self::probeKey($token,'ack'),['identity'=>$identity],self::PROBE_TTL);
-    }
-
-    public static function visit(string $url,string $home,string $language,string $identity):string{
-        if(!self::eligibleUrl($url,$home,$language)||$identity===''
-            || !function_exists('set_transient')||!function_exists('get_transient')||!function_exists('delete_transient'))return 'unavailable';
-        $token=bin2hex(random_bytes(16));
-        $pending=self::probeKey($token,'pending');$ack=self::probeKey($token,'ack');
-        if(!set_transient($pending,['identity'=>$identity,'expires'=>time()+self::PROBE_TTL],self::PROBE_TTL))return 'unavailable';
-        try{
-            if(!self::request($url,$home,$language,$token))return 'transport_failed';
-            $row=get_transient($ack);
-            return is_array($row)&&($row['identity']??'')===$identity?'observed':'origin_observation_missing';
-        }finally{
-            delete_transient($pending);delete_transient($ack);
-        }
-    }
-
-    public static function request(string $url,string $home,string $language,string $token=''):bool{
-        if(!self::eligibleUrl($url,$home,$language)||!function_exists('wp_safe_remote_get'))return false;
-        if($token!==''&&!self::validToken($token))return false;
-        $headers=['Accept'=>'text/html','Cache-Control'=>'no-cache, no-store','X-MAD4B-BYPASS-CACHE'=>'1'];
-        if($token!=='')$headers['X-DFSB-Observation-Token']=$token;
-        $response=wp_safe_remote_get($url,[
-            'timeout'=>5,'redirection'=>0,'sslverify'=>true,'blocking'=>true,
-            'limit_response_size'=>524288,'cookies'=>[],
-            'headers'=>$headers,
-        ]);
-        return !is_wp_error($response)&&(int)wp_remote_retrieve_response_code($response)===200;
-    }
 }
