@@ -25,7 +25,7 @@ foreach([[3214,'africa-containent-ar','ar'],[2833,sanitize_title('مصر-ar-loc'
     $terms[$i]=(object)['term_id'=>$i,'term_taxonomy_id'=>$i,'slug'=>$slug,'lang'=>$lang];
 }
 $parents=[2822=>[2833,3214],2833=>[3214],3=>[2,1],2=>[1],4=>[1],5=>[3214]];
-require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
 function test($name,$path,$want){
     $v=mad4b_destination_taxonomy_query_fix(['destination'=>$path]);
     $got=$v['tax_query'][0]['terms'][0]??($v['error']??null);
