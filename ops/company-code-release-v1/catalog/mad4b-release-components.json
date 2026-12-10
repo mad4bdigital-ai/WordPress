@@ -225,6 +225,8 @@
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.css",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/mad4b-tour-toc-native-20261118-mobile-layout.js",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/class-mad4b-experience-tour-gallery-loader.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/class-mad4b-nested-uael-gallery.php",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-nested-uael-carousel.js",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout.php",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frame-focus-tag.php",
         "wp-content/plugins/mad4b-experience/src/presentation/modules/tour-gallery/mad4b-tour-gallery-popup-layout/frames.js"

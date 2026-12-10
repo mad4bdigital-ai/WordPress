@@ -61,6 +61,8 @@ CSS
 
 add_action('wp_enqueue_scripts', static function (): void {
     if (!is_singular('tours-and-activities')) return;
+    require_once __DIR__.'/class-mad4b-nested-uael-gallery.php';
+    MAD4B_Nested_UAEL_Gallery_V1::enqueue();
     // Keep the Elementor button as the single popup authority. This asset
     // only makes the surrounding background-image photo frames actionable.
     $relative='mad4b-tour-gallery-popup-layout/frames.js';
