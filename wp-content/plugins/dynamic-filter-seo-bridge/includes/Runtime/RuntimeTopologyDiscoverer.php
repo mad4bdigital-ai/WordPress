@@ -18,6 +18,7 @@ final class RuntimeTopologyDiscoverer {
     const SCAN_HOOK='dfsb_runtime_topology_scan';
     const CHECKPOINT='dfsb_topology_scan_checkpoint';
     const COMPLETE='dfsb_topology_scan_complete';
+    const COMPLETE_PREFIX='dfsb_topology_complete_';
     const GENERATION='dfsb_topology_scan_generation';
     const BATCH_DOCUMENTS=100;
     const MAX_STALENESS=1800;
@@ -94,9 +95,8 @@ final class RuntimeTopologyDiscoverer {
                 if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint,true);
             }elseif(!empty($result['available'])&&empty($result['truncated'])){
                 $result['scan_state']='complete';
-                $complete=['generation'=>$generation,'build'=>$build,'completed_at'=>time(),'snapshot'=>$result];
-                // Keep last complete snapshot until replacement is confirmed.
-                if(update_option(self::COMPLETE,$complete,false)||get_option(self::COMPLETE) === $complete){
+                // Commit a small pointer only after every immutable section is durable.
+                if($this->publishSnapshot($result,$generation,$build)){
                     delete_option(self::CHECKPOINT);
                     self::$memoryCache=null;
                     $delay=self::CACHE_TTL;
@@ -109,7 +109,7 @@ final class RuntimeTopologyDiscoverer {
             // Durable progress survives transient DB or worker failure.
         }finally{
             if($held){
-                try{TopologyCheckpoint::prune($db,(array)get_option(self::CHECKPOINT,[]));}catch(\Throwable $error){}
+                try{TopologyCheckpoint::prune($db,(array)get_option(self::CHECKPOINT,[]));$this->pruneSnapshots($db);}catch(\Throwable $error){}
                 $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
             }
             $this->scheduleScan($delay);
@@ -149,23 +149,118 @@ final class RuntimeTopologyDiscoverer {
         return $result;
     }
 
-    /** Read-only inventory view; does not start a scan from diagnostics. */
+    private function sectionKey(string $run,string $section):string{return self::COMPLETE_PREFIX.$run.'_'.$section;}
+    private function writeSection(string $run,string $section,array $data):?string{
+        $key=$this->sectionKey($run,$section);
+        $digest=hash('sha256',serialize($data));
+        if(!update_option($key,$data,false)&&get_option($key)!==$data)return null;
+        if(function_exists('wp_cache_delete'))wp_cache_delete($key,'options');
+        return $digest;
+    }
+    private function routeKey(string $provider,string $id):string{return $provider.'|'.$id;}
+    private function routeShard(string $route):string{return substr(hash('sha256',$route),0,2);}
+
+    private function publishSnapshot(array $snapshot,string $generation,string $build):bool{
+        $run=bin2hex(random_bytes(16));$shards=[];
+        foreach(['bindings'=>'provider_query_id','query_surfaces'=>'query_id'] as $field=>$identityKey){
+            foreach((array)($snapshot[$field]??[]) as $row){
+                $provider=sanitize_key((string)($row[$field==='bindings'?'provider':'content_provider']??''));
+                $id=QueryId::normalize($row[$identityKey]??'');
+                if($provider===''||$id==='')continue;
+                $route=$this->routeKey($provider,$id);$bucket=$this->routeShard($route);
+                $shards[$bucket][$route][$field][]=$row;
+            }
+        }
+        $digests=[];
+        foreach($shards as $bucket=>$rows){
+            $digest=$this->writeSection($run,'route_'.$bucket,$rows);
+            if($digest===null)return false;
+            $digests[$bucket]=$digest;
+        }
+        unset($shards);
+        $filter=$snapshot['filter_definition_inspection'];
+        unset($snapshot['filter_definition_inspection']);
+        $fullDigest=$this->writeSection($run,'inventory',$snapshot);
+        $filterDigest=$this->writeSection($run,'filters',$filter);
+        if($fullDigest===null||$filterDigest===null||$this->generation()!==$generation)return false;
+        $pointer=['format'=>1,'run'=>$run,'generation'=>$generation,'build'=>$build,'completed_at'=>time(),
+            'query_fingerprint'=>$snapshot['query_fingerprint'],'native_internal_binding_revision'=>$snapshot['native_internal_binding_revision'],
+            'topology_scan_revision'=>$snapshot['topology_scan_revision'],'inventory_digest'=>$fullDigest,'filter_digest'=>$filterDigest,'route_digests'=>$digests];
+        return update_option(self::COMPLETE,$pointer,false)||get_option(self::COMPLETE)===$pointer;
+    }
+
+    private function pruneSnapshots($db):void{
+        if(!method_exists($db,'get_col')||!method_exists($db,'esc_like'))return;
+        $active=get_option(self::COMPLETE,[]);
+        $run=$active['run']??'';
+        $prefix=$db->esc_like(self::COMPLETE_PREFIX).'%';
+        $keep=is_string($run)&&preg_match('/^[a-f0-9]{32}$/D',$run)?$db->esc_like(self::COMPLETE_PREFIX.$run.'_').'%':'';
+        $keys=$db->get_col($db->prepare("SELECT option_name FROM {$db->options} WHERE option_name LIKE %s AND option_name NOT LIKE %s ORDER BY option_name LIMIT 20",[$prefix,$keep]));
+        foreach((array)$keys as $key){
+            if(preg_match('/^dfsb_topology_complete_[a-f0-9]{32}_(?:inventory|filters|route_[a-f0-9]{2})$/D',$key)
+                &&($run===''||strpos($key,self::COMPLETE_PREFIX.$run.'_')!==0))delete_option($key);
+        }
+    }
+
+    private function currentPointer():array{
+        $p=get_option(self::COMPLETE,[]);
+        if(!is_array($p)||($p['format']??null)!==1||!is_string($p['run']??null)||!preg_match('/^[a-f0-9]{32}$/D',$p['run'])
+            ||($p['generation']??null)!==$this->generation()||($p['build']??null)!==$this->buildIdentity()
+            ||(int)($p['completed_at']??0)<=time()-self::MAX_STALENESS||($p['topology_scan_revision']??0)!==4
+            ||!is_array($p['route_digests']??null))return [];
+        try{
+            $queries=$this->queries();
+            if(!empty($queries['available'])&&($p['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))return $p;
+        }catch(\Throwable $error){}
+        return [];
+    }
+    private function readSection(array $pointer,string $section,string $digest):?array{
+        $key=$this->sectionKey($pointer['run'],$section);
+        $data=get_option($key,null);
+        if(function_exists('wp_cache_delete'))wp_cache_delete($key,'options');
+        if(!is_array($data)||!hash_equals($digest,hash('sha256',serialize($data))))return null;
+        return $data;
+    }
+    private function pointerStillCurrent(array $pointer):bool{
+        return $this->generation()===$pointer['generation']&&get_option(self::COMPLETE,[])===$pointer;
+    }
+
+    /** Narrow runtime read. Missing/corrupt expected shards are never evidence of absence. */
+    public function discoverBinding(string $provider,string $providerId):array{
+        if(!$this->nativeWorkerAvailable())return $this->discover();
+        $pointer=$this->currentPointer();
+        if(!$pointer){$this->scheduleScan(1);return $this->pendingResult();}
+        $route=$this->routeKey($provider,$providerId);$bucket=$this->routeShard($route);
+        $rows=[];
+        if(array_key_exists($bucket,$pointer['route_digests'])){
+            $rows=$this->readSection($pointer,'route_'.$bucket,(string)$pointer['route_digests'][$bucket]);
+            if($rows===null){$this->scheduleScan(1);return $this->pendingResult();}
+        }
+        if(!$this->pointerStillCurrent($pointer))return $this->pendingResult();
+        $record=$rows[$route]??[];
+        return ['contract'=>self::CONTRACT,'available'=>true,'truncated'=>false,'bindings_truncated'=>false,'query_surfaces_truncated'=>false,
+            'native_internal_binding_revision'=>$pointer['native_internal_binding_revision'],'topology_scan_revision'=>$pointer['topology_scan_revision'],
+            'query_fingerprint'=>$pointer['query_fingerprint'],'scan_state'=>'complete','bindings'=>$record['bindings']??[],'query_surfaces'=>$record['query_surfaces']??[]];
+    }
+
+    /** Read-only complete report, on demand. */
     public function readInventorySnapshot():array{
         if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
-            $complete=get_option(self::COMPLETE,[]);
-            if(is_array($complete)&&($complete['generation']??null)===$this->generation()
-                &&($complete['build']??null)===$this->buildIdentity()
-                &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
-                &&is_array($complete['snapshot']??null)&&isset($complete['snapshot']['filter_definition_inspection'])&&($complete['snapshot']['topology_scan_revision']??0)===4&&is_array($complete['snapshot']['listing_documents']??null)){
-                // An edit to a Query Builder record can bypass WP post hooks.
-                // Recheck live query identities before reusing a topology binding.
-                try{
-                    $queries=$this->queries();
-                    if(!empty($queries['available'])&&($complete['snapshot']['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))
-                        return $complete['snapshot'];
-                }catch(\Throwable $error){}
-            }
-        return $this->pendingResult();
+        $p=$this->currentPointer();
+        if(!$p)return $this->pendingResult();
+        $full=$this->readSection($p,'inventory',(string)($p['inventory_digest']??''));
+        $filter=$this->readSection($p,'filters',(string)($p['filter_digest']??''));
+        if($full===null||$filter===null||!$this->pointerStillCurrent($p))return $this->pendingResult();
+        $full['filter_definition_inspection']=$filter;
+        return $full;
+    }
+
+    public function readFilterSnapshot():array{
+        if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
+        $p=$this->currentPointer();
+        if(!$p)return $this->pendingResult();
+        $filter=$this->readSection($p,'filters',(string)($p['filter_digest']??''));
+        return $filter!==null&&$this->pointerStillCurrent($p)?['filter_definition_inspection'=>$filter]:$this->pendingResult();
     }
 
     /** A checkpoint holds only derived records, IDs and cursors, not native objects. */

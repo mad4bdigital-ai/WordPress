@@ -5,7 +5,7 @@ namespace DynamicFilterSEOBridge\Config {
 }
 namespace {
     class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
-    function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
+    function get_option($k,$default=null){if(isset($GLOBALS['option_reads']))$GLOBALS['option_reads'][]=$k;return $GLOBALS['options'][$k]??$default;}
     function update_option($k,$v,$autoload=false){if(($GLOBALS['fail_option_write']??'')===$k||(!empty($GLOBALS['fail_part_write'])&&str_starts_with($k,'dfsb_topology_part_')))return false;$GLOBALS['options'][$k]=$v;return true;}
     function delete_option($k){unset($GLOBALS['options'][$k]);return true;}
     function get_transient($k){return $GLOBALS['transients'][$k]??false;}
@@ -587,15 +587,30 @@ namespace {
     $bad=$secondPart;$bad['delta']['bindings']=[];update_option($part2,$bad,false);
     check($store::load($secondManifest)===[],'corrupt chunk accepted');
     update_option($part2,$secondPart,false);
-    $tick();$complete=get_option($class::COMPLETE);
+    $tick();$pointer=get_option($class::COMPLETE);$complete=['snapshot'=>(new $class())->discover()];
+    check(!isset($pointer['snapshot'])&&count($pointer['route_digests'])>1,'complete pointer contains full inventory');
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
     check(count($complete['snapshot']['listing_documents'])===205&&$complete['snapshot']['query_surface_count']===205,'final historical observations incomplete');
     check((new $class())->discover()['binding_count']===205,'complete snapshot unavailable');
     $shared=$complete['snapshot']['filter_definition_inspection'];
     check($shared['surface_count']===205&&$shared['definition_count']===205&&$shared['drift_count']===205&&$shared['evidence_complete'],'shared filter report incomplete');
     $reads=count($GLOBALS['topology_reads']);
+    $GLOBALS['option_reads']=[];
+    $narrow=(new $class())->discoverBinding('jet-engine','grid-205');
+    $readKeys=$GLOBALS['option_reads'];unset($GLOBALS['option_reads']);
+    $prefix=$class::COMPLETE_PREFIX.$pointer['run'].'_';
+    check($narrow['available']&&count($narrow['bindings'])===1&&count($narrow['query_surfaces'])===1&&$narrow['bindings'][0]['provider_query_id']==='grid-205','narrow route coverage mismatch');
+    check(!in_array($prefix.'inventory',$readKeys,true)&&!in_array($prefix.'filters',$readKeys,true),'binding reader loaded full report');
+    $bucket=substr(hash('sha256','jet-engine|grid-205'),0,2);$key=$prefix.'route_'.$bucket;$section=get_option($key);
+    delete_option($key);check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'missing expected route shard accepted');
+    update_option($key,[]);check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'corrupt route shard accepted');
+    update_option($key,$section);
+    $absent=(new $class())->discoverBinding('jet-engine','absent-grid');
+    check($absent['available']&&!$absent['bindings'],'unobserved route not represented');
+    $GLOBALS['option_reads']=[];
     $read=(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect();
     check($read===$shared&&count($GLOBALS['topology_reads'])===$reads,'filter reader rescanned documents');
+    check(!in_array($prefix.'inventory',$GLOBALS['option_reads'],true),'filter reader loaded full inventory');unset($GLOBALS['option_reads']);
     $listingInspector=new \DynamicFilterSEOBridge\Diagnostics\ListingConfigurationInspector();
     $listingTopology=$complete['snapshot'];
     $routeShared=$listingInspector->inspectRoute('grid-205',$listingTopology,[]);
@@ -612,10 +627,12 @@ namespace {
     $explicit['cache_scope']='shared_topology_snapshot';
     check($explicit===$shared,'shared and standalone filter reports differ');
     check(!get_option($part1)&&!get_option($part2),'completed chunks not reclaimed');
-    $tick();check(get_option($class::COMPLETE)===$complete&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
+    $tick();check(get_option($class::COMPLETE)===$pointer&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
+    check((new $class())->discoverBinding('jet-engine','grid-205')['available'],'last complete pointer not retained');
     $worker->documentMetaChanged(1,1,'_listing_data');check(($worker->discover()['scan_state']??'')==='pending','listing metadata invalidation failed');
     $worker->documentMetaChanged(1,1,'_source_taxonomy');check(($worker->discover()['scan_state']??'')==='pending','invalidated snapshot reused');
     check(!(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect()['evidence_complete'],'partial filter report accepted');
+    check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'invalidated route shard reused');
     $tick();check(get_option($class::CHECKPOINT)['generation']!==$saved['generation']&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'generation did not restart scan');
     $tick();$tick();
     $GLOBALS['worker_queries'][0]->query_id='new-native-id';

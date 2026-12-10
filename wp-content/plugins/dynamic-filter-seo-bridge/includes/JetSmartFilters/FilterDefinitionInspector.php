@@ -28,7 +28,7 @@ final class FilterDefinitionInspector {
     public function inspect( bool $refresh = false ): array {
         $native = ! $this->templateProvider && ! $this->filterProvider;
         if($native&&!$refresh){
-            $snapshot=(new RuntimeTopologyDiscoverer())->readInventorySnapshot();
+            $snapshot=(new RuntimeTopologyDiscoverer())->readFilterSnapshot();
             if(isset($snapshot['filter_definition_inspection']))return $snapshot['filter_definition_inspection'];
             if(($snapshot['scan_state']??'')==='pending'){
                 $result=$this->summarize(['available'=>false,'items'=>[],'truncated'=>true],[],[],[]);

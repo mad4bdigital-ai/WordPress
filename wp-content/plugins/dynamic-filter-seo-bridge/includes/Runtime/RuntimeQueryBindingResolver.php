@@ -55,7 +55,7 @@ final class RuntimeQueryBindingResolver {
             return $this->success( $provider, $providerQueryId, $direct, 'provider_query_id_equals_query_builder_custom_id', array() );
         }
 
-        $topology = $this->topology->discover();
+        $topology = $this->topology->discoverBinding($provider,$providerQueryId);
         $lookup=function(string $id,bool $internal):array{
             $identity=$internal?$this->identity->resolveInternal($id):$this->identity->resolve($id);
             if(empty($identity['resolved']))return $identity;
