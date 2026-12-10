@@ -57,7 +57,8 @@ final class MAD4B_Frontend_Contract_Monitor_V1 {
         $data=json_decode($input,true);
         if(!is_array($data)||($data['contract']??'')!==self::CONTRACT)return new WP_Error('frontend_contract_invalid');
         $profile=(array)get_option('mad4b_scp_site_profile_v2',[]);
-        if(!hash_equals(strtolower((string)($profile['site_uuid']??'')),strtolower((string)($data['site_uuid']??''))))return new WP_Error('frontend_contract_site_mismatch');
+        $site=$profile['site_uuid']??'';$observed=$data['site_uuid']??'';
+        if(!is_string($site)||$site===''||!is_string($observed)||$observed===''||!hash_equals(strtolower($site),strtolower($observed)))return new WP_Error('frontend_contract_site_mismatch');
         $epoch=$data['checked_epoch']??null;
         if(!is_int($epoch)||abs(time()-$epoch)>600)return new WP_Error('frontend_contract_time_invalid');
         if(!isset($data['checks'])||!is_array($data['checks']) || count($data['checks'])!==count(self::CHECKS))return new WP_Error('frontend_contract_missing_checks');
@@ -69,6 +70,7 @@ final class MAD4B_Frontend_Contract_Monitor_V1 {
             'checked_epoch'=>$epoch,'checks'=>$data['checks'],
             'evidence_sha256'=>preg_match('/^[a-f0-9]{64}$/D',(string)($data['evidence_sha256']??''))?$data['evidence_sha256']:''];
         update_option(self::OPTION,$save,false);
+        if(get_option(self::OPTION,null)!==$save)return new WP_Error('frontend_contract_write_failed');
         return ['status'=>'stored','checks'=>$save['checks'],'sha256'=>$save['evidence_sha256']];
     }
 }

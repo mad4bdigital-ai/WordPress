@@ -50,6 +50,7 @@ final class MAD4B_Media_Gallery_Identity_V1 {
   self::$busy=true;
   try{
    $before=get_post_meta($post,'dfsb_background_gallery',true);
+   if(!is_array($before)||array_values(array_map('absint',$before))!==$review['source'])return ['status'=>'needs_review','post'=>$post,'reason'=>'gallery_changed_since_inspection'];
    if(!update_post_meta($post,'dfsb_background_gallery',$review['local'],$before))return ['status'=>'update_failed','post'=>$post];
    $after=get_post_meta($post,'dfsb_background_gallery',true);
    return $after===$review['local']?['status'=>'repaired','post'=>$post,'local'=>$after]:['status'=>'readback_failed','post'=>$post];
