@@ -574,6 +574,16 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "d6b26bf45fdf0609bea7313f31b90c38db15c895d5ee7dd16a8521842bddaf95": {
+    "scope": "shared_runtime",
+    "reason": "Exact source review of the entrypoint signature from PR #1147 CI artifact 16362780165. The entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.21 to 0.4.22; hooks, lifecycle and permissions are unchanged. Exact-head native boot lifecycle, first-party runtime binding and isolated build identity fixtures passed. The separately tested count adapter isolates synthetic URI evidence from ambient requests without changing live or explicit AJAX count paths. Source/fixture review only, not owner attestation, runtime certification or release authorization.",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
+    ]
+  },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
     "scope": "shared_runtime",
     "reason": "Review intake persists non-authorizing diagnostics, prunes only oldest resolved rows, retains unresolved and other-company entries and avoids baseline lookup when no missing grants. Fixture checks retention, scope and absence of grant issuance. CI source/fixture evidence only; no live execution authority.",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.22 — Exact background count isolation
+
+- Synthetic publication candidates no longer consume ambient JetSmartFilters request arguments. Native exact-count validation, live request and explicit AJAX counts remain independent.
+
 ## 0.4.21 — Native guarded runtime lifecycle
 
 - Reuse the existing MAD4B origin bypass header for automatic evidence visits and require a per-visit exact observation acknowledgement; cached HTTP 200 responses no longer count as verified refreshes.
