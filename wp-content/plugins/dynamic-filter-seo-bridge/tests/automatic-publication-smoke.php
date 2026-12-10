@@ -6,7 +6,8 @@ namespace DynamicFilterSEOBridge\Config {
 namespace {
     class WP_Term { public $term_id,$taxonomy,$slug,$object_id; public function __construct($id,$taxonomy,$slug,$object=0){$this->term_id=$id;$this->taxonomy=$taxonomy;$this->slug=$slug;$this->object_id=$object;} }
     function get_option($k,$default=null){return $GLOBALS['options'][$k]??$default;}
-    function update_option($k,$v,$autoload=false){$GLOBALS['options'][$k]=$v;return true;}
+    function update_option($k,$v,$autoload=false){if(($GLOBALS['fail_option_write']??'')===$k)return false;$GLOBALS['options'][$k]=$v;return true;}
+    function delete_option($k){unset($GLOBALS['options'][$k]);return true;}
     function get_transient($k){return $GLOBALS['transients'][$k]??false;}
     function set_transient($k,$v,$ttl){if(!empty($GLOBALS['fail_observation_write'])&&str_starts_with($k,'dfsb_obs_'))return false;$GLOBALS['transients'][$k]=$v;$GLOBALS['transient_ttls'][$k]=$ttl;return true;}
     function delete_transient($k){unset($GLOBALS['transients'][$k]);}
@@ -507,6 +508,51 @@ namespace {
     $report=$nativeFilters->inspect(true);
     check($report['evidence_complete']&&$report['surface_count']===1204&&$GLOBALS['topology_pages']===range(1,7),'native filter catalogue incomplete');
     unset($GLOBALS['topology_data']);
+    // Exercise native worker admission, checkpoint durability and atomic promotion
+    // using separate instances and the WordPress option/lock interfaces.
+    class TopologyFixtureManager{
+        public static function instance(){return new self();}
+        public function get_queries(){return $GLOBALS['worker_queries'];}
+    }
+    class_alias(TopologyFixtureManager::class,'Jet_Engine\Query_Builder\Manager');
+    $GLOBALS['wpdb']=new class{
+        public $options='fixture_options',$last_error='';
+        public function prepare($sql,$args){return $sql;}
+        public function get_var($sql){return str_contains($sql,'GET_LOCK')&&!empty($GLOBALS['deny_scan_lock'])?'0':'1';}
+    };
+    $GLOBALS['worker_queries']=[];
+    $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
+    for($n=1;$n<=205;$n++){
+        $q=clone $nativeQuery;$q->id=$n;$GLOBALS['worker_queries'][]=$q;
+        $GLOBALS['topology_data'][$n]=json_encode([
+            ['id'=>'listing','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'grid-'.$n,'custom_query'=>'yes','custom_query_id'=>(string)$n]],
+            ['id'=>'filter','widgetType'=>'jet-smart-filters-checkboxes','settings'=>['query_id'=>'grid-'.$n,'content_provider'=>'jet-engine']]
+        ]);
+    }
+    $class=\DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer::class;
+    $worker=new $class();
+    check(($worker->discover()['scan_state']??'')==='pending'&&wp_next_scheduled($class::SCAN_HOOK),'runtime must not build on page request');
+    check(count($GLOBALS['topology_reads'])===0,'public request scanned documents');
+    $tick=static function()use($class){wp_clear_scheduled_hook($class::SCAN_HOOK);(new $class())->runScan();};
+    $tick();$saved=get_option($class::CHECKPOINT);
+    check($saved['scan']['queueIndex']===100&&!get_option($class::COMPLETE),'first checkpoint not saved');
+    $GLOBALS['deny_scan_lock']=true;$tick();unset($GLOBALS['deny_scan_lock']);
+    check(get_option($class::CHECKPOINT)===$saved,'contending worker advanced checkpoint');
+    $GLOBALS['fail_option_write']=$class::CHECKPOINT;$tick();unset($GLOBALS['fail_option_write']);
+    check(get_option($class::CHECKPOINT)===$saved,'failed write lost prior checkpoint');
+    $tick();check(get_option($class::CHECKPOINT)['scan']['queueIndex']===200,'worker did not resume');
+    $tick();$complete=get_option($class::COMPLETE);
+    check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
+    check((new $class())->discover()['binding_count']===205,'complete snapshot unavailable');
+    $tick();check(get_option($class::COMPLETE)===$complete&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
+    $worker->invalidate();check(($worker->discover()['scan_state']??'')==='pending','invalidated snapshot reused');
+    $tick();check(get_option($class::CHECKPOINT)['generation']!==$saved['generation']&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'generation did not restart scan');
+    $tick();$tick();
+    $GLOBALS['worker_queries'][0]->query_id='new-native-id';
+    check(($worker->discover()['scan_state']??'')==='pending','changed live query identity reused old snapshot');
+    unset($GLOBALS['wpdb'],$GLOBALS['topology_data'],$GLOBALS['worker_queries']);
+    $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
+    check(strpos($entry,"wp_clear_scheduled_hook('dfsb_runtime_topology_scan')")!==false,'deactivation missing topology cron cleanup');
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

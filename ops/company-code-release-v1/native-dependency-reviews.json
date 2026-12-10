@@ -320,6 +320,14 @@
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
     ]
   },
+  "93c3a6cd61d264a8d20a98f4dae41cbbdf11458fd54653e7559771f80221bdad": {
+    "scope": "shared_runtime",
+    "reason": "Native plugin deactivation clears the added topology scan hook alongside discovery and refresh events; preserved existing runtime lifecycle. Fixture verifies exact hook cleanup and lifecycle smoke verifies deactivation boundary. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "tests/dfsb-release-boot-authority.php"
+    ]
+  },
   "9783096596f1a14e883670e2408cee0f774299175ee836c3ae44e44a3300ad10": {
     "scope": "shared_runtime",
     "reason": "Scheduled inspection observes the existing enrolled Staging plan and persists a diagnostic fingerprint including site, binding and readiness; emits only on change and leaves executable plan hash unchanged. Fixture verifies deduplication, readiness and site transitions and Production exclusion. CI source/fixture evidence only; no live execution authority.",
@@ -361,6 +369,13 @@
     "reason": "Exact callable dependency review from head 5feba79cfc5136a5b676d536a3d55a5d21d93d84 artifact 16261873917. The existing browser recheck queue now consults registered post-type metadata and the native listing/filter definition family before scheduling. Internal definition events carry verified resource roots instead of public page IDs; unsupported, unpublished and nonqueryable objects do not become public routes. Existing generation fencing, queue persistence, scope coalescing and cache-only replay contracts remain in effect. The standalone native events fixture exercises the actual queue path, definition root, generation and acknowledgment behavior. Review evidence is source/fixture only, not runtime authorization or live certification.",
     "tests": [
       "tests/presentation-recheck-native-events-hermetic.php"
+    ]
+  },
+  "a7798083507071e2ddd504b19a348202e8ec41bc4191cabbc2da8e7162eace1c": {
+    "scope": "shared_runtime",
+    "reason": "Native topology cron uses a connection-scoped DB mutex and non-autoload derived checkpoint and completed snapshot options; partial records are never eligible for fallback binding. Fixture proves exact resumable accumulator, runtime no synchronous document scan, competing worker exclusion, failed option write preservation, promotion, generation invalidation and live query fingerprint. No commercial content or profile mutations. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
   "a7b3d6ea7bca815cbcf4322f6480fd1aaf059e6979e684ba7e6a5fa230ac24eb": {
