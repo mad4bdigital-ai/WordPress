@@ -34692,6 +34692,50 @@
       "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
       "review_rationale": "The 0.4.150 bootstrap differs from the reviewed 0.4.149 blob only in its two paired numeric release declarations. Byte-exact forward equivalence is verified with the existing reviewed_version_equivalence implementation and negative cases. This compatibility record is for historical consumers requiring an exact current blob, not a new authority or executable behavior approval.",
       "execution_note": "Version successor regression passed against exact source at 3b22d5703ef5d2c5278247a25bd7c93c2f3903bb. Historical source and prior review remain unchanged; current-head CI is still required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php",
+      "source_blob_sha": "ce1e541fb9a07af8037713003aa33143d659c42c",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_are_destination_taxonomy_query_fix.php",
+        "tests/mad4b-destination-route-normalization-hermetic.php",
+        "tests/test_capability_driven_runtime_policy.py"
+      ],
+      "review_rationale": "The historical include now delegates to the existing Platform presentation owner via require_once; no independent query hook or resolver remains. Regression checks demonstrate one named request hook, preserved locale and ancestor checks, and rejection of encoded separator and dot segments.",
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover ownership relocation; no new capability, grant, deployment permission, or live acceptance is issued.",
+      "execution_note": "Exact source head 03bf5f70191f2239d3016ecdb6a4df80206a8c81; VPS detached-source verification passed 20 PHP assertions and 14 Python tests. Current-head CI and live deployment verification remain required. No owner attestation is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "15e5d57e80e0a3976f164fd83209fdce0832c2fe",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py",
+        "tests/test_capability_driven_runtime_policy.py",
+        "tests/test_are_destination_taxonomy_query_fix.php"
+      ],
+      "review_rationale": "Byte-exact fork-base reconstruction verifies only the obsolete destination bootstrap line and paired numeric version declarations change. The historical source integrity suite and migrated ownership contracts pass without modifying private operations, authentication, or authority hooks.",
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover ownership relocation; no new capability, grant, deployment permission, or live acceptance is issued.",
+      "execution_note": "Exact source head 03bf5f70191f2239d3016ecdb6a4df80206a8c81; VPS detached-source verification passed 20 PHP assertions and 14 Python tests. Current-head CI and live deployment verification remain required. No owner attestation is claimed."
     }
   ],
   "code_change_rules": {

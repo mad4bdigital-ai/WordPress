@@ -220,11 +220,37 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         )
         return actual
 
+    def peel_platform_route_ownership_migration(self, actual):
+        """Prove the exact ownership-only delta against the immutable fork base."""
+        route=(
+            b'// Register destination archive routing before foreign REST zero-touch fastpaths.\n'
+            b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"
+        )
+        marker=b"if ( ! defined( 'ABSPATH' ) ) { exit; }\n"
+        # Earlier historical inputs already lack this hook. Only peel the
+        # current release family, with an exact predecessor comparison.
+        if route in actual or b'0.4.151' not in actual:
+            return actual
+        platform=ROOT/'wp-content/plugins/mad4b-platform/mad4b-platform.php'
+        owner=ROOT/'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php'
+        legacy=ROOT/'wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php'
+        self.assertIn(b'modules/presentation/mu-batch/mad4b-localized-destination-route.php',platform.read_bytes())
+        self.assertIn(b'function mad4b_destination_taxonomy_query_fix(',owner.read_bytes())
+        self.assertNotIn(b'function mad4b_destination_taxonomy_query_fix(',legacy.read_bytes())
+        self.assertNotIn(b'add_filter(',legacy.read_bytes())
+        self.assertEqual(actual.count(marker),1)
+        self.assertEqual(actual.count(b'0.4.151'),2)
+        prior=actual.replace(marker,marker+route,1).replace(b'0.4.151',b'0.4.150')
+        self.assertEqual(prior,self.git_source('a38bff3d8c778fc6160d70a86896d0347bd6b9ad',MAIN),
+                         'Unreviewed bytes outside the Platform route ownership migration')
+        return prior
+
     def peel_reviewed_firecrawl_bootstrap(self, actual):
         """Verify the exact newer Firecrawl insertion before historical PR814 checks.
 
         This is source ancestry only; never a release or site-owner approval.
         """
+        actual=self.peel_platform_route_ownership_migration(actual)
         actual=self.peel_reviewed_neutral_dfsb_successor(actual)
         actual=self.peel_reviewed_destination_route_successor(actual)
         insertion=(

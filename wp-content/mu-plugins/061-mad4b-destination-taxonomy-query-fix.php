@@ -1,5 +1,6 @@
 <?php
-/** Early-loader for canonical destination query fix in Control Plane. */
+/** Legacy early-loader for the native Platform destination route owner. */
 defined('ABSPATH') || exit;
-$module = WP_PLUGIN_DIR . '/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php';
+$module = WP_PLUGIN_DIR . '/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
 if (is_readable($module)) require_once $module;
+unset($module);

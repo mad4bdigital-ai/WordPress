@@ -12,8 +12,6 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-// Register destination archive routing before foreign REST zero-touch fastpaths.
-require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
