@@ -378,8 +378,8 @@ namespace {
     $partial=$cachedTopology;$partial['bindings_truncated']=true;
     check(!$sharedClass::resolveTopology('jet-engine','native-grid',$partial,['reason'=>'query_identity_not_found'],$wrongLookup)['resolved'],'partial topology accepted');
     $internalProof=$proof;$internalProof['query_builder_custom_query_id']='';$internalProof['binding_source']=$bound['source'];
-    check($helper::freshCountMatches($live,$internalProof),'native binding count proof rejected');
-    unset($internalProof['binding_source']);check(!$helper::freshCountMatches($live,$internalProof),'unbound empty custom ID accepted');
+    check($helper::freshCountMatches($countContext,$internalProof),'native binding count proof rejected');
+    unset($internalProof['binding_source']);check(!$helper::freshCountMatches($countContext,$internalProof),'unbound empty custom ID accepted');
     $saved=$documents;$documents[0]['data'][1]['settings']['query_id']='other-grid';$topology->discover(true,false);
     check(!$resolver->resolve('jet-engine','native-grid')['resolved'],'unmatched filter surface accepted');
     $documents=$saved;$queries[]=clone $nativeQuery;$topology->discover(true,false);
