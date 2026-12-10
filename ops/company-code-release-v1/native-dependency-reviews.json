@@ -87,6 +87,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
     ]
   },
+  "1c3890d4181cb52faf7a897c8a698fee368764d217cdc250541b25901a2d75de": {
+    "scope": "shared_runtime",
+    "reason": "Append-only checkpoint parts are bound to a run and sequence, checked for integrity before replay, with small manifest as commit point and bounded cleanup of abandoned runs through native option deletion. Fixture verifies unchanged earlier chunks, missing/corrupt part rejection and cleanup after promotion. No new authority. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "1c80daa1d30f69538531cd553995c0ef1b4f53e01cb4dab1aee471a9d32592cd": {
     "scope": "shared_runtime",
     "reason": "BootGuard now uses exact installed identity/content/provenance consistency for runtime readiness, separate from the unchanged signed release distribution verifier. The existing manage_options and nonce checks protect manual retry; same-build faults and operator holds persist, invalid local content is denied, legacy forced boot cannot bypass faults, healthy requests do not rewrite identical state. Hermetic lifecycle, first-party binding and real extracted-package tamper tests passed; CI evidence only, no live or deployment authority.",
@@ -464,6 +471,13 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "c64d778525d9bd849a37772440993640a69ad43bb628bebd0c86d423d63729fb": {
+    "scope": "shared_runtime",
+    "reason": "Topology worker reuses native non-autoload options and its existing connection mutex, advancing only the checkpoint manifest after successful chunk persistence. Fixture verifies bounded incremental writes, failed part/manifest writes, replay, invalidation, and final snapshot promotion. Derived state only; no content or profile writes. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
   "c7d3c45d822e6aee78c5f9b62417a8b82453a059ee2c58098ff00796ad1f1fab": {
