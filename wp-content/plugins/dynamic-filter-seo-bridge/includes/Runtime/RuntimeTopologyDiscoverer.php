@@ -88,15 +88,18 @@ final class RuntimeTopologyDiscoverer {
             $checkpoint=($stored['generation']??null)===$generation&&($stored['build']??null)===$build
                 ?TopologyCheckpoint::load($stored,true):[];
             $before=$checkpoint;
-            $restore=$checkpoint?static fn()=>TopologyCheckpoint::restoreObservations($stored):null;
-            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS,true,$restore);
+            $result=$this->scanBatch($checkpoint,self::BATCH_DOCUMENTS,true,null,true);
             if($this->generation()!==$generation)return;
             if(($result['scan_state']??'')==='pending'){
                 if($checkpoint)TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint,true);
-            }elseif(!empty($result['available'])&&empty($result['truncated'])){
-                $result['scan_state']='complete';
-                // Commit a small pointer only after every immutable section is durable.
-                if($this->publishSnapshot($result,$generation,$build)){
+            }elseif(($result['scan_state']??'')==='ready'){
+                // Persist the final document batch before building any read indexes.
+                $alreadySaved=$before&&($before['fingerprint']??null)===($checkpoint['fingerprint']??null)
+                    &&($before['queueIndex']??null)===($checkpoint['queueIndex']??null)&&($before['queueIndex']??-1)===count($before['scanQueue']??[]);
+                if(!$alreadySaved&&!TopologyCheckpoint::save(self::CHECKPOINT,$generation,$build,$stored,$before,$checkpoint,true))return;
+                $final=(array)get_option(self::CHECKPOINT,[]);
+                unset($checkpoint,$before);
+                if($this->publishCheckpoint($final,$generation,$build)){
                     delete_option(self::CHECKPOINT);
                     self::$memoryCache=null;
                     $delay=self::CACHE_TTL;
@@ -109,7 +112,7 @@ final class RuntimeTopologyDiscoverer {
             // Durable progress survives transient DB or worker failure.
         }finally{
             if($held){
-                try{TopologyCheckpoint::prune($db,(array)get_option(self::CHECKPOINT,[]));$this->pruneSnapshots($db);}catch(\Throwable $error){}
+                try{TopologyCheckpoint::prune($db,(array)get_option(self::CHECKPOINT,[]),(array)(get_option(self::COMPLETE,[])['checkpoint']??[]));$this->pruneSnapshots($db);}catch(\Throwable $error){}
                 $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
             }
             $this->scheduleScan($delay);
@@ -160,32 +163,31 @@ final class RuntimeTopologyDiscoverer {
     private function routeKey(string $provider,string $id):string{return $provider.'|'.$id;}
     private function routeShard(string $route):string{return substr(hash('sha256',$route),0,2);}
 
-    private function publishSnapshot(array $snapshot,string $generation,string $build):bool{
-        $run=bin2hex(random_bytes(16));$shards=[];
-        foreach(['bindings'=>'provider_query_id','query_surfaces'=>'query_id'] as $field=>$identityKey){
-            foreach((array)($snapshot[$field]??[]) as $row){
-                $provider=sanitize_key((string)($row[$field==='bindings'?'provider':'content_provider']??''));
-                $id=QueryId::normalize($row[$identityKey]??'');
-                if($provider===''||$id==='')continue;
-                $route=$this->routeKey($provider,$id);$bucket=$this->routeShard($route);
-                $shards[$bucket][$route][$field][]=$row;
+    private function publishCheckpoint(array $manifest,string $generation,string $build):bool{
+        if(($manifest['generation']??null)!==$generation||($manifest['build']??null)!==$build)return false;
+        $run=bin2hex(random_bytes(16));$digests=[];
+        foreach(TopologyCheckpoint::parts($manifest) as $seq=>$delta){
+            $shards=[];
+            foreach(['bindings'=>'provider_query_id','querySurfaces'=>'query_id'] as $field=>$identityKey){
+                foreach($delta[$field] as $row){
+                    $provider=sanitize_key((string)($row[$field==='bindings'?'provider':'content_provider']??''));
+                    $id=QueryId::normalize($row[$identityKey]??'');
+                    if($provider===''||$id==='')continue;
+                    $route=$this->routeKey($provider,$id);$bucket=$this->routeShard($route);
+                    $shards[$bucket][$route][$field==='querySurfaces'?'query_surfaces':$field][]=$row;
+                }
             }
+            foreach($shards as $bucket=>$rows){
+                $digest=$this->writeSection($run,'route_'.$bucket.'_'.$seq,$rows);
+                if($digest===null)return false;
+                $digests[$bucket][$seq]=$digest;
+            }
+            unset($shards,$delta);
         }
-        $digests=[];
-        foreach($shards as $bucket=>$rows){
-            $digest=$this->writeSection($run,'route_'.$bucket,$rows);
-            if($digest===null)return false;
-            $digests[$bucket]=$digest;
-        }
-        unset($shards);
-        $filter=$snapshot['filter_definition_inspection'];
-        unset($snapshot['filter_definition_inspection']);
-        $fullDigest=$this->writeSection($run,'inventory',$snapshot);
-        $filterDigest=$this->writeSection($run,'filters',$filter);
-        if($fullDigest===null||$filterDigest===null||$this->generation()!==$generation)return false;
-        $pointer=['format'=>1,'run'=>$run,'generation'=>$generation,'build'=>$build,'completed_at'=>time(),
-            'query_fingerprint'=>$snapshot['query_fingerprint'],'native_internal_binding_revision'=>$snapshot['native_internal_binding_revision'],
-            'topology_scan_revision'=>$snapshot['topology_scan_revision'],'inventory_digest'=>$fullDigest,'filter_digest'=>$filterDigest,'route_digests'=>$digests];
+        if($this->generation()!==$generation)return false;
+        $pointer=['format'=>2,'run'=>$run,'generation'=>$generation,'build'=>$build,'completed_at'=>time(),
+            'query_fingerprint'=>$manifest['scan']['fingerprint'],'native_internal_binding_revision'=>1,
+            'topology_scan_revision'=>4,'checkpoint'=>$manifest,'route_digests'=>$digests];
         return update_option(self::COMPLETE,$pointer,false)||get_option(self::COMPLETE)===$pointer;
     }
 
@@ -197,17 +199,17 @@ final class RuntimeTopologyDiscoverer {
         $keep=is_string($run)&&preg_match('/^[a-f0-9]{32}$/D',$run)?$db->esc_like(self::COMPLETE_PREFIX.$run.'_').'%':'';
         $keys=$db->get_col($db->prepare("SELECT option_name FROM {$db->options} WHERE option_name LIKE %s AND option_name NOT LIKE %s ORDER BY option_name LIMIT 20",[$prefix,$keep]));
         foreach((array)$keys as $key){
-            if(preg_match('/^dfsb_topology_complete_[a-f0-9]{32}_(?:inventory|filters|route_[a-f0-9]{2})$/D',$key)
+            if(preg_match('/^dfsb_topology_complete_[a-f0-9]{32}_(?:inventory|filters|route_[a-f0-9]{2}(?:_[1-9][0-9]*)?)$/D',$key)
                 &&($run===''||strpos($key,self::COMPLETE_PREFIX.$run.'_')!==0))delete_option($key);
         }
     }
 
     private function currentPointer():array{
         $p=get_option(self::COMPLETE,[]);
-        if(!is_array($p)||($p['format']??null)!==1||!is_string($p['run']??null)||!preg_match('/^[a-f0-9]{32}$/D',$p['run'])
+        if(!is_array($p)||($p['format']??null)!==2||!is_string($p['run']??null)||!preg_match('/^[a-f0-9]{32}$/D',$p['run'])
             ||($p['generation']??null)!==$this->generation()||($p['build']??null)!==$this->buildIdentity()
             ||(int)($p['completed_at']??0)<=time()-self::MAX_STALENESS||($p['topology_scan_revision']??0)!==4
-            ||!is_array($p['route_digests']??null))return [];
+            ||!is_array($p['route_digests']??null)||!is_array($p['checkpoint']??null))return [];
         try{
             $queries=$this->queries();
             if(!empty($queries['available'])&&($p['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))return $p;
@@ -231,13 +233,15 @@ final class RuntimeTopologyDiscoverer {
         $pointer=$this->currentPointer();
         if(!$pointer){$this->scheduleScan(1);return $this->pendingResult();}
         $route=$this->routeKey($provider,$providerId);$bucket=$this->routeShard($route);
-        $rows=[];
-        if(array_key_exists($bucket,$pointer['route_digests'])){
-            $rows=$this->readSection($pointer,'route_'.$bucket,(string)$pointer['route_digests'][$bucket]);
+        $record=['bindings'=>[],'query_surfaces'=>[]];
+        foreach((array)($pointer['route_digests'][$bucket]??[]) as $seq=>$digest){
+            $rows=$this->readSection($pointer,'route_'.$bucket.'_'.$seq,(string)$digest);
             if($rows===null){$this->scheduleScan(1);return $this->pendingResult();}
+            foreach(['bindings','query_surfaces'] as $field)foreach((array)($rows[$route][$field]??[]) as $row)$record[$field][]=$row;
+            unset($rows);
         }
         if(!$this->pointerStillCurrent($pointer))return $this->pendingResult();
-        $record=$rows[$route]??[];
+        $record['bindings']=$this->normalizeBindings($record['bindings']);
         return ['contract'=>self::CONTRACT,'available'=>true,'truncated'=>false,'bindings_truncated'=>false,'query_surfaces_truncated'=>false,
             'native_internal_binding_revision'=>$pointer['native_internal_binding_revision'],'topology_scan_revision'=>$pointer['topology_scan_revision'],
             'query_fingerprint'=>$pointer['query_fingerprint'],'scan_state'=>'complete','bindings'=>$record['bindings']??[],'query_surfaces'=>$record['query_surfaces']??[]];
@@ -248,10 +252,12 @@ final class RuntimeTopologyDiscoverer {
         if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
         $p=$this->currentPointer();
         if(!$p)return $this->pendingResult();
-        $full=$this->readSection($p,'inventory',(string)($p['inventory_digest']??''));
-        $filter=$this->readSection($p,'filters',(string)($p['filter_digest']??''));
-        if($full===null||$filter===null||!$this->pointerStillCurrent($p))return $this->pendingResult();
-        $full['filter_definition_inspection']=$filter;
+        // Full diagnostics are materialized only for callers asking for the entire report.
+        $state=TopologyCheckpoint::load($p['checkpoint']);
+        if(!$state||$state['queueIndex']!==count($state['scanQueue']))return $this->pendingResult();
+        $full=$this->scanBatch($state,1,true,null,false,true);
+        if(empty($full['available'])||!empty($full['truncated'])||!$this->pointerStillCurrent($p))return $this->pendingResult();
+        $full['scan_state']='complete';
         return $full;
     }
 
@@ -259,17 +265,23 @@ final class RuntimeTopologyDiscoverer {
         if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
         $p=$this->currentPointer();
         if(!$p)return $this->pendingResult();
-        $filter=$this->readSection($p,'filters',(string)($p['filter_digest']??''));
-        return $filter!==null&&$this->pointerStillCurrent($p)?['filter_definition_inspection'=>$filter]:$this->pendingResult();
+        $state=TopologyCheckpoint::load($p['checkpoint'],false,['filterSurfaces','filterDefinitions']);
+        if(!$state||!$this->pointerStillCurrent($p))return $this->pendingResult();
+        $catalogue=$state['templates'];
+        $catalogue['processed_count']=count($catalogue['items'])+$state['referencedTemplatesScanned'];
+        $catalogue['truncated']=false;
+        $filter=(new FilterDefinitionInspector())->summarize($catalogue,$state['filterSurfaces'],$state['filterDefinitions'],$state['filterCounters']);
+        $filter['cache_scope']='shared_topology_snapshot';
+        return $this->pointerStillCurrent($p)?['filter_definition_inspection'=>$filter]:$this->pendingResult();
     }
 
     /** A checkpoint holds only derived records, IDs and cursors, not native objects. */
-    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS,bool $includeFilters=false,?callable $restoreObservations=null):array{
+    public function scanBatch(array &$checkpoint,int $budget=self::BATCH_DOCUMENTS,bool $includeFilters=false,?callable $restoreObservations=null,bool $deferFinalization=false,bool $finalizeOnly=false):array{
         $queries=$this->queries();
         $queryIndex=$this->queryIndex($queries['items']);
         if(empty($queries['available']))return $this->pendingResult()+['reason'=>'query_inventory_unavailable'];
         $fingerprint=$this->queryFingerprint($queryIndex);
-        if(($checkpoint['fingerprint']??null)!==$fingerprint||($checkpoint['includeFilters']??false)!==$includeFilters){$checkpoint=[];$restoreObservations=null;}
+        if(($checkpoint['fingerprint']??null)!==$fingerprint||($checkpoint['includeFilters']??false)!==$includeFilters){if($finalizeOnly)return $this->pendingResult();$checkpoint=[];$restoreObservations=null;}
         $templates=$checkpoint['templates']??$this->templates();
         $bindings = array();
         $providerIds = array();
@@ -393,10 +405,14 @@ final class RuntimeTopologyDiscoverer {
             }
         }
 
-        if($queueIndex<count($scanQueue)){
+        if($queueIndex<count($scanQueue)||$deferFinalization){
             $checkpoint=compact('fingerprint','templates','bindings','providerIds','querySurfaces','querySurfaceCount',
                 'elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated',
                 'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex','includeFilters','filterSurfaces','filterDefinitions','filterCounters','listingDocuments');
+            if($queueIndex===count($scanQueue)&&$deferFinalization){
+                if($truncated||$templateReferencesTruncated||empty($templates['available'])||!empty($templates['truncated'])||!empty($queries['truncated']))return ['available'=>false,'truncated'=>true,'scan_state'=>'failed'];
+                return ['available'=>false,'truncated'=>false,'scan_state'=>'ready'];
+            }
             return $this->pendingResult()+['documents_processed'=>$queueIndex,'documents_queued'=>count($scanQueue)];
         }
         // Intermediate batches hold only their own observations. Restore the

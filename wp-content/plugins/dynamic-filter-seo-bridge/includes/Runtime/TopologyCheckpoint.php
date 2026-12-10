@@ -26,7 +26,7 @@ final class TopologyCheckpoint {
         return $delta;
     }
 
-    public static function load(array $manifest,bool $workingOnly=false):array{
+    public static function load(array $manifest,bool $workingOnly=false,?array $fields=null):array{
         if(!self::valid($manifest))return [];
         $state=$manifest['scan'];
         foreach(array_merge(self::LISTS,self::MAPS) as $field)$state[$field]=[];
@@ -35,16 +35,26 @@ final class TopologyCheckpoint {
             if(!$delta)return [];
             if($seq===1)$state['templates']=$delta['templates']??null;
             foreach(array_merge(self::LISTS,self::MAPS) as $field){
-                if($workingOnly&&in_array($field,self::OBSERVATIONS,true))continue;
+                if(($workingOnly&&in_array($field,self::OBSERVATIONS,true))||($fields!==null&&!in_array($field,$fields,true)))continue;
                 foreach($delta[$field] as $k=>$v){
                     if(in_array($field,self::LISTS,true))$state[$field][]=$v;
                     else $state[$field][$k]=$v;
                 }
             }
         }
-        if(!is_array($state['templates']??null)||($state['queueIndex']??0)<1
-            ||$state['queueIndex']>count($state['scanQueue']))return [];
+        if(!is_array($state['templates']??null)||!is_int($state['queueIndex']??null)||$state['queueIndex']<0
+            ||(($fields===null||in_array('scanQueue',$fields,true))&&$state['queueIndex']>count($state['scanQueue'])))return [];
         return $state;
+    }
+
+    /** Stream validated immutable chunks without assembling the graph. */
+    public static function parts(array $manifest):\Generator{
+        if(!self::valid($manifest))throw new \RuntimeException('topology_checkpoint_manifest_invalid');
+        for($seq=1;$seq<=$manifest['parts'];$seq++){
+            $delta=self::readPart($manifest,$seq);
+            if(!$delta)throw new \RuntimeException('topology_checkpoint_part_invalid');
+            yield $seq=>$delta;
+        }
     }
 
     /** Read historical observations only at finalization; corruption prevents promotion. */
@@ -92,13 +102,16 @@ final class TopologyCheckpoint {
     }
 
     /** Bounded garbage collection of abandoned or completed runs under worker lock. */
-    public static function prune($db,array $active):void{
+    public static function prune($db,array $active,array $completed=[]):void{
         if(!method_exists($db,'get_col')||!method_exists($db,'esc_like'))return;
         $prefix=$db->esc_like(self::PREFIX).'%';
         $keep=self::valid($active)?$db->esc_like(self::PREFIX.$active['run'].'_').'%':'';
-        $keys=$db->get_col($db->prepare("SELECT option_name FROM {$db->options} WHERE option_name LIKE %s AND option_name NOT LIKE %s ORDER BY option_name LIMIT 20",[$prefix,$keep]));
+        $keepComplete=self::valid($completed)?$db->esc_like(self::PREFIX.$completed['run'].'_').'%':'';
+        $keys=$db->get_col($db->prepare("SELECT option_name FROM {$db->options} WHERE option_name LIKE %s AND option_name NOT LIKE %s AND option_name NOT LIKE %s ORDER BY option_name LIMIT 20",[$prefix,$keep,$keepComplete]));
         foreach((array)$keys as $key){
-            if(preg_match('/^dfsb_topology_part_[a-f0-9]{32}_[1-9][0-9]*$/D',$key))delete_option($key);
+            if(preg_match('/^dfsb_topology_part_[a-f0-9]{32}_[1-9][0-9]*$/D',$key)
+                &&(!self::valid($active)||strpos($key,self::PREFIX.$active['run'].'_')!==0)
+                &&(!self::valid($completed)||strpos($key,self::PREFIX.$completed['run'].'_')!==0))delete_option($key);
         }
     }
 }

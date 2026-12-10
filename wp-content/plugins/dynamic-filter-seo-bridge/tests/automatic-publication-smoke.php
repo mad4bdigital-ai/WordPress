@@ -533,7 +533,8 @@ namespace {
         public function esc_like($s){return $s;}
         public function get_col($sql){
             $active=$GLOBALS['options']['dfsb_topology_scan_checkpoint']['run']??'';
-            return array_slice(array_values(array_filter(array_keys($GLOBALS['options']),static fn($k)=>str_starts_with($k,'dfsb_topology_part_')&&($active===''||!str_starts_with($k,'dfsb_topology_part_'.$active.'_')))),0,20);
+            $complete=$GLOBALS['options']['dfsb_topology_scan_complete']['checkpoint']['run']??'';
+            return array_slice(array_values(array_filter(array_keys($GLOBALS['options']),static fn($k)=>str_starts_with($k,'dfsb_topology_part_')&&($active===''||!str_starts_with($k,'dfsb_topology_part_'.$active.'_'))&&($complete===''||!str_starts_with($k,'dfsb_topology_part_'.$complete.'_')))),0,20);
         }
     };
     $GLOBALS['worker_queries']=[];
@@ -587,7 +588,8 @@ namespace {
     $bad=$secondPart;$bad['delta']['bindings']=[];update_option($part2,$bad,false);
     check($store::load($secondManifest)===[],'corrupt chunk accepted');
     update_option($part2,$secondPart,false);
-    $tick();$pointer=get_option($class::COMPLETE);$complete=['snapshot'=>(new $class())->discover()];
+    $tick();$pointer=get_option($class::COMPLETE);$readsBeforeFull=count($GLOBALS['topology_reads']);$complete=['snapshot'=>(new $class())->discover()];
+    check(count($GLOBALS['topology_reads'])===$readsBeforeFull,'full report rescanned documents');
     check(!isset($pointer['snapshot'])&&count($pointer['route_digests'])>1,'complete pointer contains full inventory');
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
     check(count($complete['snapshot']['listing_documents'])===205&&$complete['snapshot']['query_surface_count']===205,'final historical observations incomplete');
@@ -600,8 +602,8 @@ namespace {
     $readKeys=$GLOBALS['option_reads'];unset($GLOBALS['option_reads']);
     $prefix=$class::COMPLETE_PREFIX.$pointer['run'].'_';
     check($narrow['available']&&count($narrow['bindings'])===1&&count($narrow['query_surfaces'])===1&&$narrow['bindings'][0]['provider_query_id']==='grid-205','narrow route coverage mismatch');
-    check(!in_array($prefix.'inventory',$readKeys,true)&&!in_array($prefix.'filters',$readKeys,true),'binding reader loaded full report');
-    $bucket=substr(hash('sha256','jet-engine|grid-205'),0,2);$key=$prefix.'route_'.$bucket;$section=get_option($key);
+    check(!in_array($prefix.'inventory',$readKeys,true)&&!in_array($prefix.'filters',$readKeys,true)&&!in_array($part1,$readKeys,true)&&!in_array($part2,$readKeys,true),'binding reader loaded full report');
+    $bucket=substr(hash('sha256','jet-engine|grid-205'),0,2);$key=$prefix.'route_'.$bucket.'_'.array_key_last($pointer['route_digests'][$bucket]);$section=get_option($key);
     delete_option($key);check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'missing expected route shard accepted');
     update_option($key,[]);check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'corrupt route shard accepted');
     update_option($key,$section);
@@ -626,7 +628,8 @@ namespace {
     $explicit=(new \DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector())->inspect(true);
     $explicit['cache_scope']='shared_topology_snapshot';
     check($explicit===$shared,'shared and standalone filter reports differ');
-    check(!get_option($part1)&&!get_option($part2),'completed chunks not reclaimed');
+    check(get_option($part1)&&get_option($part2)&&$pointer['checkpoint']['parts']===3,'completed raw parts not retained');
+    check(!get_option($prefix.'inventory')&&!get_option($prefix.'filters'),'worker materialized full diagnostic reports');
     $tick();check(get_option($class::COMPLETE)===$pointer&&get_option($class::CHECKPOINT)['scan']['queueIndex']===100,'periodic scan replaced complete snapshot early');
     check((new $class())->discoverBinding('jet-engine','grid-205')['available'],'last complete pointer not retained');
     $worker->documentMetaChanged(1,1,'_listing_data');check(($worker->discover()['scan_state']??'')==='pending','listing metadata invalidation failed');
