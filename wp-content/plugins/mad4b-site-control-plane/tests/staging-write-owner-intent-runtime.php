@@ -42,9 +42,10 @@ function add_option( $k, $v, $deprecated = '', $autoload = false ) {
     $GLOBALS['options'][$k] = $v; return true;
 }
 class WP_Error {
-    private $code;
-    function __construct( $code, $message = '' ) { $this->code = $code; }
+    private $code; private $data;
+    function __construct( $code, $message = '', $data = null ) { $this->code = $code; $this->data = $data; }
     function get_error_code() { return $this->code; }
+    function get_error_data() { return $this->data; }
 }
 class MAD4B_SCP_Site_Profile {
     static function configured() { return true; }
@@ -391,4 +392,46 @@ $GLOBALS['environment'] = 'production';
 assertion( is_wp_error( $klass::can_remote_diagnose() ), 'production cannot use staging owner diagnostic' );
 $GLOBALS['environment'] = 'staging';
 
+// The enrolled owner receives separate worklists on a blocked review, not
+// an attestation form or a partial apply action.
+$prior_plan = $GLOBALS['plan'];
+$before_options = $GLOBALS['options'];
+$GLOBALS['plan']['ready_to_apply'] = false;
+$GLOBALS['plan']['hard_blockers'] = array('exact_grant_reconciliation_not_eligible');
+$GLOBALS['plan']['exact_grant_plan_blockers'] = array('missing_outside_allowlist:mad4b/new');
+$work = array('contract'=>'mad4b.write-authority-continuity-review.v1',
+    'read_only'=>true, 'authorizing'=>false, 'mutation_performed'=>false,
+    'partial_apply_authorized'=>false, 'candidate_binding_match'=>false,
+    'reviewed_missing_pairs'=>array(array('ability'=>'mad4b/known','provider'=>'core')),
+    'unreviewed_missing_pairs'=>array(array('ability'=>'mad4b/new','provider'=>'core')),
+    'provider_conflicts'=>array(), 'reviewed_retirement_candidates'=>array(),
+    'other_blockers'=>array());
+$GLOBALS['plan']['continuity_review'] = $work;
+$denied = $klass::review();
+assertion(is_wp_error($denied) && 'mad4b_owner_plan_not_ready' === $denied->get_error_code()
+    && 1 === count($denied->get_error_data()['continuity_review']['unreviewed_missing_pairs'] ?? array()),
+    'Blocked owner review carries separate worklists without approval');
+$diag = $klass::diagnose();
+assertion('PLAN_BLOCKED' === $diag['state']
+    && !empty($diag['continuity_review']['reviewed_missing_pairs'])
+    && !$diag['owner_review_digest_available'], 'Diagnostic exposes read-only worklists, never an approval digest');
+foreach (array('authorizing'=>true,'partial_apply_authorized'=>true,'mutation_performed'=>true,
+    'read_only'=>false,'unreviewed_missing_pairs'=>null) as $field=>$value) {
+    $GLOBALS['plan']['continuity_review'] = array_replace($work,array($field=>$value));
+    $denied = $klass::review();
+    assertion(is_wp_error($denied) && empty($denied->get_error_data()['continuity_review']),
+        'Malformed worklist rejected: '.$field);
+}
+$GLOBALS['plan']['continuity_review'] = $work;
+$GLOBALS['is_admin_request'] = true;
+$GLOBALS['bearer'] = false;
+$GLOBALS['plan_local'] = $GLOBALS['plan'];
+ob_start(); $klass::page(); $html = ob_get_clean();
+assertion(strpos($html,'New capabilities requiring source review') !== false
+    && strpos($html,'mad4b/new') !== false && strpos($html,'mad4b/known') !== false
+    && strpos($html,'<form') === false, 'Blocked owner page renders groups, no submit form');
+assertion($before_options === $GLOBALS['options'], 'Read-only owner worklist does not persist decisions');
+$GLOBALS['plan'] = $prior_plan; unset($GLOBALS['plan_local']);
+$GLOBALS['is_admin_request'] = false; $GLOBALS['bearer'] = true;
+echo "OWNER_CONTINUITY_WORKLIST: PASS (9 cases)\n";
 echo "STAGING_WRITE_OWNER_INTENT: PASS (hermetic fixture)\n";
