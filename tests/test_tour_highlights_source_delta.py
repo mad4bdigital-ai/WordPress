@@ -159,7 +159,18 @@ class TourHighlightsReviewedSource(unittest.TestCase):
             b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"
         )
         if route not in actual and b'0.4.131' not in actual:
-            return actual
+            # Ownership migration removes the route bootstrap from Control Plane.
+            # Reconstruct only the exact historical line for predecessor verification.
+            platform = ROOT / 'wp-content/plugins/mad4b-platform/mad4b-platform.php'
+            owner = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php'
+            legacy = ROOT / 'wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php'
+            self.assertIn(b'modules/presentation/mu-batch/mad4b-localized-destination-route.php', platform.read_bytes())
+            self.assertIn(b'function mad4b_destination_taxonomy_query_fix(', owner.read_bytes())
+            self.assertNotIn(b'function mad4b_destination_taxonomy_query_fix(', legacy.read_bytes())
+            self.assertNotIn(b'add_filter(', legacy.read_bytes())
+            marker = b"if ( ! defined( 'ABSPATH' ) ) { exit; }\n"
+            self.assertEqual(actual.count(marker),1)
+            actual = actual.replace(marker,marker+route,1)
         self.assertEqual(actual.count(route),1)
         # Numeric releases can advance without changing the historical route.
         # Reverse only the two matched version declarations; the existing exact
