@@ -34590,6 +34590,26 @@
       "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
       "review_rationale": "Actor observation reuses can_plan and the exact current-agent resolver, emits only fixed blocker names, and never provides execution authority or performs mutation. Tests cover both staging and production, missing bearer, actor mismatch, non-admin and identifier nondisclosure.",
       "execution_note": "Exact source head c1bdb51bc9bdfa9add9428039412053e6289ab44; associated changed runtime fixture and three related contract suites passed in isolated source validation (7/7 total). Current-head CI must independently rerun required checks; no owner attestation or production approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "fe8d678abcd0a0de7b76e88f7e180e20c3611155",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain applicable to this exact source change; no new authority, privileged operation, or production approval is granted by CI.",
+      "review_rationale": "The 0.4.150 bootstrap differs from the reviewed 0.4.149 blob only in its two paired numeric release declarations. Byte-exact forward equivalence is verified with the existing reviewed_version_equivalence implementation and negative cases. This compatibility record is for historical consumers requiring an exact current blob, not a new authority or executable behavior approval.",
+      "execution_note": "Version successor regression passed against exact source at 3b22d5703ef5d2c5278247a25bd7c93c2f3903bb. Historical source and prior review remain unchanged; current-head CI is still required."
     }
   ],
   "code_change_rules": {
