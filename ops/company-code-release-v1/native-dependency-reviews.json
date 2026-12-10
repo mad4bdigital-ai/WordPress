@@ -428,6 +428,14 @@
       "tests/dfsb-release-boot-authority.php"
     ]
   },
+  "93ebd2fefad2fa18ad6cd215cb94a7365d1cc9aec1fb3a9b654f0744a16d80db": {
+    "reason": "Native Platform destination request resolver reads registered taxonomy and WPML locale identity. The two prepared SQL statements are SELECT COUNT and SELECT term_id only. Original hermetic fixtures exercise encoded and decoded Arabic, mixed encoding, valid ancestor suffixes, rejected mismatched hierarchy and encoded separators, duplicate slugs with locale selection, preservation of existing queries, environment parity and single-hook ownership across compatibility loaders. CI fixture evidence only; no live runtime certification or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-destination-route-normalization-hermetic.php",
+      "tests/test_are_destination_taxonomy_query_fix.php"
+    ]
+  },
   "9783096596f1a14e883670e2408cee0f774299175ee836c3ae44e44a3300ad10": {
     "reason": "Scheduled inspection observes the existing enrolled Staging plan and persists a diagnostic fingerprint including site, binding and readiness; emits only on change and leaves executable plan hash unchanged. Fixture verifies deduplication, readiness and site transitions and Production exclusion. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
