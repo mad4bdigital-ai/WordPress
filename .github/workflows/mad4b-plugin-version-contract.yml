@@ -33,3 +33,5 @@ jobs:
               php wp-content/plugins/mad4b-platform/tests/brand-schema-registration-hermetic.php "$commerce" "$wpml"
             done
           done
+      - name: Validate Experience schema idempotence
+        run: php wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php

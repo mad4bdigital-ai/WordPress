@@ -82,6 +82,10 @@ def validate(write: bool = False) -> dict:
     items = [x for x in catalog['components'] if x.get('id') == COMPONENT]
     if len(items) != 1 or items[0]['files'] != paths:
         raise ValueError('NAV_LEGACY_RELEASE_MEMBERSHIP_DRIFT')
+    native_items = [x for x in catalog['components'] if x.get('id') == 'mad4b-platform-native-presentation-support']
+    native_paths = [NATIVE_LOADER.relative_to(ROOT).as_posix(), native['asset']]
+    if len(native_items) != 1 or not set(native_paths).issubset(native_items[0]['files']):
+        raise ValueError('NAV_NATIVE_RELEASE_MEMBERSHIP_DRIFT')
     minifier = ROOT / 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js'
     stale = json.loads((minifier / 'manifest.json').read_text())
     if 'mad4b-navigation-lazy-listings' in stale['assets']:

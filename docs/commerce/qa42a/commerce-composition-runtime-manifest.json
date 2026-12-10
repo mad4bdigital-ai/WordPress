@@ -16,8 +16,8 @@
     },
     {
       "path": "composition.php",
-      "sha256": "55d96627afc19754c99bc77012423e5e79a1579bb890030f0a696d9fbe0421bd",
-      "bytes": 9630
+      "sha256": "995633c4c988de0158941adedbc458234407bdbd81eae98806c6339db9e41632",
+      "bytes": 10520
     },
     {
       "path": "includes/Admin.php",

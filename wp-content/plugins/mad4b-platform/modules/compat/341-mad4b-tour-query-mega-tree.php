@@ -42,12 +42,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
   return $cached=$result;
  }
 
+ /** Read-only presentation is admitted by provider capability, not site enrollment.
+  * Mutation authority remains governed by its separate policy checks.
+  */
  public static function scope():bool {
-  if(!class_exists('MAD4B_SCP_Site_Profile',false))return false;
-  $profile=MAD4B_SCP_Site_Profile::status();
-  return is_array($profile)&&!empty($profile['configured'])&&!empty($profile['site_uuid'])
-   &&!empty($profile['origin_match'])&&!empty($profile['environment_match'])
-   &&!empty($profile['deployment_binding_match']);
+  return function_exists('get_post_type') && function_exists('get_post_status')
+   && function_exists('taxonomy_exists') && function_exists('post_type_exists');
  }
  public static function source_valid():bool {
   if(!self::scope()||!function_exists('product_navigation_eligible_post_ids')||
@@ -149,9 +149,11 @@ final class MAD4B_Tour_Query_Mega_Tree {
   if(strlen($url)>2048)return false;
   $u=wp_parse_url($url);
   return is_array($u)
-   &&($u['scheme']??'')==='https'
+   &&in_array(($u['scheme']??''),['http','https'],true)
+   &&($u['scheme']??'')===(string)wp_parse_url(home_url(),PHP_URL_SCHEME)
+   &&( ($u['scheme']??'')==='https' || (wp_get_environment_type()==='local' && in_array(strtolower((string)($u['host']??'')),['localhost','127.0.0.1'],true)) )
    &&strtolower((string)($u['host']??''))===strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST))
-   &&(int)($u['port']??443)===(int)(wp_parse_url(home_url(),PHP_URL_PORT)??443)
+   &&(int)($u['port']??(($u['scheme']??'')==='https'?443:80))===(int)(wp_parse_url(home_url(),PHP_URL_PORT)??(($u['scheme']??'')==='https'?443:80))
    &&empty($u['user'])&&empty($u['pass'])
    &&empty($u['fragment'])
    &&str_starts_with((string)($u['path']??''),'/')
@@ -374,6 +376,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
   }
   if(!self::scope()||self::$in_render||!is_array($nodes)||is_admin())return $nodes;
   if(!self::contains_target($nodes))return $nodes;
+  // Track only documents containing this dynamic navigation for targeted cache invalidation.
+  $document_id=absint($document_id);
+  if($document_id){
+   $ids=array_values(array_filter(array_map('absint',(array)get_option('mad4b_tour_menu_elementor_documents',[]))));
+   if(!in_array($document_id,$ids,true)&&count($ids)<100){$ids[]=$document_id;update_option('mad4b_tour_menu_elementor_documents',$ids,false);}
+  }
   $data=self::data();
   if(!$data)return $nodes;
   $lang=(string)($data['language']??'');
@@ -435,6 +443,12 @@ final class MAD4B_Tour_Query_Mega_Tree {
  public static function flush_on_term():void {
   if(!self::scope())return;
   self::invalidate_public_tree_cache();
+  // Elementor stores rendered documents separately from the public tree cache.
+  // Invalidate only documents that actually host this navigation.
+  foreach(array_slice((array)get_option('mad4b_tour_menu_elementor_documents',[]),0,100) as $document_id){
+   $document_id=absint($document_id);
+   if($document_id)delete_post_meta($document_id,'_elementor_element_cache');
+  }
   // HTML page caches have their own existing invalidation path.
   do_action('mad4b/public_html/safe_purge_all', '341_mad4b_tour_query_mega_tree');
  }

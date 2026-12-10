@@ -49,7 +49,21 @@ class CacheForwardParity(unittest.TestCase):
         self.assertEqual(subprocess.check_output(['git','rev-parse',
                          '3f24a05cfba:{}'.format(REL)],cwd=ROOT,text=True).strip(),
                          'c8486fdc870099ed5474725cbdabd5e63fc169e8')
-        self.assertEqual(actual_blob,'4b156da9e4e7521d5460c1935290618ce8e83dd1')
+        reviewed_blob='4b156da9e4e7521d5460c1935290618ce8e83dd1'
+        reviewed=subprocess.check_output(['git','cat-file','blob',reviewed_blob],cwd=ROOT)
+        # A release-number-only successor has identical executable behavior.
+        # Keep the original immutable review; compare all other bytes exactly.
+        old_version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)';",reviewed)
+        new_version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)';",raw)
+        self.assertIsNotNone(old_version)
+        self.assertIsNotNone(new_version)
+        self.assertEqual(reviewed.count(old_version.group(0)),1)
+        self.assertEqual(raw.count(new_version.group(0)),1)
+        self.assertGreaterEqual(tuple(map(int,new_version.group(1).split(b'.'))),
+                                tuple(map(int,old_version.group(1).split(b'.'))))
+        if actual_blob!=reviewed_blob:
+            self.assertEqual(raw,reviewed.replace(old_version.group(0),new_version.group(0),1),
+                             'Non-version source changes require separate exact review')
         self.assertIn(b'private static function invalidate_object_key(',raw)
         # Observations stay private, bounded, revision-bound and non-authorizing.
         # The separate real WordPress/MariaDB/Memcached fixture exercised the

@@ -10,6 +10,12 @@ namespace Elementor {
 }
 namespace {
     define('ABSPATH', true);
+    // CLI fixtures can supply explicit case data when the local PHP wrapper
+    // does not inherit process environment variables.
+    foreach ($argv ?? [] as $argument) {
+        if (!preg_match('/^--fixture=(MAD4B_TEST_(?:PLUGIN|PREVIEW|EDITOR|ADMIN|AJAX|GROUP_URL))=(.*)$/D', $argument, $match)) continue;
+        putenv($match[1].'='.$match[2]);
+    }
     function add_action(...$args) { return true; }
     function add_filter(...$args) { return true; }
     function is_admin() { return getenv('MAD4B_TEST_ADMIN') === '1'; }
@@ -35,13 +41,16 @@ namespace {
         fwrite(STDERR, "INVALID_PLUGIN_SCENARIO\n"); exit(2);
     }
     $root = dirname(__DIR__, 2) . '/wp-content/mu-plugins/';
+    $owner_root = in_array('--native',$argv??[],true)
+        ? dirname(__DIR__,2).'/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'
+        : $root;
     if ($plugin !== 'need-help') {
         require $root . 'mad4b-home-reviews-native-visibility.php';
     }
     if ($plugin === 'need-help') {
-        require $root . 'mad4b-need-help-native-visibility.php';
+        require $owner_root . 'mad4b-need-help-native-visibility.php';
     } elseif ($plugin === 'single-reviews') {
-        require $root . 'mad4b-single-reviews-native-visibility.php';
+        require $owner_root . 'mad4b-single-reviews-native-visibility.php';
     }
     $frontend = !is_admin() && !wp_doing_ajax()
         && getenv('MAD4B_TEST_EDITOR') !== '1';

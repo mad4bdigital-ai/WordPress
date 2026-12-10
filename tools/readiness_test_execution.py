@@ -33,6 +33,10 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed isolated WordPress stubs; no live grants or provider execution.
+    'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php',
     # Reviewed standalone source fixtures: exact paths, isolated WP stubs,
     # actual CLI execution and exact positive terminal receipts below.
     'tests/skills-operations-source-hermetic.php',
@@ -786,6 +790,9 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': ('Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',),
@@ -815,7 +822,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php': ('mad4b.wpcli-passive-gate.v1: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php': ('Write authority hotpath projection isolation: PASS (24 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php': ('Registry change preparation: PASS (20 cases)',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php': ('Coherent authority snapshot: PASS (28 cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php': ('Coherent authority snapshot: PASS (28 cases)', 'Live vs historical write inventory: PASS (16 cases)'),
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/ability-contract-inspector-runtime.php': ('PASS canonical Ability inspection: projection-independent descriptor, stable array/object ordering, object/list fidelity, finite floats and semantic drift detection', 'Native permission contract discovery: PASS'),
     'wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php': ('PASS known widget remains available without element manager', 'PASS structural element still uses native controls', 'PASS control definition exception returns explicit error'),

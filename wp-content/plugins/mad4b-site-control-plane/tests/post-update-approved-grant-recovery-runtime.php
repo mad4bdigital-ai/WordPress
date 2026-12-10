@@ -28,8 +28,10 @@ class MAD4B_SCP_Staging_Write_Authority {
 }
 class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
     public static $override = array();
+    public static $read_authorized = false;
+    public static function can_plan() { return self::$read_authorized ? true : new WP_Error( 'read_denied' ); }
     public static function plan() {
-        if ( ! MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized ) throw new RuntimeException( 'No plan without OAuth' );
+        if ( ! self::$read_authorized && ! MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized ) throw new RuntimeException( 'No plan without OAuth' );
         return array_replace( array( 'eligible' => true, 'blockers' => array(), 'write_binding' => array( 'expected_stale_grant_ids' => array() ) ), self::$override );
     }
 }
@@ -110,3 +112,33 @@ foreach ( array( 'ready'=>false, 'candidate_binding_match'=>false, 'current_gran
     if ( 'existing_authority_verified_without_reconciliation' === $r['reason'] ) throw new RuntimeException( 'Unverified live state: ' . $field );
 }
 echo "POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)\n";
+
+// Missing historical recovery evidence must not make a healthy current
+// authority look broken. No write call is permitted even on a drifted plan.
+MAD4B_SCP_Post_Update_Continuation::$baseline = array();
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized = false;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = true;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+MAD4B_SCP_Staging_Write_Authority::$live = $live;
+$calls = MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'NO_OP' !== $r['state'] || 'existing_authority_verified_without_reconciliation' !== $r['reason']
+    || false !== $r['mutation_performed'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'Healthy read-only observation requires no recovery permit or write step-up' );
+foreach ( array( 'candidate_binding_match'=>false, 'expected_missing_abilities'=>array('mad4b/example'),
+    'expected_missing_transport_abilities'=>array('mad4b/dispatch'), 'expected_stale_grant_ids'=>array(42),
+    'breakglass_included'=>true, 'production_mutation'=>true, 'environment'=>'production', 'eligible'=>false ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = array_replace( $healthy, array( $field=>$value ) );
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+        throw new RuntimeException( 'Drift without recovery permit: ' . $field );
+}
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+MAD4B_SCP_Staging_Write_Authority::$live = array_replace( $live, array( 'ready'=>false ) );
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls ) throw new RuntimeException( 'Live drift without permit' );
+MAD4B_SCP_Staging_Write_Authority::$live = $live;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = false;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls ) throw new RuntimeException( 'Read permission denied' );
+echo "POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)\n";

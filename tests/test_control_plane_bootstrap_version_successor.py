@@ -63,6 +63,23 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         self.assertIsNotNone(runtime)
         self.assertEqual(header.group(1),runtime.group(1))
         self.assertGreaterEqual(tuple(map(int,header.group(1).split(b'.'))),(1,0,18))
+    def test_release_150_preserves_reviewed_149_bootstrap(self):
+        import sys
+        sys.path.insert(0, str(ROOT/'tools'))
+        from reviewed_version_equivalence import version_only_forward, replace_version, git_blob
+        prior=subprocess.check_output(['git','cat-file','blob','46ff26a23c9b11ee1506ab792bda91d25f41c7d8'],cwd=ROOT)
+        current=SOURCE.read_bytes()
+        self.assertEqual(git_blob(prior),'46ff26a23c9b11ee1506ab792bda91d25f41c7d8')
+        candidate=replace_version(prior,b'0.4.150')
+        self.assertEqual(git_blob(candidate),'fe8d678abcd0a0de7b76e88f7e180e20c3611155')
+        self.assertTrue(version_only_forward(prior,candidate))
+        # The exact historical successor is preserved; a later executable
+        # change is not implicitly certified by this test.
+        if version_fields(current)[0].group(1)==b'0.4.150':
+            self.assertEqual(current,candidate)
+        self.assertFalse(version_only_forward(prior,candidate+b'// extra'))
+        self.assertFalse(version_only_forward(prior,prior))
+
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
         self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)

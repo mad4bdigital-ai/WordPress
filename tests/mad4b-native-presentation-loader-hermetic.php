@@ -14,6 +14,9 @@ $GLOBALS['hooks']=[]; $GLOBALS['fired']=false;
 function add_action($h,$cb,$priority=10,$args=1){$GLOBALS['hooks'][$h][$priority][]=$cb;}
 function add_filter($h,$cb,$priority=10,$args=1){add_action($h,$cb,$priority,$args);}
 function did_action($h){return (int)$GLOBALS['fired'];}
+if(!str_starts_with($case,'native-shared-')&&!str_starts_with($case,'shared-provider-')&&!str_starts_with($case,'shared-asset-')){
+ function add_shortcode($tag,$callback){if(isset($GLOBALS['shortcodes'][$tag]))throw new RuntimeException('duplicate shortcode '.$tag);$GLOBALS['shortcodes'][$tag]=$callback;}
+}
 if(!in_array($case,['native-compat-no-jetengine','native-tags-no-deps','native-services-no-deps'],true)){function jet_engine(){return (object)['options_pages'=>(object)[],'listings'=>(object)['data'=>(object)[]]];}}
 function __($s,$d=''){return $s;}
 if($case==='navigation'){

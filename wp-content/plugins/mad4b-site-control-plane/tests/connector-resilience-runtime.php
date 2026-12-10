@@ -651,4 +651,27 @@ $google_read = MAD4B_SCP_Connector_Resilience::execute_read( 'context/source-sca
 } );
 mad4b_assert_true( false !== strpos( $google_read->get_error_message(), 'mad4b_google_invalid_grant' ) && false === strpos( $google_read->get_error_message(), 'SECRET-MUST-NOT-LEAK' ), 'read error message does not preserve safe Google blocker' );
 
+// Reconciliation binding failures must remain denials; only enumerated
+// non-identifying predicates survive the connector's error projection.
+foreach ( array( 'mad4b_grant_reconcile_plan_agent_invalid', 'mad4b_grant_local_preview_agent_not_exact' ) as $binding_code ) {
+ $calls = 0;
+ $binding = MAD4B_SCP_Connector_Resilience::execute_read( 'mad4b/staging-write-grant-reconciliation-plan', static function () use ( $binding_code, &$calls ) {
+  $calls++;
+  return new WP_Error( $binding_code, 'SECRET-MUST-NOT-LEAK timeout', array(
+   'blockers' => array( 'agent_user_mismatch', 'agent_environment_mismatch', 'agent_user_mismatch', 'SECRET-MUST-NOT-LEAK', array('agent_not_enabled') ),
+   'authorizing' => true, 'blind_retry_allowed' => true,
+  ) );
+ } );
+ $data = $binding->get_error_data();
+ mad4b_assert_true( is_wp_error( $binding ) && 1 === $calls, 'binding error was retried or accepted' );
+ mad4b_assert_true( 'authorization' === $data['category'] && empty( $data['automatic_retry_allowed'] ), 'binding denial lost classification' );
+ mad4b_assert_true( array( 'agent_environment_mismatch', 'agent_user_mismatch' ) === $data['recovery']['agent_binding_blockers'], 'binding predicate whitelist drifted' );
+ mad4b_assert_true( false === $data['recovery']['authorizing'] && false === $data['recovery']['blind_retry_allowed'], 'diagnostics falsely authorized a write or retry' );
+ mad4b_assert_true( false !== strpos( $binding->get_error_message(), 'agent_user_mismatch' ) && false === strpos( $binding->get_error_message() . json_encode( $data ), 'SECRET-MUST-NOT-LEAK' ), 'binding predicate missing or untrusted error leaked' );
+}
+$unrelated = MAD4B_SCP_Connector_Resilience::execute_read( 'fixture/read', static function () {
+ return new WP_Error( 'fixture_invalid', 'invalid', array( 'blockers' => array( 'agent_user_mismatch' ) ) );
+} );
+mad4b_assert_true( ! isset( $unrelated->get_error_data()['recovery']['agent_binding_blockers'] ), 'unrelated error projected binding predicates' );
+
 echo "mad4b.connector-resilience.runtime.v1: PASS\n";

@@ -110,3 +110,8 @@ jobs:
 
       - name: Verify native WPML design queue recovery
         run: php wp-content/plugins/mad4b-platform/tests/wpml-design-queue-recovery-hermetic.php
+
+      - name: Verify native presentation role portability
+        run: |
+          php wp-content/plugins/mad4b-platform/tests/native-presentation-role-portability-hermetic.php
+          php tools/test_central_mu_presentation_role_plan.php

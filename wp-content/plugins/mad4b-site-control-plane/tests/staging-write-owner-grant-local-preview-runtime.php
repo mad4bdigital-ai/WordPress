@@ -30,7 +30,7 @@ class MAD4B_SCP_Site_Profile {
 }
 class MAD4B_SCP_OAuth_Resource_Bridge {
     const AUTHORITY_STEP_UP_SCOPE='mad4b:authority:step-up';
-    public static function verified_bearer_active(){return false;}
+    public static function verified_bearer_active(){return !empty($GLOBALS['verified_bearer']);}
     public static function verified_bearer_has_scope($s){return false;}
 }
 class MAD4B_SCP_Agent_Registry {
@@ -161,4 +161,27 @@ check_preview($policy::required_confirmation() === $policy::PRODUCTION_CONFIRMAT
 $GLOBALS['environment'] = 'staging';
 check_preview($policy::required_confirmation() === $policy::CONFIRMATION,
     'Staging exact confirmation preserved');
+// The public read-only actor observation never converts a denial into
+// authority, and works identically for enrolled Production and Staging callers.
+foreach (array('staging','production') as $env) {
+    $GLOBALS['environment']=$env;
+    $GLOBALS['agent']['environment']=$env;
+    $GLOBALS['agent']['wp_user_id']=23;
+    $GLOBALS['verified_bearer']=false;
+    $o=$grant::observe_actor_binding();
+    check_preview($o['state']==='not_observed' && !$o['authorizing'],'no_bearer_no_observation');
+    $GLOBALS['verified_bearer']=true;
+    $o=$grant::observe_actor_binding();
+    check_preview($o['state']==='matched' && !$o['authorizing'] && !$o['mutation_performed'],'exact_actor_observed');
+    $GLOBALS['agent']['wp_user_id']=22;
+    $o=$grant::observe_actor_binding();
+    check_preview($o['state']==='blocked' && $o['blockers']===array('agent_user_mismatch') && !$o['authorizing'],'actor_mismatch_observed');
+    check_preview(!isset($o['agent']) && !isset($o['wp_user_id']),'actor_identifiers_not_exposed');
+    $GLOBALS['agent']['wp_user_id']=23;
+    $GLOBALS['is_owner_admin']=false;
+    $o=$grant::observe_actor_binding();
+    check_preview($o['state']==='not_observed','non_admin_actor_observation_denied');
+    $GLOBALS['is_owner_admin']=true;
+}
+echo "EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS\n";
 echo "STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS\n";

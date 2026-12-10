@@ -180,6 +180,8 @@
       "id": "mad4b-platform-native-presentation-support",
       "files": [
         "wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-lazy.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php",
+        "wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings/navigation.763201a8fd58.js",
         "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-destination-first-root-expanded.js",
         "wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-secondary-inner-native-v1.js",
         "wp-content/plugins/mad4b-platform/modules/compat/destination-url-aliases.php",
