@@ -25,6 +25,16 @@ final class QueryIdentityResolver {
 	}
 
 	public function resolve( string $customQueryId ): array {
+        return $this->resolveIdentity($customQueryId,false);
+    }
+
+    /** Call only with an internal locator obtained from an actual listing binding. */
+    public function resolveInternal(string $internalId):array{
+        if(!preg_match('/^[1-9][0-9]*$/D',$internalId))return $this->failure('invalid_internal_query_id','',0);
+        return $this->resolveIdentity($internalId,true);
+    }
+
+    private function resolveIdentity(string $customQueryId,bool $internal):array{
 		$requested = QueryId::normalize( $customQueryId );
 		if ( '' === $requested ) { return $this->failure( 'missing_or_invalid_query_id', $requested, 0 ); }
 
@@ -53,8 +63,8 @@ final class QueryIdentityResolver {
 
 		$matches = array();
 		foreach ( $queries as $query ) {
-			if ( ! is_object( $query ) || ! isset( $query->query_id ) || ! is_scalar( $query->query_id ) ) { continue; }
-			$candidate = QueryId::normalize( (string) $query->query_id );
+			if(!is_object($query))continue;
+            $candidate=$internal?(string)($query->id??''):QueryId::normalize($query->query_id??'');
 			if ( '' === $candidate || $candidate !== $requested ) { continue; }
 			$matches[] = array(
 				'query' => $query,
@@ -69,7 +79,7 @@ final class QueryIdentityResolver {
 		return array(
 			'resolved' => true,
 			'reason' => 'resolved',
-			'custom_query_id' => $requested,
+			'custom_query_id' => $internal?QueryId::normalize($matches[0]['query']->query_id??''):$requested,
 			'internal_query_id' => $matches[0]['internal_query_id'],
 			'query' => $matches[0]['query'],
 			'source' => $source,

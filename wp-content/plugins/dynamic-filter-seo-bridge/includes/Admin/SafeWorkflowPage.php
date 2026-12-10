@@ -55,16 +55,16 @@ final class SafeWorkflowPage {
             array('Design','Bind H1, intro, gallery and background in Elementor',!empty($readyProfiles),'dfsb-dynamic-content'),
             array('Test','Verify direct URLs, AJAX counts, listings and responsive media',!empty($readyProfiles),'dfsb-control-center'),
             array('SEO Policy','Review indexable combinations and Rank Math ownership',!empty($readyProfiles),'dfsb-publication'),
-            array('Activate & Monitor','Certify the package, stage, approve and monitor',!$f['safe_boot']&&$f['release_ready'],'dfsb-control-center'),
+            array('Activate & Monitor','Verify installation integrity and monitor runtime health',!$f['safe_boot']&&$f['release_ready'],'dfsb-control-center'),
         );
         echo '<div class="wrap"><h1>Dynamic Filter SEO Bridge — Workflow</h1>';
         echo '<p>Read-only setup and release status. No preview, verification or administrative view can authorize SEO publication by itself.</p>';
         echo '<div style="border:1px solid #c3c4c7;background:#fff;padding:15px;max-width:1020px">';
         echo '<h2 style="margin-top:0">Release and access</h2>';
         echo '<p><strong>Safe Boot:</strong> '.esc_html($f['safe_boot']?'Held — full runtime protected':'Not held').'</p>';
-        echo '<p><strong>Release manifest:</strong> '.esc_html($f['release_ready']?'Verified':'Not certified').'</p>';
+        echo '<p><strong>Installed integrity:</strong> '.esc_html($f['release_ready']?'Verified':'Invalid or missing').'</p>';
         if ($f['safe_boot']) {echo '<p><strong>Reason:</strong> '.esc_html($f['reason']).'</p>';}
-        if (!$f['release_ready']) {echo '<p><strong>Release blocker:</strong> '.esc_html($f['release_reason']).'</p>';}
+        if (!$f['release_ready']) {echo '<p><strong>Integrity blocker:</strong> '.esc_html($f['release_reason']).'</p>';}
         echo '<p><strong>Global publication:</strong> '.esc_html($f['seo_publication_allowed']?'Eligible for policy evaluation':'Not permitted').'</p>';
         echo '<p><strong>SEO ownership:</strong> '.esc_html($f['native_ownership']).' (Rank Math is the publishing layer).</p>';
         echo '</div>';
@@ -86,7 +86,7 @@ final class SafeWorkflowPage {
         echo '</tbody></table>';
         $siteIdentity=\DynamicFilterSEOBridge\SEO\SiteSeoSources::identity(!$f['safe_boot']);
         echo '<p><strong>Company SEO identity source:</strong> WordPress Site Title = '.esc_html($siteIdentity['name']).'; Site URL = '.esc_html($siteIdentity['url']).'. Verified media ID: '.esc_html((string)$siteIdentity['logo_id']).'.</p>';
-        echo '<p><em>Rank Math outputs the final metadata after a certified full boot. Existing authored metadata always takes precedence, and JetSmartFilters keeps ownership of filter combinations. No indexability is changed here.</em></p>';
+        echo '<p><em>Rank Math outputs the final metadata after a healthy full boot. Existing authored metadata always takes precedence, and JetSmartFilters keeps ownership of filter combinations. No indexability is changed here.</em></p>';
         // These checks only READ WordPress/Rank Math options and Elementor
         // serialized template settings; never load a blocked publication adapter.
         $audit=\DynamicFilterSEOBridge\SEO\SafeBootSeoAudit::inspect();
@@ -98,7 +98,7 @@ final class SafeWorkflowPage {
         }
         echo '</tbody></table>';
         echo '<p><strong>Archive templates scanned:</strong> '.esc_html((string)($audit['breadcrumbs']['archive_templates_scanned']??0)).'; <strong>JetBlocks JSON-LD emitters:</strong> '.esc_html((string)($audit['breadcrumbs']['emitting_count']??0)).'. One Rank Math BreadcrumbList should be the final schema owner when Rank Math is active.</p>';
-        echo '<p><em>Source drift may still be visible in public HTML during Safe Boot. Correct native plugin settings through their standard workflow or certify the package before activating Bridge hooks; audit is non-authorizing.</em></p>';
+        echo '<p><em>Source drift may still be visible in public HTML during Safe Boot. Correct native plugin settings through their standard workflow or repair the installed package before retrying Bridge hooks; audit is non-authorizing.</em></p>';
         echo '<h2>Provider discovery</h2><table class="widefat striped" style="max-width:1020px"><thead><tr><th scope="col">Provider</th><th scope="col">Detected</th></tr></thead><tbody>';
         foreach(array('JetSmartFilters'=>'jet_smart_filters','JetEngine'=>'jet_engine','Elementor'=>'elementor','Rank Math'=>'rank_math','WPML'=>'wpml')as $label=>$key){echo '<tr><th scope="row">'.esc_html($label).'</th><td>'.esc_html($f[$key]?'Available':'Not detected').'</td></tr>';}
         echo '</tbody></table><h2>Profiles</h2>';
@@ -112,7 +112,7 @@ final class SafeWorkflowPage {
             [$title,$desc,$prepared,$slug]=$s;
             echo '<li style="margin-bottom:15px;padding:12px;background:#fff;border:1px solid #dcdcde"><strong>'.esc_html($title).'</strong> — '.esc_html($desc).'<p style="margin:6px 0">'.esc_html(!$prepared?'Needs prerequisites':($f['safe_boot']?'Read-only / release held':'Prepared for review')).'</p>';
             if(!$f['safe_boot']&&$prepared){echo '<a href="'.esc_url(admin_url('options-general.php?page='.$slug)).'">Open advanced tool</a>';}
-            elseif($f['safe_boot']){echo '<span>Advanced tools locked by Safe Boot. Resolve and verify the release artifact before retrying full boot.</span>';}
+            elseif($f['safe_boot']){echo '<span>Advanced tools locked by Safe Boot. Resolve the recorded runtime fault or installed integrity issue before retrying full boot.</span>';}
             echo '</li>';
         }
         echo '</ol>';

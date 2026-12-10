@@ -100,6 +100,29 @@ final class PublicationResultCountProbe {
         }
     }
 
+    /** Exclude a profile only when the native query is a verified static posts
+     * query. Dynamic macros, custom clauses, and unknown providers remain
+     * potentially dependent on the changed content. */
+    public function postMutationAffectsProfile(array $profile,array $route,array $postTypes):bool{
+        if(($route['provider']??'')!=='jet-engine'||empty($route['query_id'])||!$postTypes)return true;
+        try{
+            $binding=$this->bindingResolver->resolve('jet-engine',(string)$route['query_id'],$profile);
+            $query=$binding['query']??null;
+            if(empty($binding['resolved'])||!is_object($query)||!method_exists($query,'get_query_type')||$query->get_query_type()!=='posts'
+                ||!property_exists($query,'dynamic_query')||!empty($query->dynamic_query)||!is_array($query->query??null))return true;
+            // Only the simple native posts query shape proves type locality.
+            $allowed=['post_type','post_status','posts_per_page','paged','order','orderby','ignore_sticky_posts','no_found_rows','fields'];
+            $raw=$query->query;
+            foreach($raw as $key=>$value){
+                if(!in_array($key,$allowed,true))return true;
+                foreach((array)$value as $item)if(!is_scalar($item)||preg_match('/[%{}]/',(string)$item))return true;
+            }
+            $types=$this->postTypes($raw['post_type']??null);
+            if(!$types||$types!==$this->postTypes($profile['post_types']??null))return true;
+            return (bool)array_intersect($types,$postTypes);
+        }catch(\Throwable $error){return true;}
+    }
+
     private function postTypes( $value ): array {
         $items = is_array($value) ? $value : (is_scalar($value)?array($value):array());
         $out = array();

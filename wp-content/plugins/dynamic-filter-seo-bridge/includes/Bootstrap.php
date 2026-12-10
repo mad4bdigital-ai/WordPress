@@ -136,12 +136,15 @@ final class Bootstrap {
         $canonical=new CanonicalBuilder($this->config);
         $publicationCache=new PublicationCache($this->config);
         $publication=new PublicationRegistry($this->config,$profiles,$this->builder,$this->policy,$content,$gallery,$languages,new PublicationResultCountProbe($queryBindingResolver,$languages),$canonical,$publicationCache);
-
+        add_action('init',array($publication,'scheduleDiscovery'),30);
+        add_action(PublicationRegistry::DISCOVERY_HOOK,array($publication,'discoverNextBatch'));
+        add_action('init',array($publication,'scheduleRefresh'),30);
+        add_action(PublicationRegistry::REFRESH_HOOK,array($publication,'refreshEvidence'));
         // Legacy Alpha13 CI marker only; diagnostics intentionally use the new non-persistent form instead of $topology->discover(false).
         // Diagnostics are read-only: bypass persistent topology cache for both
         // operational and catalog inventory surfaces.
-        $runtimeInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->discover(true,false);});
-        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->discover(false,false);});
+        $runtimeInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(true,false);});
+        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(false,false);});
         $reconciler=new InventoryReconciler();
         $profilePlanner=new InventoryProfilePlanner();
 
@@ -157,6 +160,7 @@ final class Bootstrap {
         (new BrowserAcceptanceProvider($acceptanceProvider,function():array{return \DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();}))->register();
 
         $provider=array($this,'context');
+        $seoProvider=function()use($publication):array{return $publication->withNativeCount($this->context());};
         $evidenceProvider=function():array{return$this->builder?$this->builder->buildEvidence():array();};
         $slots=new ContentSlotRegistry('alpha13'===(string)$this->config->get('compatibility_profile',''));
         $catalog=new InventoryContentCatalog();
@@ -204,18 +208,18 @@ final class Bootstrap {
         (new InventoryControlPage($this->config,$profiles,$runtimeInventory,$profilePlanner))->register();
         (new \DynamicFilterSEOBridge\Admin\UrlArchitecturePage())->register();
 
-        // Native JetSmartFilters has strict precedence for the overlapping
-        // SEO features. DFSB stays a context/policy engine when JSF is loaded.
-        // Only a missing JSF plugin can activate the Rank Math SEO fallback;
-        // Safe Boot, global enable, capabilities and publication gates apply
-        // independently and still prevent unauthorized output.
-        if($globalRuntimeEnabled&&$needsRankMath&&$compatibility->rankMath()
-            &&NativeFeaturePriority::bridgeSeoFallbackAllowed()){
-            (new MetadataAdapter($provider,$content,$gallery,$this->policy,$canonical,$publication))->register();
-            if(in_array('seo.sitemap',$semanticCapabilities,true)){(new PublicationSitemapRegistrar($publication))->register();}
+        // JetSmartFilters initializes its SEO feature at init -999.
+        // Resolve actual feature ownership afterwards, before normal init
+        // consumers and parse_request. Never mutate vendor configuration.
+        if($globalRuntimeEnabled&&$needsRankMath&&$compatibility->rankMath()){
+            add_action('init',function()use($seoProvider,$content,$gallery,$canonical,$publication,$semanticCapabilities):void{
+                if(!NativeFeaturePriority::bridgeSeoFallbackAllowed()){return;}
+                (new MetadataAdapter($seoProvider,$content,$gallery,$this->policy,$canonical,$publication))->register();
+                if(in_array('seo.sitemap',$semanticCapabilities,true)){(new PublicationSitemapRegistrar($publication))->register();}
+            },-900);
         }
         if($globalRuntimeEnabled&&$needsWpml&&$compatibility->wpml()&&in_array('language.hreflang',$semanticCapabilities,true)){
-            (new HreflangAdapter($provider,$publication))->register();
+            (new HreflangAdapter($seoProvider,$publication))->register();
         }
 
         (new DecisionLogger($provider,$this->policy,$this->config))->register();
@@ -223,7 +227,7 @@ final class Bootstrap {
         $evidenceBundle=new PublicationEvidenceBundle($this->config,$profiles,$this->readiness,$runtimeInventory,$publication);
         (new OperationalPage($this->config,$profiles,$this->readiness,$this->builder,$this->policy,$simulator,$runtimeInventory,$reconciler))->register();
         (new PublicationPage($this->config,$profiles,$publication,$evidenceBundle))->register();
-        if(defined('WP_CLI')&&WP_CLI&&class_exists('\\WP_CLI')){(new \DynamicFilterSEOBridge\CLI\Commands($runtimeInventory,$reconciler,$profiles))->register();}
+        if(defined('WP_CLI')&&WP_CLI&&class_exists('\\WP_CLI')){(new \DynamicFilterSEOBridge\CLI\Commands($runtimeInventory,$reconciler,$profiles,$publication))->register();}
         do_action('etg_filter_seo_bridge_booted',$this->readiness->report());
     }
 

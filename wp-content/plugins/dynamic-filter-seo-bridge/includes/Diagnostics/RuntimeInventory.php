@@ -39,7 +39,9 @@ final class RuntimeInventory {
         $taxonomiesResult = $this->taxonomies();
         $queriesResult = $this->queries();
         $topology = $this->topology();
-        $filterDefinitions = $this->filterDefinitions();
+        $shared=$topology['filter_definition_inspection']??null;
+        unset($topology['filter_definition_inspection']);
+        $filterDefinitions = !$this->filterDefinitionInspectorProvider&&is_array($shared)?$shared:$this->filterDefinitions();
         $filterDefinitions = $this->reconcileFilterDefinitionEvidence( $filterDefinitions, $topology );
         $availability = array(
             'post_types' => $postTypesResult['availability'],
@@ -83,10 +85,10 @@ final class RuntimeInventory {
                 'post_types' => self::MAX_POST_TYPES,
                 'taxonomies' => self::MAX_TAXONOMIES,
                 'queries' => self::MAX_QUERIES,
-                'query_identities' => self::MAX_QUERY_IDENTITIES,
+                'query_identities' => max(self::MAX_QUERY_IDENTITIES,count($queriesResult['data']['identity_index'])),
                 'languages' => self::MAX_LANGUAGES,
                 'archive_path_translations' => self::MAX_ARCHIVE_PATH_TRANSLATIONS,
-                'query_identity_conflicts' => self::MAX_QUERY_IDENTITY_CONFLICTS,
+                'query_identity_conflicts' => max(self::MAX_QUERY_IDENTITY_CONFLICTS,count($queriesResult['data']['identity_conflicts'])),
                 'term_meta_keys_per_taxonomy' => self::MAX_TERM_META_KEYS,
             ),
             'snapshot_fingerprint' => $fingerprint,

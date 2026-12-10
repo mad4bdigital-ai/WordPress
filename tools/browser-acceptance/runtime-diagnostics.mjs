@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { requestBoundaryDecision } from './network-policy.mjs';
 import {createDiagnosticPostPolicy,forwardDiagnosticPost} from './diagnostic-post-policy.mjs';
 import { ajaxLifecycle } from './ajax-lifecycle.mjs';
+import {validatePublicationOracle,observePublicationVisibility} from './publication-visibility.mjs';
 import {captureNavigationHTML,observeRawHTML} from './raw-html-observation.mjs';
 import {installHierarchyObserver,collectHierarchyState,hierarchyStatus,hierarchyResponseStatus,hierarchyParentStatus} from './filter-hierarchy-observation.mjs';
 import {collectFilterProviderState,filterProviderStatus} from './filter-provider-observation.mjs';
@@ -183,8 +184,9 @@ export function collectComponentInstances(maxInstances=1000){
  }
  return {contract:'mad4b.presentation-component-observation.v1',complete:rows.length===nodes.length&&rows.every(x=>x.identity_complete),total:nodes.length,instances:rows};
 }
-export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,expectedLayerStack=null,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant}){
+export async function observeRuntime({browser,url,expectedCarousels=[],expectedLayout=[],expectedInteractions=[],probeInteractions=false,expectedLayerStack=null,viewport={width:427,height:952},env=process.env,settleMs=6000,readPostGrant,publicationOracle}){
  const target=new URL(url);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||/\/(wp-admin|wp-json|wp-login\.php|xmlrpc\.php|wp-cron\.php)(\/|$)/i.test(target.pathname))throw Error('runtime_target_invalid');
+ if(publicationOracle){validatePublicationOracle(publicationOracle,target.href);if(probeInteractions||readPostGrant)throw Error('publication_diagnostic_passive_only');}
  const postPolicy=createDiagnosticPostPolicy({target:target.href,grant:readPostGrant,env});
  const out=diagnosticAccumulator(target.href,`viewport-${viewport.width}x${viewport.height}`);
  const context=await browser.newContext({viewport,javaScriptEnabled:true,serviceWorkers:'block',acceptDownloads:false,permissions:[]});
@@ -350,7 +352,8 @@ export async function observeRuntime({browser,url,expectedCarousels=[],expectedL
   if(ajaxState.failed)out.add('ajax','ajax_network_failure','page','failed');
   else if(ajaxState.state==='network_complete')out.add('ajax','ajax_network_failure','page','passed');
   if(ajaxState.pending||ajaxState.blocked)out.add('ajax','ajax_lifecycle_unresolved','page','unknown');
+  const publicationObservation=publicationOracle?await observePublicationVisibility(page,publicationOracle,target.href):null;
   out.add('observer','page_probe_complete','page','passed');
-  return {...out.packet(),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:alignment?.receipt_bound?componentInstances.raw_html.native_source.evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,page_layer_stack_contract:pageLayerStack,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
+  return {...out.packet(),...(publicationObservation?{publication_observation:publicationObservation}:{}),component_instances:componentInstances,ajax_lifecycle:ajaxState,elementor_evidence:alignment?.receipt_bound?componentInstances.raw_html.native_source.evidence:templateEvidence?.evidence??null,elementor_document_observation:{...elementorDocuments,page:target.href,device:"viewport-"+viewport.width+"x"+viewport.height},interaction_contract:interactions,layout_contract:layout,page_layer_stack_contract:pageLayerStack,carousel_contract:after.map(({id,enabled,delay})=>({id,enabled,delay}))};
  }finally{await context.close();}
 }

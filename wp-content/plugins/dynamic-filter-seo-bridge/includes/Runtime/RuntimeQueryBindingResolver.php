@@ -4,6 +4,8 @@ namespace DynamicFilterSEOBridge\Runtime;
 require_once dirname( __DIR__ ) . '/JetEngine/QueryIdentityResolver.php';
 require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 require_once __DIR__ . '/RuntimeTopologyDiscoverer.php';
+require_once dirname(__DIR__).'/Diagnostics/InventoryNativeQueryBinding.php';
+use DynamicFilterSEOBridge\Diagnostics\InventoryNativeQueryBinding;
 
 use DynamicFilterSEOBridge\Identifiers\QueryId;
 use DynamicFilterSEOBridge\JetEngine\QueryIdentityResolver;
@@ -53,45 +55,27 @@ final class RuntimeQueryBindingResolver {
             return $this->success( $provider, $providerQueryId, $direct, 'provider_query_id_equals_query_builder_custom_id', array() );
         }
 
-        $topology = $this->topology->discover();
-        $matches = array();
-        $blocked = array();
-        foreach ( (array) ( $topology['bindings'] ?? array() ) as $binding ) {
-            if ( ! is_array( $binding ) ) { continue; }
-            if ( $provider !== sanitize_key( (string) ( $binding['provider'] ?? '' ) ) ) { continue; }
-            if ( $providerQueryId !== QueryId::normalize( (string) ( $binding['provider_query_id'] ?? '' ) ) ) { continue; }
-            if ( 'verified' === (string) ( $binding['status'] ?? '' ) ) { $matches[] = $binding; }
-            else { $blocked[] = $binding; }
-        }
-
-        $unique = array();
-        foreach ( $matches as $binding ) {
-            $custom = QueryId::normalize( (string) ( $binding['query_builder_custom_query_id'] ?? '' ) );
-            if ( '' === $custom ) { continue; }
-            if ( ! isset( $unique[$custom] ) ) { $unique[$custom] = array(); }
-            $unique[$custom][] = $binding;
-        }
-        if ( 1 !== count( $unique ) ) {
-            if ( count( $unique ) > 1 ) { return $this->failure( 'topology_binding_ambiguous', $provider, $providerQueryId, count( $unique ), $topology, $matches ); }
-            if ( $blocked ) {
-                $reason = sanitize_key( (string) ( $blocked[0]['reason'] ?? 'topology_binding_blocked' ) );
-                return $this->failure( $reason ?: 'topology_binding_blocked', $provider, $providerQueryId, 0, $topology, $blocked );
-            }
-            return $this->failure( ! empty( $topology['available'] ) ? 'topology_binding_not_found' : 'runtime_topology_unavailable', $provider, $providerQueryId, 0, $topology );
-        }
-
-        $customId = (string) array_key_first( $unique );
-        $identity = $this->identity->resolve( $customId );
-        if ( empty( $identity['resolved'] ) ) {
-            return $this->failure( (string) ( $identity['reason'] ?? 'query_identity_inventory_unavailable' ), $provider, $providerQueryId, (int) ( $identity['match_count'] ?? 0 ), $topology, reset( $unique ) );
-        }
-        return $this->success( $provider, $providerQueryId, $identity, 'elementor_runtime_topology', reset( $unique ) );
+        $topology = $this->topology->discoverBinding($provider,$providerQueryId);
+        $lookup=function(string $id,bool $internal):array{
+            $identity=$internal?$this->identity->resolveInternal($id):$this->identity->resolve($id);
+            if(empty($identity['resolved']))return $identity;
+            $query=$identity['query']??null;
+            try{
+                $identity['type']=is_object($query)&&method_exists($query,'get_query_type')?sanitize_key((string)$query->get_query_type()):'';
+                $args=$identity['type']==='posts'&&method_exists($query,'get_query_args')?$query->get_query_args():[];
+                $identity['post_types']=is_array($args)?($args['post_type']??[]):[];
+            }catch(\Throwable $error){return ['resolved'=>false,'reason'=>'query_identity_inventory_unavailable'];}
+            return $identity;
+        };
+        $decision=InventoryNativeQueryBinding::resolveTopology($provider,$providerQueryId,$topology,$direct,$lookup);
+        if(empty($decision['resolved']))return $this->failure($decision['reason'],$provider,$providerQueryId,$decision['match_count'],$topology,$decision['evidence']);
+        return $this->success($provider,$providerQueryId,$decision['identity'],$decision['source'],$decision['evidence']);
     }
 
     private function explicitProfileBinding( string $provider, string $providerQueryId, array $profile ): array {
         $customIds = array();
         $evidence = array();
-        foreach ( array_slice( (array) ( $profile['routes'] ?? array() ), 0, 50 ) as $route ) {
+        foreach ( (array) ( $profile['routes'] ?? array() ) as $route ) {
             if ( ! is_array( $route ) ) { continue; }
             if ( $provider !== sanitize_key( (string) ( $route['provider'] ?? '' ) ) ) { continue; }
             $routeProviderQueryId = QueryId::normalize( ( $route['provider_query_id'] ?? '' ) ?: ( $route['query_id'] ?? '' ) );

@@ -37,7 +37,7 @@ final class SafeBootSeoAudit {
             array('id'=>'minimum_php_compatibility','status'=>version_compare(PHP_VERSION,'8.1','>=')?'pass':'blocked',
                 'expected'=>'PHP 8.1 or newer (array_is_list)','observed'=>PHP_VERSION,'owner'=>'WordPress plugin requirements'),
             array('id'=>'safe_boot_integrity','status'=>!empty($safe['effective_hold'])?'held':'verify_runtime',
-                'expected'=>'Never bypass package integrity','observed'=>(string)$release['reason'],'owner'=>'DFSB release attestation'),
+                'expected'=>'Never bypass package integrity','observed'=>(string)$release['reason'],'owner'=>'DFSB installed content and runtime health'),
         );
         return array('contract'=>'dfsb.seo.safe-boot-readback.v1','read_only'=>true,
             'authorizing'=>false,'publication_permitted'=>false,

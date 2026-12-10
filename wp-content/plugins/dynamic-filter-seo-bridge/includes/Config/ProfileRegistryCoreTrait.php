@@ -93,9 +93,9 @@ trait ProfileRegistryCoreTrait {
 		$enabledCount = 0;
 		foreach ( $profiles as $id => $profile ) {
 			$publication = (array) ( $profile['publication'] ?? array() );
-			if ( ! empty( $publication['elementor_content_verified'] ) && empty( $publication['elementor_verification_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':elementor_verification_evidence_required'; }
-			if ( ! empty( $publication['provider_observation_verified'] ) && empty( $publication['provider_observation_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':provider_observation_evidence_required'; }
-			if ( ! empty( $publication['result_count_parity_verified'] ) && empty( $publication['result_count_parity_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':result_count_parity_evidence_required'; }
+			if ( empty($publication['auto_publish']) && ! empty( $publication['elementor_content_verified'] ) && empty( $publication['elementor_verification_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':elementor_verification_evidence_required'; }
+			if ( empty($publication['auto_publish']) && ! empty( $publication['provider_observation_verified'] ) && empty( $publication['provider_observation_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':provider_observation_evidence_required'; }
+			if ( empty($publication['auto_publish']) && ! empty( $publication['result_count_parity_verified'] ) && empty( $publication['result_count_parity_evidence_id'] ) ) { $errors[] = 'profile:' . $id . ':result_count_parity_evidence_required'; }
 			if ( empty( $profile['enabled'] ) ) { continue; }
 			$enabledCount++;
 			if ( empty( $profile['archive_paths'] ) ) { $errors[] = 'profile:' . $id . ':exact_archive_paths_required'; }
@@ -105,9 +105,9 @@ trait ProfileRegistryCoreTrait {
 			if ( ! empty( $profile['require_post_type_binding'] ) && empty( $profile['post_types'] ) ) { $errors[] = 'profile:' . $id . ':post_type_binding_without_post_types'; }
 			if ( ! empty( $profile['require_post_type_binding'] ) && ! in_array( (string) ( $profile['post_type_authority'] ?? '' ), array( 'query_builder', 'main_query', 'either', 'both' ), true ) ) { $errors[] = 'profile:' . $id . ':invalid_post_type_authority'; }
 			if ( $globalEnabled ) {
-				if ( ! empty( $publication['require_elementor_content'] ) && empty( $publication['elementor_content_verified'] ) ) { $errors[] = 'profile:' . $id . ':elementor_content_unverified'; }
-				if ( ! empty( $publication['sitemap'] ) && ! empty( $profile['require_provider_observation_for_index'] ) && empty( $publication['provider_observation_verified'] ) ) { $errors[] = 'profile:' . $id . ':publication_provider_observation_unverified'; }
-				if ( ! empty( $publication['sitemap'] ) && ! empty( $publication['require_result_count_parity_for_publication'] ) && empty( $publication['result_count_parity_verified'] ) ) { $errors[] = 'profile:' . $id . ':publication_result_count_parity_unverified'; }
+				if ( ! empty( $publication['require_elementor_content'] ) && empty( $publication['elementor_content_verified'] ) && ( empty( $publication['auto_publish'] ) || empty( $publication['metadata'] ) ) ) { $errors[] = 'profile:' . $id . ':elementor_content_unverified'; }
+				if ( ! empty( $publication['sitemap'] ) && ! empty( $profile['require_provider_observation_for_index'] ) && empty( $publication['provider_observation_verified'] ) && ( empty( $publication['auto_publish'] ) || empty( $publication['metadata'] ) ) ) { $errors[] = 'profile:' . $id . ':publication_provider_observation_unverified'; }
+				if ( empty($publication['auto_publish']) && ! empty( $publication['sitemap'] ) && ! empty( $publication['require_result_count_parity_for_publication'] ) && empty( $publication['result_count_parity_verified'] ) ) { $errors[] = 'profile:' . $id . ':publication_result_count_parity_unverified'; }
 			}
 			$roles = array();
 			foreach ( (array) $profile['taxonomy_rules'] as $taxonomy => $rule ) {

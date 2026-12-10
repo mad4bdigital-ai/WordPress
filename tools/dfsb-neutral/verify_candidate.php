@@ -11,10 +11,10 @@ require $root.'includes/Runtime/BootGuard.php';
 $identity=\DynamicFilterSEOBridge\Diagnostics\BuildIdentity::collect();
 $release=\DynamicFilterSEOBridge\Runtime\BootGuard::releaseReadiness();
 if(empty($identity['valid'])||empty($identity['installed_content_valid'])||
-  $identity['exact_build_reason']!=='ok'||!empty($release['ready'])||
-  !in_array($release['reason'],array('local_source_candidate_not_certified','certified_release_receipt_required','independent_provider_certificate_required','trusted_release_approval_required'),true)){
+  $identity['exact_build_reason']!=='ok'||empty($release['ready'])||
+  !empty($release['release_evidence_checked'])||!empty($release['authorizing'])){
     throw new RuntimeException('integrity or governance failure: '.json_encode([$identity,$release]));
 }
 echo json_encode(['status'=>'PASS','source_sha'=>$identity['git_sha'],
     'files'=>$identity['installed_content_file_count'],
-    'content_valid'=>true,'full_boot_blocked'=>true]),"\n";
+    'content_valid'=>true,'runtime_integrity_ready'=>true,'release_certified'=>false,'authorizing'=>false]),"\n";

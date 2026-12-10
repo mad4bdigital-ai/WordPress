@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\SEO;
 
+require_once __DIR__ . '/AutomaticPublication.php';
+
 use DynamicFilterSEOBridge\Config\Configuration;
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
 
@@ -18,7 +20,11 @@ final class CombinationRegistry {
 		$signature = $this->signature( $context );
 		$legacySignature = $this->legacySignature( $context );
 		$shape = ProfileRegistry::taxonomySetSignature( $filters );
-		if ( ! $requires ) {
+		if ( AutomaticPublication::allows($profile, $filters) ) {
+            // Candidate permission only. IndexingPolicy still evaluates actual evidence.
+            return array('contract'=>'etg.dfsb.combination-authority.v2','canonical_contract'=>'dfsb.combination-authority.v2','required'=>true,'approved'=>true,'signature'=>$signature,'legacy_signature'=>$legacySignature,'taxonomy_set'=>$shape,'source'=>'automatic_profile_policy');
+        }
+        if ( ! $requires ) {
 			return array( 'contract'=>'etg.dfsb.combination-authority.v2', 'canonical_contract' => 'dfsb.combination-authority.v2','required'=>false,'approved'=>true,'signature'=>$signature,'legacy_signature'=>$legacySignature,'taxonomy_set'=>$shape,'source'=>'not_required' );
 		}
 		$registry = isset( $profile['indexable_combinations'] ) ? (array) $profile['indexable_combinations'] : (array) $this->config->get( 'indexable_combinations', array() );

@@ -61,25 +61,25 @@ trait RuntimeInventoryQueryTrait {
         $conflicts=array();$conflictCount=0;
         foreach($identityMap as $key=>$matches){
             if(count($matches)<2){continue;}$conflictCount++;
-            if(count($conflicts)<self::MAX_QUERY_IDENTITY_CONFLICTS){$conflicts[]=array('identity_key'=>$key,'count'=>count($matches),'records'=>array_slice($matches,0,self::MAX_QUERY_CONFLICT_RECORDS));}
+            {$conflicts[]=array('identity_key'=>$key,'count'=>count($matches),'records'=>array_slice($matches,0,self::MAX_QUERY_CONFLICT_RECORDS));}
         }
 
         $items=array();
         foreach(array_slice($records,0,self::MAX_QUERIES) as $record){$items[]=$this->publicQueryRecord($record);}
         $identityItems=array();
-        foreach(array_slice($records,0,self::MAX_QUERY_IDENTITIES) as $record){$identityItems[]=$this->publicQueryRecord($record);}
+        foreach($records as $record){$identityItems[]=$this->publicQueryRecord($record);}
 
         return array(
             'data'=>array(
                 'available'=>$available,'source'=>$source,
                 'identity_conflict_count'=>$conflictCount,'identity_conflicts_truncated'=>$conflictCount>count($conflicts),'identity_conflicts'=>$conflicts,
-                'identity_index_complete'=>count($records)<=self::MAX_QUERY_IDENTITIES,
+                'identity_index_complete'=>$available,
                 'identity_index'=>$identityItems,
                 'queries'=>$items,
             ),
             'availability'=>array('available'=>$available,'source'=>$source),
             'completeness'=>$this->completeness(count($records),count($items),self::MAX_QUERIES),
-            'identity_completeness'=>$this->completeness(count($records),count($identityItems),self::MAX_QUERY_IDENTITIES),
+            'identity_completeness'=>$this->completeness(count($records),count($identityItems),max(self::MAX_QUERY_IDENTITIES,count($identityItems))),
         );
     }
 
