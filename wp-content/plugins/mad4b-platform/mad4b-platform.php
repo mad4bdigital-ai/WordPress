@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.39
+ * Version: 0.2.40
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.39';
+ public const VERSION='0.2.40';
  public static function installed():bool {return true;}
 }
 
@@ -261,11 +261,11 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-mobile-popup-nat
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php';
 
 // Isolated parity-qualified MU batch; load only after MU retirement.
-if (!is_file(WPMU_PLUGIN_DIR.'/402-wayfa-safe-elementor-css-segments.php')) require_once __DIR__.'/modules/presentation/mu-batch/402-wayfa-safe-elementor-css-segments.php';
-if (!is_file(WPMU_PLUGIN_DIR.'/409-mad4b-tour-visibility-recovery.php')) require_once __DIR__.'/modules/presentation/mu-batch/409-mad4b-tour-visibility-recovery.php';
-if (!is_file(WPMU_PLUGIN_DIR.'/410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
-if (!is_file(WPMU_PLUGIN_DIR.'/412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
-if (!is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
+if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/402-wayfa-safe-elementor-css-segments.php')) require_once __DIR__.'/modules/presentation/mu-batch/402-wayfa-safe-elementor-css-segments.php';
+if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/409-mad4b-tour-visibility-recovery.php')) require_once __DIR__.'/modules/presentation/mu-batch/409-mad4b-tour-visibility-recovery.php';
+if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
+if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
+if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
 
 // Qualified rate-policy bridges: preserve a pre-existing MU owner.
 if (!class_exists('MAD4B_Tour_Rate_Cache_Lifecycle_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/147-mad4b-tour-rate-cache-lifecycle.php';
@@ -320,11 +320,7 @@ require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-s
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-day-live-v1.php';
 require_once __DIR__.'/modules/presentation/mu-batch/mad4b-guide-daily-base-cost-v1.php';
 
-// Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
 
-// Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
 
 // Hash-qualified native presentation migration batch.
 require_once __DIR__.'/modules/presentation/mu-batch/395-mad4b-static-delivery.php';

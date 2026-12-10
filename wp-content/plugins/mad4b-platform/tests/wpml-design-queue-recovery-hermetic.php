@@ -3,6 +3,7 @@
 define('ABSPATH',__DIR__);
 define('WP_CONTENT_DIR',dirname(__DIR__,2));
 define('WP_PLUGIN_DIR',dirname(__DIR__,2));
+define('WPMU_PLUGIN_DIR',dirname(__DIR__,2).'/fixture-no-mu');
 define('ICL_SITEPRESS_VERSION','fixture');
 class WP_Error {
     function __construct(private string $code){}
@@ -13,6 +14,7 @@ function add_action($hook,$callback,$priority=10,$accepted=1){$GLOBALS['hooks'][
 function is_admin(){return false;}
 function did_action($hook){return 0;}
 function add_filter(...$args){}
+function add_shortcode($tag,$callback){$GLOBALS['shortcodes'][$tag]=$callback;}
 function wp_get_environment_type(){return $GLOBALS['environment']??'staging';}
 function home_url(){return $GLOBALS['origin']??'https://fixture.invalid';}
 function has_filter($hook){return !in_array($hook,$GLOBALS['missing_hooks']??[],true)?10:false;}
