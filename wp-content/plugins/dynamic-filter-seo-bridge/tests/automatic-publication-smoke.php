@@ -30,7 +30,14 @@ namespace {
         }
         return [new WP_Term(1,$args['taxonomy'],'cairo'),new WP_Term(2,$args['taxonomy'],'missing-translation')];
     }
+    function get_post_meta($id,$key,$single=true){$GLOBALS['topology_reads'][]=$id;return $GLOBALS['topology_data'][$id]??'';}
     function get_posts($args){
+        if(isset($GLOBALS['topology_data'])&&($args['meta_key']??'')==='_elementor_data'){
+            check($args['fields']==='ids'&&$args['posts_per_page']===100&&$args['update_post_meta_cache']===false,'topology must page IDs');
+            $GLOBALS['topology_pages'][]=$args['paged'];
+            if(!empty($GLOBALS['repeat_topology_page']))return array_slice(array_keys($GLOBALS['topology_data']),0,100);
+            return array_slice(array_keys($GLOBALS['topology_data']),($args['paged']-1)*100,100);
+        }
         check($args['post_status']==='publish' && $args['suppress_filters']===false && $args['has_password']===false && $args['numberposts']<=120,'unsafe discovery query');
         if(!empty($GLOBALS['window_fixture'])){
             $GLOBALS['pages'][]=$args['paged'];
@@ -446,6 +453,17 @@ namespace {
     check(!$large['truncated']&&!$large['bindings_truncated']&&!$large['query_surfaces_truncated'],'large topology clipped');
     check($large['templates_processed']===602&&$large['query_builder_records_observed']===2105&&$large['binding_count']===602&&$large['query_surface_count']===2408&&$large['elements_scanned']===13846,'large topology coverage mismatch');
     check($resolver->resolve('jet-engine','grid-2105')['resolved'],'late binding not discovered');
+    $GLOBALS['topology_data']=[];$GLOBALS['topology_pages']=[];$GLOBALS['topology_reads']=[];
+    foreach($documents as $document)$GLOBALS['topology_data'][$document['id']]=json_encode($document['data']);
+    $nativeCatalogue=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(null,static function()use(&$queries){return $queries;});
+    $paged=$nativeCatalogue->discover(true,false);
+    check($paged['templates_processed']===602&&$paged['binding_count']===602&&$GLOBALS['topology_pages']===range(1,7)&&count($GLOBALS['topology_reads'])===602,'native catalogue paging incomplete');
+    $GLOBALS['repeat_topology_page']=true;$broken=$nativeCatalogue->discover(true,false);
+    check(!$broken['available']&&$broken['binding_count']===0,'repeated catalogue page treated as complete');
+    unset($GLOBALS['repeat_topology_page']);
+    $GLOBALS['topology_data'][2105]='{broken';$broken=$nativeCatalogue->discover(true,false);
+    check($broken['truncated'],'malformed document treated as complete');
+    unset($GLOBALS['topology_data']);
     $documents[]=['id'=>3000,'data'=>[['id'=>'conflict','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'grid-2105','custom_query'=>'yes','custom_query_id'=>'1']]]];
     $topology->discover(true,false);
     check(!$resolver->resolve('jet-engine','grid-2105')['resolved'],'late topology conflict missed');
