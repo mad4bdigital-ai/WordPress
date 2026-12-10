@@ -430,6 +430,31 @@ namespace {
     $documents[0]['data'][]=['id'=>'second','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'native-grid','custom_query'=>'yes','custom_query_id'=>'43']];
     $topology->discover(true,false);check(!$resolver->resolve('jet-engine','native-grid')['resolved'],'ambiguous listing accepted');
     $topology->invalidate();
+    // Full catalogue beyond every former binding/element/query surface ceiling.
+    $queries=[];$documents=[];
+    for($n=1;$n<=2105;$n++){
+        $q=clone $nativeQuery;$q->id=$n;$queries[]=$q;
+        if($n<=601||$n===2105){
+            $nodes=[];
+            for($i=0;$i<18;$i++)$nodes[]=['id'=>'heading-'.$i,'elType'=>'widget','widgetType'=>'heading','settings'=>[]];
+            $nodes[]=['id'=>'listing','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'grid-'.$n,'custom_query'=>'yes','custom_query_id'=>(string)$n]];
+            for($i=0;$i<4;$i++)$nodes[]=['id'=>'filter-'.$i,'elType'=>'widget','widgetType'=>'jet-smart-filters-checkboxes','settings'=>['query_id'=>'grid-'.$n,'content_provider'=>'jet-engine']];
+            $documents[]=['id'=>$n,'data'=>$nodes];
+        }
+    }
+    $large=$topology->discover(true,false);
+    check(!$large['truncated']&&!$large['bindings_truncated']&&!$large['query_surfaces_truncated'],'large topology clipped');
+    check($large['templates_processed']===602&&$large['query_builder_records_observed']===2105&&$large['binding_count']===602&&$large['query_surface_count']===2408&&$large['elements_scanned']===13846,'large topology coverage mismatch');
+    check($resolver->resolve('jet-engine','grid-2105')['resolved'],'late binding not discovered');
+    $documents[]=['id'=>3000,'data'=>[['id'=>'conflict','elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>'grid-2105','custom_query'=>'yes','custom_query_id'=>'1']]]];
+    $topology->discover(true,false);
+    check(!$resolver->resolve('jet-engine','grid-2105')['resolved'],'late topology conflict missed');
+    $documents=[['id'=>1,'data'=>[['id'=>'ref','widgetType'=>'template','settings'=>['template_id'=>2]]]]];
+    $refs=new \DynamicFilterSEOBridge\Runtime\RuntimeTopologyDiscoverer(static function()use(&$documents){return $documents;},static fn()=>[],static fn($id)=>$id<=120?[['id'=>'ref','widgetType'=>'template','settings'=>['template_id'=>$id===120?1:$id+1]]]:[]);
+    $deep=$refs->discover(true,false);
+    check(!$deep['truncated']&&$deep['templates_processed']===120&&$deep['referenced_templates_scanned']===119&&$deep['template_reference_count']===120,'deep reference graph clipped');
+    check(in_array('cycle_detected',array_column($deep['template_references'],'status'),true),'reference cycle not terminated');
+    $topology->invalidate();
     // Native dependency runner executes hermetic PHP fixtures. Verify the
     // actual admin source boundary here as well as in the Python UI contract.
     $admin=file_get_contents($root.'Admin/PublicationPage.php');

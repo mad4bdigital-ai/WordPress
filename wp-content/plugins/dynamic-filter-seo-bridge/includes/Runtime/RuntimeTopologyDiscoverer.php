@@ -7,14 +7,8 @@ use DynamicFilterSEOBridge\Identifiers\QueryId;
 
 final class RuntimeTopologyDiscoverer {
     const CONTRACT = 'etg.dfsb.runtime-topology.v1';
-    const MAX_TEMPLATES = 500;
-    const MAX_ELEMENTS = 10000;
-    const MAX_BINDINGS = 500;
-    const MAX_QUERY_SURFACES = 2000;
+    const DOCUMENT_PAGE_SIZE = 100;
     const MAX_PROVIDER_GROUP_DRIFT = 200;
-    const MAX_TEMPLATE_REFERENCES = 1000;
-    const MAX_REFERENCED_TEMPLATES = 100;
-    const MAX_TEMPLATE_REFERENCE_DEPTH = 6;
     const CACHE_TTL = 300;
 
     private $templateProvider;
@@ -42,10 +36,10 @@ final class RuntimeTopologyDiscoverer {
     }
 
     public function discover( bool $refresh = false, bool $persistCache = true ): array {
-        if ( ! $refresh && null !== self::$memoryCache && array_key_exists( 'native_internal_binding_revision', self::$memoryCache ) ) { return self::$memoryCache; }
+        if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===2 ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
             $cached = get_transient( 'etg_dfsb_runtime_topology_v1' );
-            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && array_key_exists( 'native_internal_binding_revision', $cached ) ) {
+            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && ($cached['topology_scan_revision']??0)===2 ) {
                 self::$memoryCache = $cached;
                 return $cached;
             }
@@ -72,9 +66,9 @@ final class RuntimeTopologyDiscoverer {
         foreach ( $templates['items'] as $template ) {
             $templateId = absint( $template['id'] ?? 0 );
             if ( ! $templateId || isset( $scheduled[$templateId] ) ) { continue; }
-            $data = $this->normalizeTemplateData( $template['data'] ?? array() );
-            if ( ! $data ) { continue; }
-            $templateIndex[$templateId] = $data;
+            // Native catalogue retains IDs only; document payloads are read
+            // one at a time. Injected providers may supply data directly.
+            $data = $template['data'] ?? null;
             $scheduled[$templateId] = true;
             $scanQueue[] = array(
                 'template_id' => $templateId,
@@ -86,12 +80,16 @@ final class RuntimeTopologyDiscoverer {
         }
 
         for ( $queueIndex = 0; $queueIndex < count( $scanQueue ); $queueIndex++ ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS ) { $truncated = true; break; }
             $scan = $scanQueue[$queueIndex];
             $templateId = absint( $scan['template_id'] ?? 0 );
             if ( ! $templateId || isset( $scanned[$templateId] ) ) { continue; }
-            $data = isset( $scan['data'] ) && is_array( $scan['data'] ) ? $scan['data'] : array();
-            if ( ! $data ) { continue; }
+            $raw=$scan['data']??null;
+            if($raw===null)$raw=get_post_meta($templateId,'_elementor_data',true);
+            $data=$this->normalizeTemplateData($raw);
+            // An invalid stored document is not proof of absence.
+            if(is_string($raw)&&trim($raw)!==''&&json_last_error()!==JSON_ERROR_NONE)$truncated=true;
+            unset($scanQueue[$queueIndex]['data'],$raw);
+            if(!$data)continue;
             $scanned[$templateId] = true;
             if ( 'reference' === (string) ( $scan['origin'] ?? '' ) ) { $referencedTemplatesScanned++; }
 
@@ -110,8 +108,6 @@ final class RuntimeTopologyDiscoverer {
                 $templateReferenceCount,
                 $templateReferencesTruncated
             );
-            if ( $truncated ) { break; }
-
             foreach ( $referenceCandidates as $candidate ) {
                 $targetId = absint( $candidate['target_template_id'] ?? 0 );
                 $chain = isset( $scan['reference_chain'] ) && is_array( $scan['reference_chain'] ) ? array_values( array_map( 'absint', $scan['reference_chain'] ) ) : array( $templateId );
@@ -122,22 +118,15 @@ final class RuntimeTopologyDiscoverer {
                 if ( $targetId ) {
                     if ( in_array( $targetId, $chain, true ) ) {
                         $status = 'cycle_detected';
-                    } elseif ( $nextDepth > self::MAX_TEMPLATE_REFERENCE_DEPTH ) {
-                        $status = 'depth_limit_exceeded';
-                        $templateReferencesTruncated = true;
                     } elseif ( isset( $scheduled[$targetId] ) || isset( $scanned[$targetId] ) ) {
                         $status = 'resolved_catalogued';
                         $resolved = true;
-                    } elseif ( $referencedTemplatesScanned + $this->queuedReferencedTemplateCount( $scanQueue, $queueIndex + 1 ) >= self::MAX_REFERENCED_TEMPLATES ) {
-                        $status = 'template_budget_exceeded';
-                        $templateReferencesTruncated = true;
                     } else {
                         $targetData = $this->referencedTemplateData( $targetId, $templateIndex );
                         if ( $targetData ) {
                             $status = 'resolved_reference';
                             $resolved = true;
                             $scheduled[$targetId] = true;
-                            $templateIndex[$targetId] = $targetData;
                             $scanQueue[] = array(
                                 'template_id' => $targetId,
                                 'data' => $targetData,
@@ -162,8 +151,7 @@ final class RuntimeTopologyDiscoverer {
                     'severity_hint' => $resolved ? 'info' : 'warning',
                     'authorizing' => false,
                 );
-                if ( count( $templateReferences ) < self::MAX_TEMPLATE_REFERENCES ) { $templateReferences[] = $edge; }
-                else { $templateReferencesTruncated = true; }
+                $templateReferences[] = $edge;
             }
         }
 
@@ -178,6 +166,7 @@ final class RuntimeTopologyDiscoverer {
         $result = array(
             'contract' => self::CONTRACT,
             'native_internal_binding_revision'=>1,
+            'topology_scan_revision'=>2,
             'authorizing' => false,
             'read_only' => true,
             'profile_mutation' => false,
@@ -187,21 +176,21 @@ final class RuntimeTopologyDiscoverer {
             'templates_processed' => count( $scanned ),
             'root_templates_scanned' => count( $templates['items'] ),
             'referenced_templates_scanned' => $referencedTemplatesScanned,
-            'template_references' => array_slice( $templateReferences, 0, self::MAX_TEMPLATE_REFERENCES ),
+            'template_references' => $templateReferences,
             'template_reference_count' => $templateReferenceCount,
-            'template_references_truncated' => $templateReferencesTruncated || $templateReferenceCount > self::MAX_TEMPLATE_REFERENCES,
-            'template_reference_depth_limit' => self::MAX_TEMPLATE_REFERENCE_DEPTH,
-            'referenced_template_limit' => self::MAX_REFERENCED_TEMPLATES,
+            'template_references_truncated' => $templateReferencesTruncated,
+            'template_reference_depth_limit' => null,
+            'referenced_template_limit' => null,
             'query_builder_records_observed' => count( $queries['items'] ),
             'elements_scanned' => $elementsScanned,
             'truncated' => $truncated || $templateReferencesTruncated || ! empty( $templates['truncated'] ) || ! empty( $queries['truncated'] ),
             'provider_query_ids' => array_values( array_keys( $providerIds ) ),
-            'bindings' => array_slice( $bindings, 0, self::MAX_BINDINGS ),
+            'bindings' => $bindings,
             'binding_count' => count( $bindings ),
-            'bindings_truncated' => count( $bindings ) > self::MAX_BINDINGS,
-            'query_surfaces' => array_slice( $querySurfaces, 0, self::MAX_QUERY_SURFACES ),
+            'bindings_truncated' => false,
+            'query_surfaces' => $querySurfaces,
             'query_surface_count' => $querySurfaceCount,
-            'query_surfaces_truncated' => $querySurfaceCount > self::MAX_QUERY_SURFACES,
+            'query_surfaces_truncated' => false,
             'provider_group_drift' => array_slice( $drift, 0, self::MAX_PROVIDER_GROUP_DRIFT ),
             'provider_group_drift_count' => count( $drift ),
             'provider_group_drift_truncated' => count( $drift ) > self::MAX_PROVIDER_GROUP_DRIFT,
@@ -216,7 +205,7 @@ final class RuntimeTopologyDiscoverer {
             try {
                 $items = call_user_func( $this->templateProvider );
                 if ( $items instanceof \Traversable ) { $items = iterator_to_array( $items, false ); }
-                return array( 'available' => is_array( $items ), 'source' => 'injected_template_provider', 'items' => is_array( $items ) ? array_slice( $items, 0, self::MAX_TEMPLATES ) : array(), 'truncated' => is_array( $items ) && count( $items ) > self::MAX_TEMPLATES );
+                return array( 'available' => is_array( $items ), 'source' => 'injected_template_provider', 'items' => is_array( $items ) ? array_values($items) : array(), 'truncated' => false );
             } catch ( \Throwable $error ) {
                 return array( 'available' => false, 'source' => 'injected_template_provider_exception', 'items' => array(), 'truncated' => false );
             }
@@ -225,25 +214,23 @@ final class RuntimeTopologyDiscoverer {
             return array( 'available' => false, 'source' => 'elementor_template_api_unavailable', 'items' => array(), 'truncated' => false );
         }
         try {
-            $ids = get_posts( array(
-                'post_type' => array('elementor_library','page'),
-                'meta_key'=>'_elementor_data',
-                'post_status' => array( 'publish', 'draft', 'private' ),
-                'posts_per_page' => self::MAX_TEMPLATES + 1,
-                'orderby' => 'ID',
-                'order' => 'ASC',
-                'fields' => 'ids',
-                'no_found_rows' => true,
-                'suppress_filters' => true,
-            ) );
-            $ids = is_array( $ids ) ? array_values( array_filter( array_map( 'absint', $ids ) ) ) : array();
-            $truncated = count( $ids ) > self::MAX_TEMPLATES;
-            $items = array();
-            foreach ( array_slice( $ids, 0, self::MAX_TEMPLATES ) as $id ) {
-                $raw = get_post_meta( $id, '_elementor_data', true );
-                if ( is_string( $raw ) && '' !== trim( $raw ) ) { $items[] = array( 'id' => $id, 'data' => $raw ); }
-            }
-            return array( 'available' => true, 'source' => 'elementor_documents_elementor_data', 'items' => $items, 'truncated' => $truncated );
+            $items=[];$seen=[];$page=1;
+            do{
+                $ids=get_posts([
+                    'post_type'=>['elementor_library','page'],'meta_key'=>'_elementor_data',
+                    'post_status'=>['publish','draft','private'],'posts_per_page'=>self::DOCUMENT_PAGE_SIZE,
+                    'paged'=>$page,'orderby'=>'ID','order'=>'ASC','fields'=>'ids','no_found_rows'=>true,
+                    'suppress_filters'=>true,'update_post_meta_cache'=>false,'update_post_term_cache'=>false
+                ]);
+                if(!is_array($ids)||!empty($GLOBALS['wpdb']->last_error))throw new \RuntimeException('elementor_catalog_page_unavailable');
+                foreach($ids as $rawId){
+                    $id=absint($rawId);
+                    if(!$id||isset($seen[$id]))throw new \RuntimeException('elementor_catalog_page_changed');
+                    $seen[$id]=true;$items[]=['id'=>$id];
+                }
+                $page++;
+            }while(count($ids)===self::DOCUMENT_PAGE_SIZE);
+            return ['available'=>true,'source'=>'elementor_documents_elementor_data','items'=>$items,'truncated'=>false];
         } catch ( \Throwable $error ) {
             return array( 'available' => false, 'source' => 'elementor_template_scan_exception', 'items' => array(), 'truncated' => false );
         }
@@ -271,14 +258,6 @@ final class RuntimeTopologyDiscoverer {
         return is_array( $data ) ? $data : array();
     }
 
-    private function queuedReferencedTemplateCount( array $scanQueue, int $startIndex ): int {
-        $count = 0;
-        for ( $i = max( 0, $startIndex ); $i < count( $scanQueue ); $i++ ) {
-            if ( 'reference' === (string) ( $scanQueue[$i]['origin'] ?? '' ) ) { $count++; }
-        }
-        return $count;
-    }
-
     private function queries(): array {
         try {
             if ( $this->queryProvider ) { $items = call_user_func( $this->queryProvider ); $source = 'injected_query_provider'; }
@@ -291,8 +270,7 @@ final class RuntimeTopologyDiscoverer {
             }
             if ( $items instanceof \Traversable ) { $items = iterator_to_array( $items, false ); }
             if ( ! is_array( $items ) ) { return array( 'available'=>false, 'source'=>$source . '_invalid', 'items'=>array(), 'truncated'=>false ); }
-            $truncated = count( $items ) > 2000;
-            return array( 'available'=>true, 'source'=>$source, 'items'=>array_slice( array_values( $items ), 0, 2000 ), 'truncated'=>$truncated );
+            return array( 'available'=>true, 'source'=>$source, 'items'=>array_values($items), 'truncated'=>false );
         } catch ( \Throwable $error ) {
             return array( 'available'=>false, 'source'=>'query_builder_inventory_exception', 'items'=>array(), 'truncated'=>false );
         }
@@ -320,7 +298,6 @@ final class RuntimeTopologyDiscoverer {
 
     private function walkElements( array $nodes, int $templateId, array $queryIndex, array &$bindings, array &$providerIds, array &$querySurfaces, int &$querySurfaceCount, int &$elementsScanned, bool &$truncated, array &$templateReferenceCandidates = array(), int &$templateReferenceCount = 0, bool &$templateReferencesTruncated = false ): void {
         foreach ( $nodes as $node ) {
-            if ( $elementsScanned >= self::MAX_ELEMENTS ) { $truncated = true; return; }
             if ( ! is_array( $node ) ) { continue; }
             $elementsScanned++;
             $settings = isset( $node['settings'] ) && is_array( $node['settings'] ) ? $node['settings'] : array();
@@ -330,12 +307,10 @@ final class RuntimeTopologyDiscoverer {
 
             if ( 'template' === $widgetType && array_key_exists( 'template_id', $settings ) ) {
                 $templateReferenceCount++;
-                if ( $templateReferenceCount <= self::MAX_TEMPLATE_REFERENCES ) {
-                    $templateReferenceCandidates[] = array(
-                        'node_id' => $nodeId,
-                        'target_template_id' => is_scalar( $settings['template_id'] ) ? absint( $settings['template_id'] ) : 0,
-                    );
-                } else { $templateReferencesTruncated = true; }
+                $templateReferenceCandidates[] = array(
+                    'node_id' => $nodeId,
+                    'target_template_id' => is_scalar( $settings['template_id'] ) ? absint( $settings['template_id'] ) : 0,
+                );
             }
 
             foreach ( array( 'query_id', '_element_id' ) as $key ) {
@@ -345,7 +320,6 @@ final class RuntimeTopologyDiscoverer {
                         $providerIds[$candidate] = true;
                         if ( 'query_id' === $key ) {
                             $querySurfaceCount++;
-                            if ( count( $querySurfaces ) < self::MAX_QUERY_SURFACES ) {
                                 $querySurfaces[] = array(
                                     'template_id'=>$templateId,
                                     'node_id'=>$nodeId,
@@ -355,7 +329,6 @@ final class RuntimeTopologyDiscoverer {
                                     'query_id'=>$candidate,
                                     'content_provider'=>isset( $settings['content_provider'] ) && is_scalar( $settings['content_provider'] ) ? sanitize_key( (string) $settings['content_provider'] ) : '',
                                 );
-                            }
                         }
                     }
                 }
@@ -394,7 +367,6 @@ final class RuntimeTopologyDiscoverer {
             if ( isset( $node['elements'] ) && is_array( $node['elements'] ) ) {
                 $this->walkElements( $node['elements'], $templateId, $queryIndex, $bindings, $providerIds, $querySurfaces, $querySurfaceCount, $elementsScanned, $truncated, $templateReferenceCandidates, $templateReferenceCount, $templateReferencesTruncated );
             }
-            if ( $truncated ) { return; }
         }
     }
 
