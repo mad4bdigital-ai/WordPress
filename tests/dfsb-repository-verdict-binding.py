@@ -80,6 +80,43 @@ class BindingTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.invoke('0.4.21')
 
 
+class ArtifactLayoutTests(unittest.TestCase):
+    def test_flat_and_nested_artifacts(self):
+        from resolve_artifact_root import resolve
+        for prefix in ('', 'home/runner/work/WordPress/WordPress'):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / prefix
+                folder.mkdir(parents=True, exist_ok=True)
+                names = ['MAD4B-RELEASE-VERDICT.json', 'first-party-verdict-binding.json']
+                for name in names:
+                    (folder / name).write_text('{}')
+                self.assertEqual(resolve(root, names), folder)
+
+    def test_missing_duplicate_split_and_symlink(self):
+        from resolve_artifact_root import resolve
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a = root / 'a'
+            b = root / 'b'
+            a.mkdir()
+            b.mkdir()
+            names = ['verdict.json', 'binding.json']
+            (a / names[0]).write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+                resolve(root, names)
+            (b / names[1]).write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'not co-located'):
+                resolve(root, names)
+            (a / names[1]).write_text('{}')
+            with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+                resolve(root, names)
+            (b / names[1]).unlink()
+            (b / 'link').symlink_to(a, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'unsafe symlink'):
+                resolve(root, names)
+
+
 class WorkflowScopeTests(unittest.TestCase):
     def test_verdict_requires_dfsb_exact_source_check(self):
         root = Path(__file__).resolve().parents[1]
@@ -101,6 +138,8 @@ class WorkflowScopeTests(unittest.TestCase):
         self.assertIn('git merge-base --is-ancestor "$PUSH_BASE_SHA" "$SOURCE_SHA"', job)
         self.assertIn('git diff --name-only "$PUSH_BASE_SHA" "$SOURCE_SHA"', job)
         self.assertNotIn('git diff --name-only "$BASE_SHA" "$SOURCE_SHA"', job)
+        self.assertIn('wp-content/plugins/dynamic-filter-seo-bridge/ tools/dfsb-neutral/', job)
+        self.assertEqual(job.count('tools/dfsb-neutral/resolve_artifact_root.py'), 2)
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'", job)
 
 
