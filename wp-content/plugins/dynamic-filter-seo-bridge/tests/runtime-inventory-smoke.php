@@ -138,3 +138,12 @@ expect_same(2225,count($qb['identity_index']),'late query identity retained');
 expect_same(120,count($qb['identity_conflicts']),'late collision retained');
 expect_same(100,count($qb['queries']),'display remains bounded');
 echo 'UNBOUNDED_QUERY_IDENTITY_PASS'.PHP_EOL;
+
+require_once dirname(__DIR__).'/includes/Diagnostics/InventoryReconciler.php';
+$profile=['id'=>'late','enabled'=>true,'post_types'=>['tour'],'routes'=>[['provider'=>'jet-engine','query_id'=>'q2105']]];
+$result=(new \DynamicFilterSEOBridge\Diagnostics\InventoryReconciler())->analyze($large,['late'=>$profile]);
+expect_true(in_array('profile_query_binding_verified',array_column($result['findings'],'code'),true),'reconciliation must resolve a late query from complete index');
+$profile['routes'][0]['query_id']='q120';
+$result=(new \DynamicFilterSEOBridge\Diagnostics\InventoryReconciler())->analyze($large,['late'=>$profile]);
+expect_true(in_array('profile_query_identity_collision',array_column($result['findings'],'code'),true),'collision beyond old display ceiling must block route');
+echo 'UNBOUNDED_RECONCILIATION_PASS'.PHP_EOL;

@@ -215,6 +215,15 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "55d6eb6af486396558cc6090c96307baa8c1699add75c783a3bc6e3045ee8c0e": {
+    "scope": "shared_runtime",
+    "reason": "Reuse the read-only paged Elementor document catalogue in topology and filter definition inspection; retain complete route drift and identity collision evidence. The fixtures exercise full catalogue beyond prior thresholds, page failure detection, late filter/listing drift, identity census, and reconciliation with late routes and collision groups. No mutation or publication authority introduced. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/inventory-reconciliation-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/runtime-inventory-smoke.php"
+    ]
+  },
   "579e3d9f574a1a02c4e6304bed68f649dfa37f4ae48e665b60a5f0cf7a0b30be": {
     "scope": "shared_runtime",
     "reason": "Stage hotel sourcing is a mapped, admin-scoped read-only discovery path. It filters published property records and QA fixtures, checks native taxonomy and room relations, then delegates eligibility to the existing rate guard. The native package lab verifies mapped discovery, relation binding, source checks and writes=false; no source creation or publication is performed.",
