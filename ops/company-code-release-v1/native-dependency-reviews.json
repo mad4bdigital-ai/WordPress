@@ -341,11 +341,27 @@
       "tests/group-plugins/integration/native-price-provider.php"
     ]
   },
+  "8c1c2df2af4791926ce86ea0efa4ff5131b9cec1d2d211b3b2c4ccb5a68e5511": {
+    "scope": "shared_runtime",
+    "reason": "PublicationCache no longer stores HTTP provider observations. Remaining site-local transient keys are revision/epoch scoped; generic candidate keys are tracked in the existing bounded option and browser diagnostics have their own expiration and nonauthorizing contract. Existing invalidation increments the derived cache epoch and deletes only tracked namespace keys. Exact-head automatic publication and sitemap continuity fixtures passed, including browser diagnostic isolation and native eligibility without HTTP observations. Isolated WordPress and MariaDB checks verified selective invalidation, unrelated link preservation and automatic republication. Source review only; no production certification or deployment authorization.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
   "8c8a6912c8a67486af2a7be823309d8895facdb89105bfd0e5b7adc3e6fc430d": {
     "scope": "shared_runtime",
     "reason": "Decision notice creation uses a random one-time transient bound to the current user and rate; redirect carries only the opaque token and exact post identity, not the decision payload.",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
+    ]
+  },
+  "8d409ec22b90b938a0d59b4bfb1e8d2b183039e9e4706f5b11e427d0f99acf2a": {
+    "scope": "shared_runtime",
+    "reason": "Native topology discovery retains the zero-argument init scheduler, generation-scoped derived inventory options and bounded checkpoint publication. The query update/delete callbacks and topology-changed notification invalidate the derived publication index, not source content. Exact-head automatic publication and sitemap continuity fixtures passed; isolated WordPress 7.1.3/PHP 8.5.12/MariaDB 11.8.9 run verified 105 documents across two batches, native query resolution, topology invalidation, Rank Math publication and deactivation cleanup. Source review only; no production certification or deployment authorization.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
     ]
   },
   "93c3a6cd61d264a8d20a98f4dae41cbbdf11458fd54653e7559771f80221bdad": {
