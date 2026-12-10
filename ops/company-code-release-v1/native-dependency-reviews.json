@@ -80,6 +80,13 @@
       "tests/presentation-recheck-native-events-hermetic.php"
     ]
   },
+  "1a2abe05dc3808772793cc379e6d1e288f9d0a6b83e762c543e24b3abeb4efec": {
+    "scope": "shared_runtime",
+    "reason": "Append-only derived topology checkpoint storage uses run and sequence-bound digests, non-autoloaded options, a manifest commit point, selective restoration and validated chunk iteration. The exact-head automatic publication fixture exercises failed part and manifest writes, immutable prior chunks, missing and corrupted chunks, working-state-only restoration, final publication retry and retained completed chunks. Cleanup preserves both active and published runs and is confined to the topology part namespace under the native worker lock. Source and hermetic fixture review only; no live storage qualification or authorization is implied.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
     "scope": "shared_runtime",
     "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
@@ -549,6 +556,13 @@
     "reason": "Review intake persists non-authorizing diagnostics, prunes only oldest resolved rows, retains unresolved and other-company entries and avoids baseline lookup when no missing grants. Fixture checks retention, scope and absence of grant issuance. CI source/fixture evidence only; no live execution authority.",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php"
+    ]
+  },
+  "e5093a7d3a0e5b4228fa939ba2885cfa97aae0e46ab370bbb475a5c65fe6ae50": {
+    "scope": "shared_runtime",
+    "reason": "Native topology discovery owns derived, non-autoloaded site-local inventory options and its own WP-Cron hook. The exact-head fixture exercises document-ID paging, generation and live query identity invalidation, named-lock contention, failed chunk and manifest writes, durable final checkpoint retry, streaming publication, scoped route reads, missing and corrupt route chunks, filter and listing report parity, and preservation of the last complete snapshot. Source review only; lexical dynamic option resources are bounded by the plugin namespace and run identity; no live runtime certification, content mutation, or deployment authority.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
   "e52b733bcc528f05b78d1afd295d89760a0d4c8aac626c238114686799de0f6a": {
