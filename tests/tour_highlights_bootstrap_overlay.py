@@ -7,6 +7,7 @@ from pathlib import Path
 import hashlib
 import json
 import subprocess
+import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 MAIN='wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
@@ -101,8 +102,20 @@ def current_source_verified(root:Path=ROOT)->bytes:
            if x.get('path')==MAIN and x.get('source_blob_sha')==committed]
   if (coverage.get('authorizing') is not False
       or coverage.get('production_promotion_from_ci') is not False
-      or committed!=worktree or len(reviews)!=1
-      or reviews[0].get('status')!='reviewed_for_ci_only'
+      or committed!=worktree):
+   raise SourceOverlayDenied('CURRENT_BOOTSTRAP_EXACT_SOURCE_NOT_REVIEWED')
+  if not reviews:
+   # Share the exact byte-equivalence proof used by the readiness registry.
+   # Only paired version declarations may differ; no executable change is admitted.
+   sys.path.insert(0,str(ROOT/'tools'))
+   try:
+    from reviewed_version_equivalence import reviewed_version_equivalence
+    proof=reviewed_version_equivalence(MAIN,current,coverage['reviewed_changes'])
+   finally:
+    sys.path.pop(0)
+   if proof is not None:
+    reviews=[proof[0]]
+  if (len(reviews)!=1 or reviews[0].get('status')!='reviewed_for_ci_only'
       or reviews[0].get('production_authorized') is not False):
    raise SourceOverlayDenied('CURRENT_BOOTSTRAP_EXACT_SOURCE_NOT_REVIEWED')
   # PR814's reviewed original base is the exact 67,371-byte PR813 candidate;

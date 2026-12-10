@@ -55,6 +55,10 @@ for marker in [
     assert marker in write_only, f"broad convergence bypasses reviewed exact grant policy: {marker}"
 
 
+# Continuity evidence is projected only; it cannot supply execution eligibility.
+assert "'continuity_review' => is_array( $exact_grant_plan ) ? ( $exact_grant_plan['continuity_review'] ?? null ) : null" in write_only
+assert "'exact_grant_plan_sha256' => $grant_plan_eligible &&" in write_only
+
 for forbidden in [
     "MAD4B_SCP_Developer_Authority::apply",
     "MAD4B_SCP_Developer_Authority::breakglass_apply",

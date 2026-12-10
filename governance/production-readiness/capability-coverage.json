@@ -10555,6 +10555,88 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "d28543c5489a0b42bc1c349aff349e163f1ccd83",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Blocked recovery projects only counts of a validated, nonauthorizing continuity review; invalid or authorizing worklists are rejected and no write binding is returned.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "source_blob_sha": "dff7e222ad1ba671141805b511f69679a9370783",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-convergence-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Convergence projects the continuity review from the existing exact plan as diagnostics; executable plan eligibility and digest remain tied to the original grant policy. The contract checks the projection and existing mutation order.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "source_blob_sha": "5dbe3a3fac37b9d11f99466338d5b2e62621cfed",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Partitioning reviewed missing pairs, unreviewed pairs, provider conflicts and retirement candidates is advisory only. Mixed-drift and healthy fixtures preserve original read lane, deterministic ordering and no partial apply authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
+      "source_blob_sha": "e7f0a0d43c8c6818dea4308a40b8a2b06f9b829f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "review_rationale": "Enrolled owner diagnostic renders separately validated and escaped worklists without an executable grant plan, owner proof, persisted decision or submit form. Invalid worklist flags are rejected by the changed fixture.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
+      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
       "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
       "control_ids": [

@@ -259,7 +259,7 @@ foreach ( array( 'added', 'removed', 'changed', 'reordered', 'legacy', 'unavaila
  if ( 'legacy' === $case ) {
   unset( $baseline['write_contract_members'], $baseline['seal'] );
   $sign = new ReflectionMethod( MAD4B_SCP_Post_Update_Continuation::class, 'baseline_seal' );
-  $sign->setAccessible( true );
+  if ( PHP_VERSION_ID < 80100 ) $sign->setAccessible( true );
   $baseline['seal'] = $sign->invoke( null, $baseline );
   $GLOBALS['baseline_option'] = $baseline;
  }
