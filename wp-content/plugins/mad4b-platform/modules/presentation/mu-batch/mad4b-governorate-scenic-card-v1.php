@@ -20,18 +20,18 @@ add_action('wp_head',static function():void {
 ?>
 <style id="mad4b-governorate-scenic-label-v1" data-no-optimize="1">
 /* Only the existing Top Cities home widget, never tour/gallery or archive cards. */
-body.home .elementor-element-b25dbff
- .jet-listing-grid__item .elementor-element-95d1c9c {
+body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item .mad4b-role-scenic-label-container {
   justify-content:flex-end!important;
   align-items:flex-start!important;
   gap:5px!important;
   padding:0 13px 13px!important;
 }
 /* Eliminate the two wide mid-frame strips supplied by listing defaults. */
-body.home .elementor-element-b25dbff
- .jet-listing-grid__item .elementor-element-3b68b75,
-body.home .elementor-element-b25dbff
- .jet-listing-grid__item .elementor-element-402c8ca {
+body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item .mad4b-role-scenic-title,
+body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item .mad4b-role-scenic-count {
   width:max-content!important;
   max-width:min(86%,300px)!important;
   min-width:0!important;
@@ -43,8 +43,8 @@ body.home .elementor-element-b25dbff
   z-index:2;
 }
 /* Compact translucent surface only behind text; no full-image gradient. */
-body.home .elementor-element-b25dbff
- .elementor-element-3b68b75 .jet-listing-dynamic-link__link {
+body.home .mad4b-role-top-cities-listing
+ .mad4b-role-scenic-title .jet-listing-dynamic-link__link {
   display:inline-flex!important;
   width:auto!important;
   max-width:100%!important;
@@ -61,8 +61,8 @@ body.home .elementor-element-b25dbff
   line-height:1.18!important;
   overflow-wrap:anywhere;
 }
-body.home .elementor-element-b25dbff
- .elementor-element-3b68b75 .jet-listing-dynamic-link__label {
+body.home .mad4b-role-top-cities-listing
+ .mad4b-role-scenic-title .jet-listing-dynamic-link__label {
   display:inline!important;
   padding:0!important;
   background:transparent!important;
@@ -71,8 +71,8 @@ body.home .elementor-element-b25dbff
   font-weight:650!important;
   line-height:1.22!important;
 }
-body.home .elementor-element-b25dbff
- .elementor-element-402c8ca :is(.jet-listing-dynamic-field__content,.jet-listing-dynamic-field__inline-wrap) {
+body.home .mad4b-role-top-cities-listing
+ .mad4b-role-scenic-count :is(.jet-listing-dynamic-field__content,.jet-listing-dynamic-field__inline-wrap) {
   display:inline-flex!important;
   width:max-content!important;
   max-width:100%!important;
@@ -89,16 +89,16 @@ body.home .elementor-element-b25dbff
 }
 /* Respect logical start in RTL and smaller screens without obscuring the hero. */
 @media(max-width:767px) {
- body.home .elementor-element-b25dbff .jet-listing-grid__item .elementor-element-95d1c9c {
+ body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container {
   padding:0 10px 10px!important;gap:4px!important;
  }
- body.home .elementor-element-b25dbff .elementor-element-3b68b75 .jet-listing-dynamic-link__link {
+ body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-title .jet-listing-dynamic-link__link {
   padding:5px 9px!important;min-height:32px!important;
  }
 }
 @media(forced-colors:active) {
- body.home .elementor-element-b25dbff .jet-listing-dynamic-link__link,
- body.home .elementor-element-b25dbff .jet-listing-dynamic-field__content {
+ body.home .mad4b-role-top-cities-listing .jet-listing-dynamic-link__link,
+ body.home .mad4b-role-top-cities-listing .jet-listing-dynamic-field__content {
   border:1px solid CanvasText!important;
  }
 }

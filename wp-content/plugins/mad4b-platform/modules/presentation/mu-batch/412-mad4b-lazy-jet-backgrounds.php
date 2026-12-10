@@ -76,8 +76,8 @@ final class MAD4B_Visible_Listing_Backgrounds_V1 {
 })();
 </script>
 <style id="mad4b-card-bg-lazy-css" data-no-optimize="1">
-html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(.elementor-element-035c060,.elementor-element-46370df3,.elementor-element-1bc9269,.elementor-element-85bc6bc):not([data-mad4b-media-owned]),
-html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(.elementor-element-035c060,.elementor-element-46370df3,.elementor-element-1bc9269,.elementor-element-85bc6bc):not([data-mad4b-media-owned]) > .elementor-motion-effects-container > .elementor-motion-effects-layer
+html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) .mad4b-role-listing-background:not([data-mad4b-media-owned]),
+html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) .mad4b-role-listing-background:not([data-mad4b-media-owned]) > .elementor-motion-effects-container > .elementor-motion-effects-layer
 {background-image:none!important}
 </style>
 HTML;

@@ -12,32 +12,32 @@ add_action('wp_head', static function():void {
     // Rules do not select any other Elementor gallery or product image.
 ?>
 <style id="mad4b-reviews-gallery-layout-v1" data-no-optimize="1">
-.elementor-element-dcae8b6 .elementor-element-b9c2361 {
+.mad4b-role-reviews-section .mad4b-role-reviews-gallery-container {
   width:100%!important;
   min-width:0!important;
   max-width:100%!important;
   min-height:0!important;
 }
-.elementor-element-dcae8b6 .elementor-element-d3b8065 {
+.mad4b-role-reviews-section .mad4b-role-reviews-gallery {
   width:100%!important;
   min-width:0!important;
 }
-.elementor-element-d3b8065 .uael-img-carousel-wrap .slick-list {
+.mad4b-role-reviews-gallery .uael-img-carousel-wrap .slick-list {
   height:360px!important;
 }
-.elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-item {
+.mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-item {
   padding-inline:7px!important;
   box-sizing:border-box;
 }
-.elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img,
-.elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img-thumbnail {
+.mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img,
+.mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img-thumbnail {
   display:block;
   height:350px!important;
   overflow:hidden;
   border-radius:14px!important;
   background:#edf1f4;
 }
-.elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img-thumbnail img {
+.mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img-thumbnail img {
   display:block!important;
   width:100%!important;
   height:350px!important;
@@ -48,21 +48,21 @@ add_action('wp_head', static function():void {
   background:#edf1f4;
 }
 @media(max-width:767px) {
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .slick-list {
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .slick-list {
     height:330px!important;
   }
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img,
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img-thumbnail,
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img-thumbnail img {
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img,
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img-thumbnail,
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img-thumbnail img {
     height:320px!important;
     max-height:320px!important;
   }
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-item {
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-item {
     padding-inline:4px!important;
   }
 }
 @media(forced-colors:active) {
-  .elementor-element-d3b8065 .uael-img-carousel-wrap .uael-grid-img-thumbnail {
+  .mad4b-role-reviews-gallery .uael-img-carousel-wrap .uael-grid-img-thumbnail {
     border:1px solid CanvasText!important;
   }
 }

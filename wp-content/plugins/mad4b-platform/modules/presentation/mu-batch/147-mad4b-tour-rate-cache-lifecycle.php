@@ -35,8 +35,9 @@ final class MAD4B_Tour_Rate_Cache_Lifecycle_V1 {
  }
  /** A host-owned watcher receives only a signal; PHP has no Docker or shell authority. */
  static function signal(string $reason):bool {
-  $home=(string)get_option('home','');
-  if (strtolower((string)wp_parse_url($home,PHP_URL_HOST))!=='wayfatours.com')return false;
+  // Each installation signals only its own content directory. A host watcher
+  // consumes this existing protocol if installed; no tenant-name admission.
+  if (!defined('WP_CONTENT_DIR') || !is_dir(WP_CONTENT_DIR))return false;
   $path=WP_CONTENT_DIR.'/'.self::SIGNAL;
   if (is_link($path) || (file_exists($path)&&!is_file($path)))return false;
   $contents='mad4b-tour-rate-cache-purge.v1 '.gmdate('c').' '.sanitize_key($reason)."\n";

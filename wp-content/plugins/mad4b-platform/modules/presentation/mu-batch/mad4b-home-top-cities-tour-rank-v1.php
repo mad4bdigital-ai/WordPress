@@ -1,25 +1,34 @@
 <?php
 /**
  * Plugin Name: MAD4B Home Top Cities — Published Tour Ranking
- * Description: Sorts the existing JetEngine Query 288 home carousel by distinct published tours in the active WPML language.
+ * Description: Sorts eligible native JetEngine home city/governorate terms by distinct published tours in the active WPML language.
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Home_Top_Cities_Tour_Rank_V1 {
     public const CONTRACT = 'mad4b.home-top-cities-tour-rank.v1';
-    public const QUERY_ID = 288;
-    public const HOME_SECTION_ID = 25909;
-
     /**
-     * Query 288 is shared with destination archive navigation. It must NOT
-     * change sibling/governorate ordering on non-home destinations.
+     * Only the homepage and a native flat destination terms query with an
+     * explicit city/governorate type. Preserve other queries and manual ordering.
      */
     public static function applies($query):bool {
-        return is_object($query)
-            && (int)($query->id ?? 0) === self::QUERY_ID
-            && (string)($query->query_type ?? '') === 'terms'
-            && is_front_page();
+        if (!is_front_page() || !is_object($query) || (string)($query->query_type ?? '') !== 'terms')return false;
+        $settings=(array)($query->query??[]);
+        $taxonomy=array_values((array)($settings['taxonomy']??[]));
+        if ($taxonomy!==['destinations'])return false;
+        $sort=strtolower((string)($settings['orderby']??''));
+        if ($sort!=='' && !in_array($sort,['name','term_id'],true))return false;
+        if (strtolower((string)($settings['meta_query_relation']??'and'))!=='and')return false;
+        $kind='';
+        foreach ((array)($settings['meta_query']??[]) as $clause) {
+            if (!is_array($clause) || ($clause['key']??'')!=='destination_type')continue;
+            $value=(string)($clause['value']??'');
+            if (($clause['compare']??'=')!=='=' || !in_array($value,['city','state_governorate'],true))return false;
+            if ($kind!=='' && $kind!==$value)return false;
+            $kind=$value;
+        }
+        return $kind!=='';
     }
 
     /** Stable descending sort. When counts tie, retain editorial query order. */
@@ -94,7 +103,7 @@ final class MAD4B_Home_Top_Cities_Tour_Rank_V1 {
     }
 
     public static function sort_query_items($items,$query) {
-        // The shared demand rank owns Query 288 and all compatible
+        // The shared demand rank owns all compatible
         // Elementor listing surfaces. Keep this original v1 as a fallback.
         if (class_exists('MAD4B_Destination_Demand_Rank_V1',false)) return $items;
         if(!self::applies($query)||!is_array($items)||count($items)<2)
