@@ -449,6 +449,41 @@ final class PublicationRegistry {
         finally{$inventory->releaseNativeLock();}
     }
 
+    /** Native post/meta/term-assignment changes: invalidate only profiles
+     * that may consume the changed type. The conservative query classifier
+     * includes unknown and dynamic dependencies. */
+    public function invalidatePostContent(array $postTypes):bool{
+        if(!$this->cache||!$this->discoveryEnabled()||!$postTypes)return false;
+        $postTypes=array_values(array_unique(array_filter(array_map('sanitize_key',$postTypes))));
+        if(!$postTypes||array_intersect($postTypes,['page','elementor_library','jet_post_types','jet-smart-filters','wp_template','wp_template_part','wp_navigation']))return false;
+        $inventory=$this->inventory();
+        if(!$inventory||!$inventory->available()||!$inventory->publicationAvailable()||!$inventory->acquireNativeLock(1))return false;
+        try{
+            $affected=false;
+            foreach($this->automaticProfiles() as $id=>$profile){
+                if(!$this->countProbe->postMutationAffectsProfile($profile,$this->singleRoute($profile),$postTypes))continue;
+                $inventory->invalidateNativeProfile($id,$this->config->revision());
+                $affected=true;
+            }
+            $this->candidateCache=[];$this->signatureCache=[];$this->liveObservationCache=[];
+            PublicationCache::deleteTrackedTransients();
+            if($affected){
+                $this->requestRefreshSoon();
+                $this->requestDiscoverySoon();
+            }
+            return true;
+        }catch(\Throwable $error){return false;}
+        finally{$inventory->releaseNativeLock();}
+    }
+
+    private function requestDiscoverySoon():void{
+        if(!function_exists('wp_next_scheduled')||!function_exists('wp_schedule_single_event'))return;
+        $next=wp_next_scheduled(self::DISCOVERY_HOOK);
+        if($next&&$next<=time()+5)return;
+        if($next&&function_exists('wp_clear_scheduled_hook'))wp_clear_scheduled_hook(self::DISCOVERY_HOOK);
+        if(!wp_next_scheduled(self::DISCOVERY_HOOK))wp_schedule_single_event(time()+5,self::DISCOVERY_HOOK);
+    }
+
     public function invalidateCache():void{
         $this->candidateCache=[];$this->signatureCache=[];
         if($this->cache)$this->cache->invalidate();

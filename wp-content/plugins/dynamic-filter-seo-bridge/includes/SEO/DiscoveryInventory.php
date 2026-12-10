@@ -217,6 +217,11 @@ final class DiscoveryInventory {
             WHERE d.scope_key=%s AND LOCATE(%s,CONCAT('|',LOWER(d.payload),'|'))>0",
             [$this->scope($profile,$revision),'|'.strtolower($taxonomy).'='.strtolower($slug).'|']);
     }
+    /** Reevaluate one profile without changing the eligibility epoch of others. */
+    public function invalidateNativeProfile(string $profile,string $revision):void{
+        if(!$this->publicationAvailable())return;
+        $this->write("DELETE FROM ".$this->publicationTable()." WHERE scope_key=%s",[$this->scope($profile,$revision)]);
+    }
     public function prunePublicationIndex(int $now):void{
         if(!$this->publicationAvailable())return;
         $table=$this->publicationTable();

@@ -3,7 +3,7 @@ namespace RankMath\Sitemap\Providers { interface Provider {} }
 namespace RankMath\Sitemap { class Cache { public static $types=[];public static function invalidate_storage($type){self::$types[]=$type;} } }
 namespace DynamicFilterSEOBridge\Config { class Configuration { const OPTION_NAME='etg_dfsb_settings'; } }
 namespace DynamicFilterSEOBridge\SEO {
- class PublicationRegistry {public $invalidations=0;public $termInvalidations=[];public $auto=false;public function invalidateTermContent($taxonomy,$slug){$this->termInvalidations[]=[$taxonomy,$slug];return true;}public function hasAutomaticSitemap(){return $this->auto;}public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
+ class PublicationRegistry {public $invalidations=0;public $termInvalidations=[];public $postInvalidations=[];public function invalidatePostContent(array $types){$this->postInvalidations[]=$types;return true;}public $auto=false;public function invalidateTermContent($taxonomy,$slug){$this->termInvalidations[]=[$taxonomy,$slug];return true;}public function hasAutomaticSitemap(){return $this->auto;}public function invalidateCache(){$this->invalidations++;}public function publishedCount(){return 3;}public function sitemapLinks($max,$page){return [$max,$page];}}
 }
 namespace {
  function add_action($name,$callback,$priority=10,$args=1){$GLOBALS['actions'][$name]=$callback;}
@@ -52,6 +52,14 @@ namespace {
  $GLOBALS['fixture_term']->slug='new-cairo';
  $GLOBALS['actions']['edited_term'](1,1,'category');
  verify($registry->invalidations===3&&count($registry->termInvalidations)===1,'structural edit did not invalidate globally');
+ $post=(object)['ID'=>7,'post_type'=>'tour'];
+ $GLOBALS['actions']['save_post'](7,$post);
+ verify($registry->postInvalidations===[['tour']]&&$registry->invalidations===3,'post edit reset all profiles');
+ $GLOBALS['actions']['deleted_post'](7,$post);
+ verify(count($registry->postInvalidations)===2,'post delete lost type');
+ verify(isset($GLOBALS['actions']['jet-engine/relation/update/after'],$GLOBALS['actions']['jet-engine/relation/delete/after'],$GLOBALS['actions']['jet-engine/relation/update-all-meta/after']),'native relationship events missing');
+ $GLOBALS['actions']['jet-engine/relation/update/after']();
+ verify($registry->invalidations===4,'relationship change did not invalidate unknown dependencies');
  $settings->is_seo_enabled=true;$settings->raw='true';
  verify($provider->get_index_links(2)===[]&&$provider->get_sitemap_links('etg-filter-seo',2,1)===[],'late native ownership blocks existing provider output');
  verify($registrar->providers(['existing'=>'keep'])===['existing'=>'keep'],'native provider remains unique');

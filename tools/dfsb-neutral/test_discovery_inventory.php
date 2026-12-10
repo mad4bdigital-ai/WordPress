@@ -136,6 +136,10 @@ $contender=new DiscoveryInventory(new FixtureDb(new mysqli(getenv('DFSB_TEST_HOS
 check(!$contender->acquireNativeLock(),'concurrent native evaluation admitted');
 $store->releaseNativeLock();
 check($contender->acquireNativeLock(),'native lock not released');$contender->releaseNativeLock();
+$store->recordNativeEvaluation('other','r1',$epoch,'other',true);
+$store->invalidateNativeProfile('qa','native');
+check(count($store->pendingNativeBatch('qa','native',$epoch,200))===5,'profile invalidation lost pending entries');
+check($store->eligibleCount('other','r1',$epoch,$now)===1,'profile invalidation removed unrelated eligibility');
 $lock='dfsb_'.substr(hash('sha256',$db->prefix.'dfsb_discovery'),0,40);
 $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DFSB_TEST_PASSWORD'),'disposable'));
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');

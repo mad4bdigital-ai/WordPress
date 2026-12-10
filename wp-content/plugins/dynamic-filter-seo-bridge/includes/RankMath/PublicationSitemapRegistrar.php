@@ -22,7 +22,14 @@ final class PublicationSitemapRegistrar {
             add_action($hook,array($this,'invalidate'),20,0);
         add_action('edit_terms',array($this,'beforeTermEdit'),10,2);
         add_action('edited_term',array($this,'afterTermEdit'),20,3);
-		foreach(array('save_post','deleted_post','set_object_terms','created_term','delete_term','added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
+        foreach(['save_post','deleted_post'] as $hook)add_action($hook,array($this,'postChanged'),20,2);
+        add_action('post_updated',array($this,'postTypeChanged'),20,3);
+        add_action('set_object_terms',array($this,'objectTermsChanged'),20,1);
+        // These are the actual JetEngine relation mutation events. A relation
+        // can connect unlike object types, so unknown dependencies stay global.
+        foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after','jet-engine/relation/update-all-meta/after','jet-engine/relations/before-relation-delete'] as $hook)
+            add_action($hook,array($this,'invalidate'),20,0);
+		foreach(array('created_term','delete_term','added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
 		add_action('update_option_'.Configuration::OPTION_NAME,array($this,'invalidate'),20,3);
 	}
     public function beforeTermEdit($termId,$taxonomy):void{
@@ -45,9 +52,28 @@ final class PublicationSitemapRegistrar {
         }
         $this->invalidate();
     }
+    private function invalidatePostTypes(array $types):void{
+        if($types&&$this->publication->invalidatePostContent($types)){$this->invalidateXml();return;}
+        $this->invalidate();
+    }
+    public function postChanged($postId,$post=null):void{
+        if(!is_object($post)&&function_exists('get_post'))$post=get_post((int)$postId);
+        if(!is_object($post)||empty($post->post_type)){$this->invalidate();return;}
+        if(in_array($post->post_type,['revision','nav_menu_item'],true)){
+            // Navigation can be part of a listing/template dependency.
+            if($post->post_type==='nav_menu_item')$this->invalidate();
+            return;
+        }
+        $this->invalidatePostTypes([(string)$post->post_type]);
+    }
+    public function postTypeChanged($postId,$after,$before):void{
+        if(!is_object($before)||!is_object($after)||empty($before->post_type)||empty($after->post_type)){$this->invalidate();return;}
+        if($before->post_type!==$after->post_type)$this->invalidatePostTypes([(string)$before->post_type,(string)$after->post_type]);
+    }
+    public function objectTermsChanged($objectId):void{$this->postChanged($objectId);}
     public function postMetaChanged($metaId,$postId,$key):void{
         if(in_array($key,['_edit_lock','_edit_last'],true))return;
-        $this->invalidate();
+        $this->postChanged($postId);
     }
 
 	public function providers( $providers ) {$providers=is_array($providers)?$providers:array();if(!NativeFeaturePriority::bridgeSeoFallbackAllowed()){return $providers;}if(interface_exists('\\RankMath\\Sitemap\\Providers\\Provider')){$providers[self::SITEMAP_TYPE]=new PublicationSitemapProvider($this->publication);}return $providers;}
