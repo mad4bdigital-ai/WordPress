@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {fields}=require('../wp-content/mu-plugins/mad4b-source-preflight-ui.js');
+const sha='a'.repeat(40);
+const base={contract:'mad4b.release-source-presentation.v1',observation_only:true,authorizing:false,source_state:'CURRENT_SOURCE_REPORT',host_reconciliation:'NEEDS_RECONCILIATION',blockers:[],source_type:'local_integration',source_reference:'fix/old',current_head:'b'.repeat(40),report_source_sha:'b'.repeat(40),conflicts:2};
+const master={state:'OTHER_REF_DIFFERENT_COMMIT',master_head:sha,authorizing:false,observation_only:true};
+assert.equal(fields({...base,master_source:master}).master_head,sha);
+assert.equal(fields({...base,master_source:master}).master_source_state,'OTHER_REF_DIFFERENT_COMMIT');
+assert.equal(fields({...base,master_source:{...master,authorizing:true}}).master_source_state,'Unavailable');
+assert.equal(fields({...base,master_source:{...master,master_head:'not-a-sha'}}).master_head,'Unavailable');
+assert.equal(fields(base).master_source_state,'Unavailable');
+assert.equal(fields({...base,master_source:master}).selection,'local_integration / fix/old');
+console.log('PASS 6 master observation presentation assertions');
