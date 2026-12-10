@@ -33,6 +33,10 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Reviewed isolated WordPress stubs; no live grants or provider execution.
+    'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php',
     # Reviewed standalone source fixtures: exact paths, isolated WP stubs,
     # actual CLI execution and exact positive terminal receipts below.
     'tests/skills-operations-source-hermetic.php',
@@ -786,6 +790,9 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': ('Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',),
