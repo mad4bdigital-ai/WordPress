@@ -133,6 +133,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # destination hierarchy, optional staging safeguards, adapter metadata
     # integrity and reversible full-content Ability inventory. Each fails on
     # assertion, emits an anchored PASS, and cannot touch a live provider/site.
+    "tests/mad4b-destination-route-normalization-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php",
     "tests/test_are_destination_taxonomy_query_fix.php",
     "tests/runtime/site-environment-safety.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
@@ -790,6 +792,16 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/mad4b-destination-route-normalization-hermetic.php': (
+        'PASS decoded Arabic', 'PASS encoded Arabic', 'PASS mixed encoding',
+        'PASS valid suffix', 'PASS wrong parent', 'PASS encoded slash',
+        'PASS encoded dot segment', 'PASS English', 'PASS shared slug Arabic',
+        'PASS shared slug English', 'PASS wrong shared language path',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php': (
+        'PASS: grant reconciliation planning stays on original read lane; no grant mutation',
+        'PASS: 9 continuity partition assertions; no new write authorization',
+    ),
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)'),
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
