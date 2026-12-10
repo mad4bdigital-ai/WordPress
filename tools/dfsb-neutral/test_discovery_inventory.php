@@ -86,8 +86,18 @@ check(count($visited)===7500,'rotation did not reach all discovered candidates')
 $firstAgain=$store->claimRefreshBatch('tours','r1',3);
 check(count($firstAgain)===3&&$firstAgain===array_slice($rows,0,3),'visit cursor did not wrap');
 $cursor=$store->state('tours','r1')['refresh_after'];
+$browserVisited=[];
+for($i=0;$i<38;$i++){
+    $slice=$store->claimRefreshBatch('tours','r1',200,true);
+    foreach($slice as $signature){check(!isset($browserVisited[$signature]),'browser cursor repeated before completion');$browserVisited[$signature]=true;}
+}
+check(count($browserVisited)===7500,'browser cursor did not cover inventory');
+check($store->state('tours','r1')['refresh_after']===$cursor,'browser claim changed HTTP cursor');
+check($store->claimRefreshBatch('tours','r1',3,true)===array_slice($rows,0,3),'browser cursor did not wrap');
+$browserCursor=$store->state('tours','r1')['browser_after'];
 check($store->advance('tours','r1',static fn($window)=>[['retained'],true]),'next scan start');
 check($store->state('tours','r1')['refresh_after']===$cursor,'discovery overwrote visit cursor');
+check($store->state('tours','r1')['browser_after']===$browserCursor,'discovery overwrote browser cursor');
 // Remove the temporary next-cycle item by completing a normal scan.
 check($store->advance('tours','r1',static fn($window)=>[[],false]),'fixture cycle completion');
 check($store->advance('tours','r1',static fn($window)=>[$make(1,7500),false]),'fixture restore');
@@ -107,4 +117,4 @@ $other=new FixtureDb(new mysqli(getenv('DFSB_TEST_HOST')?:'db','root',getenv('DF
 check((string)$other->get_var($other->prepare('SELECT GET_LOCK(%s,0)',[$lock]))==='1','fixture lock failed');
 check(!$store->advance('tours','r2',static function(){throw new RuntimeException('lock bypass');}),'concurrent worker admitted');
 $other->get_var($other->prepare('SELECT RELEASE_LOCK(%s)',[$lock]));
-echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited),'publication_index_rows'=>7500,'late_page_offset'=>7300,'conditional_index_repair'=>true]).PHP_EOL;
+echo json_encode(['status'=>'PASS','distinct_signatures'=>7500,'max_sql_read_rows'=>$db->maxRead,'rollback'=>true,'revision_isolation'=>true,'concurrency'=>true,'visit_rotation'=>count($visited),'browser_rotation'=>count($browserVisited),'publication_index_rows'=>7500,'late_page_offset'=>7300,'conditional_index_repair'=>true]).PHP_EOL;

@@ -366,10 +366,32 @@ namespace {
     check(($good['status']??'')==='passed'&&!$browser::failed($ctx,$good,$now),'recovered browser observation failed');
     check($cache->setBrowserEvidence($identity,$reduced)&&$cache->getBrowserEvidence($identity)===$reduced,'visual evidence not stored');
     check($cache->setBrowserEvidence($identity,$good)&&$cache->getBrowserEvidence($identity)===$good,'visual recovery not stored');
+    // Exercise the same policy and traversal used by publication: fresh
+    // provider/render proof, current mobile defect, recovery, then expiry.
+    $transition=$renderContext;
+    $transition['profile']['publication']['require_result_count_parity_for_publication']=false;
+    $transition['automatic_provider_observation']=$renderRow;
+    $signature=$oracle['signature'];
+    $walk=static function()use(&$transition,$policy,$cache,$identity,$signature,$oracle):iterable{
+        $transition['automatic_browser_evidence']=$cache->getBrowserEvidence($identity);
+        return \DynamicFilterSEOBridge\SEO\PublicationTraversal::eligible(
+            [$transition['profile']],1,static fn($p)=>[$signature],
+            static fn($p,$s)=>['url'=>$oracle['url'],'sitemap_included'=>$policy->decide($transition)['index']===true]);
+    };
+    check(count(iterator_to_array($walk(),false))===1,'fresh evidence not published');
+    check($cache->setBrowserEvidence($identity,$reduced),'mobile regression not persisted');
+    check(iterator_to_array($walk(),false)===[],'mobile regression retained sitemap candidate');
+    check($cache->setBrowserEvidence($identity,$good),'browser recovery not persisted');
+    check(count(iterator_to_array($walk(),false))===1,'recovered candidate not republished');
+    $transition['automatic_provider_observation']['observed_at']=$now-1801;
+    check(iterator_to_array($walk(),false)===[],'expired provider evidence retained sitemap candidate');
     $cache->invalidate();check(!$cache->getBrowserEvidence($identity),'visual evidence survived invalidation');
     $source=file_get_contents($root.'SEO/PublicationRegistry.php');
     check(strpos($source,"!defined('WP_CLI')||!WP_CLI")!==false,'browser import must remain local CLI');
     check(strpos($source,"->claimRefreshBatch(\$profileId,\$this->config->revision(),1,true)")!==false,'independent browser cursor missing');
+    $browserMethod=substr($source,strpos($source,'public function browserResult'),strpos($source,'public function observeElementorWidget')-strpos($source,'public function browserResult'));
+    check(strpos($browserMethod,'->setBrowserEvidence(')<strpos($browserMethod,'delete_transient($key)'),'browser retry plan lost before durable evidence');
+    check(strpos($source,'$persistCache=false;unset($this->candidateCache[$identity]);')!==false,'automatic candidate reused stale request cache');
     $traversal=\DynamicFilterSEOBridge\SEO\PublicationTraversal::class;
     $traverseProfiles=[
         ['id'=>'manual','enabled'=>true,'publication'=>['sitemap'=>true,'max_publication_urls'=>2]],
