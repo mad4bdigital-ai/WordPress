@@ -5,6 +5,8 @@ require_once dirname( __DIR__ ) . '/Identifiers/QueryId.php';
 require_once __DIR__.'/TopologyCheckpoint.php';
 require_once dirname(__DIR__).'/JetSmartFilters/FilterDefinitionInspector.php';
 use DynamicFilterSEOBridge\JetSmartFilters\FilterDefinitionInspector;
+require_once dirname(__DIR__).'/Diagnostics/ListingConfigurationInspector.php';
+use DynamicFilterSEOBridge\Diagnostics\ListingConfigurationInspector;
 
 use DynamicFilterSEOBridge\Identifiers\QueryId;
 
@@ -46,7 +48,7 @@ final class RuntimeTopologyDiscoverer {
     }
 
     public function documentMetaChanged($metaId,$postId,$key):void{
-        if($key==='_elementor_data'||in_array($key,['_data_source','_source_taxonomy','_query_var','_is_custom_query_var','_custom_query_var','_query_builder_query'],true))$this->invalidate();
+        if(in_array($key,['_elementor_data','_listing_data'],true)||in_array($key,['_data_source','_source_taxonomy','_query_var','_is_custom_query_var','_custom_query_var','_query_builder_query'],true))$this->invalidate();
     }
 
     private function nativeWorkerAvailable():bool{
@@ -66,7 +68,7 @@ final class RuntimeTopologyDiscoverer {
         return $identity;
     }
     private function pendingResult():array{
-        return ['contract'=>self::CONTRACT,'topology_scan_revision'=>3,'available'=>false,'truncated'=>true,
+        return ['contract'=>self::CONTRACT,'topology_scan_revision'=>4,'available'=>false,'truncated'=>true,
             'scan_state'=>'pending','bindings'=>[],'query_surfaces'=>[],'authorizing'=>false,'read_only'=>true,'profile_mutation'=>false];
     }
     public function scheduleScan(int $delay=60):void{
@@ -130,10 +132,10 @@ final class RuntimeTopologyDiscoverer {
             if(($snapshot['scan_state']??'')==='pending')$this->scheduleScan(1);
             return $snapshot;
         }
-        if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===3 ) { return self::$memoryCache; }
+        if ( ! $refresh && null !== self::$memoryCache && (self::$memoryCache['topology_scan_revision']??0)===4 ) { return self::$memoryCache; }
         if ( $persistCache && ! $refresh && function_exists( 'get_transient' ) ) {
             $cached = get_transient( 'etg_dfsb_runtime_topology_v1' );
-            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && ($cached['topology_scan_revision']??0)===3 ) {
+            if ( is_array( $cached ) && self::CONTRACT === (string) ( $cached['contract'] ?? '' ) && ($cached['topology_scan_revision']??0)===4 ) {
                 self::$memoryCache = $cached;
                 return $cached;
             }
@@ -153,7 +155,7 @@ final class RuntimeTopologyDiscoverer {
             if(is_array($complete)&&($complete['generation']??null)===$this->generation()
                 &&($complete['build']??null)===$this->buildIdentity()
                 &&(int)($complete['completed_at']??0)>time()-self::MAX_STALENESS
-                &&is_array($complete['snapshot']??null)&&isset($complete['snapshot']['filter_definition_inspection'])){
+                &&is_array($complete['snapshot']??null)&&isset($complete['snapshot']['filter_definition_inspection'])&&($complete['snapshot']['topology_scan_revision']??0)===4&&is_array($complete['snapshot']['listing_documents']??null)){
                 // An edit to a Query Builder record can bypass WP post hooks.
                 // Recheck live query identities before reusing a topology binding.
                 try{
@@ -187,11 +189,12 @@ final class RuntimeTopologyDiscoverer {
         $scanQueue = array();
         $scheduled = array();
         $scanned = array();
-        $filterSurfaces=[];$filterDefinitions=[];$filterCounters=[];
+        $filterSurfaces=[];$filterDefinitions=[];$filterCounters=[];$listingDocuments=[];
+        $listingInspector=new ListingConfigurationInspector();
         $inspector=$includeFilters?new FilterDefinitionInspector():null;
 
         if($checkpoint){
-            foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned','filterSurfaces','filterDefinitions','filterCounters'] as $key)
+            foreach(['bindings','providerIds','querySurfaces','querySurfaceCount','elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated','referencedTemplatesScanned','scanQueue','scheduled','scanned','filterSurfaces','filterDefinitions','filterCounters','listingDocuments'] as $key)
                 ${$key}=$checkpoint[$key];
         }else{
         foreach ( $templates['items'] as $template ) {
@@ -228,6 +231,7 @@ final class RuntimeTopologyDiscoverer {
             unset($scanQueue[$queueIndex]['data'],$raw);
             if(!$data)continue;
             $scanned[$templateId] = true;
+            $listingDocuments[$templateId]=$listingInspector->scanDocument($data);
             if($inspector)$inspector->scanDocument($data,$templateId,$filterSurfaces,$filterDefinitions,$filterCounters);
             if ( 'reference' === (string) ( $scan['origin'] ?? '' ) ) { $referencedTemplatesScanned++; }
 
@@ -296,7 +300,7 @@ final class RuntimeTopologyDiscoverer {
         if($queueIndex<count($scanQueue)){
             $checkpoint=compact('fingerprint','templates','bindings','providerIds','querySurfaces','querySurfaceCount',
                 'elementsScanned','truncated','templateReferences','templateReferenceCount','templateReferencesTruncated',
-                'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex','includeFilters','filterSurfaces','filterDefinitions','filterCounters');
+                'referencedTemplatesScanned','scanQueue','scheduled','scanned','queueIndex','includeFilters','filterSurfaces','filterDefinitions','filterCounters','listingDocuments');
             return $this->pendingResult()+['documents_processed'=>$queueIndex,'documents_queued'=>count($scanQueue)];
         }
         $checkpoint=[];
@@ -312,7 +316,7 @@ final class RuntimeTopologyDiscoverer {
             'query_fingerprint'=>$fingerprint,
             'contract' => self::CONTRACT,
             'native_internal_binding_revision'=>1,
-            'topology_scan_revision'=>3,
+            'topology_scan_revision'=>4,
             'authorizing' => false,
             'read_only' => true,
             'profile_mutation' => false,
@@ -333,6 +337,7 @@ final class RuntimeTopologyDiscoverer {
             'provider_query_ids' => array_values( array_keys( $providerIds ) ),
             'bindings' => $bindings,
             'binding_count' => count( $bindings ),
+            'listing_documents' => $listingDocuments,
             'bindings_truncated' => false,
             'query_surfaces' => $querySurfaces,
             'query_surface_count' => $querySurfaceCount,

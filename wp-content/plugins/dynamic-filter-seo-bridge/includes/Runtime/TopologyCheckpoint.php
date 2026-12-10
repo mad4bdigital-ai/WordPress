@@ -5,11 +5,11 @@ namespace DynamicFilterSEOBridge\Runtime;
 final class TopologyCheckpoint {
     const PREFIX='dfsb_topology_part_';
     const LISTS=['bindings','querySurfaces','templateReferences','scanQueue','filterSurfaces'];
-    const MAPS=['providerIds','scheduled','scanned','filterDefinitions'];
+    const MAPS=['providerIds','scheduled','scanned','filterDefinitions','listingDocuments'];
 
     private static function key(string $run,int $seq):string{return self::PREFIX.$run.'_'.$seq;}
     private static function valid(array $m):bool{
-        return ($m['format']??0)===1&&is_string($m['run']??null)&&preg_match('/^[a-f0-9]{32}$/D',$m['run'])
+        return ($m['format']??0)===2&&is_string($m['run']??null)&&preg_match('/^[a-f0-9]{32}$/D',$m['run'])
             &&is_int($m['parts']??null)&&$m['parts']>0&&is_array($m['scan']??null);
     }
     public static function load(array $manifest):array{
@@ -57,7 +57,7 @@ final class TopologyCheckpoint {
         $part=['run'=>$run,'seq'=>$seq,'delta'=>$delta,'digest'=>hash('sha256',serialize($delta))];
         $key=self::key($run,$seq);
         if(!update_option($key,$part,false)&&get_option($key)!==$part)return false;
-        $manifest=['format'=>1,'generation'=>$generation,'build'=>$build,'run'=>$run,'parts'=>$seq,'scan'=>$after];
+        $manifest=['format'=>2,'generation'=>$generation,'build'=>$build,'run'=>$run,'parts'=>$seq,'scan'=>$after];
         if(!update_option($option,$manifest,false)&&get_option($option)!==$manifest)return false;
         return true;
     }
