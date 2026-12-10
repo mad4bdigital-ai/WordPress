@@ -204,15 +204,16 @@ final class RuntimeTopologyDiscoverer {
         }
     }
 
-    private function currentPointer():array{
+    private function currentPointer(bool $checkQueries=true):array{
         $p=get_option(self::COMPLETE,[]);
         if(!is_array($p)||($p['format']??null)!==2||!is_string($p['run']??null)||!preg_match('/^[a-f0-9]{32}$/D',$p['run'])
             ||($p['generation']??null)!==$this->generation()||($p['build']??null)!==$this->buildIdentity()
             ||(int)($p['completed_at']??0)<=time()-self::MAX_STALENESS||($p['topology_scan_revision']??0)!==4
             ||!is_array($p['route_digests']??null)||!is_array($p['checkpoint']??null))return [];
+        if(!$checkQueries)return $p;
         try{
             $queries=$this->queries();
-            if(!empty($queries['available'])&&($p['query_fingerprint']??'')===$this->queryFingerprint($this->queryIndex($queries['items'])))return $p;
+            if(!empty($queries['available'])&&($p['query_fingerprint']??'')===$this->queryFingerprintFromQueries($queries['items']))return $p;
         }catch(\Throwable $error){}
         return [];
     }
@@ -250,7 +251,7 @@ final class RuntimeTopologyDiscoverer {
     /** Read-only complete report, on demand. */
     public function readInventorySnapshot():array{
         if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
-        $p=$this->currentPointer();
+        $p=$this->currentPointer(false);
         if(!$p)return $this->pendingResult();
         // Full diagnostics are materialized only for callers asking for the entire report.
         $state=TopologyCheckpoint::load($p['checkpoint']);
@@ -485,8 +486,31 @@ final class RuntimeTopologyDiscoverer {
                 unset($item['query']);$records[]=json_encode($item);
             }
         }
+        return $this->fingerprintRecords($records);
+    }
+
+    // Same multiset as queryFingerprint(), without allocating two query indexes.
+    private function queryFingerprintFromQueries(array $queries):string{
+        $records=[];
+        foreach($queries as $query){
+            if(!is_object($query))continue;
+            $record=$this->queryRecord($query);
+            unset($record['query']);
+            $encoded=json_encode($record);
+            if($record['internal_id']!=='')$records[]=$encoded;
+            if($record['custom_query_id']!=='')$records[]=$encoded;
+        }
+        return $this->fingerprintRecords($records);
+    }
+
+    private function fingerprintRecords(array $records):string{
         sort($records,SORT_STRING);
-        return hash('sha256',implode("\n",$records));
+        $hash=hash_init('sha256');
+        foreach($records as $i=>$record){
+            if($i!==0)hash_update($hash,"\n");
+            hash_update($hash,(string)$record);
+        }
+        return hash_final($hash);
     }
 
     private function templates(): array {
@@ -569,20 +593,25 @@ final class RuntimeTopologyDiscoverer {
         }
     }
 
+    private function queryRecord($query):array{
+        $internal = isset( $query->id ) && is_scalar( $query->id ) ? trim( (string) $query->id ) : '';
+        $custom = isset( $query->query_id ) && is_scalar( $query->query_id ) ? QueryId::normalize( $query->query_id ) : '';
+        $type = method_exists( $query, 'get_query_type' ) ? sanitize_key( (string) $query->get_query_type() ) : '';
+        $postTypes = array();
+        if ( 'posts' === $type && method_exists( $query, 'get_query_args' ) ) {
+            $args = $query->get_query_args();
+            if ( is_array( $args ) ) { $postTypes = $this->postTypes( $args['post_type'] ?? null ); }
+        }
+        return array( 'internal_id'=>$internal, 'custom_query_id'=>$custom, 'query_type'=>$type, 'post_types'=>$postTypes, 'query'=>$query );
+    }
+
     private function queryIndex( array $queries ): array {
         $byInternal = array();
         $byCustom = array();
         foreach ( $queries as $query ) {
             if ( ! is_object( $query ) ) { continue; }
-            $internal = isset( $query->id ) && is_scalar( $query->id ) ? trim( (string) $query->id ) : '';
-            $custom = isset( $query->query_id ) && is_scalar( $query->query_id ) ? QueryId::normalize( $query->query_id ) : '';
-            $type = method_exists( $query, 'get_query_type' ) ? sanitize_key( (string) $query->get_query_type() ) : '';
-            $postTypes = array();
-            if ( 'posts' === $type && method_exists( $query, 'get_query_args' ) ) {
-                $args = $query->get_query_args();
-                if ( is_array( $args ) ) { $postTypes = $this->postTypes( $args['post_type'] ?? null ); }
-            }
-            $record = array( 'internal_id'=>$internal, 'custom_query_id'=>$custom, 'query_type'=>$type, 'post_types'=>$postTypes, 'query'=>$query );
+            $record=$this->queryRecord($query);
+            $internal=$record['internal_id'];$custom=$record['custom_query_id'];
             if ( '' !== $internal ) { if ( ! isset( $byInternal[$internal] ) ) { $byInternal[$internal] = array(); } $byInternal[$internal][] = $record; }
             if ( '' !== $custom ) { if ( ! isset( $byCustom[$custom] ) ) { $byCustom[$custom] = array(); } $byCustom[$custom][] = $record; }
         }

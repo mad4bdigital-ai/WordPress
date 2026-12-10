@@ -588,7 +588,12 @@ namespace {
     $bad=$secondPart;$bad['delta']['bindings']=[];update_option($part2,$bad,false);
     check($store::load($secondManifest)===[],'corrupt chunk accepted');
     update_option($part2,$secondPart,false);
-    $tick();$pointer=get_option($class::COMPLETE);$readsBeforeFull=count($GLOBALS['topology_reads']);$complete=['snapshot'=>(new $class())->discover()];
+    $GLOBALS['fail_option_write']=$class::COMPLETE;$tick();unset($GLOBALS['fail_option_write']);
+    $finalSaved=get_option($class::CHECKPOINT);
+    check($finalSaved['scan']['queueIndex']===205&&$finalSaved['parts']===3&&!get_option($class::COMPLETE),'failed pointer publication lost final checkpoint');
+    $beforeRetry=count($GLOBALS['topology_reads']);$tick();
+    check(count($GLOBALS['topology_reads'])===$beforeRetry,'publication retry rescanned documents');
+    $pointer=get_option($class::COMPLETE);$readsBeforeFull=count($GLOBALS['topology_reads']);$complete=['snapshot'=>(new $class())->discover()];
     check(count($GLOBALS['topology_reads'])===$readsBeforeFull,'full report rescanned documents');
     check(!isset($pointer['snapshot'])&&count($pointer['route_digests'])>1,'complete pointer contains full inventory');
     check($complete['snapshot']['templates_processed']===205&&$complete['snapshot']['binding_count']===205&&!get_option($class::CHECKPOINT),'complete snapshot not promoted');
@@ -640,6 +645,7 @@ namespace {
     $tick();$tick();
     $GLOBALS['worker_queries'][0]->query_id='new-native-id';
     check(($worker->discover()['scan_state']??'')==='pending','changed live query identity reused old snapshot');
+    check(!(new $class())->discoverBinding('jet-engine','grid-205')['available'],'narrow query fingerprint missed custom identity change');
     unset($GLOBALS['wpdb'],$GLOBALS['topology_data'],$GLOBALS['worker_queries']);
     $entry=file_get_contents(dirname(__DIR__).'/dynamic-filter-seo-bridge.php');
     check(strpos($entry,"wp_clear_scheduled_hook('dfsb_runtime_topology_scan')")!==false,'deactivation missing topology cron cleanup');
