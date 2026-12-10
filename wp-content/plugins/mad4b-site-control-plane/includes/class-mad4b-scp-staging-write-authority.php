@@ -1837,6 +1837,26 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		$persisted_ready = ! empty( $persisted_status['ready'] );
 		$candidate_binding = self::candidate_binding_for_status( $persisted_status );
 		$effective_ready = self::binding_effective( $persisted_status, $candidate_binding );
+		// Compare the mounted inventory independently of historical grant approval.
+		// Use the same ordered ability/provider representation as reconciliation.
+		$live_inventory = array();
+		$live_inventory_complete = ! empty( $tools );
+		foreach ( $rows as $row ) {
+			if ( true !== $row['mounted'] || '' === $row['provider'] || 'mad4b/database-raw-query' === $row['ability'] ) {
+				$live_inventory_complete = false;
+				continue;
+			}
+			$live_inventory[] = array( 'ability' => $row['ability'], 'provider' => $row['provider'] );
+		}
+		usort( $live_inventory, static function ( $a, $b ) { return strcmp( $a['ability'] . "\0" . $a['provider'], $b['ability'] . "\0" . $b['provider'] ); } );
+		$live_inventory_encoded = wp_json_encode( $live_inventory, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$live_inventory_complete = $live_inventory_complete && is_string( $live_inventory_encoded )
+			&& count( $live_inventory ) === count( $tools );
+		$live_inventory_fingerprint = $live_inventory_complete ? hash( 'sha256', $live_inventory_encoded ) : '';
+		$stored_inventory_fingerprint = (string) ( $persisted_status['write_inventory_fingerprint'] ?? '' );
+		$inventory_comparison = ! $live_inventory_complete ? 'incomplete_live_inventory'
+			: ( 1 !== preg_match( '/^[a-f0-9]{64}$/D', $stored_inventory_fingerprint ) ? 'historical_inventory_unbound'
+				: ( hash_equals( $stored_inventory_fingerprint, $live_inventory_fingerprint ) ? 'match' : 'drift' ) );
 		$grant_rows_fingerprint = hash( 'sha256', wp_json_encode( $rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 		$grant_records = $grants; usort( $grant_records, static function ( $a, $b ) { return (int) ( $a['id'] ?? 0 ) <=> (int) ( $b['id'] ?? 0 ); } );
 		$persisted_grant_records_fingerprint = hash( 'sha256', wp_json_encode( self::canonical_plan_value( $grant_records ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
@@ -1882,6 +1902,9 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'agent_public_id' => is_array( $agent ) && isset( $agent['public_id'] ) ? (string) $agent['public_id'] : '',
 			'write_tool_count' => count( $tools ),
 			'write_inventory_fingerprint' => isset( $persisted_status['write_inventory_fingerprint'] ) ? (string) $persisted_status['write_inventory_fingerprint'] : '',
+			'live_write_inventory_complete' => $live_inventory_complete,
+			'live_write_inventory_fingerprint' => $live_inventory_fingerprint,
+			'write_inventory_comparison' => $inventory_comparison,
 			'grant_rows_fingerprint' => $grant_rows_fingerprint,
 			'persisted_grant_records_fingerprint' => $persisted_grant_records_fingerprint,
 			'exact_grants_existing' => $existing_count,

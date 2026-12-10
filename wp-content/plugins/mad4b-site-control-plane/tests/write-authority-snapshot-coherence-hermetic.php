@@ -34,7 +34,7 @@ class MAD4B_SCP_Servers{
   if($GLOBALS['case']==='revoked_during_scan')$GLOBALS['stored']['ready']=false;
   if($GLOBALS['case']==='binding_changed_during_scan')$GLOBALS['stored']['build_fingerprint']=str_repeat('d',64);
   if($GLOBALS['case']==='binding_restored_during_scan')$GLOBALS['stored']['build_fingerprint']=str_repeat('b',64);
-  return ['fixture/write'=>'core'];
+  return $GLOBALS['case']==='unmounted' ? [] : ['fixture/write'=>'core'];
  }
 }
 class MAD4B_SCP_Agent_Registry{
@@ -71,3 +71,25 @@ foreach(['production','staging','development','local'] as $env){
  }
 }
 echo "Coherent authority snapshot: PASS (28 cases)\n";
+
+// Live discovery does not depend on an approved historical checkpoint.
+foreach (['production','staging','development','local'] as $env) {
+ $GLOBALS['env']=$env;
+ $GLOBALS['case']='ready';
+ $GLOBALS['stored']=['contract'=>$c::CONTRACT,'ready'=>true]+$exact;
+ $fingerprint=hash('sha256',wp_json_encode([['ability'=>'fixture/write','provider'=>'core']],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+ foreach (['historical_inventory_unbound','match','drift','incomplete_live_inventory'] as $state) {
+  $GLOBALS['case']=$state==='incomplete_live_inventory'?'unmounted':'ready';
+  unset($GLOBALS['stored']['write_inventory_fingerprint']);
+  if($state==='match')$GLOBALS['stored']['write_inventory_fingerprint']=$fingerprint;
+  if($state==='drift')$GLOBALS['stored']['write_inventory_fingerprint']=str_repeat('d',64);
+  $before=$GLOBALS['stored'];
+  $plan=$c::reconciliation_plan();
+  check($plan['write_inventory_comparison']===$state,'Inventory comparison '.$env.'/'.$state);
+  check($plan['live_write_inventory_complete']===($state!=='incomplete_live_inventory'),'Live completeness');
+  check($plan['live_write_inventory_fingerprint']===($state==='incomplete_live_inventory'?'':$fingerprint),'Live fingerprint');
+  check($plan['write_inventory_fingerprint']===($before['write_inventory_fingerprint']??''),'Historical fingerprint not replaced');
+  check($GLOBALS['stored']===$before&&$plan['mutation_performed']===false,'Read-only comparison');
+ }
+}
+echo "Live vs historical write inventory: PASS (16 cases)\n";
