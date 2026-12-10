@@ -791,7 +791,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 
 EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)'),
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
@@ -1231,6 +1231,13 @@ def self_test():
         assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
         assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
         assert not has_assertion_pass("No syntax errors detected\n", path)
+    recovery_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+    recovery_receipt = EXACT_STANDALONE_RECEIPTS[recovery_fixture]
+    assert len(recovery_receipt) == 6
+    for i in range(len(recovery_receipt)):
+        incomplete = recovery_receipt[:i] + recovery_receipt[i+1:]
+        assert not has_assertion_pass("\n".join(incomplete) + "\n", recovery_fixture)
+    assert not has_assertion_pass("\n".join(recovery_receipt) + "\nUNEXPECTED_OUTPUT\n", recovery_fixture)
     # The expanded native-owner fixture has one exact terminal receipt.
     cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
     assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)
