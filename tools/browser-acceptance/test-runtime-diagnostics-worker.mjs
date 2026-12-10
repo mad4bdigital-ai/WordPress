@@ -54,3 +54,16 @@ await watchRepairQueue({signal:stop.signal,provider:'local',endpoint,authorizati
 assert.deepEqual(events,['claim','probe','closed','idle']);assert.equal(probed,1);
 await assert.rejects(()=>consumeRechecks({endpoint,authorization,onlyNativeRepairs:true,fetchImpl:async()=>({ok:true,json:async()=>({contract:protocol.contract,requests:{repair}})})}),/protocol_unavailable/);
 console.log('PASS autonomous consumption uses existing exact repair lease, ignores unrelated work, and observes durable closure');
+
+const publicationStop=new AbortController(),publicationReports=[];let publicationCalls=0;
+await assert.rejects(()=>watchRepairQueue({signal:publicationStop.signal,provider:'local',endpoint,authorization,env:{MAD4B_DFSB_PUBLICATION_WATCH:'1'}}),/publication_watch_local_site_required/);
+await watchRepairQueue({signal:publicationStop.signal,provider:'local',endpoint,authorization,
+ env:{MAD4B_DFSB_PUBLICATION_WATCH:'1',MAD4B_DFSB_WP_PATH:'/fixture/wordpress'},
+ consume:async()=>{throw Error('repair unavailable');},
+ publication:async({env,signal})=>{assert.equal(env.MAD4B_DFSB_WP_PATH,'/fixture/wordpress');assert.equal(signal,publicationStop.signal);publicationCalls++;return {state:'stored',token:'private'};},
+ report:row=>publicationReports.push(row),wait:async()=>publicationStop.abort()
+});
+assert.equal(publicationCalls,1);
+assert(publicationReports.some(x=>x.contract==='dfsb.publication-worker-cycle.v1'&&x.state==='stored'&&x.certifies_publication===false));
+assert(!JSON.stringify(publicationReports).includes('private'));
+console.log('PASS publication cycles share the existing local worker and remain independent of repair failures');

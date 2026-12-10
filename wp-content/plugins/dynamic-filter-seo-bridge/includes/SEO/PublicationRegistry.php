@@ -209,6 +209,7 @@ final class PublicationRegistry {
     // These methods are exposed only through the existing local WP-CLI command set.
     public function browserPlan(string $profileId):array{
         if(!$this->cache||!$this->discoveryEnabled()||!defined('WP_CLI')||!WP_CLI)return ['state'=>'unavailable'];
+        if($profileId==='')return $this->nextBrowserPlan();
         $profile=$this->automaticProfiles()[$profileId]??null;$inventory=$this->inventory();
         if(!$profile||!$inventory)return ['state'=>'unavailable'];
         $batch=$inventory->claimRefreshBatch($profileId,$this->config->revision(),1,true);
@@ -223,6 +224,19 @@ final class PublicationRegistry {
             'issued_at'=>time(),'oracle'=>$oracle,'viewports'=>BrowserPublicationEvidence::VIEWPORTS];
         if(!set_transient('dfsb_browser_plan_'.hash('sha256',$token),$plan,BrowserPublicationEvidence::PLAN_TTL))return ['state'=>'unavailable'];
         return $plan;
+    }
+
+    /** Rotate eligible profiles independently of HTTP refresh and discovery. */
+    private function nextBrowserPlan():array{
+        $profiles=$this->automaticProfiles();
+        if(!$profiles)return ['state'=>'empty'];
+        $ids=array_keys($profiles);$cursor=$this->cache->get('automatic-browser-profile-cursor')??[];
+        $index=array_search((string)($cursor['next']??''),$ids,true);
+        if($index===false)$index=0;
+        // One profile per scheduled cycle; empty and skipped profiles cannot starve others.
+        $id=(string)$ids[$index];
+        $this->cache->set('automatic-browser-profile-cursor',['next'=>(string)$ids[($index+1)%count($ids)]]);
+        return $this->browserPlan($id);
     }
 
     public function browserResult(array $input):array{

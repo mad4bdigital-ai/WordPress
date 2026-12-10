@@ -76,8 +76,8 @@ final class Commands {
      * Claim the next browser diagnostic candidate.
      *
      * ## OPTIONS
-     * <profile>
-     * : Configured automatic publication profile.
+     * [<profile>]
+     * : Configured automatic publication profile; omit for automatic rotation.
      */
     public function browserPlanCommand(array $args,array $assocArgs):void{
         \WP_CLI::line($this->encode($this->publication->browserPlan((string)($args[0]??''))));

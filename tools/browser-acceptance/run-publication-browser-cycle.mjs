@@ -27,19 +27,20 @@ export async function runPublicationCycle({plan,observe,submit}){
  return submit({token:work.token,reports});
 }
 const exec=promisify(execFile);
-async function main(){
- const env=process.env;
+export async function runLocalPublicationCycle({env=process.env,signal,chromium:browserEngine}={}){
+ signal?.throwIfAborted();
  const profile=env.MAD4B_DFSB_PROFILE||'';
- if(!/^[a-z0-9_-]{1,64}$/.test(profile))throw Error('publication_profile_required');
+ if(profile&&!/^[a-z0-9_-]{1,64}$/.test(profile))throw Error('publication_profile_invalid');
  const wp=env.MAD4B_DFSB_WP_CLI||'wp';
  const path=env.MAD4B_DFSB_WP_PATH;
  const args=[...(path?['--path='+path]:[]),...(env.MAD4B_DFSB_WP_ALLOW_ROOT==='1'?['--allow-root']:[])];
- const call=async extra=>JSON.parse((await exec(wp,[...args,'dfsb',...extra],{timeout:90000,maxBuffer:2*1024*1024})).stdout);
- const {chromium}=await import('playwright-core');
- const result=await runPublicationCycle({
-  plan:()=>call(['publication-browser-plan',profile]),
+ const call=async extra=>JSON.parse((await exec(wp,[...args,'dfsb',...extra],{timeout:90000,maxBuffer:2*1024*1024,signal})).stdout);
+ const chromium=browserEngine||(await import('playwright-core')).chromium;
+ return runPublicationCycle({
+  plan:()=>call(['publication-browser-plan',...(profile?[profile]:[])]),
   observe:async({oracle,viewport})=>{
-   const packet=await runDiagnostics({chromium,targetUrl:oracle.url,viewport,publicationOracle:oracle,provider:'local'});
+   signal?.throwIfAborted();
+   const packet=await runDiagnostics({chromium,targetUrl:oracle.url,viewport,publicationOracle:oracle,provider:'local',signal});
    return packet.target.publication_observation;
   },
   submit:async input=>{
@@ -50,6 +51,6 @@ async function main(){
    }finally{await rm(dir,{recursive:true,force:true});}
   }
  });
- console.log(JSON.stringify(result));
 }
+async function main(){console.log(JSON.stringify(await runLocalPublicationCycle()));}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('publication_cycle_failed: '+String(e.message).replace(/[^a-zA-Z0-9_:-]/g,'_').slice(0,100));process.exitCode=1;});
