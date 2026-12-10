@@ -2359,6 +2359,16 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		return $status;
 	}
 
+	/** Explicit remote diagnostic; keep the internal execution hot path unchanged. */
+	public static function reconciliation_plan_with_actor_observation() {
+		$plan = self::reconciliation_plan();
+		$plan['exact_plan_actor_observation'] = class_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan' )
+			? MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::observe_actor_binding()
+			: array( 'state' => 'not_observed', 'blockers' => array(),
+				'read_only' => true, 'authorizing' => false, 'mutation_performed' => false );
+		return $plan;
+	}
+
 	public static function register_status_ability() {
 		if ( ! function_exists( 'wp_register_ability' ) ) return;
 		if ( ! wp_has_ability( 'mad4b/write-authority-status' ) ) wp_register_ability( 'mad4b/write-authority-status', array(
@@ -2380,7 +2390,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'label' => 'Get Governed Write Authority Reconciliation Plan',
 			'description' => 'Read the exact missing/stale governed write grants without mutating authority.',
 			'category' => 'mad4b-read',
-			'execute_callback' => array( __CLASS__, 'reconciliation_plan' ),
+			'execute_callback' => array( __CLASS__, 'reconciliation_plan_with_actor_observation' ),
 			'permission_callback' => array( 'MAD4B_SCP_Policy', 'can_read' ),
 			'input_schema' => array( 'type' => 'object', 'additionalProperties' => false ),
 			'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),

@@ -167,6 +167,35 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 		return $agent;
 	}
 
+	/**
+	 * Diagnostic only: reuse the exact planner's permission and actor resolver.
+	 * A successful observation is not a prepared plan or execution authority.
+	 */
+	public static function observe_actor_binding() {
+		$out = array( 'state' => 'not_observed', 'blockers' => array(),
+			'read_only' => true, 'authorizing' => false, 'mutation_performed' => false );
+		if ( true !== self::can_plan() ) return $out;
+		$agent = self::current_agent();
+		if ( is_wp_error( $agent ) ) {
+			$out['state'] = 'blocked';
+			$code = $agent->get_error_code();
+			$known_codes = array( 'mad4b_grant_reconcile_plan_agent_invalid',
+				'mad4b_grant_reconcile_plan_registry_missing', 'mad4b_grant_reconcile_plan_identity_unavailable',
+				'mad4b_grant_reconcile_plan_oauth_identity_required', 'mad4b_grant_reconcile_plan_subject_agent_mismatch' );
+			$out['reason'] = in_array( $code, $known_codes, true ) ? $code : 'actor_resolution_failed';
+			$data = $agent->get_error_data();
+			if ( 'mad4b_grant_reconcile_plan_agent_invalid' === $code && is_array( $data ) && is_array( $data['blockers'] ?? null ) ) {
+				foreach ( array( 'canonical_agent_missing', 'canonical_agent_invalid', 'agent_not_enabled',
+					'agent_environment_mismatch', 'agent_user_mismatch', 'authenticated_user_not_enrolled' ) as $blocker ) {
+					if ( in_array( $blocker, $data['blockers'], true ) ) $out['blockers'][] = $blocker;
+				}
+			}
+			return $out;
+		}
+		$out['state'] = is_array( $agent ) ? 'matched' : 'blocked';
+		return $out;
+	}
+
 	private static function inventory() {
 		if ( ! class_exists( 'MAD4B_SCP_Staging_Write_Authority' ) || ! class_exists( 'MAD4B_SCP_Servers' ) ) return new WP_Error( 'mad4b_grant_reconcile_plan_authority_unavailable', 'Governed write authority components are unavailable.' );
 		$tools = MAD4B_SCP_Staging_Write_Authority::write_tools();
