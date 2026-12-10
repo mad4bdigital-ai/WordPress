@@ -298,6 +298,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "7af8fc004d55aaaed79d5966b3532fef636c8f78aad2d4dc045a2fd026d10f1b": {
+    "scope": "shared_runtime",
+    "reason": "Extend the existing topology cron scan with derived filter inspection using the same decoded document and snapshot generation. Filter metadata changes invalidate the snapshot. Fixture verifies 205 filters across resumed batches, equality with standalone inspection, zero additional document reads on snapshot lookup and incomplete state after invalidation. No new cron or mutation authority. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
   "7c012a1869791933a9096292734eeacb738150488b51e5286becf8f5c88124fa": {
     "scope": "shared_runtime",
     "reason": "Canonical DFSB plugin bootstrap configuration and hook dependencies; neutral option-mirror hermetic regression proves historical storage continuity without publication or mutation.",
@@ -369,6 +376,13 @@
     "tests": [
       "tests/dfsb-release-boot-authority.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
+    ]
+  },
+  "a2c8050c4d0af1360f309c3b11a0d2230b6486b22149285c018b205845ae7b17": {
+    "scope": "shared_runtime",
+    "reason": "Persist filter surfaces and definition identity records in the existing append-only checkpoint parts. Fixture verifies per-batch deltas, replay, failure preservation and completed shared report. Derived state only. CI evidence only.",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
   "a431921bc52713f0f6207dbd5cff8925eb1934d569e7fe2ea5f1553d91fafaf2": {
