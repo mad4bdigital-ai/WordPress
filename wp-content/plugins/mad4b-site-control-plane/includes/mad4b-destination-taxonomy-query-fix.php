@@ -7,7 +7,31 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
         if (isset($vars['tax_query']) || isset($vars['error']) || !function_exists('get_term_by') || !taxonomy_exists('destinations')) return $vars;
         $path = trim($vars['destination'], '/');
         if ($path === '' || strpos($path, '..') !== false) return $vars;
-        $slug = basename($path);
+        // WordPress may supply a decoded request path while term slugs are
+        // percent-encoded. Normalize segments, not path boundaries.
+        $normalize_path = static function (string $value): ?string {
+            $parts = [];
+            foreach (explode('/', trim($value, '/')) as $segment) {
+                $decoded = rawurldecode($segment);
+                if ($decoded === '' || $decoded === '.' || $decoded === '..' ||
+                    str_contains($decoded, '/') || str_contains($decoded, chr(92)) ||
+                    str_contains($decoded, chr(0))) return null;
+                $parts[] = $decoded;
+            }
+            return implode('/', $parts);
+        };
+        $normalized_path = $normalize_path($path);
+        if ($normalized_path === null) {
+            unset($vars['destination']);
+            $vars['error'] = '404';
+            return $vars;
+        }
+        $matches_path = static function (string $canonical) use ($normalize_path, $normalized_path): bool {
+            $candidate = $normalize_path($canonical);
+            return $candidate !== null && ($candidate === $normalized_path ||
+                str_ends_with($candidate, '/' . $normalized_path));
+        };
+        $slug = sanitize_title(basename($path));
         $term = get_term_by('slug', $slug, 'destinations');
         if (!$term || is_wp_error($term)) return $vars;
         // A shared slug may belong to multiple WPML translations. Never
@@ -43,7 +67,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
                 }
                 $candidate_parts[] = $candidate->slug;
                 $candidate_path = implode('/', $candidate_parts);
-                if ($candidate_path === $path || substr($candidate_path, -strlen('/' . $path)) === '/' . $path) $matches[] = $candidate;
+                if ($matches_path($candidate_path)) $matches[] = $candidate;
             }
             if (count($matches) !== 1) {
                 unset($vars['destination']);
@@ -64,7 +88,7 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             $expected[] = $term->slug;
             $canonical_path = implode('/', $expected);
             // Accept only a valid trailing ancestor chain; preserve unrelated-path rejection.
-            if ($canonical_path !== $path && substr($canonical_path, -strlen('/' . $path)) !== '/' . $path) {
+            if (!$matches_path($canonical_path)) {
                 unset($vars['destination']);
                 $vars['error'] = '404';
                 return $vars;
