@@ -53,6 +53,9 @@ on:
       - 'wp-content/plugins/mad4b-platform/modules/operations/registry-taxonomy-archive-presentation.php'
       - 'wp-content/plugins/mad4b-commerce/runtime-phases/provider-plan.json'
       - 'tests/mad4b-global-offer-owner-hermetic.php'
+      - 'tests/mad4b-native-seasonal-offer-loader-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/native-seasonal-offer-loader.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/10*-*.php'
       - 'tests/mad4b-commerce-provider-continuity-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/100-global-offers-lab.php'
       - 'tests/mad4b-native-component-price-loader-hermetic.php'
@@ -116,6 +119,9 @@ jobs:
             done
             for mode in commerce-first legacy-first existing-cpt presentation; do
               php tests/mad4b-global-offer-owner-hermetic.php "$mode"
+            done
+            for mode in native existing-master existing-all disabled no-fallback; do
+              php tests/mad4b-native-seasonal-offer-loader-hermetic.php "$mode"
             done
             for mode in presentation commerce disabled conflict missing partial late legacy-first property-native property-legacy; do
               php tests/mad4b-native-component-price-loader-hermetic.php "$mode"

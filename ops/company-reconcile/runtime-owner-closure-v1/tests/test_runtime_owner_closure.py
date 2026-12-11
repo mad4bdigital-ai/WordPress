@@ -198,6 +198,12 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             # Complete the native offer graph with original eligibility and badge providers.
             'wp-content/plugins/mad4b-commerce/modules/commerce/099-global-offer-product-eligibility.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/103-global-offer-product-badge.php',
+            # Original seasonal offer providers, qualified by native loader regressions.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-seasonal-offer-loader.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/102-global-offers-woocommerce-admin.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/105-global-offer-seasonal-master.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/106-seasonal-mad4b-context-bridge.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/109-seasonal-topbar-content.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
