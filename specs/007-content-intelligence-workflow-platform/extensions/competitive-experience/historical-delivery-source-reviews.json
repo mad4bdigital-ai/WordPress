@@ -504,6 +504,42 @@
       ],
       "review_rationale": "Exact byte comparison against Master a38bff3d8c778fc6160d70a86896d0347bd6b9ad proves only the single numeric release label changes from 0.4.150 to 0.4.151. Numeric plugin version parity test passed; original historical archive and earlier reviews are unchanged. CI-only technical metadata review, no live acceptance, owner approval or production authorization.",
       "prior_source_blob_sha": "12113da0259f7275a086dd3ecaa4b364b264dd10"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "28a4e083034fb6b6be6032d0b6b4590222fdf26a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison against reviewed fork base 40b7da2898a4c01de6fe5fdafa32c701412d43a2 proves only the single numeric release label changes 0.4.151 to 0.4.152. Developer runtime contract passed; historical archive regressions and current-head CI required. No production authorization, owner approval or live acceptance.",
+      "prior_source_blob_sha": "b6c4b5739d11e365e2cf38af7249743e6a4d32b9"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "b0674cf35bcea3a175fd2b62955548a85e2002c6",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison against reviewed fork base 40b7da2898a4c01de6fe5fdafa32c701412d43a2 proves only the single numeric release label changes 0.4.151 to 0.4.152. Developer runtime contract passed; historical archive regressions and current-head CI required. No production authorization, owner approval or live acceptance.",
+      "prior_source_blob_sha": "c960dc77fe0c9c7f32c8bc671d1ddfb090647d7f"
     }
   ]
 }

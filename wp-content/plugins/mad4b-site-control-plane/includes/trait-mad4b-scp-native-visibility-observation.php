@@ -117,8 +117,7 @@ trait MAD4B_SCP_Native_Visibility_Observation {
         if($slug===''||$key==='')return false;
         $pages=jet_engine()->options_pages->registered_pages??null;
         $page=is_array($pages)?($pages[$slug]??null):null;
-        return is_object($page)&&is_callable([$page,'get_field_type_by_name'])&&
-            $page->get_field_type_by_name($key)==='text';
+        return self::option_field_type($page,$key)==='text';
     }
 
     /** Explicit audit of the native checker, using the real element and its
