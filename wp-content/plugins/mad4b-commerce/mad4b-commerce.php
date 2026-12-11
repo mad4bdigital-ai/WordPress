@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.20
+ * Version: 0.1.21
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -37,6 +37,9 @@ add_action('plugins_loaded', static function (): void {
         && !shortcode_exists('global_offer_product_badge')) {
         require_once __DIR__.'/modules/commerce/103-global-offer-product-badge.php';
     }
+    // Restore the original seasonal offer group after the native offer owner.
+    require_once __DIR__.'/modules/commerce/native-seasonal-offer-loader.php';
+    mad4b_commerce_load_native_seasonal_offer_group();
 }, 7);
 
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
@@ -153,7 +156,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.20';
+ public const VERSION='0.1.21';
  public static function installed():bool {return true;}
 }
 
