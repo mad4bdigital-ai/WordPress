@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.42
+ * Version: 0.2.43
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.42';
+ public const VERSION='0.2.43';
  public static function installed():bool {return true;}
 }
 
@@ -43,6 +43,7 @@ add_action('plugins_loaded', static function (): void {
 
 require_once __DIR__.'/includes/class-mad4b-native-presentation-loader.php';
 require_once __DIR__.'/modules/presentation/destination-continent-expansion.php';
+require_once __DIR__.'/modules/presentation/mad4b-destination-demand-rank-v1.php';
 require_once __DIR__.'/modules/presentation/secondary-listing-delivery-guard.php';
 require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';
 require_once __DIR__.'/modules/presentation/elementor-sticky-lifecycle.php';
