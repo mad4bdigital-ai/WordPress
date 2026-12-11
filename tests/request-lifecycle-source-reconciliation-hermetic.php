@@ -29,6 +29,7 @@ namespace {
  function apply_filters($k,$v){return $v;}
  function is_email($v){return filter_var($v,FILTER_VALIDATE_EMAIL);}
  function FluentBoardsApi($v){throw new \RuntimeException('unexpected native task mutation');}
+ function FluentCrmApi($v){throw new \RuntimeException('unexpected CRM effect');}
  function wc_get_order($id){return new WC_Order();}
  function ck($v,$m){if(!$v)throw new \RuntimeException($m);echo "PASS $m\n";}
  function err($v,$c){return $v instanceof WP_Error&&$v->code===$c;}
@@ -46,6 +47,10 @@ namespace {
  $n::$ctx=['source_id'=>7,'rate_id'=>8,'data'=>[]];
  $n::$orders=[new WC_Order(),new WC_Order()];
  ck(err($c::execute($p),'lifecycle_order_source_ambiguous'),'multiple advance orders rejected before effects');
+ ck(err($c::crm($p,$n::$ctx),'lifecycle_order_source_ambiguous'),'CRM direct lookup rejects ambiguous orders before effects');
+ $n::$orders=[new WC_Order()];$badCtx=$n::$ctx;$badCtx['rate_id']=9;
+ ck(err($c::crm($p,$badCtx),'lifecycle_order_source_mismatch'),'CRM discovered order source must match');
+ ck(err($c::crm($p,$badCtx,new WC_Order()),'lifecycle_order_source_mismatch'),'CRM supplied order source must match');
  $p['order_id']=10;$n::$ctx['rate_id']=9;ck(err($c::execute($p),'lifecycle_order_source_mismatch'),'mismatched rate rejected before effects');
  $db->values=['{"task_id":27,"board_id":1}'];ck($b::taskForSubmission(6,20)===27,'existing native submission task resolved');
  $db->values=['{"task_id":0,"state":"creating"}'];

@@ -123,7 +123,17 @@ final class RequestLifecycle
     }
     public static function crm(array $p,array $ctx,$o=null):array|\WP_Error {
         if(!function_exists('FluentCrmApi'))return new \WP_Error('lifecycle_crm_missing');
-        if(!$o){$linkedOrders=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);if($linkedOrders)$o=$linkedOrders[0];}
+        if(!$o){
+            $linkedOrders=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);
+            if(count($linkedOrders)>1)return new \WP_Error('lifecycle_order_source_ambiguous');
+            if(count($linkedOrders)===1)$o=$linkedOrders[0];
+        }
+        if($o&&(!RequestAdvancePayments::isAdvance($o)||
+            (int)$o->get_meta('_request_form_id')!==(int)$p['form_id']||
+            (int)$o->get_meta('_request_submission_id')!==(int)$p['submission_id']||
+            (int)$o->get_meta('_request_source_id')!==(int)$ctx['source_id']||
+            (int)$o->get_meta('_request_rate_id')!==(int)$ctx['rate_id']))
+            return new \WP_Error('lifecycle_order_source_mismatch');
         $policy=RequestAdvancePayments::policy($ctx['source_id'],$ctx['rate_id']);$email=$ctx['data'][$policy['email_field']]??null;
         if(!is_string($email)||!is_email($email))return new \WP_Error('lifecycle_contact_email_invalid');
         $contact=FluentCrmApi('contacts')->getContact(strtolower($email));
