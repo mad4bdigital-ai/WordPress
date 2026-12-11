@@ -549,6 +549,13 @@
       "wp-content/plugins/mad4b-platform/tests/tour-rate-register-editor-hermetic.php"
     ]
   },
+  "a6ce76846a2ff5f0de50275c4fe00e78588a407062bcf38c1f5266e4d21ee652": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Acknowledgement mapping uses existing lifecycle configuration, original saved entry and validated recipient field. Fixture covers mapped, absent, empty, invalid and payment reference cases; no new write or runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
   "a7798083507071e2ddd504b19a348202e8ec41bc4191cabbc2da8e7162eace1c": {
     "reason": "Native topology cron uses a connection-scoped DB mutex and non-autoload derived checkpoint and completed snapshot options; partial records are never eligible for fallback binding. Fixture proves exact resumable accumulator, runtime no synchronous document scan, competing worker exclusion, failed option write preservation, promotion, generation invalidation and live query fingerprint. No commercial content or profile mutations. CI evidence only.",
     "scope": "shared_runtime",
@@ -744,6 +751,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
+  "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Pickup form match uses the existing provider constant; isolated actual consumer fixture covers provider absent, missing constant and alternate ID.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
