@@ -76,15 +76,21 @@ final class WorkflowActions
         return $base;
     }
 
-    /** Admin-only, explicit invocation. No code executes based on UI labels. */
+    /** Only the existing native lifecycle action admits delegated workers. */
+    public static function authorized(string $action,?int $actor=null):bool {
+        if($actor!==null&&$actor<1)return false;
+        if($action==='sync_request_lifecycle')return LifecycleAccess::can('commerce_run_workflows',$actor);
+        return $actor===null?current_user_can('manage_options'):user_can($actor,'manage_options');
+    }
+    /** Explicit invocation; domain execution checks remain in the owner. */
     public static function execute(string $action,array $payload):array|\WP_Error
     {
         if($action==='sync_request_lifecycle'){
-            if(!class_exists(RequestLifecycle::class)||!\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows'))
+            if(!class_exists(RequestLifecycle::class)||!self::authorized($action))
                 return new \WP_Error('workflow_action_permission_denied');
             return RequestLifecycle::execute($payload);
         }
-        if(!current_user_can('manage_options'))
+        if(!self::authorized($action))
             return new \WP_Error('workflow_action_permission_denied');
         $actions=self::definitions();
         if(!array_key_exists($action,$actions))

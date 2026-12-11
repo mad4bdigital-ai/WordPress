@@ -1,6 +1,6 @@
 ## 0.16.15 — Lifecycle access continuity
 
-Use the existing lifecycle capability owner for engine diagnostics, binding inspection and read-only commercial preflight. Preserve the existing WooCommerce binding-audit prerequisite and operations context checks. No role grant, quote approval, payment or supplier authority changes. Restore existing CRM, request review, task and operations consumers; preserve object-level checks, supplier-specific grants, nonces and WooCommerce prerequisites.
+Use the existing lifecycle capability owner for engine diagnostics, binding inspection and read-only commercial preflight. Preserve the existing WooCommerce binding-audit prerequisite and operations context checks. No role grant, quote approval, payment or supplier authority changes. Restore existing CRM, request review, task and operations consumers; preserve object-level checks, supplier-specific grants, nonces and WooCommerce prerequisites. Align native workflow dispatch and actor-scoped job visibility with the existing worker capability; require explicit policy permission for policy replacement.
 
 ## 0.16.9 — Review candidate
 

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Single read-only lifecycle gate projection. Domain owners keep control of
@@ -72,7 +73,7 @@ final class LifecycleReadiness
                 if(!($ratePost instanceof \WP_Post)||$ratePost->post_status!=='publish'){
                     $rateState='source_unavailable';
                     $rateIssues[]='rate_not_published';
-                }elseif(current_user_can('manage_options')&&current_user_can('manage_woocommerce')
+                }elseif(LifecycleAccess::can('commerce_manage_operations')&&current_user_can('manage_woocommerce')
                     &&$kind==='tours-and-activities'&&$ratePost->post_type==='tour-rates'){
                     $evidence=TourRateEligibility::inspect($source,$rate,null);
                     if(is_wp_error($evidence)){

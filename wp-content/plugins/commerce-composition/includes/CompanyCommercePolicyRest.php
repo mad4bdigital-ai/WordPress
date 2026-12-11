@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class CompanyCommercePolicyRest
 {
     private const NS='commerce-composition/v1';
     private static function auth():bool {
-        return current_user_can('manage_options')&&current_user_can('manage_woocommerce');
+        return LifecycleAccess::can('commerce_manage_pricing')||LifecycleAccess::can('commerce_manage_policies');
     }
     private static function response(array $body):\WP_REST_Response {
         $r=new \WP_REST_Response(['schema'=>'commerce.company-policy-rest.v1']+$body,200);
@@ -97,7 +98,7 @@ final class CompanyCommercePolicyRest
         ]);
         register_rest_route(self::NS,'/management/commerce-policy/commands',[
             'methods'=>\WP_REST_Server::CREATABLE,
-            'permission_callback'=>$auth,
+            'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_policies'),
             'callback'=>[self::class,'replace']
         ]);
     }

@@ -1,13 +1,14 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /** Read-only eligible-rate resolution. Never chooses the cheapest/first rate. */
 final class TourRateResolution
 {
     public static function inspect(int $tourId,string $date,?int $selectedRate=null):array|\WP_Error
     {
-        if(!current_user_can('manage_options')||
+        if(!LifecycleAccess::can('commerce_manage_operations')||
            !current_user_can('manage_woocommerce'))
             return new \WP_Error('rate_resolution_operator_required');
         if($tourId<1)return new \WP_Error('rate_resolution_tour_required');

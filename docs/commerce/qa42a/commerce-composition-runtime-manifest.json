@@ -11,8 +11,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "63a81c718d6f74f97ebae33bd4a5c63a6dd28190ff0b174fe349df68546b1727",
-      "bytes": 30206
+      "sha256": "d60345df694185f4af1aeb4293dbb279e1282f0d3b99f20a1acca1d3d54ace92",
+      "bytes": 30365
     },
     {
       "path": "composition.php",
@@ -101,13 +101,13 @@
     },
     {
       "path": "includes/CompanyCommercePolicy.php",
-      "sha256": "58f67dbcdda460e63560536d939f96f8a3e87d1b5a2b2dbbba1f02de157f6cd6",
-      "bytes": 25855
+      "sha256": "13899011bc1aad470e5b017b82ac4692550016e120f8bef02d55cc7c50bcd33d",
+      "bytes": 25873
     },
     {
       "path": "includes/CompanyCommercePolicyRest.php",
-      "sha256": "3edc0b1098d7ebb5234cb283655f2745c2b2254a17e37347ddf3ad3d37384ace",
-      "bytes": 5119
+      "sha256": "6405ae154fc1ec623ec15be85507fa87cdd711b4281de8eec27d5d8a2fc29d24",
+      "bytes": 5243
     },
     {
       "path": "includes/CompanyManagementRest.php",
@@ -216,8 +216,8 @@
     },
     {
       "path": "includes/LifecycleReadiness.php",
-      "sha256": "65a17f2d5eccf3797dffb5404e9d4c017b40c24b592132a5e28218a06a0721de",
-      "bytes": 12023
+      "sha256": "d83cd1344261f85826efad45b7a2f64f7aec1a880bacc26271af71c6ee48f854",
+      "bytes": 12084
     },
     {
       "path": "includes/MarketingConsentField.php",
@@ -311,8 +311,8 @@
     },
     {
       "path": "includes/ServiceProductIdentity.php",
-      "sha256": "774658586f077281fe066dbf35588851573d691bbbdc2b99bc1fb7bce4865c78",
-      "bytes": 6959
+      "sha256": "b286a8bd517794101c257907a772cffb15032c7397d29683c098ca098b209508",
+      "bytes": 7020
     },
     {
       "path": "includes/SourceClassifier.php",
@@ -331,13 +331,13 @@
     },
     {
       "path": "includes/TourRateEligibility.php",
-      "sha256": "3c5f759ecf38cd3923b0c5d597ecc013a24540e0c8db12fdadd1b7b6760a551d",
-      "bytes": 5956
+      "sha256": "cf2afc9837d6fd216fcc00e29d0e9d9178dbbd6b6d65408d58d19365fbc05741",
+      "bytes": 6017
     },
     {
       "path": "includes/TourRateResolution.php",
-      "sha256": "d6548e926531e0ca74a60eec9bbc13614acc70a86584d22438e03c5b1f5fd176",
-      "bytes": 2747
+      "sha256": "60bc692dba7f9a3048dab40543bb8bd9b5bd76b8c88f41510fe84ec11464173f",
+      "bytes": 2808
     },
     {
       "path": "includes/WordPressMailTransport.php",
@@ -346,23 +346,23 @@
     },
     {
       "path": "includes/WorkflowActions.php",
-      "sha256": "e6894a809cbfb5821fcca790a13e55505c51a7b2f284e0ec91ab378df4ce8061",
-      "bytes": 5855
+      "sha256": "e3ae0b28c5a6cf6c2785e13514a91e28cd5589d1e32832070ec54f71ac901b8b",
+      "bytes": 6218
     },
     {
       "path": "includes/WorkflowApi.php",
-      "sha256": "1a1185533299e1e8adce8e455ee984cb4b941933dc5d2e527345082aaeb83205",
-      "bytes": 1894
+      "sha256": "490c1bc19db4caba8e4a78439b0368622c6a55abbc27a6ee239e158210e70c73",
+      "bytes": 1984
     },
     {
       "path": "includes/WorkflowJobs.php",
-      "sha256": "a191ee6a030963993213b803960d9621bfcf3f5b799d5fee37c3c0c85998438f",
-      "bytes": 14141
+      "sha256": "ce5b94da5dde6018583f9755c0a613f5b0d25b9b29b03cafc6d6a61085209dd5",
+      "bytes": 14481
     },
     {
       "path": "includes/WorkflowJobsApi.php",
-      "sha256": "65e01d2a445d5bf49c3bc35d7a8efada93da351092195c085b4f4527a668e61e",
-      "bytes": 3662
+      "sha256": "5b8ca74cb58a7a1a436a5b94bf52085852c602f5827c5fc8bb909ac7286a7d62",
+      "bytes": 3764
     },
     {
       "path": "README.md",
