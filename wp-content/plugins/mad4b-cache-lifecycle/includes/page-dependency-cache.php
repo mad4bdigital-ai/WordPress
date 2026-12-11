@@ -536,7 +536,7 @@ final class MAD4B_Page_Dependency_Cache {
 
     /** Select the existing native provider, not the environment's label. */
     public static function origin_provider(): string {
-        if(file_exists(WP_CONTENT_DIR.'/.mad4b-purge/origin.sock'))return 'path_generation';
+        if(defined('WP_CONTENT_DIR')&&@filetype(WP_CONTENT_DIR.'/.mad4b-purge/origin.sock')==='socket')return 'path_generation';
         if(defined('LSCWP_V')&&has_action('litespeed_purge_url')&&is_callable(['MAD4B_Cache_Lifecycle_V1','queue_urls']))return 'native_litespeed_web';
         return 'unavailable';
     }
