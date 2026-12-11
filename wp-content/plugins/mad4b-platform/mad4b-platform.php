@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.43
+ * Version: 0.2.44
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,9 +10,11 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.43';
+ public const VERSION='0.2.44';
  public static function installed():bool {return true;}
 }
+
+require_once __DIR__.'/includes/class-mad4b-platform-legacy-owner.php';
 
 require_once __DIR__.'/modules/events/class-mad4b-platform-events-v1.php';
 
@@ -175,98 +177,98 @@ require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php
 require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
 
 // Batch-owned native presentation hooks; original MU sources quarantined after parity check.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-hero-critical-css.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-render.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-shared-icon-styles.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-hero-critical-css.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-hero-critical-css.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-home-heading-final-render.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-render.php';
 
 // Automated batch: native-owned public presentation hooks.
-require_once __DIR__.'/modules/presentation/mu-batch/424-mad4b-mobile-header-locale-flow.php';
-require_once __DIR__.'/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-astra-assets-policy.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('424-mad4b-mobile-header-locale-flow.php')) require_once __DIR__.'/modules/presentation/mu-batch/424-mad4b-mobile-header-locale-flow.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('428-mad4b-mobile-bottom-action-nav-visibility.php')) require_once __DIR__.'/modules/presentation/mu-batch/428-mad4b-mobile-bottom-action-nav-visibility.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-company-astra-assets-policy.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-astra-assets-policy.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/411-mad4b-direct-menu-link-contract.php';
-require_once __DIR__.'/modules/presentation/mu-batch/417-mad4b-destination-empty-guards.php';
-require_once __DIR__.'/modules/presentation/mu-batch/420-mad4b-favourites-no-autoadd.php';
-require_once __DIR__.'/modules/presentation/mu-batch/421-mad4b-favourites-element-cache-isolation.php';
-require_once __DIR__.'/modules/presentation/mu-batch/439-mad4b-elementor-anchor-observer-coalesce.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-country-aware-home-headings.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-context-cache-isolation.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-public-legal-pages.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('411-mad4b-direct-menu-link-contract.php')) require_once __DIR__.'/modules/presentation/mu-batch/411-mad4b-direct-menu-link-contract.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('417-mad4b-destination-empty-guards.php')) require_once __DIR__.'/modules/presentation/mu-batch/417-mad4b-destination-empty-guards.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('420-mad4b-favourites-no-autoadd.php')) require_once __DIR__.'/modules/presentation/mu-batch/420-mad4b-favourites-no-autoadd.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('421-mad4b-favourites-element-cache-isolation.php')) require_once __DIR__.'/modules/presentation/mu-batch/421-mad4b-favourites-element-cache-isolation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('439-mad4b-elementor-anchor-observer-coalesce.php')) require_once __DIR__.'/modules/presentation/mu-batch/439-mad4b-elementor-anchor-observer-coalesce.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-country-aware-home-headings.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-country-aware-home-headings.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-destination-context-cache-isolation.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-context-cache-isolation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-public-legal-pages.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-public-legal-pages.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-hero-font-preload.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-background-repair.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-reviews-gallery-layout-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-secondary-paint.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-wpml-conversion.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-home-hero-font-preload.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-hero-font-preload.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-listing-background-repair.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-listing-background-repair.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-reviews-gallery-layout-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-reviews-gallery-layout-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-secondary-paint.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-secondary-paint.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-card-wpml-conversion.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-wpml-conversion.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/418-mad4b-destination-card-interaction.php';
-require_once __DIR__.'/modules/presentation/mu-batch/440-mad4b-tour-woo-gallery-js-admission.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('418-mad4b-destination-card-interaction.php')) require_once __DIR__.'/modules/presentation/mu-batch/418-mad4b-destination-card-interaction.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('440-mad4b-tour-woo-gallery-js-admission.php')) require_once __DIR__.'/modules/presentation/mu-batch/440-mad4b-tour-woo-gallery-js-admission.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-commerce-pages.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-nile-program-cache-guard.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rates-elementor-dynamic-cache.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-localized-commerce-pages.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-commerce-pages.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-nile-program-cache-guard.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-nile-program-cache-guard.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-rates-elementor-dynamic-cache.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rates-elementor-dynamic-cache.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/389-mad4b-archive-async-asset-epoch.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-readiness-producer.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('389-mad4b-archive-async-asset-epoch.php')) require_once __DIR__.'/modules/presentation/mu-batch/389-mad4b-archive-async-asset-epoch.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-elementor-copy-readiness-producer.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-readiness-producer.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-feature009-mobile-filters.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-feature009-mobile-filters.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-feature009-mobile-filters.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-permalink-invalidation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-destination-permalink-invalidation.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-permalink-invalidation.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-parent-redirect.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-destination-parent-redirect.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-parent-redirect.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-neutral-admin-links.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-company-neutral-admin-links.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-company-neutral-admin-links.php';
 
 // Native asset hooks; asset files remain in MU assets directory.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-first-root-expanded.php';
-require_once __DIR__.'/modules/presentation/mu-batch/385-mad4b-scrolltop-hero-parity.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-destination-first-root-expanded.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-destination-first-root-expanded.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('385-mad4b-scrolltop-hero-parity.php')) require_once __DIR__.'/modules/presentation/mu-batch/385-mad4b-scrolltop-hero-parity.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-faq-brand-kit-style.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-faq-brand-kit-style.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-faq-brand-kit-style.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-mobile-destination-toc.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-mobile-destination-toc.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-mobile-destination-toc.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dynamic-empty-sections.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-dynamic-empty-sections.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dynamic-empty-sections.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-header-css-cache-contract.php';
-
-// Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-governorate-scenic-card-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-header-css-cache-contract.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-header-css-cache-contract.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-dynamic-css.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-governorate-scenic-card-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-governorate-scenic-card-v1.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-responsive-viewport-integrity.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-form6-guide-locale-default-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-readiness.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-card-dynamic-css.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-card-dynamic-css.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-service-inquiry-cta-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/451-mad4b-offscreen-uael-gallery-admission.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('416-mad4b-responsive-viewport-integrity.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-responsive-viewport-integrity.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-form6-guide-locale-default-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-form6-guide-locale-default-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-taxonomy-faq-readiness.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-readiness.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-jet-static-dynamic-css-bypass.php';
-require_once __DIR__.'/modules/presentation/mu-batch/445-mad4b-header-select-lazy.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-service-inquiry-cta-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-service-inquiry-cta-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('451-mad4b-offscreen-uael-gallery-admission.php')) require_once __DIR__.'/modules/presentation/mu-batch/451-mad4b-offscreen-uael-gallery-admission.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php';
+// Hash-qualified native presentation migration batch.
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-jet-static-dynamic-css-bypass.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-jet-static-dynamic-css-bypass.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('445-mad4b-header-select-lazy.php')) require_once __DIR__.'/modules/presentation/mu-batch/445-mad4b-header-select-lazy.php';
 
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-mobile-popup-native.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-mobile-popup-native.php';
+
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-extra-cards-carousel-support-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-cards-carousel-support-v1.php';
 
 // Isolated parity-qualified MU batch; load only after MU retirement.
-if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/402-wayfa-safe-elementor-css-segments.php')) require_once __DIR__.'/modules/presentation/mu-batch/402-wayfa-safe-elementor-css-segments.php';
-if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/409-mad4b-tour-visibility-recovery.php')) require_once __DIR__.'/modules/presentation/mu-batch/409-mad4b-tour-visibility-recovery.php';
-if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
-if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
-if (defined('WPMU_PLUGIN_DIR') && !is_file(WPMU_PLUGIN_DIR.'/416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('402-wayfa-safe-elementor-css-segments.php')) require_once __DIR__.'/modules/presentation/mu-batch/402-wayfa-safe-elementor-css-segments.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('409-mad4b-tour-visibility-recovery.php')) require_once __DIR__.'/modules/presentation/mu-batch/409-mad4b-tour-visibility-recovery.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('410-mad4b-tour-rate-lazy-footprint.php')) require_once __DIR__.'/modules/presentation/mu-batch/410-mad4b-tour-rate-lazy-footprint.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('412-mad4b-lazy-jet-backgrounds.php')) require_once __DIR__.'/modules/presentation/mu-batch/412-mad4b-lazy-jet-backgrounds.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('416-mad4b-tour-css-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/416-mad4b-tour-css-delivery.php';
 
 // Qualified rate-policy bridges: preserve a pre-existing MU owner.
 if (!class_exists('MAD4B_Tour_Rate_Cache_Lifecycle_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/147-mad4b-tour-rate-cache-lifecycle.php';
@@ -292,56 +294,56 @@ if (!class_exists('MAD4B_Taxonomy_FAQ_Source', false)) require_once __DIR__.'/mo
 if (!class_exists('MAD4B_Elementor_Copy_Coverage', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-coverage.php';
 
 // Taxonomy FAQ settings registration; native source loaded earlier in this plugin.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-settings.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-taxonomy-faq-settings.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-settings.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dfsb-qa-panel-visibility-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-request-pay-token-visibility-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-dfsb-qa-panel-visibility-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-dfsb-qa-panel-visibility-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-request-pay-token-visibility-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-request-pay-token-visibility-v1.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-navigation-cache-consistency.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-localized-destination-route.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-gallery-identity-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-frontend-contract-monitor.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-visitor-state-batch.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-frontend-contract-monitor.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-frontend-contract-monitor.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-visitor-state-batch.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-visitor-state-batch.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-top-cities-tour-rank-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-gallery-stage-policy-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-home-top-cities-tour-rank-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-top-cities-tour-rank-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-gallery-stage-policy-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-gallery-stage-policy-v1.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rate-facet-visibility-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-shared-query-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-rate-facet-visibility-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-rate-facet-visibility-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-itinerary-transport-shared-query-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-shared-query-v1.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-day-live-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-guide-daily-base-cost-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-itinerary-transport-day-live-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-itinerary-transport-day-live-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-guide-daily-base-cost-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-guide-daily-base-cost-v1.php';
 
 
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/395-mad4b-static-delivery.php';
-require_once __DIR__.'/modules/presentation/mu-batch/425-mad4b-contact-page-dynamic.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('395-mad4b-static-delivery.php')) require_once __DIR__.'/modules/presentation/mu-batch/395-mad4b-static-delivery.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('425-mad4b-contact-page-dynamic.php')) require_once __DIR__.'/modules/presentation/mu-batch/425-mad4b-contact-page-dynamic.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-cp4-cost-readiness-alerts-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-policy-registry-admin-bridge-v1.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-wpml-translation-batch.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-cp4-cost-readiness-alerts-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-cp4-cost-readiness-alerts-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-policy-registry-admin-bridge-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-policy-registry-admin-bridge-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wpml-translation-batch.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-wpml-translation-batch.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-composite-integrity.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-rights-content-job-bridge.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-composite-integrity.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-composite-integrity.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-rights-content-job-bridge.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-rights-content-job-bridge.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-gallery-presentation.php';
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-private-optional-preview-cache.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-gallery-presentation.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-gallery-presentation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-private-optional-preview-cache.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-private-optional-preview-cache.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-wpml-schema-guard.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-elementor-wpml-schema-guard.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-wpml-schema-guard.php';
 
 // Hash-qualified native presentation migration batch.
-require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-rates-native-lazy.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-rates-native-lazy.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-rates-native-lazy.php';
