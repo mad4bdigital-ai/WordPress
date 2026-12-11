@@ -69,3 +69,6 @@
   .mad4b-consent[data-position="bottom_right"] .mad4b-consent-banner{right:10px;left:auto;}
   .mad4b-consent[data-position="bottom_center"] .mad4b-consent-banner{left:50%;right:auto;}
 }
+
+/* Preserve consent as the interactive top layer; restore sticky on dismissal. */
+.elementor-sticky--active.mad4b-consent-obscured-sticky{visibility:hidden!important;pointer-events:none!important;}

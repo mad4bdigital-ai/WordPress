@@ -3,9 +3,9 @@ if (!class_exists('MAD4B_Destination_Demand_Rank_V1',false))
     throw new RuntimeException('SHARED_DEMAND_RANK_NOT_LOADED');
 $c='MAD4B_Destination_Demand_Rank_V1';
 $reflect=new ReflectionClass($c);
-if(basename((string)$reflect->getFileName())!=='mad4b-destination-demand-rank-v1.php'
- || !str_contains((string)$reflect->getFileName(),'/mu-plugins/'))
- throw new RuntimeException('DEMAND_RANK_CLASS_NOT_OWNED_BY_MU');
+$owners=[WPMU_PLUGIN_DIR.'/mad4b-destination-demand-rank-v1.php',WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/destination-demand-rank-engine.php'];
+if(!in_array(realpath((string)$reflect->getFileName()),array_map('realpath',$owners),true))
+ throw new RuntimeException('DEMAND_RANK_CLASS_OWNER_UNEXPECTED');
 if(has_action('transition_post_status',[$c,'publication_changed'])!==25)
  throw new RuntimeException('PUBLICATION_CACHE_INTEGRATION_MISSING');
 $platform_bridge=WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/mad4b-destination-demand-rank-v1.php';
