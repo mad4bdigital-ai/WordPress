@@ -133,3 +133,44 @@ if ( count( $GLOBALS['mad4b_requests'] ) !== 2 || false === strpos( $GLOBALS['ma
 }
 
 echo "mad4b.control-plane-update-pointer.v1 runtime: PASS\n";
+
+// Normal official releases use the existing immutable repository feed.
+// No Host fallback is permitted if this selected feed fails integrity checks.
+$admit = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'replacement_source_admission' );
+$project = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'official_release_source_preflight' );
+if ( PHP_VERSION_ID < 80100 ) { $admit->setAccessible( true ); $project->setAccessible( true ); }
+function proof_check( $ok, $label ) {
+    if ( ! $ok ) throw new RuntimeException( $label );
+    echo 'PASS ' . $label . PHP_EOL;
+}
+$GLOBALS['mad4b_pointer_mode'] = 'ok';
+$GLOBALS['mad4b_requests'] = array();
+$target = $result;
+$normal = array( 'wordpress_admin_plugin_update', 'governed_native_release_pull', 'governed_file_upload' );
+foreach ( $normal as $channel ) {
+    proof_check( true === $admit->invoke( null, $target, $channel ), 'official exact source ' . $channel );
+}
+proof_check( count( $GLOBALS['mad4b_requests'] ) === 6, 'fresh pointer and manifest for each replacement' );
+$projection = $project->invoke( null, $target, $result );
+proof_check( $projection['preflight_ready'] === true && $projection['authorizing'] === false, 'planning proof is not actor authorization' );
+foreach ( array( 'version'=>'9.9.9', 'source_commit_sha'=>str_repeat('f',40),
+    'archive_sha256'=>str_repeat('f',64), 'build_fingerprint'=>str_repeat('f',64),
+    'package_manifest_digest'=>str_repeat('f',64), 'size_bytes'=>12346 ) as $field=>$value ) {
+    $wrong = array_replace( $target, array( $field=>$value ) );
+    proof_check( is_wp_error( $admit->invoke( null, $wrong, $normal[0] ) ), 'reject target mismatch ' . $field );
+}
+foreach ( array( 'release_verdict_success', 'release_root_trust_verified', 'published_from_master' ) as $field ) {
+    $wrong = array_replace( $result, array( $field=>false ) );
+    proof_check( ! $project->invoke( null, $target, $wrong )['preflight_ready'], 'reject unqualified manifest ' . $field );
+}
+$GLOBALS['mad4b_manifest_tamper'] = true;
+proof_check( is_wp_error( $admit->invoke( null, $target, $normal[0] ) ), 'tampered immutable manifest denied' );
+$GLOBALS['mad4b_manifest_tamper'] = false;
+$GLOBALS['mad4b_pointer_mode'] = 'network_error';
+proof_check( is_wp_error( $admit->invoke( null, $target, $normal[0] ) ), 'no weaker fallback authorizes replacement' );
+$GLOBALS['mad4b_pointer_mode'] = 'ok';
+foreach ( array( 'governed_staging_candidate_upload', 'governed_native_release_pull_bootstrap',
+    'wordpress_admin_candidate_drift_bootstrap', 'governed_staging_recovery_cron', 'unknown' ) as $channel ) {
+    proof_check( is_wp_error( $admit->invoke( null, $target, $channel ) ), 'legacy proof remains required ' . $channel );
+}
+echo "OFFICIAL_RELEASE_SOURCE_POLICY_PASS\n";
