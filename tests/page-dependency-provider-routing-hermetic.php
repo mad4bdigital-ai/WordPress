@@ -4,6 +4,12 @@ define('ABSPATH',__DIR__.'/');
 define('WP_CONTENT_DIR',sys_get_temp_dir().'/mad4b-cache-provider-'.bin2hex(random_bytes(8)));
 function add_action(...$args){}
 function add_filter(...$args){}
+// summary() evaluates the actual policy in a CLI fixture.
+define('WP_CLI',true);
+function is_admin(){return false;}
+function wp_doing_ajax(){return false;}
+function wp_json_encode($value){return json_encode($value);}
+function wp_get_environment_type(){return 'staging';}
 function has_action($name){return $name==='litespeed_purge_url';}
 function get_option($key,$default=false){return $key==='home'?'https://example.test':$default;}
 function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
