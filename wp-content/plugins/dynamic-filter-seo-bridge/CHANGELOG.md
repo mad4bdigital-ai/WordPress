@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.23 — Post metadata publication invalidation lifecycle
+
+- Coalesce metadata-driven publication invalidations by affected post type at WordPress request shutdown, preserving conservative global fallback and the existing Rank Math route/cache keys.
+- Keep metadata save stacks free of synchronous DFSB publication-cache invalidation; other invalidation hooks retain their existing behavior.
+
 ## 0.4.22 — Exact background count isolation
 
 - Synthetic publication candidates no longer consume ambient JetSmartFilters request arguments. Native exact-count validation, live request and explicit AJAX counts remain independent.
