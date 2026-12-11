@@ -677,7 +677,9 @@ final class RequestAdvancePayments
             // validated saved response; travel logistics are not shipping.
             // The source identity was verified above, and this remains
             // attached to the Woo order even on a cartless order-pay URL.
-            if($fid===6 && class_exists('MAD4B_Booking_Pickup_Fields',false)){
+            if(class_exists('MAD4B_Booking_Pickup_Fields',false) &&
+                defined('MAD4B_Booking_Pickup_Fields::FORM_ID') &&
+                $fid===(int)\MAD4B_Booking_Pickup_Fields::FORM_ID){
                 $location=\MAD4B_Booking_Pickup_Fields::order_payload(
                     $data['_mad4b_booking_pickup_v1']??null,$source,$rate);
                 if($location)$o->update_meta_data('_mad4b_booking_pickup_v1',$location);
