@@ -77,3 +77,31 @@ check($js::certified_mode($policy,$id,$ctx,$now+301)==='native','js_expired_cert
 $unverified=$policy;$unverified['routes'][$key]['devices']['mobile']['device_partition_verified']=false;
 check($js::certified_mode($unverified,$id,$ctx,$now)==='native','js_unverified_partition');
 check($js::combine('unchanged')==='unchanged','pre_query_native_fallback');
+
+/* Critical CSS registration is independent of the legacy MU bootstrap.
+ * The existing adaptive asset identity remains the context authority. */
+class MAD4B_SCP_Adaptive_Asset_Intelligence {
+ public static function identity():array {return $GLOBALS['critical_identity']??[];}
+}
+$GLOBALS['critical_identity']=['uuid'=>'12345678-1234-4321-8123-123456789abc','host'=>'fixture.invalid','environment'=>'staging'];
+$loader::boot_critical_css_owners();
+foreach(['MAD4B_Verified_Critical_CSS_V1','MAD4B_Predictive_CSS_Plan_V2','MAD4B_Public_Critical_CSS_Coverage_V1','MAD4B_Public_Critical_CSS_Runtime_V1','MAD4B_Public_Critical_CSS_Consumer_V2'] as $class)
+ check(class_exists($class,false),'native_critical_owner_'.$class);
+$cov=MAD4B_Public_Critical_CSS_Coverage_V1::class;
+check($cov::authorized(),'native_company_context_not_fixed_host');
+$GLOBALS['critical_identity']['host']='other.invalid';
+check(!$cov::authorized(),'critical_css_mismatched_host_rejected');
+$GLOBALS['critical_identity']['host']='fixture.invalid';
+$GLOBALS['critical_identity']['environment']='production';
+check($cov::authorized(),'critical_css_production_context_supported');
+$GLOBALS['critical_identity']['uuid']='';
+check(!$cov::authorized(),'critical_css_missing_identity_rejected');
+$GLOBALS['critical_identity']['uuid']='12345678-1234-4321-8123-123456789abc';
+$GLOBALS['critical_identity']['environment']='staging';
+check(!$cov::allowed_path('/checkout/')&&!$cov::allowed_path('/es/mi-cuenta/'),'critical_css_sensitive_routes_remain_excluded');
+$before=$GLOBALS['hooks']['init'];$loader::boot_critical_css_owners();
+check($before===$GLOBALS['hooks']['init'],'critical_css_owner_not_duplicated');
+foreach([[3,'MAD4B_Public_Critical_CSS_Coverage_V1'],[31,'MAD4B_Verified_Critical_CSS_V1'],[32,'MAD4B_Predictive_CSS_Plan_V2'],[32,'MAD4B_Public_Critical_CSS_Runtime_V1']] as [$priority,$class])
+ check(in_array([$class,'boot'],$hooks['init'][$priority]??[],true),'critical_css_original_priority_'.$class);
+check(get_option('mad4b_perf_critical_css_v1','off')==='off'&&get_option('mad4b_perf_critical_css_all_public_v1','off')==='off','registration_does_not_enable_css_optimization');
+check(str_contains(file_get_contents($root.'/mad4b-platform.php'),"'boot_critical_css_owners'],16"),'critical_css_entrypoint_before_init');
