@@ -28,6 +28,7 @@ foreach(['product-native-navigation'=>'product-navigation.css','header-control-a
 
 /* The standard plugin loader restores the same CSS owner as the MU deployment. */
 define('WPMU_PLUGIN_DIR',__DIR__.'/nonexistent-mu-fixture');
+define('WP_CONTENT_DIR',__DIR__.'/fixture-content');
 define('ELEMENTOR_VERSION','4.3.5');define('LSCWP_V','7.1');
 function did_action($hook){return $GLOBALS['fixture_init_done']&&$hook==='init'?1:0;}
 function get_option($key,$default=false){return $GLOBALS['asset_options'][$key]??$default;}
@@ -50,3 +51,29 @@ check(MAD4B_LSC_Local_Provider_V1::local_css_eligible(),'local_css_eligible_with
 $GLOBALS['asset_options']['litespeed.conf.optm-css_async']='1';
 check(!MAD4B_LSC_Local_Provider_V1::local_css_eligible(),'existing_async_conflict_preserves_native_fallback');
 check(str_contains(file_get_contents($root.'/mad4b-platform.php'),"'boot_local_asset_owners'],15"),'standard_entrypoint_before_provider_boot');
+
+check(class_exists('MAD4B_Device_JS_Combine_V1',false),'ordinary_js_owner_loaded');
+check(count($hooks['litespeed_conf_load_option_optm-js_comb'][99])===1,'js_combine_hook_once');
+check(count($hooks['litespeed_conf_load_option_optm-js_comb_ext_inl'][99])===1,'js_inline_hook_once');
+$js=MAD4B_Device_JS_Combine_V1::class;
+$id=MAD4B_LSC_Local_Provider_V1::identity();
+check($js::scope(),'js_owner_uses_installed_identity');
+$ctx=['locale'=>'es','path'=>'/es/tours/','device'=>'mobile','epoch'=>7,'guest_mode'=>'0','litespeed'=>LSCWP_V,'elementor'=>ELEMENTOR_VERSION,'cache_provider'=>'native_litespeed_web','device_partition_available'=>true];
+$key=hash('sha256',$ctx['locale'].'|'.$ctx['path']);$now=100000;
+$cert=['status'=>'certified','mode'=>'files','expires'=>$now+300,'epoch'=>7,'guest_mode'=>'0','litespeed'=>LSCWP_V,'elementor'=>ELEMENTOR_VERSION,'cache_provider'=>'native_litespeed_web','device'=>'mobile','device_partition_verified'=>true];
+$policy=['contract'=>'mad4b.js.route-policy.v2','site_uuid'=>$id['site_uuid'],'site_host'=>$id['host'],'environment'=>$id['environment'],'routes'=>[$key=>['path'=>$ctx['path'],'locale'=>$ctx['locale'],'devices'=>['mobile'=>$cert]]]];
+check($js::certified_mode($policy,$id,$ctx,$now)==='files','native_litespeed_exact_cert');
+$fastcgi=$ctx;$fastcgi['cache_provider']='path_generation';
+check($js::certified_mode($policy,$id,$fastcgi,$now)==='native','cross_provider_cert_rejected');
+$fastcgiPolicy=$policy;$fastcgiPolicy['routes'][$key]['devices']['mobile']['cache_provider']='path_generation';
+check($js::certified_mode($fastcgiPolicy,$id,$fastcgi,$now)==='files','fastcgi_exact_cert');
+foreach(['device'=>'desktop','epoch'=>8,'elementor'=>'changed','litespeed'=>'changed','locale'=>'de','path'=>'/other/','device_partition_available'=>false,'guest_mode'=>'1'] as $k=>$v){
+ check($js::certified_mode($policy,$id,array_replace($ctx,[$k=>$v]),$now)==='native','js_mismatch_'.$k);
+}
+foreach(['site_uuid'=>'different','site_host'=>'other.invalid','environment'=>'production','contract'=>'mad4b.js.route-policy.v1'] as $k=>$v){
+ check($js::certified_mode(array_replace($policy,[$k=>$v]),$id,$ctx,$now)==='native','js_manifest_mismatch_'.$k);
+}
+check($js::certified_mode($policy,$id,$ctx,$now+301)==='native','js_expired_certificate');
+$unverified=$policy;$unverified['routes'][$key]['devices']['mobile']['device_partition_verified']=false;
+check($js::certified_mode($unverified,$id,$ctx,$now)==='native','js_unverified_partition');
+check($js::combine('unchanged')==='unchanged','pre_query_native_fallback');
