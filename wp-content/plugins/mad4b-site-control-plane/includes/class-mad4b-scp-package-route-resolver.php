@@ -6,8 +6,32 @@ final class MAD4B_SCP_Package_Route_Resolver {
     public static function local_source_selected() {
         return !defined('MAD4B_SCP_RELEASE_SOURCE_PROVIDER') || constant('MAD4B_SCP_RELEASE_SOURCE_PROVIDER')!=='github';
     }
+    /**
+     * Normal official updates default to the published repository channel
+     * only when no source has been explicitly selected. Preserve stored
+     * Local Git / candidate choices and fail closed on malformed settings.
+     * Selected-HEAD retains its separate existing explicit opt-in policy.
+     */
+    public static function official_release_selected() {
+        if ( defined( 'MAD4B_SCP_RELEASE_SOURCE_PROVIDER' ) )
+            return 'github' === constant( 'MAD4B_SCP_RELEASE_SOURCE_PROVIDER' );
+        if ( ! function_exists( 'get_option' ) ) return false;
+        $stored = get_option( 'mad4b_release_source_request_v1', null );
+        $selector = 'MAD4B_Release_Source_Admission';
+        if ( is_callable( array( $selector, 'request' ) ) ) {
+            $request = $selector::request();
+            if ( ! is_array( $request ) ) return false;
+            if ( ! empty( $request ) ) {
+                $selection = self::source_selection( $request );
+                return $selection['selection_valid'] && 'github_master' === $selection['kind'];
+            }
+        }
+        // A missing selector must not hide an existing or invalid setting.
+        return null === $stored;
+    }
+
     public static function staging_local_route() {
-        if(!self::local_source_selected())return false;
+        if(self::official_release_selected())return false;
         if(function_exists('wp_get_environment_type') && wp_get_environment_type()==='staging')return true;
         if(is_callable(array('MAD4B_SCP_Site_Profile','environment_resolution'))) {
             $site=MAD4B_SCP_Site_Profile::environment_resolution();
@@ -209,7 +233,7 @@ final class MAD4B_SCP_Package_Route_Resolver {
         $blockers = array();
         // Match Self Update's existing explicit GitHub selection. The
         // resolver cannot change a site's configured source or grant access.
-        $official = $self && ! self::local_source_selected();
+        $official = $self && self::official_release_selected();
         $host = $self && ! $official;
         if ( '' === $target ) {
             $blockers[] = 'target_required';
