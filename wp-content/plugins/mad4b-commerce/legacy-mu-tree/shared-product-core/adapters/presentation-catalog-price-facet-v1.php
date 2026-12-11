@@ -19,6 +19,9 @@ function shared_presentation_catalog_price_facet_index_v1(): array {
     $language = apply_filters('wpml_current_language', null) ?: 'en';
     $key = $currency . '/' . $language . '/' . current_time('Y-m-d');
     if (isset($cache[$key])) return $cache[$key];
+    // Missing quote providers must never produce indicative prices or start a catalog scan.
+    if (!function_exists('shared_lab_tour_price_resolve') || !function_exists('pricing_currency_convert'))
+        return ['valid'=>false,'quotes'=>[],'currency'=>$currency];
     $ids = get_posts([
         'post_type' => 'tours-and-activities', 'post_status' => 'publish',
         'posts_per_page' => 1501, 'fields' => 'ids', 'suppress_filters' => false,

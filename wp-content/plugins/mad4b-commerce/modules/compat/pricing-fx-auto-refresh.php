@@ -110,6 +110,9 @@ function mad4b_fx_refresh() {
             $quote = (string) ($entry['quote'] ?? '');
             $value = $entry['rate'] ?? null;
             $date = (string) ($entry['date'] ?? '');
+            // Extended provider symbols are not ISO currency quotes. Ignore
+            // them without weakening validation of three-letter currency rows.
+            if (preg_match('/^[A-Z0-9]{4,12}$/D', $quote)) continue;
             if (!preg_match('/^[A-Z]{3}$/D', $quote)
                 || !is_numeric($value) || !is_finite((float) $value) || (float) $value <= 0
                 || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/D', $date)
