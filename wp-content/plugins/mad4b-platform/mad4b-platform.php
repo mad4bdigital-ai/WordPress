@@ -109,13 +109,11 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 // Local UI owners do not require a portable tenant MU bootstrap.
+add_action('plugins_loaded',[MAD4B_Native_Presentation_Loader_V1::class,'boot_local_asset_owners'],15);
 add_action('plugins_loaded',static function():void {
     if(did_action('init'))return;
     foreach([
         'MAD4B_Fluent_Passport_Locale_V1'=>'presentation/327-mad4b-fluent-passport-locale.php',
-        // Load the same local CSS owners before their plugins_loaded:30 boot.
-        'MAD4B_Autonomous_CSS_V1'=>'compat/335-mad4b-self-governing-css.php',
-        'MAD4B_LSC_Local_Provider_V1'=>'integrations/336-mad4b-litespeed-local-provider.php',
         'MAD4B_JS_CPU_Intelligence'=>'compat/338-mad4b-js-cpu-intelligence.php',
         'MAD4B_Critical_Front_Scripts_V1'=>'compat/340-mad4b-critical-front-scripts.php',
         'MAD4B_Archive_Hero_Price_V1'=>'compat/342-mad4b-archive-compact-hero-price.php',
