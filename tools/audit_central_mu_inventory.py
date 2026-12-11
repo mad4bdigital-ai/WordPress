@@ -11,6 +11,23 @@ REQUIRE = re.compile(r"(?:require|include)(?:_once)?\s*\(?\s*(?:WP_PLUGIN_DIR|WP
 HOOK = re.compile(r"\b(?:add_action|add_filter|register_activation_hook|register_rest_route)\s*\(")
 SYMBOL = re.compile(r"\b(?:class|interface|trait|function)\s+([A-Za-z_][A-Za-z_0-9]*)\s*(?:\(|\{)?")
 
+# A plugin-list filter may suppress the native owner before WordPress loads it.
+# Literal matches are evidence for review, not proof of a complete dependency graph.
+PLUGIN_LIST_FILTER = re.compile(
+    r"""['"]((?:pre_)?option_active_plugins|(?:pre_)?site_option_active_sitewide_plugins|(?:pre_)?option_active_sitewide_plugins)['"]"""
+)
+PLUGIN_ENTRYPOINT = re.compile(r"""['"]([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.php)['"]""")
+
+def bootstrap_filter_evidence(source: str) -> dict:
+    hooks = sorted(set(PLUGIN_LIST_FILTER.findall(source)))
+    return {
+        'plugin_list_filters': hooks,
+        'plugin_entrypoint_literals': sorted(set(PLUGIN_ENTRYPOINT.findall(source))) if hooks else [],
+        'dependency_closure_verified': False,
+        'pruning_recommended': False,
+        'normal_bootstrap_fallback': bool(hooks),
+    }
+
 def discover_consumers(root: Path, names: set[str]) -> dict[str, list[str]]:
     """Read each native PHP source once; skip backups and tests for ownership claims."""
     result = defaultdict(list)
@@ -44,6 +61,7 @@ def audit(root: Path, protected: str) -> dict:
         source = raw.decode('utf-8', 'replace')
         hooks = len(HOOK.findall(source))
         includes = len(REQUIRE.findall(source))
+        bootstrap = bootstrap_filter_evidence(source)
         if file.name == protected:
             status = 'protected_early_mu'
         elif hooks or includes:
@@ -53,6 +71,7 @@ def audit(root: Path, protected: str) -> dict:
         rows.append({
             'name': file.name, 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),
             'hooks': hooks, 'dynamic_load_sites': includes,
+            'bootstrap_filter_evidence': bootstrap,
             'declared_symbols': sorted(set(SYMBOL.findall(source)))[:80],
             'status': status, 'deletion_authorized': False,
         })
@@ -63,6 +82,7 @@ def audit(root: Path, protected: str) -> dict:
     return {'schema': 'mad4b-central-mu-exact-inventory.v1', 'scope': 'central-staging',
             'protected': protected, 'total': len(rows),
             'summary': dict(sorted(Counter(row['status'] for row in rows).items())),
+            'bootstrap_filter_candidates': [row['name'] for row in rows if row['bootstrap_filter_evidence']['plugin_list_filters']],
             'deletion_authorized': False, 'files': rows}
 
 def main():

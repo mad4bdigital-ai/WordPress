@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from audit_central_mu_inventory import bootstrap_filter_evidence
 
 def plan(root: Path):
     rows=[]
@@ -12,6 +13,8 @@ def plan(root: Path):
         if not f.is_file() or f.is_symlink(): continue
         s=f.read_text(errors='replace')
         signals=[]
+        bootstrap = bootstrap_filter_evidence(s)
+        if bootstrap['plugin_list_filters']: signals.append('plugin_bootstrap_filter')
         if f.name=='003-mad4b-lifecycle-access.php':signals.append('protected_early_lifecycle')
         if re.search(r'\b(?:wp_get_environment_type|WP_ENVIRONMENT_TYPE)\b|\bstaging\b|\bproduction\b',s,re.I):signals.append('environment_conditional')
         if 'tours.dev.mad4b.com' in s:signals.append('host_pinned')
@@ -20,9 +23,11 @@ def plan(root: Path):
         if re.search(r'\b(?:add_action|add_filter)\s*\(',s):signals.append('runtime_hooks')
         if f.name.startswith(('00','01')):signals.append('early_boot')
         if re.search(r'\b(?:require|include)(?:_once)?\b',s):signals.append('file_dependencies')
-        risk='protected' if 'protected_early_lifecycle' in signals else ('critical' if set(signals)&{'security_or_rest','data_mutation','early_boot','host_pinned'} else 'standard')
-        rows.append({'file':f.name,'risk':risk,'signals':signals,'native_owner_confirmed':False,'retirement_authorized':False})
-    return {'schema':'mad4b-central-mu-native-migration-plan.v1','total':len(rows),'risk_counts':dict(Counter(x['risk'] for x in rows)),'files':rows}
+        risk='protected' if 'protected_early_lifecycle' in signals else ('critical' if set(signals)&{'security_or_rest','data_mutation','early_boot','host_pinned','plugin_bootstrap_filter'} else 'standard')
+        rows.append({'file':f.name,'risk':risk,'signals':signals,'bootstrap_filter_evidence':bootstrap,'native_owner_confirmed':False,'retirement_authorized':False})
+    return {'schema':'mad4b-central-mu-native-migration-plan.v1','total':len(rows),'risk_counts':dict(Counter(x['risk'] for x in rows)),
+            'bootstrap_filter_candidates':[r['file'] for r in rows if 'plugin_bootstrap_filter' in r['signals']],
+            'files':rows}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--wp-content',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--expected-count',type=int,default=396);a=p.parse_args();d=plan(a.wp_content)
