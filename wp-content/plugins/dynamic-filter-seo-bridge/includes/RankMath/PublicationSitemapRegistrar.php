@@ -10,6 +10,9 @@ final class PublicationSitemapRegistrar {
 	public const SITEMAP_TYPE = 'etg-filter-seo';
 	private $publication;
     private $beforeTerm=[];
+    private $pendingMetaTypes=[];
+    private $pendingMetaGlobal=false;
+    private $metaFlushScheduled=false;
 	public function __construct( PublicationRegistry $publication ) { $this->publication=$publication; }
 	public function register(): void {
 		if (!NativeFeaturePriority::bridgeSeoFallbackAllowed()) { return; }
@@ -73,7 +76,29 @@ final class PublicationSitemapRegistrar {
     public function objectTermsChanged($objectId):void{$this->postChanged($objectId);}
     public function postMetaChanged($metaId,$postId,$key):void{
         if(in_array($key,['_edit_lock','_edit_last'],true))return;
-        $this->postChanged($postId);
+        // A metadata hook may run inside the caller's database transaction.
+        // Do not delete publication or Rank Math storage from that save stack.
+        // Preserve conservative dependency coverage, coalesced per request.
+        $post=function_exists('get_post')?get_post((int)$postId):null;
+        if(!is_object($post)||empty($post->post_type)||$post->post_type==='nav_menu_item'){
+            $this->pendingMetaGlobal=true;
+        }elseif($post->post_type==='revision'){
+            return;
+        }else{
+            $this->pendingMetaTypes[(string)$post->post_type]=true;
+        }
+        if(!$this->metaFlushScheduled){
+            $this->metaFlushScheduled=true;
+            add_action('shutdown',array($this,'flushPostMetaInvalidation'),PHP_INT_MAX,0);
+        }
+    }
+    public function flushPostMetaInvalidation():void{
+        $global=$this->pendingMetaGlobal;
+        $types=array_keys($this->pendingMetaTypes);
+        $this->pendingMetaGlobal=false;
+        $this->pendingMetaTypes=[];
+        if($global){$this->invalidate();return;}
+        if($types){$this->invalidatePostTypes($types);}
     }
 
 	public function providers( $providers ) {$providers=is_array($providers)?$providers:array();if(!NativeFeaturePriority::bridgeSeoFallbackAllowed()){return $providers;}if(interface_exists('\\RankMath\\Sitemap\\Providers\\Provider')){$providers[self::SITEMAP_TYPE]=new PublicationSitemapProvider($this->publication);}return $providers;}
