@@ -92,7 +92,13 @@ class AdaptiveSourceOwnership(unittest.TestCase):
       b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n  \n  add_action('admin_post_mad4b_adaptive_presentation_scan'",
       b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n\n  add_action('admin_post_mad4b_adaptive_presentation_scan'")
     self.assertEqual(candidate.count(reviewed_delta[0]),1)
-    self.assertEqual(candidate.replace(*reviewed_delta,1),(ROOT/p).read_bytes())
+    # Exact reviewed successor plus the explicitly tested worker-state correction.
+    normalized=candidate.replace(*reviewed_delta,1)
+    heartbeat_delta=(
+      b"  return self::manifest()?'vps_local_chromium':'not_configured';",
+      b"  // A manifest is a historical artifact, not evidence of a running worker.\n  return 'not_configured';")
+    self.assertEqual(normalized.count(heartbeat_delta[0]),1)
+    self.assertEqual(normalized.replace(*heartbeat_delta,1),(ROOT/p).read_bytes())
    elif p==discovery:
     pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())
     self.assertEqual(pagination['contract'],'mad4b.adaptive-document-pagination-review.v1')
