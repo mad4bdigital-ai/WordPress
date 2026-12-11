@@ -49,8 +49,27 @@ class CacheForwardParity(unittest.TestCase):
         self.assertEqual(subprocess.check_output(['git','rev-parse',
                          '3f24a05cfba:{}'.format(REL)],cwd=ROOT,text=True).strip(),
                          'c8486fdc870099ed5474725cbdabd5e63fc169e8')
-        reviewed_blob='4b156da9e4e7521d5460c1935290618ce8e83dd1'
-        reviewed=subprocess.check_output(['git','cat-file','blob',reviewed_blob],cwd=ROOT)
+        prior_blob='4b156da9e4e7521d5460c1935290618ce8e83dd1'
+        prior=subprocess.check_output(['git','cat-file','blob',prior_blob],cwd=ROOT)
+        self.assertIn(b"const VERSION='1.0.22'",prior)
+        base_ref='ffdc2f2fe33b46901a97d7c145c675cac6f666e5:'+str(REL)
+        base=subprocess.check_output(['git','show',base_ref],cwd=ROOT)
+        self.assertEqual(subprocess.check_output(['git','rev-parse',base_ref],cwd=ROOT,text=True).strip(),
+                         'fe25cd5929ab0a93cd3ff38607867de3060c7190')
+        self.assertEqual(base,prior.replace(b"const VERSION='1.0.22';",b"const VERSION='1.0.23';",1))
+        # Separate exact source review for 1.0.24 (PR 1164). Only the
+        # page-dependency origin intent uses deferred real-web delivery.
+        # The transaction, provider routing and schema fixtures qualify
+        # source behavior, not successful delivery on a live LiteSpeed host.
+        reviewed_ref='913cba68ebacc7014d19a5f520e40b0693027084:'+str(REL)
+        reviewed_blob='4423af3d63419ccaafb1c6cce8e47b34de235fdb'
+        self.assertEqual(subprocess.check_output(['git','rev-parse',reviewed_ref],cwd=ROOT,text=True).strip(),
+                         reviewed_blob)
+        reviewed=subprocess.check_output(['git','show',reviewed_ref],cwd=ROOT)
+        self.assertIn(b"const VERSION='1.0.24'",reviewed)
+        self.assertIn(b"if($reason!=='page_dependency_origin')self::deliver_ready_rows($created,12);",reviewed)
+        self.assertIn(b"public static function deliver_page_dependency_web()",reviewed)
+        self.assertIn(b"&&!defined('LITESPEED_DID_send_headers')",reviewed)
         # A release-number-only successor has identical executable behavior.
         # Keep the original immutable review; compare all other bytes exactly.
         old_version=re.search(rb"const VERSION='(\d+\.\d+\.\d+)';",reviewed)
