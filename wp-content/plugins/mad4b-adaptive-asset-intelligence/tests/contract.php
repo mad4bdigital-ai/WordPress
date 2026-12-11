@@ -52,6 +52,19 @@ check(($stale['error']??'')==='source_revision_changed' && count($c::queue())===
 $resolved=$c::acknowledge_worker('/tours-and-activities/','native','current approved fallback',$new_token);
 check(!empty($resolved['ok']) && count($c::queue())===0,
  'Only current original native resolution retires the queued revision');
+// The batch limit limits dispatch, not durable pending revisions.
+$priorOpts=$GLOBALS['opts'];$priorEvents=$GLOBALS['events'];
+for($i=0;$i<65;$i++){
+ $queued=$c::mark_dirty('coverage_test','/coverage-'.$i.'/',false);
+ check(!empty($queued['queued']),'queue_coverage_'.$i);
+}
+check(count($c::queue())===65,'all pending revisions retained beyond fifty');
+check(count($c::due_worker_jobs(25))===25,'bounded dispatch remains intact');
+$oldest=$c::queue()[64];
+check($oldest['path']==='/coverage-0/','oldest pending job retained');
+$result=$c::acknowledge_worker($oldest['path'],'native','fixture exact proof',$oldest['source_token']);
+check(!empty($result['ok'])&&count($c::queue())===64,'oldest retained revision acknowledged by exact token');
+$GLOBALS['opts']=$priorOpts;$GLOBALS['events']=$priorEvents;
 $source_uuid=$c::uuid();
 $GLOBALS['env']='production';
 check($c::scope(),'production works for the exact registered installed company');
