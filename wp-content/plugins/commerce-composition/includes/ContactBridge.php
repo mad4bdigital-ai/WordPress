@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Explicit cross-plugin relationships. FluentCRM remains the contact owner;
@@ -151,7 +152,7 @@ final class ContactBridge
     }
     public static function link(int $contactId,string $key,int $sourceId,string $role):array|\WP_Error
     {
-        if(!current_user_can('manage_options'))
+        if(!LifecycleAccess::can('commerce_manage_crm'))
             return new \WP_Error('contact_bridge_permission_denied');
         if(!self::ready())return new \WP_Error('contact_bridge_schema_not_ready');
         if($contactId<1 || !preg_match('/^[a-z][a-z0-9_-]{1,35}$/D',$role))
@@ -188,7 +189,7 @@ final class ContactBridge
     }
     public static function forContact(int $contactId,int $limit=40):array|\WP_Error
     {
-        if(!current_user_can('manage_options'))
+        if(!LifecycleAccess::can('commerce_manage_crm'))
             return new \WP_Error('contact_bridge_permission_denied');
         if($contactId<1||!self::ready())
             return new \WP_Error('contact_bridge_unavailable');

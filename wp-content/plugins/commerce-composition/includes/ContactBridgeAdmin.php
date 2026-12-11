@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class ContactBridgeAdmin
 {
@@ -14,12 +15,12 @@ final class ContactBridgeAdmin
         add_management_page(
             __('Contact record relationships','woocommerce'),
             __('Contact relationships','woocommerce'),
-            'manage_options','commerce-contact-relations',[self::class,'render']
+            LifecycleAccess::menuCapability('commerce_manage_crm'),'commerce-contact-relations',[self::class,'render']
         );
     }
     public static function render():void
     {
-        if(!current_user_can('manage_options'))wp_die('Forbidden',403);
+        if(!LifecycleAccess::can('commerce_manage_crm'))wp_die('Forbidden',403);
         $cid=isset($_GET['contact_id'])?absint($_GET['contact_id']):0;
         $sources=ContactBridge::sources();
         echo '<div class="wrap"><h1>'.esc_html__('Contact record relationships','woocommerce').'</h1>';
@@ -66,7 +67,7 @@ final class ContactBridgeAdmin
     }
     public static function handle():void
     {
-        if(!current_user_can('manage_options'))wp_die('Forbidden',403);
+        if(!LifecycleAccess::can('commerce_manage_crm'))wp_die('Forbidden',403);
         $contactId=isset($_POST['contact_id'])?absint($_POST['contact_id']):0;
         check_admin_referer('commerce_contact_link_'.$contactId);
         $key=isset($_POST['source_key'])&&is_string($_POST['source_key'])

@@ -37,7 +37,10 @@ jobs:
           test "$count" -ge 100
           echo "PASS: linted $count PHP files"
       - name: Lifecycle diagnostics access continuity
-        run: php wp-content/plugins/commerce-composition/tests/lifecycle-diagnostics-access-contract.php
+        run: |
+          php wp-content/plugins/commerce-composition/tests/lifecycle-diagnostics-access-contract.php
+          php wp-content/plugins/commerce-composition/tests/lifecycle-request-access-contract.php
+          php wp-content/plugins/commerce-composition/tests/lifecycle-request-access-contract.php missing-owner
       - name: Company commercial Quote Plan contract
         run: php wp-content/plugins/commerce-composition/tests/commercial-quote-plan-contract.php
       - name: Verify single company policy library owner

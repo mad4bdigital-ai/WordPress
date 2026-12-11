@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Case identity for verified intake. Does not impersonate a FluentCRM deal
@@ -54,7 +55,7 @@ final class IntakeCaseRegistry
     public static function preview(int $requestId):array|\WP_Error
     {
         global $wpdb;
-        if(!current_user_can('manage_options')||!RequestReview::enabled())
+        if(!LifecycleAccess::can('commerce_manage_operations')||!RequestReview::enabled())
             return new \WP_Error('intake_case_access_denied');
         $review=RequestReview::read($requestId);
         if(is_wp_error($review))return $review;
@@ -103,7 +104,7 @@ final class IntakeCaseRegistry
     public static function read(int $requestId):array|\WP_Error
     {
         global $wpdb;
-        if(!current_user_can('manage_options')||!self::ready())
+        if(!LifecycleAccess::can('commerce_manage_operations')||!self::ready())
             return new \WP_Error('intake_case_access_denied');
         $t=self::table();
         $row=$wpdb->get_row($wpdb->prepare(
@@ -136,7 +137,7 @@ final class IntakeCaseRegistry
         global $wpdb;
         if(!self::enabled()||!IntakeModePolicy::enabled())
             return new \WP_Error('intake_case_creation_disabled');
-        if(!current_user_can('manage_options')||!self::ready())
+        if(!LifecycleAccess::can('commerce_manage_operations')||!self::ready())
             return new \WP_Error('intake_case_access_denied');
         $plan=self::preview($requestId);
         if(is_wp_error($plan))return $plan;

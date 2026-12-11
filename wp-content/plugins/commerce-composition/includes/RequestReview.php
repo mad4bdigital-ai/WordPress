@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Nonfinancial operator decisions about an existing verified Request Registry.
@@ -72,8 +73,7 @@ final class RequestReview
     {
         // No blanket WP admin power for staff. Existing administrators keep
         // access; an independently granted, narrow capability allows review.
-        return current_user_can('manage_options')
-            || current_user_can('commerce_review_requests');
+        return LifecycleAccess::can('commerce_review_requests');
     }
     private static function source(int $requestId):array|\WP_Error
     {
@@ -190,8 +190,7 @@ final class RequestReview
         // Accepting or rejecting a request is a manager decision, NOT
         // the same authority as reviewing it. It still does not sell/book.
         if(in_array($next,['accepted_for_processing','rejected'],true)
-            &&!current_user_can('manage_options')
-            &&!current_user_can('commerce_approve_request_processing'))
+            &&!LifecycleAccess::can('commerce_approve_request_processing'))
             return new \WP_Error('review_manager_approval_required');
         $actor=get_current_user_id();
         $payload=hash('sha256',wp_json_encode([$requestId,$next,

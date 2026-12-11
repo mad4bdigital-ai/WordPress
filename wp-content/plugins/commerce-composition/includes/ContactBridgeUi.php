@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * FluentCRM's native subscriber info widget; no duplicated CRM fields or
@@ -15,7 +16,7 @@ final class ContactBridgeUi
     }
     public static function widget(array $widgets,$subscriber):array
     {
-        if(!current_user_can('manage_options') ||
+        if(!LifecycleAccess::can('commerce_manage_crm') ||
             !is_object($subscriber)||!isset($subscriber->id))return $widgets;
         $relations=ContactBridge::forContact((int)$subscriber->id,40);
         if(is_wp_error($relations))return $widgets;
@@ -61,7 +62,7 @@ final class ContactBridgeUi
             [
                 'methods'=>\WP_REST_Server::CREATABLE,
                 'callback'=>[self::class,'link'],
-                'permission_callback'=>static fn()=>current_user_can('manage_options'),
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_crm'),
                 'args'=>[
                     'contact_id'=>['required'=>true,'type'=>'integer','minimum'=>1],
                     'source_key'=>['required'=>true,'type'=>'string'],
@@ -73,7 +74,7 @@ final class ContactBridgeUi
         register_rest_route('commerce-composition/v1','/contact-relations/(?P<contact_id>[1-9][0-9]*)',[
             'methods'=>\WP_REST_Server::READABLE,
             'callback'=>[self::class,'list'],
-            'permission_callback'=>static fn()=>current_user_can('manage_options'),
+            'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_crm'),
         ]);
     }
     public static function link(\WP_REST_Request $request):\WP_REST_Response|\WP_Error

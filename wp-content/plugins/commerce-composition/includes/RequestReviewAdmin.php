@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class RequestReviewAdmin
 {
@@ -17,7 +18,7 @@ final class RequestReviewAdmin
         // A standalone inbox remains accessible without Woo shop-manager
         // or WordPress administrator privileges.
         add_menu_page('Request Reviews','Request Inbox',
-            'commerce_review_requests','commerce-request-reviews',
+            LifecycleAccess::menuCapability('commerce_review_requests'),'commerce-request-reviews',
             [self::class,'page'],'dashicons-clipboard',56);
     }
     public static function page():void
@@ -56,8 +57,7 @@ final class RequestReviewAdmin
                     'rejected'=>'Reject'],
                 default=>[]
             };
-            if(!current_user_can('manage_options') &&
-                !current_user_can('commerce_approve_request_processing'))
+            if(!LifecycleAccess::can('commerce_approve_request_processing'))
                 unset($allowed['accepted_for_processing'],$allowed['rejected']);
             foreach($allowed as $next=>$label){
                 $reason=match($next){
@@ -94,7 +94,7 @@ final class RequestReviewAdmin
                         '<button type="submit" class="button">Create follow-up task</button></form>';
                 }
             }
-            if(current_user_can('manage_options') && RequestContactEvidence::enabled()){
+            if(LifecycleAccess::can('commerce_manage_crm') && RequestContactEvidence::enabled()){
                 $proof=RequestContactEvidence::preview($id);
                 if(is_wp_error($proof)){
                     echo '<span>CRM identity: not verified</span>';
@@ -112,7 +112,7 @@ final class RequestReviewAdmin
                 }
             }
             echo '</td><td>';
-            if(!current_user_can('manage_options')){
+            if(!LifecycleAccess::can('commerce_manage_operations')){
                 echo 'Supplier handoff: manager approval required';
             }elseif($item['review_state']!=='accepted_for_processing'){
                 echo 'Awaiting operator acceptance';
@@ -281,7 +281,7 @@ final class RequestReviewAdmin
     }
     public static function linkContact():void
     {
-        if(!current_user_can('manage_options')||
+        if(!LifecycleAccess::can('commerce_manage_crm')||
             !RequestReview::enabled()||
             !RequestContactEvidence::enabled())
             wp_die('Forbidden',403);
@@ -300,8 +300,7 @@ final class RequestReviewAdmin
     public static function createTask():void
     {
         if(!RequestReview::authorized()||
-            !(current_user_can('commerce_manage_request_tasks') ||
-              current_user_can('manage_options'))||
+            !LifecycleAccess::can('commerce_manage_request_tasks')||
             !RequestReview::enabled()) wp_die('Forbidden',403);
         $id=absint($_POST['request_id']??0);
         check_admin_referer('commerce_review_task_'.$id);

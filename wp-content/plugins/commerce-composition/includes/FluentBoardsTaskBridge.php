@@ -68,8 +68,7 @@ final class FluentBoardsTaskBridge
     private static function ensureReviewed(int $requestId):array|\WP_Error {
         global $wpdb;
         if(!RequestReview::authorized()||
-           !(current_user_can('commerce_manage_request_tasks') ||
-             current_user_can('manage_options'))||
+           !LifecycleAccess::can('commerce_manage_request_tasks')||
            !self::ready()||!function_exists('FluentBoardsApi'))
             return new \WP_Error('boards_provider_unavailable');
         $opt=get_option('commerce_request_review_board',[]);
