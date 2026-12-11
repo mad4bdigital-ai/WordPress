@@ -84,6 +84,20 @@ final class MAD4B_Native_Presentation_Loader_V1 {
             ['modules/compat/337-mad4b-device-js-combine-policy.php',['MAD4B_Device_JS_Combine_V1'],'class'],
         ],[],[],false);
     }
+    /** Restore original Critical CSS hooks before init; retain any legacy owner.
+     * Never enable optimization options or promote an unverified certificate. */
+    public static function boot_critical_css_owners(): void {
+        if(did_action('init')){
+            self::$results['critical_css_owners']='registration_already_completed';
+            return;
+        }
+        self::$results['critical_css_owners']=self::group([
+            ['modules/critical-css/415-mad4b-critical-css-orchestrator.php',['MAD4B_Verified_Critical_CSS_V1','MAD4B_Predictive_CSS_Plan_V2'],'class'],
+            ['modules/critical-css/421-mad4b-public-critical-css-coverage.php',['MAD4B_Public_Critical_CSS_Coverage_V1'],'class'],
+            ['modules/critical-css/422-mad4b-public-critical-css-runtime.php',['MAD4B_Public_Critical_CSS_Runtime_V1'],'class'],
+            ['modules/critical-css/422-mad4b-public-critical-css-v2-consumer.php',['MAD4B_Public_Critical_CSS_Consumer_V2'],'class'],
+        ],[],[],false);
+    }
     public static function boot_compatibility_helpers(): void {
         self::$results['admin_jquery_dependencies']=self::compatibility_module(
             'modules/services/fix-jquery-ui-core-admin.php',
