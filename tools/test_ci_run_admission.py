@@ -124,6 +124,63 @@ class CollectorIntegrationTests(unittest.TestCase):
         self.assertEqual(len(requests), 3)
 
 
+    def test_polling_reuses_completed_runs_but_final_collection_is_live(self):
+        sha = "a" * 40
+        rows = [dict(run(rid, conclusion="success", event="pull_request"),
+                     path=f".github/workflows/fixture-{rid}.yml", head_sha=sha,
+                     head_branch="feature", pull_requests=[{"number": 12}])
+                for rid in range(1, 71)]
+        for row in rows[-2:]:
+            row.update(status="in_progress", conclusion=None)
+        requests = []
+
+        def fake_get(endpoint):
+            requests.append(endpoint)
+            if "/actions/runs?" in endpoint:
+                return {"workflow_runs": rows}
+            rid = int(endpoint.split("/actions/runs/", 1)[1].split("/", 1)[0])
+            row = rows[rid - 1]
+            return {"jobs": [{"id": rid, "name": f"fixture check {rid}",
+                              "status": row["status"], "conclusion": row["conclusion"]}]}
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence.json"
+            argv = ["collector", "--repository", "example/repository",
+                    "--head-sha", sha, "--event", "pull_request",
+                    "--output", str(output)]
+
+            def collect(reuse):
+                requests.clear()
+                args = argv + (["--reuse-completed-from", str(output)] if reuse else [])
+                with patch.object(sys, "argv", args), patch.dict(
+                    os.environ, {"HEAD_BRANCH": "feature", "PR_NUMBER": "12"}
+                ), patch.object(collector, "gh_json", fake_get), contextlib.redirect_stdout(
+                    io.StringIO()
+                ), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(collector.main(), 0)
+                return json.loads(output.read_text()), len(requests)
+
+            initial, initial_calls = collect(True)
+            repeated, repeated_calls = collect(True)
+            self.assertEqual(initial_calls, 71)
+            self.assertEqual(repeated_calls, 3)
+            self.assertEqual(repeated["poll_reused_completed_runs"], 68)
+            self.assertEqual(initial["check_runs"], repeated["check_runs"])
+
+            # Reruns invalidate a previously successful attempt.
+            rows[0].update(run_attempt=2, status="in_progress", conclusion=None)
+            refreshed, refreshed_calls = collect(True)
+            self.assertEqual(refreshed_calls, 4)
+            self.assertEqual(refreshed["check_runs"][0]["run_attempt"], 2)
+            self.assertEqual(refreshed["check_runs"][0]["status"], "in_progress")
+
+            # Final evidence is collected independently, never from polling cache.
+            final, final_calls = collect(False)
+            self.assertEqual(final_calls, 71)
+            self.assertEqual(final["poll_reused_completed_runs"], 0)
+            self.assertEqual(final["check_runs"], refreshed["check_runs"])
+
+
 class RequiredStartupBlockerTests(unittest.TestCase):
     def report(self, runs, jobs=()):
         return {"contract": collector.CONTRACT, "event_name": "pull_request",
