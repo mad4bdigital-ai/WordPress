@@ -12,8 +12,10 @@ function shared_presentation_destination_editorial_allowed_v1(int $termId):bool{
     if(!$term instanceof WP_Term)return false;
     $public=(string)get_term_meta($termId,'is_public',true);
     if(in_array($public,['0','false','disabled','no'],true))return false;
-    return function_exists('destinations_activation_allowed')
-        && destinations_activation_allowed($termId);
+    if (function_exists('destinations_activation_allowed')) return (bool)destinations_activation_allowed($termId);
+    // The native provider retains explicit ancestor approval and visibility vetoes.
+    return function_exists('native_destination_activation_visible')
+        && native_destination_activation_visible($termId);
 }
 function shared_presentation_destination_commercial_allowed_v1(int $termId):bool{
     if(!shared_presentation_destination_editorial_allowed_v1($termId))return false;

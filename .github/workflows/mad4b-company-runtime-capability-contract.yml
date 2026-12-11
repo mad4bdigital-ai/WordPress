@@ -47,6 +47,7 @@ on:
       - 'wp-content/plugins/mad4b-platform/modules/operations/registry-taxonomy-archive-presentation.php'
       - 'wp-content/plugins/mad4b-commerce/runtime-phases/provider-plan.json'
       - 'tests/mad4b-global-offer-owner-hermetic.php'
+      - 'tests/mad4b-commerce-provider-continuity-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/100-global-offers-lab.php'
       - 'tests/mad4b-native-component-price-loader-hermetic.php'
       - 'tests/mad4b-tour-origin-sync-hermetic.php'
@@ -101,6 +102,9 @@ jobs:
             done
             for mode in independent navigation partial late destinations destinations_partial destinations_late legacy_redirect canonical_rate_origin canonical_hub_geography semantic_activity_style shared-provider-portable shared-provider-commerce shared-provider-disabled shared-provider-no-router shared-asset-portable shared-asset-feed native-shared-explicit native-shared-unconfigured native-shared-disabled native-shared-inactive-commerce native-shared-commerce native-shared-late native-lifecycle-explicit native-lifecycle-existing native-lifecycle-disabled native-lifecycle-presentation native-lifecycle-conflict native-lifecycle-inactive-commerce native-lifecycle-router native-lifecycle-late shared-asset-native shared-asset-conflict shared-asset-protected shared-asset-qa native-brand-explicit native-brand-unconfigured native-brand-conflict native-brand-missing native-brand-existing native-brand-late native-compat-independent native-compat-existing native-compat-partial native-compat-late native-compat-no-jetengine native-tags-independent native-tags-legacy native-tags-partial native-tags-late native-tags-no-deps native-services-independent native-services-existing native-services-partial native-services-late native-services-no-deps; do
               php tests/mad4b-native-presentation-loader-hermetic.php "$mode"
+            done
+            for mode in facet destination-native destination-legacy-deny destination-missing fx fx-bad-required; do
+              php tests/mad4b-commerce-provider-continuity-hermetic.php "$mode"
             done
             for mode in commerce-first legacy-first existing-cpt presentation; do
               php tests/mad4b-global-offer-owner-hermetic.php "$mode"

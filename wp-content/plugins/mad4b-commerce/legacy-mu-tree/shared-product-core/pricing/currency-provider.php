@@ -1,6 +1,7 @@
 <?php
 function pricing_public_fx_snapshot() {
- $file=dirname(__DIR__,2).'/currency-data/public-rates.json';
+ // Runtime FX data is tenant-local, not a plugin-package asset.
+ $file=WPMU_PLUGIN_DIR.'/currency-data/public-rates.json';
  if(!is_readable($file))return null;
  $data=json_decode((string)file_get_contents($file),true);
  if(!is_array($data) || ($data['base']??null)!=='USD' || !is_array($data['rates']??null))return null;
