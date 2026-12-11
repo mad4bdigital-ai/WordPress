@@ -457,6 +457,14 @@
       "tests/mad4b-native-seasonal-offer-loader-hermetic.php"
     ]
   },
+  "9e47840a9e685897e2a6666eb9ca79a410cbdf207ce1278d1f45937c3ff6bce5": {
+    "reason": "Exact entrypoint diff only updates plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.22 to 0.4.23. No configuration authority or bootstrap hook changes in this file. Existing asset-version fixture verifies independent asset versions and fallback; sitemap continuity fixture verifies request-end postmeta coalescing, native ownership, and global fallback. Source/fixture evidence only; no live transaction or runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
   "9f1d50a477d38a4a8a63787fc3b72a6dc0d19906505bef13e44d588c3b9fc22f": {
     "reason": "Closure within persist_modes is reached through existing manage_options, exact revision, source-owned CAS lease and append-only audit checks. Remote entry retains ticket, OAuth and site binding. No userless CLI path or permission change is admitted.",
     "scope": "web_only",

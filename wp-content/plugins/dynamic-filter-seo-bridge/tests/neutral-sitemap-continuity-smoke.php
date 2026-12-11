@@ -12,6 +12,7 @@ namespace {
  function installNativeVendor(){function jet_smart_filters(){return $GLOBALS['vendor']??null;}}
  class WP_Term {public $term_id=1,$term_taxonomy_id=1,$taxonomy='category',$name='Cairo',$slug='cairo',$parent=0,$term_group=0,$count=3,$description='before';}
  function get_term($id,$taxonomy){return $GLOBALS['fixture_term'];}
+ function get_post($id){return $GLOBALS['fixture_posts'][$id]??null;}
  function get_query_var($name){return $GLOBALS['query_type']??'';}
  function home_url($path){return 'https://example.test'.$path;}
  function verify($ok,$message){if(!$ok)throw new \RuntimeException($message);}
@@ -60,6 +61,29 @@ namespace {
  verify(isset($GLOBALS['actions']['jet-engine/relation/update/after'],$GLOBALS['actions']['jet-engine/relation/delete/after'],$GLOBALS['actions']['jet-engine/relation/update-all-meta/after']),'native relationship events missing');
  $GLOBALS['actions']['jet-engine/relation/update/after']();
  verify($registry->invalidations===4,'relationship change did not invalidate unknown dependencies');
+ // Post metadata changes are observed immediately but cache mutation is
+ // delayed until the native request shutdown, after normal caller saves.
+ $GLOBALS['fixture_posts']=[7=>(object)['post_type'=>'tour'],8=>(object)['post_type'=>'elementor_library'],9=>(object)['post_type'=>'revision'],10=>(object)['post_type'=>'nav_menu_item']];
+ $beforeCount=count($registry->postInvalidations);$beforeGlobal=$registry->invalidations;$beforeXml=count(\RankMath\Sitemap\Cache::$types);
+ $GLOBALS['actions']['updated_post_meta'](1,9,'_elementor_data');
+ $GLOBALS['actions']['updated_post_meta'](1,7,'_edit_lock');
+ verify(!isset($GLOBALS['actions']['shutdown']),'revision or lock must not schedule invalidation');
+ $GLOBALS['actions']['updated_post_meta'](2,8,'_elementor_page_settings');
+ $GLOBALS['actions']['updated_post_meta'](3,8,'_elementor_data');
+ $GLOBALS['actions']['added_post_meta'](4,7,'price');
+ $GLOBALS['actions']['deleted_post_meta']([5],7,'price');
+ verify(count($registry->postInvalidations)===$beforeCount&&$registry->invalidations===$beforeGlobal&&count(\RankMath\Sitemap\Cache::$types)===$beforeXml,'postmeta save stack mutated publication cache');
+ verify(isset($GLOBALS['actions']['shutdown']),'native shutdown callback missing');
+ $GLOBALS['actions']['shutdown']();
+ verify(array_slice($registry->postInvalidations,$beforeCount)===[['elementor_library','tour']]&&count(\RankMath\Sitemap\Cache::$types)===$beforeXml+2,'coalesced invalidation lost types or repeated XML purge');
+ $GLOBALS['actions']['shutdown']();
+ verify(count($registry->postInvalidations)===$beforeCount+1,'empty flush repeated invalidation');
+ $GLOBALS['actions']['updated_post_meta'](6,7,'new_dynamic_meta');
+ $GLOBALS['actions']['updated_post_meta'](7,99,'unknown');
+ $GLOBALS['actions']['updated_post_meta'](8,10,'_menu_item_url');
+ verify($registry->invalidations===$beforeGlobal,'unknown or menu mutation invalidated within save');
+ $GLOBALS['actions']['shutdown']();
+ verify($registry->invalidations===$beforeGlobal+1&&count($registry->postInvalidations)===$beforeCount+1,'global fallback must dominate typed pending mutations');
  $settings->is_seo_enabled=true;$settings->raw='true';
  verify($provider->get_index_links(2)===[]&&$provider->get_sitemap_links('etg-filter-seo',2,1)===[],'late native ownership blocks existing provider output');
  verify($registrar->providers(['existing'=>'keep'])===['existing'=>'keep'],'native provider remains unique');
