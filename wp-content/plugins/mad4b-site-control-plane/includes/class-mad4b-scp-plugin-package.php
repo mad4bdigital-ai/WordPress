@@ -115,6 +115,10 @@ final class MAD4B_SCP_Plugin_Package {
 			return new WP_Error( 'mad4b_control_plane_host_release_router_required',
 				'Use the exact signed Host release router for the locally pinned Git candidate. This is not WordPress installation authority.', $route );
 		}
+        if ( 'control_plane_official_release' === $route['route'] ) {
+            return new WP_Error( 'mad4b_control_plane_self_update_route_required',
+                'Use the dedicated native Control Plane official release planner. Package routing does not authorize installation.', $route );
+        }
 		if ( 'control_plane_exact_head' === $route['route'] ) {
 			return new WP_Error( 'mad4b_control_plane_self_update_route_required', 'Use the governed Control Plane selected-head planner.', $route );
 		}
