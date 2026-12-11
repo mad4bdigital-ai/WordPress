@@ -110,10 +110,10 @@ CASES = (
      "tests/staging-write-planning-guard-original-hermetic.php",
      "PASS: STAGING_WRITE_PLANNING_GUARD_ORIGINAL 64"),
 )
-# Preserve the immutable original P0 SHA pin. Only this exact successor,
-# backed by a separate non-authorizing source review and the original runtime
-# regression, may supersede the previous Addon Registry source bytes.
-REVIEWED_SUCCESSORS = {
+# Preserve the immutable original P0 SHA and fixed regression mapping.
+# Current successor identities come from the canonical exact-source review
+# ledger, not a second mutable SHA list. Original regressions still run.
+HISTORICAL_SUCCESSOR_BASELINES = {
     'includes/class-mad4b-scp-live-truth.php': ('0b9725cb5e55e910475e763ea190bb80eb5f3055', '739a91042565e011614d474ed9874d22478c5fff', 'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php'),
     'includes/class-mad4b-scp-operational-remediation.php': ('4277e0a5af4e26818858b3e6a8c0bb14b221774e', '88ac59bef710bb57215d08927877ef79ac51c259', 'wp-content/plugins/mad4b-site-control-plane/tests/operational-remediation-control-runtime.php'),
     'includes/class-mad4b-scp-reconnect-hardening.php': ('72b51cf7a2d6246026fa0e835fd699989457d930', '4114d1b8aeb6ae3c7a1840da5712f2f8067d92b2', 'wp-content/plugins/mad4b-site-control-plane/tests/unproven-runtime-diagnostics-contract.py'),
@@ -138,8 +138,8 @@ for source, git_blob, fixture, marker in CASES:
         ["git", "hash-object", str(source_path)], cwd=ROOT, text=True
     ).strip()
     if actual_blob != git_blob:
-        pair = REVIEWED_SUCCESSORS.get(source)
-        assert pair is not None and pair[:2] == (git_blob, actual_blob), (source, "unknown successor; exact original SHA remains protected")
+        pair = HISTORICAL_SUCCESSOR_BASELINES.get(source)
+        assert pair is not None and pair[0] == git_blob, (source, "unknown successor path; exact original SHA remains protected")
         full_path = PLUGIN + source
         rows = [r for r in review_ledger["reviewed_changes"]
                 if r.get("path") == full_path and r.get("source_blob_sha") == actual_blob

@@ -34796,6 +34796,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover this exact change; no new permission, live acceptance or owner approval.",
       "execution_note": "Detached source 16ab37706ad989db9202560fe3f4ef72cc428c6f: isolated native field, nested tabs, native adapters, query consumer, responsive, route ancestry and developer runtime regressions passed. Current-head CI and live evidence remain required. Existing unchanged regressions were also executed; mapped same-PR regression tests exercise the changed behavior directly."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-truth.php",
+      "source_blob_sha": "d15bf44b2f8d4f48acf10b59c534af077fb08911",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skill-runtime-certification-contract.py",
+        "tests/readiness-seven-original-p0-source-review.py"
+      ],
+      "owner_role": "MAD4B technical source review; CI-only, no site-owner attestation",
+      "review_rationale": "Use the existing canonical bulk provider observation within each Live Truth read, preserve scalar fallback, exact inventory digest, provider-blocked checks, and no cross-call cache. Existing P0 original and fixed successor fixtures remain mandatory.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact reviewed source change; no new capability or deployment authority is inferred.",
+      "execution_note": "Exact source compared with merged Master 00a1cd94c5c5cd263e64d24417b2675b47700331; VPS isolated source and regression review, no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "14899e9dee3adf84924f7c309e535da9933034f4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "MAD4B technical source review; CI-only, no site-owner attestation",
+      "review_rationale": "Exact byte comparison to reviewed Master 0.4.152 verifies only the matching numeric header and constant advance to 0.4.153. No executable bootstrap change; retain original numeric successor and negative mutation checks.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact reviewed source change; no new capability or deployment authority is inferred.",
+      "execution_note": "Exact source compared with merged Master 00a1cd94c5c5cd263e64d24417b2675b47700331; VPS isolated source and regression review, no live mutation."
     }
   ],
   "code_change_rules": {
