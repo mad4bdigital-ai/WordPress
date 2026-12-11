@@ -46,6 +46,7 @@ jobs:
           php wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php
           php wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php missing-constant
           php wp-content/plugins/commerce-composition/tests/payment-router-receipt-identity-contract.php
+          php wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php
       - name: Company commercial Quote Plan contract
         run: php wp-content/plugins/commerce-composition/tests/commercial-quote-plan-contract.php
       - name: Verify single company policy library owner

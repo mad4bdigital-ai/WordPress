@@ -84,7 +84,11 @@ final class RequestAdvancePayments
         add_filter('fluentform/find_submission',static function($entry,$fid){
             if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances')||!is_object($entry))return $entry;
             $orders=self::findBySource((int)$fid,(int)$entry->id,2);
-            if($orders)$entry->request_advance_receipt=self::result($orders[0]);return $entry;
+            if(count($orders)>1){
+                unset($entry->request_advance_receipt);
+                $entry->request_advance_receipt_state='advance_duplicate_receipts_require_review';
+            }elseif(count($orders)===1)$entry->request_advance_receipt=self::result($orders[0]);
+            return $entry;
         },30,2);
     }
     /**
