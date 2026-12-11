@@ -226,6 +226,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "46adbc1a846c2586f66de5a9e22a8e2d35ebb30093841ef836047431853de77c": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Actual Fluent submission callback fixture verifies ambiguous advance receipts suppress the first payment link and unauthorized viewers receive no projection; native datastore queries and tax/status contracts retained. No new runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php"
+    ]
+  },
   "48ac9b45ec0cfbf1493a5769aad140d0150c9c08b716d3d2beafb1b0616dc271": {
     "reason": "Native ranking queries distinct published password-free tours using exact local destinations and WPML language. Fixture verifies argument order, duplicate IDs, unrelated taxonomy rejection and error fallback.",
     "scope": "web_only",
