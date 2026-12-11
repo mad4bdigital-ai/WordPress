@@ -330,6 +330,13 @@
       "tests/mad4b-commerce-provider-continuity-hermetic.php"
     ]
   },
+  "62b29651463f55d2f02223efd393d11f715ae997eadb1f412f34cea63009c1a8": {
+    "reason": "Native verification drain preserves the existing advisory lock, safe URL admission, fair due selection, revision CAS and bounded backoff, with no repeat purge. The ledger fixture executes the actual drain against controlled HTTP transport failure, due retry, wrong revision and matching revision; verifies timeout adaptation and non-certification of errors. Source and hermetic fixture review only; no live certification or deployment authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+    ]
+  },
   "6601eb7f86343c0bdfabc6ded772aa67cfb880da3ce60f257feb0a2379cfe7ad": {
     "reason": "Restored Master 1.0.1 composite inspection classifies raw gallery storage, local attachment files and external dependencies. Native-only fixture covers valid and missing IDs, local and remote paths and invalid traversal without content writes.",
     "scope": "shared_runtime",
