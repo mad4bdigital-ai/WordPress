@@ -44,6 +44,23 @@ add_filter('option_active_plugins', static function($plugins) use ($essential) {
                          ['pre_option_active_plugins', 'site_option_active_sitewide_plugins'])
         self.assertFalse(evidence['dependency_closure_verified'])
 
+    def test_migration_plan_carries_bootstrap_evidence(self):
+        from central_mu_native_migration_plan import plan
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); (root / 'mu-plugins').mkdir()
+            (root / 'mu-plugins' / 'arbitrary-loader.php').write_text(
+                '<?php add_filter("option_active_plugins", $fn);')
+            (root / 'mu-plugins' / 'ordinary.php').write_text(
+                '<?php add_action("init", "x");')
+            result = plan(root)
+            self.assertEqual(result['bootstrap_filter_candidates'], ['arbitrary-loader.php'])
+            row = result['files'][0]
+            self.assertIn('plugin_bootstrap_filter', row['signals'])
+            self.assertEqual(row['risk'], 'critical')
+            self.assertFalse(row['retirement_authorized'])
+            self.assertTrue(row['bootstrap_filter_evidence']['normal_bootstrap_fallback'])
+            self.assertNotIn('plugin_bootstrap_filter', result['files'][1]['signals'])
+
     def test_missing_dir_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(ValueError):
