@@ -56,7 +56,9 @@ final class RequestLifecycle
         $config=self::config();$forms=$config['acknowledgement_forms']??null;
         if(!array_key_exists('acknowledgement_forms',$config))$forms=[6=>'email'];
         if(!is_array($forms))return null;
-        $field=$forms[$p['form_id']??0]??null;
+        $fid=$p['form_id']??null;
+        if(!is_int($fid)||$fid<1)return null;
+        $field=$forms[$fid]??null;
         return is_string($field)&&preg_match('/^[A-Za-z_][A-Za-z0-9_-]{0,79}$/D',$field)?$field:null;
     }
     /** Only the acknowledgement may fall back to an explicitly mapped saved form entry.

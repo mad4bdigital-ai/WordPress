@@ -43,6 +43,8 @@ jobs:
           php wp-content/plugins/commerce-composition/tests/lifecycle-request-access-contract.php missing-owner
           php wp-content/plugins/commerce-composition/tests/lifecycle-workflow-policy-access-contract.php
           php tests/request-lifecycle-source-reconciliation-hermetic.php
+          php wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php
+          php wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php missing-constant
       - name: Company commercial Quote Plan contract
         run: php wp-content/plugins/commerce-composition/tests/commercial-quote-plan-contract.php
       - name: Verify single company policy library owner
