@@ -1,3 +1,7 @@
+## 0.16.15 — Lifecycle access continuity
+
+Use the existing lifecycle capability owner for engine diagnostics, binding inspection and read-only commercial preflight. Preserve the existing WooCommerce binding-audit prerequisite and operations context checks. No role grant, quote approval, payment or supplier authority changes.
+
 ## 0.16.9 — Review candidate
 
 Capture mapped sharing choice classification and bounded answer/mapping digests inside the original server-sealed request intent. Keep captured shared requests review-only after mapping changes; bind a captured private receipt to new ordinary advance metadata. No independent immutable store or verified traveler consent; legacy unmapped requests retain original behavior.

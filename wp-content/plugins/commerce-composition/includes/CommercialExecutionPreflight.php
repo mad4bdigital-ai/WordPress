@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Policy + first-party pricing + native CPT/Woo identity readback.
@@ -14,7 +15,7 @@ final class CommercialExecutionPreflight
         return new \WP_Error($code,'Commercial preflight unavailable');
     }
     public static function allowed():bool {
-        return current_user_can('manage_options') && current_user_can('manage_woocommerce');
+        return LifecycleAccess::can('commerce_manage_pricing');
     }
     public static function inspect(int $sourceId, array $configuration,
         string $market='',string $channel='web'):array|\WP_Error

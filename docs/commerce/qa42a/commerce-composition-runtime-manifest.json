@@ -11,12 +11,12 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "2832dddb0b8093fa7915fda3e8f586580706aaedd8f8c1c6bafae1ec73219cf0",
-      "bytes": 29713
+      "sha256": "93857d3c6661503b6b971d20420654ccb0e5cb0c8ed49ddf598be0b37afbaf3d",
+      "bytes": 30043
     },
     {
       "path": "composition.php",
-      "sha256": "995633c4c988de0158941adedbc458234407bdbd81eae98806c6339db9e41632",
+      "sha256": "13abb669f2f1914638b91b45781cc904f76ed91361d57d8e74c23c286f86d416",
       "bytes": 10520
     },
     {
@@ -56,23 +56,23 @@
     },
     {
       "path": "includes/CommerceEngineDashboard.php",
-      "sha256": "13cf140b2a06613111e3265fc1ff88896c2540ecfb647adf6b8fa1c96f571afb",
-      "bytes": 8314
+      "sha256": "3c4ee699c5d2c058617ff7277f181c25384440bf439c6a25e48fdd8c09f72b93",
+      "bytes": 8414
     },
     {
       "path": "includes/CommerceEngineInspector.php",
-      "sha256": "3d38ff2781e5fe02f4184d88b5bfac3552b900b2e2fec7b2ac9ff798ea059c44",
-      "bytes": 11078
+      "sha256": "1ce55690cd1b11a7855e569f565c016b10b7d31bf346f845bfb3f7a34ada0530",
+      "bytes": 11136
     },
     {
       "path": "includes/CommerceTenantBindingAudit.php",
-      "sha256": "1a744dcbf38c7f0a03146a26557c9ec2f1db241204c74e373827b7918d15e5b4",
-      "bytes": 4849
+      "sha256": "7635d2c7b8e3e89356e501577a04ad9d03e2ea223014d869c940b99b75e3752d",
+      "bytes": 4907
     },
     {
       "path": "includes/CommercialExecutionPreflight.php",
-      "sha256": "a26791aa446ef08035611d18f5211d8683ad09e99ee917958b72ce9c1bd0ce99",
-      "bytes": 10768
+      "sha256": "b9fbb328d08c294b6e17a8eca12954552333b491f241df618bb484d8dfd945be",
+      "bytes": 10784
     },
     {
       "path": "includes/CommercialExternalChargeGate.php",
@@ -111,8 +111,8 @@
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "sha256": "61d1f2f6cf8248982f561f3aea25d66c67ccc84c2f489adc555286700252d4a0",
-      "bytes": 38764
+      "sha256": "c4034f2dad6146d23f12e6b491e20a0d22f5820b5bbe833f0f57d07dc57a3b5b",
+      "bytes": 38825
     },
     {
       "path": "includes/Composer.php",

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /** Compact WordPress Tools UI backed by the same REST inspection service. */
 final class CommerceEngineDashboard
@@ -10,10 +11,10 @@ final class CommerceEngineDashboard
     }
     public static function menu():void {
         add_management_page('Commerce Engine Diagnostics','Commerce Engines',
-            'manage_options','commerce-engine-diagnostics',[self::class,'render']);
+            LifecycleAccess::menuCapability('commerce_view_lifecycle'),'commerce-engine-diagnostics',[self::class,'render']);
     }
     public static function render():void {
-        if(!current_user_can('manage_options'))wp_die('Forbidden',403);
+        if(!LifecycleAccess::can('commerce_view_lifecycle'))wp_die('Forbidden',403);
         $overview=CommerceEngineInspector::overview();
         echo '<div class="wrap"><h1>Commerce Engine Diagnostics</h1>';
         echo '<p>Read-only provider, product and display-context inspection. No quote approval, payment or supplier booking.</p>';
