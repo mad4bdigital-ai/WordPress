@@ -347,6 +347,61 @@ def release_startup_diagnostics(report: dict, pending_names: list[str],
     }
 
 
+def reusable_completed_poll_jobs(previous: dict, run: dict, scope: dict) -> list[dict]:
+    """Reuse only terminal successful jobs of the same observed run attempt.
+
+    This is an invocation-local polling optimization, not release evidence.
+    The final verdict must independently fetch every required job again.
+    """
+    if not isinstance(previous, dict) or previous.get("contract") != CONTRACT:
+        return []
+    if any(previous.get(key) != value for key, value in scope.items()):
+        return []
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        return []
+    rid = run.get("id")
+    attempt = run.get("run_attempt", 1)
+    if type(rid) is not int or rid < 1 or type(attempt) is not int or attempt < 1:
+        return []
+    diagnostic = previous.get("run_admission_diagnostics")
+    if not isinstance(diagnostic, dict):
+        return []
+    rows = diagnostic.get("rows")
+    if not isinstance(rows, list):
+        return []
+    matched = [row for row in rows if isinstance(row, dict)
+               and row.get("run_id") == rid
+               and row.get("run_attempt") == attempt
+               and row.get("workflow_path") == run.get("path")
+               and row.get("event") == run.get("event")
+               and row.get("status") == "completed"
+               and row.get("conclusion") == "success"]
+    if len(matched) != 1:
+        return []
+    prior_jobs = previous.get("check_runs")
+    if not isinstance(prior_jobs, list):
+        return []
+    jobs = [job for job in prior_jobs if isinstance(job, dict)
+            and job.get("workflow_run_id") == rid]
+    if not jobs or len(jobs) != matched[0].get("observed_job_count"):
+        return []
+    ids = set()
+    for job in jobs:
+        jid = job.get("id")
+        if (type(jid) is not int or jid < 1 or jid in ids
+                or not job.get("name") or job.get("status") != "completed"
+                or not job.get("conclusion")
+                or job.get("run_attempt") != attempt
+                or job.get("head_sha") != str(run.get("head_sha") or "").lower()
+                or job.get("workflow_path") != run.get("path")
+                or job.get("workflow_event") != run.get("event")
+                or job.get("workflow_head_branch") != run.get("head_branch")
+                or job.get("workflow_pull_requests") != pull_request_numbers(run)):
+            return []
+        ids.add(jid)
+    return jobs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", required=True)
@@ -358,6 +413,8 @@ def main() -> int:
         help="Release Verdict invocation event; evidence is derived explicitly from this mode.",
     )
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--reuse-completed-from", type=Path,
+                        help="Optional previous polling observation only; never use for final verdict.")
     args = parser.parse_args()
 
     repository = args.repository.strip()
@@ -401,6 +458,18 @@ def main() -> int:
     else:
         raise SystemExit("workflow-run pagination exceeded safety bound")
 
+    previous = {}
+    if args.reuse_completed_from:
+        try:
+            previous = json.loads(args.reuse_completed_from.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            # Missing or invalid optimization input always falls back to live collection.
+            previous = {}
+    poll_scope = {
+        "repository": repository, "head_sha": head_sha, "head_branch": head_branch,
+        "event_name": event_name, "pull_request": pr_number,
+    }
+    reused_runs = 0
     jobs = []
     scoped_runs = []
     seen_run_ids = set()
@@ -422,6 +491,11 @@ def main() -> int:
         run_branch = str(run.get("head_branch") or "").strip()
         run_event = str(run.get("event") or "").strip()
         associated_prs = pull_request_numbers(run)
+        reused = reusable_completed_poll_jobs(previous, run, poll_scope)
+        if reused:
+            jobs.extend(reused)
+            reused_runs += 1
+            continue
 
         for page in range(1, MAX_JOB_PAGES + 1):
             payload = gh_json(
@@ -481,6 +555,7 @@ def main() -> int:
         "scope_mode": scope_mode,
         "workflow_run_count": len(seen_run_ids),
         "job_count": len(jobs),
+        "poll_reused_completed_runs": reused_runs,
         # Preserve the legacy key so the release-verdict parser remains unchanged.
         "check_runs": jobs,
         "run_admission_diagnostics": summarize_run_admission(scoped_runs, jobs),
@@ -490,7 +565,8 @@ def main() -> int:
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         "EXACT_HEAD_ACTION_JOBS: PASS "
-        f"scope={scope_mode} runs={result['workflow_run_count']} jobs={result['job_count']}"
+        f"scope={scope_mode} runs={result['workflow_run_count']} jobs={result['job_count']} "
+        f"poll_reused_completed_runs={reused_runs}"
     )
     for row in result["run_admission_diagnostics"]["rows"]:
         if row["state"] in {"STARTUP_FAILURE", "NO_JOB_EVIDENCE"}:
