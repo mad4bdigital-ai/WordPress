@@ -346,6 +346,13 @@
       "tests/supplier-document-trust-registry-runtime.php"
     ]
   },
+  "6fbf8d6feb255fb30ee2fc6f45804ec2abd0bb378e06d31c47c40cd0af50c66a": {
+    "reason": "File-level existing lifecycle dependencies and effects unchanged, as verified against the previous extracted profile excluding line positions. CRM direct-call guard now rejects ambiguous or mismatched order identity before existing effects.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
   "72bad36048725f1a8fd592fa9480166ea6eb4d8b06bcac061ffe14e89b7dc2d0": {
     "reason": "Read-only published authored LiteSpeed flag inventory; failure is distinguished from empty results; no flag mutation or cache authorization.",
     "scope": "shared_runtime",
@@ -730,6 +737,13 @@
       "tests/dfsb-first-party-runtime-binding.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
+    ]
+  },
+  "d9368d024f7d3d25f3acd1ed1b8f1266fe881c2737c153b88d51def833fe3920": {
+    "reason": "Four additional reads of existing Woo order metadata verify form, submission, source and rate identity; four associated dynamic calls and existing effects unchanged. Source reconciliation fixture exercises ambiguous and mismatched discovered and supplied orders and throws on any CRM effect. No new runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
