@@ -92,7 +92,22 @@ class AdaptiveSourceOwnership(unittest.TestCase):
       b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n  \n  add_action('admin_post_mad4b_adaptive_presentation_scan'",
       b"add_action('shutdown',[__CLASS__,'flush_presentation_changes'],12);\n\n  add_action('admin_post_mad4b_adaptive_presentation_scan'")
     self.assertEqual(candidate.count(reviewed_delta[0]),1)
-    self.assertEqual(candidate.replace(*reviewed_delta,1),(ROOT/p).read_bytes())
+    # Exact reviewed successor plus the explicitly tested worker-state correction.
+    normalized=candidate.replace(*reviewed_delta,1)
+    heartbeat_delta=(
+      b"  return self::manifest()?'vps_local_chromium':'not_configured';",
+      b"  // A manifest is a historical artifact, not evidence of a running worker.\n  return 'not_configured';")
+    self.assertEqual(normalized.count(heartbeat_delta[0]),1)
+    normalized=normalized.replace(*heartbeat_delta,1)
+    queue_deltas=[
+      (b"return is_array($q)?array_slice(array_values($q),0,50):[];", b"return is_array($q)?array_values($q):[];"),
+      (b"    update_option(self::QUEUE,array_slice(array_values($jobs),0,50),false);", b"    $jobs=array_values($jobs);\n    if(strlen(serialize($jobs))>180000)return ['ok'=>false,'error'=>'queue_payload_oversize'];\n    update_option(self::QUEUE,$jobs,false);"),
+      (b"   $serialized=maybe_serialize(array_slice(array_values($jobs),0,50));", b"   // Preserve every queued revision; an oversize write must fail, not evict older work.\n   $serialized=maybe_serialize(array_values($jobs));"),
+    ]
+    for old,new in queue_deltas:
+     self.assertEqual(normalized.count(old),1)
+     normalized=normalized.replace(old,new,1)
+    self.assertEqual(normalized,(ROOT/p).read_bytes())
    elif p==discovery:
     pagination=json.loads((META.parent/'source-scan-pagination-review-20261203.json').read_text())
     self.assertEqual(pagination['contract'],'mad4b.adaptive-document-pagination-review.v1')

@@ -911,6 +911,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
   },
+  "fd49f4e7785b9290b2595866565c34c0e95d238a57e10b49827c0d5fc507137d": {
+    "reason": "Exact scanner profile from artifact 16574092412 for mutate_queue on e93ff0e7d60f8e37e17dd45aa7578d13a94306b3. Retains existing options-row transaction, lock, rollback and exact source-token acknowledgement. Removes silent fifty-job truncation while preserving the 180000-byte write guard. Hermetic queue regression verifies retention of 65 jobs, bounded dispatch and acknowledgement of the oldest matching revision. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/contract.php"
+    ]
+  },
   "fdf0f6ba35e7fb4935ec7bef5bd8e5a5fb8d8230085693858b347024e5e4300d": {
     "reason": "Blocked checkpoint persistence verifies exact readback; registry preparation never deletes history or proceeds on failed write, while explicit recovery may verify removal. Fixture exercises failed persistence, deletion fallback, blocked readback and binding history across environments. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
