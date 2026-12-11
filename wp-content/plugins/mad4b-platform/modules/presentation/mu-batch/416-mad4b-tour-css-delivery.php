@@ -5,13 +5,12 @@
  * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 3) . '/includes/class-mad4b-tour-presentation-runtime-data.php';
 final class MAD4B_Tour_CSS_Delivery_V1 {
     private static ?array $policy = null;
     public static function policy():array {
         if (self::$policy !== null) return self::$policy;
-        $file = WPMU_PLUGIN_DIR . '/mad4b-tour-css-delivery.policy.json';
-        if (!is_file($file) || is_link($file) || @filesize($file)>2048) return self::$policy=[];
-        $j=json_decode((string)file_get_contents($file),true);
+        $j = MAD4B_Tour_Presentation_Runtime_Data::policy('mad4b_tour_css_delivery_policy_v1', 'mad4b-tour-css-delivery.policy.json');
         $host=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
         if (!is_array($j) || ($j['contract']??'')!=='mad4b.tour-css-delivery.v1'
             || !in_array(($j['site']??null),[$host,'@current'],true)) return self::$policy=[];
@@ -87,7 +86,9 @@ final class MAD4B_Tour_CSS_Delivery_V1 {
         return add_query_arg('mad4b_ev',$epoch.'-'.$size.'-'.$hashes[$file],$src);
     }
     public static function boot():void {
-        add_filter('style_loader_src',[self::class,'version'],9999,1);
+        // Fingerprint generated Elementor CSS before Experience's asset revision.
+        // Explicit ordering preserves the former MU-first URL when plugin load order changes.
+        add_filter('style_loader_src',[self::class,'version'],9998,1);
     }
 }
 MAD4B_Tour_CSS_Delivery_V1::boot();
