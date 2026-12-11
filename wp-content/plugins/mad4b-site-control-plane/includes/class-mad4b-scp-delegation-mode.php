@@ -240,6 +240,21 @@ final class MAD4B_SCP_Delegation_Mode {
      * status/read/CLI/anonymous requests. Never re-enable a revoked agent or
      * subject, or rebind a subject owned by another agent.
      */
+    public static function content_actor_provisioning_allowed( $environment, $gate ) {
+        if ( ! in_array( $environment, array( 'local', 'development', 'staging', 'production' ), true )
+            || ! is_array( $gate ) || true !== ( $gate['effective'] ?? null )
+            || $environment !== ( $gate['environment'] ?? null )
+            || true !== ( $gate['site_profile_configured'] ?? null )
+            || true !== ( $gate['site_profile_governed_write_ready'] ?? null )
+            || false !== ( $gate['explicit_kill_switch'] ?? null ) ) return false;
+        // The existing explicit Production automatic policy is the opt-in.
+        // Manual or disabled Production must never provision new principals.
+        if ( 'production' === $environment )
+            return true === ( $gate['production_mutation_enabled'] ?? null )
+                && true === ( $gate['production_auto_enable'] ?? null );
+        return true;
+    }
+
     public static function ensure_content_actor( $identity, $validated_prepared_dispatch = false ) {
         if ( self::DELEGATED !== self::mode_for_identity( $identity ) )
             return new WP_Error( 'mad4b_delegation_mode_invalid', 'Delegation actor only applies to verified user mode.' );
@@ -301,10 +316,20 @@ final class MAD4B_SCP_Delegation_Mode {
             ? sanitize_key( (string) MAD4B_SCP_Environment::effective() )
             : ( function_exists( 'wp_get_environment_type' )
                 ? sanitize_key( (string) wp_get_environment_type() ) : 'unknown' );
-        // Provisioning is deliberately staged until independently approved
-        // and exercised against a real authenticated MCP request.
-        if ( 'staging' !== $environment )
-            return new WP_Error( 'mad4b_delegation_provision_environment_denied', 'Automatic delegated content enrollment is enabled only for staging.' );
+        // Use the effective site policy rather than a Staging-only route.
+        // Identity, subject revocation, exact grants and write scope remain
+        // independently enforced by the surrounding execution path.
+        if ( ! self::content_actor_provisioning_allowed( $environment, $gate ) )
+            return new WP_Error( 'mad4b_delegation_provision_environment_denied', 'Effective site policy does not permit automatic delegated content enrollment.' );
+
+        // Resolve every required mount before creating or modifying a principal.
+        // A missing second mount must not leave a disabled orphan or partial grants.
+        $needed = array( 'mad4b-content', 'mad4b-write' );
+        foreach ( $needed as $server ) {
+            if ( ! class_exists( 'MAD4B_SCP_Servers' )
+                || 'core' !== MAD4B_SCP_Servers::provider_for_ability( $server, 'mad4b/content-apply-bundle' ) )
+                return new WP_Error( 'mad4b_delegation_mount_unavailable', 'Delegated content ability is not mounted on the requested server.' );
+        }
 
         $slug = 'mad4b-delegated-user-' . (int) $user->ID;
         $actor = MAD4B_SCP_Agent_Registry::get_agent_by_slug( $slug );
@@ -325,10 +350,9 @@ final class MAD4B_SCP_Delegation_Mode {
 
         // Only a reviewed, site-mounted exact content ability. Do not grant
         // arbitrary admin, filesystem, plugin, Developer or publication tools.
-        $needed = array( 'mad4b-content', 'mad4b-write' );
         foreach ( $needed as $server ) {
-            if ( ! class_exists( 'MAD4B_SCP_Servers' )
-                || 'core' !== MAD4B_SCP_Servers::provider_for_ability( $server, 'mad4b/content-apply-bundle' ) )
+            // Recheck immediately before grant mutation in case the mount changed.
+            if ( 'core' !== MAD4B_SCP_Servers::provider_for_ability( $server, 'mad4b/content-apply-bundle' ) )
                 return new WP_Error( 'mad4b_delegation_mount_unavailable', 'Delegated content ability is not mounted on the requested server.' );
             $present = MAD4B_SCP_Agent_Registry::grants_for_agent( $actor['id'], $server );
             $found = false;

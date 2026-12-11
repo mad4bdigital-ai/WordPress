@@ -128,6 +128,23 @@ final class MAD4B_SCP_Package_Route_Resolver {
             'contract'=>'mad4b.release-route-dimensions.v1',
             'source'=>['kind'=>$source,'reference'=>$reference,'selection_valid'=>$selection_valid,
                 'immutable_source_verified'=>false,'local_observation'=>$local_observation],
+            // Verification providers are declared independently of deployment admission.
+            // Availability of the external CLI is not observed by WordPress.
+            'source_verification_providers'=>[
+                ['id'=>'exact_git_archive','source_compatible'=>$source==='local_integration',
+                    'verification_boundary'=>'external_cli','runtime_availability_verified'=>false,
+                    'host_signature_required_for_observation'=>false,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+                ['id'=>'github_release','source_compatible'=>$github_source,
+                    'verification_boundary'=>'external_release_verifier','runtime_availability_verified'=>false,
+                    'cryptographic_attestation_required_for_verified_release'=>true,
+                    'host_signature_required_for_observation'=>false,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+                ['id'=>'legacy_host_preflight','source_compatible'=>$selection_valid,
+                    'verification_boundary'=>'enrolled_host','runtime_availability_verified'=>false,
+                    'host_signature_required_for_observation'=>true,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+            ],
             'build_providers'=>[
                 ['id'=>'host_local_builder','source_compatible'=>$source==='local_integration',
                     'provider_registration_verified'=>false,'requires_exact_host_source'=>true],
