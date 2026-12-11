@@ -20,6 +20,8 @@ on:
       - 'wp-content/plugins/mad4b-platform/includes/class-mad4b-platform-legacy-owner.php'
       - 'tests/mad4b-platform-legacy-owner-hermetic.php'
       - 'tests/mad4b-contact-page-whatsapp-hermetic.php'
+      - 'tests/mad4b-visitor-state-fetch-hermetic.js'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-visitor-state-batch.php'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/425-mad4b-contact-page-dynamic.php'
       - 'wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php'
       - 'wp-content/plugins/mad4b-platform/modules/services/097-service-channel-policy.php'
@@ -142,6 +144,7 @@ jobs:
             done
             php tests/mad4b-platform-legacy-owner-hermetic.php
             php tests/mad4b-contact-page-whatsapp-hermetic.php
+            node tests/mad4b-visitor-state-fetch-hermetic.js
             php tests/mad4b-native-service-policy-hermetic.php
             for mode in commerce presentation presentation_unadmitted disabled presentation_portable presentation_unadmitted_portable presentation_partial_legacy presentation_partial presentation_native_with_unused_legacy pickup-portable pickup-legacy pickup-existing pickup-partial rate-parent-portable rate-parent-legacy rate-parent-existing rate-parent-no-language rate-asset-legacy rate-asset-portable rate-asset-unrelated selection-asset-portable stay-provider-portable stay-provider-legacy stay-provider-existing stay-provider-partial stay-provider-presentation stay-provider-disabled stay-provider-conflict selection-asset-unadmitted selection-asset-conflict selection-asset-protected selection-asset-qa form-scope-discovery provider-native-partial; do
               php tests/mad4b-booking-v2-form6-readonly-hermetic.php "$mode" | grep -q "\"passed\":true"

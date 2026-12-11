@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Visitor Preference State Batch
- * Version: 1.2.2
+ * Version: 1.4.6
  * Description: One private read for independent market-country and passport preference states. Does not mutate any state.
  */
 defined('ABSPATH') || exit;
@@ -74,14 +74,14 @@ final class MAD4B_Visitor_State_Batch {
         // Executed by the HTML parser as soon as the first real switcher renders.
         // No request when native Elementor/JetEngine visibility prevents rendering.
         return $output . '<script id="mad4b-visitor-state-early-trigger" data-no-optimize="1">'
-            . 'window.MAD4BVisitorPreferenceBatch?.read();</script>';
+            . 'window.MAD4BVisitorPreferenceBatch?.read()?.catch(function(){});</script>';
     }
     public static function head(): void {
         if (get_option('mad4b_visitor_preference_batch_v1','off') !== 'on') return;
         if (is_admin() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST)) return;
         $url = admin_url('admin-ajax.php?action=mad4b_visitor_preference_state');
         echo '<script id="mad4b-visitor-preference-batch" data-no-optimize="1">';
-        echo '(function(){"use strict";var promise=null;window.MAD4BVisitorPreferenceBatch={read:function(){if(promise)return promise;promise=fetch('.wp_json_encode($url).',{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}}).then(function(response){if(!response.ok)throw Error("preference_state_unavailable");return response.json()}).then(function(result){if(!result||!result.success||result.data?.contract!=="mad4b.visitor-preferences.batch.v1")throw Error("preference_state_invalid");return result.data}).catch(function(error){promise=null;throw error});return promise},notify:function(){if(this._pending)return;this._pending=true;var self=this;Promise.resolve().then(function(){self._pending=false;document.dispatchEvent(new CustomEvent("header-preferences:state"));});}}})();';
+        echo '(function(){"use strict";var promise=null;window.MAD4BVisitorPreferenceBatch={read:function(){if(promise)return promise;var ctl=new AbortController();var timer=setTimeout(function(){ctl.abort()},6500);promise=fetch('.wp_json_encode($url).',{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:ctl.signal}).then(function(response){if(!response.ok)throw Error("preference_state_unavailable");return response.json()}).then(function(result){if(!result||!result.success||result.data?.contract!=="mad4b.visitor-preferences.batch.v1")throw Error("preference_state_invalid");return result.data}).catch(function(error){promise=null;throw error}).finally(function(){clearTimeout(timer)});return promise},notify:function(){if(this._pending)return;this._pending=true;var self=this;Promise.resolve().then(function(){self._pending=false;document.dispatchEvent(new CustomEvent("header-preferences:state"));});}}})();';
         echo '</script>' . "\n";
     }
 }
