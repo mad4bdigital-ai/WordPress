@@ -5,6 +5,7 @@
  * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 3) . '/includes/class-mad4b-tour-presentation-runtime-data.php';
 add_action('wp_head', static function (): void {
     if (is_admin() || !is_singular('tours-and-activities') || wp_doing_ajax() ||
         (defined('REST_REQUEST') && REST_REQUEST) || isset($_GET['elementor-preview'])) return;
@@ -25,17 +26,14 @@ add_action('wp_head', static function (): void {
         if (!in_array($status, ['draft','pending','future','publish'], true) ||
             !current_user_can('edit_post', $id)) return;
     } elseif ($status !== 'publish') return;
-    $policy = WPMU_PLUGIN_DIR . '/mad4b-tour-visibility-recovery.policy.json';
-    $cfg = is_file($policy) && !is_link($policy) && filesize($policy) < 2048
-        ? json_decode((string) file_get_contents($policy), true) : null;
+    $cfg = MAD4B_Tour_Presentation_Runtime_Data::policy('mad4b_tour_visibility_recovery_policy_v1', 'mad4b-tour-visibility-recovery.policy.json');
     if (!is_array($cfg) || !in_array(($cfg['site'] ?? null), [$host, '@current'], true)) return;
     $mode = $cfg['mode'] ?? 'off';
     if ($mode !== 'active' && !($mode === 'canary' &&
         ($_GET['mad4b_tour_visibility_canary'] ?? null) === '1')) return;
-    $asset = WPMU_PLUGIN_DIR . '/assets/mad4b-tour-visibility-recovery.js';
-    if (!is_file($asset) || !is_readable($asset)) return;
-    $src = content_url('mu-plugins/assets/mad4b-tour-visibility-recovery.js');
-    $src = add_query_arg('ver', (string) filemtime($asset), $src);
+    $asset = MAD4B_Tour_Presentation_Runtime_Data::visibility_asset();
+    if (!$asset) return;
+    $src = add_query_arg('ver', $asset['version'], $asset['url']);
     echo '<script id="mad4b-tour-visibility-recovery-js" data-no-optimize="1" data-no-defer="1" data-cfasync="false" defer src="'
        . esc_url($src) . '"></script>' . "\n";
 }, 8);

@@ -1,6 +1,7 @@
 <?php
 if(!isset($argv[1])){
- foreach(['native','legacy-loaded','legacy-present-unloaded','other-directory'] as $mode){$p=proc_open([PHP_BINARY,__FILE__,$mode],[0=>STDIN,1=>STDOUT,2=>STDERR],$pipes);if(!is_resource($p)||proc_close($p)!==0)exit(1);}exit(0);
+ foreach(['native','legacy-loaded','legacy-present-unloaded','other-directory'] as $mode){$p=proc_open([PHP_BINARY,__FILE__,$mode],[0=>STDIN,1=>STDOUT,2=>STDERR],$pipes);if(!is_resource($p)||proc_close($p)!==0)exit(1);}
+ $p=proc_open([PHP_BINARY,__DIR__.'/mad4b-tour-presentation-runtime-data-hermetic.php'],[0=>STDIN,1=>STDOUT,2=>STDERR],$pipes);exit(is_resource($p)?proc_close($p):1);
 }
 function check($v,$label){if(!$v)throw new RuntimeException($label);}
 define('ABSPATH',__DIR__);
@@ -40,6 +41,29 @@ try{
   check(count($GLOBALS['hooks'])===$before+($present?0:1),'no duplicate callback '.$legacy);
   check(end($GLOBALS['hooks'])===[$hook,$priority,1],'callback timing '.$legacy);
  }
+ // The CSS delivery owner must precede Experience's same-priority asset revision
+ // independently of which regular plugin WordPress loads first.
+ $css='416-mad4b-tour-css-delivery.php';
+ $cssNative=$native.$css;
+ if($mode==='legacy-loaded'){
+  // Legacy installations keep the actual existing owner and its priority.
+  file_put_contents(WPMU_PLUGIN_DIR.'/'.$css, <<<'LEGACY'
+<?php add_filter('style_loader_src',static function($src){return $src;},9999,1);
+LEGACY
+  );
+  require WPMU_PLUGIN_DIR.'/'.$css;
+ }
+ $before=count($GLOBALS['hooks']);
+ if(!MAD4B_Platform_Legacy_Owner_V1::loaded($css))require_once $cssNative;
+ if($mode==='legacy-loaded'){
+  check(count($GLOBALS['hooks'])===$before,'CSS legacy owner not duplicated');
+ }else{
+  check(count($GLOBALS['hooks'])===$before+1,'CSS native owner registered');
+  check(end($GLOBALS['hooks'])===['style_loader_src',9998,1],'CSS delivery before Experience asset revision');
+ }
+ check(str_contains($main,"!MAD4B_Platform_Legacy_Owner_V1::loaded('".$css."')"),'CSS owner entrypoint guard');
+ $experience=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-experience/src/presentation/modules/377-mad4b-elementor-css-revision.php');
+ check(str_contains($experience,"add_filter('style_loader_src','mad4b_experience_local_asset_revision',9999,2)"),'Experience downstream revision priority');
  foreach(['../other/311-mad4b-explore-global-contrast.php','portable-modules/../391-jetengine-carousel-unique-slides.php','/391-jetengine-carousel-unique-slides.php','portable-modules\\311-mad4b-explore-global-contrast.php'] as $bad)check(!MAD4B_Platform_Legacy_Owner_V1::loaded_relative($bad),'invalid relative owner path');
  check(!MAD4B_Platform_Legacy_Owner_V1::loaded($callbacks[2][0]),'basename API remains root-only');
  echo 'PASS '.$mode.' guarded paths '.count($guards).' and 3 callback owners'.PHP_EOL;

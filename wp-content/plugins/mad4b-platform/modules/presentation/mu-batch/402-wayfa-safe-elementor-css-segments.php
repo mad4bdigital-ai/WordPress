@@ -5,6 +5,7 @@
  * Description: Merge adjacent native generated Elementor post CSS only, preserving native style order, source files, and fail-safe fallback.
  */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 3) . '/includes/class-mad4b-tour-presentation-runtime-data.php';
 
 final class MAD4B_Tour_CSS_Segments_V2 {
     private static bool $planned = false;
@@ -14,9 +15,7 @@ final class MAD4B_Tour_CSS_Segments_V2 {
     private static bool $probe = false;
 
     private static function policy():array {
-        $path = WPMU_PLUGIN_DIR.'/mad4b-tour-css-segments.policy.json';
-        if (!is_file($path) || is_link($path) || filesize($path)>2048)return [];
-        $p=json_decode((string)file_get_contents($path),true);
+        $p = MAD4B_Tour_Presentation_Runtime_Data::policy('mad4b_tour_css_segments_policy_v2', 'mad4b-tour-css-segments.policy.json');
         $host=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
         if (!is_array($p)||($p['contract']??'')!=='mad4b.tour-css-segments.v2'
             || !in_array(($p['site']??null),['@current',$host],true))return [];
