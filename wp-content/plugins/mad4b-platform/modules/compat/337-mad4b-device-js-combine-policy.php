@@ -37,7 +37,8 @@ final class MAD4B_Device_JS_Combine_V1 {
   return is_array($data)?$data:[];
  }
  public static function policy_matches(array $data,array $identity):bool {
-  if(!$identity||($data['site_uuid']??'')!==($identity['site_uuid']??null)
+  if(empty($identity['site_uuid'])||empty($identity['host'])||!in_array($identity['environment']??'',['staging','production'],true)
+   ||($data['site_uuid']??'')!==($identity['site_uuid']??null)
    ||($data['site_host']??'')!==($identity['host']??null)||!is_array($data['routes']??null))return false;
   if(($data['contract']??'')==='mad4b.js.route-policy.v1')return self::legacy_scope($identity);
   return ($data['contract']??'')==='mad4b.js.route-policy.v2'
