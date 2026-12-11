@@ -52,8 +52,19 @@ function company_ajax_destination_term() {
     }
     $path = wp_parse_url($uri, PHP_URL_PATH);
     if (!is_string($path) || $path === '') { return null; }
-    $slug = basename(untrailingslashit($path));
-    if (!preg_match('/^[a-z0-9_-]+$/D', $slug)) { return null; }
+    // Decode only UTF-8 octets, not ASCII delimiters or percent escapes.
+    // Canonical slugs are obtained through WordPress rather than guessed from language.
+    $normalize_segment = static function (string $segment): ?string {
+        if ($segment === '' || preg_match('/%(?![89a-f][0-9a-f])/i', $segment)) return null;
+        $value = preg_replace_callback('/(?:%[89a-f][0-9a-f])+/i',
+            static fn(array $match): string => rawurldecode($match[0]), $segment);
+        if (!is_string($value) || preg_match('/^[\p{L}\p{M}\p{N}_-]+$/uD', $value) !== 1) return null;
+        return $value;
+    };
+    $request_parts = explode('/', trim(untrailingslashit($path), '/'));
+    foreach ($request_parts as $part) if ($normalize_segment($part) === null) return null;
+    $slug = sanitize_title($normalize_segment((string)end($request_parts)));
+    if ($slug === '') return null;
     $terms = get_terms([
         'taxonomy' => 'destinations',
         'slug' => $slug,
@@ -68,14 +79,14 @@ function company_ajax_destination_term() {
         $canonical = wp_parse_url($permalink, PHP_URL_PATH);
         if (!is_string($canonical)) { continue; }
         $target_parts = explode('/', trim(untrailingslashit($canonical), '/'));
-        $request_parts = explode('/', trim(untrailingslashit($path), '/'));
         if (count($target_parts) !== count($request_parts)) { continue; }
         $aliases = get_option('company_destination_path_aliases', []);
         if (!is_array($aliases)) { $aliases = []; }
         $matches = true;
         foreach ($target_parts as $position => $segment) {
             $provided = $request_parts[$position] ?? '';
-            if ($provided === $segment) { continue; }
+            $canonical_segment = $normalize_segment($segment);
+            if ($canonical_segment !== null && $normalize_segment($provided) === $canonical_segment) { continue; }
             // Explicitly configured historical slug aliases, not fuzzy matching.
             if (!isset($aliases[$provided]) || $aliases[$provided] !== $segment ||
                 !preg_match('/^[a-z0-9_-]+$/D', $provided)) {

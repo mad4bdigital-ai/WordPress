@@ -35,6 +35,8 @@ def main():
     assert "destination-demand-rank-engine.php" in BRIDGE.read_text()
     import subprocess
     subprocess.run(["php", str(ROOT / "tests/destination-demand-ranking/native-owner-hermetic.php")], check=True)
+    subprocess.run(["php", str(ROOT / "tests/destination-demand-ranking/ajax-path-hermetic.php")], check=True)
+    subprocess.run(["node", str(ROOT / "tests/destination-demand-ranking/consent-sticky-hermetic.js")], check=True)
     data = json.loads(MAP_CONTRACT.read_text())
     entries = data["ordered_entries"]
     assert data["expected_count"] == len(entries)
