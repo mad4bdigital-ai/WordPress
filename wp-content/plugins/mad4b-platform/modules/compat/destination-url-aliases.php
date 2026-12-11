@@ -160,3 +160,63 @@ add_action('template_redirect',static function(){
     $target=mad4b_destination_archive_alias_target_v1((string)($_SERVER['REQUEST_URI']??''));
     if($target!==''&&wp_safe_redirect($target,301,'MAD4B-Destination-Archive-Alias'))exit;
 },-11999);
+
+
+/**
+ * Explicit, language-scoped aliases for non-pretty taxonomy archive links.
+ * Each installation supplies its own map; an absent map has no effect.
+ * A key is the exact request path plus one taxonomy query parameter.
+ */
+function mad4b_taxonomy_query_alias_key_v1(string $uri): ?array {
+    $u=wp_parse_url($uri);
+    if(!is_array($u)||isset($u['fragment'])||!isset($u['path'],$u['query'])
+        ||$u['path']===''||$u['path'][0]!=='/'||strlen($uri)>2048)return null;
+    $q=explode('&',$u['query']);
+    if(count($q)!==1)return null;
+    $pair=explode('=',$q[0],2);
+    if(count($pair)!==2)return null;
+    [$tax,$slug]=array_map('rawurldecode',$pair);
+    if(!preg_match('/^[a-zA-Z0-9_-]+$/D',$tax)||$slug===''
+        ||preg_match('~[\x00-\x20/\\\\?#&=+]~u',$slug)!==0)return null;
+    return [$u['path'],$tax,$slug];
+}
+function mad4b_taxonomy_query_alias_target_v1(string $uri,string $lang): string {
+    if($lang===''||!defined('ICL_SITEPRESS_VERSION'))return '';
+    $map=get_option('mad4b_taxonomy_query_aliases_v1',[]);
+    if(!is_array($map)||!isset($map[$lang])||!is_array($map[$lang]))return '';
+    $key=mad4b_taxonomy_query_alias_key_v1($uri);
+    if($key===null)return '';
+    [$path,$tax,$slug]=$key;
+    // Destinations already have their own publication-aware compatibility provider.
+    if($tax==='destinations')return '';
+    $obj=get_taxonomy($tax);
+    if(!$obj||!$obj->publicly_queryable||$obj->query_var!==$tax||$obj->rewrite!==false)return '';
+    $rules=$map[$lang][$tax][$path]??null;
+    if(!is_array($rules)||!isset($rules[$slug])||!is_array($rules[$slug]))return '';
+    $rule=$rules[$slug];$id=$rule['term_id']??null;$canonical=$rule['slug']??null;
+    if(!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1
+        ||!is_string($canonical)||$canonical===''||$canonical===$slug||array_key_exists($canonical,$rules))return '';
+    $term=WP_Term::get_instance((int)$id,$tax);
+    if(!$term instanceof WP_Term||$term->taxonomy!==$tax||$term->slug!==$canonical)return '';
+    $actual=apply_filters('wpml_element_language_code',null,[
+        'element_id'=>(int)$term->term_taxonomy_id,'element_type'=>'tax_'.$tax]);
+    if($actual!==$lang)return '';
+    $url=get_term_link($term,$tax);
+    if(!is_string($url)||mad4b_taxonomy_query_alias_key_v1($url)!==[$path,$tax,$canonical])return '';
+    $home=wp_parse_url((string)get_option('home'));$target=wp_parse_url($url);
+    if(!is_array($home)||!is_array($target)||!isset($home['scheme'],$home['host'],$target['scheme'],$target['host'])
+        ||!in_array(strtolower($target['scheme']),['http','https'],true)
+        ||strtolower($home['scheme'])!==strtolower($target['scheme'])
+        ||strtolower($home['host'])!==strtolower($target['host'])
+        ||($home['port']??null)!==($target['port']??null)
+        ||isset($target['user'])||isset($target['pass'])||isset($target['fragment']))return '';
+    return $url;
+}
+// Resolve before WPML's main-query slug translation; no query or access-policy rewrite.
+add_action('parse_request',static function(){
+    if(is_admin()||wp_doing_ajax()||!in_array($_SERVER['REQUEST_METHOD']??'',['GET','HEAD'],true))return;
+    $lang=apply_filters('wpml_current_language',null);
+    if(!is_string($lang))return;
+    $target=mad4b_taxonomy_query_alias_target_v1((string)($_SERVER['REQUEST_URI']??''),$lang);
+    if($target!==''&&wp_safe_redirect($target,301,'MAD4B-Taxonomy-Query-Alias'))exit;
+},-1);
