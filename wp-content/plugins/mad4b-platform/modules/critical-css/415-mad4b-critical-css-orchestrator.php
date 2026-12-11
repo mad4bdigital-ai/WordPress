@@ -44,7 +44,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
 
     private static function entries(): array {
         // Company-specific manifests, never a file copied from another site.
-        // v1 remains compatible with the earlier Wayfatours release. v2
+        // v1 remains compatible with the earlier site-local release. v2
         // additionally binds route, WPML locale, Elementor graph and CSS epoch.
         $host = strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST));
         $key = get_current_blog_id() . '|' . $host;
@@ -211,7 +211,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
         if (!is_string($critical) || stripos($critical, '</style') !== false) return $buffer;
 
         // Fetch priority is measured per verified site+locale+route candidate.
-        // Missing/invalid values keep the Wayfatours-proven low default.
+        // Missing/invalid values keep the previously measured low default.
         $priority=(string)($meta['css_fetch_priority']??'low');
         if (!in_array($priority,['low','auto','high'],true)) $priority='low';
         $safeUrl = esc_url($url);
