@@ -27,7 +27,9 @@ function shared_offer_mad4b_context(){
   &&!empty($site['site_uuid'])
   &&hash_equals((string)$site['site_uuid'],(string)$market['site_uuid'])
   &&sanitize_key((string)$market['profile_id'])===(string)$market['profile_id']
-  &&isset($market['language'])&&isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$market['language']]);
+  &&isset($market['language'])
+  &&class_exists('MAD4B_SCP_Market_Profiles')&&method_exists('MAD4B_SCP_Market_Profiles','enabled_languages')
+  &&isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$market['language']]);
  if($market_ok && function_exists('shared_offer_verified_market')){
   $stored=shared_offer_verified_market($market['profile_id']);
   $market_ok=!empty($stored)&&($stored['contract']??'')==='mad4b.market-profiles.v1'&&($stored['revision']??null)===($market['revision']??null)&&($stored['site_uuid']??'')===($market['site_uuid']??'');
