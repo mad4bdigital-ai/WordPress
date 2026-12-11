@@ -486,6 +486,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
+  "a1059c3b9edcb8178ac9a14aa6fb8382e1b6f8855e9de20ff70c14751125a188": {
+    "reason": "Native package fallback has byte-identical canonical MU engine logic. Existing WP_Query visibility and prepared read-only relationship SELECT, distinct translated/original IDs and request-local memo are retained; fixture verifies language restoration on success, SQL error and query exception. Source evidence only, not a runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/destination-demand-ranking/native-index-hermetic.php"
+    ]
+  },
   "a159f9e52c0735c7368d6a741187b02e22628cbc18e94f263cac848b4d7367ac": {
     "reason": "Native CLI evidence import verifies nonempty site identity, freshness and complete check inventory, rejects stale evidence and requires exact option readback. Fixture exercises denial and failed persistence as well as valid storage; no live site mutation or authorization.",
     "scope": "shared_runtime",
