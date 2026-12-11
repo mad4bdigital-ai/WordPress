@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.44
+ * Version: 0.2.45
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.44';
+ public const VERSION='0.2.45';
  public static function installed():bool {return true;}
 }
 
@@ -121,7 +121,7 @@ add_action('plugins_loaded',static function():void {
         if(!class_exists($owner,false)&&is_readable($file))require_once $file;
     }
     $file=__DIR__.'/modules/services/311-mad4b-explore-global-contrast.php';
-    if(is_readable($file))require_once $file;
+    if(!MAD4B_Platform_Legacy_Owner_V1::loaded_relative('portable-modules/311-mad4b-explore-global-contrast.php') && is_readable($file))require_once $file;
 },15);
 
 require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
@@ -171,10 +171,10 @@ add_action('plugins_loaded',static function():void{
 },34);
 
 // Native owner for the former JetEngine carousel MU presentation hook.
-require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('391-jetengine-carousel-unique-slides.php')) require_once __DIR__.'/modules/presentation/jetengine-carousel-unique-slides.php';
 
 // Native tour share first-paint presentation owner.
-require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-share-dropbar-first-paint.php')) require_once __DIR__.'/modules/presentation/tour-share-dropbar-first-paint.php';
 
 // Batch-owned native presentation hooks; original MU sources quarantined after parity check.
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-shared-icon-styles.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';

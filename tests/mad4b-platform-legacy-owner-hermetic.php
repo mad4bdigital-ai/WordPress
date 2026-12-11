@@ -17,5 +17,30 @@ try{
  $c='MAD4B_Favourites_OptIn_Policy_V1';check((new ReflectionClass($c))->getFileName()===($mode==='legacy-loaded'?WPMU_PLUGIN_DIR.'/':$native).$names[0],'actual owner');
  $main=file_get_contents($root.'/mad4b-platform.php');preg_match_all("~^require_once __DIR__\\.'(/modules/presentation/mu-batch/[^']+)';~m",$main,$unguarded);check(!$unguarded[0],'no unconditional batch load');
  preg_match_all("~MAD4B_Platform_Legacy_Owner_V1::loaded\\('([^']+)'\\)\\) require_once __DIR__\\.'(/modules/presentation/mu-batch/[^']+)'~",$main,$guards,PREG_SET_ORDER);check(count($guards)>0,'guard discovery');foreach($guards as $g)check($g[1]===basename($g[2])&&is_file($root.$g[2]),'matching source identity');
- echo 'PASS '.$mode.' guarded paths '.count($guards).PHP_EOL;
-}finally{foreach([$tmp.'/mu',$tmp.'/other'] as $dir){foreach(glob($dir.'/*') as $file)unlink($file);rmdir($dir);}rmdir($tmp);}
+ // Real callback-only legacy owners (including a nested portable owner).
+ $callbacks=[
+  ['391-jetengine-carousel-unique-slides.php','modules/presentation/jetengine-carousel-unique-slides.php','wp_print_footer_scripts',1],
+  ['mad4b-tour-share-dropbar-first-paint.php','modules/presentation/tour-share-dropbar-first-paint.php','wp_head',0],
+  ['portable-modules/311-mad4b-explore-global-contrast.php','modules/services/311-mad4b-explore-global-contrast.php','wp_head',90],
+ ];
+ mkdir(WPMU_PLUGIN_DIR.'/portable-modules',0700);
+ foreach($callbacks as [$legacy,$relative,$hook,$priority]){
+  $nested=str_contains($legacy,'/');$method=$nested?'loaded_relative':'loaded';
+  $guard="MAD4B_Platform_Legacy_Owner_V1::{$method}('{$legacy}')";
+  check(str_contains($main,'!'.$guard),'actual entrypoint owner guard '.$legacy);
+  if($mode!=='native'){
+   if(!$nested)copy(dirname(__DIR__).'/wp-content/mu-plugins/'.$legacy,WPMU_PLUGIN_DIR.'/'.$legacy);
+   else file_put_contents(WPMU_PLUGIN_DIR.'/'.$legacy,"<?php add_action('wp_head',static function(){},90);");
+  }
+  if($mode==='legacy-loaded')require WPMU_PLUGIN_DIR.'/'.$legacy;
+  if($mode==='other-directory'&&$nested){file_put_contents($tmp.'/other/'.basename($legacy),"<?php // unrelated nested owner\n");require $tmp.'/other/'.basename($legacy);}
+  $before=count($GLOBALS['hooks']);$present=MAD4B_Platform_Legacy_Owner_V1::$method($legacy);
+  check($present===($mode==='legacy-loaded'),'exact callback owner '.$legacy);
+  if(!$present)require_once $root.'/'.$relative;
+  check(count($GLOBALS['hooks'])===$before+($present?0:1),'no duplicate callback '.$legacy);
+  check(end($GLOBALS['hooks'])===[$hook,$priority,1],'callback timing '.$legacy);
+ }
+ foreach(['../other/311-mad4b-explore-global-contrast.php','portable-modules/../391-jetengine-carousel-unique-slides.php','/391-jetengine-carousel-unique-slides.php','portable-modules\\311-mad4b-explore-global-contrast.php'] as $bad)check(!MAD4B_Platform_Legacy_Owner_V1::loaded_relative($bad),'invalid relative owner path');
+ check(!MAD4B_Platform_Legacy_Owner_V1::loaded($callbacks[2][0]),'basename API remains root-only');
+ echo 'PASS '.$mode.' guarded paths '.count($guards).' and 3 callback owners'.PHP_EOL;
+}finally{if(is_dir($tmp.'/mu/portable-modules')){foreach(glob($tmp.'/mu/portable-modules/*') as $file)unlink($file);rmdir($tmp.'/mu/portable-modules');}foreach([$tmp.'/mu',$tmp.'/other'] as $dir){foreach(glob($dir.'/*') as $file)unlink($file);rmdir($dir);}rmdir($tmp);}
