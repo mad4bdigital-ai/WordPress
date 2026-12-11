@@ -21,6 +21,7 @@ check($c::origin_provider()==='unavailable','no provider');
 check($m->invoke(null,['/tours-and-activities/'],[])['status']==='unavailable','unavailable receipt');
 define('LSCWP_V','fixture');
 check($c::origin_provider()==='native_litespeed_web','native provider selected');
+check($c::summary()['origin_provider']==='native_litespeed_web'&&!$c::summary()['schema_ready'],'summary reports actual provider without claiming schema readiness');
 $r=$m->invoke(null,['/ar/tours-and-activities/%d8%a7/'],[]);
 check($r['status']==='queued_native_litespeed'&&$r['queued_paths']===1,'canonical Arabic path queued');
 check(MAD4B_Cache_Lifecycle_V1::$queued===[['https://example.test/ar/tours-and-activities/%d8%a7/'],'page_dependency_origin'],'native ledger receives exact URL');
