@@ -112,7 +112,7 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
  }
  public static function queue(): array {
   $q=get_option(self::QUEUE,[]);
-  return is_array($q)?array_slice(array_values($q),0,50):[];
+  return is_array($q)?array_values($q):[];
  }
  public static function notification_feed(): array {
   $v=get_option(self::FEED,[]);
@@ -162,7 +162,9 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
    // Isolated PHP fixtures have no WordPress DB; never use in live runtime.
    if(defined('ABSPATH') && str_starts_with(ABSPATH,'/mock/')){
     $jobs=self::queue();$value=$mutation($jobs);
-    update_option(self::QUEUE,array_slice(array_values($jobs),0,50),false);
+    $jobs=array_values($jobs);
+    if(strlen(serialize($jobs))>180000)return ['ok'=>false,'error'=>'queue_payload_oversize'];
+    update_option(self::QUEUE,$jobs,false);
     return ['ok'=>true,'value'=>$value];
    }
    return ['ok'=>false,'error'=>'db_api_unavailable'];
@@ -183,7 +185,8 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
    $jobs=maybe_unserialize($raw);
    if(!is_array($jobs))throw new RuntimeException('queue_source_corrupt');
    $value=$mutation($jobs);
-   $serialized=maybe_serialize(array_slice(array_values($jobs),0,50));
+   // Preserve every queued revision; an oversize write must fail, not evict older work.
+   $serialized=maybe_serialize(array_values($jobs));
    if(!is_string($serialized) || strlen($serialized)>180000)
     throw new RuntimeException('queue_payload_oversize');
    if($serialized!==$raw){
@@ -418,7 +421,8 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
    && ($w['site_host']??'')===$identity['host']
    && ($w['status']??'')==='active'
    && $at>=time()-3600 && $at<=time()+120) return 'vps_local_chromium';
-  return self::manifest()?'vps_local_chromium':'not_configured';
+  // A manifest is a historical artifact, not evidence of a running worker.
+  return 'not_configured';
  }
  public static function summary(): array {
   $feed=self::notification_feed();$routes=self::manifest();$statuses=[];

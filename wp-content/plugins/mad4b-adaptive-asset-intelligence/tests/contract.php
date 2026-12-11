@@ -3,7 +3,7 @@
 error_reporting(E_ALL);
 // Exact isolated queue fixture, never a live WordPress DB.
 define('ABSPATH','/mock/');
-define('WP_CONTENT_DIR','/tmp/wp-content');
+define('WP_CONTENT_DIR',sys_get_temp_dir().'/mad4b-worker-fixture-'.bin2hex(random_bytes(8)));
 define('WP_CLI',true);
 $GLOBALS['opts']=['mad4b_scp_brand_context_profile_v1'=>['site_uuid'=>'e5e64bca-ed62-48d2-b2b3-dff693cd702a','brand_id'=>'4f422f41f1564dc2a687326ac7c21634']];
 $GLOBALS['events']=[];$GLOBALS['env']='staging';$GLOBALS['site']='https://tours.dev.mad4b.com';
@@ -52,6 +52,19 @@ check(($stale['error']??'')==='source_revision_changed' && count($c::queue())===
 $resolved=$c::acknowledge_worker('/tours-and-activities/','native','current approved fallback',$new_token);
 check(!empty($resolved['ok']) && count($c::queue())===0,
  'Only current original native resolution retires the queued revision');
+// The batch limit limits dispatch, not durable pending revisions.
+$priorOpts=$GLOBALS['opts'];$priorEvents=$GLOBALS['events'];
+for($i=0;$i<65;$i++){
+ $queued=$c::mark_dirty('coverage_test','/coverage-'.$i.'/',false);
+ check(!empty($queued['queued']),'queue_coverage_'.$i);
+}
+check(count($c::queue())===65,'all pending revisions retained beyond fifty');
+check(count($c::due_worker_jobs(25))===25,'bounded dispatch remains intact');
+$oldest=$c::queue()[64];
+check($oldest['path']==='/coverage-0/','oldest pending job retained');
+$result=$c::acknowledge_worker($oldest['path'],'native','fixture exact proof',$oldest['source_token']);
+check(!empty($result['ok'])&&count($c::queue())===64,'oldest retained revision acknowledged by exact token');
+$GLOBALS['opts']=$priorOpts;$GLOBALS['events']=$priorEvents;
 $source_uuid=$c::uuid();
 $GLOBALS['env']='production';
 check($c::scope(),'production works for the exact registered installed company');
@@ -65,6 +78,17 @@ $GLOBALS['siteurl']='https://wayfatours.com';
 check($c::scope() && $c::host()==='wayfatours.com','independent Wayfa production scope');
 check($c::uuid()!==$source_uuid,'different tenants retain distinct UUIDs');
 check($c::worker_state()==='not_configured','company without native worker does not pretend a worker is active');
+$manifestDir=dirname($c::MANIFEST);
+check(mkdir($manifestDir,0700,true),'isolated manifest fixture directory');
+try {
+ $manifest=['site_uuid'=>$c::uuid(),'site_host'=>$c::host(),'routes'=>[['path'=>'/','locale'=>'en','devices'=>['mobile'=>['status'=>'certified','expires'=>time()+300,'assets'=>[]]]]]];
+ check(file_put_contents($c::MANIFEST,json_encode($manifest))!==false,'manifest fixture written');
+ check(count($c::manifest())===1,'historical manifest remains visible');
+ check($c::worker_state()==='not_configured','manifest without heartbeat cannot claim active worker');
+} finally {
+ unlink($c::MANIFEST);rmdir($manifestDir);rmdir(WP_CONTENT_DIR);
+}
+
 $GLOBALS['opts']['mad4b_adaptive_asset_worker_heartbeat_v1']=[
  'site_uuid'=>$c::uuid(),'site_host'=>$c::host(),'status'=>'active','last_run'=>time()];
 check($c::worker_state()==='vps_local_chromium','correct fresh company worker heartbeat is accepted');

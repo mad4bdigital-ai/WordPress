@@ -81,6 +81,7 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         self::$results['local_asset_owners']=self::group([
             ['modules/compat/335-mad4b-self-governing-css.php',['MAD4B_Autonomous_CSS_V1'],'class'],
             ['modules/integrations/336-mad4b-litespeed-local-provider.php',['MAD4B_LSC_Local_Provider_V1'],'class'],
+            ['modules/compat/337-mad4b-device-js-combine-policy.php',['MAD4B_Device_JS_Combine_V1'],'class'],
         ],[],[],false);
     }
     public static function boot_compatibility_helpers(): void {
