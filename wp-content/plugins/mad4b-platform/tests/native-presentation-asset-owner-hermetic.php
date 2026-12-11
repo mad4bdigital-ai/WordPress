@@ -25,3 +25,28 @@ foreach(['product-native-navigation'=>'product-navigation.css','header-control-a
  check($rows[0][3]===hash_file('sha256',$file),$handle.'_content_version');
  check(!is_file($root.'/legacy-mu-tree/top-level-assets/'.$name),$handle.'_legacy_copy_removed');
 }
+
+/* The standard plugin loader restores the same CSS owner as the MU deployment. */
+define('WPMU_PLUGIN_DIR',__DIR__.'/nonexistent-mu-fixture');
+define('ELEMENTOR_VERSION','4.3.5');define('LSCWP_V','7.1');
+function did_action($hook){return $GLOBALS['fixture_init_done']&&$hook==='init'?1:0;}
+function get_option($key,$default=false){return $GLOBALS['asset_options'][$key]??$default;}
+function untrailingslashit($v){return rtrim($v,'/');}
+function wp_parse_url($v,$part=-1){return parse_url($v,$part);}
+function wp_get_environment_type(){return 'staging';}
+function wp_is_uuid($v){return $v==='12345678-1234-4321-8123-123456789abc';}
+$GLOBALS['fixture_init_done']=false;
+$GLOBALS['asset_options']=['home'=>'https://fixture.invalid','mad4b_scp_brand_context_profile_v1'=>['site_uuid'=>'12345678-1234-4321-8123-123456789abc'],'litespeed.conf.optm-css_comb'=>'1','litespeed.conf.cache-mobile'=>'1'];
+require $root.'/includes/class-mad4b-native-presentation-loader.php';
+$loader=MAD4B_Native_Presentation_Loader_V1::class;
+$loader::boot_local_asset_owners();
+check(class_exists('MAD4B_Autonomous_CSS_V1',false)&&class_exists('MAD4B_LSC_Local_Provider_V1',false),'ordinary_css_owners_loaded');
+check(count($hooks['plugins_loaded'][30])===1&&count($hooks['wp'][109])===1,'original_css_hook_priorities');
+$loader::boot_local_asset_owners();
+check(count($hooks['plugins_loaded'][30])===1&&count($hooks['wp'][109])===1,'existing_owner_not_duplicated');
+foreach($hooks['plugins_loaded'][30] as $cb)$cb();
+check(count($hooks['wp'][104])===1,'provider_boot_before_render');
+check(MAD4B_LSC_Local_Provider_V1::local_css_eligible(),'local_css_eligible_with_native_bundle_and_no_conflicting_optimizer');
+$GLOBALS['asset_options']['litespeed.conf.optm-css_async']='1';
+check(!MAD4B_LSC_Local_Provider_V1::local_css_eligible(),'existing_async_conflict_preserves_native_fallback');
+check(str_contains(file_get_contents($root.'/mad4b-platform.php'),"'boot_local_asset_owners'],15"),'standard_entrypoint_before_provider_boot');

@@ -148,6 +148,8 @@
       "files": [
         "wp-content/plugins/mad4b-platform/mad4b-platform.php",
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-native-presentation-loader.php",
+        "wp-content/plugins/mad4b-platform/modules/compat/335-mad4b-self-governing-css.php",
+        "wp-content/plugins/mad4b-platform/modules/integrations/336-mad4b-litespeed-local-provider.php",
         "wp-content/plugins/mad4b-platform/modules/compat/001-mad4b-shared-presentation-provider.php",
         "wp-content/plugins/mad4b-platform/modules/compat/354-mad4b-jetengine-brand-dynamic-tags.php",
         "wp-content/plugins/mad4b-platform/modules/compat/product-navigation.php",
