@@ -24,7 +24,7 @@ function get_post_meta($id,$key,$single=true){return $GLOBALS['test_value'];}
 $GLOBALS['wpdb']=new class {
  public string $termmeta='wp_termmeta';public string $postmeta='wp_postmeta';public string $posts='wp_posts';public string $last_error='';
  public array $ids=[10,11,12,13];
- function get_col($query){return $this->ids;}
+ function get_col($query){if(!str_starts_with(trim($query),'SELECT DISTINCT '))throw new RuntimeException('Discovery must remain read-only');return $this->ids;}
  function prepare($sql,...$args){return $sql;}
  function get_var($query){return $GLOBALS['test_raw'];}
 };
