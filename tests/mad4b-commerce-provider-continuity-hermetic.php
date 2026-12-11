@@ -1,14 +1,32 @@
 <?php
 // Standalone, no WordPress, HTTP or live writes.
+// The dependency gate executes fixtures without arguments. Exercise every case.
+if (!isset($argv[1])) {
+    foreach (['facet','facet-present','destination-native','destination-legacy-deny','destination-missing','fx','fx-bad-required'] as $case) {
+        $process=proc_open([PHP_BINARY,__FILE__,$case],[0=>STDIN,1=>STDOUT,2=>STDERR],$pipes);
+        if (!is_resource($process) || proc_close($process)!==0) exit(1);
+    }
+    exit(0);
+}
 define('ABSPATH',__DIR__);define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-commerce';$core=$root.'/legacy-mu-tree/shared-product-core';$mode=$argv[1]??'fx';
 function check($ok,$why){if(!$ok)throw new RuntimeException($why);}
 function add_action(...$args){} function add_filter(...$args){}
-if($mode==='facet'){
+if($mode==='facet'||$mode==='facet-present'){
  function get_woocommerce_currency(){return 'USD';}function apply_filters($h,$v){return $v;}function current_time($f){return '2026-12-11';}
- function get_posts($args){throw new RuntimeException('catalog scan without provider');}
+ if($mode==='facet-present'){
+  define('ARRAY_A','ARRAY_A');
+  function shared_lab_tour_price_resolve($id){return ['status'=>'available','best'=>['final'=>$id===11?100:200],'currency'=>'USD'];}
+  function pricing_currency_convert($amount,$from,$to){return $amount;}
+  function get_posts($args){check($args['post_status']==='publish','published tours only');return [11,12];}
+  function update_meta_cache($type,$ids){check($type==='post'&&$ids===[11,12],'request-local meta prime');}
+  $GLOBALS['wpdb']=new class{public $postmeta='fixture_postmeta';function prepare($sql,$key){check(str_starts_with($sql,'SELECT ')&&$key==='related_tour_id','read-only relation scan');return $sql;}function get_results($sql,$format){return [['post_id'=>21,'meta_value'=>'11']];}};
+ }else{function get_posts($args){throw new RuntimeException('catalog scan without provider');}}
  require $core.'/adapters/presentation-catalog-price-facet-v1.php';
- check(shared_presentation_catalog_price_facet_index_v1()===['valid'=>false,'quotes'=>[],'currency'=>'USD'],'absent resolver');
+ if($mode==='facet-present'){
+  check(shared_presentation_catalog_price_facet_index_v1()===['valid'=>true,'quotes'=>[11=>100.0,12=>200.0],'currency'=>'USD'],'canonical quotes preserved');
+  check(!isset($GLOBALS['mad4b_catalog_rate_lookup_v1']),'temporary relation map cleared');
+ }else check(shared_presentation_catalog_price_facet_index_v1()===['valid'=>false,'quotes'=>[],'currency'=>'USD'],'absent resolver');
 }elseif(str_starts_with($mode,'destination')){
  class WP_Term{} function get_term($id,$tax){return $id===1||$id===2?new WP_Term:null;}
  function get_term_meta($id,$key,$single){return $id===2?'0':'1';}

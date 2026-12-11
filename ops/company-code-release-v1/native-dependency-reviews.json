@@ -301,6 +301,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "5c4c2fdc35a9cd4ad0ec44dcbe5921bcdfee9cefc34935a28fb12061f81b7b2a": {
+    "reason": "Native catalog price facet retains the existing WPML request key and read-only related-tour SELECT; the new missing-provider check prevents a scan or indicative price without canonical quote and FX providers. Fixture exercises absent provider, positive two-tour canonical quotes, request-local meta priming, read-only SQL and temporary map cleanup. CI source evidence only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-commerce-provider-continuity-hermetic.php"
+    ]
+  },
   "6601eb7f86343c0bdfabc6ded772aa67cfb880da3ce60f257feb0a2379cfe7ad": {
     "reason": "Restored Master 1.0.1 composite inspection classifies raw gallery storage, local attachment files and external dependencies. Native-only fixture covers valid and missing IDs, local and remote paths and invalid traversal without content writes.",
     "scope": "shared_runtime",
@@ -505,6 +512,13 @@
     "scope": "web_only",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/tour-woo-gallery-admission-hermetic.php"
+    ]
+  },
+  "a5d825a56745b2740f32fe5fa9adcd18ef490633af645eda0991fb67087c9ad4": {
+    "reason": "FX refresh retains existing tenant binding, freshness check, file lock, required EUR/EGP/GBP validation and atomic snapshot/state persistence. Extended non-ISO provider symbols are excluded; invalid required rates still reject and preserve the previous snapshot. Isolated mocked provider fixture tests both outcomes and confirms the reader uses the writer path. No live execution authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-commerce-provider-continuity-hermetic.php"
     ]
   },
   "a614880672d6d1056d16a49e4516cdd6ba00d510810d6ce807d2eafef48bd456": {
