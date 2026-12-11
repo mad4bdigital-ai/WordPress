@@ -11,6 +11,24 @@ final class MAD4B_SCP_Native_Presentation_Adapters {
     use MAD4B_SCP_Native_Responsive_Observation;
     use MAD4B_SCP_Native_WP_Policy_Observation;
     use MAD4B_SCP_Native_Visibility_Observation;
+    /** Read registered native field definitions, not UI layout rows.
+     * Preserve last-match semantics and unknown fields. Older opaque
+     * providers retain their native API. */
+    public static function option_field_type($page,string $key): ?string {
+        if(!is_object($page)||$key===''||!is_callable([$page,'get_field_type_by_name']))return null;
+        $rows=$page->meta_box??null;
+        if(!is_array($rows)){
+            $type=$page->get_field_type_by_name($key);
+            return is_string($type)&&$type!==''?$type:null;
+        }
+        $type=null;
+        foreach($rows as $row){
+            if(!is_array($row)||($row['name']??null)!==$key)continue;
+            $type=$row['type']??null;
+        }
+        return is_string($type)&&$type!==''?$type:null;
+    }
+
     private static ?WeakMap $query_results=null;
     private static bool $observing=false;
     private static ?WeakMap $listing_queries=null;
