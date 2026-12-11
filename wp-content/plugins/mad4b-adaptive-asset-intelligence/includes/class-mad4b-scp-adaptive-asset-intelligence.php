@@ -418,7 +418,8 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
    && ($w['site_host']??'')===$identity['host']
    && ($w['status']??'')==='active'
    && $at>=time()-3600 && $at<=time()+120) return 'vps_local_chromium';
-  return self::manifest()?'vps_local_chromium':'not_configured';
+  // A manifest is a historical artifact, not evidence of a running worker.
+  return 'not_configured';
  }
  public static function summary(): array {
   $feed=self::notification_feed();$routes=self::manifest();$statuses=[];
