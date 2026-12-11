@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Projects an already-proven original Fluent Forms contact reference onto
@@ -19,7 +20,7 @@ final class RequestContactEvidence
     public static function preview(int $requestId):array|\WP_Error
     {
         global $wpdb;
-        if(!current_user_can('manage_options')||!ContactBridge::ready())
+        if(!LifecycleAccess::can('commerce_manage_crm')||!ContactBridge::ready())
             return new \WP_Error('request_contact_access_denied');
         $request=RequestReview::read($requestId);
         if(is_wp_error($request))return $request;

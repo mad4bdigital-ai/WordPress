@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Site-bound company business intent, inherited from native Woo CPT identity
@@ -179,7 +180,7 @@ final class CompanyCommercePolicy
      */
     public static function replace(array $payload,string $intent):array|\WP_Error {
         global $wpdb;
-        if(!current_user_can('manage_options')||!current_user_can('manage_woocommerce'))
+        if(!LifecycleAccess::can('commerce_manage_policies'))
             return self::problem('policy_permission_denied');
         $ctx=self::context();
         if(is_wp_error($ctx))return $ctx;

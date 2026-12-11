@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class IntakeCaseApi
 {
@@ -10,13 +11,13 @@ final class IntakeCaseApi
     }
     public static function routes():void
     {
-        $permission=static fn()=>current_user_can('manage_options')&&
+        $permission=static fn()=>LifecycleAccess::can('commerce_manage_operations')&&
             RequestReview::enabled();
         register_rest_route('commerce-composition/v1',
             '/intake-cases/(?P<request_id>[1-9][0-9]*)/order-draft',[
             [
                 'methods'=>\WP_REST_Server::READABLE,
-                'permission_callback'=>static fn()=>current_user_can('manage_options')&&
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_operations')&&
                     current_user_can('manage_woocommerce')&&RequestReview::enabled(),
                 'callback'=>static function(\WP_REST_Request $r) {
                     $date=$r->get_param('travel_date');
@@ -30,7 +31,7 @@ final class IntakeCaseApi
             ],
             [
                 'methods'=>\WP_REST_Server::CREATABLE,
-                'permission_callback'=>static fn()=>current_user_can('manage_options')&&
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_operations')&&
                     current_user_can('manage_woocommerce')&&RequestReview::enabled(),
                 'callback'=>static function(\WP_REST_Request $r) {
                     if((array)$r->get_json_params()||

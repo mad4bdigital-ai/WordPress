@@ -84,7 +84,11 @@ final class RequestAdvancePayments
         add_filter('fluentform/find_submission',static function($entry,$fid){
             if(!\Commerce\Composition\LifecycleAccess::can('commerce_manage_advances')||!is_object($entry))return $entry;
             $orders=self::findBySource((int)$fid,(int)$entry->id,2);
-            if($orders)$entry->request_advance_receipt=self::result($orders[0]);return $entry;
+            if(count($orders)>1){
+                unset($entry->request_advance_receipt);
+                $entry->request_advance_receipt_state='advance_duplicate_receipts_require_review';
+            }elseif(count($orders)===1)$entry->request_advance_receipt=self::result($orders[0]);
+            return $entry;
         },30,2);
     }
     /**
@@ -218,6 +222,11 @@ final class RequestAdvancePayments
         self::renderAdvanceAdminColumn($key,$order);
     }
     /** Distinguish payment progress without confirming delivery or booking. */
+    public static function pickupProviderFormMatches(int $fid):bool {
+        return $fid>0 && class_exists('MAD4B_Booking_Pickup_Fields',false) &&
+            defined('MAD4B_Booking_Pickup_Fields::FORM_ID') &&
+            $fid===(int)\MAD4B_Booking_Pickup_Fields::FORM_ID;
+    }
     public static function isFullDueNow($order):bool {
         if(!self::isAdvance($order))return false;
         $money=$order->get_meta('_request_advance_money');
@@ -677,7 +686,7 @@ final class RequestAdvancePayments
             // validated saved response; travel logistics are not shipping.
             // The source identity was verified above, and this remains
             // attached to the Woo order even on a cartless order-pay URL.
-            if($fid===6 && class_exists('MAD4B_Booking_Pickup_Fields',false)){
+            if(self::pickupProviderFormMatches($fid)){
                 $location=\MAD4B_Booking_Pickup_Fields::order_payload(
                     $data['_mad4b_booking_pickup_v1']??null,$source,$rate);
                 if($location)$o->update_meta_data('_mad4b_booking_pickup_v1',$location);

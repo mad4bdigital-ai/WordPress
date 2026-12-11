@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class WorkflowApi
 {
@@ -14,12 +15,12 @@ final class WorkflowApi
             [
                 'methods'=>\WP_REST_Server::READABLE,
                 'callback'=>[self::class,'definitions'],
-                'permission_callback'=>static fn()=>current_user_can('manage_options')
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_run_workflows')
             ],
             [
                 'methods'=>\WP_REST_Server::CREATABLE,
                 'callback'=>[self::class,'execute'],
-                'permission_callback'=>static fn()=>current_user_can('manage_options'),
+                'permission_callback'=>static fn($request)=>WorkflowActions::authorized((string)$request['action_key']),
                 'args'=>[
                     'action_key'=>['required'=>true,'type'=>'string'],
                     'payload'=>['required'=>false,'type'=>'object']

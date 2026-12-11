@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Read-only product identity from the INSTALLED CPT Product Integration.
@@ -11,7 +12,7 @@ final class ServiceProductIdentity
 {
     public static function inspect(int $sourceId):array|\WP_Error
     {
-        if (!current_user_can('manage_options') ||
+        if (!LifecycleAccess::can('commerce_manage_operations') ||
             !current_user_can('manage_woocommerce'))
             return new \WP_Error('source_identity_operator_required');
 

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class WorkflowJobsApi
 {
@@ -14,7 +15,7 @@ final class WorkflowJobsApi
             [
                 'methods'=>\WP_REST_Server::CREATABLE,
                 'callback'=>[self::class,'submit'],
-                'permission_callback'=>static fn()=>current_user_can('manage_options'),
+                'permission_callback'=>static fn($request)=>WorkflowActions::authorized((string)$request['action_key']),
                 'args'=>[
                     'action_key'=>['required'=>true,'type'=>'string'],
                     'payload'=>['required'=>true,'type'=>'object']
@@ -23,7 +24,7 @@ final class WorkflowJobsApi
             [
                 'methods'=>\WP_REST_Server::READABLE,
                 'callback'=>[self::class,'listing'],
-                'permission_callback'=>static fn()=>current_user_can('manage_options'),
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_run_workflows'),
                 'args'=>[
                     'page'=>['type'=>'integer','default'=>1,'minimum'=>1],
                     'page_size'=>['type'=>'integer','default'=>20,'minimum'=>1,'maximum'=>100],
@@ -34,7 +35,7 @@ final class WorkflowJobsApi
         register_rest_route('commerce-composition/v1','/workflow-jobs/(?P<job_id>[1-9][0-9]*)',[
             'methods'=>\WP_REST_Server::READABLE,
             'callback'=>[self::class,'status'],
-            'permission_callback'=>static fn()=>current_user_can('manage_options')
+            'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_run_workflows')
         ]);
     }
     public static function submit(\WP_REST_Request $request):\WP_REST_Response|\WP_Error

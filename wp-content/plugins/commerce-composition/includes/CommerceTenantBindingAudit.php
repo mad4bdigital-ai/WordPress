@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Read-only source binding status. Never rebinds company configuration
@@ -77,7 +78,7 @@ final class CommerceTenantBindingAudit
     {
         register_rest_route(self::ROOT,'/management/commerce-binding-audit',[
             'methods'=>\WP_REST_Server::READABLE,
-            'permission_callback'=>static fn()=>current_user_can('manage_options')
+            'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_view_lifecycle')
                 &&current_user_can('manage_woocommerce'),
             'callback'=>static function(){
                 $response=new \WP_REST_Response(self::inspect(),200);

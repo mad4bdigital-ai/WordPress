@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Tenant-bound, read-oriented admin REST facade. The canonical Site Profile
@@ -132,7 +133,7 @@ final class CompanyManagementRest
     }
     /** Administrative read scope shared with source-owned engine diagnostics. */
     public static function inspectorContext():array|\WP_Error {
-        if(!current_user_can('manage_options'))
+        if(!LifecycleAccess::can('commerce_manage_operations'))
             return new \WP_Error('management_engine_admin_required');
         return self::context();
     }

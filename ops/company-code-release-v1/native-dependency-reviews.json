@@ -226,6 +226,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "46adbc1a846c2586f66de5a9e22a8e2d35ebb30093841ef836047431853de77c": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Actual Fluent submission callback fixture verifies ambiguous advance receipts suppress the first payment link and unauthorized viewers receive no projection; native datastore queries and tax/status contracts retained. No new runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php"
+    ]
+  },
   "48ac9b45ec0cfbf1493a5769aad140d0150c9c08b716d3d2beafb1b0616dc271": {
     "reason": "Native ranking queries distinct published password-free tours using exact local destinations and WPML language. Fixture verifies argument order, duplicate IDs, unrelated taxonomy rejection and error fallback.",
     "scope": "web_only",
@@ -344,6 +351,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "6fbf8d6feb255fb30ee2fc6f45804ec2abd0bb378e06d31c47c40cd0af50c66a": {
+    "reason": "File-level existing lifecycle dependencies and effects unchanged, as verified against the previous extracted profile excluding line positions. CRM direct-call guard now rejects ambiguous or mismatched order identity before existing effects.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
   "72bad36048725f1a8fd592fa9480166ea6eb4d8b06bcac061ffe14e89b7dc2d0": {
@@ -550,6 +564,13 @@
       "wp-content/plugins/mad4b-platform/tests/tour-rate-register-editor-hermetic.php"
     ]
   },
+  "a6ce76846a2ff5f0de50275c4fe00e78588a407062bcf38c1f5266e4d21ee652": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Acknowledgement mapping uses existing lifecycle configuration, original saved entry and validated recipient field. Fixture covers mapped, absent, empty, invalid and payment reference cases; no new write or runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
   "a7798083507071e2ddd504b19a348202e8ec41bc4191cabbc2da8e7162eace1c": {
     "reason": "Native topology cron uses a connection-scoped DB mutex and non-autoload derived checkpoint and completed snapshot options; partial records are never eligible for fallback binding. Fixture proves exact resumable accumulator, runtime no synchronous document scan, competing worker exclusion, failed option write preservation, promotion, generation invalidation and live query fingerprint. No commercial content or profile mutations. CI evidence only.",
     "scope": "shared_runtime",
@@ -738,6 +759,20 @@
       "tests/dfsb-first-party-runtime-binding.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
+    ]
+  },
+  "d9368d024f7d3d25f3acd1ed1b8f1266fe881c2737c153b88d51def833fe3920": {
+    "reason": "Four additional reads of existing Woo order metadata verify form, submission, source and rate identity; four associated dynamic calls and existing effects unchanged. Source reconciliation fixture exercises ambiguous and mismatched discovered and supplied orders and throws on any CRM effect. No new runtime grant.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
+  "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
+    "reason": "Existing file-level dependency and effect multiset unchanged. Pickup form match uses the existing provider constant; isolated actual consumer fixture covers provider absent, missing constant and alternate ID.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {

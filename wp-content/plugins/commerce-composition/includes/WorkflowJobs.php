@@ -62,8 +62,7 @@ final class WorkflowJobs
             return new \WP_Error('workflow_queue_origin_not_allowed');
         if(!preg_match('/^[A-Za-z0-9._:-]{16,128}$/D',$intentKey))
             return new \WP_Error('workflow_idempotency_key_invalid');
-        if($actorId<1||!($action==='sync_request_lifecycle'
-            ?\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows',$actorId):user_can($actorId,'manage_options')))
+        if($actorId<1||!WorkflowActions::authorized($action,$actorId))
             return new \WP_Error('workflow_actor_not_authorized');
         // Publicly enqueued background jobs must not depend on an HTTP
         // customer's transient Woo session or gain sale/supplier authority.
@@ -145,7 +144,7 @@ final class WorkflowJobs
     public static function status(int $id,int $viewerId):array|\WP_Error
     {
         global $wpdb;
-        if($id<1||!self::ready()||$viewerId<1||!user_can($viewerId,'manage_options'))
+        if($id<1||!self::ready()||$viewerId<1||!LifecycleAccess::can('commerce_run_workflows',$viewerId))
             return new \WP_Error('workflow_job_access_denied');
         $t=self::table();
         $row=$wpdb->get_row($wpdb->prepare(
@@ -166,7 +165,7 @@ final class WorkflowJobs
         string $state=''):array|\WP_Error
     {
         global $wpdb;
-        if($viewerId<1||!user_can($viewerId,'manage_options')||!self::ready())
+        if($viewerId<1||!LifecycleAccess::can('commerce_run_workflows',$viewerId)||!self::ready())
             return new \WP_Error('workflow_jobs_list_access_denied');
         if($state!==''&&!in_array($state,
             ['queued','running','succeeded','failed'],true))
@@ -175,7 +174,12 @@ final class WorkflowJobs
         $pageSize=max(1,min(100,$pageSize));
         $offset=($page-1)*$pageSize;
         $t=self::table();
-        if($state!==''){
+        if(!user_can($viewerId,'manage_options')){
+            $where='actor_id=%d';$params=[$viewerId];
+            if($state!==''){$where.=' AND state=%s';$params[]=$state;}
+            $total=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE $where",...$params));
+            $rows=$wpdb->get_results($wpdb->prepare("SELECT id,actor_id,action_key,state,attempts,error_code,created_utc,updated_utc FROM $t WHERE $where ORDER BY id DESC LIMIT %d OFFSET %d",...array_merge($params,[$pageSize,$offset])),ARRAY_A);
+        }elseif($state!==''){
             $total=(int)$wpdb->get_var($wpdb->prepare(
                 "SELECT COUNT(*) FROM $t WHERE state=%s",$state
             ));
@@ -229,8 +233,7 @@ final class WorkflowJobs
             !hash_equals((string)$row['payload_sha256'],
                 hash('sha256',$row['action_key'].':'.$row['payload_json'])))
             $result=new \WP_Error('workflow_job_payload_integrity_failed');
-        elseif(!($row['action_key']==='sync_request_lifecycle'
-            ?\Commerce\Composition\LifecycleAccess::can('commerce_run_workflows',$actor):user_can($actor,'manage_options')))
+        elseif(!WorkflowActions::authorized($row['action_key'],$actor))
             $result=new \WP_Error('workflow_job_actor_revoked');
         else {
             $previous=get_current_user_id();

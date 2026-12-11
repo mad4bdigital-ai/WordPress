@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 final class RequestReviewApi
 {
@@ -13,8 +14,7 @@ final class RequestReviewApi
         $permissions=static fn()=>RequestReview::authorized()&&
             RequestReview::enabled();
         $taskPermission=static fn()=>$permissions()&&
-            (current_user_can('commerce_manage_request_tasks') ||
-             current_user_can('manage_options'));
+            LifecycleAccess::can('commerce_manage_request_tasks');
         register_rest_route('commerce-composition/v1','/request-reviews',[
             'methods'=>\WP_REST_Server::READABLE,
             'permission_callback'=>$permissions,
@@ -38,19 +38,19 @@ final class RequestReviewApi
             // preview using a site-owned provider registry. Avoid attaching
             // environment-specific capability names to reusable routes.
             'permission_callback'=>static fn()=>
-                current_user_can('manage_options')&&RequestReview::enabled(),
+                LifecycleAccess::can('commerce_manage_operations')&&RequestReview::enabled(),
             'callback'=>[self::class,'supplierReadiness']
         ]);
         register_rest_route('commerce-composition/v1',
             '/request-reviews/(?P<request_id>[1-9][0-9]*)/contact',[
             [
                 'methods'=>\WP_REST_Server::READABLE,
-                'permission_callback'=>static fn()=>current_user_can('manage_options')&&RequestReview::enabled(),
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_crm')&&RequestReview::enabled(),
                 'callback'=>[self::class,'contactPreview']
             ],
             [
                 'methods'=>\WP_REST_Server::CREATABLE,
-                'permission_callback'=>static fn()=>current_user_can('manage_options')&&RequestReview::enabled(),
+                'permission_callback'=>static fn()=>LifecycleAccess::can('commerce_manage_crm')&&RequestReview::enabled(),
                 'callback'=>[self::class,'contactEnsure']
             ]
         ]);

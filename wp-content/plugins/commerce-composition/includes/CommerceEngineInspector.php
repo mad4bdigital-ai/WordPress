@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Admin-only, read-only observation of source-owned commerce and rendering
@@ -169,7 +170,7 @@ final class CommerceEngineInspector
         ];
     }
     public static function routes():void {
-        $auth=static fn()=>current_user_can('manage_options');
+        $auth=static fn()=>LifecycleAccess::can('commerce_view_lifecycle');
         register_rest_route(self::ROOT,'/management/engines',[
             'methods'=>\WP_REST_Server::READABLE,'permission_callback'=>$auth,
             'callback'=>static function(){

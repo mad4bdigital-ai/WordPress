@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace Commerce\Composition;
+require_once __DIR__.'/LifecycleAccess.php';
 
 /**
  * Read-only bridge discovery: review acceptance is not a supplier booking.
@@ -28,7 +29,7 @@ final class RequestSupplierReadiness
         global $wpdb;
         $config=self::providerConfig();
         if(is_wp_error($config))return $config;
-        if(!current_user_can('manage_options')||
+        if(!LifecycleAccess::can('commerce_manage_operations')||
             !current_user_can($config['capability'])||
             !RequestReview::enabled())
             return new \WP_Error('request_supplier_operator_forbidden');

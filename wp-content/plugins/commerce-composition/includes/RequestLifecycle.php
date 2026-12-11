@@ -47,17 +47,31 @@ final class RequestLifecycle
         foreach(['form_id','submission_id','order_id','refund_id'] as $k)if(!is_int($p[$k])||$p[$k]<($k==='form_id'||$k==='submission_id'?1:0))return false;
         return in_array($p['component'],['crm','boards','mail','accounting'],true)&&in_array($p['event'],['request_received','advance_requested','advance_received','refund_recorded','payment_failed','payment_cancelled'],true);
     }
-    /** Only the acknowledgement may fall back to the original saved Form 6 entry.
+    /** Site-owned acknowledgement mapping, independent of payment eligibility.
+     * Absent configuration retains the historical form mapping; an explicitly
+     * empty or invalid mapping never expands the saved-submission fallback. */
+    public static function acknowledgementEmailField(array $p):?string {
+        if(($p['event']??null)!=='request_received'||($p['component']??null)!=='mail'||
+           ($p['order_id']??null)!==0||($p['refund_id']??null)!==0)return null;
+        $config=self::config();$forms=$config['acknowledgement_forms']??null;
+        if(!array_key_exists('acknowledgement_forms',$config))$forms=[6=>'email'];
+        if(!is_array($forms))return null;
+        $fid=$p['form_id']??null;
+        if(!is_int($fid)||$fid<1)return null;
+        $field=$forms[$fid]??null;
+        return is_string($field)&&preg_match('/^[A-Za-z_][A-Za-z0-9_-]{0,79}$/D',$field)?$field:null;
+    }
+    /** Only the acknowledgement may fall back to an explicitly mapped saved form entry.
      * No unverified source, price or payment authority is inferred from submitted fields. */
     public static function jobContext(array $p):array|\WP_Error {
         $ctx=RequestAdvancePayments::submissionContext((int)$p['form_id'],(int)$p['submission_id']);
-        if(!is_wp_error($ctx) || (int)$p['form_id']!==6 || $p['event']!=='request_received'
-            || $p['component']!=='mail' || (int)$p['order_id']!==0 || (int)$p['refund_id']!==0)return $ctx;
+        $emailField=self::acknowledgementEmailField($p);
+        if(!is_wp_error($ctx)||$emailField===null)return $ctx;
         global $wpdb;
         $row=$wpdb->get_row($wpdb->prepare("SELECT form_id,status,response,source_url,created_at FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d",(int)$p['submission_id']),ARRAY_A);
-        if(!$row || (int)$row['form_id']!==6 || in_array($row['status'],['spam','trashed','deleted'],true))return $ctx;
+        if(!$row || (int)$row['form_id']!==(int)$p['form_id'] || in_array($row['status'],['spam','trashed','deleted'],true))return $ctx;
         $data=json_decode($row['response'],true);
-        if(!is_array($data)||!is_string($data['email']??null)||!is_email($data['email']))return $ctx;
+        if(!is_array($data)||!is_string($data[$emailField]??null)||!is_email($data[$emailField]))return $ctx;
         return ['source_id'=>0,'rate_id'=>0,'intent'=>null,'data'=>$data,'row'=>$row];
     }
     public static function travelerAllowed():bool {
@@ -89,7 +103,7 @@ final class RequestLifecycle
         $ctx=self::jobContext($p);if(is_wp_error($ctx))return $ctx;
         $o=$p['order_id']?wc_get_order($p['order_id']):null;
         if($p['order_id']&&(!RequestAdvancePayments::isAdvance($o)||(int)$o->get_meta('_request_submission_id')!==$p['submission_id']||(int)$o->get_meta('_request_form_id')!==$p['form_id']))return new \WP_Error('lifecycle_order_source_mismatch');
-        if(!$o && !($p['form_id']===6&&$p['component']==='mail'&&$p['event']==='request_received')){
+        if(!$o && self::acknowledgementEmailField($p)===null){
             $currentOrders=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);
             if(count($currentOrders)>1)return new \WP_Error('lifecycle_order_source_ambiguous');
             if(count($currentOrders)===1)$o=$currentOrders[0];
@@ -123,7 +137,17 @@ final class RequestLifecycle
     }
     public static function crm(array $p,array $ctx,$o=null):array|\WP_Error {
         if(!function_exists('FluentCrmApi'))return new \WP_Error('lifecycle_crm_missing');
-        if(!$o){$linkedOrders=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);if($linkedOrders)$o=$linkedOrders[0];}
+        if(!$o){
+            $linkedOrders=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);
+            if(count($linkedOrders)>1)return new \WP_Error('lifecycle_order_source_ambiguous');
+            if(count($linkedOrders)===1)$o=$linkedOrders[0];
+        }
+        if($o&&(!RequestAdvancePayments::isAdvance($o)||
+            (int)$o->get_meta('_request_form_id')!==(int)$p['form_id']||
+            (int)$o->get_meta('_request_submission_id')!==(int)$p['submission_id']||
+            (int)$o->get_meta('_request_source_id')!==(int)$ctx['source_id']||
+            (int)$o->get_meta('_request_rate_id')!==(int)$ctx['rate_id']))
+            return new \WP_Error('lifecycle_order_source_mismatch');
         $policy=RequestAdvancePayments::policy($ctx['source_id'],$ctx['rate_id']);$email=$ctx['data'][$policy['email_field']]??null;
         if(!is_string($email)||!is_email($email))return new \WP_Error('lifecycle_contact_email_invalid');
         $contact=FluentCrmApi('contacts')->getContact(strtolower($email));
@@ -280,7 +304,7 @@ final class RequestLifecycle
         $subject=$c[$p['event']].' #'.$p['submission_id'];
         if($brand!=='')$subject.=' — '.$brand;
         $body=$subject."\n\n".$c['notice'];
-        if((int)$p['form_id']===6 && $p['event']==='request_received') {
+        if(self::acknowledgementEmailField($p)!==null) {
             $labels=[
               'en'=>['Your request has been received successfully. Our Reservations team will review your request.','Travel date','Travelers (adults / children / infants)','Estimated price (subject to review)','Price to be confirmed by Reservations.'],
               'es'=>['Hemos recibido tu solicitud. Nuestro equipo de Reservas la revisará.','Fecha de viaje','Viajeros (adultos / niños / bebés)','Precio estimado (sujeto a revisión)','Reservas confirmará el precio.'],
@@ -331,7 +355,7 @@ final class RequestLifecycle
         // verifies a payable advance + an eligible gateway at rendering time.
         // Never embed a raw payment URL in stored/replayed request-body copy.
         $policy=RequestAdvancePayments::policy($ctx['source_id'],$ctx['rate_id']);
-        return ['subject'=>$subject,'body'=>$body,'to'=>$ctx['data'][(int)$p['form_id']===6&&$p['event']==='request_received'?'email':$policy['email_field']]??'','language'=>$lang?:'en','source_id'=>(int)$ctx['source_id']];
+        return ['subject'=>$subject,'body'=>$body,'to'=>$ctx['data'][self::acknowledgementEmailField($p)??$policy['email_field']]??'','language'=>$lang?:'en','source_id'=>(int)$ctx['source_id']];
     }
     public static function sendMail(array $p,array $ctx,$o=null):array|\WP_Error {
         global $wpdb;
@@ -343,7 +367,7 @@ final class RequestLifecycle
     }
     private static function sendMailLocked(array $p,array $ctx,$o=null):array|\WP_Error {
         if(!self::travelerAllowed())return ['status'=>'traveler_notifications_disabled'];
-        $ack=(int)$p['form_id']===6&&$p['event']==='request_received';
+        $ack=self::acknowledgementEmailField($p)!==null;
         if($ack)$o=null; // independent from a Woo order and its payment CTA
         if(!$ack&&$p['event']==='request_received'){
             $advances=RequestAdvancePayments::findBySource((int)$p['form_id'],(int)$p['submission_id'],2);

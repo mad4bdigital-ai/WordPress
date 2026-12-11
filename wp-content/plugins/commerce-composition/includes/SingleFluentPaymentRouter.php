@@ -408,10 +408,24 @@ final class SingleFluentPaymentRouter {
   if(!hash_equals(RequestAdvancePayments::sealIntent($i,$fid)['_request_advance_seal'],$seal))return null;
   return ($i['source_adapter']??'')==='mad4b_single_fluent_router_v1'?$i:null;
  }
+ /** The reference must belong to this exact persisted receipt, not merely the same tour. */
+ public static function referenceMatchesOrder($order,array $reference):bool {
+  if(!($order instanceof \WC_Order)||!RequestAdvancePayments::isAdvance($order))return false;
+  $form=(int)($reference['form_id']??0);$source=(int)($reference['source']??0);
+  if($form<1||$source<1||$form!==(int)$order->get_meta('_request_form_id')||
+     $source!==(int)$order->get_meta('_request_source_id')||
+     (int)($reference['rate']??-1)!==(int)$order->get_meta('_request_rate_id'))return false;
+  $currency=$reference['currency']??null;
+  $money=$order->get_meta('_request_advance_money');
+  return is_string($currency)&&$currency!==''&&$currency===$order->get_currency()&&
+     is_array($money)&&($money['currency']??null)===$currency;
+ }
  public static function annotate($orderId,$fid,$sid):void {
   $i=self::intent((int)$fid,(int)$sid);if(!$i)return;
   $o=wc_get_order((int)$orderId);
   if(!$o||!RequestAdvancePayments::isAdvance($o)||
+     (int)$o->get_meta('_request_form_id')!==(int)$fid||
+     (int)$o->get_meta('_request_submission_id')!==(int)$sid||
      (int)$o->get_meta('_request_source_id')!==(int)$i['tour_id']||
      (int)$o->get_meta('_request_rate_id')!==(int)$i['rate_id'])return;
   $o->update_meta_data('_mad4b_single_fluent_reference_v1',[
@@ -427,6 +441,8 @@ final class SingleFluentPaymentRouter {
   if(!$order instanceof \WC_Order||!RequestAdvancePayments::isAdvance($order))return;
   $m=$order->get_meta('_mad4b_single_fluent_reference_v1');
   if(!is_array($m)||!in_array($m['adapter']??null,['server_rate_v1','server_direct_v1'],true))return;
+  if(!self::referenceMatchesOrder($order,$m))
+   throw new \Exception('The payment reference does not match this receipt.');
   $src=(int)$m['source'];$fid=(int)$m['form_id'];$date=self::date($m['date']??null);
   if(!self::active($src,$fid)||!$date ||
      is_wp_error(self::verifiedTravelDate($date,$src)))
@@ -455,6 +471,7 @@ final class SingleFluentPaymentRouter {
   $m=$o->get_meta('_mad4b_single_fluent_reference_v1');
   if(!is_array($m)||!in_array($m['adapter']??null,
      ['server_rate_v1','server_direct_v1'],true)||
+     !self::referenceMatchesOrder($o,$m)||
      !self::active((int)$m['source'],(int)$m['form_id']))return false;
   if(($m['adapter']??null)==='server_direct_v1' &&
      ((int)($m['rate']??0)!==0||($m['price_source']??null)!=='direct'))
