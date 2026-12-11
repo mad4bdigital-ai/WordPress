@@ -24,7 +24,7 @@ function get_post_meta($id,$key,$single=true){return $GLOBALS['test_value'];}
 $GLOBALS['wpdb']=new class {
  public string $termmeta='wp_termmeta';public string $postmeta='wp_postmeta';public string $posts='wp_posts';public string $last_error='';
  public array $ids=[10,11,12,13];
- function get_col($query){return $this->ids;}
+ function get_col($query){if(!str_starts_with(trim($query),'SELECT DISTINCT '))throw new RuntimeException('Discovery must remain read-only');return $this->ids;}
  function prepare($sql,...$args){return $sql;}
  function get_var($query){return $GLOBALS['test_raw'];}
 };
@@ -58,12 +58,17 @@ fixture('https://wayfatours.com/wp-content/uploads/../private.txt',['local_missi
 fixture($local,['local_missing_count'=>0,'raw_foreign_count'=>1,'issues'=>['gallery_stored_foreign_host']], 'term',$foreignLocal);
 // Signals aggregate distinct WPML families and preserve incomplete scans.
 $GLOBALS['test_value']='101,102,101';$GLOBALS['test_raw']=$GLOBALS['test_value'];
-$signals=MAD4B_Composite_Media_Integrity_V1::signals([]);
+$native=in_array('--native',$argv??[],true);
+if($native && MAD4B_Composite_Media_Integrity_V1::latest_scan_signals()!==null)throw new RuntimeException('Uninitialized scan cache');
+$seed=['provider'=>'other','code'=>'seed'];
+$signals=MAD4B_Composite_Media_Integrity_V1::signals($native?[$seed]:[]);
+if($native){if($signals[0]!==$seed||MAD4B_Composite_Media_Integrity_V1::latest_scan_signals()!==array_slice($signals,1))throw new RuntimeException('Request scan cache isolation');$signals=array_slice($signals,1);$tests++;}
 if(array_column($signals,'code')!==['gallery_shared_across_distinct_posts'])throw new RuntimeException('Distinct family aggregation failed');
 $tests++;
 $GLOBALS['wpdb']->ids=[10,11,12];
 if(MAD4B_Composite_Media_Integrity_V1::signals([])!==[])throw new RuntimeException('Translated family counted twice');
 $tests++;
+if($native && MAD4B_Composite_Media_Integrity_V1::latest_scan_signals()!==[])throw new RuntimeException('Previous scan leaked');
 $GLOBALS['wpdb']->last_error='fixture query failed';
 if(MAD4B_Composite_Media_Integrity_V1::signals([])!==[]||empty($GLOBALS['mad4b_configuration_discovery_incomplete']))throw new RuntimeException('Incomplete scan not preserved');
 $tests++;

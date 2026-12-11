@@ -39,7 +39,11 @@ final class MAD4B_Contact_Page_Dynamic {
    case 'address':$value=trim((string)($source['site_location_address']??''));$href=self::safe_external((string)($source['site_location_address_link']??''));break;
    case 'phone':$value=trim((string)($source['site_whatsapp_num']??''));$href=self::safe_external((string)($source['site_wa_tel_link']??''));break;
    case 'email':$value=sanitize_email((string)($source['site_email']??''));$href=$value?'mailto:'.$value:'';break;
-   case 'whatsapp':$value=trim((string)($source['site_whatsapp_num']??''));$href=self::safe_external((string)($source['site_wa_tel_link']??''));break;
+   case 'whatsapp':
+    $value=trim((string)($source['site_whatsapp_num']??''));
+    $digits=preg_replace('/[^0-9]/','',$value);
+    if(preg_match('/^\+?[1-9][0-9\s().-]{6,24}$/D',$value)!==1||strlen($digits)<8||strlen($digits)>15)return '';
+    $href='https://wa.me/'.$digits;break;
    case 'hours':$value=trim((string)($options['contact_page_office_hours']??''));break;
    case 'map':$href=self::safe_external((string)($source['site_location_address_link']??''));$value=$href?'link':'';break;
   }

@@ -6,6 +6,9 @@
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Composite_Media_Integrity_V1',false)) {
 final class MAD4B_Composite_Media_Integrity_V1 {
+ /** Request-local output of the latest discovery pass; not a persistent queue. */
+ private static ?array $last_scan_signals = null;
+ public static function latest_scan_signals(): ?array { return self::$last_scan_signals; }
  public static function fields(string $kind,string $type):array {
   if(!function_exists('jet_engine'))return [];
   $jet=jet_engine();
@@ -150,6 +153,8 @@ final class MAD4B_Composite_Media_Integrity_V1 {
    'items_count'=>count($items),'raw_foreign_count'=>$raw_foreign_count,'local_missing_count'=>$local_missing_count,'external_unresolved_count'=>$external_unresolved_count,'runtime_rewritten'=>$raw!==null && $raw!==$value,'issues'=>array_values(array_unique($issue)),'value_hash'=>$hash];
  }
  public static function signals(array $rows):array {
+  self::$last_scan_signals=null;
+  $baseline=count($rows);
   $gallery_groups=[];$batch=[];
   foreach(['term','post'] as $kind){
    $types=$kind==='term'?get_taxonomies(['public'=>true],'names'):get_post_types(['public'=>true],'names');
@@ -211,6 +216,7 @@ final class MAD4B_Composite_Media_Integrity_V1 {
      'label'=>'Gallery media repeated across '.count($ids).' distinct '.$type.' posts',
      'guidance'=>'Potential placeholder or copied supplier gallery. Verify exact property/tour subject and reuse rights before normalizing or changing images. Post IDs: '.implode(',',array_slice($ids,0,25))];
   }
+  self::$last_scan_signals=array_slice($rows,$baseline);
   return $rows;
  }
 }

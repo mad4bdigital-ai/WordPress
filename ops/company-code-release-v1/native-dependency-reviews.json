@@ -629,6 +629,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
     ]
   },
+  "bed354eda1958ba04641892ca4981a3fe8486e87636932a6e42a991c182e4e86": {
+    "reason": "Preserve the existing request-local composite media discovery output for consumers without re-scanning. Existing read-only prepared SELECTs and WPML distinct-family grouping remain unchanged. Native fixture verifies read-only query shape, isolation from unrelated signals, replacement of prior results and incomplete discovery. No runtime grants or automatic recovery writes.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-composite-media-dependency-hermetic.php"
+    ]
+  },
   "bedaebcc546b1c302a7b7b5301e98c7c88798c0ed47c5a5ae434112a5b55a66a": {
     "reason": "Native form rendering validates the configured numeric shortcode and reads the exact published form; invalid and draft forms are hidden from visitors and only administrators see a warning. Isolated fixture proves no stored mutation.",
     "scope": "web_only",
