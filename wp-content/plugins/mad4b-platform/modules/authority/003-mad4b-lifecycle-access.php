@@ -7,6 +7,9 @@ if (!class_exists('MAD4B_Lifecycle_Access',false)) {
 final class MAD4B_Lifecycle_Access {
  const VERSION='20261106.2';
  public static function can(string $cap,?int $id=null):bool {
+  // Financial operations require the effective domain capability assigned by URE.
+  if(in_array($cap,['commerce_manage_pricing','commerce_manage_policies','commerce_publish_rates','commerce_manage_advances','commerce_manage_accounting'],true))
+   return $id===null?current_user_can($cap):user_can($id,$cap);
   return $id===null?(current_user_can('manage_options')||current_user_can($cap)):(user_can($id,'manage_options')||user_can($id,$cap));
  }
  public static function definitions():array {return [
@@ -47,7 +50,7 @@ final class MAD4B_Lifecycle_Access {
   return $args;
  }
  public static function financialMeta($check,int $id,string $key) {
-  if($check!==null)return $check;
+  if($check===false)return false;
   if($key==='_commerce_request_advance_policy'&&!self::can('commerce_manage_policies'))return false;
   if($key==='_commerce_request_advance_policy')return $check;
   $type=get_post_type($id);$rate=in_array($type,['tour-rates','property-rates','transport-rates'],true);
@@ -81,7 +84,7 @@ final class MAD4B_Lifecycle_Access {
   add_filter('register_post_type_args',[self::class,'cpt'],100,2);
   add_filter('wp_insert_post_empty_content',static function($empty,$data){$t=$data['post_type']??'';if(!in_array($t,['tour-rates','property-rates','transport-rates','elementor_library'],true))return $empty;$o=get_post_type_object($t);if(!$o)return true;$cap=empty($data['ID'])?$o->cap->create_posts:'edit_post';if(!current_user_can($cap,(int)($data['ID']??0)))return true;if(in_array($data['post_status']??'',['publish','future','private'],true)&&!current_user_can($o->cap->publish_posts))return true;return $empty;},10,2);
   add_action('wp_loaded',[self::class,'wpml'],1000);
-  add_filter('map_meta_cap',static function($caps,$cap,$uid,$args){if($cap==='edit_post'&&!empty($args[0])&&in_array(get_post_type((int)$args[0]),['tours-and-activities','properties','units','transportations'],true)&&self::can('commerce_manage_pricing',(int)$uid))return ['commerce_manage_pricing'];return $caps;},100,4);
+  // Content editing follows WordPress object capabilities; financial writes use financialMeta and Commerce operation permissions.
   add_filter('fluent_crm/user_permissions',static function($permissions,$user){if($user && in_array('master_admin',(array)($user->roles??[]),true) && class_exists('MAD4B_Admin_Surface_Registry_V1',false)) return MAD4B_Admin_Surface_Registry_V1::fluentcrm_permissions($permissions,$user);return $permissions;},100,2);
   // Staff role assignments do not cause automatic capability reseeding.
   foreach(['set_user_role','add_user_role','user_register'] as $hook)
