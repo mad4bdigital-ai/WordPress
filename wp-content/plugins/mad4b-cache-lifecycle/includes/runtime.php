@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.23';
+ const VERSION='1.0.24';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -1095,7 +1095,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    return $rows;
   });
   if(!$ok)return [];
-  self::deliver_ready_rows($created,12);
+  if($reason!=='page_dependency_origin')self::deliver_ready_rows($created,12);
   return $safe; // Durable enqueue, not a provider receipt.
  }
  /** Read authoritative pending rows even if the options object cache is stale. */
@@ -1360,6 +1360,27 @@ final class MAD4B_Cache_Lifecycle_V1 {
  /** First delivery only: no automatic repeat of an entered provider call.
   * No synthetic receipt: WordPress action return is not LiteSpeed proof.
   */
+ public static function page_dependency_web_delivery_available():bool {
+  return PHP_SAPI!=='cli'&&PHP_SAPI!=='phpdbg'
+   &&!(defined('WP_CLI')&&WP_CLI)&&!(defined('DOING_CRON')&&DOING_CRON)
+   &&defined('LITESPEED_ON')&&LITESPEED_ON
+   &&!headers_sent()&&!defined('LITESPEED_DID_send_headers')
+   &&!empty($_SERVER['REQUEST_METHOD'])&&has_action('litespeed_purge_url');
+ }
+ /** Deferred intents are delivered by the existing ledger on real HTTP requests,
+  * before the native LiteSpeed response-header phase. No new purge endpoint.
+  */
+ public static function deliver_page_dependency_web():array {
+  if(!self::page_dependency_web_delivery_available())return ['state'=>'WEB_DELIVERY_UNAVAILABLE'];
+  $hint=get_option(self::OPTION,[]);
+  $pending=false;
+  foreach((array)$hint as $row)if(is_array($row)&&($row['reason']??null)==='page_dependency_origin'&&($row['delivery_state']??null)==='READY'){$pending=true;break;}
+  if(!$pending)return ['state'=>'NO_PENDING_WEB_DELIVERY'];
+  $rows=self::read_route_ledger();
+  if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE'];
+  $rows=array_filter($rows,static fn($r)=>is_array($r)&&($r['reason']??null)==='page_dependency_origin');
+  return ['state'=>'WEB_DELIVERY_SCAN']+self::deliver_ready_rows($rows,12);
+ }
  private static function deliver_ready_rows(array $rows,int $limit):array {
   $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];
   if(!$out['provider_available'])return $out;
@@ -1370,6 +1391,7 @@ final class MAD4B_Cache_Lifecycle_V1 {
    if(!is_array($row)||($row['delivery_state']??null)!=='READY'||($row['state']??null)!=='PENDING_INVALIDATION'||
       !self::safe_url($row['url']??null)||self::key($row['url'])!==$key||
       !preg_match('/^[a-f0-9]{24}$/D',(string)($row['revision']??'')))continue;
+   if(($row['reason']??null)==='page_dependency_origin'&&!self::page_dependency_web_delivery_available())continue;
    if(self::route_waits_for_object($ledger,$key))continue;
    $ready[$key]=$row;
   }

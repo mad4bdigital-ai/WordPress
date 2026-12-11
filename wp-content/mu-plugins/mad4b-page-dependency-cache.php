@@ -534,6 +534,19 @@ final class MAD4B_Page_Dependency_Cache {
         return (is_int($duration)||is_float($duration))&&is_finite((float)$duration)&&$duration>=0;
     }
 
+    /** Select the existing native provider, not the environment's label. */
+    public static function origin_provider(): string {
+        if(defined('WP_CONTENT_DIR')&&@filetype(WP_CONTENT_DIR.'/.mad4b-purge/origin.sock')==='socket')return 'path_generation';
+        if(defined('LSCWP_V')&&has_action('litespeed_purge_url')&&is_callable(['MAD4B_Cache_Lifecycle_V1','queue_urls']))return 'native_litespeed_web';
+        return 'unavailable';
+    }
+    private static function origin_url(string $path): ?string {
+        if($path===''||!str_starts_with($path,'/')||preg_match('/[?#\\x00-\\x20\\x7f]/',$path)||preg_match('/%(?![a-f0-9]{2})/i',$path))return null;
+        $decoded=rawurldecode($path);
+        if(str_contains($decoded,'//')||str_contains($decoded,chr(92))||preg_match('~(?:^|/)\\.{1,2}(?:/|$)~',$decoded)||preg_match('/[?#\\x00-\\x1f\\x7f]/',$decoded))return null;
+        $url=rtrim((string)get_option('home'),'/').$path;
+        return MAD4B_Cache_Lifecycle_V1::safe_url($url)?$url:null;
+    }
     private static function purge_origin(array $paths, array $deps): array {
         foreach ($deps as $dep) {
             $url = null;
@@ -549,6 +562,19 @@ final class MAD4B_Page_Dependency_Cache {
         $paths = array_values(array_unique(array_filter($paths, 'is_string')));
         $result = ['status'=>'ok','paths'=>0,'removed'=>0,'versioned'=>0,'duration_ms'=>0,
             'requested_paths'=>count($paths),'generation_acknowledged'=>false,'fresh_response_verified'=>false];
+        $provider=self::origin_provider();
+        $result['provider']=$provider;
+        if(!$paths){$result['status']='no_paths';return $result;}
+        if($provider==='native_litespeed_web'){
+            $urls=[];
+            foreach($paths as $path){$url=self::origin_url($path);if($url===null){$result['status']='invalid_path';return $result;}$urls[]=$url;}
+            $queued=MAD4B_Cache_Lifecycle_V1::queue_urls($urls,'page_dependency_origin');
+            $result['queued_paths']=count($queued);
+            $result['status']=count($queued)===count($urls)?'queued_native_litespeed':'queue_incomplete';
+            // Durable intent is not a generation acknowledgement or fresh HTTP proof.
+            return $result;
+        }
+        if($provider==='unavailable'){$result['status']='unavailable';return $result;}
         foreach (array_chunk($paths, 80) as $batch) {
             $socket = @stream_socket_client('unix://'.WP_CONTENT_DIR.'/.mad4b-purge/origin.sock', $errno, $error, 2);
             if (!$socket) { $result['status']='unavailable'; break; }
@@ -824,6 +850,7 @@ final class MAD4B_Page_Dependency_Cache {
         global $wpdb;
         $out=['contract'=>'mad4b.page-dependency.status.v1','version'=>self::VERSION,
             'policy'=>self::policy(),'schema_ready'=>self::ready(),
+            'origin_provider'=>self::origin_provider(),
             'fastcgi'=>'path_generation',
             'cache_authority'=>'hybrid_certified_query_or_legacy',
             'hybrid_guard_epoch'=>self::guard_epoch(),

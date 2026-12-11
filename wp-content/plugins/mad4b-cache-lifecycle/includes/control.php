@@ -11,6 +11,8 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   add_action(self::HOOK,[MAD4B_Cache_Lifecycle_V1::class,'recover_ready_delivery'],5);
   add_action(self::HOOK,[__CLASS__,'drain']);
   add_action('init',[__CLASS__,'native_web_cdn_refresh'],30);
+  add_action('admin_init',[__CLASS__,'ensure_dependency_schema']);
+  add_action('init',[MAD4B_Cache_Lifecycle_V1::class,'deliver_page_dependency_web'],31);
   add_action('init',static function(){if(!wp_next_scheduled(self::HOOK))wp_schedule_event(time()+120,'mad4b_cache_five_minutes',self::HOOK);});
   add_filter('mad4b_scp_dynamic_provider_manifests',[__CLASS__,'manifest'],25);
   add_action('admin_menu',[__CLASS__,'menu'],45);
@@ -100,6 +102,14 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   if(array_shift($lines)!=='# BEGIN MAD4B PRIVATE CACHE CONTEXT'||array_pop($lines)!=='# END MAD4B PRIVATE CACHE CONTEXT'||!$lines)return null;
   return $lines;
  }
+ /** Install/upgrade the existing native schema through its own owner. */
+ public static function ensure_dependency_schema():array {
+  if(!current_user_can('manage_options'))return ['state'=>'OPERATOR_CONTEXT_REQUIRED'];
+  if(!is_callable(['MAD4B_Page_Dependency_Cache','ready'])||!is_callable(['MAD4B_Page_Dependency_Cache','install']))return ['state'=>'OWNER_UNAVAILABLE'];
+  if(MAD4B_Page_Dependency_Cache::ready())return ['state'=>'READY'];
+  $r=MAD4B_Page_Dependency_Cache::install();
+  return ['state'=>!empty($r['installed'])&&MAD4B_Page_Dependency_Cache::ready()?'READY':'INSTALL_FAILED'];
+ }
  public static function activate(){
   $before=get_option('mad4b_cache_lifecycle_configuration_v1',[]);
   $path=ABSPATH.'.htaccess';$result=['version'=>'1.1.1','enabled'=>true,'provider_changed'=>false,'private_rules'=>'SERVER_ADAPTER_REQUIRED'];
@@ -108,6 +118,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
    $lines=self::private_rule_lines();
    $result['private_rules']=$lines===null?'CONFIG_MISSING_OR_INVALID':(insert_with_markers($path,'MAD4B PRIVATE CACHE CONTEXT',$lines)?'INSTALLED':'INSTALL_FAILED');
   }
+  $result['page_dependency_schema']=self::ensure_dependency_schema();
   update_option('mad4b_cache_lifecycle_configuration_v1',$result,false);
   if(($before['version']??'')!=='1.1.1'&&class_exists('Hostinger\\Cdn\\LiteSpeedHooks'))self::request_native_cdn_refresh('policy_migration');
   return $result;

@@ -66,6 +66,13 @@
       "tests/agent-grant-apply-capability-hermetic.php"
     ]
   },
+  "135307cf724d0440292ae812a91705def12035a383ef4c682ed6a936bbfe9619": {
+    "reason": "Existing transactional route ledger persists deferred page dependency intents without CLI hook dispatch. Ledger fixture verifies caller transaction isolation, durable READY state, CLI recovery non-consumption, and ordinary first-delivery behavior.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+    ]
+  },
   "167b2b996ea2be4a6ee648fe1d91f423e7c13ffd3c498c82cf191acf648f0945": {
     "reason": "Adaptive observer retains current lease, event and identity fences; current local Skill inspection can suppress redundant installation, while failed or unverified inspection retains guarded handoff and readback. Fixture exercises actual observe, no-op, drift and corrupt event handling. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -165,6 +172,14 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+    ]
+  },
+  "34e4b3439e94232ca659cdb4b2611e6ac59fa4afafff93149218cc80ee8eca1d": {
+    "reason": "Provider status observes actual socket capability or registered native LiteSpeed owner. Both transitional owners have identical source; hermetic fixture exercises absent provider, Arabic URL routing, unsafe paths and no synthetic generation or freshness evidence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
   },
   "350b22b880279568c0199417b42fd9bed0bcf10e38f8187a45b0130490265bdf": {
@@ -368,6 +383,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
     ]
   },
+  "7679a6782ca3d494b9dadc9e526daee48d5d25ce29adf5e55f6c059d61556166": {
+    "reason": "Activation delegates to existing native schema owner under manage_options; fixture tests unauthorized context, installer failure, successful activation and idempotence without certifying live installation.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-schema-lifecycle-hermetic.php"
+    ]
+  },
   "77a0d5a0517e644c7a01a2ef1fa1442fd00ac58e0ac66a20ee1316d7239f0e47": {
     "reason": "Observation cache reports the native transient write result, preserving revision/epoch identity, expiry validation and independent observation storage. The runtime only acknowledges a correlated origin visit after successful evidence persistence; a failed write, invalid token, wrong candidate, cached HTTP 200 or previous receipt cannot satisfy a new visit. The automatic publication fixture tests the storage result, matching receipt, expiry and invalidation; no publication authority granted by the transport. CI evidence only.",
     "scope": "shared_runtime",
@@ -469,6 +491,14 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-native-seasonal-offer-loader-hermetic.php"
+    ]
+  },
+  "9c06840170ca932a8b535d88414fd08eeecd83930b464eb659add8971fefd50b": {
+    "reason": "Provider status observes actual socket capability or registered native LiteSpeed owner. Both transitional owners have identical source; hermetic fixture exercises absent provider, Arabic URL routing, unsafe paths and no synthetic generation or freshness evidence.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
   },
   "9e47840a9e685897e2a6666eb9ca79a410cbdf207ce1278d1f45937c3ff6bce5": {

@@ -63,6 +63,12 @@ foreach(['begin','read','write','zero','commit','reconnect'] as $fault){
  if($fault==='reconnect')ck(!in_array('ROLLBACK',$events),'no rollback on replacement connection');
 }
 reset_db();ck($c::queue_urls([$url,$url])===[$url]&&$events===['init','START TRANSACTION','COMMIT','cache_delete','START TRANSACTION','COMMIT','cache_delete','litespeed_purge_url','START TRANSACTION','COMMIT','cache_delete'],'one purge after confirmed commit');
+reset_db();
+ck($c::queue_urls([$url],'page_dependency_origin')===[$url]&&$wpdb->rows[$key]['delivery_state']==='READY'&&!in_array('litespeed_purge_url',$events),'page dependency intent persists without CLI hook delivery');
+$events=[];$out=$c::recover_ready_delivery();
+ck($out['entered']===0&&$wpdb->rows[$key]['delivery_state']==='READY'&&!in_array('litespeed_purge_url',$events),'CLI recovery cannot consume web-only intent');
+ck($c::deliver_page_dependency_web()['state']==='WEB_DELIVERY_UNAVAILABLE','CLI does not impersonate web request');
+reset_db();$c::queue_urls([$url]);
 $revision=$wpdb->rows[$key]['revision'];
 $events=[];ck(!$ack->invoke(null,$key,'stale','VERIFIED',[])&&$events===['START TRANSACTION','ROLLBACK'],'stale ack rolls back without effects');
 $events=[];$wpdb->fault='commit';ck(!$ack->invoke(null,$key,$revision,'VERIFIED',[])&&$wpdb->rows[$key]['state']==='PENDING_INVALIDATION'&&!in_array('cache_delete',$events),'failed ack commit not confirmed');
