@@ -31,4 +31,19 @@ $tag=static function($key){return '[elementor-tag '.rawurlencode(json_encode(['n
 $doc=[['__dynamic__'=>['title'=>$tag('caption'),'photo'=>$tag('image'),'invalid'=>$tag('tab')]]];
 check(MAD4B_Native_Nested_Tabs_Presentation::document_dependency_keys($doc,['fixture'=>$p])===['option_page:fixture'],'valid dependency');
 check(MAD4B_Native_Nested_Tabs_Presentation::document_dependency_keys([['__dynamic__'=>['title'=>$tag('tab')]]],['fixture'=>$p])===[],'layout not a field');
-echo "PASS 13 typed option field and dependency cases\n";
+// Exercise the actual visibility consumer as well as the shared lookup.
+class FixtureElementorPlugin {public static $instance;}
+class_alias(FixtureElementorPlugin::class,'Elementor\Plugin');
+FixtureElementorPlugin::$instance=(object)['dynamic_tags'=>new class {
+ public function get_tags(){return ['jet-options-page'=>true];}
+}];
+$GLOBALS['fixture_engine']=(object)['options_pages'=>(object)['registered_pages'=>['fixture'=>$p]]];
+function jet_engine(){return $GLOBALS['fixture_engine'];}
+$predicate=new ReflectionMethod($a,'registered_option_predicate');
+foreach(['caption'=>true,'image'=>false,'tab'=>false,'endpoint'=>false,'shadow'=>false,'duplicate'=>false,'absent'=>false] as $key=>$expected){
+ check($predicate->invoke(null,$tag($key))===$expected,'visibility '.$key);
+}
+check($predicate->invoke(null,'invalid')===false,'visibility malformed tag');
+$GLOBALS['fixture_engine']->options_pages->registered_pages=[];
+check($predicate->invoke(null,$tag('caption'))===false,'unregistered page stays unknown');
+echo "PASS 22 typed option field, dependency and visibility cases\n";
