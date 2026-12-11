@@ -37,6 +37,25 @@ add_action('plugins_loaded', static function (): void {
         && !shortcode_exists('global_offer_product_badge')) {
         require_once __DIR__.'/modules/commerce/103-global-offer-product-badge.php';
     }
+    // The native Commerce lane also owns the original seasonal offer group.
+    // Register the existing providers in dependency order, without activating offers
+    // or replacing the legacy owner when it is already present.
+    if (function_exists('global_offer_resolved') && shortcode_exists('global_offer_top_bar')) {
+        if (!function_exists('shared_global_offers_admin_screen')) {
+            require_once __DIR__.'/modules/commerce/102-global-offers-woocommerce-admin.php';
+        }
+        if (!function_exists('shared_offer_seasonal_master_shortcode') && !shortcode_exists('global_offer_master_top_bar')) {
+            require_once __DIR__.'/modules/commerce/105-global-offer-seasonal-master.php';
+        }
+        if (function_exists('shared_offer_seasonal_selection') && function_exists('shared_offer_seasonal_rules') && shortcode_exists('global_offer_master_top_bar')) {
+            if (!function_exists('shared_offer_mad4b_context')) {
+                require_once __DIR__.'/modules/commerce/106-seasonal-mad4b-context-bridge.php';
+            }
+            if (!function_exists('shared_seasonal_announcement_shortcode') && !shortcode_exists('shared_season_announcement')) {
+                require_once __DIR__.'/modules/commerce/109-seasonal-topbar-content.php';
+            }
+        }
+    }
 }, 7);
 
 add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
