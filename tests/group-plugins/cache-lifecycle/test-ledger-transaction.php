@@ -45,7 +45,7 @@ final class FixtureDB {
   throw new RuntimeException($sql);
  }
  public function prepare($sql,...$args){return $sql;}
- public function get_var($sql){if($this->fault==='read')return null;if($this->fault==='reconnect'){$this->cid++;$this->tx=false;}return serialize($this->rows);}
+ public function get_var($sql){if(str_contains($sql,'GET_LOCK(')||str_contains($sql,'RELEASE_LOCK('))return '1';if($this->fault==='read')return null;if($this->fault==='reconnect'){$this->cid++;$this->tx=false;}return serialize($this->rows);}
  public function update(...$a){if($this->fault==='write')return false;if($this->fault==='zero')return 0;$this->pending=unserialize($a[1]['option_value']);return 1;}
 }
 $root=dirname(__DIR__,3).'/wp-content/plugins/mad4b-cache-lifecycle';
@@ -174,3 +174,26 @@ reset_db();$wpdb->rows[$objectKey]=$object;$GLOBALS['fixture_native_reads']=0;
 $GLOBALS['object_cache']=[101=>'present',202=>'unrelated'];$GLOBALS['object_delete_failure']=true;
 $out=$c::recover_object_intents();
 ck($GLOBALS['fixture_native_reads']===1&&$out['native_absence_observed']===0&&$out['pending']===1&&$GLOBALS['object_cache'][202]==='unrelated','native present key prevents acknowledgement');
+
+/* Actual native drain: deterministic HTTP observations and the existing CAS ledger. */
+function update_option($key,$value,...$args){$GLOBALS['fixture_saved_options'][$key]=$value;return true;}
+function wp_remote_get($url,$args){$GLOBALS['fixture_http_requests'][]=[$url,$args];return $GLOBALS['fixture_http_response'];}
+function is_wp_error($r){return $r instanceof FixtureHttpError;}
+final class FixtureHttpError { public function get_error_code(){return 'http_request_failed';} }
+function wp_remote_retrieve_response_code($r){return $r['code'];}
+function wp_remote_retrieve_header($r,$key){return $r['headers'][$key]??'';}
+reset_db();$c::queue_urls([$url]);$events=[];$fixture_http_requests=[];
+$fixture_http_response=new FixtureHttpError();
+$out=MAD4B_Cache_Lifecycle_Control_V1::drain();
+ck($out['transport_retry']===1&&$out['verified']===0&&$wpdb->rows[$key]['state']==='TRANSPORT_RETRY'&&$wpdb->rows[$key]['proof']['http']===0&&$wpdb->rows[$key]['proof']['transport_error_code']==='http_request_failed','actual drain retains transport failure as unverified');
+ck($fixture_http_requests[0][1]['timeout']===3&&!in_array('litespeed_purge_url',$events),'first verification preserves bounded timeout and never repurges');
+$fixture_http_requests=[];$out=MAD4B_Cache_Lifecycle_Control_V1::drain();
+ck($out['checked']===0&&$fixture_http_requests===[],'transport backoff preserved');
+$wpdb->rows[$key]['retry_after']=time()-1;
+$fixture_http_response=['code'=>200,'headers'=>['x-mad4b-content-revision'=>'incorrect','cache-control'=>'public']];
+$out=MAD4B_Cache_Lifecycle_Control_V1::drain();
+ck($fixture_http_requests[0][1]['timeout']===6&&$out['failed']===1&&$wpdb->rows[$key]['state']==='VERIFY_FAILED','adaptive retry still rejects wrong revision');
+$wpdb->rows[$key]['retry_after']=time()-1;$fixture_http_requests=[];
+$fixture_http_response=['code'=>200,'headers'=>['x-mad4b-content-revision'=>$wpdb->rows[$key]['revision'],'cache-control'=>'public']];
+$out=MAD4B_Cache_Lifecycle_Control_V1::drain();
+ck($out['verified']===1&&$wpdb->rows[$key]['state']==='VERIFIED'&&!in_array('litespeed_purge_url',$events),'only matching response confirms revision');

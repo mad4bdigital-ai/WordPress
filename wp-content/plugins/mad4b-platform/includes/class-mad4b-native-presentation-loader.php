@@ -71,6 +71,18 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         require_once $path;
         return count(array_filter($symbols,'function_exists'))===count($symbols)?'loaded':'symbol_missing_after_load';
     }
+    /** Asset owners must be loaded before the provider's plugins_loaded:30 boot.
+     * Existing MU/native ownership is retained; no optimizer settings are changed. */
+    public static function boot_local_asset_owners(): void {
+        if(did_action('init')) {
+            self::$results['local_asset_owners']='registration_already_completed';
+            return;
+        }
+        self::$results['local_asset_owners']=self::group([
+            ['modules/compat/335-mad4b-self-governing-css.php',['MAD4B_Autonomous_CSS_V1'],'class'],
+            ['modules/integrations/336-mad4b-litespeed-local-provider.php',['MAD4B_LSC_Local_Provider_V1'],'class'],
+        ],[],[],false);
+    }
     public static function boot_compatibility_helpers(): void {
         self::$results['admin_jquery_dependencies']=self::compatibility_module(
             'modules/services/fix-jquery-ui-core-admin.php',

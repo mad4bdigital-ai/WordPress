@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.49
+ * Version: 0.2.50
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.49';
+ public const VERSION='0.2.50';
  public static function installed():bool {return true;}
 }
 
@@ -109,6 +109,7 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 // Local UI owners do not require a portable tenant MU bootstrap.
+add_action('plugins_loaded',[MAD4B_Native_Presentation_Loader_V1::class,'boot_local_asset_owners'],15);
 add_action('plugins_loaded',static function():void {
     if(did_action('init'))return;
     foreach([
