@@ -1784,9 +1784,46 @@ final class MAD4B_SCP_Runtime_Convergence {
 			|| false !== ( $plan['authorizing'] ?? null ) || false !== ( $plan['automatic_execution_allowed'] ?? null )
 			|| false !== ( $plan['mutation_performed'] ?? null ) || ! is_array( $plan['rows'] ?? null )
 			|| ! is_array( $plan['counts'] ?? null ) ) return array( 'state' => 'not_observed', 'authorizing' => false );
+		// Validate the projected worklist itself, not only its envelope.
+		// A malformed or authority-bearing row must not be persisted as evidence.
+		$seen = array(); $counts = array(); $review = array(); $retained = array();
+		foreach ( $plan['rows'] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
+				|| isset( $seen[$row['ability']] ) || ! is_string( $row['action'] ?? null ) || '' === $row['action']
+				|| false !== ( $row['execution_authorized'] ?? null ) )
+				return array( 'state' => 'not_observed', 'authorizing' => false );
+			foreach ( array( 'provider_transfer_authorized', 'retirement_authorized', 'semantic_equivalence_verified' ) as $field ) {
+				if ( array_key_exists( $field, $row ) && false !== $row[$field] )
+					return array( 'state' => 'not_observed', 'authorizing' => false );
+			}
+			$seen[$row['ability']] = true;
+			$action = $row['action'];
+			$counts[$action] = ( $counts[$action] ?? 0 ) + 1;
+			if ( 'retain_existing_grant' === $action && 'existing_record_and_contract_match' === ( $row['continuity_evidence'] ?? null )
+				&& 'HARD_BLOCK' !== $disposition ) $retained[] = $row['ability'];
+			else $review[] = $row['ability'];
+		}
+		$reported = $plan['counts'];
+		ksort( $counts, SORT_STRING ); ksort( $reported, SORT_STRING );
+		if ( $counts !== $reported ) return array( 'state' => 'not_observed', 'authorizing' => false );
+		sort( $review, SORT_STRING ); sort( $retained, SORT_STRING );
 		$plan['effective_disposition'] = (string) $disposition;
 		$plan['read_only'] = true;
+		$plan['review_scope'] = array(
+			'retained_evidence_abilities' => $retained, 'review_abilities' => $review,
+			'retained_evidence_count' => count( $retained ), 'review_count' => count( $review ),
+			'authorizing' => false, 'partial_execution_allowed' => false,
+		);
 		return $plan;
+	}
+
+	/** Reflect terminal outcomes and retry exhaustion in the persisted worklist. */
+	private static function finalize_reconciliation_worklist( array $decision ) {
+		if ( array_key_exists( 'selective_reconciliation_plan', $decision ) ) {
+			$decision['selective_reconciliation_plan'] = self::reconciliation_review_worklist(
+				$decision, (string) ( $decision['disposition'] ?? 'HARD_BLOCK' ) );
+		}
+		return $decision;
 	}
 
 	private static function detect_lightweight_runtime_drift() {
@@ -2456,6 +2493,7 @@ final class MAD4B_SCP_Runtime_Convergence {
 					$auto_reconciliation['reasons'] = array_values( array_unique( array_map( 'sanitize_key', $auto_reconciliation['reasons'] ) ) );
 				}
 			}
+			$auto_reconciliation = self::finalize_reconciliation_worklist( $auto_reconciliation );
 			$prior_source = is_array( $existing_checkpoint ) && isset( $existing_checkpoint['source'] ) ? sanitize_key( (string) $existing_checkpoint['source'] ) : '';
 			$checkpoint_source = 'self_update' === $prior_source ? 'self_update' : sanitize_key( (string) $source );
 			$checkpoint = array(

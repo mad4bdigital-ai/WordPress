@@ -35098,6 +35098,93 @@
       "live_evidence_required": true
     },
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "6624fe3f9b568f88e789fd916d275cdd4369a3a8",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Deferred recovery retains only read-admitted continuity counts; staging environment, existing can_plan checks, mutation admission and exact receipt verification are preserved. Hermetic tests exercise missing baseline, missing step-up, wrong environment, stale grant review and no executor call. Technical CI-only evidence, not independent owner approval or live certification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+      "source_blob_sha": "303bcdc979101088e7357a55a5909288b28b2bf9",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Read-only lifecycle worklist distinguishes contract drift, provider transitions and retirement candidates. Exact persisted grant fingerprint and agent equality are checked separately; explicit deny and shared blocker actions are unchanged. Tests cover changed or missing persisted records, changed agent, revoked actor and unchanged exact evidence. Technical CI-only evidence, not independent owner approval or live certification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-convergence.php",
+      "source_blob_sha": "b2b788284ccf0020a7c6811b77e5891b07cfd077",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Recompute diagnostic review scope from unique rows and exact action counts, preserve nonauthorizing flags, and project terminal disposition before existing checkpoint persistence. No new option, execution route or grant mutation; existing lease and ticket checks remain. Tests reject authority-bearing rows, duplicate abilities and contradictory counts and verify hard-block disposition and G8 generation guards. Technical CI-only evidence, not independent owner approval or live certification. The unchanged G8 fixture is independently listed in the native dependency review; the same-PR coverage record names the modified guided fixture.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority-convergence.php",
+      "source_blob_sha": "c0c0ca3e09eff950d57198a10efe9ccef8c7b131",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/capability-delta-observation-hermetic.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Read-only capability classification and canonical descriptor evidence; reject incomplete inventory, inconsistent grant state, duplicate historical IDs, conflicting broad/duplicate grants and cross-environment migration candidates. Existing authorization and binding logic unchanged. Hermetic tests cover contract drift, explicit deny, unavailable provider and nonauthorizing boundaries. Technical CI-only evidence, not independent owner approval or live certification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "6fb47327b4faa705ba97892d605da035c658a731",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only bootstrap successor 0.4.156 to 0.4.157; 11 successor tests and 3 numeric version tests passed. No executable bootstrap change, owner approval or live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-mcp-client.php",
       "source_blob_sha": "76cfc15d35cb1f6946f02b35c12eaedad0840ee6",
       "control_ids": [
@@ -35116,7 +35203,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "6fb47327b4faa705ba97892d605da035c658a731",
+      "source_blob_sha": "2e47b1f837eac37302a7524eff8d853d04675ce2",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -35126,7 +35213,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py"
       ],
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
-      "review_rationale": "Exact numeric-only 0.4.156 to 0.4.157 advance. No runtime authority change or live approval.",
+      "review_rationale": "Exact byte comparison to Master 0.4.157 confirms only the current numeric version advances to 0.4.158. Historical records remain unchanged. Technical CI-only review; no owner approval or live authorization.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true

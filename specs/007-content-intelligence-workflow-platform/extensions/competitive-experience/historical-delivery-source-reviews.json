@@ -709,7 +709,7 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.156 to 0.4.157. Historical records retained. Technical CI-only review; no live authorization.",
+      "review_rationale": "Exact byte-only version marker successor 0.4.156 to 0.4.157. Numeric version and bootstrap tests passed; historical manifest bytes unchanged. No live authorization.",
       "prior_source_blob_sha": "2cba83b823bec4448ff28c61b9e59acecffd620a"
     },
     {
@@ -727,8 +727,44 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.156 to 0.4.157. Historical records retained. Technical CI-only review; no live authorization.",
+      "review_rationale": "Exact byte-only version marker successor 0.4.156 to 0.4.157. Numeric version and bootstrap tests passed; historical manifest bytes unchanged. No live authorization.",
       "prior_source_blob_sha": "290556197f8f81266d0de26cba9f40e215b0b239"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "3b7176b66387a4c260030aceab907d6f6b6e381e",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison to Master 0.4.157 confirms only the current numeric version advances to 0.4.158. Historical records remain unchanged. Technical CI-only review; no owner approval or live authorization.",
+      "prior_source_blob_sha": "678b26ff88fe5d46138a98939106eed8857a7d35"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "ceed4902ccf82aafcd34eca8de18955bcf1fa002",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison to Master 0.4.157 confirms only the current numeric version advances to 0.4.158. Historical records remain unchanged. Technical CI-only review; no owner approval or live authorization.",
+      "prior_source_blob_sha": "5431ede10f0d432619bb601adec47c126a3e9170"
     }
   ]
 }
