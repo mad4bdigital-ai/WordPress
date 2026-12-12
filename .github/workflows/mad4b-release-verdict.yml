@@ -1501,8 +1501,16 @@ jobs:
               except (OSError,ValueError):
                   pass
 
+          from tools.ci_verdict_observation import observe as observe_runtime_evidence
+          qualification_observation=observe_runtime_evidence(
+              reports[0],repository=os.environ['GITHUB_REPOSITORY'],
+              head=os.environ['SOURCE_SHA'],branch=os.environ['HEAD_BRANCH'],
+              event=os.environ['GITHUB_EVENT_NAME'],pr_number=int(os.environ['PR_NUMBER']),
+          )
+
           verdict={
               'contract':'mad4b.repository-release-verdict.v1',
+              'ci_runtime_qualification_observation':qualification_observation,
               'ci_startup_diagnostics':{
                   'wait_stop_observation':startup_wait_stop,
                   'final_observation':current_startup_diagnostics,
