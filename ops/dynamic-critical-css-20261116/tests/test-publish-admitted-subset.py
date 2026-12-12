@@ -7,7 +7,13 @@ with tempfile.TemporaryDirectory() as t:
  root=pathlib.Path(t)/'wp-content';out=pathlib.Path(t)/'reports'
  for p in [root/'mu-plugins',root/'litespeed/css',root/'mad4b-critical-css-v1',out]:p.mkdir(parents=True)
  consumer=root/'mu-plugins/415-mad4b-critical-css-orchestrator.php'
- consumer.write_text('private static function verified_variant( mad4b.mobile-critical-css.v2 elementor_doc_fingerprint')
+ repo=d.resolve().parents[1]
+ source='wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php'
+ original=subprocess.check_output(['git','show','6c9832e9a95c8b6fd8751a2eabf70e23616f4567:'+source],cwd=repo)
+ current=subprocess.check_output(['git','show','f20489c1d51908ef6bd1abc9f834cd82e4579097:'+source],cwd=repo)
+ assert h(original)=='75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794'
+ assert h(current)=='9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a'
+ consumer.write_bytes(original)
  manifest={'version':2,'contract':'mad4b.mobile-critical-css.v2','site':'tours.dev.mad4b.com','entries':{}}
  (root/'mad4b-critical-css-v1/manifest.json').write_text(json.dumps(manifest))
  rows=[]
@@ -42,6 +48,9 @@ with tempfile.TemporaryDirectory() as t:
       'MAD4B_TARGET_HOST':'tours.dev.mad4b.com','MAD4B_CSS_EPOCH':'129',
       'MAD4B_DRY_RUN':'1','MAD4B_CSS_NATIVE_V1_COMPAT':'0',
       'MAD4B_CSS_ADMITTED_CANDIDATES':'admitted-candidates.json'}
+ env['MAD4B_CSS_ADAPTIVE_CONSUMER_SHA256']=h(original)
+ state={'site_host':'tours.dev.mad4b.com','environment':'staging','css_epoch':129,'home_consumer_sha':h(original)}
+ dump('site.json',state);dump('site-after.json',state)
  cases=[]
  def check(label,should_pass):
   r=subprocess.run([sys.executable,str(pub)],env=env,capture_output=True,text=True,timeout=10)
@@ -86,10 +95,21 @@ with tempfile.TemporaryDirectory() as t:
         'environment':'staging','path':'/','language':'en','device':'mobile',
         'global_css_epoch':129,'graph_epoch':'7','qualification_revision':'c'*64,
         'edge_digest':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
- state={'site_host':'tours.dev.mad4b.com','environment':'staging','css_epoch':129,'home_route_graph':{'en':graph}}
+ state={**state,'home_route_graph':{'en':graph}}
  dump('site.json',state);dump('site-after.json',state)
  check('graph-bound publication requires capable installed consumer',False)
- consumer.write_text(consumer.read_text()+' route_graph_matches')
+ consumer.write_bytes(current)
+ check('new consumer cannot inherit old pin',False)
+ env['MAD4B_CSS_ADAPTIVE_CONSUMER_SHA256']=h(current)
+ check('new consumer cannot inherit old loaded runtime observations',False)
+ state={**state,'home_consumer_sha':h(current)}
+ dump('site.json',state);dump('site-after.json',state)
+ consumer.write_bytes(current+b'\n')
+ check('modified source consumer is rejected',False)
+ consumer.write_bytes(current)
+ dump('site-after.json',{**state,'home_consumer_sha':h(original)})
+ check('loaded consumer drift during QA prevents promotion',False)
+ dump('site-after.json',state)
  check('exact before and after graph admitted',True)
  dump('site-after.json',{**state,'home_route_graph':{'en':dict(graph,graph_epoch='8')}})
  check('changed home graph prevents promotion',False)
