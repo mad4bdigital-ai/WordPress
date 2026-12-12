@@ -762,7 +762,8 @@ final class MAD4B_SCP_ChatGPT_Tool_Projection {
 	public static function effective_projection_rows() {
 		$rows = array();
 		$state = self::raw_state();
-		if ( ! self::binding_matches( $state ) ) return $rows;
+		// Empty selection cannot produce an effective row; no site/census scan needed.
+		if ( empty( $state['abilities'] ) || ! self::binding_matches( $state ) ) return $rows;
 		$required_base = class_exists( 'MAD4B_SCP_Servers' ) ? array_diff( MAD4B_SCP_Servers::chatgpt_base_tools(), MAD4B_SCP_Servers::chatgpt_reviewed_direct_step_up_tools() ) : array();
 		foreach ( $state['abilities'] as $ability_name => $stored ) {
 			if ( in_array( $ability_name, $required_base, true ) ) continue;
@@ -800,6 +801,9 @@ final class MAD4B_SCP_ChatGPT_Tool_Projection {
 
 	public static function is_projected( $ability_name ) {
 		$state = self::raw_state();
+		// A missing or malformed selection always fails effective_row(). Avoid
+		// rebuilding the full reviewed census for every non-projected tool.
+		if ( ! isset( $state['abilities'][ (string) $ability_name ] ) || ! is_array( $state['abilities'][ (string) $ability_name ] ) ) return false;
 		$required_base = array_diff( MAD4B_SCP_Servers::chatgpt_base_tools(), MAD4B_SCP_Servers::chatgpt_reviewed_direct_step_up_tools() );
 		return ! in_array( (string) $ability_name, $required_base, true ) && self::binding_matches( $state ) && ! is_wp_error( self::effective_row( (string) $ability_name, $state ) );
 	}
