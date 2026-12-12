@@ -479,9 +479,8 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
         $policy=$manifest['routes'][$path.'|'.$locale]??null;
         if (!is_array($policy) || ($policy['page_id']??null)!==$id
             || (!$probe && ($policy['css_epoch']??null)!==(int)get_option('mad4b_css_ai_epoch_v1',0))) return null;
-        // Discovery runs in the admin/CLI control plane. Its class is not
-        // present on ordinary public requests. Read the company-scoped, stored
-        // discovery snapshot directly, with the same freshness checks as status().
+        // Discovery scans remain outside ordinary public requests. Read the
+        // company-scoped stored snapshot; never initiate a scan during render.
         $discovery=get_option('mad4b_adaptive_presentation_discovery_v1',[]);
         $brand=get_option('mad4b_scp_brand_context_profile_v1',[]);
         $host=(string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST);
@@ -579,10 +578,15 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
                 (string)($policy['elementor_doc_fingerprint']??''),$criticalHash,
                 (string)(int)($policy['css_epoch']??-1)]));
             $rule=is_array($rec)?($rec['policies'][$fingerprint]??null):null;
+            // A bundle-specific legacy plan cannot erase a graph binding
+            // required by the enclosing route/device plan.
+            $basePlan=$policy['devices'][$device];
+            $hasBaseGraph=array_key_exists('route_graph_revision',$basePlan);
             $hasPlanGraph=array_key_exists('route_graph_revision',$plan);
             $hasReceiptGraph=is_array($rule)&&array_key_exists('route_graph_revision',$rule);
-            if ($hasPlanGraph||$hasReceiptGraph) {
-                if (!$hasReceiptGraph||($hasPlanGraph&&$plan['route_graph_revision']!==$rule['route_graph_revision']))return $html;
+            if ($hasBaseGraph||$hasPlanGraph||$hasReceiptGraph) {
+                if (!$hasReceiptGraph||($hasBaseGraph&&$basePlan['route_graph_revision']!==$rule['route_graph_revision'])
+                    ||($hasPlanGraph&&$plan['route_graph_revision']!==$rule['route_graph_revision']))return $html;
                 $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
                 $ctx=['host'=>$host,'path'=>(string)($policy['path']??''),
                     'language'=>(string)apply_filters('wpml_current_language',''),

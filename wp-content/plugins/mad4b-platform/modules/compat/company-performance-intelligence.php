@@ -573,9 +573,12 @@ final class MAD4B_Company_Performance_Intelligence {
             }
             $plan=is_array($variant)?($variant['devices'][$device]??[]):($route['devices'][$device]??[]);
             $criticalSha=(string)($plan['critical_sha']??'');
-            if (array_key_exists('route_graph_revision',$plan)
-                && (!array_key_exists('route_graph_revision',$evaluation)
-                    || $plan['route_graph_revision']!==$evaluation['route_graph_revision']))continue;
+            $basePlan=$route['devices'][$device]??[];
+            foreach ([$basePlan,$plan] as $requiredPlan) {
+                if (is_array($requiredPlan)&&array_key_exists('route_graph_revision',$requiredPlan)
+                    && (!array_key_exists('route_graph_revision',$evaluation)
+                        || $requiredPlan['route_graph_revision']!==$evaluation['route_graph_revision']))continue 2;
+            }
             if (($plan['state']??'')!=='certified' || ($plan['performance_gate']['status']??'')!=='pass'
                 || !preg_match('/^[a-f0-9]{64}$/D',$criticalSha) || !$source)continue;
             $key=self::css_runtime_policy_key_v2(
