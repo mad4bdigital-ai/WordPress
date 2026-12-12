@@ -765,6 +765,42 @@
       ],
       "review_rationale": "Exact byte comparison to Master 0.4.157 confirms only the current numeric version advances to 0.4.158. Historical records remain unchanged. Technical CI-only review; no owner approval or live authorization.",
       "prior_source_blob_sha": "5431ede10f0d432619bb601adec47c126a3e9170"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "ad4fa689649dc7ff39e0f7034a9dc4146d0e23f1",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact byte comparison to Master confirms only numeric version marker advances 0.4.158 to 0.4.159. Bootstrap and numeric version tests passed on VPS (15 assertions/tests across two suites). Historical delivery records remain unchanged; no live authorization.",
+      "prior_source_blob_sha": "3b7176b66387a4c260030aceab907d6f6b6e381e"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "a40c26a85ab73996f5508877f1e4b17267f08baf",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact byte comparison to Master confirms only numeric version marker advances 0.4.158 to 0.4.159. Bootstrap and numeric version tests passed on VPS (15 assertions/tests across two suites). Historical delivery records remain unchanged; no live authorization.",
+      "prior_source_blob_sha": "ceed4902ccf82aafcd34eca8de18955bcf1fa002"
     }
   ]
 }
