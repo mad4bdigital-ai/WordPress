@@ -1,0 +1,12 @@
+{
+  "contract": "mad4b.source-reconciliation.ordered-publisher.v1",
+  "independent_comparison": "Wayfa site-owned renderer",
+  "live_deployment": false,
+  "runtime_certified": false,
+  "sha256": {
+    "public-css-dependency-manifest.py": "df8c7cc92b7017c3d37e74216a72a38fffa0e73766ef51ce6af3d93550e51e7b",
+    "public-ordered-critical-admission.py": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89",
+    "public-ordered-critical-certificate-v2.py": "0bc7ec4bbb836b698c61d9e8d114b66c8ec85fff55d887670ffac203bdf49304"
+  },
+  "source": "Central site-owned renderer"
+}
