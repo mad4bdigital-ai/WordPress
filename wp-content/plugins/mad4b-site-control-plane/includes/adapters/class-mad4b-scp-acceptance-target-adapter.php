@@ -49,6 +49,17 @@ final class MAD4B_SCP_Acceptance_Target_Adapter extends MAD4B_SCP_Adapter_Base {
 		);
 	}
 
+	/**
+	 * One full provenance observation for catalog discovery only. The ordinary
+	 * mutation eligibility callback, target binding and provision still perform
+	 * their own fresh checks; no result is retained by the adapter.
+	 */
+	public function catalog_write_observation() {
+		$status = $this->status();
+		$eligibility = true === ( $status['available'] ?? false ) ? true : $this->unavailable_error();
+		return array( 'status' => $status, 'runtime_eligibility' => array( self::PROVISION_ABILITY => $eligibility ) );
+	}
+
 	public function reversible_contracts() {
 		return array( self::PROVISION_ABILITY => self::RESTORE_CONTRACT );
 	}
