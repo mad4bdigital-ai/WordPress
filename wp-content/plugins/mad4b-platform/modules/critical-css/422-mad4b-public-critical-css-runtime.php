@@ -146,20 +146,21 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
     /** Additional graph binding, not an alternative to existing CSS/QA gates.
      * Legacy certificates retain their original admission rules. A certificate
      * carrying a graph revision must match the current native observation. */
-    public static function route_graph_matches(array $cert,array $ctx): bool {
+    public static function route_graph_matches(array $cert,array $ctx,string $device='mobile'): bool {
         if (!array_key_exists('route_graph_revision',$cert)) return true;
+        if (!in_array($device,['mobile','desktop'],true)) return false;
         $binding=$cert['route_graph_revision'];
         if (!is_array($binding)||($binding['contract']??null)!=='mad4b.page-dependency.route-revision.v1'
             || !is_string($binding['qualification_revision']??null)
             || !preg_match('/^[a-f0-9]{64}$/D',$binding['qualification_revision'])) return false;
         $owner='MAD4B_Page_Dependency_Cache';
         if (!is_callable([$owner,'route_revision'])) return false;
-        try {$live=$owner::route_revision($ctx['path'],$ctx['language'],'mobile');}
+        try {$live=$owner::route_revision($ctx['path'],$ctx['language'],$device);}
         catch (\Throwable $e) {return false;}
         if (($live['state']??null)!=='observed'||($live['site_host']??null)!==$ctx['host']
             || ($live['global_css_epoch']??null)!==$ctx['css_epoch']
             || ($live['path']??null)!==$ctx['path']||($live['language']??null)!==$ctx['language']
-            || ($live['device']??null)!=='mobile'||($live['requires_global_epoch']??null)!==true
+            || ($live['device']??null)!==$device||($live['requires_global_epoch']??null)!==true
             || ($live['selective_reuse_authorized']??null)!==false) return false;
         foreach (['contract','site_uuid','site_host','environment','path','language','device',
                   'graph_epoch','edge_digest','qualification_revision','global_css_epoch'] as $field)

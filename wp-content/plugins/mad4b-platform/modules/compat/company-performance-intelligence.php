@@ -360,6 +360,17 @@ final class MAD4B_Company_Performance_Intelligence {
             || !in_array($record['source_bundle_sha'],(array)($context['approved_variant_shas']??[]),true)) {
             $fail('unknown_css_variant');return $out;
         }
+        // Never manufacture graph proof by refreshing a historical receipt.
+        // Optional evidence binding must still match the live graph for this device.
+        if (array_key_exists('route_graph_revision',$record)) {
+            $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
+            $graphContext=['host'=>$context['site_host'],'path'=>$context['path'],
+                'language'=>$context['locale'],'css_epoch'=>$context['css_epoch']];
+            if (!is_callable([$owner,'route_graph_matches'])
+                || !$owner::route_graph_matches($record,$graphContext,$context['device'])) {
+                $fail('route_graph_revision_changed');return $out;
+            }
+        }
         $date=(string)($record['captured_at_utc']??'');
         $stamp=$date!=='' ? strtotime($date) : false;
         if (!$stamp || $stamp>time()+300 || $stamp<time()-72*3600) {
@@ -456,6 +467,7 @@ final class MAD4B_Company_Performance_Intelligence {
         $out['state']='passed_evidence';
         $out['decision']='eligible_for_device_release';
         $out['public_eligible']=true;
+        if (array_key_exists('route_graph_revision',$record))$out['route_graph_revision']=$record['route_graph_revision'];
         return $out;
     }
 
@@ -561,6 +573,9 @@ final class MAD4B_Company_Performance_Intelligence {
             }
             $plan=is_array($variant)?($variant['devices'][$device]??[]):($route['devices'][$device]??[]);
             $criticalSha=(string)($plan['critical_sha']??'');
+            if (array_key_exists('route_graph_revision',$plan)
+                && (!array_key_exists('route_graph_revision',$evaluation)
+                    || $plan['route_graph_revision']!==$evaluation['route_graph_revision']))continue;
             if (($plan['state']??'')!=='certified' || ($plan['performance_gate']['status']??'')!=='pass'
                 || !preg_match('/^[a-f0-9]{64}$/D',$criticalSha) || !$source)continue;
             $key=self::css_runtime_policy_key_v2(
@@ -569,6 +584,8 @@ final class MAD4B_Company_Performance_Intelligence {
                 (int)($route['css_epoch']??-1));
             $policies[$key]=['decision'=>'passed_evidence','route'=>$entry['path'],
                 'device'=>$device,'locale'=>$entry['locale'],'expires_at_epoch'=>$now+3600];
+            if (array_key_exists('route_graph_revision',$evaluation))
+                $policies[$key]['route_graph_revision']=$evaluation['route_graph_revision'];
             $approved++;
         }
         $receipt=['contract'=>'mad4b.css-runtime-policy.v2','site_host'=>$host,

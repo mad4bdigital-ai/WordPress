@@ -579,6 +579,16 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
                 (string)($policy['elementor_doc_fingerprint']??''),$criticalHash,
                 (string)(int)($policy['css_epoch']??-1)]));
             $rule=is_array($rec)?($rec['policies'][$fingerprint]??null):null;
+            $hasPlanGraph=array_key_exists('route_graph_revision',$plan);
+            $hasReceiptGraph=is_array($rule)&&array_key_exists('route_graph_revision',$rule);
+            if ($hasPlanGraph||$hasReceiptGraph) {
+                if (!$hasReceiptGraph||($hasPlanGraph&&$plan['route_graph_revision']!==$rule['route_graph_revision']))return $html;
+                $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
+                $ctx=['host'=>$host,'path'=>(string)($policy['path']??''),
+                    'language'=>(string)apply_filters('wpml_current_language',''),
+                    'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
+                if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($rule,$ctx,$device))return $html;
+            }
             if (!is_array($rec) || ($rec['contract']??'')!=='mad4b.css-runtime-policy.v2'
                 || ($rec['site_host']??'')!==$host
                 || ($rec['environment']??'')!==wp_get_environment_type()
