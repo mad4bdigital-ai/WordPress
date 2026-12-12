@@ -657,6 +657,42 @@
       ],
       "review_rationale": "Exact byte comparison against merged Master 0.4.154 verifies only current numeric version advances to 0.4.155; all prior release notes preserved. Technical CI-only review; no live acceptance or owner authorization.",
       "prior_source_blob_sha": "b017b185a4819e87d41d50472d1dd277210111ce"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "2cba83b823bec4448ff28c61b9e59acecffd620a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.155 to 0.4.156. Original release notes and historical delivery manifests retained. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "7f93e6e85a56ac147ee2f3f884ae7f7587c143d5"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "290556197f8f81266d0de26cba9f40e215b0b239",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.155 to 0.4.156. Original release notes and historical delivery manifests retained. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "2654fbd9322f318b6739f280c644f7e3cad3c9ae"
     }
   ]
 }
