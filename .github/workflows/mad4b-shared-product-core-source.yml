@@ -42,8 +42,13 @@ jobs:
         run: node tools/browser-acceptance/test-form6-native-tier-surface.mjs
       - name: PHP syntax lint for full package
         run: |
+          set -euo pipefail
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
           find packages/mad4b-shared-product-core/mu-plugins -type f -name '*.php' -print0 |
-            xargs -0 -n1 php -l
+            xargs -0 -n "$batch" php -l
       - name: Lint opt-in read-only WordPress booking acceptance script
         run: php -l packages/mad4b-shared-product-core/tests/live-booking-readonly.php
       - name: Lint tenant-specific read-only compatibility and QA repair tools

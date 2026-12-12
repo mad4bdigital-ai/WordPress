@@ -36,7 +36,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find wp-content/plugins/wpl-client -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find wp-content/plugins/wpl-client -type f -name '*.php' -print0 | xargs -0 -n "$batch" php -l
           test "$(grep -c 'new WPL_Installer()' wp-content/plugins/wpl-client/wpl-client.php)" -eq 1
           grep -q "WPL_Database_Maintenance::activate" wp-content/plugins/wpl-client/wpl-client.php
           grep -q "WPL_License_Health_Monitor::activate" wp-content/plugins/wpl-client/wpl-client.php
