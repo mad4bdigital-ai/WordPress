@@ -458,9 +458,43 @@ def qa_policy_sha():
         digest.update(name.encode()+b'\x00'+p.read_bytes()+b'\x00')
     return digest.hexdigest()
 
+def dependency_report(root):
+    """Read-only inventory of the recorded direct dependencies, not authority."""
+    root=Path(root)
+    inventory=json.loads((root/'site-owned-runner-direct-dependencies.json').read_text())
+    if inventory.get('contract')!='mad4b.site-owned-renderer.direct-dependency-observation.v1':
+        raise ValueError('RENDERER_DEPENDENCY_INVENTORY_INVALID')
+    paths=set()
+    for row in inventory['dependencies']:
+        name=row['dependency']
+        if not isinstance(name,str) or not re.fullmatch(r'(?:tools/)?[a-zA-Z0-9_-]+[.](?:py|js|sh)',name):
+            raise ValueError('RENDERER_DEPENDENCY_PATH_INVALID')
+        paths.add(name)
+    present=[];missing=[]
+    for name in sorted(paths):
+        path=root/name
+        valid=path.is_file() and not path.is_symlink() and path.stat().st_size>0
+        if path.parent!=root and path.parent.is_symlink():valid=False
+        (present if valid else missing).append(name)
+    return {'contract':'mad4b.renderer.direct-dependency-report.v1',
+            'present':present,'missing':missing,'direct_total':len(paths),
+            'direct_complete':not missing,'recursive_complete':False,
+            'deployment_ready':False}
+
+def check_discovery_dependencies(root):
+    # These are unconditional imports in the source-family discovery phase.
+    # Do not block independent discovery just because browser tools are absent.
+    names=('public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py')
+    unavailable=[]
+    for name in names:
+        path=Path(root)/name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:unavailable.append(name)
+    if unavailable:raise ValueError('RENDERER_DISCOVERY_DEPENDENCIES_MISSING:'+','.join(unavailable))
+
 def run_core(site,bulk_route_key=None,publish_only=False):
     if site not in CONFIG:raise ValueError('UNKNOWN_COMPANY')
     host,php,wp,env=CONFIG[site]
+    check_discovery_dependencies(TOOLS)
     base=ROOT/'reports/public-critical-css-v1'/site
     base.mkdir(parents=True,exist_ok=True,mode=0o700)
     a=locked('/run/lock/mad4b-public-critical-css-'+site+'.lock')
@@ -587,7 +621,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         if not isinstance(bulk_route_key,str) or not re.fullmatch('[a-f0-9]{64}',bulk_route_key):
             raise ValueError('invalid-bulk-route-key')
         preferred=bulk_route_key
-    if not qa_available and not publish_only:
+    if not qa_available:
         print('POLICY_ACTIVE_BROWSER_EVIDENCE_DEFERRED',site,
               report['source_groups_total'],flush=True)
         return
@@ -1221,6 +1255,8 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         except Exception as ledger_error:print('HOLD_QUEUE_LEDGER',str(ledger_error)[:180])
         # Do not declare service success as proof of a particular page.
 def main():
+    if sys.argv[1:]==['--dependency-report']:
+        print(json.dumps(dependency_report(TOOLS),sort_keys=True));return
     if len(sys.argv)==2:
         run_core(sys.argv[1]);return
     if (len(sys.argv)==4 and sys.argv[2]=='bulk_publish'
