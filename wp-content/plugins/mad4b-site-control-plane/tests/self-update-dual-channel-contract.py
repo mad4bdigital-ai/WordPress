@@ -1100,8 +1100,8 @@ if "current_execution_readiness()" not in self_update or "current governed write
 assert "$bootstrap_mode,\n\t\t\t$native_user_id" in local_handler
 assert managed_apply.count("self::replacement_principal_admission( $channel, $native_user_id )") == 2
 assert managed_apply.rfind("self::replacement_principal_admission( $channel, $native_user_id )") < managed_apply.index("$upgrader->install(")
-assert "self::replacement_source_admission( $target )" in managed_apply
-assert managed_apply.index("self::replacement_source_admission( $target )") < managed_apply.index("$upgrader->install(")
+assert "self::replacement_source_admission( $target, $channel )" in managed_apply
+assert managed_apply.index("self::replacement_source_admission( $target, $channel )") < managed_apply.index("$upgrader->install(")
 source_gate_start = self_update.index("private static function replacement_source_admission(")
 source_gate_end = self_update.index("private static function apply_verified_archive(", source_gate_start)
 assert "MAD4B_Release_Source_Admission::require_for_release" in self_update[source_gate_start:source_gate_end]

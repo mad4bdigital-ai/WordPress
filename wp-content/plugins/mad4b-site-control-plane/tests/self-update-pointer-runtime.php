@@ -133,3 +133,71 @@ if ( count( $GLOBALS['mad4b_requests'] ) !== 2 || false === strpos( $GLOBALS['ma
 }
 
 echo "mad4b.control-plane-update-pointer.v1 runtime: PASS\n";
+
+// Normal official releases use the existing immutable repository feed.
+// No Host fallback is permitted if this selected feed fails integrity checks.
+$admit = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'replacement_source_admission' );
+$project = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'official_release_source_preflight' );
+if ( PHP_VERSION_ID < 80100 ) { $admit->setAccessible( true ); $project->setAccessible( true ); }
+function proof_check( $ok, $label ) {
+    if ( ! $ok ) throw new RuntimeException( $label );
+    echo 'PASS ' . $label . PHP_EOL;
+}
+$GLOBALS['mad4b_pointer_mode'] = 'ok';
+$GLOBALS['mad4b_requests'] = array();
+$target = $result;
+$normal = array( 'wordpress_admin_plugin_update', 'governed_native_release_pull', 'governed_file_upload' );
+foreach ( $normal as $channel ) {
+    proof_check( true === $admit->invoke( null, $target, $channel ), 'official exact source ' . $channel );
+}
+proof_check( count( $GLOBALS['mad4b_requests'] ) === 6, 'fresh pointer and manifest for each replacement' );
+$projection = $project->invoke( null, $target, $result );
+proof_check( $projection['preflight_ready'] === true && $projection['authorizing'] === false, 'planning proof is not actor authorization' );
+foreach ( array( 'version'=>'9.9.9', 'source_commit_sha'=>str_repeat('f',40),
+    'archive_sha256'=>str_repeat('f',64), 'build_fingerprint'=>str_repeat('f',64),
+    'package_manifest_digest'=>str_repeat('f',64), 'size_bytes'=>12346 ) as $field=>$value ) {
+    $wrong = array_replace( $target, array( $field=>$value ) );
+    proof_check( is_wp_error( $admit->invoke( null, $wrong, $normal[0] ) ), 'reject target mismatch ' . $field );
+}
+foreach ( array( 'release_verdict_success', 'release_root_trust_verified', 'published_from_master' ) as $field ) {
+    $wrong = array_replace( $result, array( $field=>false ) );
+    proof_check( ! $project->invoke( null, $target, $wrong )['preflight_ready'], 'reject unqualified manifest ' . $field );
+}
+$GLOBALS['mad4b_manifest_tamper'] = true;
+proof_check( is_wp_error( $admit->invoke( null, $target, $normal[0] ) ), 'tampered immutable manifest denied' );
+$GLOBALS['mad4b_manifest_tamper'] = false;
+$GLOBALS['mad4b_pointer_mode'] = 'network_error';
+proof_check( is_wp_error( $admit->invoke( null, $target, $normal[0] ) ), 'no weaker fallback authorizes replacement' );
+$GLOBALS['mad4b_pointer_mode'] = 'ok';
+foreach ( array( 'governed_staging_candidate_upload', 'governed_native_release_pull_bootstrap',
+    'wordpress_admin_candidate_drift_bootstrap', 'governed_staging_recovery_cron', 'unknown' ) as $channel ) {
+    proof_check( is_wp_error( $admit->invoke( null, $target, $channel ) ), 'legacy proof remains required ' . $channel );
+}
+echo "OFFICIAL_RELEASE_SOURCE_POLICY_PASS\n";
+
+// Verify the exact versioned upstream adapter source in the fixed manifest.
+// Both official origins remain bound to the same adapter identity and size.
+$validate = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'validate_manifest' );
+if ( PHP_VERSION_ID < 80100 ) $validate->setAccessible( true );
+foreach ( array(
+    'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.1/mcp-adapter.zip' => true,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip' => true,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.2.zip' => false,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip?other=1' => false,
+    'http://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip' => false,
+    'https://downloads.wordpress.org.invalid/plugin/mcp-adapter.0.7.1.zip' => false,
+) as $url => $expected ) {
+    $candidate = $result;
+    $candidate['runtime_release_set'] = array(
+        'contract' => 'mad4b.runtime-release-set.v1',
+        'mcp_adapter' => array( 'version'=>'0.7.1', 'archive_sha256'=>str_repeat('e',64),
+            'archive_bytes'=>450211, 'package_url'=>$url ),
+    );
+    $checked = $validate->invokeArgs( null, array( &$candidate ) );
+    proof_check( ( true === $checked ) === $expected, 'adapter URL policy ' . $url );
+    if ( $expected ) proof_check(
+        $candidate['runtime_release_set']['pair_certification_required'] === true
+        && $candidate['runtime_release_set']['production_auto_apply'] === false,
+        'adapter pair authority remains unchanged'
+    );
+}

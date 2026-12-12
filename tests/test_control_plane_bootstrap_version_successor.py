@@ -96,13 +96,18 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         import sys
         sys.path.insert(0, str(ROOT/'tools'))
         from reviewed_version_equivalence import version_only_forward, git_blob
-        prior=subprocess.check_output(['git','cat-file','blob','14899e9dee3adf84924f7c309e535da9933034f4'],cwd=ROOT)
-        candidate=replace_version(prior,b'0.4.154')
-        self.assertEqual(git_blob(candidate),'f69036e953a5a18be854fd4aaf2a88d1e72b1585')
-        self.assertTrue(version_only_forward(prior,candidate))
-        if version_fields(SOURCE.read_bytes())[0].group(1)==b'0.4.154':
-            self.assertEqual(SOURCE.read_bytes(),candidate)
-        self.assertFalse(version_only_forward(prior,candidate+b'// unrelated'))
+        prior_sha = '14899e9dee3adf84924f7c309e535da9933034f4'
+        prior = subprocess.check_output(['git', 'cat-file', 'blob', prior_sha], cwd=ROOT)
+        self.assertEqual(git_blob(prior), prior_sha)
+        candidate = replace_version(prior, b'0.4.154')
+        self.assertEqual(git_blob(candidate), 'f69036e953a5a18be854fd4aaf2a88d1e72b1585')
+        self.assertTrue(version_only_forward(prior, candidate))
+        current = SOURCE.read_bytes()
+        if version_fields(current)[0].group(1) == b'0.4.154':
+            self.assertEqual(current, candidate)
+        self.assertFalse(version_only_forward(prior, candidate + b'// executable drift'))
+        self.assertFalse(version_only_forward(candidate, prior))
+        self.assertFalse(version_only_forward(prior, replace_version(prior, b'0.4.153')))
 
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'

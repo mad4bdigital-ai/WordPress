@@ -186,6 +186,7 @@ subprocess.run(
 # These tests execute real assertions; syntax checks alone never count as a pass.
 for fixture_name, success_marker in (
     ("package-route-resolver-runtime.php", "package-route-resolver-runtime: PASS"),
+    ("official-release-default-route-runtime.php", "OFFICIAL_RELEASE_DEFAULT_ROUTE_PASS"),
     ("plugin-package-self-update-route-runtime.php", "plugin-package-self-update-route: PASS"),
     ("control-plane-test-router-source-hermetic.php", "CONTROL_PLANE_SELECTED_HEAD_ROUTE_HERMETIC: PASS"),
 ):

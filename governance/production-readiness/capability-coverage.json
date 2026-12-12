@@ -34840,6 +34840,176 @@
       "execution_note": "Exact source compared with merged Master 00a1cd94c5c5cd263e64d24417b2675b47700331; VPS isolated source and regression review, no live mutation."
     },
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-delegation-mode.php",
+      "source_blob_sha": "1676598bbede5e74ed5bd92be324c72acf64dddc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-provision-environment-policy-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-provision-lifecycle-runtime.php"
+      ],
+      "review_rationale": "Provisioning checks the effective environment and existing write policy, including the explicit production automatic opt-in. Both required content mounts are resolved before creating a principal. In-memory tests exercise denied scope, revoked subjects, missing mounts, idempotent reuse and separate users. No live grant or actor approval.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-package-route-resolver.php",
+      "source_blob_sha": "27316d2755263d5aa45cda4e2abdd924074640e0",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-git-package-route-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/official-release-default-route-runtime.php"
+      ],
+      "review_rationale": "Route guidance is nonauthorizing; official default only when unconfigured, explicit source choices remain separate, and third-party restrictions are unchanged. Tests exercise four environments, malformed selections, local source evidence and no fallback or automatic installation.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "source_blob_sha": "20d048aea5e8a0c67cbe1680d1f2d5af34cfac24",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-self-update-route-runtime.php"
+      ],
+      "review_rationale": "The ordinary official Control Plane route redirects to its dedicated planner before entering third-party package authority or installation. Four environment fixtures verify no permission, grant or mutation is issued.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-read-consistency.php",
+      "source_blob_sha": "75b1351b7d001f4110109abd50b724323b38c659",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/skill-capability-diagnostic-projection-runtime.php"
+      ],
+      "review_rationale": "Read-only diagnostic projection distinguishes live versus historical skill evidence, preserves distinct boolean capability dimensions and keeps unknown values null. Compact and deep fixtures exercise partial readiness without certifying external operations.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "8ee8eb9763d90b3b7bd599745eaec3d3bdd3fcc7",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-pointer-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-plan-policy-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-source-cached-status-runtime.php"
+      ],
+      "review_rationale": "Ordinary official channels compare exact package identity with a freshly fetched fixed release pointer and manifest. Candidate and recovery channels retain the existing source proof requirement. Isolated tests reject mismatches, tampered manifests, unqualified manifests, weaker fallback, invalid proof and incorrect adapter origins. This is source and mock transport coverage, not independent cryptographic verification of a live release or installation authorization.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php",
+      "source_blob_sha": "686bc1f387137d969ebbd095c9ffea6c1ecc7603",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-binding-recovery-diagnostics-runtime.php"
+      ],
+      "review_rationale": "Reports orphaned or mismatched user binding separately without transferring grants or weakening existing canonical agent admission. Staging and production fixtures cover absent, unassigned, deleted, mismatched and unenrolled identities without mutation.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-agent-connection.php",
+      "source_blob_sha": "85b4c038fe6883c11a06a75d749e91149ef16c32",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
+      ],
+      "review_rationale": "Delegated connection selection and new-agent naming are bound to the authenticated user and environment, with the same predicate for display and POST checks. Tests cover invalid identities, distinct slugs, foreign users and independent-mode compatibility. No live connection or grant is claimed.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
+      "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f69036e953a5a18be854fd4aaf2a88d1e72b1585",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_historical_bootstrap_equivalence.py"
+      ],
+      "review_rationale": "Exact byte comparison against reviewed 0.4.153 source confirms only two matching numeric version declarations advance to 0.4.154. Existing version-only equivalence and negative mutation checks passed. The historical verifier is restored to its reviewed Master implementation; the final cumulative and current-head CI results are still required.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact metadata change; no new authority or deployment permission is inferred.",
+      "execution_note": "Byte-level source comparison and isolated version/negative-case regression tests on VPS. Not independent approval, owner attestation, production authorization or live acceptance."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-tool-projection.php",
       "source_blob_sha": "6a9bb487465c9e0b28a8bf2aaea5b7e07d69fefe",
       "control_ids": [
@@ -34853,23 +35023,6 @@
       ],
       "owner_role": "MAD4B technical source review; CI-only, no site-owner attestation",
       "review_rationale": "Reviewed exact source diff: empty selection returns no rows; absent or malformed stored row returns false before census. Selected rows retain original site binding, required-base exclusion, schema/classification checks and execution admission. Original inspector regression verifies 1001 negative lookups, selected-row check, classification drift and empty registry. Local original provider matrix 34 fixtures passed; separate negative fastpath fixture passed. No authority caching or production certification.",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "f69036e953a5a18be854fd4aaf2a88d1e72b1585",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py"
-      ],
-      "owner_role": "MAD4B technical source review; CI-only, no site-owner attestation",
-      "review_rationale": "Exact Git blob and byte comparison proves only matching numeric header and constant advance from 0.4.153 to 0.4.154; no executable bootstrap change. Eight local successor tests passed, including rejection of unrelated mutation. No deployment authorization.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
