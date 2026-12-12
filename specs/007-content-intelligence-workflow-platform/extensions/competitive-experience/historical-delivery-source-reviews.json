@@ -801,6 +801,42 @@
       ],
       "review_rationale": "Exact byte comparison to Master confirms only numeric version marker advances 0.4.158 to 0.4.159. Bootstrap and numeric version tests passed on VPS (15 assertions/tests across two suites). Historical delivery records remain unchanged; no live authorization.",
       "prior_source_blob_sha": "ceed4902ccf82aafcd34eca8de18955bcf1fa002"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "d574eb4187b23a300955bf63a4cccb2b2eca9e2a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.159 to 0.4.160; original historical records unchanged. Bootstrap tests 14/14 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "ad4fa689649dc7ff39e0f7034a9dc4146d0e23f1"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "a9f2a1887c828efdc3be00d5f8f16c9ce1546b56",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.159 to 0.4.160; original historical records unchanged. Bootstrap tests 14/14 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "a40c26a85ab73996f5508877f1e4b17267f08baf"
     }
   ]
 }

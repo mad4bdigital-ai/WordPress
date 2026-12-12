@@ -112,8 +112,15 @@ $projection_start = strpos( $catalog_source, 'private static function adapter_wr
 $check( false !== $projection_start, 'Write projection implementation is missing from the mounted catalog.' );
 $projection_source = substr( $catalog_source, $projection_start );
 $candidate_filter_pos = strpos( $projection_source, '$mutation_candidates = array();' );
-$provider_status_pos = strpos( $projection_source, '$status = method_exists( $adapter, \'status\' )' );
-$check( false !== $candidate_filter_pos && false !== $provider_status_pos && $candidate_filter_pos < $provider_status_pos, 'Provider status/hashing occurs before mutation-candidate filtering inside write projection.' );
+$candidate_empty_guard_pos = strpos( $projection_source, 'if ( empty( $mutation_candidates ) ) continue;' );
+$provider_observation_pos = strpos( $projection_source, '$adapter->catalog_write_observation()' );
+$provider_status_pos = strpos( $projection_source, '$adapter->status()' );
+$check( false !== $candidate_filter_pos && false !== $candidate_empty_guard_pos
+    && false !== $provider_observation_pos && false !== $provider_status_pos
+    && $candidate_filter_pos < $candidate_empty_guard_pos
+    && $candidate_empty_guard_pos < $provider_observation_pos
+    && $candidate_empty_guard_pos < $provider_status_pos,
+    'Provider status/hashing occurs before mutation-candidate filtering inside write projection.' );
 $adapter_base_source = file_get_contents( MAD4B_SCP_DIR . 'includes/adapters/class-mad4b-scp-adapter-base.php' );
 $check( false !== strpos( $adapter_base_source, 'MAD4B_SCP_Provider_Contracts::mutation_guard' ), 'Mutation-time provider certification guard was removed while optimizing discovery.' );
 

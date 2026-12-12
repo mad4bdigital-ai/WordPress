@@ -86,11 +86,14 @@ class MAD4B_SCP_Site_Profile {
 class MAD4B_SCP_Live_Acceptance_Observer {
 	public static $sha = '0ea3c791820a894ad97a4b2231852320f328b5c6';
 	public static $fingerprint = '0a87ec727d5f92578cec09b12dbe108a78fd13ce6daadaf177c8702cf0e6354e';
+	public static $provenance_calls = 0;
+	public static $manifest_matches = true;
 	public static function build_provenance_status() {
+		++self::$provenance_calls;
 		return array(
 			'manifest_present' => true,
 			'manifest_valid' => true,
-			'runtime_manifest_match' => true,
+			'runtime_manifest_match' => self::$manifest_matches,
 			'stale' => false,
 			'provenance_mismatch' => array(),
 			'source_commit_sha' => self::$sha,
@@ -105,6 +108,9 @@ abstract class MAD4B_SCP_Adapter_Base {
 	abstract public function is_available();
 	abstract public function ability_names();
 	abstract public function register_abilities();
+	public function status() { return array( 'id' => $this->id(), 'available' => (bool) $this->is_available(), 'mutation_requires_certification' => $this->mutation_requires_certification() ); }
+	public function mutation_ability_runtime_eligibility( $name ) { return in_array( $name, $this->ability_names()['write'], true ) && $this->is_available() ? true : $this->unavailable_error(); }
+	protected function unavailable_error() { return new WP_Error( 'mad4b_adapter_unavailable' ); }
 	public function provider_key() { return sanitize_key( (string) $this->certified_provider_key() ); }
 	protected function certified_provider_key() { return $this->id(); }
 	protected function mutation_requires_certification() { return true; }
@@ -126,10 +132,21 @@ abstract class MAD4B_SCP_Adapter_Base {
 }
 class MAD4B_SCP_Adapter_Registry {
 	public $registered = array();
+	public static $instance;
+	public static function instance() { return self::$instance; }
+	public function register_defaults() {}
+	public function all() { return $this->registered; }
 	public function register( $adapter ) { if ( ! $adapter instanceof MAD4B_SCP_Adapter_Base ) return false; $this->registered[] = $adapter; return true; }
 }
 
 require dirname( __DIR__ ) . '/includes/adapters/class-mad4b-scp-acceptance-target-adapter.php';
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-server-write-catalog.php';
+class Acceptance_Catalog_Fixture {
+	use MAD4B_SCP_Server_Write_Catalog;
+	public static function projection() { return self::adapter_write_projection(); }
+	private static function registered_mutation_ability( $name ) { return in_array( $name, array( 'mad4b/acceptance-target-provision', 'fixture/fallback' ), true ); }
+}
+
 
 function assert_true( $condition, $message ) { if ( ! $condition ) { fwrite( STDERR, "FAIL: {$message}\n" ); exit( 1 ); } }
 function assert_error_code( $value, $code, $message ) { assert_true( is_wp_error( $value ) && $value->get_error_code() === $code, $message ); }
@@ -162,6 +179,52 @@ $input = array(
 	'expected_source_commit_sha' => MAD4B_SCP_Live_Acceptance_Observer::$sha,
 	'expected_build_fingerprint' => MAD4B_SCP_Live_Acceptance_Observer::$fingerprint,
 );
+// Discovery shares a single full observation, but mutation eligibility is
+// independently rechecked after a package drift in the same PHP process.
+$calls = MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls;
+$observation = $adapter->catalog_write_observation();
+assert_true( $calls + 1 === MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls, 'one full provenance scan per catalog observation' );
+assert_true( true === $observation['status']['available'] && true === $observation['runtime_eligibility'][$adapter::PROVISION_ABILITY], 'ready catalog matches fresh eligibility' );
+MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = false;
+assert_error_code( $adapter->mutation_ability_runtime_eligibility( $adapter::PROVISION_ABILITY ), 'mad4b_adapter_unavailable', 'fresh mutation gate denies after catalog observation' );
+assert_error_code( $adapter->provision( $input ), 'mad4b_acceptance_target_provenance_not_ready', 'provision must independently deny drift' );
+assert_true( 0 === count( $GLOBALS['fake_posts'] ), 'denied provision performs no mutation' );
+$denied = $adapter->catalog_write_observation();
+assert_true( false === $denied['status']['available'], 'fresh catalog observation detects drift' );
+assert_error_code( $denied['runtime_eligibility'][$adapter::PROVISION_ABILITY], 'mad4b_adapter_unavailable', 'catalog reports same unavailable code' );
+MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = true;
+$recovered = $adapter->catalog_write_observation();
+assert_true( true === $recovered['runtime_eligibility'][$adapter::PROVISION_ABILITY], 'next catalog observation recovers without negative cache' );
+
+// Exercise the real catalog trait, including the legacy adapter fallback.
+MAD4B_SCP_Adapter_Registry::$instance = $registry;
+$fallback = new class {
+	public $checks = 0;
+	public function id() { return 'fixture'; }
+	public function ability_names() { return array( 'write' => array( 'fixture/fallback' ) ); }
+	public function status() { return array( 'mutation_requires_certification' => false ); }
+	public function mutation_ability_runtime_eligibility( $name ) { ++$this->checks; return new WP_Error( 'fixture_denied' ); }
+};
+$registry->registered[] = $fallback;
+$read_only = new class {
+	public function ability_names() { return array( 'read' => array( 'fixture/read' ), 'write' => array( 'fixture/unregistered' ) ); }
+	public function status() { throw new RuntimeException( 'nonmutation provider status must not be evaluated' ); }
+	public function catalog_write_observation() { throw new RuntimeException( 'nonmutation provider observation must not be evaluated' ); }
+};
+$registry->registered[] = $read_only;
+
+$calls = MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls;
+$projection = Acceptance_Catalog_Fixture::projection();
+assert_true( $calls + 1 === MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls, 'real catalog performs exactly one full scan' );
+assert_true( array( $adapter::PROVISION_ABILITY ) === $projection['eligible'], 'real catalog retains exact eligibility' );
+assert_true( 1 === $fallback->checks && 'fixture_denied' === $projection['blocked']['fixture/fallback']['runtime_eligibility_code'], 'legacy adapter retains live fallback' );
+MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = false;
+$projection = Acceptance_Catalog_Fixture::projection();
+assert_true( empty( $projection['eligible'] ) && 'mad4b_adapter_unavailable' === $projection['blocked'][$adapter::PROVISION_ABILITY]['runtime_eligibility_code'], 'real catalog retains drift denial' );
+MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = true;
+array_pop( $registry->registered );
+array_pop( $registry->registered );
+
 $status = $adapter->target_status();
 assert_true( ! is_wp_error( $status ) && false === $status['exists'], 'fresh exact candidate must start without a fixture' );
 $before = $adapter->capture_reversible_state( 'mad4b/acceptance-target-provision', $input );
