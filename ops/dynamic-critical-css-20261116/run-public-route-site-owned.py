@@ -315,6 +315,22 @@ def browser(job,wp,site,env,script,output,extra=None,limit=1320):
     for k,v in opts.items():args+=['-e',k+'='+v]
     args+=[IMAGE,'node','/tools/'+script]
     return run(args,timeout=limit,stdout=output)
+# Exact source-staging candidate tuple from merged PR #1178, master
+# f20489c1d51908ef6bd1abc9f834cd82e4579097. Never inferred from live bytes.
+# Source compatibility only: original route, graph and browser QA remain required.
+GRAPH_SOURCE_RELEASE = {
+    '421-mad4b-public-critical-css-coverage.php':'204c0c0e353c03912d86f68ef1ef02c5a9c0160f07df3946f9781589bed4c881',
+    '422-mad4b-public-critical-css-runtime.php':'3c32ae92f73bfd27ea046eb76044a84bcccfdccd2cab7767e2dcf79ba41049e8',
+    '422-mad4b-public-critical-css-v2-consumer.php':'f9556fcd5004aa36bc6f51908feac4a81048f7adb563d0cbc2aeab89f9f0ea6a',
+}
+def graph_source_release_matches(site,wp):
+    if site!='source' or wp!=CONFIG[site][2] or wp.is_symlink():return False
+    for name,expected in GRAPH_SOURCE_RELEASE.items():
+        path=wp/'mu-plugins'/name
+        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
+            return False
+    return True
+
 def approved_native_runtime_sha(site,wp):
     """Exact original Git 421/422 parity shared by runner and registry.
 
@@ -325,6 +341,8 @@ def approved_native_runtime_sha(site,wp):
     """
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('SOURCE_NATIVE_COMPONENT_COMPANY_ROOT_MISMATCH')
+    if graph_source_release_matches(site,wp):
+        return GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']
     approved_stage_422='254c382bb96faadda2510d75501107ac73ae80673093dd3c0a47a5f63f7f2ff6'
     # Explicitly approved source-sha pair. A locally edited or partially
     # installed v2 file cannot impersonate this pair.
@@ -400,6 +418,10 @@ def approved_native_runtime_sha(site,wp):
 def approved_v2_consumer_sha(site,wp,runtime_sha):
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('MULTI_CSS_V2_COMPANY_ROOT_UNTRUSTED')
+    if runtime_sha==GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']:
+        if not graph_source_release_matches(site,wp):
+            raise ValueError('MULTI_CSS_V2_GRAPH_RELEASE_PAIR_DRIFT')
+        return GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-v2-consumer.php']
     approved_pairs={
         'source':('13e98efebaef87918d38c1d5be30bd6cf45c9f40c0e3264a31beca79b4663a36',
                   '249083d5aa0124ea1280a88f5062945cdff2885eca63b36ba5c66682b0faf3d1'),
@@ -436,9 +458,43 @@ def qa_policy_sha():
         digest.update(name.encode()+b'\x00'+p.read_bytes()+b'\x00')
     return digest.hexdigest()
 
+def dependency_report(root):
+    """Read-only inventory of the recorded direct dependencies, not authority."""
+    root=Path(root)
+    inventory=json.loads((root/'site-owned-runner-direct-dependencies.json').read_text())
+    if inventory.get('contract')!='mad4b.site-owned-renderer.direct-dependency-observation.v1':
+        raise ValueError('RENDERER_DEPENDENCY_INVENTORY_INVALID')
+    paths=set()
+    for row in inventory['dependencies']:
+        name=row['dependency']
+        if not isinstance(name,str) or not re.fullmatch(r'(?:tools/)?[a-zA-Z0-9_-]+[.](?:py|js|sh)',name):
+            raise ValueError('RENDERER_DEPENDENCY_PATH_INVALID')
+        paths.add(name)
+    present=[];missing=[]
+    for name in sorted(paths):
+        path=root/name
+        valid=path.is_file() and not path.is_symlink() and path.stat().st_size>0
+        if path.parent!=root and path.parent.is_symlink():valid=False
+        (present if valid else missing).append(name)
+    return {'contract':'mad4b.renderer.direct-dependency-report.v1',
+            'present':present,'missing':missing,'direct_total':len(paths),
+            'direct_complete':not missing,'recursive_complete':False,
+            'deployment_ready':False}
+
+def check_discovery_dependencies(root):
+    # These are unconditional imports in the source-family discovery phase.
+    # Do not block independent discovery just because browser tools are absent.
+    names=('public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py')
+    unavailable=[]
+    for name in names:
+        path=Path(root)/name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:unavailable.append(name)
+    if unavailable:raise ValueError('RENDERER_DISCOVERY_DEPENDENCIES_MISSING:'+','.join(unavailable))
+
 def run_core(site,bulk_route_key=None,publish_only=False):
     if site not in CONFIG:raise ValueError('UNKNOWN_COMPANY')
     host,php,wp,env=CONFIG[site]
+    check_discovery_dependencies(TOOLS)
     base=ROOT/'reports/public-critical-css-v1'/site
     base.mkdir(parents=True,exist_ok=True,mode=0o700)
     a=locked('/run/lock/mad4b-public-critical-css-'+site+'.lock')
@@ -565,7 +621,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         if not isinstance(bulk_route_key,str) or not re.fullmatch('[a-f0-9]{64}',bulk_route_key):
             raise ValueError('invalid-bulk-route-key')
         preferred=bulk_route_key
-    if not qa_available and not publish_only:
+    if not qa_available:
         print('POLICY_ACTIVE_BROWSER_EVIDENCE_DEFERRED',site,
               report['source_groups_total'],flush=True)
         return
@@ -1164,22 +1220,30 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         readback=jobdir/'readback';readback.mkdir(mode=0o700)
         browser(route,wp,host,env,'probe-public.js',jobdir/'readback.log',
                 {'MAD4B_PROBE_OUTPUT':'/out/readback','MAD4B_PROBE_LANGS':lang},limit=190)
-        headers=(readback/(lang+'.headers')).read_text().lower()
-        market=json.loads((jobdir/'measured-site.json').read_text())
-        measured_country=market['market_country']
-        measured_currency=market['currency']
-        if ('x-mad4b-public-ccss-market: '+measured_country.lower() not in headers
-            or 'x-mad4b-public-ccss-currency: '+measured_currency.lower() not in headers):
+        # Reuse the exact existing certificate verifier for fresh publication
+        # too: same media contract, CSS bytes, native fallback, DOM and scope.
+        readback_state=jobdir/'fresh-readback-site.json'
+        jsonsave(readback_state,{**state,**graph_source_pair(php,host,env,route,graph_before)})
+        proofout=jobdir/'fresh-readback-proof.json'
+        print(run(['python3',str(TOOLS/'public-route-resume.py'),
+                   site,str(wp),str(catfile),str(jobdir/'route.json'),
+                   str(readback_state),str(readback/(lang+'.headers')),
+                   str(readback/(lang+'.html')),str(proofout)],timeout=25))
+        proof=json.loads(proofout.read_text())
+        if (proof.get('market')!=measured['market_country']
+            or proof.get('currency')!=measured['currency']):
             raise ValueError('CERTIFICATE_READBACK_MARKET_OR_CURRENCY_CHANGED')
-        html=(readback/(lang+'.html')).read_text(errors='replace')
-        if ('x-mad4b-public-ccss-ready: 1' not in headers
-            or html.count('id="mad4b-public-critical-css-v1"')!=1
-            or 'media="(min-width:768px)"' not in html):
-            raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
+        fresh_state=obs(php,host,env)
+        fresh_state['runtime_sha']=approved_native_runtime_sha(site,wp)
+        companion_sha=approved_v2_consumer_sha(site,wp,fresh_state['runtime_sha'])
+        if companion_sha:fresh_state['consumer_v2_sha']=companion_sha
+        fresh_state['qa_policy_sha']=qa_policy_sha()
+        fresh_catalog=catalog(php,host)
+        current=next((r for r in fresh_catalog['routes'] if r['route_key']==route['route_key']),None)
+        if fresh_state!=state or current!=route:
+            raise ValueError('SOURCE_REVISION_CHANGED_DURING_PUBLIC_READBACK')
         graph_source_pair(php,host,env,route,graph_before)
-        original=(probe/(lang+'.html')).read_text(errors='replace')
-        islisting='jet-listing-grid' in original[original.find('<body'):]
-        record('certified','listing' if islisting else 'no-listing')
+        record('certified','listing' if proof['depends_on_listings'] else 'no-listing')
         print('CERTIFIED_PUBLIC_CCSS',site,lang,jobpath,'MARKET_CURRENCY_BOUND')
         acknowledge_management_certified(php,jobpath,management_ticket)
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,
@@ -1191,6 +1255,8 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         except Exception as ledger_error:print('HOLD_QUEUE_LEDGER',str(ledger_error)[:180])
         # Do not declare service success as proof of a particular page.
 def main():
+    if sys.argv[1:]==['--dependency-report']:
+        print(json.dumps(dependency_report(TOOLS),sort_keys=True));return
     if len(sys.argv)==2:
         run_core(sys.argv[1]);return
     if (len(sys.argv)==4 and sys.argv[2]=='bulk_publish'

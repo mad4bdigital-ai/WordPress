@@ -63,6 +63,9 @@ docker exec "$PHP" wp --allow-root eval '
  $owner="MAD4B_SCP_Browser_Context_Coverage";
  $plan=is_callable([$owner,"native_mobile_critical_css_plan"])?$owner::native_mobile_critical_css_plan():null;
  $bp=$plan["native_mobile_breakpoint"]??null;
+ $css_owner="MAD4B_Verified_Critical_CSS_V1";
+ $css_source=class_exists($css_owner,false)?(new ReflectionClass($css_owner))->getFileName():false;
+ $css_sha=is_string($css_source)&&is_file($css_source)?hash_file("sha256",$css_source):null;
  $graphs=[];$graph_owner="MAD4B_Page_Dependency_Cache";
  if(is_callable([$graph_owner,"route_revision"]))foreach($langs as $lang){
    $url=apply_filters("wpml_permalink",home_url("/"),$lang);
@@ -78,6 +81,7 @@ docker exec "$PHP" wp --allow-root eval '
   "critical_css"=>(string)get_option("mad4b_perf_critical_css_v1","off"),
   "css_epoch"=>(int)get_option("mad4b_css_ai_epoch_v1",0),
   "native_breakpoint"=>$bp,
+  "home_consumer_sha"=>$css_sha,
   "breakpoint_digest"=>$plan["breakpoint_digest"]??null,
   "wpml_languages"=>$langs,
   "home_route_graph"=>(object)$graphs,
@@ -125,17 +129,25 @@ mkdir -p "$OUT/$SITE"
 exec 9>"/run/lock/mad4b-critical-css-$SITE.lock"
 if ! flock -n 9;then echo "SKIP $SITE another critical-css cycle";exit 0;fi
 test -d "$WP" && test -f "$WP/mad4b-critical-css-v1/manifest.json"
-test "$(sha256sum "$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"|cut -d' ' -f1)" = "$CONSUMER_SHA" ||
-  { echo "HOLD $SITE live native consumer drift";exit 5; }
+# Exact merged graph-aware 415 candidate for Source only. Keep the historical
+# Wayfa profile and its existing V1 qualification unchanged.
+CONSUMER_PATH="$WP/mu-plugins/415-mad4b-critical-css-orchestrator.php"
+[[ -f "$CONSUMER_PATH" && ! -L "$CONSUMER_PATH" ]] || { echo "HOLD $SITE missing native consumer";exit 5; }
+ACTUAL_CONSUMER_SHA=$(sha256sum "$CONSUMER_PATH"|cut -d' ' -f1)
+if [[ "$SITE" == source && "$ACTUAL_CONSUMER_SHA" == 9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a ]];then
+ CONSUMER_SHA=9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a
+fi
+[[ "$ACTUAL_CONSUMER_SHA" == "$CONSUMER_SHA" ]] || { echo "HOLD $SITE live native consumer drift";exit 5; }
 test -r "$TOOLS/tools/capture.js" && test -r "$TOOLS/tools/assemble.js" &&
 test -r "$TOOLS/tools/verify.js" && test -r "$TOOLS/tools/publish.py"
 STATE="$OUT/$SITE/current-site.json"
 observe_site_state "$STATE" 2>"$OUT/$SITE/wpcli-stderr.log"
-python3 - "$STATE" "$HOST" "$ENVIRONMENT" <<'PY'
+python3 - "$STATE" "$HOST" "$ENVIRONMENT" "$CONSUMER_SHA" <<'PY'
 import json,sys
 x=json.load(open(sys.argv[1]))
 assert x['contract']=='mad4b.critical-css.site-source.v1'
 assert x['site_host']==sys.argv[2] and x['environment']==sys.argv[3]
+assert x['home_consumer_sha']==sys.argv[4], 'loaded home consumer differs from pinned source'
 assert x['critical_css']=='on' and int(x['css_epoch'])>0
 bp=x['native_breakpoint']
 assert type(bp) is int and (bp==767 if sys.argv[3]=='staging' else 480<=bp<=1100)
@@ -466,7 +478,7 @@ observe_site_state "$AFTER" 2>"$JOB/wpcli-after-stderr.log"
 if ! python3 - "$STATE" "$AFTER" "$HOST" <<'PY'
 import json,sys
 before,after=map(lambda x:json.load(open(x)),sys.argv[1:3])
-for key in ('css_epoch','native_breakpoint','breakpoint_digest','critical_css_dirty_generation'):
+for key in ('css_epoch','native_breakpoint','breakpoint_digest','critical_css_dirty_generation','home_consumer_sha','environment','runtime_versions'):
     assert before[key]==after[key], key+' changed during QA'
 assert after['site_host']==sys.argv[3] and after['critical_css']=='on'
 PY

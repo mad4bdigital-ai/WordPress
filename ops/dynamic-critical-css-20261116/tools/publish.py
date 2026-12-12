@@ -155,6 +155,7 @@ def commit_manifest(data, items):
         fcntl.flock(stream, fcntl.LOCK_EX)
         if manifest_bytes() != original_manifest:
             raise SystemExit('CONCURRENT_MANIFEST_CHANGE')
+        if os.environ.get('MAD4B_CSS_NATIVE_V1_COMPAT','0')!='1':verify_home_consumer_revision()
 
         litespeed = ROOT/'litespeed'
         if litespeed.is_symlink():
@@ -188,6 +189,7 @@ def commit_manifest(data, items):
                 raise SystemExit('CONCURRENT_MANIFEST_CHANGE')
             if any(source.is_symlink() or SHA(source) != digest for source, digest in source_bundles):
                 raise SystemExit('SOURCE_CSS_CHANGED_BEFORE_COMMIT')
+            if os.environ.get('MAD4B_CSS_NATIVE_V1_COMPAT','0')!='1':verify_home_consumer_revision()
             os.replace(temporary, target)
             sync_dir(storage)
             if manifest_bytes() != data:
@@ -369,6 +371,25 @@ if os.environ.get('MAD4B_CSS_NATIVE_V1_COMPAT','0') == '1':
 consumer=ROOT/'mu-plugins/415-mad4b-critical-css-orchestrator.php'
 if not consumer.is_file() or consumer.is_symlink():
     raise SystemExit('V2_RUNTIME_CONSUMER_MISSING')
+# Independently bind the V2 publisher to the same merged Source identity.
+# Source bytes alone do not confer authorization or substitute browser QA.
+expected=os.environ.get('MAD4B_CSS_ADAPTIVE_CONSUMER_SHA256','')
+source_home_releases={
+    '75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794',
+    '9e53aec2c3e4ae61c695401db944ef33b18b031dc5f5b8be928be923460edf0a',
+}
+if host!='tours.dev.mad4b.com' or expected not in source_home_releases or SHA(consumer)!=expected:
+    raise SystemExit('V2_HOME_CONSUMER_SOURCE_DRIFT')
+def verify_home_consumer_revision():
+    if consumer.is_symlink() or not consumer.is_file() or SHA(consumer)!=expected:
+        raise SystemExit('V2_HOME_CONSUMER_SOURCE_DRIFT')
+    for path in (OUT/'site.json',OUT/'site-after.json'):
+        if path.is_symlink() or not path.is_file():raise SystemExit('V2_HOME_CONSUMER_OBSERVATION_MISSING')
+        snapshot=json.loads(path.read_text())
+        if (snapshot.get('site_host')!=host or snapshot.get('environment')!='staging'
+            or snapshot.get('css_epoch')!=EPOCH or snapshot.get('home_consumer_sha')!=expected):
+            raise SystemExit('V2_HOME_CONSUMER_OBSERVATION_DRIFT')
+verify_home_consumer_revision()
 consumer_source=consumer.read_text()
 if ("private static function verified_variant(" not in consumer_source
     or "mad4b.mobile-critical-css.v2" not in consumer_source
