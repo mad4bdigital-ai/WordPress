@@ -27,7 +27,7 @@ CONTRACT = "mad4b.ci-dependency-observation.v1"
 
 
 class Inventory:
-    def __init__(self, repo, commit):
+    def __init__(self, repo, commit, lexical_cache=None):
         self.repo = repo
         self.commit = commit
         self.tree = commit_tree(repo, commit)
@@ -40,6 +40,9 @@ class Inventory:
                 parent = posixpath.dirname(parent)
         self.sorted_paths = sorted(self.files)
         self.cache = {}
+        self.lexical_cache = lexical_cache if lexical_cache is not None else {}
+        self.lexical_reads = 0
+        self.lexical_reuses = 0
         self.reader = None
         self.workflows = sorted(p for p in self.files
                                 if posixpath.dirname(p) == ".github/workflows"
@@ -75,6 +78,45 @@ class Inventory:
             yield self.sorted_paths[i]
             i += 1
 
+    def lexical_inputs(self, oid, suffix):
+        """Parse immutable blob content once; resolve paths per candidate tree."""
+        key = (oid, suffix)
+        if key in self.lexical_cache:
+            self.lexical_reuses += 1
+            return self.lexical_cache[key]
+        self.lexical_reads += 1
+        raw = self.read_blob(oid)
+        warnings, imports, includes = set(), set(), set()
+        try:
+            source = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            source = ""
+            warnings.add("NON_UTF8_INPUT")
+        tokens = {m.group().removeprefix("./").rstrip("/") for m in PATH.finditer(source)}
+        if suffix == ".py":
+            try:
+                tree = ast.parse(source)
+            except SyntaxError:
+                warnings.add("PYTHON_PARSE_ERROR")
+            else:
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imports.update((n.name, 0) for n in node.names)
+                    elif isinstance(node, ast.ImportFrom):
+                        if node.module:
+                            imports.add((node.module, node.level))
+                            # from package import submodule can resolve a file.
+                            imports.update((node.module + "." + n.name, node.level)
+                                           for n in node.names if n.name != "*")
+                        else:
+                            imports.update((n.name, node.level) for n in node.names)
+        if suffix == ".php":
+            pattern = r"""(?:require|include)(?:_once)?\s*\(?\s*__DIR__\s*\.\s*['"]([^'"]+)['"]"""
+            includes.update(m.group(1) for m in re.finditer(pattern, source))
+        value = (frozenset(tokens), frozenset(imports), frozenset(includes), frozenset(warnings))
+        self.lexical_cache[key] = value
+        return value
+
     def references(self, path):
         if path in self.cache:
             return self.cache[path]
@@ -84,56 +126,33 @@ class Inventory:
         if kind != "blob" or mode == "120000":
             unresolved.add("NON_REGULAR_INPUT")
         elif suffix in TEXT:
-            raw = self.read_blob(oid)
-            try:
-                source = raw.decode("utf-8")
-            except UnicodeDecodeError:
-                source = ""
-                unresolved.add("NON_UTF8_INPUT")
-            for m in PATH.finditer(source):
-                token = m.group().removeprefix("./").rstrip("/")
+            tokens, imports, includes, warnings = self.lexical_inputs(oid, suffix)
+            unresolved.update(warnings)
+            for token in tokens:
                 if token in self.files:
                     refs.add(token)
                 elif token in self.directories:
-                    # A literal directory is an observation of all its members.
                     directory_inputs.update(self.members(token))
-                    # Local composite actions have their own entrypoints.
                     for entry in ("action.yml", "action.yaml"):
                         action = token + "/" + entry
                         if action in self.files:
                             refs.add(action)
-            if suffix == ".py":
-                try:
-                    tree = ast.parse(source)
-                except SyntaxError:
-                    unresolved.add("PYTHON_PARSE_ERROR")
+            for name, level in imports:
+                base = posixpath.dirname(path)
+                for _ in range(max(0, level - 1)):
+                    base = posixpath.dirname(base)
+                roots = [base] if level else [base, "", "tools"]
+                for root in roots:
+                    stem = posixpath.join(root, name.replace(".", "/"))
+                    for p in (stem+".py", stem+"/__init__.py"):
+                        if p in self.files:
+                            refs.add(p)
+            for target in includes:
+                p = posixpath.normpath(posixpath.dirname(path) + "/" + target.lstrip("/"))
+                if p in self.files:
+                    refs.add(p)
                 else:
-                    for node in ast.walk(tree):
-                        if isinstance(node, ast.Import):
-                            names = [(n.name, 0) for n in node.names]
-                        elif isinstance(node, ast.ImportFrom):
-                            names = [(node.module or "", node.level)]
-                            if not node.module:
-                                names = [(n.name, node.level) for n in node.names]
-                        else:
-                            continue
-                        for name, level in names:
-                            base = posixpath.dirname(path)
-                            for _ in range(max(0, level - 1)):
-                                base = posixpath.dirname(base)
-                            roots = [base] if level else [base, "", "tools"]
-                            for root in roots:
-                                stem = posixpath.join(root, name.replace(".", "/"))
-                                for p in (stem+".py", stem+"/__init__.py"):
-                                    if p in self.files:
-                                        refs.add(p)
-            if suffix == ".php":
-                for match in re.finditer(r'''(?:require|include)(?:_once)?\s*\(?\s*__DIR__\s*\.\s*['"]([^'"]+)['"]''', source):
-                    p = posixpath.normpath(posixpath.dirname(path) + "/" + match.group(1).lstrip("/"))
-                    if p in self.files:
-                        refs.add(p)
-                    else:
-                        unresolved.add("UNRESOLVED_LITERAL_PHP_INCLUDE")
+                    unresolved.add("UNRESOLVED_LITERAL_PHP_INCLUDE")
         refs.discard(path)
         result = (refs, directory_inputs, unresolved)
         self.cache[path] = result
@@ -160,7 +179,8 @@ class Inventory:
 
 
 def observe(repo, prior, candidate, workflows=()):
-    a, b = Inventory(repo, prior), Inventory(repo, candidate)
+    lexical_cache = {}
+    a, b = Inventory(repo, prior, lexical_cache), Inventory(repo, candidate, lexical_cache)
     try:
         return compare_inventories(a, b, workflows)
     finally:
@@ -196,7 +216,9 @@ def compare_inventories(a, b, workflows=()):
     return {"contract": CONTRACT, "prior": a.commit, "candidate": b.commit,
             "changed_path_count": len(changed), "workflow_count": len(rows),
             "observed_affected_count": sum(r["state"] == "OBSERVED_INPUT_CHANGE" for r in rows),
-            "rows": rows, "dependency_closure_verified": False,
+            "rows": rows, "lexical_blob_reads": a.lexical_reads + b.lexical_reads,
+            "lexical_blob_reuses": a.lexical_reuses + b.lexical_reuses,
+            "dependency_closure_verified": False,
             "reuse_authorized": False, "skip_authorized": False, "release_authorized": False}
 
 
