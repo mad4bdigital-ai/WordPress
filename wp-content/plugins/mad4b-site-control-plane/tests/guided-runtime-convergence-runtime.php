@@ -175,6 +175,29 @@ foreach ( array( 'authorizing', 'automatic_execution_allowed', 'mutation_perform
     assert_guided( 'not_observed' === $result['state'], 'Reject authority-bearing worklist: ' . $field );
 }
 echo "Capability-local convergence worklist: PASS (6 cases)\n";
+$review['rows'][0]['continuity_evidence'] = 'existing_record_and_contract_match';
+$review['rows'][] = array( 'ability' => 'fixture/new', 'action' => 'evaluate_new_capability', 'execution_authorized' => false );
+$review['counts']['evaluate_new_capability'] = 1;
+$result = $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $review ), 'REVIEW_REQUIRED' );
+assert_guided( array( 'fixture/write' ) === $result['review_scope']['retained_evidence_abilities']
+    && array( 'fixture/new' ) === $result['review_scope']['review_abilities']
+    && false === $result['review_scope']['partial_execution_allowed'], 'Separate existing evidence from delta review' );
+$finalize = new ReflectionMethod( MAD4B_SCP_Runtime_Convergence::class, 'finalize_reconciliation_worklist' );
+if ( PHP_VERSION_ID < 80100 ) $finalize->setAccessible( true );
+$final = $finalize->invoke( null, array( 'disposition' => 'HARD_BLOCK', 'selective_reconciliation_plan' => $result ) );
+assert_guided( 'HARD_BLOCK' === $final['selective_reconciliation_plan']['effective_disposition']
+    && 0 === $final['selective_reconciliation_plan']['review_scope']['retained_evidence_count']
+    && 2 === $final['selective_reconciliation_plan']['review_scope']['review_count'], 'Terminal shared blocker supersedes prior review projection' );
+foreach ( array( 'execution_authorized', 'provider_transfer_authorized', 'retirement_authorized', 'semantic_equivalence_verified' ) as $field ) {
+    $bad = $review; $bad['rows'][0][$field] = true;
+    assert_guided( 'not_observed' === $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' )['state'], 'Reject invalid row: ' . $field );
+}
+$bad = $review; $bad['counts']['retain_existing_grant'] = 2;
+assert_guided( 'not_observed' === $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' )['state'], 'Reject contradictory counts' );
+$bad = $review; $bad['rows'][1]['ability'] = $bad['rows'][0]['ability'];
+assert_guided( 'not_observed' === $review_worklist->invoke( null, array( 'selective_reconciliation_plan' => $bad ), 'REVIEW_REQUIRED' )['state'], 'Reject duplicate ability' );
+echo "Validated lifecycle review scope and final disposition: PASS (8 cases)\n";
+
 
 // Actual continuation return, rather than preflight intention, determines
 // whether this maintenance slice produced a successful repair.

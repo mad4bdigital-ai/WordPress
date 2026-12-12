@@ -59,6 +59,18 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         return $summary;
     }
 
+    /** Preserve the authenticated read worklist even when repair is deferred. */
+    private static function observe_continuity( array $response ) {
+        if ( ! class_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan' )
+            || ! method_exists( 'MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan', 'can_plan' )
+            || true !== MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::can_plan() ) return $response;
+        $plan = MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::plan();
+        if ( ! is_array( $plan ) || 'staging' !== ( $plan['environment'] ?? null ) ) return $response;
+        $summary = self::continuity_summary( $plan );
+        if ( null !== $summary ) $response['continuity_summary'] = $summary;
+        return $response;
+    }
+
     public static function attempt() {
         $response = array(
             'contract' => self::CONTRACT,
@@ -91,6 +103,10 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
                     $response['result'] = array( 'candidate_rebound' => false );
                     return $response;
                 }
+                if ( is_array( $observation ) && 'staging' === ( $observation['environment'] ?? null ) ) {
+                    $summary = self::continuity_summary( $observation );
+                    if ( null !== $summary ) $response['continuity_summary'] = $summary;
+                }
             }
             $response['reason'] = 'sealed_previous_baseline_or_permit_required';
             return $response;
@@ -105,7 +121,7 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         $access = MAD4B_SCP_Staging_Write_Grant_Reconciliation::can_execute();
         if ( is_wp_error( $access ) || ! $access ) {
             $response['reason'] = 'verified_oauth_step_up_required';
-            return $response;
+            return self::observe_continuity( $response );
         }
         $plan = MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::plan();
         if ( is_wp_error( $plan ) || ! is_array( $plan ) || empty( $plan['eligible'] ) || ! empty( $plan['blockers'] )
@@ -122,6 +138,8 @@ final class MAD4B_SCP_Post_Update_Approved_Grant_Recovery {
         if ( ! empty( $input['expected_stale_grant_ids'] ) ) {
             $response['state'] = 'BLOCKED';
             $response['reason'] = 'stale_grants_require_review';
+            $summary = self::continuity_summary( $plan );
+            if ( null !== $summary ) $response['continuity_summary'] = $summary;
             return $response;
         }
         if ( self::verified_existing_authority( $plan ) ) {

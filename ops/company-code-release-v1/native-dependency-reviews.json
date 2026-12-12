@@ -1020,5 +1020,13 @@
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
     ]
+  },
+  "cde704621f29a94fc16c9884e257f3e049d7a0de90cbdd6247091d4773d21bba": {
+    "reason": "Technical source self-review of the exact run_safe_phases profile on 4347581d0761e6d9576ecd0a0f99b5344d6c769d. Added final nonauthorizing worklist projection before the existing checkpoint write. No new configuration key, callback dispatch or execution capability. Existing lease/ticket checks and write scope unchanged. Guided convergence fixture checks final disposition and rejects duplicate/contradictory/authority-bearing evidence; G8 fixture checks generation fencing. CI-only evidence, no live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+    ]
   }
 }
