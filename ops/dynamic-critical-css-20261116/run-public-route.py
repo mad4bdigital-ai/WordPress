@@ -354,7 +354,7 @@ def run_core(site):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'before_capture',site,str(wp),str(catfile),
           str(jobdir/'route.json'),'-',
-          str(jobdir/'cache-before-capture.json')],timeout=24))
+          str(jobdir/'cache-before-capture.json'),php],timeout=80))
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,ValueError) as exc:
         print('HOLD_PUBLIC_CCSS_PRECAPTURE_CACHE',site,jobpath,str(exc)[:200])
         record('hold')
@@ -511,7 +511,7 @@ def run_core(site):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
           str(jobdir/'route.json'),str(release_file),
-          str(jobdir/'cache-after-promotion.json')],timeout=24))
+          str(jobdir/'cache-after-promotion.json'),php],timeout=80))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
         readback=jobdir/'readback';readback.mkdir(mode=0o700)

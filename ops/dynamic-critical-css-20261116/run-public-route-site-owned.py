@@ -745,7 +745,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'before_capture',site,str(wp),str(catfile),
           str(jobdir/'route.json'),'-',
-          str(jobdir/'cache-before-capture.json')],timeout=24))
+          str(jobdir/'cache-before-capture.json'),php],timeout=80))
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,ValueError) as exc:
         print('HOLD_PUBLIC_CCSS_PRECAPTURE_CACHE',site,jobpath,str(exc)[:200])
         record('hold')
@@ -917,7 +917,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                             'before_capture',site,str(wp),str(catfile),
                             str(jobdir/'route.json'),'-',
-                            str(jobdir/'v2-provisional-route-cache-refresh.json')],timeout=28))
+                            str(jobdir/'v2-provisional-route-cache-refresh.json'),php],timeout=80))
                         print('MULTICSS_V2_PUBLIC_PENDING_POST_QA',site,
                               lang,route['path'],'LEASE_6H_NO_STORE',flush=True)
                         if publish_only:
@@ -962,7 +962,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                             print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                                 'before_capture',site,str(wp),str(catfile),
                                 str(jobdir/'route.json'),'-',
-                                str(jobdir/'v2-failed-postqa-route-cache-refresh.json')],timeout=28))
+                                str(jobdir/'v2-failed-postqa-route-cache-refresh.json'),php],timeout=80))
                             # The original 421/422 market-bound consumer remains
                             # Native CSS. Two independently measured *full*
                             # V2 LCP-only failures are needed before the
@@ -1027,7 +1027,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                             'before_capture',site,str(wp),str(catfile),
                             str(jobdir/'route.json'),'-',
-                            str(jobdir/'v2-qualified-cache-refresh.json')],timeout=28))
+                            str(jobdir/'v2-qualified-cache-refresh.json'),php],timeout=80))
                         # Verify delivered uncacheable origin HTML after QA
                         # promotion, before granting the WordPress queue ACK.
                         if site=='wayfa':
@@ -1089,7 +1089,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                             print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                                 'before_capture',site,str(wp),str(catfile),
                                 str(jobdir/'route.json'),'-',
-                                str(jobdir/'v2-reverted-cache-refresh.json')],timeout=28))
+                                str(jobdir/'v2-reverted-cache-refresh.json'),php],timeout=80))
                         except (subprocess.CalledProcessError,subprocess.TimeoutExpired,
                                 ValueError,OSError) as rollback_exc:
                             print('MULTICSS_POST_RELEASE_REVERT_DEFERRED',site,
@@ -1214,7 +1214,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
           str(jobdir/'route.json'),str(release_file),
-          str(jobdir/'cache-after-promotion.json')],timeout=24))
+          str(jobdir/'cache-after-promotion.json'),php],timeout=80))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
         readback=jobdir/'readback';readback.mkdir(mode=0o700)

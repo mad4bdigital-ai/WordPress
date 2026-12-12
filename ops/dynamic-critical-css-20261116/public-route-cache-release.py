@@ -5,7 +5,7 @@ No wildcard, query, guessed URL or remote request is accepted. This is
 required before capturing a new page (fresh market/CSS headers), and after
 publishing its independent page certificate (fresh Ready:1 public HTML).
 """
-import hashlib,importlib.util,json,pathlib,re,socket,stat,sys
+import hashlib,http.client,importlib.util,json,pathlib,re,socket,stat,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("public_queue",ROOT/"public-route-queue.py")
@@ -93,14 +93,97 @@ def rotate(root,path):
         or reply.get("versioned")!=1):
         raise ValueError("selective-cache-generation-not-acknowledged")
     return reply
+def native_call(php,host,path,action):
+    """Use the installed WordPress owner, not a second provider selector."""
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',php):
+        raise ValueError('invalid-wordpress-runtime')
+    url='https://'+host+path
+    code=(
+        '$g="MAD4B_Page_Dependency_Cache";$c="MAD4B_Cache_Lifecycle_V1";'
+        '$url='+json.dumps(url)+';'
+        'if((string)wp_parse_url(home_url("/"),PHP_URL_HOST)!=='+json.dumps(host)+''
+        '||!is_callable([$g,"origin_provider_status"])){echo "{}";return;}'
+        '$out=$g::origin_provider_status();'
+        'if($out["selected"]==="native_litespeed_web"){'
+        'if(!is_callable([$c,"read_route_ledger"])||!$c::safe_url($url)){echo "{}";return;}'
+        '$rows=$c::read_route_ledger();if(!is_array($rows)){echo "{}";return;}'
+        '$key=$c::key($url);$old=$rows[$key]??null;'
+        +('if(is_array($old)&&in_array($old["delivery_state"]??null,["READY","ENTERED","UNCERTAIN"],true))'
+          '{$out["blocked"]=true;}else{'
+          '$queued=$c::queue_urls([$url],"page_dependency_origin");'
+          '$rows=$c::read_route_ledger();$new=is_array($rows)?($rows[$key]??null):null;'
+          '$out["queued"]=$queued===[$url]&&is_array($new)&&($new["revision"]??null)!==($old["revision"]??null);'
+          '$old=$new;}' if action=='queue' else '')
+        +'$out["route"]=$old;}echo wp_json_encode($out,JSON_UNESCAPED_SLASHES);')
+    result=subprocess.run(['docker','exec',php,'wp','--allow-root','eval',code],
+                          check=True,capture_output=True,text=True,timeout=12)
+    reply=json.loads(result.stdout)
+    if not isinstance(reply,dict) or reply.get('contract')!='mad4b.cache.origin-provider-selection.v1':
+        raise ValueError('native-origin-provider-unavailable')
+    return reply
+
+def public_observation(host,path):
+    # Ordinary anonymous HTTPS GET: no cache bypass, cookies, or redirects.
+    conn=http.client.HTTPSConnection(host,timeout=8)
+    try:
+        conn.request('GET',path,headers={'User-Agent':'MAD4B-Renderer-Readback/1.0','Accept':'text/html'})
+        response=conn.getresponse()
+        return {'status':response.status,
+                'litespeed':response.getheader('X-LiteSpeed-Cache','').lower().strip(),
+                'cf_cache':response.getheader('CF-Cache-Status','').lower().strip(),
+                'age':response.getheader('Age','0').strip(),
+                'content_type':response.getheader('Content-Type','').lower()}
+    finally:
+        conn.close()
+
+def release(root,host,path,php,call=native_call,observe=public_observation):
+    status=call(php,host,path,'status')
+    selected=status.get('selected')
+    if status.get('available',{}).get(selected) is not True:
+        raise ValueError('selected-origin-provider-unavailable')
+    if selected=='path_generation':
+        return {**rotate(root,path),'provider':selected,'fresh_response_verified':False}
+    if selected!='native_litespeed_web':
+        raise ValueError('unsupported-origin-provider')
+    queued=call(php,host,path,'queue')
+    row=queued.get('route') or {}
+    revision=row.get('revision','')
+    if (queued.get('selected')!=selected or queued.get('available',{}).get(selected) is not True
+        or queued.get('queued') is not True
+        or not re.fullmatch(r'[a-f0-9]{24}',revision)
+        or row.get('url')!='https://'+host+path
+        or row.get('reason')!='page_dependency_origin'):
+        raise ValueError('native-litespeed-intent-not-confirmed')
+    # First response gives native web delivery a chance to run. Hook return
+    # alone is not proof of delivery. Never re-enqueue within this attempt.
+    observe(host,path)
+    delivered=call(php,host,path,'status')
+    current=delivered.get('route') or {}
+    if (delivered.get('selected')!=selected or delivered.get('available',{}).get(selected) is not True
+        or current.get('revision')!=revision
+        or current.get('url')!=row['url'] or current.get('delivery_state')!='HOOK_RETURNED'):
+        raise ValueError('native-litespeed-web-delivery-unconfirmed')
+    fresh=observe(host,path)
+    if (fresh.get('status')!=200 or fresh.get('litespeed')!='miss'
+        or fresh.get('age')!='0' or fresh.get('cf_cache') not in ('','miss','dynamic','bypass')
+        or not fresh.get('content_type','').startswith('text/html')):
+        raise ValueError('native-litespeed-fresh-response-unconfirmed')
+    final=call(php,host,path,'status')
+    if (final.get('selected')!=selected or final.get('available',{}).get(selected) is not True
+        or final.get('route')!=current):
+        raise ValueError('native-litespeed-release-revision-drift')
+    return {'status':'ok','provider':selected,'paths':1,'revision':revision,
+            'delivery_state':'HOOK_RETURNED','fresh_response_verified':False,
+            'origin_miss_observed':True,'http_observation':fresh,'certificate_verified':False}
+
 def main():
-    if len(sys.argv)!=8:raise ValueError("usage: mode site wp-root catalog route measured-or-minus receipt")
-    mode,site,root,cat,route,state,receipt=sys.argv[1:]
+    if len(sys.argv)!=9:raise ValueError("usage: mode site wp-root catalog route measured-or-minus receipt php-runtime")
+    mode,site,root,cat,route,state,receipt,php=sys.argv[1:]
     target=Path(root)
     cat=queue.read(cat);route=queue.read(route)
     measured=None if state=="-" else queue.read(state)
     path=validate(site,target,cat,route,mode,measured)
-    result=rotate(target,path)
+    result=release(target,ROOTS[site][1],path,php)
     Path(receipt).write_text(json.dumps({
         "contract":"mad4b.public-ccss.route-cache-release.v1",
         "site":site,"mode":mode,"path":path,"result":result
@@ -108,5 +191,5 @@ def main():
     print("PUBLIC_CCSS_SELECTIVE_CACHE_RELEASE",site,mode,path,result.get("status"))
 if __name__=="__main__":
     try:main()
-    except (OSError,ValueError,KeyError,TypeError,IndexError,json.JSONDecodeError) as e:
+    except (OSError,ValueError,KeyError,TypeError,IndexError,json.JSONDecodeError,subprocess.SubprocessError,http.client.HTTPException) as e:
         print("HOLD_PUBLIC_CCSS_CACHE_RELEASE",str(e),file=sys.stderr);sys.exit(4)

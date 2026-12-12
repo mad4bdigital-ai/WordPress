@@ -202,7 +202,7 @@ def qa_one(site,folder,doc,only_expired=False):
             raise ValueError('atomic-certified-V2-readback-failed')
         runner.run(['python3',str(HERE/'public-route-cache-release.py'),
            'before_capture',site,str(wp),str(folder/'catalog.json'),
-           str(folder/'route.json'),'-',str(folder/'bulk-qualified-cache.json')],timeout=28)
+           str(folder/'route.json'),'-',str(folder/'bulk-qualified-cache.json'),php],timeout=80)
         if site=='wayfa':
             runner.run(['python3',str(HERE/'public-v2-existing-readback.py'),
                 site,str(wp),str(folder/'catalog.json'),
@@ -228,7 +228,7 @@ def qa_one(site,folder,doc,only_expired=False):
             runner.run(args+[phase],timeout=42)
             runner.run(['python3',str(HERE/'public-route-cache-release.py'),
                 'before_capture',site,str(wp),str(folder/'catalog.json'),
-                str(folder/'route.json'),'-',str(folder/'bulk-reverted-cache.json')],timeout=30)
+                str(folder/'route.json'),'-',str(folder/'bulk-reverted-cache.json'),php],timeout=80)
         except (ValueError,OSError,subprocess.CalledProcessError,
                 subprocess.TimeoutExpired) as rollback:
             # Leave pending record for the next original WP-Cron retry.
