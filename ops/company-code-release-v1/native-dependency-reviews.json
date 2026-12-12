@@ -492,6 +492,13 @@
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
     ]
   },
+  "8c9fdbae7b89ef65394a3ac4a8ef2afd132d7e6996b764605cadfe71d2e720fb": {
+    "reason": "Source review: native taxonomy membership lookup is scoped to the exact taxonomy and enumerates old/new IDs in bounded SQL batches without truncation. Missing rows or resource pressure retain known positive invalidations and advance the existing emergency guard. Hermetic tests cover 193 distinct memberships, late predicates, incomplete mappings and source revision throttling. No live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
   "8d409ec22b90b938a0d59b4bfb1e8d2b183039e9e4706f5b11e427d0f99acf2a": {
     "reason": "Native topology discovery retains the zero-argument init scheduler, generation-scoped derived inventory options and bounded checkpoint publication. The query update/delete callbacks and topology-changed notification invalidate the derived publication index, not source content. Exact-head automatic publication and sitemap continuity fixtures passed; isolated WordPress 7.1.3/PHP 8.5.12/MariaDB 11.8.9 run verified 105 documents across two batches, native query resolution, topology invalidation, Rank Math publication and deactivation cleanup. Source review only; no production certification or deployment authorization.",
     "scope": "shared_runtime",
@@ -872,11 +879,25 @@
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
+  "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
+    "reason": "Exact available_agents callable retains administrator and connection-user checks plus schema readiness before a bounded prepared SELECT. The delegated path filters returned rows by current user and effective environment, rejecting unassigned and foreign principals; independent selection remains compatible. Direct isolated database/user fixtures verify denied reads, prepared parameters, four environments, canonical ordering and unavailable read handling. No live actor grant or runtime certification is issued.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
+    ]
+  },
   "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
     "reason": "Existing file-level dependency and effect multiset unchanged. Pickup form match uses the existing provider constant; isolated actual consumer fixture covers provider absent, missing constant and alternate ID.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php"
+    ]
+  },
+  "e1e73baffb073540f1c2ab0b6e688c766a6ffd0770e7f63dfd6fe5f7d3727516": {
+    "reason": "Source review: native taxonomy membership lookup is scoped to the exact taxonomy and enumerates old/new IDs in bounded SQL batches without truncation. Missing rows or resource pressure retain known positive invalidations and advance the existing emergency guard. Hermetic tests cover 193 distinct memberships, late predicates, incomplete mappings and source revision throttling. No live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
@@ -991,12 +1012,5 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
     ]
-  },
-  "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
-      "reason": "Exact available_agents callable retains administrator and connection-user checks plus schema readiness before a bounded prepared SELECT. The delegated path filters returned rows by current user and effective environment, rejecting unassigned and foreign principals; independent selection remains compatible. Direct isolated database/user fixtures verify denied reads, prepared parameters, four environments, canonical ordering and unavailable read handling. No live actor grant or runtime certification is issued.",
-      "scope": "shared_runtime",
-      "tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
-      ]
-    }
+  }
 }
