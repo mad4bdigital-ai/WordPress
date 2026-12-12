@@ -1480,6 +1480,52 @@ final class MAD4B_SCP_Self_Update {
         return true;
     }
 
+    /** Read-only lifecycle observations. Never an installation decision or approval. */
+    public static function package_lifecycle_preflight_from_signals( array $source, $relationship, array $maintenance, array $continuation, array $guidance, array $plan_blockers = array() ) {
+        $source_ready = $source['preflight_ready'] ?? null;
+        $maintenance_ready = $maintenance['safe_to_acquire'] ?? null;
+        $maintenance_class = $maintenance['classification'] ?? '';
+        $continuation_blocked = $continuation['blocked'] ?? null;
+        $continuation_required = $continuation['required'] ?? null;
+        $authority_ready = $continuation['current_authority_ready'] ?? null;
+        $continuation_state = true === $continuation_blocked ? 'blocked'
+            : ( false !== $continuation_blocked ? 'not_observed'
+                : ( false === $continuation_required ? 'not_required'
+                    : ( true === $continuation_required && true === $authority_ready ? 'observed_ready' : 'not_observed' ) ) );
+        return array(
+            'contract' => 'mad4b.package-lifecycle-preflight.v1',
+            'package_source' => array(
+                'state' => true === $source_ready ? 'source_preflight_passed'
+                    : ( false === $source_ready ? 'blocked' : 'not_observed' ),
+                'blockers' => $source['blockers'] ?? array(),
+                'release_source_relationship' => $relationship,
+                'installed_readback_recommended' => true === $source_ready && 'same' === $relationship,
+                'archive_verification_performed' => false,
+            ),
+            'maintenance' => array(
+                'state' => true === $maintenance_ready ? 'observed_available'
+                    : ( false === $maintenance_ready && ! in_array( strtolower( (string) $maintenance_class ), array( '', 'unavailable', 'invalid' ), true ) ? 'blocked' : 'not_observed' ),
+                'classification' => $maintenance_class,
+                'lease_acquired' => false,
+            ),
+            'continuation' => array(
+                'state' => $continuation_state,
+                'blocker' => $continuation['blocker'] ?? '',
+                'authority_ready' => is_bool( $authority_ready ) ? $authority_ready : null,
+                'authority_blockers' => $continuation['current_authority_blockers'] ?? array(),
+            ),
+            'execution' => array(
+                'route_state' => $guidance['state'] ?? 'not_observed',
+                'plan_blockers' => $plan_blockers,
+                'authorization_verified' => false,
+                'automatic_execution_allowed' => false,
+            ),
+            'runtime_acceptance' => array( 'state' => 'not_observed', 'readback_required' => true ),
+            'read_only' => true, 'authorizing' => false, 'mutation_performed' => false,
+            'included_in_plan_sha256' => false,
+        );
+    }
+
     /** Route guidance never authorizes or invokes an update. */
     public static function native_execution_guidance_from_signals( array $signals ) {
         $ready = true === ( $signals['write_authority_ready'] ?? null );
@@ -1499,6 +1545,8 @@ final class MAD4B_SCP_Self_Update {
             'included_in_plan_sha256' => false );
         if ( true !== ( $signals['staging_exact'] ?? null ) ) return array_replace( $out,
             array( 'state' => 'environment_or_origin_not_exact', 'next_action' => 'inspect_site_profile' ) );
+        if ( ! is_bool( $signals['write_authority_ready'] ?? null ) ) return array_replace( $out,
+            array( 'state' => 'authority_not_observed', 'next_action' => 'inspect_continuation_observation' ) );
         if ( $ready ) {
             $out['apply_ability'] = 'mad4b/control-plane-native-apply';
             if ( true === ( $signals['write_dispatch_mounted'] ?? null )
@@ -1654,6 +1702,10 @@ final class MAD4B_SCP_Self_Update {
 		$plan['write_binding'] = array( 'expected_plan_sha256' => $plan['plan_sha256'] );
         // Transport visibility can change independently; it is not plan authority.
         $plan['execution_guidance'] = self::native_execution_guidance( $continuation_projection );
+        $plan['package_lifecycle_preflight'] = self::package_lifecycle_preflight_from_signals(
+            $source_preflight, $plan['release_source_relationship'], self::maintenance_status_projection(),
+            $continuation_projection, $plan['execution_guidance'], $plan['blockers']
+        );
 		return $plan;
 	}
 

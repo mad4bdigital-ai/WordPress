@@ -30,4 +30,37 @@ $unknown = $guide( array_replace( $ready, array( 'write_authority_ready' => null
 route_check( '' === $unknown['apply_ability'], 'unknown authority was treated as a bootstrap candidate' );
 $foreign = $guide( array_replace( $ready, array( 'staging_exact' => false ) ) );
 route_check( '' === $foreign['apply_ability'] && 'environment_or_origin_not_exact' === $foreign['state'], 'foreign origin or Production selected a Staging route' );
+
+route_check( 'authority_not_observed' === $unknown['state']
+    && '' === $unknown['dispatch_tool'] && ! $unknown['authorizing'], 'unknown authority falsely claimed reconciliation or execution' );
+$observe = static function ( $source, $relation, $maintenance, $continuation, $guidance, $blockers = array() ) {
+    return MAD4B_SCP_Self_Update::package_lifecycle_preflight_from_signals( $source, $relation, $maintenance, $continuation, $guidance, $blockers );
+};
+$source = array( 'preflight_ready' => true, 'blockers' => array() );
+$available = array( 'safe_to_acquire' => true, 'classification' => 'available' );
+$blocked = $observe( $source, 'target_ahead', $available,
+    array( 'blocked' => true, 'blocker' => 'prior_authority_drift', 'current_authority_ready' => false,
+        'current_authority_blockers' => array( 'exact_write_grants_missing' ) ), $unclean );
+route_check( 'source_preflight_passed' === $blocked['package_source']['state']
+    && 'blocked' === $blocked['continuation']['state']
+    && 'prior_authority_drift' === $blocked['continuation']['blocker']
+    && array( 'exact_write_grants_missing' ) === $blocked['continuation']['authority_blockers']
+    && ! $blocked['execution']['authorization_verified'], 'source readiness concealed authority drift or granted authorization' );
+$unobserved = $observe( $source, 'target_ahead', array(),
+    array( 'blocked' => false, 'required' => true, 'current_authority_ready' => null ), $unknown );
+route_check( 'not_observed' === $unobserved['continuation']['state']
+    && 'not_observed' === $unobserved['maintenance']['state'], 'missing evidence became a readiness claim' );
+$no_continuation = $observe( $source, 'same', $available, array( 'blocked' => false, 'required' => false ), $unknown );
+route_check( 'not_required' === $no_continuation['continuation']['state']
+    && $no_continuation['package_source']['installed_readback_recommended']
+    && ! $no_continuation['package_source']['archive_verification_performed']
+    && ! $no_continuation['included_in_plan_sha256'], 'same source triggered reinstall or claimed archive verification' );
+$bad = $observe( array( 'preflight_ready' => false, 'blockers' => array( 'official_release_source_required' ) ),
+    'unknown', array( 'safe_to_acquire' => false, 'classification' => 'fence_conflict' ),
+    array(), $missing, array( 'official_release_source_required' ) );
+route_check( 'blocked' === $bad['package_source']['state'] && 'blocked' === $bad['maintenance']['state']
+    && array( 'official_release_source_required' ) === $bad['execution']['plan_blockers']
+    && ! $bad['maintenance']['lease_acquired'] && ! $bad['authorizing']
+    && ! $bad['execution']['automatic_execution_allowed'] && ! $bad['mutation_performed']
+    && 'not_observed' === $bad['runtime_acceptance']['state'], 'diagnostic masked a source or fence blocker' );
 echo "NATIVE_UPDATE_ROUTING_PASS\n";

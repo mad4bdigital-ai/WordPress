@@ -77,6 +77,7 @@ jobs:
           python3 "$root/tests/staging-write-authority-contract.py"
           python3 "$root/tests/mcp-side-channel-governance-contract.py"
           python3 "$root/tests/mcp-provider-isolation-contract.py"
+          php "$root/tests/jetengine-route-observation-runtime.php"
           python3 "$root/tests/mcp-registration-bridge-contract.py"
           python3 "$root/tests/mcp-runtime-conflict-guard-contract.py"
           python3 "$root/tests/audit-scale-contract.py"
