@@ -816,6 +816,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php': (
         'PASS: grant reconciliation planning stays on original read lane; no grant mutation',
         'PASS: 9 continuity partition assertions; no new write authorization',
+        'PASS both original grant inventories: bulk parity, fresh observation, fallback and fail-closed checks',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)'),
@@ -1260,6 +1261,14 @@ def self_test():
         assert not has_assertion_pass(output.replace(receipt[-1], "PASS unrelated"), path)
         assert not has_assertion_pass("FAIL: earlier assertion\n" + output, path)
         assert not has_assertion_pass("No syntax errors detected\n", path)
+    grant_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php"
+    grant_receipt = EXACT_STANDALONE_RECEIPTS[grant_fixture]
+    assert len(grant_receipt) == 3
+    for i in range(len(grant_receipt)):
+        incomplete = grant_receipt[:i] + grant_receipt[i+1:]
+        assert not has_assertion_pass("\n".join(incomplete) + "\n", grant_fixture)
+    assert not has_assertion_pass("\n".join(reversed(grant_receipt)) + "\n", grant_fixture)
+    assert not has_assertion_pass("\n".join(grant_receipt) + "\nUNEXPECTED_OUTPUT\n", grant_fixture)
     recovery_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
     recovery_receipt = EXACT_STANDALONE_RECEIPTS[recovery_fixture]
     assert len(recovery_receipt) == 6
