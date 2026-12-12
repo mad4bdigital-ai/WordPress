@@ -26,6 +26,29 @@ for label,mutate in [
  ('layout shift never treated as a performance-only hold',lambda x:x['results'][0]['variant'].update(overflow=200)),
  ('failed fast LCP with good FCP requires investigation not terminal',lambda x:x['results'][0].update({'fcpGain':500,'pass':False}))]:
  x=copy.deepcopy(qa);mutate(x);check(label,not n.is_native_preferred(x,'en'))
+for label,mutate in [
+ ('LCP regression cannot masquerade as FCP-only failure',lambda x:(x['results'][0]['variant'].update(lcp=1500),x['results'][0].update(lcpReg=500))),
+ ('false LCP summary rejected',lambda x:x['results'][0].update(lcpReg=1)),
+ ('false FCP summary rejected',lambda x:x['results'][0].update(fcpGain=-50)),
+ ('NaN baseline CLS rejected',lambda x:x['results'][0]['baseline'].update(cls=float('nan'))),
+ ('negative CLS rejected',lambda x:x['results'][0]['variant'].update(cls=-0.1)),
+ ('nonfinite overflow rejected',lambda x:x['results'][0]['variant'].update(overflow=float('nan'))),
+ ('boolean timing rejected',lambda x:x['results'][0]['baseline'].update(fcp=True)),
+ ('integer pass flag rejected',lambda x:x['results'][0].update({'pass':0})),
+ ('passing flag cannot conceal low FCP gain',lambda x:x['results'][0].update({'pass':True})),
+ ('source drift reason stays hold',lambda x:x['gates']['en'].update(reason='source_html_drift')),
+ ('missing geometry evidence rejected',lambda x:x['results'][0]['baseline'].pop('hero')),
+ ('interaction error stays hold',lambda x:x['results'][0]['variant'].update(interactionError='click timed out')),
+ ('visible trigger without popup observation stays hold',lambda x:x['results'][0]['variant'].update(buttonVisible=True)),
+ ('missing visible trigger stays hold',lambda x:(x['results'][0]['baseline'].update(buttonVisible=True,popupOpened=True),x['results'][0]['variant'].update(buttonVisible=False)))]:
+ x=copy.deepcopy(qa);mutate(x);check(label,not n.is_native_preferred(x,'en'))
+x=copy.deepcopy(qa)
+for row in x['results']:
+ for side in ('baseline','variant'):
+  row[side].pop('popupOpened');row[side].pop('calendarOpened');row[side]['buttonVisible']=False
+check('pages without interaction controls remain eligible',n.is_native_preferred(x,'en'))
+x=copy.deepcopy(qa);x['gates']['en']['adaptiveMaxWidth']=0;x['results'][-1]['pass']=False
+check('nonadaptive evidence uses original all-width FCP threshold',n.is_native_preferred(x,'en'))
 route={'type':'page','id':54,'path':'/about-us/','language':'en','revision':3,
        'route_key':hashlib.sha256(b'route').hexdigest()}
 cat={'contract':q.CATALOG,'host':'tours.dev.mad4b.com',
