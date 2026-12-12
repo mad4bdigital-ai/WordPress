@@ -135,13 +135,17 @@ final class MAD4B_SCP_Adaptive_Asset_Intelligence {
     public static function identity(){return ['uuid'=>'fixture-site','host'=>'example.test','environment'=>'staging'];}
 }
 final class RouteRevisionDb {
-    public string $prefix='fixture_',$last_error='';
-    public array $rows=[],$args=[];
-    public bool $drift=false;
-    public function prepare($sql,...$args){$this->args=$args;return $sql;}
+    public string $prefix='fixture_',$options='fixture_options',$last_error='';
+    public array $rows=[],$args=[],$source=['mad4b_css_ai_epoch_v1'=>'12'];
+    public bool $drift=false,$sourceError=false;
+    public function prepare($sql,...$args){if(!str_contains($sql,'option_name'))$this->args=$args;return $sql;}
     public function get_results($sql,$format){
+        if(str_contains($sql,'option_name')){
+            $this->last_error=$this->sourceError?'fixture option read failed':'';
+            return array_map(static fn($k,$v)=>['option_name'=>$k,'option_value'=>$v],array_keys($this->source),array_values($this->source));
+        }
         pd_check(str_contains($sql,'p.expires_at>UTC_TIMESTAMP()')&&str_contains($sql,'e.expires_at>UTC_TIMESTAMP()'),'only live graph rows');
-        if($this->drift)++$GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1'];
+        if($this->drift)$this->source['mad4b_css_ai_epoch_v1']=(string)((int)$this->source['mad4b_css_ai_epoch_v1']+1);
         return $this->rows;
     }
 }
@@ -152,7 +156,7 @@ $GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=12;
 $first=$c::route_revision('/','en','mobile');
 pd_check($first['state']==='observed'&&$first['edge_count']===3&&!$first['selective_reuse_authorized']&&!$first['runtime_certified'],'positive observation only');
 pd_check($db->args===[$c::hash('page|/|en|mobile'),'/','en','mobile'],'exact route context');
-$GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=13;
+$db->source['mad4b_css_ai_epoch_v1']='13'; // WordPress option cache intentionally remains 12.
 $second=$c::route_revision('/','en','mobile');
 pd_check($first['route_observation_revision']===$second['route_observation_revision']&&$first['qualification_revision']!==$second['qualification_revision'],'unrelated global change distinguished but still fences reuse');
 foreach($db->rows as &$row)$row['epoch']='8';unset($row);
@@ -164,4 +168,42 @@ $db->drift=true;pd_check($c::route_revision('/','en','mobile')['state']==='sourc
 $db->rows[0]['dep_key']='template:999';pd_check($c::route_revision('/','en','mobile')['state']==='graph_inconsistent','corrupt edge rejected');
 $db->rows=[];pd_check($c::route_revision('/','en','mobile')['state']==='route_not_observed','missing graph not proof');
 pd_check($c::route_revision('/?x=1','en','mobile')['state']==='invalid_context','query excluded');
+$db->sourceError=true;pd_check($c::route_revision('/','en','mobile')['state']==='source_revision_unavailable','database source read failure rejects qualification');$db->sourceError=false;
+$sourceMethod=new ReflectionMethod($c,'source_revision');if(PHP_VERSION_ID<80100)$sourceMethod->setAccessible(true);
+$prop('collectionRevision')->setValue(null,$sourceMethod->invoke(null));
+$db->source['mad4b_css_ai_epoch_v1']='19';
+pd_check($c::route_revision('/','en','mobile')['state']==='render_revision_changed','render source snapshot cannot inherit a newer epoch');
+$prop('collecting')->setValue(null,true);$prop('edges')->setValue(null,['post:1'=>true]);$prop('queries')->setValue(null,[]);$prop('document_roots')->setValue(null,[]);
+$c::finish();pd_check($prop('collectionRevisionRejected')->getValue()&&!$prop('collecting')->getValue()&&!$prop('edges')->getValue(),'stale render discarded before graph persistence');
+$prop('collectionRevision')->setValue(null,null);$prop('collectionRevisionRejected')->setValue(null,false);
+// Actual transaction control: the final read must not use an old SQL snapshot.
+function wp_cache_get(...$a){return false;}
+function wp_cache_add(...$a){return true;}
+function wp_cache_set(...$a){return true;}
+define('DAY_IN_SECONDS',86400);
+final class RevisionPersistDb {
+    public string $prefix='fixture_',$options='fixture_options',$last_error='';
+    public array $calls=[];
+    public bool $drift=false;
+    public function prepare($sql,...$args){return [$sql,$args];}
+    public function get_results($prepared,$format){
+        [$sql,$args]=$prepared;$this->calls[]=$sql;
+        $locked=str_contains($sql,'LOCK IN SHARE MODE');
+        return [['option_name'=>'mad4b_css_ai_epoch_v1','option_value'=>$locked&&$this->drift?'20':'19']];
+    }
+    public function query($prepared){
+        $sql=is_array($prepared)?$prepared[0]:$prepared;$this->calls[]=$sql;
+        return 1;
+    }
+}
+$persist=new ReflectionMethod($c,'persist_node');if(PHP_VERSION_ID<80100)$persist->setAccessible(true);
+foreach([false,true] as $drift){
+    $db=new RevisionPersistDb();$db->drift=$drift;$GLOBALS['wpdb']=$db;
+    $prop('collectionRevision')->setValue(null,['css_epoch'=>19,'guard_epoch'=>'initial']);
+    $result=$persist->invoke(null,$c::hash('page|/|en|mobile'),'/','en','mobile','page',['post:1'=>true],false);
+    pd_check($result===!$drift,'transaction result follows current source read');
+    pd_check(in_array($drift?'ROLLBACK':'COMMIT',$db->calls,true)&&!in_array($drift?'COMMIT':'ROLLBACK',$db->calls,true),'exact commit or rollback');
+    pd_check(str_contains($db->calls[count($db->calls)-2],'LOCK IN SHARE MODE'),'locking current read before commit or rollback');
+}
+$prop('collectionRevision')->setValue(null,null);
 echo "PAGE_DEPENDENCY_DYNAMIC_DISCOVERY: PASS\n";

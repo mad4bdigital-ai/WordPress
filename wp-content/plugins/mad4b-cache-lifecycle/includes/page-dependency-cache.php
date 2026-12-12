@@ -21,6 +21,8 @@ final class MAD4B_Page_Dependency_Cache {
     private static string $device = '';
     private static bool $collecting = false;
     private static bool $unknown = false;
+    private static ?array $collectionRevision = null;
+    private static bool $collectionRevisionRejected = false;
 
     public static function defaults(): array {
         // Production begins with a schema-ready but non-writing graph. Native
@@ -152,7 +154,10 @@ final class MAD4B_Page_Dependency_Cache {
             ?$_SERVER['MAD4B_TRUSTED_DEVICE_CLASS']:(wp_is_mobile()?'mobile':'desktop');
         self::$path=$path;self::$lang=$lang;self::$device=$device;
         self::$pageKey=self::hash('page|'.$path.'|'.$lang.'|'.$device);
-        self::$collecting=true;self::$unknown=false;self::$edges=[];self::$document_roots=[];
+        self::$collectionRevision=self::source_revision();
+        self::$collectionRevisionRejected=self::$collectionRevision===null;
+        if(self::$collectionRevisionRejected)return;
+        self::$collecting=true;self::$unknown=false;self::$edges=[];self::$document_roots=[];self::$queries=[];
         $id=get_queried_object_id();
         if($id && (is_singular()||is_page())){self::depend('post:'.(int)$id);self::document_root((int)$id);}
         if(is_tax()||is_category()||is_tag()){
@@ -462,6 +467,30 @@ final class MAD4B_Page_Dependency_Cache {
         wp_cache_set($proofKey,'complete',self::GROUP,90);
         return 'dependency';
     }
+    /** Read both native source fences from the current database, not the
+     * request-local or persistent WordPress option cache. No option writes. */
+    private static function source_revision(bool $currentRead=false): ?array {
+        global $wpdb;
+        $cssKey='mad4b_css_ai_epoch_v1';$guardKey='mad4b_page_dependency_guard_epoch_v1';
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN (%s,%s)".($currentRead?' LOCK IN SHARE MODE':''),
+            $cssKey,$guardKey),ARRAY_A);
+        if(!is_array($rows)||$wpdb->last_error!=='')return null;
+        $values=[];
+        foreach($rows as $row){
+            $key=$row['option_name']??null;$value=$row['option_value']??null;
+            if(!is_string($key)||!in_array($key,[$cssKey,$guardKey],true)
+                ||isset($values[$key])||!is_string($value))return null;
+            $values[$key]=$value;
+        }
+        $css=$values[$cssKey]??'0';$guard=$values[$guardKey]??'initial';
+        if(!preg_match('/^(?:0|[1-9][0-9]*)$/D',$css)||(string)(int)$css!==$css
+            ||($guard!=='initial'&&!preg_match('/^[a-f0-9]{20}$/D',$guard)))return null;
+        return ['css_epoch'=>(int)$css,'guard_epoch'=>$guard];
+    }
+    private static function collection_revision_matches(bool $currentRead=false): bool {
+        return self::$collectionRevision!==null&&self::source_revision($currentRead)===self::$collectionRevision;
+    }
     public static function guard_epoch(): string {
         return (string)get_option('mad4b_page_dependency_guard_epoch_v1','initial');
     }
@@ -507,7 +536,7 @@ final class MAD4B_Page_Dependency_Cache {
     }
     private static function persist_node(string $hash,string $path,string $lang,string $device,
                                          string $kind,array $deps,bool $complete): bool {
-        if(!self::ready()||!$deps)return false;
+        if(!self::ready()||!$deps||!self::collection_revision_matches())return false;
         global $wpdb;
         $pages=self::table('pages');$edges=self::table('edges');
         // Query governor permits up to 30-day cache TTL. Keep query epochs
@@ -551,6 +580,10 @@ final class MAD4B_Page_Dependency_Cache {
             if(!self::insert_edges($edges,$hash,$deps,$expiry)){
                 $wpdb->query('ROLLBACK');return false;
             }
+            // A locking current read avoids a stale REPEATABLE READ snapshot.
+            if(!self::collection_revision_matches(true)){
+                $wpdb->query('ROLLBACK');return false;
+            }
             if ($wpdb->query('COMMIT') === false) { $wpdb->query('ROLLBACK'); return false; }
             wp_cache_set($throttle,1,self::GROUP,$kind==='query'?1800:120);
             if($kind==='query')wp_cache_delete('query-node-budget',self::GROUP);
@@ -561,6 +594,11 @@ final class MAD4B_Page_Dependency_Cache {
         if(!self::$collecting)return;
         self::expand_document_roots();
         self::$collecting=false;
+        if(!self::collection_revision_matches()){
+            self::$collectionRevisionRejected=true;
+            self::$queries=[];self::$edges=[];self::$document_roots=[];
+            return;
+        }
         // Persist query nodes as graph entries even for queries with empty
         // results; predicate dependencies are required for newly published posts.
         foreach(self::$queries as $hash=>$keys){
@@ -572,6 +610,7 @@ final class MAD4B_Page_Dependency_Cache {
         // label this page complete or suppress legacy fallback on that basis.
         self::persist_node(self::$pageKey,self::$path,self::$lang,self::$device,'page',
             self::$edges,false);
+        self::$collectionRevisionRejected=!self::collection_revision_matches();
         self::$queries=[];self::$edges=[];self::$document_roots=[];
     }
     /** The native generation coordinator must acknowledge the entire
@@ -936,7 +975,12 @@ final class MAD4B_Page_Dependency_Cache {
         $owner='MAD4B_SCP_Adaptive_Asset_Intelligence';
         $identity=is_callable([$owner,'identity'])?$owner::identity():[];
         if(!$identity)return $out+['state'=>'site_identity_unavailable'];
-        $guard=self::guard_epoch();$global=(int)get_option($owner::EPOCH,0);
+        if(self::$collectionRevisionRejected)return $out+['state'=>'render_revision_changed'];
+        $revision=self::source_revision();
+        if($revision===null)return $out+['state'=>'source_revision_unavailable'];
+        if(self::$collectionRevision!==null&&self::$collectionRevision!==$revision)
+            return $out+['state'=>'render_revision_changed'];
+        $guard=$revision['guard_epoch'];$global=$revision['css_epoch'];
         if($global<1)return $out+['state'=>'global_revision_unavailable'];
         $hash=self::hash('page|'.$path.'|'.$language.'|'.$device);
         global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
@@ -961,7 +1005,7 @@ final class MAD4B_Page_Dependency_Cache {
                 return $out+['state'=>'graph_inconsistent'];
             hash_update($digest,$dep);$last=$dep;++$count;
         }
-        if(self::guard_epoch()!==$guard||(int)get_option($owner::EPOCH,0)!==$global)
+        if(self::source_revision()!==$revision)
             return $out+['state'=>'source_changed_during_read'];
         $edgesDigest=hash_final($digest);
         $local=self::hash(serialize([$identity['uuid'],$identity['host'],$identity['environment'],$hash,$epoch,$coverage,$edgesDigest]));
