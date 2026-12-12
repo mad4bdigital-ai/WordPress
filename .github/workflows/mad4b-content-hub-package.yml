@@ -61,7 +61,12 @@ jobs:
         run: |
           set -euo pipefail
           src='ops/mad4b-governed-task-context-v1'
-          while IFS= read -r -d '' f; do php -l "$f" >/dev/null; done < <(find "$src/plugin" -type f -name '*.php' -print0)
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find "$src/plugin" -type f -name '*.php' -print0 |
+            xargs -0 -r -n "$batch" php -l >/dev/null
           php "$src/test_original_context_contract.php"
           php "$src/test_legacy_atomic.php"
           # Exercise both native WP-CLI identity and Queue authority regressions.
@@ -70,7 +75,8 @@ jobs:
           php "$src/plugin/tests/bulk-ability-registration-contract.php"
           php "$src/plugin/tests/site-health-ingress-contract.php"
           hub='wp-content/plugins/mad4b-content-hub'
-          while IFS= read -r -d '' f; do php -l "$f" >/dev/null; done < <(find "$hub" -type f -name '*.php' -print0)
+          find "$hub" -type f -name '*.php' -print0 |
+            xargs -0 -r -n "$batch" php -l >/dev/null
           # The company-owned catalog fixture requires a real WordPress site; keep it separate.
           for test in vps-wpcli-fallback-contract.php vps-wpcli-queue-authority-contract.php bulk-ability-registration-contract.php site-health-ingress-contract.php canonical-release-contract-runtime.php chatgpt-client-executor-default-runtime.php company-responsibility-rights-runtime.php workflow-continuity-contract-runtime.php; do
             php "$hub/tests/$test"
