@@ -222,7 +222,7 @@ def certificate(catalog,route,state,job,wp_content,runtime,consumer,*,release_fi
                'minimum_mobile_fcp_gain_ms':min(v['fcp_gain_ms'] for v in values[:4]),
                'worst_lcp_reg_ms':max(v['lcp_reg_ms'] for v in values),
                'verified_at':int(attested_at)})
-    return {'contract':CONTRACT,
+    result={'contract':CONTRACT,
        'status':'released_pending_qa' if release_first else 'certified',
        'released_at':issued,'post_release_deadline':issued+6*3600 if release_first else 0,
        'host':decision['host'],
@@ -240,6 +240,9 @@ def certificate(catalog,route,state,job,wp_content,runtime,consumer,*,release_fi
           'contains_dynamic_listing':market_sensitive},
        'evidence':evidence,
        'certified_at':issued if not release_first else 0}
+    graph=legacy.route_graph_binding(state,route)
+    if graph is not None:result['route_graph_revision']=graph
+    return result
 
 def publish(cert,job,wp_content):
     wp=Path(wp_content)
@@ -363,7 +366,7 @@ def promote_staged(cert,job,wp_content,cat,route,state,runtime,consumer):
             'currency','css_epoch','runtime_sha','consumer_sha',
             'critical_cap_px','native_mobile_breakpoint','source_manifest',
             'source_manifest_sha256','critical_slots','critical_total_bytes',
-            'elementor_doc_fingerprint','dependencies')
+            'elementor_doc_fingerprint','dependencies','route_graph_revision')
     if any(qualified.get(k)!=cert.get(k) for k in stable):
         raise ValueError('post-stage-current-source-revision-drift')
     path=publish(qualified,job,wp_content)
@@ -382,7 +385,25 @@ def discard_staged(cert,wp_content):
     return 'discarded'
 
 
-def finalize_post_release(cert,job,wp_content,*,failed=False):
+def post_release_graph_matches(cert,current_state):
+    """An optional graph binding must survive actual post-release QA.
+
+    A caller must supply a new native observation after QA; the original
+    before/after source evidence cannot substitute for that observation.
+    Legacy certificates retain every original admission condition.
+    """
+    if 'route_graph_revision' not in cert:return True
+    if not isinstance(current_state,dict):return False
+    observed=current_state.get('route_graph_post_release')
+    try:
+        binding=legacy.route_graph_binding(dict(current_state,
+            route_graph_before=observed,route_graph_after=observed),
+            {'path':cert['path'],'language':cert['language']})
+    except (ValueError,KeyError,TypeError,AttributeError):return False
+    return binding is not None and binding==cert['route_graph_revision']
+
+
+def finalize_post_release(cert,job,wp_content,*,failed=False,current_state=None):
     """After publication: QA promotes the SAME source-bound cert or disables it.
 
     No pre-publication performance admission. Missing QA is a neutral
@@ -426,6 +447,7 @@ def finalize_post_release(cert,job,wp_content,*,failed=False):
                 and decision['market_country']==cert['market_country']
                 and decision['currency']==cert['currency']
                 and decision['source_manifest_sha256']==cert['source_manifest_sha256']
+                and post_release_graph_matches(cert,current_state)
                 and sha(Path(wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes())==cert['runtime_sha']
                 and sha(Path(wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php').read_bytes())==cert['consumer_sha']
                 and ordered.compile_manifest(cert['source_manifest'],wp)['manifest_sha256']==cert['source_manifest_sha256']):
@@ -529,7 +551,7 @@ def main():
             if mode=='revoke':
                 outcome,target=revoke_delivered_release(previous,wp)
             else:
-                outcome,target=finalize_post_release(previous,job,wp,failed=(mode=='revert'))
+                outcome,target=finalize_post_release(previous,job,wp,failed=(mode=='revert'),current_state=site_state)
         print('MULTI_CSS_V2_POST_RELEASE',json.dumps({'outcome':outcome,
             'certificate_path':target,'mode':mode},sort_keys=True))
         return
