@@ -72,6 +72,7 @@ jobs:
           python3 -B tools/test_ci_qualification_identity.py
           python3 -B tools/test_ci_runtime_identity.py
           python3 -B tools/test_ci_runtime_evidence.py
+          python3 -B tools/test_ci_verdict_observation.py
           python3 -B tools/test_ci_dependency_observation.py
           python3 -B tools/ci_runtime_identity.py --source "$SOURCE_SHA" \
             --output "$RUNNER_TEMP/mad4b-ci-runtime-observation.json"

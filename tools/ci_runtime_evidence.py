@@ -17,8 +17,12 @@ import re
 import subprocess
 import zipfile
 
-from capture_exact_head_action_jobs import gh_json, run_matches_scope
-from ci_qualification_identity import canonical_digest, commit_tree, runtime_identity
+if __package__:
+    from .capture_exact_head_action_jobs import gh_json, run_matches_scope
+    from .ci_qualification_identity import canonical_digest, commit_tree, runtime_identity
+else:
+    from capture_exact_head_action_jobs import gh_json, run_matches_scope
+    from ci_qualification_identity import canonical_digest, commit_tree, runtime_identity
 
 WORKFLOW = ".github/workflows/mad4b-dynamic-skills.yml"
 JOBS = {
