@@ -34,4 +34,17 @@ $c::flush_presentation_documents();
 $last=end($GLOBALS['receipts']);
 if(($last[1]['state']??null)!=='graph_unavailable'||$last[1]['coverage_complete']!==false)throw new RuntimeException('false completion');
 if(count($GLOBALS['hooks']['mad4b/reconciliation/presentation_changed']??[])!==1)throw new RuntimeException('reconciliation hook');
-echo "PASS typed metadata dependencies, deduplication, derived CSS exclusion, missing graph receipt and reconciliation hook\n";
+// Registered option writes use the same existing CSS queue owner even when
+// the positive graph has no coverage. Unrelated options remain untouched.
+final class MAD4B_SCP_Adaptive_Asset_Intelligence {
+ public static bool $fail=false;
+ public static function mark_dirty($reason,$path,$home){$GLOBALS['css_changes'][]=[$reason,$path,$home];if(self::$fail)throw new RuntimeException('fixture');return ['queued'=>true,'revision'=>20];}
+}
+function jet_engine(){return (object)['options_pages'=>(object)['registered_pages'=>['alpha'=>(object)['storage_type'=>'default'],'beta'=>new class {public $storage_type='separate';public $page=['fields'=>[['name'=>'caption'],['name'=>'image']]];public function get_separate_option_name($name){return 'beta_'.$name;}}]]];}
+$c::observe_presentation_option_change('unregistered');$c::flush_presentation_dependencies();if(!empty($GLOBALS['css_changes']))throw new RuntimeException('unrelated option');
+$GLOBALS['ready']=true;foreach(['alpha','beta_caption','beta_image','alpha'] as $option)$c::observe_presentation_option_change($option);
+$c::flush_presentation_dependencies();$last=end($GLOBALS['invalidations']);if($last!==[['option_page:alpha','option_page:beta'],'presentation_option_change']||count($GLOBALS['css_changes'])!==1)throw new RuntimeException('deduplicated option scope');
+$c::flush_presentation_dependencies();if(count($GLOBALS['css_changes'])!==1)throw new RuntimeException('duplicate option flush');
+$GLOBALS['ready']=false;$c::observe_presentation_option_change('alpha');$c::flush_presentation_dependencies();$last=end($GLOBALS['receipts']);if($last[1]['state']!=='graph_unavailable'||!$last[1]['css_revision_receipt']['queued']||count($GLOBALS['css_changes'])!==2)throw new RuntimeException('global CSS fallback on unavailable graph');
+$GLOBALS['ready']=true;MAD4B_SCP_Adaptive_Asset_Intelligence::$fail=true;$c::observe_presentation_option_change('alpha');$c::flush_presentation_dependencies();$last=end($GLOBALS['receipts']);if($last[1]['css_revision_receipt']['state']!=='owner_failed'||$last[1]['state']!=='graph_invalidation_requested')throw new RuntimeException('CSS owner failure cannot suppress graph invalidation');
+echo "PASS typed metadata, option scope, CSS queue fallback and reconciliation hook\n";

@@ -239,6 +239,15 @@ final class MAD4B_Page_Dependency_Cache {
         $owner='MAD4B_SCP_Adaptive_Presentation_Discovery';
         if(!is_callable([$owner,'document_asset_inputs'])){self::$unknown=true;return;}
         $pending=array_keys(self::$document_roots);$seen=[];
+        // Reuse the native authored option/query parser on every observed
+        // document, not only documents eligible for Nested Tabs projection.
+        $optionOwner='MAD4B_Native_Nested_Tabs_Presentation';$optionPages=[];
+        if(is_callable([$optionOwner,'document_dependency_keys'])&&function_exists('jet_engine')){
+            try{$registered=jet_engine()->options_pages->registered_pages??null;
+                if(is_array($registered))$optionPages=$registered;
+                else self::$unknown=true;
+            }catch(\Throwable $e){self::$unknown=true;}
+        }
         while($pending){
             if(!self::collection_has_headroom()){self::$unknown=true;return;}
             $id=(int)array_pop($pending);
@@ -255,6 +264,10 @@ final class MAD4B_Page_Dependency_Cache {
             $tree=is_string($values[0])?json_decode($values[0],true):$values[0];
             if(!is_array($tree)){self::$unknown=true;continue;}
             try{$inputs=$owner::document_asset_inputs($tree);}catch(\Throwable $e){self::$unknown=true;continue;}
+            if(is_callable([$optionOwner,'document_dependency_keys']))try{
+                foreach($optionOwner::document_dependency_keys($tree,$optionPages) as $dependency)
+                    self::depend($dependency);
+            }catch(\Throwable $e){self::$unknown=true;}
             foreach((array)($inputs['references']??[]) as $ref){
                 if(!is_string($ref)||!preg_match('/^(template|global|listing):([1-9][0-9]*)$/D',$ref,$match)){self::$unknown=true;continue;}
                 $target=(int)$match[2];$expected=$match[1]==='listing'?'jet-engine':'elementor_library';

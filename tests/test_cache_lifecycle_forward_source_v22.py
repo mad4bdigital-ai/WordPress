@@ -87,7 +87,10 @@ class CacheForwardParity(unittest.TestCase):
             # Separate exact reviewed source successor: complete home context
             # inventory and deduplicated presentation invalidation. This is
             # not live certification or permission to skip incomplete graphs.
-            self.assertEqual(actual_blob,'be01a4dcceefaba7a668deaf7c1202c415c87c7e')
+            self.assertEqual(subprocess.check_output(['git','rev-parse','99072a7084c61387778a35ac687ce74f52caacf0:'+str(REL)],cwd=ROOT,text=True).strip(),'be01a4dcceefaba7a668deaf7c1202c415c87c7e')
+            # Exact successor adds registered option changes to the existing
+            # CSS queue owner without granting negative coverage.
+            self.assertEqual(actual_blob,'383d106bf5eae0860960e6a1388e646f78b5b6c4')
             for fixture in ('page-dependency-home-impact-hermetic.php','page-dependency-presentation-metadata-hermetic.php'):
                 result=subprocess.run(['php',str(ROOT/'tests'/fixture)],cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)

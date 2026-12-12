@@ -102,12 +102,17 @@ final class MAD4B_Cache_Lifecycle_V1 {
  public static function flush_presentation_dependencies():void {
   if(!self::$presentation_dependencies)return;
   $deps=array_keys(self::$presentation_dependencies);
-  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
-   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
-  }
   self::$presentation_dependencies=[];
+  // A registered option can affect hidden or unobserved documents. Keep
+  // the existing global CSS revision/queue until negative coverage is proven.
+  $owner='MAD4B_SCP_Adaptive_Asset_Intelligence';
+  try{$css=is_callable([$owner,'mark_dirty'])?$owner::mark_dirty('presentation_option_changed','/',true):['queued'=>false,'state'=>'owner_unavailable'];}
+  catch(Throwable $e){$css=['queued'=>false,'state'=>'owner_failed'];}
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false,'css_revision_receipt'=>$css]);return;
+  }
   $receipt=MAD4B_Page_Dependency_Cache::invalidate($deps,'presentation_option_change');
-  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt]);
+  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt,'css_revision_receipt'=>$css]);
  }
  /** Preserve the original old-relation dependency observation. */
  public static function observe_previous_related_tour($check,$id,$key){

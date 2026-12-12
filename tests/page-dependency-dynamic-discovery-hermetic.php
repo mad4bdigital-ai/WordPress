@@ -263,4 +263,16 @@ pd_check(in_array($c::hash('query_tax:destination:173'),$db->deps,true)&&in_arra
 $db=new MembershipDb();$db->missing=true;$GLOBALS['wpdb']=$db;$before=$c::guard_epoch();$c::terms_changed(1,[],range(1,193),'destination',false,[]);
 pd_check($before!==$c::guard_epoch()&&in_array($c::hash('query_tax:destination:193'),$db->deps,true),'incomplete mapping bumps guard and invalidates known later terms');
 $prop('collectionRevision')->setValue(null,null);
+// Actual shared authored-option parser, on ordinary and hidden document roots.
+require dirname(__DIR__).'/wp-content/plugins/mad4b-experience/src/presentation/modules/378-mad4b-native-nested-tabs.php';
+function shortcode_parse_atts($raw){return json_decode(rawurldecode($raw),true);}
+function jet_engine(){return $GLOBALS['fixture_jet_engine'];}
+$GLOBALS['fixture_jet_engine']=(object)['options_pages'=>(object)['registered_pages'=>['site_settings'=>new class {public function get_field_type_by_name($key){return $key==='caption'?'text':null;}}]]];
+$tag=static fn($key)=>'[elementor-tag '.rawurlencode(json_encode(['name'=>'jet-options-page','settings'=>rawurlencode(json_encode(['option_field'=>'site_settings::'.$key]))])).']';
+$GLOBALS['doc_fixture']=[1=>native_doc('page',[tree_template(2),['widgetType'=>'heading','settings'=>['__dynamic__'=>['title'=>$tag('caption')]]]]),2=>native_doc('elementor_library',[['widgetType'=>'jet-listing-grid','settings'=>['custom_query'=>'yes','custom_query_id'=>'91']],['settings'=>['jedv_condition'=>'query-has-items','query_id'=>92]],['settings'=>['__dynamic__'=>['title'=>$tag('missing')]]]])];
+$prop('collecting')->setValue(null,true);$prop('edges')->setValue(null,[]);$prop('document_roots')->setValue(null,[]);$root->invoke(null,1);$expand->invoke(null);
+$keys=$prop('edges')->getValue();pd_check(isset($keys['option_page:site_settings'],$keys['query_id:91'],$keys['query_id:92']),'shared authored parser observes option and hidden query dependencies on ordinary roots');
+$prop('edges')->setValue(null,[]);$GLOBALS['fixture_jet_engine']->options_pages->registered_pages=[];$expand->invoke(null);
+pd_check(!isset($prop('edges')->getValue()['option_page:site_settings']),'unregistered option page is not invented');
+$prop('collecting')->setValue(null,false);
 echo "PAGE_DEPENDENCY_DYNAMIC_DISCOVERY: PASS\n";
