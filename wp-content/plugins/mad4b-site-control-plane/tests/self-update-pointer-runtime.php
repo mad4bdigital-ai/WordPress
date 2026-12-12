@@ -174,3 +174,30 @@ foreach ( array( 'governed_staging_candidate_upload', 'governed_native_release_p
     proof_check( is_wp_error( $admit->invoke( null, $target, $channel ) ), 'legacy proof remains required ' . $channel );
 }
 echo "OFFICIAL_RELEASE_SOURCE_POLICY_PASS\n";
+
+// Verify the exact versioned upstream adapter source in the fixed manifest.
+// Both official origins remain bound to the same adapter identity and size.
+$validate = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'validate_manifest' );
+if ( PHP_VERSION_ID < 80100 ) $validate->setAccessible( true );
+foreach ( array(
+    'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.1/mcp-adapter.zip' => true,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip' => true,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.2.zip' => false,
+    'https://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip?other=1' => false,
+    'http://downloads.wordpress.org/plugin/mcp-adapter.0.7.1.zip' => false,
+    'https://downloads.wordpress.org.invalid/plugin/mcp-adapter.0.7.1.zip' => false,
+) as $url => $expected ) {
+    $candidate = $result;
+    $candidate['runtime_release_set'] = array(
+        'contract' => 'mad4b.runtime-release-set.v1',
+        'mcp_adapter' => array( 'version'=>'0.7.1', 'archive_sha256'=>str_repeat('e',64),
+            'archive_bytes'=>450211, 'package_url'=>$url ),
+    );
+    $checked = $validate->invokeArgs( null, array( &$candidate ) );
+    proof_check( ( true === $checked ) === $expected, 'adapter URL policy ' . $url );
+    if ( $expected ) proof_check(
+        $candidate['runtime_release_set']['pair_certification_required'] === true
+        && $candidate['runtime_release_set']['production_auto_apply'] === false,
+        'adapter pair authority remains unchanged'
+    );
+}
