@@ -67,4 +67,17 @@ with tempfile.TemporaryDirectory() as tmp:
  try:m.ok_cert('wayfa',root,cat,route,state,headers,html)
  except ValueError:check('cross-site reuse impossible',True)
  else:raise AssertionError('cross-site accepted')
+ graph={'contract':'mad4b.page-dependency.route-revision.v1','state':'observed',
+        'site_host':state['site_host'],'site_uuid':'12345678-1234-4321-8123-123456789abc',
+        'environment':'staging','path':route['path'],'language':'en','device':'mobile',
+        'global_css_epoch':129,'graph_epoch':'7','qualification_revision':'c'*64,
+        'edge_digest':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
+ binding={k:graph[k] for k in ('contract','site_uuid','site_host','environment','path','language','device','graph_epoch','edge_digest','qualification_revision','global_css_epoch')}
+ cert['route_graph_revision']=binding
+ (certdir/(key+'.json')).write_text(json.dumps(cert))
+ bound=dict(state,environment='staging',route_graph_before=graph,route_graph_after=graph)
+ check('graph-bound certificate resumes with exact live revision',get(state=bound) is not None)
+ check('graph-bound certificate requires live graph',get() is None)
+ check('graph revision drift rejects reuse',get(state=dict(bound,route_graph_after=dict(graph,graph_epoch='8'))) is None)
+ check('matching but newer graph rejects reuse',get(state=dict(bound,route_graph_before=dict(graph,graph_epoch='8'),route_graph_after=dict(graph,graph_epoch='8'))) is None)
  print('PASS %d/%d independently verified public CSS certificate reuse invariants'%(len(checks),len(checks)))

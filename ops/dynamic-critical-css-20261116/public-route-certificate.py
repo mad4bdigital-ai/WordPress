@@ -36,6 +36,30 @@ def verify_queried_object(route,html):
             raise ValueError('source-WP-queried-object-drift')
     return True
 
+def route_graph_binding(state,route):
+    # Optional migration evidence. Missing both preserves the original gates;
+    # a supplied observation must be exact and stable across the QA window.
+    if 'route_graph_before' not in state and 'route_graph_after' not in state:
+        return None
+    before=state.get('route_graph_before');after=state.get('route_graph_after')
+    if not isinstance(before,dict) or before!=after:
+        raise ValueError('route-graph-source-revision-changed')
+    if (before.get('contract')!='mad4b.page-dependency.route-revision.v1'
+        or before.get('state')!='observed' or before.get('site_host')!=state.get('site_host')
+        or before.get('environment')!=state.get('environment')
+        or before.get('path')!=route['path'] or before.get('language')!=route['language']
+        or before.get('device')!='mobile' or before.get('global_css_epoch')!=state.get('css_epoch')
+        or before.get('requires_global_epoch') is not True
+        or before.get('selective_reuse_authorized') is not False
+        or not re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',str(before.get('site_uuid','')))
+        or not re.fullmatch(r'[1-9][0-9]*',str(before.get('graph_epoch','')))
+        or any(not re.fullmatch(r'[a-f0-9]{64}',str(before.get(key,'')))
+               for key in ('qualification_revision','edge_digest'))):
+        raise ValueError('route-graph-context-mismatch')
+    fields=('contract','site_uuid','site_host','environment','path','language','device',
+            'graph_epoch','edge_digest','qualification_revision','global_css_epoch')
+    return {k:before[k] for k in fields}
+
 def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root,*,planned_review=None):
     # Explicit review mode cannot issue a runtime-consumable certificate.
     planned=planned_review is not None
@@ -170,6 +194,8 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
             'worst_cls':max(x['variant']['cls'] for x in qa['results']),
             'tested_at':gate.get('testedAt')},
         'certified_at':int(time.time())}
+    graph=route_graph_binding(site_state,route)
+    if graph is not None:result['route_graph_revision']=graph
     if planned:
         result.pop('certified_at')
         result.update(contract='mad4b.public-critical-css.route-candidate-review.v1',

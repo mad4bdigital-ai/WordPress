@@ -59,6 +59,12 @@ def ok_cert(site,root,catalog,route,state,headers,html):
         or cert.get('runtime_sha')!=expected
         or sha(native.read_bytes())!=expected):
         return None
+    if 'route_graph_revision' in cert:
+        pspec=importlib.util.spec_from_file_location('publisher',DIR/'public-route-certificate.py')
+        publisher=importlib.util.module_from_spec(pspec);pspec.loader.exec_module(publisher)
+        try:binding=publisher.route_graph_binding(state,route)
+        except ValueError:return None
+        if binding is None or binding!=cert['route_graph_revision']:return None
     deps=cert.get('dependencies',{})
     if (deps.get('route_generation')!=route['revision']
         or deps.get('global_generation')!=catalog.get('global_generation')
