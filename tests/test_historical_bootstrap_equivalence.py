@@ -1,6 +1,7 @@
 """Regression checks for historical bootstrap version equivalence."""
 import hashlib
 import json
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -10,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "wp-content/plugins/mad4b-site-control-plane/tests"))
 from historical_source_successor import (
     DELIVERY_REVIEWED_ANCESTORS,
-    has_exact_verifier_review,
     is_exact_reviewed_successor,
     is_exact_historical_delivery_successor,
 )
@@ -52,71 +52,44 @@ class HistoricalBootstrapEquivalence(unittest.TestCase):
         self.assertFalse(is_exact_historical_delivery_successor(
             ROOT, BOOTSTRAP, self.current, self.digest, len(self.archived) + 1))
 
-    def test_g9_archived_bootstrap_and_negative_cases(self):
-        manifest = ROOT / "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-delivery.json"
-        row = next(r for r in json.loads(manifest.read_text())["evidence_integrity"]
-                   if r["path"] == BOOTSTRAP)
-        check = is_exact_historical_delivery_successor
-        self.assertTrue(check(ROOT, BOOTSTRAP, self.current, row["sha256"], row["bytes"]))
-        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, "0" * 64, row["bytes"]))
-        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, row["sha256"], row["bytes"] + 1))
-        self.assertFalse(check(ROOT, BOOTSTRAP, self.current + b"\n", row["sha256"], row["bytes"]))
-        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, row["sha256"], None))
-
     def test_tampered_successor_rejected(self):
         self.assertFalse(is_exact_historical_delivery_successor(
             ROOT, BOOTSTRAP, self.current + b"\n", self.digest, len(self.archived)))
 
 
 
-class HistoricalReviewSelection(unittest.TestCase):
-    path = "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py"
-    current = "b" * 40
+class CumulativeArchiveContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ext = ROOT / "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience"
+        cls.verify = staticmethod(runpy.run_path(str(cls.ext / "validate.py"))["matches_immutable_delivery_source"])
 
-    def row(self, blob=None, **changes):
-        record = {
-            "path": self.path,
-            "source_blob_sha": self.current if blob is None else blob,
-            "status": "reviewed_for_ci_only",
-            "production_authorized": False,
-            "live_evidence_required": True,
-            "regression_tests": [
-                "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-            ],
-        }
-        record.update(changes)
-        return record
+    def test_g9_exact_archive(self):
+        row = next(r for r in json.loads((self.ext / "g9-delivery.json").read_text())["evidence_integrity"]
+                   if r["path"] == BOOTSTRAP)
+        self.assertTrue(self.verify(ROOT, BOOTSTRAP, row["sha256"], row["bytes"]))
+        self.assertFalse(self.verify(ROOT, BOOTSTRAP, "0" * 64, row["bytes"]))
+        self.assertFalse(self.verify(ROOT, BOOTSTRAP, row["sha256"], row["bytes"] + 1))
 
-    def check(self, rows):
-        return has_exact_verifier_review(rows, self.path, self.current)
+    def test_reviewed_g8_workflow(self):
+        path = ".github/workflows/feature-007-pre-staging-hybrid-audit.yml"
+        doc = json.loads((self.ext / "g8-delivery.json").read_text())
+        row = next(r for group in ("code_paths", "test_paths", "spec_paths", "workflow_paths")
+                   for r in doc[group] if r["path"] == path)
+        self.assertTrue(self.verify(ROOT, path, row["sha256"], row["bytes"]))
+        self.assertFalse(self.verify(ROOT, path, "0" * 64, row["bytes"]))
+        self.assertFalse(self.verify(ROOT, path, row["sha256"], row["bytes"] + 1))
 
-    def test_exact_successor_after_historical_review(self):
-        self.assertTrue(self.check([self.row("a" * 40), self.row()]))
-
-    def test_order_independent(self):
-        self.assertTrue(self.check([self.row(), self.row("a" * 40)]))
-
-    def test_missing_exact_review(self):
-        self.assertFalse(self.check([self.row("a" * 40)]))
-
-    def test_duplicate_exact_review_rejected(self):
-        self.assertFalse(self.check([self.row(), self.row()]))
-
-    def test_authorization_or_missing_regression_rejected(self):
-        for changes in (
-            {"production_authorized": True},
-            {"live_evidence_required": False},
-            {"status": "pending"},
-            {"regression_tests": []},
-            {"path": "other.py"},
-        ):
-            with self.subTest(changes=changes):
-                self.assertFalse(self.check([self.row(**changes)]))
-
-    def test_malformed_review_list_rejected(self):
-        for rows in (None, {}, "invalid", [None], []):
-            with self.subTest(rows=rows):
-                self.assertFalse(self.check(rows))
+    def test_reviewed_ui_metadata(self):
+        doc = json.loads((self.ext / "ui-delivery.json").read_text())
+        for name in ("README.md", "MAD4B-RUNTIME-BUILD.txt"):
+            path = "wp-content/plugins/mad4b-site-control-plane/" + name
+            row = next(r for group in ("code_paths", "test_paths", "spec_paths", "workflow_paths")
+                       for r in doc[group] if r["path"] == path)
+            with self.subTest(path=path):
+                self.assertTrue(self.verify(ROOT, path, row["sha256"], row.get("bytes")))
+                self.assertFalse(self.verify(ROOT, path, "0" * 64, row.get("bytes")))
+                self.assertFalse(self.verify(ROOT, path, row["sha256"], row["bytes"] + 1))
 
 if __name__ == "__main__":
     unittest.main()

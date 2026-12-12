@@ -34987,6 +34987,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Reuse existing mapped controls for the exact Git blob. No new capability or deployment permission is established by this record.",
       "execution_note": "Source delta reviewed against immutable base 00a1cd94c5c5cd263e64d24417b2675b47700331; isolated regression fixtures executed locally. Final-head CI and live verification remain required. No independent owner approval is claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f69036e953a5a18be854fd4aaf2a88d1e72b1585",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_historical_bootstrap_equivalence.py"
+      ],
+      "review_rationale": "Exact byte comparison against reviewed 0.4.153 source confirms only two matching numeric version declarations advance to 0.4.154. Existing version-only equivalence and negative mutation checks passed. The historical verifier is restored to its reviewed Master implementation; the final cumulative and current-head CI results are still required.",
+      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact metadata change; no new authority or deployment permission is inferred.",
+      "execution_note": "Byte-level source comparison and isolated version/negative-case regression tests on VPS. Not independent approval, owner attestation, production authorization or live acceptance."
     }
   ],
   "code_change_rules": {
