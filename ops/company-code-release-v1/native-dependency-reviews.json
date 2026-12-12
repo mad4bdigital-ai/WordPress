@@ -605,6 +605,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
   },
+  "a2b7c3ee328b101835874a4f397eeb601f603ac4b186d7c488bd4e4adff53591": {
+    "reason": "Source review: graph requirements from both enclosing device plan and chosen CSS bundle are checked against actual measured evidence; conflicting or missing required binding cannot issue runtime receipt. Original option writer, expiry, scope and purge semantics retained. Native and MU transformer fixtures exercise complete HTML with exact CSS bytes, receipt expiry, graph drift and legacy bundle downgrade rejection. No live certification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/predictive-css-route-graph-hermetic.php"
+    ]
+  },
   "a2c8050c4d0af1360f309c3b11a0d2230b6486b22149285c018b205845ae7b17": {
     "reason": "Persist filter surfaces and definition identity records in the existing append-only checkpoint parts. Fixture verifies per-batch deltas, replay, failure preservation and completed shared report. Derived state only. CI evidence only.",
     "scope": "shared_runtime",
