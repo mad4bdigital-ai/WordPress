@@ -35142,11 +35142,10 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php"
       ],
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
-      "review_rationale": "Recompute diagnostic review scope from unique rows and exact action counts, preserve nonauthorizing flags, and project terminal disposition before existing checkpoint persistence. No new option, execution route or grant mutation; existing lease and ticket checks remain. Tests reject authority-bearing rows, duplicate abilities and contradictory counts and verify hard-block disposition and G8 generation guards. Technical CI-only evidence, not independent owner approval or live certification.",
+      "review_rationale": "Recompute diagnostic review scope from unique rows and exact action counts, preserve nonauthorizing flags, and project terminal disposition before existing checkpoint persistence. No new option, execution route or grant mutation; existing lease and ticket checks remain. Tests reject authority-bearing rows, duplicate abilities and contradictory counts and verify hard-block disposition and G8 generation guards. Technical CI-only evidence, not independent owner approval or live certification. The unchanged G8 fixture is independently listed in the native dependency review; the same-PR coverage record names the modified guided fixture.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
@@ -35164,6 +35163,23 @@
       ],
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "review_rationale": "Read-only capability classification and canonical descriptor evidence; reject incomplete inventory, inconsistent grant state, duplicate historical IDs, conflicting broad/duplicate grants and cross-environment migration candidates. Existing authorization and binding logic unchanged. Hermetic tests cover contract drift, explicit deny, unavailable provider and nonauthorizing boundaries. Technical CI-only evidence, not independent owner approval or live certification.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "6fb47327b4faa705ba97892d605da035c658a731",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only bootstrap successor 0.4.156 to 0.4.157; 11 successor tests and 3 numeric version tests passed. No executable bootstrap change, owner approval or live authorization.",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
