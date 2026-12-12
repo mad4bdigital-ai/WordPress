@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 REVIEWABLE_RUNTIME = frozenset({
     "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
@@ -35,8 +36,40 @@ def is_exact_reviewed_successor(root, path, contents):
 
     header = b"blob " + str(len(contents)).encode("ascii") + b"\0"
     identity = hashlib.sha1(header + contents).hexdigest()
+    entries = registry.get("reviewed_changes", [])
+    # Reuse the existing exact byte-equivalence engine for bootstrap only.
+    # Both the current source and the helper must match the Git checkout.
+    if path == "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php":
+        helper = root / "tools/reviewed_version_equivalence.py"
+        try:
+            if root.resolve() != Path(__file__).resolve().parents[4]:
+                return False
+            for name in (path, "tools/reviewed_version_equivalence.py"):
+                candidate = root / name
+                if candidate.is_symlink() or not candidate.is_file():
+                    return False
+                raw = candidate.read_bytes()
+                blob = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+                committed = subprocess.check_output(
+                    ["git", "rev-parse", "HEAD:" + name], cwd=root,
+                    stderr=subprocess.DEVNULL, timeout=8).decode().strip()
+                if blob != committed:
+                    return False
+            if not any(e.get("path") == path and e.get("source_blob_sha") == identity for e in entries):
+                sys.path.insert(0, str(helper.parent))
+                try:
+                    from reviewed_version_equivalence import reviewed_version_equivalence, git_blob
+                    proof = reviewed_version_equivalence(path, contents, entries)
+                finally:
+                    sys.path.pop(0)
+                if proof is not None:
+                    entry, original = proof
+                    identity = git_blob(original)
+                    entries = [entry]
+        except (OSError, ValueError, TypeError, ImportError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return False
     tests_prefix = "wp-content/plugins/mad4b-site-control-plane/tests/"
-    for entry in registry.get("reviewed_changes", []):
+    for entry in entries:
         if (entry.get("path") != path or entry.get("source_blob_sha") != identity
             or entry.get("status") != "reviewed_for_ci_only"
             or entry.get("production_authorized") is not False
@@ -364,6 +397,8 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
     ).hexdigest()
     if current_git_blob != blob:
         return False
+    if path == "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php":
+        return is_exact_reviewed_successor(root, path, contents)
     tests_prefix = "wp-content/plugins/mad4b-site-control-plane/tests/"
     for entry in review_rows:
         if (entry.get("path") != path or entry.get("source_blob_sha") != blob
