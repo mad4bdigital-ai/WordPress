@@ -45,6 +45,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
     ]
   },
+  "07fcad8876f82c6205e5cc97970a3db96e2c6b1f002fe985aa942938c4c25b2b": {
+    "reason": "Exact scanner profile of migrated unrelated_property_events. Fixture checks complete journal, rendering, metadata and JetEngine relation dependency rejection, including unknown relation state. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
+    ]
+  },
   "0bbf8332033d78a406f444ccf228f4a718c026930c6dbdade922ca75d0289914": {
     "reason": "Read-only reverse native term identity lookup validates registered taxonomy and positive local ID, uses prepared exact SQL with native WPML element type, and rechecks uniqueness by semantic slug/language before returning. Native resolver SQL-model fixture checks duplicate and corrupt rows and independent semantic agreement; no site write or runtime certification.",
     "scope": "shared_runtime",
@@ -172,6 +179,13 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+    ]
+  },
+  "3478ff6ec572f88ba636d27c098f67a533c4ec0ad4dadb395b3be7d3cd9782f2": {
+    "reason": "Exact scanner profile of migrated mark. Fixture checks listing, object and global generation changes, lock release and busy-lock global invalidation. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
     ]
   },
   "34e4b3439e94232ca659cdb4b2611e6ac59fa4afafff93149218cc80ee8eca1d": {
@@ -571,6 +585,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "a431383285c26b558dc611b5f1ee52b9ba9aa0af0783ba5c3756de5788f874d2": {
+    "reason": "Exact scanner profile of migrated journal_event. Fixture checks repeated property events preserve order and missing generations reject reuse. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
     ]
   },
   "a431921bc52713f0f6207dbd5cff8925eb1934d569e7fe2ea5f1553d91fafaf2": {
