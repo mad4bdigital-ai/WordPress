@@ -924,5 +924,12 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
     ]
-  }
+  },
+  "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
+      "reason": "Exact available_agents callable retains administrator and connection-user checks plus schema readiness before a bounded prepared SELECT. The delegated path filters returned rows by current user and effective environment, rejecting unassigned and foreign principals; independent selection remains compatible. Direct isolated database/user fixtures verify denied reads, prepared parameters, four environments, canonical ordering and unavailable read handling. No live actor grant or runtime certification is issued.",
+      "scope": "shared_runtime",
+      "tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
+      ]
+    }
 }
