@@ -279,11 +279,16 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 		if ( ! class_exists( 'MAD4B_SCP_Staging_Write_Authority' ) || ! class_exists( 'MAD4B_SCP_Servers' ) ) return new WP_Error( 'mad4b_grant_reconcile_plan_authority_unavailable', 'Governed write authority components are unavailable.' );
 		$tools = MAD4B_SCP_Staging_Write_Authority::write_tools();
 		if ( ! is_array( $tools ) || empty( $tools ) ) return new WP_Error( 'mad4b_grant_reconcile_plan_inventory_empty', 'Current governed write inventory is empty.' );
+		// One fresh provider observation for this inventory; do not retain it
+		// across planning, apply, or any later authorization check.
+		$providers = method_exists( 'MAD4B_SCP_Servers', 'live_write_provider_snapshot' )
+			? MAD4B_SCP_Servers::live_write_provider_snapshot() : array();
 		$rows = array();
 		foreach ( $tools as $ability ) {
 			$ability = (string) $ability;
 			if ( 'mad4b/database-raw-query' === $ability ) return new WP_Error( 'mad4b_grant_reconcile_plan_breakglass_leak', 'Breakglass/raw SQL must never enter governed grant reconciliation.' );
-			$provider = MAD4B_SCP_Servers::provider_for_ability( 'mad4b-write', $ability );
+			$provider = isset( $providers[ $ability ] ) && is_string( $providers[ $ability ] ) && '' !== $providers[ $ability ]
+				? $providers[ $ability ] : MAD4B_SCP_Servers::provider_for_ability( 'mad4b-write', $ability );
 			if ( null === $provider ) return new WP_Error( 'mad4b_grant_reconcile_plan_unmounted_ability', 'A current write ability has no exact mad4b-write provider mount.', array( 'ability' => $ability ) );
 			$rows[] = array( 'ability' => $ability, 'provider' => sanitize_key( (string) $provider ) );
 		}
