@@ -6,6 +6,8 @@ on:
       - 'wp-content/plugins/mcp-adapter.zip'
       - 'wp-content/plugins/*.zip'
       - 'tools/capture-functional-gap-contract-evidence.py'
+      - 'tools/ci_runtime_identity.py'
+      - 'tools/ci_qualification_identity.py'
       - 'plugins/mad4b-wordpress/**'
       - '.agents/plugins/marketplace.json'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
@@ -19,6 +21,9 @@ on:
       - 'wp-content/plugins/*.zip'
       - 'plugins/mad4b-wordpress/**'
       - 'tools/capture-functional-gap-contract-evidence.py'
+      - 'tools/ci_runtime_identity.py'
+      - 'tools/ci_qualification_identity.py'
+      - '.github/workflows/mad4b-dynamic-skills.yml'
   workflow_dispatch:
 
 permissions:
@@ -236,6 +241,24 @@ jobs:
           php /tmp/wp-cli.phar config create --path="$WP_PATH" --dbname=wordpress --dbuser=wordpress --dbpass=wordpress --dbhost=127.0.0.1:3306 --skip-check
           php /tmp/wp-cli.phar core install --path="$WP_PATH" --url='https://dynamic-skills.test' --title='MAD4B Dynamic Skills' --admin_user='mad4b-ci-admin' --admin_password='ci-only-not-a-secret' --admin_email='ci@example.invalid' --skip-email
           php /tmp/wp-cli.phar config set WP_ENVIRONMENT_TYPE staging --type=constant --path="$WP_PATH"
+      - name: Observe installed runtime inputs
+        shell: bash
+        env:
+          OBSERVATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MYSQL_SERVICE_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          python3 -B tools/ci_runtime_identity.py --source "$OBSERVATION_SOURCE_SHA" \
+            --wordpress /tmp/mad4b-dynamic-skills-staging \
+            --wpcli /tmp/wp-cli.phar --service-container "$MYSQL_SERVICE_CONTAINER" \
+            --output "$RUNNER_TEMP/mad4b-runtime-staging.json"
+      - name: Upload installed runtime input observation
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-dynamic-skills-runtime-staging-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mad4b-runtime-staging.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Install exact MCP Adapter and Control Plane with zero authority
         shell: bash
         run: |
@@ -449,6 +472,24 @@ jobs:
           php /tmp/wp-cli.phar config create --path="$WP_PATH" --dbname=wordpress_production --dbuser=wordpress --dbpass=wordpress --dbhost=127.0.0.1:3306 --skip-check
           php /tmp/wp-cli.phar core install --path="$WP_PATH" --url='https://mad4b-dynamic-skills-production.test' --title='MAD4B Dynamic Skills Production' --admin_user='mad4b-ci-admin' --admin_password='ci-only-not-a-secret' --admin_email='ci@example.invalid' --skip-email
           php /tmp/wp-cli.phar config set WP_ENVIRONMENT_TYPE production --type=constant --path="$WP_PATH"
+      - name: Observe installed runtime inputs
+        shell: bash
+        env:
+          OBSERVATION_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MYSQL_SERVICE_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          python3 -B tools/ci_runtime_identity.py --source "$OBSERVATION_SOURCE_SHA" \
+            --wordpress /tmp/mad4b-dynamic-skills-production \
+            --wpcli /tmp/wp-cli.phar --service-container "$MYSQL_SERVICE_CONTAINER" \
+            --output "$RUNNER_TEMP/mad4b-runtime-production.json"
+      - name: Upload installed runtime input observation
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-dynamic-skills-runtime-production-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mad4b-runtime-production.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Install exact MCP Adapter and Control Plane
         shell: bash
         run: |
