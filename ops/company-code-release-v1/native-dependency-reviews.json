@@ -233,6 +233,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "3ee8f9d4979035abdb387eb5d3cc9d2f7ee608595a479fd498c58c4f730cc461": {
+    "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
   "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
     "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
     "scope": "shared_runtime",
@@ -803,6 +810,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "ce0becf5a635133ea782abe954d0cc332d3aad33c1c79c3c311591b9e6e068f1": {
+    "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
