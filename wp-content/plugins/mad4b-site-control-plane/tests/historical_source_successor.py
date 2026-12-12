@@ -360,6 +360,21 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
             ["git", "show", f"{ancestor}:{path}"], cwd=root,
             stderr=subprocess.DEVNULL, timeout=8,
         )
+        # G9 archived bootstrap later than G6. Reuse the immutable checkpoint
+        # already exercised by historical-delivery-successor-contract.py.
+        # Select it only by an exact archive hash AND length, never by version.
+        if (path == "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php"
+                and type(historic_bytes) is int
+                and (hashlib.sha256(archived).hexdigest() != historic_sha
+                     or len(archived) != historic_bytes)):
+            g9_ancestor = "736d2e098e3f0b9a1a28160c5b3bad60ea2dd8a4"
+            candidate = subprocess.check_output(
+                ["git", "show", f"{g9_ancestor}:{path}"], cwd=root,
+                stderr=subprocess.DEVNULL, timeout=8,
+            )
+            if (hashlib.sha256(candidate).hexdigest() == historic_sha
+                    and len(candidate) == historic_bytes):
+                archived = candidate
         current_git_blob = subprocess.check_output(
             ["git", "rev-parse", f"HEAD:{path}"], cwd=root,
             stderr=subprocess.DEVNULL, timeout=8,

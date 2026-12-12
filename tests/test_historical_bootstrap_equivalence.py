@@ -1,5 +1,6 @@
 """Regression checks for historical bootstrap version equivalence."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +51,17 @@ class HistoricalBootstrapEquivalence(unittest.TestCase):
     def test_forged_archive_length_rejected(self):
         self.assertFalse(is_exact_historical_delivery_successor(
             ROOT, BOOTSTRAP, self.current, self.digest, len(self.archived) + 1))
+
+    def test_g9_archived_bootstrap_and_negative_cases(self):
+        manifest = ROOT / "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g9-delivery.json"
+        row = next(r for r in json.loads(manifest.read_text())["evidence_integrity"]
+                   if r["path"] == BOOTSTRAP)
+        check = is_exact_historical_delivery_successor
+        self.assertTrue(check(ROOT, BOOTSTRAP, self.current, row["sha256"], row["bytes"]))
+        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, "0" * 64, row["bytes"]))
+        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, row["sha256"], row["bytes"] + 1))
+        self.assertFalse(check(ROOT, BOOTSTRAP, self.current + b"\n", row["sha256"], row["bytes"]))
+        self.assertFalse(check(ROOT, BOOTSTRAP, self.current, row["sha256"], None))
 
     def test_tampered_successor_rejected(self):
         self.assertFalse(is_exact_historical_delivery_successor(
