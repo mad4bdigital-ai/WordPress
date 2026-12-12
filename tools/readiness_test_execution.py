@@ -905,6 +905,7 @@ EXACT_STANDALONE_RECEIPTS = {
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php': (
         'LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)',
+        'LIVE_TRUTH_BULK_PROVIDER_OBSERVATION: PASS',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php': (
         'ADAPTER_GENERATION_OBSERVATION_PASS 6',

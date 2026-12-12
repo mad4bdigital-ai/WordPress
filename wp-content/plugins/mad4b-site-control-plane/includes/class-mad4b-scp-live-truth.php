@@ -432,11 +432,13 @@ final class MAD4B_SCP_Live_Truth {
 		foreach ( $write_transport_tools as $transport_ability ) {
 			if ( ! class_exists( 'MAD4B_SCP_Servers' ) || ! MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-chatgpt', $transport_ability ) ) $missing_write_transport[] = $transport_ability;
 		}
+		// Fresh within this observation; never retain provider authority between calls.
+		$write_providers = self::observe_write_providers();
 		$metadata_mismatch = array();
 		$breakglass = array();
 		foreach ( $tools as $ability_name ) {
 			if ( 'mad4b/database-raw-query' === $ability_name ) $breakglass[] = $ability_name;
-			if ( ! class_exists( 'MAD4B_SCP_Servers' ) || ! MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-write', $ability_name ) ) $missing_write_mounts[] = $ability_name;
+			if ( null === self::observed_write_provider( $ability_name, $write_providers ) ) $missing_write_mounts[] = $ability_name;
 			if ( class_exists( 'MAD4B_SCP_Servers' ) && MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-chatgpt', $ability_name ) && ! in_array( $ability_name, $governed_write_projections, true ) && ! MAD4B_SCP_Servers::verified_direct_approval_bootstrap_tool( $ability_name ) ) $direct_write_schema_leaks[] = $ability_name;
 			if ( ! function_exists( 'wp_has_ability' ) || ! function_exists( 'wp_get_ability' ) || ! wp_has_ability( $ability_name ) ) { $metadata_mismatch[] = $ability_name; continue; }
 			$ability = wp_get_ability( $ability_name );
@@ -450,7 +452,7 @@ final class MAD4B_SCP_Live_Truth {
 		foreach ( $provider_blocked as $blocked ) {
 			$ability_name = isset( $blocked['ability'] ) ? (string) $blocked['ability'] : '';
 			if ( '' === $ability_name || ! class_exists( 'MAD4B_SCP_Servers' ) ) continue;
-			if ( MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-write', $ability_name ) ) $provider_blocked_mount_leaks[] = $ability_name;
+			if ( null !== self::observed_write_provider( $ability_name, $write_providers ) ) $provider_blocked_mount_leaks[] = $ability_name;
 		}
 		$checks['write_inventory_nonempty'] = ! empty( $tools );
 		$checks['all_write_tools_mounted_on_authority'] = empty( $missing_write_mounts );
@@ -753,13 +755,27 @@ final class MAD4B_SCP_Live_Truth {
 		return is_string( $json ) ? hash( 'sha256', $json ) : '';
 	}
 
+	/** Use the canonical bulk resolver within a single observation only. */
+	private static function observe_write_providers() {
+		if ( ! class_exists( 'MAD4B_SCP_Servers' ) || ! method_exists( 'MAD4B_SCP_Servers', 'live_write_provider_snapshot' ) ) return array();
+		$providers = MAD4B_SCP_Servers::live_write_provider_snapshot();
+		return is_array( $providers ) ? $providers : array();
+	}
+
+	/** Keep the scalar resolver authoritative for missing or ambiguous rows. */
+	private static function observed_write_provider( $ability, array $providers ) {
+		if ( isset( $providers[ $ability ] ) && is_string( $providers[ $ability ] ) && '' !== $providers[ $ability ] ) return $providers[ $ability ];
+		return class_exists( 'MAD4B_SCP_Servers' ) ? MAD4B_SCP_Servers::provider_for_ability( 'mad4b-write', $ability ) : null;
+	}
+
 	private static function inventory_identity() {
 		$tools = class_exists( 'MAD4B_SCP_Staging_Write_Authority' ) ? MAD4B_SCP_Staging_Write_Authority::write_tools() : array();
 		$tools = array_values( array_unique( array_map( 'strval', is_array( $tools ) ? $tools : array() ) ) );
 		sort( $tools );
 		$write_rows = array();
+		$write_providers = self::observe_write_providers();
 		foreach ( $tools as $ability ) {
-			$provider = class_exists( 'MAD4B_SCP_Servers' ) ? MAD4B_SCP_Servers::provider_for_ability( 'mad4b-write', $ability ) : null;
+			$provider = self::observed_write_provider( $ability, $write_providers );
 			$write_rows[] = array( 'ability' => $ability, 'provider' => null === $provider ? '' : (string) $provider );
 		}
 

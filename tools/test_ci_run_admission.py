@@ -124,6 +124,63 @@ class CollectorIntegrationTests(unittest.TestCase):
         self.assertEqual(len(requests), 3)
 
 
+    def test_polling_reuses_completed_runs_but_final_collection_is_live(self):
+        sha = "a" * 40
+        rows = [dict(run(rid, conclusion="success", event="pull_request"),
+                     path=f".github/workflows/fixture-{rid}.yml", head_sha=sha,
+                     head_branch="feature", pull_requests=[{"number": 12}])
+                for rid in range(1, 71)]
+        for row in rows[-2:]:
+            row.update(status="in_progress", conclusion=None)
+        requests = []
+
+        def fake_get(endpoint):
+            requests.append(endpoint)
+            if "/actions/runs?" in endpoint:
+                return {"workflow_runs": rows}
+            rid = int(endpoint.split("/actions/runs/", 1)[1].split("/", 1)[0])
+            row = rows[rid - 1]
+            return {"jobs": [{"id": rid, "name": f"fixture check {rid}",
+                              "status": row["status"], "conclusion": row["conclusion"]}]}
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence.json"
+            argv = ["collector", "--repository", "example/repository",
+                    "--head-sha", sha, "--event", "pull_request",
+                    "--output", str(output)]
+
+            def collect(reuse):
+                requests.clear()
+                args = argv + (["--reuse-completed-from", str(output)] if reuse else [])
+                with patch.object(sys, "argv", args), patch.dict(
+                    os.environ, {"HEAD_BRANCH": "feature", "PR_NUMBER": "12"}
+                ), patch.object(collector, "gh_json", fake_get), contextlib.redirect_stdout(
+                    io.StringIO()
+                ), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(collector.main(), 0)
+                return json.loads(output.read_text()), len(requests)
+
+            initial, initial_calls = collect(True)
+            repeated, repeated_calls = collect(True)
+            self.assertEqual(initial_calls, 71)
+            self.assertEqual(repeated_calls, 3)
+            self.assertEqual(repeated["poll_reused_completed_runs"], 68)
+            self.assertEqual(initial["check_runs"], repeated["check_runs"])
+
+            # Reruns invalidate a previously successful attempt.
+            rows[0].update(run_attempt=2, status="in_progress", conclusion=None)
+            refreshed, refreshed_calls = collect(True)
+            self.assertEqual(refreshed_calls, 4)
+            self.assertEqual(refreshed["check_runs"][0]["run_attempt"], 2)
+            self.assertEqual(refreshed["check_runs"][0]["status"], "in_progress")
+
+            # Final evidence is collected independently, never from polling cache.
+            final, final_calls = collect(False)
+            self.assertEqual(final_calls, 71)
+            self.assertEqual(final["poll_reused_completed_runs"], 0)
+            self.assertEqual(final["check_runs"], refreshed["check_runs"])
+
+
 class RequiredStartupBlockerTests(unittest.TestCase):
     def report(self, runs, jobs=()):
         return {"contract": collector.CONTRACT, "event_name": "pull_request",
@@ -248,6 +305,57 @@ class ReleaseStartupDiagnosticsTests(unittest.TestCase):
         result = collector.release_startup_diagnostics(self.report([run()]), [], {})
         self.assertEqual(result["required_startup_blockers"], [])
         self.assertIs(result["release_authorized"], False)
+
+
+class PollReuseTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = {"repository": "owner/repo", "head_sha": "a" * 40,
+                      "head_branch": "feature", "event_name": "pull_request",
+                      "pull_request": 12}
+        self.run = dict(run(conclusion="success", event="pull_request"),
+                        head_sha="a" * 40, head_branch="feature",
+                        pull_requests=[{"number": 12}])
+        self.job = {"id": 101, "name": "exact check", "status": "completed",
+                    "conclusion": "success", "workflow_run_id": 10,
+                    "workflow_path": self.run["path"], "workflow_event": "pull_request",
+                    "workflow_head_branch": "feature", "workflow_pull_requests": [12],
+                    "run_attempt": 1, "head_sha": "a" * 40}
+        self.previous = dict(self.scope, contract=collector.CONTRACT,
+                             check_runs=[self.job],
+                             run_admission_diagnostics=collector.summarize_run_admission(
+                                 [self.run], [self.job]))
+
+    def reuse(self, previous=None, run_row=None, scope=None):
+        return collector.reusable_completed_poll_jobs(
+            self.previous if previous is None else previous,
+            self.run if run_row is None else run_row,
+            self.scope if scope is None else scope)
+
+    def test_successful_exact_attempt_reused(self):
+        self.assertEqual(self.reuse(), [self.job])
+
+    def test_active_failed_and_new_attempt_not_reused(self):
+        for change in ({"status": "in_progress"}, {"conclusion": "failure"},
+                       {"run_attempt": 2}, {"id": 11}, {"head_branch": "other"},
+                       {"head_sha": "b" * 40}):
+            self.assertEqual(self.reuse(run_row=dict(self.run, **change)), [])
+
+    def test_scope_mismatch_not_reused(self):
+        for key, value in (("repository", "other/repo"), ("pull_request", 13),
+                           ("head_sha", "b" * 40), ("event_name", "push")):
+            self.assertEqual(self.reuse(scope=dict(self.scope, **{key: value})), [])
+
+    def test_missing_or_partial_observation_not_reused(self):
+        for jobs in ([], [dict(self.job, status="in_progress")],
+                     [dict(self.job, run_attempt=2)], [self.job, self.job]):
+            self.assertEqual(self.reuse(previous=dict(self.previous, check_runs=jobs)), [])
+
+    def test_poll_reuse_is_opt_in_and_final_verdict_reads_live(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/mad4b-release-verdict.yml").read_text()
+        wait, final = workflow.split("- name: Emit machine-readable release verdict", 1)
+        self.assertEqual(wait.count("--reuse-completed-from"), 1)
+        self.assertNotIn("--reuse-completed-from", final)
 
 
 if __name__ == "__main__":
