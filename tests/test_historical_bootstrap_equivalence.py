@@ -89,7 +89,8 @@ class CumulativeArchiveContract(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(self.verify(ROOT, path, row["sha256"], row.get("bytes")))
                 self.assertFalse(self.verify(ROOT, path, "0" * 64, row.get("bytes")))
-                self.assertFalse(self.verify(ROOT, path, row["sha256"], row["bytes"] + 1))
+                invalid_size = row["bytes"] + 1 if "bytes" in row else 1
+                self.assertFalse(self.verify(ROOT, path, row["sha256"], invalid_size))
 
 if __name__ == "__main__":
     unittest.main()
