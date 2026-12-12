@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import argparse
 import ast
+from bisect import bisect_left
+import subprocess
 from collections import deque
 import json
 import posixpath
 import re
 from pathlib import Path
 
-from ci_qualification_identity import canonical_digest, commit_tree, entries, git
+from ci_qualification_identity import canonical_digest, commit_tree, entries
 
 # Match path-shaped tokens, not arbitrary substring occurrences.
 PATH = re.compile(r"(?<![A-Za-z0-9_./:$-])(?:\./[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)/?(?![A-Za-z0-9_./-])")
@@ -35,21 +37,53 @@ class Inventory:
             while parent:
                 self.directories.add(parent)
                 parent = posixpath.dirname(parent)
+        self.sorted_paths = sorted(self.files)
         self.cache = {}
+        self.reader = None
         self.workflows = sorted(p for p in self.files
                                 if posixpath.dirname(p) == ".github/workflows"
                                 and Path(p).suffix in {".yml", ".yaml"})
+
+    def close(self):
+        if self.reader is not None:
+            self.reader.stdin.close()
+            self.reader.stdout.close()
+            self.reader.wait()
+            self.reader = None
+
+    def read_blob(self, oid):
+        if self.reader is None:
+            self.reader = subprocess.Popen(
+                ["git", "-C", str(self.repo), "cat-file", "--batch"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.reader.stdin.write(oid.encode("ascii") + b"\n")
+        self.reader.stdin.flush()
+        header = self.reader.stdout.readline().split()
+        if len(header) != 3 or header[0] != oid.encode("ascii") or header[1] != b"blob":
+            raise ValueError("unexpected Git blob response")
+        size = int(header[2])
+        raw = self.reader.stdout.read(size)
+        if len(raw) != size or self.reader.stdout.read(1) != b"\n":
+            raise ValueError("incomplete Git blob response")
+        return raw
+
+    def members(self, directory):
+        prefix = directory + "/"
+        i = bisect_left(self.sorted_paths, prefix)
+        while i < len(self.sorted_paths) and self.sorted_paths[i].startswith(prefix):
+            yield self.sorted_paths[i]
+            i += 1
 
     def references(self, path):
         if path in self.cache:
             return self.cache[path]
         refs, unresolved = set(), set()
-        mode, kind, _ = self.files[path]
+        mode, kind, oid = self.files[path]
         suffix = Path(path).suffix
         if kind != "blob" or mode == "120000":
             unresolved.add("NON_REGULAR_INPUT")
         elif suffix in TEXT:
-            raw = git(self.repo, "show", self.commit + ":" + path)
+            raw = self.read_blob(oid)
             try:
                 source = raw.decode("utf-8")
             except UnicodeDecodeError:
@@ -61,7 +95,7 @@ class Inventory:
                     refs.add(token)
                 elif token in self.directories:
                     # A literal directory is an observation of all its members.
-                    refs.update(p for p in self.files if p.startswith(token + "/"))
+                    refs.update(self.members(token))
             if suffix == ".py":
                 try:
                     tree = ast.parse(source)
@@ -104,6 +138,7 @@ class Inventory:
             return set(), {"WORKFLOW_ABSENT"}
         visited, warnings = set(), set()
         queue = deque([workflow])
+        scheduled = {workflow}
         while queue:
             path = queue.popleft()
             if path in visited:
@@ -111,12 +146,22 @@ class Inventory:
             visited.add(path)
             refs, unresolved = self.references(path)
             warnings.update(unresolved)
-            queue.extend(sorted(refs - visited))
+            next_paths = refs - scheduled
+            scheduled.update(next_paths)
+            queue.extend(sorted(next_paths))
         return visited, warnings
 
 
 def observe(repo, prior, candidate, workflows=()):
     a, b = Inventory(repo, prior), Inventory(repo, candidate)
+    try:
+        return compare_inventories(a, b, workflows)
+    finally:
+        a.close()
+        b.close()
+
+
+def compare_inventories(a, b, workflows=()):
     all_workflows = sorted(set(a.workflows) | set(b.workflows))
     selected = sorted(set(workflows)) if workflows else all_workflows
     if any(w not in all_workflows for w in selected):
@@ -139,7 +184,7 @@ def observe(repo, prior, candidate, workflows=()):
             "candidate_digest": canonical_digest([[p, *b.files[p]] for p in sorted(new)]),
             "warnings": sorted(wa | wb), "skip_authorized": False,
         })
-    return {"contract": CONTRACT, "prior": prior, "candidate": candidate,
+    return {"contract": CONTRACT, "prior": a.commit, "candidate": b.commit,
             "changed_path_count": len(changed), "workflow_count": len(rows),
             "observed_affected_count": sum(r["state"] == "OBSERVED_INPUT_CHANGE" for r in rows),
             "rows": rows, "dependency_closure_verified": False,
