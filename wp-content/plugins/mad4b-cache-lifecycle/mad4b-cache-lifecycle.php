@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Cache Lifecycle
  * Description: Tenant-local targeted invalidation, cache freshness and context isolation, coordinated by the existing Company Manager.
- * Version: 1.0.26
+ * Version: 1.0.27
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
