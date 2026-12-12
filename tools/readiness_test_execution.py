@@ -819,7 +819,7 @@ EXACT_STANDALONE_RECEIPTS = {
         'PASS both original grant inventories: bulk parity, fresh observation, fallback and fail-closed checks',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)', 'POST_UPDATE_DEFERRED_CONTINUITY: PASS (4 cases)'),
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
@@ -833,7 +833,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php': ('G8_CRON_GENERATION_GUARD: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/gateway-regression-runtime.php': ('PASS: two selected delegated dispatch denial cases',),
     'wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php': ('Current Skill certification no-op: PASS (8 cases)',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/capability-delta-observation-hermetic.php': ('PASS complete drift classification and no authority', 'PASS incomplete contract census'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/capability-delta-observation-hermetic.php': ('PASS complete drift classification and no authority', 'PASS deterministic', 'PASS duplicate inventory', 'PASS incomplete retirement inventory', 'PASS incomplete live inventory', 'PASS ambiguous transition', 'PASS binding boundary', 'PASS unmounted capability', 'PASS canonical contract observation and ordering', 'PASS classification drift', 'PASS provider drift', 'PASS missing descriptor fails closed', 'PASS incomplete contract census', 'PASS cross environment isolation', 'PASS conflicting exact pairs', 'PASS contradictory grant evidence'),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-bounded-transaction-hermetic.php': ('TOTAL=104 PASS; HERMETIC_IN_MEMORY_ONLY; NO_WORDPRESS_SITE_WRITE',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-journal-runtime-hermetic.php': ('TOTAL=39 PASS QUERY_PUBLIC_RECERTIFICATION_HERMETIC_NO_SITE_WRITE',),
     'wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php': ('TOTAL=26 PASS HERMETIC_WPML_SQL_MODEL_NO_SITE_WRITE',),
@@ -1271,11 +1271,19 @@ def self_test():
     assert not has_assertion_pass("\n".join(grant_receipt) + "\nUNEXPECTED_OUTPUT\n", grant_fixture)
     recovery_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
     recovery_receipt = EXACT_STANDALONE_RECEIPTS[recovery_fixture]
-    assert len(recovery_receipt) == 6
+    assert len(recovery_receipt) == 7
     for i in range(len(recovery_receipt)):
         incomplete = recovery_receipt[:i] + recovery_receipt[i+1:]
         assert not has_assertion_pass("\n".join(incomplete) + "\n", recovery_fixture)
     assert not has_assertion_pass("\n".join(recovery_receipt) + "\nUNEXPECTED_OUTPUT\n", recovery_fixture)
+    delta_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/capability-delta-observation-hermetic.php"
+    delta_receipt = EXACT_STANDALONE_RECEIPTS[delta_fixture]
+    assert len(delta_receipt) == 16
+    for i in range(len(delta_receipt)):
+        incomplete = delta_receipt[:i] + delta_receipt[i+1:]
+        assert not has_assertion_pass("\n".join(incomplete) + "\n", delta_fixture)
+    assert not has_assertion_pass("\n".join(reversed(delta_receipt)) + "\n", delta_fixture)
+    assert not has_assertion_pass("\n".join(delta_receipt) + "\nUNEXPECTED_OUTPUT\n", delta_fixture)
     # The expanded native-owner fixture has one exact terminal receipt.
     cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
     assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)
