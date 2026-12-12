@@ -3,7 +3,8 @@
 
 This is an observation graph, not a complete program dependency graph.
 Computed paths, shell expansion, runtime includes, external tools and network
-inputs may be absent. No edge or absence of an edge authorizes skipping a job.
+inputs may be absent. Directory contents are identity inputs; only explicitly
+referenced executable files are recursively inspected. No edge or absence of an edge authorizes skipping a job.
 """
 from __future__ import annotations
 
@@ -77,7 +78,7 @@ class Inventory:
     def references(self, path):
         if path in self.cache:
             return self.cache[path]
-        refs, unresolved = set(), set()
+        refs, directory_inputs, unresolved = set(), set(), set()
         mode, kind, oid = self.files[path]
         suffix = Path(path).suffix
         if kind != "blob" or mode == "120000":
@@ -95,7 +96,12 @@ class Inventory:
                     refs.add(token)
                 elif token in self.directories:
                     # A literal directory is an observation of all its members.
-                    refs.update(self.members(token))
+                    directory_inputs.update(self.members(token))
+                    # Local composite actions have their own entrypoints.
+                    for entry in ("action.yml", "action.yaml"):
+                        action = token + "/" + entry
+                        if action in self.files:
+                            refs.add(action)
             if suffix == ".py":
                 try:
                     tree = ast.parse(source)
@@ -129,14 +135,14 @@ class Inventory:
                     else:
                         unresolved.add("UNRESOLVED_LITERAL_PHP_INCLUDE")
         refs.discard(path)
-        result = (refs, unresolved)
+        result = (refs, directory_inputs, unresolved)
         self.cache[path] = result
         return result
 
     def closure(self, workflow):
         if workflow not in self.files:
             return set(), {"WORKFLOW_ABSENT"}
-        visited, warnings = set(), set()
+        visited, inputs, warnings = set(), set(), set()
         queue = deque([workflow])
         scheduled = {workflow}
         while queue:
@@ -144,12 +150,13 @@ class Inventory:
             if path in visited:
                 continue
             visited.add(path)
-            refs, unresolved = self.references(path)
+            refs, directory_inputs, unresolved = self.references(path)
+            inputs.update(directory_inputs)
             warnings.update(unresolved)
             next_paths = refs - scheduled
             scheduled.update(next_paths)
             queue.extend(sorted(next_paths))
-        return visited, warnings
+        return visited | inputs, warnings
 
 
 def observe(repo, prior, candidate, workflows=()):

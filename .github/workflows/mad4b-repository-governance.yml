@@ -84,6 +84,10 @@ jobs:
           python3 -B tools/ci_qualification_identity.py \
             --prior "$prior" --candidate "$SOURCE_SHA" \
             --output "$RUNNER_TEMP/mad4b-qualification-input-observation.json"
+          python3 -B tools/test_ci_dependency_observation.py
+          python3 -B tools/ci_dependency_observation.py \
+            --prior "$prior" --candidate "$SOURCE_SHA" \
+            --output "$RUNNER_TEMP/mad4b-ci-dependency-observation.json"
           # Observation only: never replace exact-head tests or verdict evidence.
 
       - name: Verify baseline-owned feature boundary contract
