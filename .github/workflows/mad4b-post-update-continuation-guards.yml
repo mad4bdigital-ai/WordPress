@@ -38,6 +38,8 @@ jobs:
           node-version: '24'
       - name: Verify delegated authority and atomic consumption
         run: php wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php
+      - name: Verify dynamic capability continuity evidence
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/capability-delta-observation-hermetic.php
       - name: Verify bootstrap self-update continuation classification
         run: php wp-content/plugins/mad4b-site-control-plane/tests/self-update-continuation-policy-runtime.php
       - name: Verify candidate-drift bootstrap remains authority-quarantined

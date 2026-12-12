@@ -182,3 +182,33 @@ if ( isset($r['continuity_summary']) || 'DEFER' !== $r['state']
     || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
     throw new RuntimeException( 'No authenticated plan, no projection' );
 echo "POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)\n";
+
+// Read-admitted review work remains available when write authorization is absent.
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = true;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = array(
+    'environment'=>'staging', 'eligible'=>false,
+    'blockers'=>array('missing_outside_allowlist:mad4b/new'),
+    'continuity_review'=>$partition );
+foreach ( array( false, true ) as $has_baseline ) {
+    MAD4B_SCP_Post_Update_Continuation::$baseline = $has_baseline ? array('seal_verified'=>true) : array();
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'DEFER' !== $r['state'] || 1 !== ($r['continuity_summary']['unreviewed_missing_count'] ?? null)
+        || false !== $r['continuity_summary']['partial_apply_authorized']
+        || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+        throw new RuntimeException('Deferred review must retain only read-admitted evidence');
+}
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['environment'] = 'production';
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( isset($r['continuity_summary']) || 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException('Wrong environment cannot project deferred worklist');
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['environment'] = 'staging';
+MAD4B_SCP_Staging_Write_Grant_Reconciliation::$authorized = true;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['eligible'] = true;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['blockers'] = array();
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override['write_binding'] = array('expected_stale_grant_ids'=>array(7));
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'BLOCKED' !== $r['state'] || 'stale_grants_require_review' !== $r['reason']
+    || 1 !== ($r['continuity_summary']['retirement_review_count'] ?? null)
+    || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException('Retirement review must not be lost or executed');
+echo "POST_UPDATE_DEFERRED_CONTINUITY: PASS (4 cases)\n";
