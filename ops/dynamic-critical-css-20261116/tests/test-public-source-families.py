@@ -183,4 +183,37 @@ with tempfile.TemporaryDirectory() as tmp:
  state['runtime_sha']='d'*64
  invalid_runtime=m.build('wayfa',cat,state,ledger,root)
  test('native runtime changes reopen browser capture',invalid_runtime['source_groups_by_status'].get('source_canary_pending')==1)
+ # Exact route scheduling and observed template splits use the same public API as Runner.
+ cat['routes']=routes[:3];cat['listing_generation']=3;state['runtime_sha']='a'*64
+ for route in routes:route.update(source_graph='c'*64,source_graph_status='configured',source_listing_dependency=True)
+ ledger['routes']={}
+ certify(routes[0]);certify(routes[1]);report=m.build('wayfa',cat,state,ledger,root)
+ test('independent unsampled route receives its own scheduling lane',report['next_individual_css_route_key']==routes[2]['route_key'] and report['routes_with_exact_current_certificate']==2)
+ plan={'next_canary_route_key':routes[0]['route_key'],'next_individual_css_route_key':routes[2]['route_key']}
+ test('three family slots and one independent route slot',[m.plan_next_css_issuance(plan,i) for i in range(4)]==[routes[0]['route_key']]*3+[routes[2]['route_key']])
+ test('verified drift request selects only that route',m.plan_next_css_issuance(plan,0,routes[1]['route_key'])==routes[1]['route_key'])
+ try:m.plan_next_css_issuance(plan,0,'invalid')
+ except ValueError:test('malformed scheduling key rejected',True)
+ else:raise AssertionError('invalid planner key accepted')
+ idx={'contract':'mad4b.public-css.template-variant-index.v1','site':'wayfa','host':cat['host'],'observations':{}}
+ def observe(route,doc):
+  rec=ledger['routes'].get(route['route_key'],{})
+  return {'source_key':m.queue.source_key(cat,route,state,bool(rec.get('depends_on_listings'))),'path':route['path'],'language':route['language'],'object_id':route['id'],'type':route['type'],'doc_sha':doc,'css_sha':'a'*64,'first_image_sha':'e'*64,'currency':'USD','market':'base','observed_at':int(time.time())}
+ idx['observations'][routes[2]['route_key']]=observe(routes[2],'d'*64)
+ split=m.build('wayfa',cat,state,ledger,root,variant_index=idx)
+ test('fresh distinct template observation splits without inheriting certificate',split['source_groups_total']==2 and split['routes_with_exact_current_certificate']==2 and split['next_canary_route_key']==routes[2]['route_key'])
+ idx['observations'][routes[0]['route_key']]=observe(routes[0],'f'*64)
+ test('cheap conflicting observation cannot override exact certified route',m.build('wayfa',cat,state,ledger,root,variant_index=idx)['source_groups_total']==2)
+ idx['observations'][routes[2]['route_key']]['observed_at']=int(time.time())-5*86400
+ test('stale observation does not split current family',m.build('wayfa',cat,state,ledger,root,variant_index=idx)['source_groups_total']==1)
+ try:m.build('wayfa',cat,state,ledger,root,variant_index={**idx,'site':'source'})
+ except ValueError:test('foreign variant inventory rejected',True)
+ else:raise AssertionError('foreign variant accepted')
+ m.PROGRESS_REPORT_ROOT=pathlib.Path(tmp)/'reports';target=m.PROGRESS_REPORT_ROOT/'wayfa'/'source-families-latest.json';target.parent.mkdir(parents=True)
+ ledger_path=pathlib.Path(tmp)/'ledger.json';ledger['contract']=m.queue.QUEUE;ledger_path.write_text(json.dumps(ledger))
+ out=m.rollup_after_certified_event('wayfa',cat,state,ledger_path,root,routes[0],idx,target)
+ test('certified event refreshes private report without granting sibling CSS',out['current']==2 and json.loads(target.read_text())['refresh_trigger']=='original_certified_route_event')
+ try:m.rollup_after_certified_event('wayfa',cat,state,ledger_path,root,routes[2],idx,target)
+ except ValueError:test('unmeasured route cannot trigger certified rollup',True)
+ else:raise AssertionError('unmeasured route accepted')
  print(f'PASS {count}/{count} source-owned group certification invariants')

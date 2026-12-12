@@ -15,6 +15,7 @@ ROOTS={
  'wayfa':('/opt/wayfa-rebuild-20261102/site-copy/wp-content','wayfatours.com'),
 }
 CONTRACT='mad4b.public-css.source-family-registry.v1'
+PROGRESS_REPORT_ROOT=Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')
 CERT='mad4b.public-critical-css.route-certificate.v1'
 MARKET_RE=re.compile(r'^(?:[A-Z]{2}|base|static)\|(?:[A-Z]{3}|NONE)$')
 PROFILE_RE=re.compile(r'^(?:shared-template|elementor-document|taxonomy|archive):[A-Za-z0-9:/_-]{1,140}$')
@@ -102,7 +103,22 @@ def load_certs(root):
         except (OSError,ValueError,KeyError,TypeError,json.JSONDecodeError):continue
     return rows
 
-def build(site,catalog,state,ledger,root=None):
+def observation_fact(index,catalog,state,ledger,route,now):
+    """Current route-scoped discovery facts, never browser qualification."""
+    rec=index.get('observations',{}).get(route['route_key'])
+    if not isinstance(rec,dict):return None
+    prior=ledger['routes'].get(route['route_key'],{})
+    expected={'source_key':queue.source_key(catalog,route,state,bool(prior.get('depends_on_listings'))),
+              'path':route['path'],'language':route['language'],'object_id':route['id'],'type':route['type']}
+    if any(rec.get(k)!=v for k,v in expected.items()):return None
+    if any(not isinstance(rec.get(k),str) or not re.fullmatch('[a-f0-9]{64}',rec[k])
+           for k in ('doc_sha','css_sha','first_image_sha')):return None
+    if not re.fullmatch('[A-Z]{3}',str(rec.get('currency',''))) or not re.fullmatch('(?:base|static|[A-Z]{2})',str(rec.get('market',''))):return None
+    at=rec.get('observed_at')
+    if type(at) is not int or not 0<=now-at<=4*86400:return None
+    return (rec['doc_sha'],rec['market'],rec['currency'])
+
+def build(site,catalog,state,ledger,root=None,variant_index=None):
     if site not in ROOTS or catalog.get('host')!=ROOTS[site][1] or ledger.get('site')!=site:
         raise ValueError('source-company-scope-mismatch')
     if state.get('site_host')!=catalog['host'] or state.get('critical_css')!='on' or not isinstance(state.get('css_epoch'),int):
@@ -116,7 +132,33 @@ def build(site,catalog,state,ledger,root=None):
         by_route[(lang,path)].append((market,currency,cert))
     groups=collections.defaultdict(list)
     for r in catalogrows:groups[family_key(catalog,state,r)].append(r)
-    rows=[];qcounts=collections.Counter();qualified_routes=0
+    mapping_pending=set()
+    if variant_index is not None:
+        if (not isinstance(variant_index,dict) or variant_index.get('contract')!='mad4b.public-css.template-variant-index.v1'
+            or variant_index.get('site')!=site or variant_index.get('host')!=catalog['host']
+            or not isinstance(variant_index.get('observations'),dict)):
+            raise ValueError('foreign-or-invalid-template-variant-index')
+        refined=collections.defaultdict(list);now=int(time.time())
+        for key,members in groups.items():
+            facts={}
+            for r in members:
+                observed=observation_fact(variant_index,catalog,state,ledger,r,now)
+                record=ledger['routes'].get(r['route_key'],{})
+                certified={(cert['elementor_doc_fingerprint'],market,currency)
+                    for market,currency,cert in by_route.get((r['language'],r['path']),[])
+                    if valid_canary(root,catalog['host'],r,state,catalog,record,cert)}
+                # Conflicting certified markets cannot be collapsed into a single cheap observation.
+                facts[r['route_key']]=(next(iter(certified)) if len(certified)==1 else observed if not certified else None)
+            if len({v for v in facts.values() if v is not None})<=1:
+                refined[key].extend(members);continue
+            for r in members:
+                fact=facts[r['route_key']]
+                suffix='unobserved' if fact is None else '|'.join(fact)
+                split=hashlib.sha256((key+'|'+suffix).encode()).hexdigest()
+                refined[split].append(r)
+                if fact is None:mapping_pending.add(split)
+        groups=refined
+    rows=[];qcounts=collections.Counter();qualified_routes=0;individual=[]
     for key,members in sorted(groups.items()):
         head=members[0];candidates=[];seen=set()
         for r in members:
@@ -184,7 +226,8 @@ def build(site,catalog,state,ledger,root=None):
         status=('source_canary_qualified' if proven and full_market_coverage
                 else 'source_canary_market_partial' if proven
                 else 'source_canary_pending')
-        if graph_unresolved:status='source_graph_unresolved'
+        if key in mapping_pending:status='source_variant_mapping_pending'
+        elif graph_unresolved:status='source_graph_unresolved'
         elif divergent:status='source_variants_need_split'
         elif not proven and len(no_bundle)>=2:
             status=('source_native_optimizer_unavailable' if not geo_dynamic
@@ -194,7 +237,7 @@ def build(site,catalog,state,ledger,root=None):
         # Different conditional Theme Builder documents are different true
         # sources even when WordPress calls them the same CPT/archive type.
         # Never spend 1,000 route QA runs chasing a false shared family.
-        if status in ('source_variants_need_split','source_graph_unresolved',
+        if status in ('source_variant_mapping_pending','source_variants_need_split','source_graph_unresolved',
                        'source_native_optimizer_unavailable',
                        'source_native_optimizer_market_partial'):
             next_route=None
@@ -214,6 +257,7 @@ def build(site,catalog,state,ledger,root=None):
                 choices.append((0 if not rec else 1,int(rec.get('failures',0)),r['path'],r['route_key']))
             choices.sort()
             next_route=choices[0][3] if status!='source_canary_qualified' and choices else None
+            if status=='source_canary_qualified' and choices:individual.extend(choices)
         qcounts[status]+=1;qualified_routes+=len(seen)
         rows.append({'family_key':key,'source_profile':source_profile(head),'route_type':head['type'],
           'language':head['language'],'member_count':len(members),'canary_count':len(seen),'attempted_canary_count':len(set(attempted)),
@@ -253,7 +297,36 @@ def build(site,catalog,state,ledger,root=None):
       'routes_discovered':len(catalogrows),'routes_with_exact_current_certificate':qualified_routes,
       'routes_on_native_or_unproven_css':len(catalogrows)-qualified_routes,
       'source_families':rows,'next_canary_route_key':wants[0]['next_canary'] if wants else None,
+      'next_individual_css_route_key':min(individual)[3] if individual else None,
       'source_lineage_note':'Source behavior proof requires two exact five-viewport canaries (or singleton); unsampled routes do not inherit CSS assets or route-ready headers.'}
+
+
+def plan_next_css_issuance(report,sequence,verified_drift_route_key=None):
+    """Select work only; queue and browser admission remain independent."""
+    if not isinstance(report,dict) or type(sequence) is not int or sequence<0:raise ValueError('invalid-source-planner')
+    family=report.get('next_canary_route_key');individual=report.get('next_individual_css_route_key')
+    retry=report.get('next_verifier_only_recheck_route_key')
+    for key in (family,individual,retry,verified_drift_route_key):
+        if key is not None and (not isinstance(key,str) or not re.fullmatch('[a-f0-9]{64}',key)):
+            raise ValueError('invalid-source-planner-route')
+    if verified_drift_route_key is not None:return verified_drift_route_key
+    if sequence%4==3:return individual or retry or family
+    return family or individual or retry
+
+def rollup_after_certified_event(site,catalog,state,ledger_path,wp,route,variant_index,output):
+    """Refresh the private report only from the existing exact ledger."""
+    if site not in ROOTS or Path(wp)!=Path(ROOTS[site][0]) or Path(output)!=PROGRESS_REPORT_ROOT/site/'source-families-latest.json':
+        raise ValueError('foreign-source-family-report-scope')
+    if route not in queue.safe_catalog(catalog,site):raise ValueError('route-not-in-current-catalog')
+    current=queue.read_ledger(Path(ledger_path),site);record=current['routes'].get(route['route_key'],{})
+    depends=record.get('depends_on_listings')
+    if record.get('status')!='certified' or type(depends) is not bool or record.get('source_key')!=queue.source_key(catalog,route,state,depends):
+        raise ValueError('current-certified-ledger-required')
+    report=build(site,catalog,state,current,Path(wp),variant_index=variant_index)
+    report.update(refreshed_at_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),refresh_trigger='original_certified_route_event')
+    queue.atom(Path(output),report)
+    return {'families':report['source_groups_total'],'qualified':report['source_canary_qualified_groups'],
+            'current':report['routes_with_exact_current_certificate']}
 
 
 def main():
