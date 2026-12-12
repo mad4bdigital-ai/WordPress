@@ -321,7 +321,14 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  check( 'observed' === $work['state'], 'Selective evidence unavailable: ' . $case );
  $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'unmounted' => 'review_provider_unavailable', 'conflict' => 'review_grant_conflict', 'revoked_actor' => 'hold_existing_grant_shared_blocker' );
  check( ! empty( $work['counts'][$expected[$case]] ), 'Selective action: ' . $case );
- foreach ( $work['rows'] as $row ) check( false === $row['execution_authorized'], 'Worklist row never authorizes execution' );
+ $lifecycle = array( 'retain' => 'unchanged_contract', 'added' => 'new_capability', 'removed' => 'retirement_candidate', 'changed' => 'changed_contract', 'provider' => 'provider_transition_candidate', 'unmounted' => 'provider_unavailable' );
+ if ( isset( $lifecycle[$case] ) ) check( ! empty( $work['lifecycle_counts'][$lifecycle[$case]] ), 'Lifecycle: ' . $case );
+ foreach ( $work['rows'] as $row ) {
+  check( false === $row['execution_authorized'] && false === $row['provider_transfer_authorized']
+   && false === $row['retirement_authorized'] && false === $row['semantic_equivalence_verified'], 'Lifecycle observation never authorizes' );
+  if ( 'provider_transition_candidate' === $row['lifecycle'] ) check( $row['previous_provider'] !== $row['current_provider'], 'Provider ownership evidence' );
+  if ( 'retirement_candidate' === $row['lifecycle'] ) check( null === $row['current_provider'] && null === $row['contract_match'], 'Retirement is not contract equivalence' );
+ }
  if ( 'unmounted' === $case || 'conflict' === $case ) check( 1 === $work['counts']['retain_existing_grant'], 'Unrelated clean grant evidence retained' );
  if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'] && empty( $work['counts']['retain_existing_grant'] ), 'Shared actor revocation remains blocking' );
 }

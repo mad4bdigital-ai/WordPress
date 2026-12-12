@@ -688,6 +688,9 @@ final class MAD4B_SCP_Post_Update_Continuation {
 				$conflicts[$conflict['ability']] = true;
 			}
 		}
+		// Identify lifecycle changes separately from the grant action. A matching
+		// schema or historical grant is not proof of equivalent implementation.
+		$result['lifecycle_counts'] = array();
 		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
 		sort( $names, SORT_STRING );
 		foreach ( $names as $name ) {
@@ -702,10 +705,24 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			elseif ( 'exact_current_environment' === $grant && true === ( $row['exact_grant_present'] ?? null ) ) $action = self::CLASS_HARD === $classification ? 'hold_existing_grant_shared_blocker' : 'retain_existing_grant';
 			elseif ( 'missing_exact_grant' === $grant && false === ( $row['exact_grant_present'] ?? null ) ) $action = 'review_missing_prior_grant';
 			else $action = 'review_grant_conflict';
-			$result['rows'][] = array( 'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider, 'grant_state' => $grant, 'action' => $action, 'execution_authorized' => false );
+			$contract_match = null === $old || null === $row ? null : hash_equals( $before[$name], $after[$name] );
+			$lifecycle = null === $row ? 'retirement_candidate'
+				: ( null === $old ? 'new_capability'
+					: ( ! $row['mounted'] ? 'provider_unavailable'
+						: ( $old !== $provider ? 'provider_transition_candidate'
+							: ( $contract_match ? 'unchanged_contract' : 'changed_contract' ) ) ) );
+			$result['rows'][] = array(
+				'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider,
+				'grant_state' => $grant, 'action' => $action, 'lifecycle' => $lifecycle,
+				'contract_match' => $contract_match, 'semantic_equivalence_verified' => false,
+				'provider_transfer_authorized' => false, 'retirement_authorized' => false,
+				'execution_authorized' => false,
+			);
+			$result['lifecycle_counts'][$lifecycle] = ( $result['lifecycle_counts'][$lifecycle] ?? 0 ) + 1;
 			$result['counts'][$action] = ( $result['counts'][$action] ?? 0 ) + 1;
 		}
 		ksort( $result['counts'], SORT_STRING );
+		ksort( $result['lifecycle_counts'], SORT_STRING );
 		$result['state'] = 'observed';
 		return $result;
 	}
