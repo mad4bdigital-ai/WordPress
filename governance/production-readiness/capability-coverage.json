@@ -35096,6 +35096,40 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-mcp-client.php",
+      "source_blob_sha": "76cfc15d35cb1f6946f02b35c12eaedad0840ee6",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-route-observation-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "One local REST route census per transport observation; fresh census after failed dispatch, no negative caching, unchanged native route precedence, isolated transport and input/permission boundaries. Original client tested in hermetic route fixtures; no live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "6fb47327b4faa705ba97892d605da035c658a731",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only 0.4.156 to 0.4.157 advance. No runtime authority change or live approval.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
