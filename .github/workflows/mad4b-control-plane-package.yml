@@ -173,9 +173,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          while IFS= read -r -d '' file; do
-            php -l "$file" >/dev/null
-          done < <(find wp-content/plugins/mad4b-site-control-plane -type f -name '*.php' -print0)
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find wp-content/plugins/mad4b-site-control-plane -type f -name '*.php' -print0 |
+            xargs -0 -r -n "$batch" php -l >/dev/null
 
       # This gate is intentionally BEFORE package assembly. It validates
       # transitive change impact and executes hermetic regressions, but it
