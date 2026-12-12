@@ -425,6 +425,15 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "78fbaefa8b5c8c62ee50ee60f635f8faa30b583f3b548a8beafaea4b4172a54d": {
+    "reason": "Source review of native impact invalidation: existing schema and dependency normalization retained; bounded prepared SQL keyset reads enumerate positive matches before node epoch updates, deduplicate across dependency batches, reject inconsistent cursors/read failures/resource pressure with existing emergency guard. Unknown page coverage retains legacy fallback; provider acknowledgements remain independent. Hermetic fixtures exercise 193 dependencies, 241 nodes, failed reads, resource pressure and provider routing. No complete runtime coverage or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php",
+      "tests/page-dependency-origin-receipt-hermetic.php",
+      "tests/page-dependency-provider-routing-hermetic.php"
+    ]
+  },
   "7af8fc004d55aaaed79d5966b3532fef636c8f78aad2d4dc045a2fd026d10f1b": {
     "reason": "Extend the existing topology cron scan with derived filter inspection using the same decoded document and snapshot generation. Filter metadata changes invalidate the snapshot. Fixture verifies 205 filters across resumed batches, equality with standalone inspection, zero additional document reads on snapshot lookup and incomplete state after invalidation. No new cron or mutation authority. CI evidence only.",
     "scope": "shared_runtime",
@@ -482,6 +491,15 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
+    "reason": "Source review of native impact invalidation: existing schema and dependency normalization retained; bounded prepared SQL keyset reads enumerate positive matches before node epoch updates, deduplicate across dependency batches, reject inconsistent cursors/read failures/resource pressure with existing emergency guard. Unknown page coverage retains legacy fallback; provider acknowledgements remain independent. Hermetic fixtures exercise 193 dependencies, 241 nodes, failed reads, resource pressure and provider routing. No complete runtime coverage or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php",
+      "tests/page-dependency-origin-receipt-hermetic.php",
+      "tests/page-dependency-provider-routing-hermetic.php"
     ]
   },
   "93c3a6cd61d264a8d20a98f4dae41cbbdf11458fd54653e7559771f80221bdad": {
