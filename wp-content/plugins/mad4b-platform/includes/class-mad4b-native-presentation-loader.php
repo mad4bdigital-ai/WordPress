@@ -86,6 +86,16 @@ final class MAD4B_Native_Presentation_Loader_V1 {
     }
     /** Restore original Critical CSS hooks before init; retain any legacy owner.
      * Never enable optimization options or promote an unverified certificate. */
+    public static function boot_stable_listing_css_owners(): void {
+        if(did_action('init')){
+            self::$results['stable_listing_css_owners']='registration_already_completed';
+            return;
+        }
+        self::$results['stable_listing_css_owners']=self::group([
+            ['modules/presentation/406-mad4b-shared-performance-parity.php',['MAD4B_Shared_First_Paint_Performance'],'class'],
+            ['modules/presentation/414-mad4b-stable-listing-css-identity.php',['MAD4B_Stable_Listing_CSS_Identity'],'class'],
+        ],[],[],false);
+    }
     public static function boot_critical_css_owners(): void {
         if(did_action('init')){
             self::$results['critical_css_owners']='registration_already_completed';

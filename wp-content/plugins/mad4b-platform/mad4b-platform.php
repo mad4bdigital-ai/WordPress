@@ -110,6 +110,7 @@ add_action('plugins_loaded', static function (): void {
 
 // Local UI owners do not require a portable tenant MU bootstrap.
 add_action('plugins_loaded',[MAD4B_Native_Presentation_Loader_V1::class,'boot_local_asset_owners'],15);
+add_action('plugins_loaded',[MAD4B_Native_Presentation_Loader_V1::class,'boot_stable_listing_css_owners'],16);
 add_action('plugins_loaded',[MAD4B_Native_Presentation_Loader_V1::class,'boot_critical_css_owners'],16);
 add_action('plugins_loaded',static function():void {
     if(did_action('init'))return;
