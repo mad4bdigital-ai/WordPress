@@ -288,7 +288,7 @@ foreach ( array( 'added', 'removed', 'changed', 'reordered', 'legacy', 'unavaila
 echo "Dynamic write contract member evidence: PASS\n";
 
 // Worklist is complete-inventory only, and cannot restore or create authority.
-foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'unmounted', 'conflict', 'unknown_conflicts', 'invalid_row', 'incomplete', 'revoked_actor' ) as $case ) {
+foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'provider', 'unmounted', 'conflict', 'unknown_conflicts', 'invalid_row', 'incomplete', 'revoked_actor', 'record_drift', 'record_unknown', 'agent_drift' ) as $case ) {
  $target = setup_fixture();
  check( is_array( MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline( 'lease' ) ), 'Selective baseline: ' . $case );
  MAD4B_SCP_Live_Acceptance_Observer::$identity = $target;
@@ -299,6 +299,9 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  $GLOBALS['fixture_catalog'] = $names;
  if ( 'changed' === $case ) $GLOBALS['schema_changed'] = true;
  if ( 'revoked_actor' === $case ) $GLOBALS['actor_revoked'] = true;
+ if ( 'record_drift' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] = str_repeat( 'c', 64 );
+ if ( 'record_unknown' === $case ) unset( MAD4B_SCP_Staging_Write_Authority::$plan['persisted_grant_records_fingerprint'] );
+ if ( 'agent_drift' === $case ) MAD4B_SCP_Staging_Write_Authority::$plan['agent_public_id'] = 'other-agent';
  $rows = array();
  foreach ( $names as $name ) $rows[] = array( 'ability' => $name, 'provider' => 'core', 'mounted' => true, 'grant_state' => 'exact_current_environment', 'exact_grant_present' => true );
  if ( 'added' === $case ) { $rows[2]['grant_state'] = 'missing_exact_grant'; $rows[2]['exact_grant_present'] = false; }
@@ -319,7 +322,7 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  check( $before === $GLOBALS['baseline_option'] && $calls === MAD4B_SCP_Staging_Write_Authority::$calls, 'Selective plan never mutates' );
  if ( in_array( $case, array( 'incomplete', 'unknown_conflicts', 'invalid_row' ), true ) ) { check( 'not_observed' === $work['state'] && empty( $work['rows'] ), 'Incomplete or contradictory discovery must not infer retention or removal' ); continue; }
  check( 'observed' === $work['state'], 'Selective evidence unavailable: ' . $case );
- $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'unmounted' => 'review_provider_unavailable', 'conflict' => 'review_grant_conflict', 'revoked_actor' => 'hold_existing_grant_shared_blocker' );
+ $expected = array( 'retain' => 'retain_existing_grant', 'added' => 'evaluate_new_capability', 'removed' => 'review_retirement', 'changed' => 'review_changed_contract', 'missing' => 'review_missing_prior_grant', 'deny' => 'preserve_deny', 'provider' => 'review_changed_contract', 'unmounted' => 'review_provider_unavailable', 'conflict' => 'review_grant_conflict', 'revoked_actor' => 'hold_existing_grant_shared_blocker', 'record_drift' => 'hold_existing_grant_shared_blocker', 'record_unknown' => 'hold_existing_grant_shared_blocker', 'agent_drift' => 'hold_existing_grant_shared_blocker' );
  check( ! empty( $work['counts'][$expected[$case]] ), 'Selective action: ' . $case );
  $lifecycle = array( 'retain' => 'unchanged_contract', 'added' => 'new_capability', 'removed' => 'retirement_candidate', 'changed' => 'changed_contract', 'provider' => 'provider_transition_candidate', 'unmounted' => 'provider_unavailable' );
  if ( isset( $lifecycle[$case] ) ) check( ! empty( $work['lifecycle_counts'][$lifecycle[$case]] ), 'Lifecycle: ' . $case );
@@ -331,6 +334,13 @@ foreach ( array( 'retain', 'added', 'removed', 'changed', 'missing', 'deny', 'pr
  }
  if ( 'unmounted' === $case || 'conflict' === $case ) check( 1 === $work['counts']['retain_existing_grant'], 'Unrelated clean grant evidence retained' );
  if ( 'revoked_actor' === $case ) check( 'HARD_BLOCK' === $preview['disposition'] && empty( $work['counts']['retain_existing_grant'] ), 'Shared actor revocation remains blocking' );
+ if ( 'retain' === $case ) check( 'same_snapshot' === $work['grant_record_continuity'] && 2 === $work['continuity_evidence_counts']['existing_record_and_contract_match'], 'Exact record continuity observed' );
+ if ( in_array( $case, array( 'record_drift', 'record_unknown', 'agent_drift', 'revoked_actor' ), true ) ) {
+  check( 'HARD_BLOCK' === $preview['disposition'] && empty( $work['continuity_evidence_counts']['existing_record_and_contract_match'] ), 'Shared drift cannot imply continuity: ' . $case );
+  check( 2 === $work['continuity_evidence_counts']['shared_blocker'], 'All otherwise matching pairs held: ' . $case );
+ }
+ if ( 'record_drift' === $case || 'agent_drift' === $case ) check( 'changed_snapshot' === $work['grant_record_continuity'], 'Record or agent drift identified' );
+ if ( 'record_unknown' === $case ) check( 'not_observed' === $work['grant_record_continuity'], 'Unknown persisted record is not equal' );
 }
 echo "Selective grant reconciliation worklist: PASS\n";
 

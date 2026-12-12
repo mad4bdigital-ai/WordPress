@@ -649,7 +649,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 	}
 
 	/** Read-only worklist; historical grants do not authorize restoration. */
-	private static function selective_reconciliation_plan( array $delta, $before, $after, $approved, $plan, $classification ) {
+	private static function selective_reconciliation_plan( array $delta, $before, $after, $approved, $plan, $classification, $prior_snapshot = null ) {
 		$result = array( 'state' => 'not_observed', 'rows' => array(), 'counts' => array(), 'authorizing' => false, 'mutation_performed' => false, 'automatic_execution_allowed' => false, 'shared_classification' => $classification );
 		if ( 'observed' !== ( $delta['state'] ?? null ) || ! is_array( $approved ) || ! is_array( $plan )
 			|| ! is_array( $plan['rows'] ?? null ) || count( $plan['rows'] ) !== count( $after )
@@ -691,6 +691,19 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		// Identify lifecycle changes separately from the grant action. A matching
 		// schema or historical grant is not proof of equivalent implementation.
 		$result['lifecycle_counts'] = array();
+		// Do not infer persistence of the exact grant record from the pair alone.
+		// The existing sealed snapshot includes constraints, subject and grant rows.
+		$prior_records = $prior_snapshot['persisted_grant_records_fingerprint'] ?? null;
+		$live_records = $plan['persisted_grant_records_fingerprint'] ?? null;
+		$prior_agent = $prior_snapshot['agent_public_id'] ?? null;
+		$records_observed = is_string( $prior_records ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $prior_records )
+			&& is_string( $live_records ) && 1 === preg_match( '/^[a-f0-9]{64}$/D', $live_records )
+			&& is_string( $prior_agent ) && '' !== $prior_agent
+			&& is_string( $plan['agent_public_id'] ?? null ) && '' !== $plan['agent_public_id'];
+		$result['grant_record_continuity'] = ! $records_observed ? 'not_observed'
+			: ( hash_equals( $prior_records, $live_records ) && hash_equals( $prior_agent, $plan['agent_public_id'] )
+				? 'same_snapshot' : 'changed_snapshot' );
+		$result['continuity_evidence_counts'] = array();
 		$names = array_unique( array_merge( array_keys( $prior ), array_keys( $live ) ) );
 		sort( $names, SORT_STRING );
 		foreach ( $names as $name ) {
@@ -711,10 +724,17 @@ final class MAD4B_SCP_Post_Update_Continuation {
 					: ( ! $row['mounted'] ? 'provider_unavailable'
 						: ( $old !== $provider ? 'provider_transition_candidate'
 							: ( $contract_match ? 'unchanged_contract' : 'changed_contract' ) ) ) );
+			$evidence = 'review_required';
+			if ( 'hold_existing_grant_shared_blocker' === $action ) $evidence = 'shared_blocker';
+			elseif ( 'retain_existing_grant' === $action ) {
+				$evidence = 'same_snapshot' === $result['grant_record_continuity']
+					? 'existing_record_and_contract_match' : 'record_continuity_unverified';
+			}
+			$result['continuity_evidence_counts'][$evidence] = ( $result['continuity_evidence_counts'][$evidence] ?? 0 ) + 1;
 			$result['rows'][] = array(
 				'ability' => $name, 'previous_provider' => $old, 'current_provider' => $provider,
 				'grant_state' => $grant, 'action' => $action, 'lifecycle' => $lifecycle,
-				'contract_match' => $contract_match, 'semantic_equivalence_verified' => false,
+				'contract_match' => $contract_match, 'continuity_evidence' => $evidence, 'semantic_equivalence_verified' => false,
 				'provider_transfer_authorized' => false, 'retirement_authorized' => false,
 				'execution_authorized' => false,
 			);
@@ -723,6 +743,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		}
 		ksort( $result['counts'], SORT_STRING );
 		ksort( $result['lifecycle_counts'], SORT_STRING );
+		ksort( $result['continuity_evidence_counts'], SORT_STRING );
 		$result['state'] = 'observed';
 		return $result;
 	}
@@ -942,7 +963,7 @@ final class MAD4B_SCP_Post_Update_Continuation {
 			'reasons' => array_values( array_unique( $reasons ) ),
 			'current_identity' => $current_identity,
 			'write_contract_delta' => $contract_delta,
-			'selective_reconciliation_plan' => self::selective_reconciliation_plan( $contract_delta, $permit['write_contract_members'] ?? null, $current_members, $permit['approved_grants'] ?? null, $plan, $classification ),
+			'selective_reconciliation_plan' => self::selective_reconciliation_plan( $contract_delta, $permit['write_contract_members'] ?? null, $current_members, $permit['approved_grants'] ?? null, $plan, $classification, $permit['write_snapshot'] ?? null ),
 			'transport_snapshot' => $transport,
 			'write_snapshot' => isset( $post ) ? $post : array(),
 		);
