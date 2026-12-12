@@ -58,6 +58,14 @@ def source_key(cat,r,state,depends_on_listings=False):
           str(cat.get('listing_generation',0)) if (r['type'] not in ['page','post'] or depends_on_listings) else '',
           str(state.get('css_epoch')),str(state.get('native_breakpoint')),
           str(state.get('critical_css')),str(state.get('runtime_sha',''))]
+    # Keep legacy keys stable when the original caller has neither field.
+    # Site-owned renderer receipts must reopen when QA or the V2 consumer changes.
+    for name in ('qa_policy_sha','consumer_v2_sha'):
+        if name in state:
+            value=state[name]
+            if not isinstance(value,str) or not (re.fullmatch('[a-f0-9]{64}',value) or (name=='qa_policy_sha' and value=='unavailable')):
+                raise ValueError('invalid-renderer-source-identity:'+name)
+            deps.append(name+'='+value)
     return hashlib.sha256('|'.join(deps).encode()).hexdigest()
 def optimizer_source_key(cat,r,state):
     """Negative browser proof for an exact Elementor+optimizer source.
@@ -201,18 +209,21 @@ def main():
         # non-benefit results under the SAME source/locale/runtime/
         # Elementor/listing dependency key. An isolated noisy measurement
         # is merely native_candidate and is rechecked after cooldown.
-        if status=='native_candidate':
-            prior=record.get('status')=='native_candidate'
-            independent=int(job.get('selected_at',0))>int(record.get('attempted_at',0))
-            after_cooldown=now>=int(record.get('retry_after',0))
-            if prior and record.get('source_key')==key and independent and after_cooldown:
-                status='native_preferred'
         depends=bool(record.get('depends_on_listings',False))
-        if status in ('certified','native_preferred','native_candidate'):
-            if len(rest)<2 or rest[1] not in ['listing','no-listing']:
+        if status in ('certified','native_candidate'):
+            if len(rest)!=2 or rest[1] not in ['listing','no-listing']:
                 raise ValueError('certification-requires-explicit-dependency-closure')
             depends=rest[1]=='listing'
             key=source_key(catalog,route,state,depends)
+        if status=='native_candidate':
+            selected=job.get('selected_at')
+            independent=(type(selected) is int and
+                int(record.get('attempted_at',0))<selected<=now and
+                selected>=int(record.get('retry_after',0)))
+            if (record.get('status')=='native_candidate'
+                and record.get('source_key')==key
+                and record.get('depends_on_listings') is depends and independent):
+                status='native_preferred'
         failures=0 if status in ('certified','native_preferred') else min(12,int(record.get('failures',0))+1)
         # Category unable to pass market security should not monopolize the
         # next timer; but a later route revision triggers immediate retry.
