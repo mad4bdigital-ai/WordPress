@@ -46,3 +46,30 @@ with tempfile.TemporaryDirectory() as t:
     except ValueError:check('symbolic config rejected',True)
     else:raise AssertionError('symbolic config')
 print(f'PASS {count}/{count} shared site configuration invariants')
+
+from unittest.mock import patch
+runner=load('run-public-route-site-owned')
+policies=config.load_policies()
+source=expected['source'];wayfa=expected['wayfa']
+check('existing capture egress and read-only group preserved',config.browser_args(policies,source[0],source[3],'capture.js')[0]==['--network=host','--cap-drop=ALL','--group-add=33'])
+check('assembly does not receive host egress',config.browser_args(policies,source[0],source[3],'assemble.js')[0]==[])
+check('Wayfa ordered resources preserved',config.browser_args(policies,wayfa[0],wayfa[3],'verify-ordered-css.js')==([],['--memory=1900m','--cpus=1','--shm-size=256m']))
+check('new site default is restricted bridge',config.browser_args({('fixture.invalid','production'):config.DEFAULT_POLICY},'fixture.invalid','production','capture.js')[0]==['--cap-drop=ALL'])
+for label,args in [('unknown host',('foreign.invalid','staging','capture.js')),('wrong environment',(source[0],'production','capture.js')),('unknown script',(source[0],source[3],'other.js'))]:
+    try:config.browser_args(policies,*args)
+    except ValueError:check(label+' denied',True)
+    else:raise AssertionError(label)
+cat={'contract':'mad4b.public-critical-css.routes.v1','host':source[0],'routes':[{'type':'properties'},{'type':'page'}]}
+check('service policy filters any site with native observation',runner.public_service_route_scope(cat,{'properties':False,'tours':True})['routes']==[{'type':'page'}])
+check('absent optional native service owner preserves catalog',runner.public_service_route_scope(cat,None)==cat)
+with patch.object(runner,'wp_eval',return_value={'catalog':cat,'public_service_channels':{'properties':False,'tours':True}}):
+    check('catalog uses native service policy on non-Wayfa site',runner.catalog(source[1],source[0])['routes']==[{'type':'page'}])
+with patch.object(runner,'wp_eval',return_value={'catalog':dict(cat,host=wayfa[0]),'public_service_channels':None}):
+    try:runner.catalog(wayfa[1],wayfa[0])
+    except ValueError as e:check('required missing service owner holds catalog',str(e)=='PUBLIC_SERVICE_POLICY_UNATTESTED')
+    else:raise AssertionError('required service policy')
+for bad in [{'browser_profile':'arbitrary','ordered_resources':'standard','service_visibility_required':False},{'browser_profile':'restricted_bridge','ordered_resources':'standard','service_visibility_required':1}]:
+    try:config.validate_policy(bad)
+    except ValueError:check('invalid policy rejected',True)
+    else:raise AssertionError('invalid policy')
+print(f'PASS {count}/{count} shared site and browser policy invariants')

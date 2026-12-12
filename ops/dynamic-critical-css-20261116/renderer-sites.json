@@ -5,12 +5,22 @@
       "environment": "staging",
       "host": "tours.dev.mad4b.com",
       "php_runtime": "php-wkgtkzta35wkkgouwt6ruljc",
+      "policy": {
+        "browser_profile": "host_capture_readonly",
+        "ordered_resources": "standard",
+        "service_visibility_required": false
+      },
       "wp_content": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content"
     },
     "wayfa": {
       "environment": "production",
       "host": "wayfatours.com",
       "php_runtime": "php-guxhp9y6vgh7oouuw8plxrlr",
+      "policy": {
+        "browser_profile": "legacy_bridge",
+        "ordered_resources": "extended",
+        "service_visibility_required": true
+      },
       "wp_content": "/opt/wayfa-rebuild-20261102/site-copy/wp-content"
     }
   }

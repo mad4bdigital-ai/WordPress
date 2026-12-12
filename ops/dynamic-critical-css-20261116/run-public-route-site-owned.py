@@ -16,6 +16,7 @@ import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
 CONFIG=site_config.load_config()
+SITE_POLICIES=site_config.load_policies()
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
@@ -172,7 +173,7 @@ def public_service_route_scope(cat,service_channels):
     """
     if not isinstance(cat,dict):
         raise ValueError('UNTRUSTED_SERVICE_CATALOG')
-    if cat.get('host')!='wayfatours.com':
+    if service_channels is None:
         return cat
     if (not isinstance(service_channels,dict)
         or set(service_channels)!={'tours','properties'}
@@ -226,11 +227,10 @@ def catalog(php,host):
 if(!class_exists("MAD4B_Public_Critical_CSS_Coverage_V1",false)) exit(3);
 $routes=MAD4B_Public_Critical_CSS_Coverage_V1::catalog();
 $service=null;
-if(($routes["host"]??"")==="wayfatours.com"){
+if(function_exists("service_visibility_active")){
     // This is the first-party service visibility policy used by the
     // site's public pre_get_posts and singular-template HTTP 404 gate.
     // Do not infer visibility from published post status or permalink.
-    if(!function_exists("service_visibility_active"))exit(4);
     $service=["tours"=>(bool)service_visibility_active("tours"),
               "properties"=>(bool)service_visibility_active("properties")];
 }
@@ -241,7 +241,12 @@ echo wp_json_encode(["catalog"=>$routes,"public_service_channels"=>$service],
     out=admitted.get('catalog')
     if not isinstance(out,dict) or out.get('contract')!='mad4b.public-critical-css.routes.v1' or out.get('host')!=host:
         raise ValueError('CATALOG_HOST_UNTRUSTED')
-    return public_service_route_scope(out,admitted.get('public_service_channels'))
+    matches=[policy for (h,_),policy in SITE_POLICIES.items() if h==host]
+    if len(matches)!=1:raise ValueError('CATALOG_HOST_UNTRUSTED')
+    service=admitted.get('public_service_channels')
+    if matches[0]['service_visibility_required'] and service is None:
+        raise ValueError('PUBLIC_SERVICE_POLICY_UNATTESTED')
+    return public_service_route_scope(out,service)
 def jsonsave(p,obj):
     p.write_text(json.dumps(obj,indent=2,sort_keys=True)+'\n')
 def optimizer_bundle_missing(capture_index,route):
@@ -265,27 +270,7 @@ def locked(file):
     f=open(file,'a+');fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB);return f
 
 def approved_browser_network(site,env,script):
-    # Original Chromium's default Docker bridge resolves WCML DE to USD,
-    # while the exact same unauthenticated public request from host/outside
-    # resolves DE to EUR. Only the staging public navigation/QA workload may
-    # use host egress; keep capabilities removed and original browser locks.
-    # All other tenant/workload combinations retain their original network.
-    if site=='tours.dev.mad4b.com' and env=='staging' and script in (
-        'capture.js','verify.js','probe-public.js',
-        'capture-ordered-critical.js','verify-native-ordered-critical.js',
-        'verify-ordered-css.js'):
-        # Original Source LiteSpeed CSS directory is www-data:www-data
-        # (0770). With all Linux capabilities dropped, root-in-container
-        # cannot traverse it without group 33. Grant ONLY the supplemental
-        # group needed by the read-only /source-css capture bind, not the
-        # directory write access or DAC override capabilities.
-        if script=='capture.js':
-            return ['--network=host','--cap-drop=ALL','--group-add=33']
-        return ['--network=host','--cap-drop=ALL']
-    if (site,env) not in [
-        ('tours.dev.mad4b.com','staging'),('wayfatours.com','production')]:
-        raise ValueError('UNAPPROVED_BROWSER_SITE_ENVIRONMENT')
-    return []
+    return site_config.browser_args(SITE_POLICIES,site,env,script)[0]
 
 def browser(job,wp,site,env,script,output,extra=None,limit=1320):
     opts={
@@ -298,17 +283,11 @@ def browser(job,wp,site,env,script,output,extra=None,limit=1320):
       'MAD4B_PUBLIC_CSS_TYPE':job['type'],
     }
     opts.update(extra or {})
-    # Larger Chrome memory only for the Wayfatours ordered multi-CSS
-    # post-release checks; keep Source and original workers unchanged.
-    ordered={'capture-ordered-critical.js','verify-ordered-css.js',
-             'verify-native-ordered-critical.js'}
-    resource=(['--memory=1900m','--cpus=1','--shm-size=256m']
-              if site=='wayfatours.com' and script in ordered
-              else ['--memory=1024m','--cpus=1.3'])
+    network,resource=site_config.browser_args(SITE_POLICIES,site,env,script)
     args=['docker','run','--rm','--user','0:0',*resource,
           '--pids-limit=250','--security-opt=no-new-privileges',
           '-v',str(TOOLS/'tools')+':/tools:ro','-v',str(output.parent)+':/out']
-    args+=approved_browser_network(site,env,script)
+    args+=network
     if script=='capture.js':args+=['-v',str(wp/'litespeed/css')+':/source-css:ro']
     for k,v in opts.items():args+=['-e',k+'='+v]
     args+=[IMAGE,'node','/tools/'+script]
