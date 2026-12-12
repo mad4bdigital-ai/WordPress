@@ -36,6 +36,18 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     legacy=issue(state);cert=issue(bound)
     check('legacy provisional certificate unchanged','route_graph_revision' not in legacy and legacy['status']=='released_pending_qa')
     check('bound release preserves exact graph and pending QA',cert['route_graph_revision']['qualification_revision']=='c'*64 and cert['evidence']['tested']==0)
+    observer=json.loads((job/'multi-css-source-report.json').read_text())
+    for label,changed in [
+        ('reordered original styles cannot inherit a valid manifest',html.replace('/wp-content/css/a.css','/wp-content/css/temporary.css').replace('/wp-content/css/b.css','/wp-content/css/a.css').replace('/wp-content/css/temporary.css','/wp-content/css/b.css')),
+        ('removed cascade boundary cannot inherit a valid manifest',html.replace('<style>.inline{color:red}</style>','')),
+        ('changed stylesheet media cannot inherit a valid manifest',html.replace('href="/wp-content/css/a.css"','href="/wp-content/css/a.css" media="print"')),
+        ('changed stylesheet query cannot inherit a valid manifest',html.replace('/wp-content/css/a.css','/wp-content/css/a.css?ver=2')),
+    ]:
+        (job/'source.html').write_text(changed)
+        dump('multi-css-source-report.json',{**observer,'original_html_sha256':p.sha(changed.encode())})
+        reject(label,lambda:issue(bound))
+    (job/'source.html').write_text(html);dump('multi-css-source-report.json',observer)
+    check('restored original ordered source remains eligible',issue(bound)['status']=='released_pending_qa')
     reject('source observation drift rejected',lambda:issue(dict(bound,route_graph_after=dict(graph,graph_epoch='8'))))
     reject('missing second source observation rejected',lambda:issue(dict(bound,route_graph_after=None)))
     check('before/after source observation cannot stand in for fresh post-release observation',not p.post_release_graph_matches(cert,bound))

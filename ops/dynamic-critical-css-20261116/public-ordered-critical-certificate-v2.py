@@ -189,6 +189,12 @@ def certificate(catalog,route,state,job,wp_content,runtime,consumer,*,release_fi
         raise ValueError('static-page-market-mismatch')
     # Recompile the source in the exact same site root and verify the
     # browser-captured source chunk SHA. No stale CSS can produce v2.
+    # Independently rediscover the actual ordered source from the frozen
+    # original HTML. A valid manifest digest and valid files alone cannot
+    # establish that the manifest describes the observed document.
+    observed_manifest=ordered.inspect(full_html,decision['host'],wp_content)
+    if observed_manifest!=source_manifest:
+        raise ValueError('original-html-ordered-css-manifest-drift')
     rebuilt=ordered.compile_manifest(source_manifest,wp_content)
     originals=data(Path(job)/'compiled-chunks.json')
     original_chunks=originals.get('chunks',[])
