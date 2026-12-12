@@ -2,7 +2,12 @@
 /** In-memory fixture; no real registry, grants or site writes. */
 define('ABSPATH',__DIR__);
 class WP_Error {
-    public function __construct(public string $code, public string $message='') {}
+    public string $code;
+    public string $message;
+    public function __construct(string $code, string $message='') {
+        $this->code = $code;
+        $this->message = $message;
+    }
     public function get_error_code(){return $this->code;}
 }
 function is_wp_error($v){return $v instanceof WP_Error;}
