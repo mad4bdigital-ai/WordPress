@@ -367,6 +367,15 @@ for marker in [
         raise SystemExit(f'missing rc.19 live truth/freshness invariant: {marker}')
 
 cert_body = live_truth.split("public static function current_write_certification()", 1)[1].split("public static function current_rest_compatibility()", 1)[0]
+for marker in (
+    "$write_providers = self::observe_write_providers();",
+    "null === self::observed_write_provider( $ability_name, $write_providers )",
+    "null !== self::observed_write_provider( $ability_name, $write_providers )",
+):
+    if marker not in cert_body:
+        raise SystemExit(f'missing bulk mount observation invariant: {marker}')
+if "MAD4B_SCP_Servers::ability_is_mounted( 'mad4b-write', $ability_name )" in cert_body:
+    raise SystemExit('write certification rebuilds mount catalog per ability')
 if "self::inventory_identity()" in cert_body:
     raise SystemExit('write certification must reuse the inventory already observed by current authority status')
 if "'provider_blocked_write_tools' => isset( $authority['provider_blocked_write_tools'] )" not in cert_body:
