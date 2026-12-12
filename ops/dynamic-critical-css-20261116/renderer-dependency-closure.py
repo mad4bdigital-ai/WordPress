@@ -32,8 +32,8 @@ def local_refs(path,source):
                     if value and CODE_NAME.fullmatch(value):found.add((str(parent/value),'module-call'))
     elif path.endswith('.js'):
         # Conservative literal CommonJS observations, not a full JS parser.
-        for value in re.findall(r"require\s*\(\s*['\"]([.]/[A-Za-z0-9_/-]+(?:[.]js)?)['\"]\s*\)",source):
-            target=str(parent/(value[2:] if value.endswith('.js') else value[2:]+'.js'))
+        for value in re.findall(r"require\s*\(\s*['\"]([.]/[A-Za-z0-9_/-]+(?:[.](?:js|json))?)['\"]\s*\)",source):
+            target=str(parent/(value[2:] if value.endswith(('.js','.json')) else value[2:]+'.js'))
             if NAME.fullmatch(target):found.add((target,'relative-require'))
     elif path.endswith('.json'):
         json.loads(source)

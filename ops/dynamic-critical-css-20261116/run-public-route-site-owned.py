@@ -425,7 +425,7 @@ def qa_policy_sha():
     # Exact deployed original Chromium QA code, never a user-supplied key.
     # Invalidating negative attempts never publishes a public certificate.
     digest=hashlib.sha256(b'mad4b-public-css-qa-implementation-v1\x00')
-    for name in ('verify.js','verify-native-ordered-critical.js',
+    for name in ('verify.js','performance-policy.js','performance-policy.json','verify-native-ordered-critical.js',
                  'lcp-observation-window.js'):
         p=TOOLS/'tools'/name
         if p.is_symlink() or not p.is_file():

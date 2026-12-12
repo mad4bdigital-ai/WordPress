@@ -216,6 +216,23 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
             breakpoint_digest=reviewed['breakpoint_digest'],performance_certified=False,publish_allowed=False)
     return result
 
+def performance_policy():
+    import math
+    policy=load(Path(__file__).resolve().parent/'tools/performance-policy.json')
+    ms=('active_min_fcp_gain_ms','inactive_max_fcp_regression_ms','max_lcp_regression_floor_ms')
+    ratios=('max_lcp_regression_fraction','max_cls','max_cls_increase')
+    if (not isinstance(policy,dict) or set(policy)!={'contract',*ms,*ratios}
+        or policy.get('contract')!='mad4b.renderer.performance-policy.v1'
+        or any(type(policy[k]) not in (int,float) or not math.isfinite(policy[k]) or policy[k]<0 for k in ms+ratios)
+        or any(policy[k]>1 for k in ratios)):
+        raise ValueError('invalid-renderer-performance-policy')
+    return policy
+
+def planned_performance_pass(policy,width,cap,gain,baseline_lcp,lcp_reg,baseline_cls,cls):
+    return (gain>=(-policy['inactive_max_fcp_regression_ms'] if cap>0 and width>cap else policy['active_min_fcp_gain_ms'])
+            and lcp_reg<=max(policy['max_lcp_regression_floor_ms'],baseline_lcp*policy['max_lcp_regression_fraction'])
+            and cls<=policy['max_cls'] and cls<=baseline_cls+policy['max_cls_increase'])
+
 def review_planned_manifest(capture,candidates,qa,route,plan,current_plan,source_bytes,critical_bytes):
     """Validate the planned evidence shape only; never issue a certificate.
 
@@ -248,6 +265,7 @@ def review_planned_manifest(capture,candidates,qa,route,plan,current_plan,source
         or g.get('adaptiveMaxWidth')!=cap or g.get('cssPriority')!='high'
         or g.get('fullCssPreload') is not True or g.get('hero900') is not False
         or g.get('deferCity') is not False):raise ValueError('planned-qa-strategy-mismatch')
+    policy=performance_policy()
     def number(v):return type(v) in (int,float) and math.isfinite(v)
     for x in results:
         a=x.get('baseline',{});b=x.get('variant',{});w=x['width']
@@ -261,8 +279,7 @@ def review_planned_manifest(capture,candidates,qa,route,plan,current_plan,source
             or b.get('failedCss')!=[] or b.get('errors')!=[] or b['overflow']>0
             or min(a['fcp'],a['lcp'],b['fcp'],b['lcp'])<=0 or min(a['cls'],b['cls'])<0
             or x['fcpGain']!=a['fcp']-b['fcp'] or x['lcpReg']!=b['lcp']-a['lcp']
-            or x['fcpGain']<(-250 if w>cap else 150)
-            or x['lcpReg']>max(400,a['lcp']*0.10) or b['cls']>0.10 or b['cls']>a['cls']+0.02
+            or not planned_performance_pass(policy,w,cap,x['fcpGain'],a['lcp'],x['lcpReg'],a['cls'],b['cls'])
             or 'h1' not in a or 'h1' not in b or 'hero' not in a or 'hero' not in b
             or a['h1']!=b['h1'] or a['hero']!=b['hero']
             or (a.get('popupOpened') and not b.get('popupOpened'))
