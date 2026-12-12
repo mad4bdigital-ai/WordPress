@@ -576,6 +576,51 @@
       ],
       "review_rationale": "Exact byte comparison with Master 0.4.152 verifies only numeric release metadata advances to 0.4.153, matching both bootstrap declarations. Original historical archives and prior reviews remain unchanged; no live acceptance or production authorization.",
       "prior_source_blob_sha": "b0674cf35bcea3a175fd2b62955548a85e2002c6"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "93d48e8ad641ea0b57a177b039a50e30a56441bb",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact source comparison to the reviewed 0.4.153 build marker shows only release=0.4.154 changes; numeric-version contract passed (3 tests). Historical-delivery contract remains required and has not passed as a whole. Developer technical source review only, not independent reviewer approval, owner attestation, live acceptance or production authorization.",
+      "prior_source_blob_sha": "2a99800a279f14a224ba2ccd70c20fbc9cda454d"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "b017b185a4819e87d41d50472d1dd277210111ce",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/official-release-default-route-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-self-update-route-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-plan-policy-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-binding-recovery-diagnostics-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/delegated-provision-environment-policy-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/package-route-resolver-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/skill-capability-diagnostic-projection-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-pointer-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-dual-channel-contract.py"
+      ],
+      "review_rationale": "Technical documentation review: compared exact reviewed 0.4.153 README with 0.4.154 source and four release-note additions; checked official immutable pointer, default route, special channel checks, recovery diagnostics, delegation policy and read-consistency changes. Nine corresponding disposable runtime/contract test groups passed; the historical-delivery contract remains required and has not passed as a whole. Developer technical source review only, not independent reviewer approval, owner attestation, live acceptance or production authorization.",
+      "prior_source_blob_sha": "b3007d39068f245f2ba42499f355ef307671c9f7"
     }
   ]
 }
