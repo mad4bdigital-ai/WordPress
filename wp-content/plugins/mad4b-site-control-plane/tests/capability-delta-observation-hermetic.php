@@ -29,3 +29,40 @@ $bad=$s;$bad['live_write_inventory_complete']=false;check(!$c::capability_delta(
 $ambiguous=$s;$ambiguous['stale_allow_grants'][]=stale(3,'mad4b/transition','other');$ambiguous['stale_allow_grants_count']++;
 $a=$c::capability_delta($ambiguous);check(!$a['provider_transition_candidates']&&$a['counts']['blocked_pairs']===2,'ambiguous transition blocked');echo "PASS ambiguous transition\n";
 $binding=$s;$binding['candidate_binding']['match']=true;$b=$c::capability_delta($binding);check($b['candidate_binding_match']&&!$b['binding_reuse_allowed'],'binding observation does not authorize');echo "PASS binding boundary\n";
+$unmounted=$s;$unmounted['rows'][]=row('mad4b/unmounted','',false,'unmounted',false);$unmounted['write_tool_count']++;
+$u=$c::capability_delta($unmounted);check($u['inventory_complete']&&$u['counts']['blocked_pairs']===2,'unmounted local evidence');echo "PASS unmounted capability\n";
+function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+class MAD4B_SCP_Post_Update_Continuation{
+ static $members;
+ static function observe_write_contracts(){return ['state'=>'observed','members'=>self::$members];}
+}
+class MAD4B_SCP_Capability_Descriptor_Registry{
+ const CONSUMER_BINDING_CONTRACT='mad4b.capability-descriptor-consumer-binding.v1';
+ const CONTRACT='mad4b.capability-descriptor.v2';
+ const GENERATION_CONTRACT='mad4b.capability-generation-roots.v1';
+ static $change='';static $invalid='';
+ static function binding($n,$consumer){
+  $d=hash('sha256',$n);$classification=hash('sha256',$n.(self::$change===$n?'changed':''));
+  if(self::$invalid===$n)return null;
+  return ['contract'=>self::CONSUMER_BINDING_CONTRACT,'descriptor_contract'=>self::CONTRACT,'generation_contract'=>self::GENERATION_CONTRACT,'ability_name'=>$n,'consumer'=>$consumer,'authorizing'=>false,'authority_snapshot_is_grant'=>false,'authority_revalidation_required'=>true,
+    'generation_roots'=>['contract_root'=>$d,'site_root'=>$d],'input_schema_sha256'=>$d,'classification_sha256'=>$classification,'descriptor_sha256'=>$d,'execution_lane'=>'write'];
+ }
+}
+foreach($s['rows'] as $r)MAD4B_SCP_Post_Update_Continuation::$members[$r['ability']]=hash('sha256',$r['ability']);
+$o=$c::capability_contract_observation($s);
+check($o['state']==='observed'&&count($o['members'])===4&&!$o['semantic_equivalence_verified']&&!$o['authorizing'],'contract observation');
+check($c::capability_contract_observation($reversed)===$o,'contract ordering');
+echo "PASS canonical contract observation and ordering\n";
+MAD4B_SCP_Capability_Descriptor_Registry::$change='mad4b/new';
+$n=$c::capability_contract_observation($s);
+check($n['inventory_fingerprint']!==$o['inventory_fingerprint'],'classification change');
+echo "PASS classification drift\n";
+MAD4B_SCP_Capability_Descriptor_Registry::$change='';
+$changed=$s;$changed['rows'][0]['provider']='other';
+check($c::capability_contract_observation($changed)['inventory_fingerprint']!==$o['inventory_fingerprint'],'provider change');
+echo "PASS provider drift\n";
+MAD4B_SCP_Capability_Descriptor_Registry::$invalid='mad4b/new';
+check($c::capability_contract_observation($s)['state']==='not_observed','invalid descriptor');echo "PASS missing descriptor fails closed\n";
+MAD4B_SCP_Capability_Descriptor_Registry::$invalid='';
+unset(MAD4B_SCP_Post_Update_Continuation::$members['mad4b/new']);
+check($c::capability_contract_observation($s)['state']==='not_observed','incomplete contract census');echo "PASS incomplete contract census\n";

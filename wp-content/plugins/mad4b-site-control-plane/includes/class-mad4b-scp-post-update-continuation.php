@@ -616,6 +616,17 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		} catch ( Throwable $error ) { return ''; }
 	}
 
+	/** Reuse the existing update-continuation contract observer for status reports. */
+	public static function observe_write_contracts() {
+		$members = null;
+		$fingerprint = self::write_contract_fingerprint( $members );
+		return array(
+			'state' => '' !== $fingerprint ? 'observed' : 'not_observed',
+			'fingerprint' => $fingerprint, 'members' => $members,
+			'authorizing' => false, 'mutation_performed' => false,
+		);
+	}
+
 	/** Per-ability evidence is diagnostic only; legacy aggregate-only records remain valid. */
 	private static function write_contract_delta( $before, $after ) {
 		$result = array( 'state' => 'not_observed', 'added' => array(), 'removed' => array(), 'changed' => array(), 'unchanged_count' => null, 'authorizing' => false );

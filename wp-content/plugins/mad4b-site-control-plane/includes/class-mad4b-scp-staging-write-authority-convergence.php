@@ -265,7 +265,9 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 		$live = array(); $stale = array();
 		foreach ( $snapshot['rows'] as $row ) {
 			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
-				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+				|| ! is_string( $row['provider'] ?? null )
+				|| ! is_bool( $row['mounted'] ?? null ) || ! is_bool( $row['exact_grant_present'] ?? null )
+				|| ( $row['mounted'] ? '' === $row['provider'] : ( '' !== $row['provider'] || 'unmounted' !== ( $row['grant_state'] ?? null ) || $row['exact_grant_present'] ) )
 				|| isset( $live[ $row['ability'] ] ) ) return $out;
 			$live[ $row['ability'] ] = $row;
 		}
@@ -315,6 +317,65 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 		return $out;
 	}
 
+	/** Canonical contract evidence, independent of package version; never an approval. */
+	public static function capability_contract_observation( $snapshot ) {
+		$out = array(
+			'contract' => 'mad4b.capability-contract-observation.v1',
+			'state' => 'not_observed', 'members' => array(), 'inventory_fingerprint' => '',
+			'authorizing' => false, 'mutation_performed' => false,
+			'semantic_equivalence_verified' => false, 'authority_revalidation_required' => true,
+		);
+		if ( ! self::capability_delta( $snapshot )['inventory_complete']
+			|| ! is_callable( array( 'MAD4B_SCP_Post_Update_Continuation', 'observe_write_contracts' ) )
+			|| ! is_callable( array( 'MAD4B_SCP_Capability_Descriptor_Registry', 'binding' ) ) ) return $out;
+		$contracts = MAD4B_SCP_Post_Update_Continuation::observe_write_contracts();
+		if ( 'observed' !== ( $contracts['state'] ?? null ) || ! is_array( $contracts['members'] ?? null )
+			|| count( $contracts['members'] ) !== count( $snapshot['rows'] ) ) return $out;
+		$members = array();
+		foreach ( $snapshot['rows'] as $row ) {
+			$name = $row['ability'];
+			$contract = $contracts['members'][ $name ] ?? null;
+			if ( ! is_string( $contract ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $contract ) ) return $out;
+			$binding = MAD4B_SCP_Capability_Descriptor_Registry::binding( $name, 'authority-continuity-observation' );
+			if ( ! is_array( $binding )
+				|| MAD4B_SCP_Capability_Descriptor_Registry::CONSUMER_BINDING_CONTRACT !== ( $binding['contract'] ?? null )
+				|| MAD4B_SCP_Capability_Descriptor_Registry::CONTRACT !== ( $binding['descriptor_contract'] ?? null )
+				|| MAD4B_SCP_Capability_Descriptor_Registry::GENERATION_CONTRACT !== ( $binding['generation_contract'] ?? null )
+				|| $name !== ( $binding['ability_name'] ?? null )
+				|| 'authority-continuity-observation' !== ( $binding['consumer'] ?? null )
+				|| false !== ( $binding['authorizing'] ?? null )
+				|| false !== ( $binding['authority_snapshot_is_grant'] ?? null )
+				|| true !== ( $binding['authority_revalidation_required'] ?? null ) ) return $out;
+			$roots = $binding['generation_roots'] ?? null;
+			if ( ! is_array( $roots ) || ! is_string( $roots['contract_root'] ?? null )
+				|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $roots['contract_root'] )
+				|| ! is_string( $roots['site_root'] ?? null )
+				|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $roots['site_root'] )
+				|| ! is_string( $binding['execution_lane'] ?? null ) || '' === $binding['execution_lane'] ) return $out;
+			foreach ( array( 'input_schema_sha256', 'classification_sha256', 'descriptor_sha256' ) as $key ) {
+				if ( ! is_string( $binding[ $key ] ?? null ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $binding[ $key ] ) ) return $out;
+			}
+			// Keep provider ownership and the exact registry binding visible.
+			// No inference of equivalent callbacks or transferred permission.
+			$members[ $name ] = array(
+				'provider' => $row['provider'], 'mounted' => $row['mounted'],
+				'write_contract_sha256' => $contract,
+				'input_schema_sha256' => $binding['input_schema_sha256'],
+				'classification_sha256' => $binding['classification_sha256'],
+				'contract_root' => $roots['contract_root'],
+				'descriptor_sha256' => $binding['descriptor_sha256'],
+				'execution_lane' => $binding['execution_lane'] ?? '',
+			);
+		}
+		ksort( $members, SORT_STRING );
+		$encoded = wp_json_encode( $members, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		if ( ! is_string( $encoded ) ) return $out;
+		$out['state'] = 'observed';
+		$out['members'] = $members;
+		$out['inventory_fingerprint'] = hash( 'sha256', $encoded );
+		return $out;
+	}
+
 	public static function status() {
 		$write = self::write_plan();
 		$binding = is_array( $write ) && isset( $write['candidate_binding'] ) && is_array( $write['candidate_binding'] ) ? $write['candidate_binding'] : array();
@@ -340,6 +401,7 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			'candidate_binding' => $binding,
 			'write_plan' => is_array( $write ) ? $write : array(),
 			'capability_delta' => self::capability_delta( $write ),
+			'capability_contract_observation' => self::capability_contract_observation( $write ),
 		);
 	}
 
