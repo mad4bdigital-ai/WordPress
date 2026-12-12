@@ -151,12 +151,22 @@ final class RouteRevisionDb {
 }
 $db=new RouteRevisionDb();$GLOBALS['wpdb']=$db;
 foreach(['post:1','template:2','listing:4'] as $key)$db->rows[]=['epoch'=>'7','coverage'=>'unknown','dep_hash'=>$c::hash($key),'dep_key'=>$key];
+$stampRows=static function($db,$epoch,$guard='initial')use($c){
+    $db->rows=array_values(array_filter($db->rows,static fn($r)=>!str_starts_with($r['dep_key'],'source_revision:')));
+    $key='source_revision:'.$c::hash(serialize([$epoch,$guard]));
+    $db->rows[]=['epoch'=>$db->rows[0]['epoch'],'coverage'=>'unknown','dep_hash'=>$c::hash($key),'dep_key'=>$key];
+    usort($db->rows,static fn($a,$b)=>strcmp($a['dep_hash'],$b['dep_hash']));
+};
 usort($db->rows,static fn($a,$b)=>strcmp($a['dep_hash'],$b['dep_hash']));
+pd_check($c::route_revision('/','en','mobile')['state']==='graph_source_unbound','historical graph requires fresh render stamp');
+$stampRows($db,12);
 $GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=12;
 $first=$c::route_revision('/','en','mobile');
 pd_check($first['state']==='observed'&&$first['edge_count']===3&&!$first['selective_reuse_authorized']&&!$first['runtime_certified'],'positive observation only');
 pd_check($db->args===[$c::hash('page|/|en|mobile'),'/','en','mobile'],'exact route context');
 $db->source['mad4b_css_ai_epoch_v1']='13'; // WordPress option cache intentionally remains 12.
+pd_check($c::route_revision('/','en','mobile')['state']==='graph_source_stale','old stored graph cannot inherit new global revision');
+$stampRows($db,13);
 $second=$c::route_revision('/','en','mobile');
 pd_check($first['route_observation_revision']===$second['route_observation_revision']&&$first['qualification_revision']!==$second['qualification_revision'],'unrelated global change distinguished but still fences reuse');
 foreach($db->rows as &$row)$row['epoch']='8';unset($row);
@@ -191,8 +201,13 @@ final class RevisionPersistDb {
         $locked=str_contains($sql,'LOCK IN SHARE MODE');
         return [['option_name'=>'mad4b_css_ai_epoch_v1','option_value'=>$locked&&$this->drift?'20':'19']];
     }
+    public array $written=[];
     public function query($prepared){
         $sql=is_array($prepared)?$prepared[0]:$prepared;$this->calls[]=$sql;
+        if(str_contains($sql,'INSERT INTO fixture_mad4b_pd_edges')){
+            $this->written=array_column(array_chunk($prepared[1][0],4),2);
+            return count($this->written);
+        }
         return 1;
     }
 }
@@ -202,6 +217,7 @@ foreach([false,true] as $drift){
     $prop('collectionRevision')->setValue(null,['css_epoch'=>19,'guard_epoch'=>'initial']);
     $result=$persist->invoke(null,$c::hash('page|/|en|mobile'),'/','en','mobile','page',['post:1'=>true],false);
     pd_check($result===!$drift,'transaction result follows current source read');
+    pd_check($db->written===['post:1','source_revision:'.$c::hash(serialize([19,'initial']))],'page stamp inserted in same edge transaction');
     pd_check(in_array($drift?'ROLLBACK':'COMMIT',$db->calls,true)&&!in_array($drift?'COMMIT':'ROLLBACK',$db->calls,true),'exact commit or rollback');
     pd_check(str_contains($db->calls[count($db->calls)-2],'LOCK IN SHARE MODE'),'locking current read before commit or rollback');
 }

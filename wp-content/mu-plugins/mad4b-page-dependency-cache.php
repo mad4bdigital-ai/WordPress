@@ -488,6 +488,11 @@ final class MAD4B_Page_Dependency_Cache {
             ||($guard!=='initial'&&!preg_match('/^[a-f0-9]{20}$/D',$guard)))return null;
         return ['css_epoch'=>(int)$css,'guard_epoch'=>$guard];
     }
+    /** Internal positive-observation stamp, stored atomically with page edges.
+     * Not an authored dependency or evidence of complete coverage. */
+    private static function source_stamp(array $revision): string {
+        return 'source_revision:'.self::hash(serialize([$revision['css_epoch'],$revision['guard_epoch']]));
+    }
     private static function collection_revision_matches(bool $currentRead=false): bool {
         return self::$collectionRevision!==null&&self::source_revision($currentRead)===self::$collectionRevision;
     }
@@ -577,6 +582,7 @@ final class MAD4B_Page_Dependency_Cache {
             if ($saved === false || $wpdb->query($wpdb->prepare("DELETE FROM $edges WHERE page_hash=%s",$hash)) === false) {
                 $wpdb->query('ROLLBACK'); return false;
             }
+            if($kind==='page')$deps[self::source_stamp(self::$collectionRevision)]=true;
             if(!self::insert_edges($edges,$hash,$deps,$expiry)){
                 $wpdb->query('ROLLBACK');return false;
             }
@@ -997,16 +1003,25 @@ final class MAD4B_Page_Dependency_Cache {
         $epoch=(string)($rows[0]['epoch']??'');$coverage=$rows[0]['coverage']??null;
         if(!preg_match('/^[1-9][0-9]*$/D',$epoch)||!in_array($coverage,['unknown','complete'],true))
             return $out+['state'=>'graph_inconsistent'];
-        $digest=hash_init('sha256');$last='';$count=0;
+        $digest=hash_init('sha256');$last='';$count=0;$stamp=null;
         foreach($rows as $row){
             $dep=$row['dep_hash']??null;$key=$row['dep_key']??null;
             if((string)($row['epoch']??'')!==$epoch||($row['coverage']??null)!==$coverage
                 ||!is_string($dep)||!is_string($key)||self::hash($key)!==$dep||strcmp($dep,$last)<=0)
                 return $out+['state'=>'graph_inconsistent'];
-            hash_update($digest,$dep);$last=$dep;++$count;
+            $last=$dep;
+            if(str_starts_with($key,'source_revision:')){
+                if($stamp!==null||!preg_match('/^source_revision:[a-f0-9]{64}$/D',$key))
+                    return $out+['state'=>'graph_inconsistent'];
+                $stamp=$key;continue;
+            }
+            hash_update($digest,$dep);++$count;
         }
         if(self::source_revision()!==$revision)
             return $out+['state'=>'source_changed_during_read'];
+        if($stamp===null)return $out+['state'=>'graph_source_unbound'];
+        if($stamp!==self::source_stamp($revision))return $out+['state'=>'graph_source_stale'];
+        if(!$count)return $out+['state'=>'graph_inconsistent'];
         $edgesDigest=hash_final($digest);
         $local=self::hash(serialize([$identity['uuid'],$identity['host'],$identity['environment'],$hash,$epoch,$coverage,$edgesDigest]));
         return $out+['state'=>'observed','site_uuid'=>$identity['uuid'],'site_host'=>$identity['host'],
