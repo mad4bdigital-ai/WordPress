@@ -755,6 +755,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "c0ed841f7d206879014af2d356205c884abad63d1a895f0efc4f2d8170630420": {
+    "reason": "Source review: existing predictive CSS receipt writer keeps all prior performance and scope admission conditions, carries an optional exact device route graph binding only from measured evidence, rejects a graph-bound plan without matching evidence. Existing option and purge hooks are unchanged. Hermetic evidence and receipt fixtures cover device mismatch, stale or missing graph and legacy compatibility; no live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/predictive-css-route-graph-hermetic.php"
+    ]
+  },
   "c194d0efed57fa0536eaf6b188414aa2b3d19be406fcd26568f1142bbb64c678": {
     "reason": "Topology discovers Elementor data on pages in addition to library documents and invalidates on page saves. An internal-only native query identity requires unique actual Listing Grid locator, a matching JetSmartFilters provider surface and non-truncated topology; no provider numeric shortcut, custom ID creation or publication grant. Fixture tests correct native binding, raw numeric rejection, conflicting locators, duplicate query IDs, unmatched filter surface and exact count evidence. CI evidence only.",
     "scope": "shared_runtime",
