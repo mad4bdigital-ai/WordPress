@@ -27,7 +27,12 @@ jobs:
           persist-credentials: false
       - name: PHP syntax checks
         run: |
-          find wp-content/plugins/mad4b-google-measurement-bridge -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          set -euo pipefail
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find wp-content/plugins/mad4b-google-measurement-bridge -type f -name '*.php' -print0 | xargs -0 -n "$batch" php -l
           php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php
           php -l wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-profile-admin.php
           php -l wp-content/plugins/mad4b-site-control-plane/includes/search/class-mad4b-scp-search-experience.php

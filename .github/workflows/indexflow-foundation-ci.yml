@@ -47,7 +47,11 @@ jobs:
         run: |
           set -euo pipefail
           PLUGIN='wp-content/plugins/etg-dynamic-filter-seo-bridge'
-          find "$PLUGIN" -type f -name '*.php' -print0 | LC_ALL=C sort -z | xargs -0 -n1 php -l
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find "$PLUGIN" -type f -name '*.php' -print0 | LC_ALL=C sort -z | xargs -0 -n "$batch" php -l
       - name: Run Foundation contract smokes
         shell: bash
         run: |
