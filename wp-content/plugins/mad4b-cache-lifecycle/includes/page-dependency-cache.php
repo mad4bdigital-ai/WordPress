@@ -989,7 +989,7 @@ final class MAD4B_Page_Dependency_Cache {
     /** Read-only route observation from the existing graph, never a CSS certificate.
      * Global source and guard revisions remain mandatory qualification inputs.
      * A missing edge is not proof that an authored change is unrelated. */
-    public static function route_revision(string $path,string $language,string $device): array {
+    public static function route_revision(string $path,string $language,string $device,bool $includeDependencies=false): array {
         $out=['contract'=>'mad4b.page-dependency.route-revision.v1',
             'path'=>$path,'language'=>$language,'device'=>$device,
             'mutation_performed'=>false,'selective_reuse_authorized'=>false];
@@ -1023,7 +1023,7 @@ final class MAD4B_Page_Dependency_Cache {
         $epoch=(string)($rows[0]['epoch']??'');$coverage=$rows[0]['coverage']??null;
         if(!preg_match('/^[1-9][0-9]*$/D',$epoch)||!in_array($coverage,['unknown','complete'],true))
             return $out+['state'=>'graph_inconsistent'];
-        $digest=hash_init('sha256');$last='';$count=0;$stamp=null;
+        $digest=hash_init('sha256');$last='';$count=0;$stamp=null;$dependencies=[];
         foreach($rows as $row){
             $dep=$row['dep_hash']??null;$key=$row['dep_key']??null;
             if((string)($row['epoch']??'')!==$epoch||($row['coverage']??null)!==$coverage
@@ -1036,6 +1036,10 @@ final class MAD4B_Page_Dependency_Cache {
                 $stamp=$key;continue;
             }
             hash_update($digest,$dep);++$count;
+            if($includeDependencies){
+                if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+                $dependencies[]=$key;
+            }
         }
         if(self::source_revision()!==$revision)
             return $out+['state'=>'source_changed_during_read'];
@@ -1048,7 +1052,8 @@ final class MAD4B_Page_Dependency_Cache {
             'environment'=>$identity['environment'],'graph_epoch'=>$epoch,'coverage'=>$coverage,'edge_count'=>$count,
             'edge_digest'=>$edgesDigest,'route_observation_revision'=>$local,'global_css_epoch'=>$global,
             'guard_epoch'=>$guard,'qualification_revision'=>self::hash(serialize([$local,$global,$guard])),
-            'requires_global_epoch'=>true,'runtime_certified'=>false];
+            'requires_global_epoch'=>true,'runtime_certified'=>false]
+            +($includeDependencies?['dependencies'=>$dependencies]:[]);
     }
 
     /**

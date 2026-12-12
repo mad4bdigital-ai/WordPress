@@ -25,6 +25,9 @@ $expected=['post:10','template:20','listing:20','template:30','listing:30','post
 if(($GLOBALS['invalidations']??[])!==[[$expected,'presentation_document_change']])throw new RuntimeException('typed, deduplicated dependencies');
 $c::flush_presentation_documents();
 if(count($GLOBALS['invalidations'])!==1)throw new RuntimeException('duplicate flush');
+for($id=100;$id<350;$id++)$c::observe_presentation_document_change($id,'_elementor_data');
+$c::flush_presentation_documents();
+if(count($GLOBALS['invalidations'])!==2||count($GLOBALS['invalidations'][1][0])!==250)throw new RuntimeException('one deduplicated graph batch for all documents');
 $GLOBALS['ready']=false;
 $c::observe_presentation_document_change(10,'_elementor_conditions');
 $c::flush_presentation_documents();

@@ -163,6 +163,8 @@ $stampRows($db,12);
 $GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=12;
 $first=$c::route_revision('/','en','mobile');
 pd_check($first['state']==='observed'&&$first['edge_count']===3&&!$first['selective_reuse_authorized']&&!$first['runtime_certified'],'positive observation only');
+$inventory=$c::route_revision('/','en','mobile',true);
+pd_check(!isset($first['dependencies'])&&count($inventory['dependencies'])===3&&$inventory['qualification_revision']===$first['qualification_revision']&&!array_filter($inventory['dependencies'],static fn($k)=>str_starts_with($k,'source_revision:')),'optional inventory excludes internal stamp and preserves revision');
 pd_check($db->args===[$c::hash('page|/|en|mobile'),'/','en','mobile'],'exact route context');
 $db->source['mad4b_css_ai_epoch_v1']='13'; // WordPress option cache intentionally remains 12.
 pd_check($c::route_revision('/','en','mobile')['state']==='graph_source_stale','old stored graph cannot inherit new global revision');
