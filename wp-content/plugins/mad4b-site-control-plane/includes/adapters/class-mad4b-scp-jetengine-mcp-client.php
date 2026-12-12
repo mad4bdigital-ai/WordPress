@@ -71,8 +71,13 @@ final class MAD4B_SCP_JetEngine_MCP_Client {
 	}
 
 	public static function endpoint() {
+		$routes = null;
+		return self::observe_endpoint( $routes );
+	}
+
+	private static function observe_endpoint( &$routes ) {
 		if ( is_string( self::$endpoint ) && '' !== self::$endpoint ) return self::$endpoint;
-		$routes = self::routes();
+		if ( null === $routes ) $routes = self::routes();
 		if ( empty( $routes ) ) return '';
 		$preferred = array( '/jet-engine/v1/mcp', '/jet-engine/v1/mcp/' );
 		foreach ( $preferred as $route ) {
@@ -94,8 +99,13 @@ final class MAD4B_SCP_JetEngine_MCP_Client {
 	}
 
 	public static function registry_endpoint() {
+		$routes = null;
+		return self::observe_registry_endpoint( $routes );
+	}
+
+	private static function observe_registry_endpoint( &$routes ) {
 		if ( is_string( self::$registry_endpoint ) && '' !== self::$registry_endpoint ) return self::$registry_endpoint;
-		$routes = self::routes();
+		if ( null === $routes ) $routes = self::routes();
 		if ( empty( $routes ) ) return '';
 		$preferred = array( '/jet-engine/v1/mcp-tools', '/jet-engine/v1/mcp-tools/' );
 		foreach ( $preferred as $route ) {
@@ -115,8 +125,13 @@ final class MAD4B_SCP_JetEngine_MCP_Client {
 	}
 
 	private static function rest_run_route_available() {
+		$routes = null;
+		return self::observe_rest_run_route_available( $routes );
+	}
+
+	private static function observe_rest_run_route_available( &$routes ) {
 		if ( true === self::$run_route_available ) return true;
-		$routes = self::routes();
+		if ( null === $routes ) $routes = self::routes();
 		foreach ( array_keys( $routes ) as $route ) {
 			$normalized = strtolower( (string) $route );
 			if ( false !== strpos( $normalized, 'jet-engine' ) && false !== strpos( $normalized, '/mcp-tools/run/' ) ) {
@@ -129,9 +144,12 @@ final class MAD4B_SCP_JetEngine_MCP_Client {
 	}
 
 	public static function transport_status() {
-		$mcp = self::endpoint();
-		$registry = self::registry_endpoint();
-		$run = self::rest_run_route_available();
+		// One live route census for this observation only. Negative lookups
+		// are never retained across calls or provider materialization.
+		$routes = null;
+		$mcp = self::observe_endpoint( $routes );
+		$registry = self::observe_registry_endpoint( $routes );
+		$run = self::observe_rest_run_route_available( $routes );
 		$isolated = self::isolated_transport_status();
 		$isolated_registry = ! empty( $isolated['registry_available'] );
 		$isolated_run = ! empty( $isolated['run_available'] );
@@ -390,12 +408,16 @@ final class MAD4B_SCP_JetEngine_MCP_Client {
 	public static function tools() {
 		if ( null !== self::$tools ) return self::$tools;
 		$errors = array();
-		if ( '' !== self::endpoint() ) {
+		$routes = null;
+		if ( '' !== self::observe_endpoint( $routes ) ) {
 			$tools = self::mcp_tools();
 			if ( ! is_wp_error( $tools ) && ! empty( $tools ) ) { self::$tools = $tools; return self::$tools; }
 			if ( is_wp_error( $tools ) ) $errors['mcp_jsonrpc'] = $tools->get_error_code();
+			// Dispatch may materialize additional native REST routes. Do not
+			// reuse the pre-dispatch census for the fallback transport.
+			$routes = null;
 		}
-		if ( '' !== self::registry_endpoint() && self::rest_run_route_available() ) {
+		if ( '' !== self::observe_registry_endpoint( $routes ) && self::observe_rest_run_route_available( $routes ) ) {
 			$tools = self::rest_registry_tools();
 			if ( ! is_wp_error( $tools ) && ! empty( $tools ) ) { self::$tools = $tools; return self::$tools; }
 			if ( is_wp_error( $tools ) ) $errors['native_rest_tools'] = $tools->get_error_code();

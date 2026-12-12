@@ -60,3 +60,7 @@ evidence and authority state separately. A blocked site's status remains
 blocked until its approved remediation is completed.
 
 This proposed design does not certify an implementation, release or live site.
+
+## Implementation increment
+
+The native plan exposes an additive `package_lifecycle_preflight` observation after the existing plan hash. Source preflight is not archive verification; matching source requests installed readback rather than claiming installation. Unknown authority has its own nonauthorizing route state. Existing admission, permissions, plan binding, lease, rollback and grant logic are unchanged. This increment does not certify a release or authorize deployment.
