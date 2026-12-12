@@ -63,6 +63,56 @@ jobs:
         shell: bash
         run: python3 -B tools/test_ci_run_admission.py
 
+      - name: Observe qualification input identity
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          python3 -B tools/test_ci_qualification_identity.py
+          python3 -B tools/test_ci_runtime_identity.py
+          python3 -B tools/test_ci_runtime_evidence.py
+          python3 -B tools/test_ci_verdict_observation.py
+          python3 -B tools/test_ci_dependency_observation.py
+          python3 -B tools/test_ci_qualification_plan.py
+          python3 -B tools/ci_runtime_identity.py --source "$SOURCE_SHA" \
+            --output "$RUNNER_TEMP/mad4b-ci-runtime-observation.json"
+          # Compare merged content with its reviewed second parent, not the
+          # prior master. Non-merge commits have no such source candidate.
+          prior="$BASE_SHA"
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            read -r -a parents <<< "$(git rev-list --parents -n 1 "$SOURCE_SHA")"
+            if [[ "${#parents[@]}" -ne 3 ]]; then
+              echo "No two-parent merge candidate; input reuse not evaluated."
+              exit 0
+            fi
+            prior="${parents[2]}"
+          fi
+          python3 -B tools/ci_qualification_identity.py \
+            --prior "$prior" --candidate "$SOURCE_SHA" \
+            --output "$RUNNER_TEMP/mad4b-qualification-input-observation.json"
+          python3 -B tools/ci_dependency_observation.py \
+            --prior "$prior" --candidate "$SOURCE_SHA" \
+            --output "$RUNNER_TEMP/mad4b-ci-dependency-observation.json"
+          python3 -B tools/ci_qualification_plan.py \
+            --prior "$prior" --candidate "$SOURCE_SHA" \
+            --source-observation "$RUNNER_TEMP/mad4b-qualification-input-observation.json" \
+            --dependency-observation "$RUNNER_TEMP/mad4b-ci-dependency-observation.json" \
+            --output "$RUNNER_TEMP/mad4b-ci-qualification-plan.json"
+          # Observation only: never replace exact-head tests or verdict evidence.
+
+      - name: Upload qualification observations
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-ci-qualification-observations-${{ env.SOURCE_SHA }}
+          path: |
+            ${{ runner.temp }}/mad4b-qualification-input-observation.json
+            ${{ runner.temp }}/mad4b-ci-dependency-observation.json
+            ${{ runner.temp }}/mad4b-ci-qualification-plan.json
+            ${{ runner.temp }}/mad4b-ci-runtime-observation.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify baseline-owned feature boundary contract
         shell: bash
         run: |
