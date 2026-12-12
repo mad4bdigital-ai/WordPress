@@ -35266,10 +35266,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-provider-isolation-contract.py",
-        "tests/test_servers_single_owner_convergence.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php"
       ],
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
@@ -35277,7 +35274,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "review_rationale": "Compared exact source against 3cba468ffb034685894767944136dfdccbe26332. Catalog-only observation reuses one full availability/provenance check; existing mutation permission, runtime eligibility and exact target binding checks remain fresh. Tests exercise the actual catalog trait, denied drift and legacy fallback. No owner approval or live authorization claimed.",
-      "execution_note": "Focused hermetic PHP and Python regressions passed on VPS; full CI and live verification remain required."
+      "execution_note": "Same-PR executable hermetic regression covers real catalog, nonmutation filtering, drift denial and legacy fallback. Additional existing acceptance contract, provider isolation and single-owner regressions passed locally; full CI remains required."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-server-write-catalog.php",
@@ -35289,10 +35286,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-provider-isolation-contract.py",
-        "tests/test_servers_single_owner_convergence.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php"
       ],
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
@@ -35300,7 +35294,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "review_rationale": "Compared exact source against b0baf61d42b4409f357801e4013109e2df6b99f1. Catalog-only observation reuses one full availability/provenance check; existing mutation permission, runtime eligibility and exact target binding checks remain fresh. Tests exercise the actual catalog trait, denied drift and legacy fallback. No owner approval or live authorization claimed.",
-      "execution_note": "Focused hermetic PHP and Python regressions passed on VPS; full CI and live verification remain required."
+      "execution_note": "Same-PR executable hermetic regression covers real catalog, nonmutation filtering, drift denial and legacy fallback. Additional existing acceptance contract, provider isolation and single-owner regressions passed locally; full CI remains required."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",

@@ -206,6 +206,13 @@ $fallback = new class {
 	public function mutation_ability_runtime_eligibility( $name ) { ++$this->checks; return new WP_Error( 'fixture_denied' ); }
 };
 $registry->registered[] = $fallback;
+$read_only = new class {
+	public function ability_names() { return array( 'read' => array( 'fixture/read' ), 'write' => array( 'fixture/unregistered' ) ); }
+	public function status() { throw new RuntimeException( 'nonmutation provider status must not be evaluated' ); }
+	public function catalog_write_observation() { throw new RuntimeException( 'nonmutation provider observation must not be evaluated' ); }
+};
+$registry->registered[] = $read_only;
+
 $calls = MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls;
 $projection = Acceptance_Catalog_Fixture::projection();
 assert_true( $calls + 1 === MAD4B_SCP_Live_Acceptance_Observer::$provenance_calls, 'real catalog performs exactly one full scan' );
@@ -215,6 +222,7 @@ MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = false;
 $projection = Acceptance_Catalog_Fixture::projection();
 assert_true( empty( $projection['eligible'] ) && 'mad4b_adapter_unavailable' === $projection['blocked'][$adapter::PROVISION_ABILITY]['runtime_eligibility_code'], 'real catalog retains drift denial' );
 MAD4B_SCP_Live_Acceptance_Observer::$manifest_matches = true;
+array_pop( $registry->registered );
 array_pop( $registry->registered );
 
 $status = $adapter->target_status();
