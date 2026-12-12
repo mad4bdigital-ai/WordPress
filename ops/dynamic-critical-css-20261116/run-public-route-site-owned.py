@@ -16,6 +16,8 @@ import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
 CONFIG=site_config.load_config()
+identity_spec=importlib.util.spec_from_file_location("renderer_runtime_identity",TOOLS/"renderer-runtime-identity.py")
+runtime_identity=importlib.util.module_from_spec(identity_spec);identity_spec.loader.exec_module(runtime_identity)
 SITE_POLICIES=site_config.load_policies()
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
@@ -350,11 +352,7 @@ def approved_native_runtime_sha(site,wp):
     # /worktrees/pr814-* checkout. Worktree GC is NOT source drift.
     # The SHA256 pins below match first-party Git blobs ec5f8cf... (421)
     # and 760d254... (original 422). No dynamic observed-live SHA grant.
-    approved_original_sha={
-        '421-mad4b-public-critical-css-coverage.php':
-            'ae7936c7ad09b059375e1960d4c59144af0b4325933db34bcfa63c26e49233bb',
-        '422-mad4b-public-critical-css-runtime.php':
-            'b5ed9a9629e0a547bf42803b4810b492f73a748eaaad66b5dde6e1961c7713f4'}
+    approved_original_sha=runtime_identity.ORIGINAL_RELEASE
 
     # Both new 421 and new 422 must be installed as one Git-pinned pair.
     # Old exact 421/422 versions are independently supported for rollback.

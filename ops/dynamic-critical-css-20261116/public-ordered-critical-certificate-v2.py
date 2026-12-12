@@ -31,10 +31,11 @@ ordered=module('public-css-dependency-manifest.py','mad4b_multicss_manifest')
 legacy=module('public-route-certificate.py','mad4b_original_queried_object')
 CONTRACT='mad4b.public-critical-css.route-certificate.v2'
 VIEWS=[320,390,414,767,768]
-LIVE_ROOTS={
- '/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content',
- '/opt/wayfa-rebuild-20261102/site-copy/wp-content'
-}
+LIVE_ROOTS=legacy.PUBLICATION_ROOTS
+def publication_root_matches(wp,host):
+    return (str(wp) in LIVE_ROOTS and not Path(wp).is_symlink()
+            and host in legacy.ALLOWED_HOSTS and legacy.SITE_ROOT_HOSTS.get(str(wp))==host)
+
 def sha(data):return hashlib.sha256(data).hexdigest()
 def data(file,limit=2_000_000):
     p=Path(file)
@@ -252,7 +253,7 @@ def certificate(catalog,route,state,job,wp_content,runtime,consumer,*,release_fi
 
 def publish(cert,job,wp_content):
     wp=Path(wp_content)
-    if str(wp) not in LIVE_ROOTS or wp.is_symlink():
+    if not publication_root_matches(wp,cert.get("host")):
         raise ValueError('non-enrolled-live-WordPress-site')
     # Deploying only a Git clone cannot authorize publication into WP.
     runtime=wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
@@ -298,7 +299,7 @@ def publish(cert,job,wp_content):
 def _private_staged_path(cert,wp_content):
     """No candidate marker or CSS is exposed inside the public document root."""
     wp=Path(wp_content)
-    if str(wp) not in LIVE_ROOTS or wp.is_symlink():
+    if not publication_root_matches(wp,cert.get("host")):
         raise ValueError('unenrolled-private-v2-stage')
     base=wp.parent.parent/'operations/css-cron-v1/candidates-v2'
     for parent in [base.parent,base]:
@@ -419,7 +420,7 @@ def finalize_post_release(cert,job,wp_content,*,failed=False,current_state=None)
     if cert.get('contract')!=CONTRACT or cert.get('status')!='released_pending_qa':
         raise ValueError('not-an-active-pending-release')
     wp=Path(wp_content)
-    if str(wp) not in LIVE_ROOTS or wp.is_symlink():
+    if not publication_root_matches(wp,cert.get("host")):
         raise ValueError('non-enrolled-live-site')
     routekey=sha((cert['host']+'|'+cert['language']+'|'+cert['path']+'|'
                   +cert['market_country']+'|'+cert['currency']).encode())
@@ -493,7 +494,7 @@ def revoke_delivered_release(cert,wp_content):
         'certified','released_pending_qa'):
         raise ValueError('unrevocable-v2-state')
     wp=Path(wp_content)
-    if str(wp) not in LIVE_ROOTS or wp.is_symlink():
+    if not publication_root_matches(wp,cert.get("host")):
         raise ValueError('non-enrolled-v2-revoke-site')
     routekey=sha((cert['host']+'|'+cert['language']+'|'+cert['path']+'|'
                   +cert['market_country']+'|'+cert['currency']).encode())
@@ -533,7 +534,7 @@ def main():
     if mode in ('verify','revert','revoke','promote_staged','discard_staged'):
         route_entry=data(route);site_state=data(state)
         host=site_state.get('site_host')
-        if host not in ('wayfatours.com','tours.dev.mad4b.com'):
+        if not publication_root_matches(Path(wp),host):
             raise ValueError('untrusted-post-release-site')
         observer=data(Path(job)/'multi-css-source-report.json')
         if (observer.get('host')!=host

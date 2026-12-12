@@ -11,7 +11,20 @@ CONTRACT='mad4b.public-critical-css.route-certificate.v1'
 CATALOG='mad4b.public-critical-css.routes.v1'
 QA='mad4b.mobile-critical.qa.v1'
 CANDIDATE='mad4b.mobile-critical.candidates.v1'
-ALLOWED_HOSTS={'tours.dev.mad4b.com','wayfatours.com'}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+# Preserve the existing publication scope; registry alone is not a grant.
+PUBLICATION_ROOTS={
+    '/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content',
+    '/opt/wayfa-rebuild-20261102/site-copy/wp-content',
+}
+SITE_ROOT_HOSTS={str(v[2]):v[0] for v in site_config.load_config().values()}
+ALLOWED_HOSTS={SITE_ROOT_HOSTS[r] for r in PUBLICATION_ROOTS if r in SITE_ROOT_HOSTS}
+
+def publication_root_matches(root,host):
+    return (str(root) in PUBLICATION_ROOTS and not Path(root).is_symlink()
+            and host in ALLOWED_HOSTS and SITE_ROOT_HOSTS.get(str(root))==host)
 ALLOWED_PUBLIC={'page','post','tours-and-activities','properties',
                 'destinations','tour-types','property-types','tour-categories',
                 'category','archive:tours-and-activities','archive:properties'}
@@ -299,12 +312,10 @@ def main():
     if len(sys.argv)!=9:raise ValueError('expected catalog route evidence QA browser state wp-content mode')
     catalogfile,routefile,candidatefile,qafile,browser,statefile,contentroot,mode=sys.argv[1:]
     root=Path(contentroot)
-    if str(root) not in [
-      '/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content',
-      '/opt/wayfa-rebuild-20261102/site-copy/wp-content']:
-        raise ValueError('company-WordPress-root-not-authorized')
     if mode not in ['dryrun','publish']:raise ValueError('unsupported-publishing-mode')
     catalog=load(catalogfile)
+    if not publication_root_matches(root,catalog.get('host')):
+        raise ValueError('company-WordPress-root-not-authorized')
     route=load(routefile)
     candidates=load(candidatefile)
     qa=load(qafile)
