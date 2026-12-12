@@ -220,3 +220,47 @@ add_action('parse_request',static function(){
     $target=mad4b_taxonomy_query_alias_target_v1((string)($_SERVER['REQUEST_URI']??''),$lang);
     if($target!==''&&wp_safe_redirect($target,301,'MAD4B-Taxonomy-Query-Alias'))exit;
 },-1);
+
+/** Exact, site-local redirects for retired public taxonomy archive paths. */
+function mad4b_taxonomy_archive_alias_path_v1(string $uri): string {
+    if($uri===''||strlen($uri)>2048||$uri[0]!=='/'||str_starts_with($uri,'//')||str_contains($uri,'?')||str_contains($uri,'#'))return '';
+    $parts=explode('/',trim($uri,'/'));
+    if(count($parts)<2)return '';
+    foreach($parts as &$part){
+        $part=rawurldecode($part);
+        if($part===''||$part==='.'||$part==='..'||preg_match('~[[:cntrl:][:space:]/%?#]|\\\\~u',$part)!==0)return '';
+    }
+    unset($part);
+    return '/'.implode('/',$parts);
+}
+function mad4b_taxonomy_archive_alias_target_v1(string $uri,string $lang): string {
+    if($lang===''||!defined('ICL_SITEPRESS_VERSION'))return '';
+    $path=mad4b_taxonomy_archive_alias_path_v1($uri);
+    $map=get_option('mad4b_taxonomy_archive_aliases_v1',[]);
+    if($path===''||!is_array($map)||!is_array($map[$lang]??null))return '';
+    $rules=$map[$lang];$r=$rules[$path]??null;
+    if(!is_array($r))return '';
+    $tax=$r['taxonomy']??null;$id=$r['term_id']??null;$slug=$r['slug']??null;
+    if(!is_string($tax)||$tax==='destinations'||!is_string($slug)||$slug===''||!(is_int($id)||(is_string($id)&&ctype_digit($id)))||(int)$id<1)return '';
+    $obj=get_taxonomy($tax);if(!$obj||!$obj->publicly_queryable||!is_array($obj->rewrite))return '';
+    $term=WP_Term::get_instance((int)$id,$tax);
+    if(!$term instanceof WP_Term||$term->taxonomy!==$tax||$term->slug!==$slug)return '';
+    $actual=apply_filters('wpml_element_language_code',null,['element_id'=>(int)$term->term_taxonomy_id,'element_type'=>'tax_'.$tax]);
+    if($actual!==$lang)return '';
+    $url=get_term_link($term,$tax);
+    if(!is_string($url))return '';
+    $home=wp_parse_url((string)get_option('home'));$target=wp_parse_url($url);
+    if(!is_array($home)||!is_array($target)||!isset($home['scheme'],$home['host'],$target['scheme'],$target['host'])||!in_array(strtolower($target['scheme']),['http','https'],true)||strtolower($home['scheme'])!==strtolower($target['scheme'])||strtolower($home['host'])!==strtolower($target['host'])||($home['port']??null)!==($target['port']??null)||isset($target['query'])||isset($target['fragment'])||isset($target['user'])||isset($target['pass']))return '';
+    $canonical=mad4b_taxonomy_archive_alias_path_v1($target['path']??'');
+    if($canonical===''||$canonical===$path||array_key_exists($canonical,$rules)||dirname($canonical)!==dirname($path))return '';
+    // Scope changes to the former leaf slug, not a different archive or locale.
+    if(basename($canonical)!==rawurldecode($slug))return '';
+    return $url;
+}
+add_action('template_redirect',static function():void{
+    if(is_admin()||wp_doing_ajax()||!is_404()||is_preview()||!in_array($_SERVER['REQUEST_METHOD']??'',['GET','HEAD'],true))return;
+    $lang=apply_filters('wpml_current_language',null);
+    if(!is_string($lang))return;
+    $url=mad4b_taxonomy_archive_alias_target_v1((string)($_SERVER['REQUEST_URI']??''),$lang);
+    if($url!==''&&wp_safe_redirect($url,301,'MAD4B-Taxonomy-Archive-Alias'))exit;
+},-11998);
