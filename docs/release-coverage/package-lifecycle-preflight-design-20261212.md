@@ -64,3 +64,35 @@ This proposed design does not certify an implementation, release or live site.
 ## Implementation increment
 
 The native plan exposes an additive `package_lifecycle_preflight` observation after the existing plan hash. Source preflight is not archive verification; matching source requests installed readback rather than claiming installation. Unknown authority has its own nonauthorizing route state. Existing admission, permissions, plan binding, lease, rollback and grant logic are unchanged. This increment does not certify a release or authorize deployment.
+
+## Maintenance worklist: authority-review boundary (2026-12-12)
+
+Central's deployed MU-plugin `420-mad4b-host-v3-owner-console.php`
+returns `mad4b_v3_admin_required` from its `view_permission()`
+when a session lacks the authority-console viewing permission. This is
+a denial of access to authority-review data, not evidence of a failed
+archive check or a native installation admission decision.
+
+For the maintenance worklist in every environment:
+
+- Record the authority-review outcome independently of package verification.
+  If that review is not needed for the supported maintenance route, do not
+  request it as a routine prerequisite or count its absence as a package
+  verification failure.
+- Record an unavailable or denied review as such. Do not turn it into
+  evidence that maintenance is authorized or that grants are valid.
+- Use the selected maintenance route's actual authorization and admission
+  requirements, including current site binding, source verification, exact
+  approval where applicable, lease, rollback and runtime readback.
+- An execution denial remains a stop for that operation. Do not substitute
+  a different transport or principal to evade a permission decision.
+- A verified artifact, successful SSH login or verified host identity alone
+  does not prove authorization to replace live plugin files.
+- Preserve the authority-console permission callback and its protections;
+  no grants, policy flags, runtime code or deployment settings change here.
+
+Acceptance: package evidence can be reported independently of an unavailable
+authority-review observation; an unverified maintenance authorization
+cannot be reported as ready to install; a denied authority review continues
+to deny access to its own data. This amendment is an orchestration/runbook
+clarification, not a new installer or a change to admission policy.
