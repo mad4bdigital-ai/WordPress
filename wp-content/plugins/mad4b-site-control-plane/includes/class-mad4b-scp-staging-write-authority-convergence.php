@@ -240,6 +240,81 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 		return class_exists( 'MAD4B_SCP_Governed_Runtime_Gates' ) && MAD4B_SCP_Governed_Runtime_Gates::raw_sql_breakglass_enabled();
 	}
 
+	/**
+	 * Project the live exact-grant snapshot into independent review worklists.
+	 * Identity equality is not semantic equivalence or execution authorization.
+	 * No grant, binding, readiness or executable plan digest is changed.
+	 */
+	public static function capability_delta( $snapshot ) {
+		$out = array(
+			'contract' => 'mad4b.capability-delta-observation.v1',
+			'read_only' => true, 'authorizing' => false, 'mutation_performed' => false,
+			'inventory_complete' => false, 'semantic_equivalence_verified' => false,
+			'automatic_grant_allowed' => false, 'binding_reuse_allowed' => false,
+			'existing_exact_pairs' => array(), 'new_pair_candidates' => array(),
+			'provider_transition_candidates' => array(), 'retirement_candidates' => array(),
+			'blocked_pairs' => array(), 'candidate_binding_match' => false,
+		);
+		if ( ! is_array( $snapshot ) || true !== ( $snapshot['live_write_inventory_complete'] ?? false )
+			|| ! is_array( $snapshot['rows'] ?? null )
+			|| count( $snapshot['rows'] ) !== ( $snapshot['write_tool_count'] ?? null )
+			|| ! is_array( $snapshot['stale_allow_grants'] ?? null )
+			|| ! is_array( $snapshot['unreviewed_stale_allow_grants'] ?? null )
+			|| count( $snapshot['stale_allow_grants'] ) !== ( $snapshot['stale_allow_grants_count'] ?? null )
+			|| count( $snapshot['unreviewed_stale_allow_grants'] ) !== ( $snapshot['unreviewed_stale_allow_grants_count'] ?? null ) ) return $out;
+		$live = array(); $stale = array();
+		foreach ( $snapshot['rows'] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
+				|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+				|| isset( $live[ $row['ability'] ] ) ) return $out;
+			$live[ $row['ability'] ] = $row;
+		}
+		foreach ( array( 'stale_allow_grants', 'unreviewed_stale_allow_grants' ) as $kind ) {
+			foreach ( $snapshot[ $kind ] as $row ) {
+				if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
+					|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
+					|| ! is_int( $row['id'] ?? null ) ) return $out;
+				$row['retirement_reviewed'] = 'stale_allow_grants' === $kind;
+				$stale[ $row['ability'] ][] = $row;
+			}
+		}
+		ksort( $live, SORT_STRING ); ksort( $stale, SORT_STRING );
+		foreach ( $live as $ability => $row ) {
+			$pair = array( 'ability' => $ability, 'provider' => $row['provider'] );
+			if ( true === ( $row['mounted'] ?? false ) && true === ( $row['exact_grant_present'] ?? false )
+				&& 'exact_current_environment' === ( $row['grant_state'] ?? '' ) ) {
+				$out['existing_exact_pairs'][] = $pair;
+			} elseif ( true === ( $row['mounted'] ?? false ) && false === ( $row['exact_grant_present'] ?? null )
+				&& 'missing_exact_grant' === ( $row['grant_state'] ?? '' ) ) {
+				$old = $stale[ $ability ] ?? array();
+				if ( 1 === count( $old ) && $old[0]['provider'] !== $row['provider'] ) {
+					$out['provider_transition_candidates'][] = $pair + array(
+						'previous_provider' => $old[0]['provider'], 'previous_grant_id' => $old[0]['id'],
+						'requires_semantic_review' => true,
+					);
+				} elseif ( empty( $old ) ) {
+					$out['new_pair_candidates'][] = $pair;
+				} else {
+					$out['blocked_pairs'][] = $pair + array( 'reason' => 'ambiguous_previous_grant' );
+				}
+			} else {
+				$out['blocked_pairs'][] = $pair + array( 'reason' => (string) ( $row['grant_state'] ?? 'unknown' ) );
+			}
+		}
+		foreach ( $stale as $ability => $rows ) {
+			usort( $rows, static function ( $a, $b ) { return $a['id'] <=> $b['id']; } );
+			foreach ( $rows as $row ) $out['retirement_candidates'][] = $row + array(
+				'ability_present_in_live_inventory' => isset( $live[ $ability ] ),
+			);
+		}
+		$out['inventory_complete'] = true;
+		$out['candidate_binding_match'] = true === ( $snapshot['candidate_binding']['match'] ?? false );
+		$out['counts'] = array();
+		foreach ( array( 'existing_exact_pairs', 'new_pair_candidates', 'provider_transition_candidates',
+			'retirement_candidates', 'blocked_pairs' ) as $key ) $out['counts'][ $key ] = count( $out[ $key ] );
+		return $out;
+	}
+
 	public static function status() {
 		$write = self::write_plan();
 		$binding = is_array( $write ) && isset( $write['candidate_binding'] ) && is_array( $write['candidate_binding'] ) ? $write['candidate_binding'] : array();
@@ -264,6 +339,7 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			'write_current_readiness_blockers' => is_array( $write ) && isset( $write['current_readiness_blockers'] ) && is_array( $write['current_readiness_blockers'] ) ? $write['current_readiness_blockers'] : array( 'write_reconciliation_plan_unavailable' ),
 			'candidate_binding' => $binding,
 			'write_plan' => is_array( $write ) ? $write : array(),
+			'capability_delta' => self::capability_delta( $write ),
 		);
 	}
 
