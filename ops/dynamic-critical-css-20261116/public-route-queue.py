@@ -25,8 +25,12 @@ def read(file,limit=3000000):
     p=Path(file)
     if p.is_symlink() or not p.is_file() or p.stat().st_size>limit:raise ValueError('untrusted-input-file')
     return json.loads(p.read_text())
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+SITE_HOSTS={k:v[0] for k,v in site_config.load_config().items()}
 def safe_catalog(cat,site):
-    host={'source':'tours.dev.mad4b.com','wayfa':'wayfatours.com'}.get(site)
+    host=SITE_HOSTS.get(site)
     if not host or cat.get('contract')!=CATALOG or cat.get('host')!=host:raise ValueError('foreign-catalog')
     langs=cat.get('wpml_languages',[])
     if not isinstance(langs,list) or not langs or len(langs)>20 or cat.get('default_language') not in langs:raise ValueError('bad-WPML-registry')

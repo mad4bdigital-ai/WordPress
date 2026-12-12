@@ -1,0 +1,17 @@
+{
+  "contract": "mad4b.renderer.site-config.v1",
+  "sites": {
+    "source": {
+      "environment": "staging",
+      "host": "tours.dev.mad4b.com",
+      "php_runtime": "php-wkgtkzta35wkkgouwt6ruljc",
+      "wp_content": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content"
+    },
+    "wayfa": {
+      "environment": "production",
+      "host": "wayfatours.com",
+      "php_runtime": "php-guxhp9y6vgh7oouuw8plxrlr",
+      "wp_content": "/opt/wayfa-rebuild-20261102/site-copy/wp-content"
+    }
+  }
+}

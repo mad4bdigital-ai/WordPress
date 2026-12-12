@@ -12,10 +12,10 @@ spec=importlib.util.spec_from_file_location("public_queue",ROOT/"public-route-qu
 queue=importlib.util.module_from_spec(spec);spec.loader.exec_module(queue)
 publisher_spec=importlib.util.spec_from_file_location('route_certificate',ROOT/'public-route-certificate.py')
 publisher=importlib.util.module_from_spec(publisher_spec);publisher_spec.loader.exec_module(publisher)
-ROOTS={
- "source":("/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content","tours.dev.mad4b.com"),
- "wayfa":("/opt/wayfa-rebuild-20261102/site-copy/wp-content","wayfatours.com")
-}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+ROOTS={k:(str(v[2]),v[0]) for k,v in site_config.load_config().items()}
 def sha(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 def validate(site,root,catalog,route,mode,measured=None):

@@ -10,12 +10,10 @@ from pathlib import Path
 ROOT=Path('/opt/mad4b-company-provisioning')
 TOOLS=Path(__file__).resolve().parent
 IMAGE='mad4b-firecrawl-playwright:20261107-lifecycle-v3'
-CONFIG={
- 'source':('tours.dev.mad4b.com','php-wkgtkzta35wkkgouwt6ruljc',
-           Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content'),'staging'),
- 'wayfa':('wayfatours.com','php-guxhp9y6vgh7oouuw8plxrlr',
-          Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content'),'production')
-}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+CONFIG=site_config.load_config()
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
