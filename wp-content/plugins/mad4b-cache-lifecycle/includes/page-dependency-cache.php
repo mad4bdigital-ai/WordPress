@@ -11,7 +11,7 @@ final class MAD4B_Page_Dependency_Cache {
     const OPTION = 'mad4b_page_dependency_cache_v1';
     const RECEIPTS = 'mad4b_page_dependency_receipts_v1';
     const GROUP = 'mad4b-page-dependency-v1';
-    const MAX_PAGES = 80;
+    const LOOKUP_BATCH = 80;
     private static array $edges = [];
     private static array $queries = [];
     private static string $pageKey = '';
@@ -601,50 +601,57 @@ final class MAD4B_Page_Dependency_Cache {
         return $result;
     }
 
+    /** Exact positive matches, with keyset pagination and bounded SQL packets.
+     * The inventory remains partial when resources or a read fail. No node
+     * epochs are changed until the lookup completes. Unknown page coverage
+     * still requires legacy fallback, even after every observed match is read. */
+    private static function affected_nodes(array $deps): array {
+        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
+        $nodes=[];
+        foreach(array_chunk(array_map([self::class,'hash'],$deps),64) as $hashes){
+            $cursor='';
+            $placeholders=implode(',',array_fill(0,count($hashes),'%s'));
+            do {
+                if(!self::collection_has_headroom())return ['status'=>'graph_lookup_resource_pressure','nodes'=>[]];
+                $sql=$wpdb->prepare(
+                    "SELECT DISTINCT e.page_hash,p.page_path,p.node_kind,p.coverage
+                     FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
+                     WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
+                       AND p.expires_at>UTC_TIMESTAMP() AND e.page_hash>%s
+                     ORDER BY e.page_hash ASC LIMIT ".self::LOOKUP_BATCH,
+                    ...array_merge($hashes,[$cursor]));
+                $rows=$wpdb->get_results($sql,ARRAY_A);
+                if(!is_array($rows)||$wpdb->last_error!==''||count($rows)>self::LOOKUP_BATCH)
+                    return ['status'=>'graph_lookup_failed','nodes'=>[]];
+                foreach($rows as $row){
+                    $hash=$row['page_hash']??'';
+                    if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)||strcmp($hash,$cursor)<=0
+                        ||!is_string($row['page_path']??null)||!in_array($row['node_kind']??null,['page','query'],true)
+                        ||!in_array($row['coverage']??null,['complete','unknown'],true))
+                        return ['status'=>'graph_lookup_inconsistent','nodes'=>[]];
+                    if(isset($nodes[$hash])&&$nodes[$hash]!==$row)
+                        return ['status'=>'graph_lookup_inconsistent','nodes'=>[]];
+                    $nodes[$hash]=$row;$cursor=$hash;
+                }
+            }while(count($rows)===self::LOOKUP_BATCH);
+        }
+        return ['status'=>'ok','nodes'=>array_values($nodes)];
+    }
+
     public static function invalidate(array $deps,string $cause='manual'): array {
         if(!self::ready())return ['status'=>'schema_not_ready','affected'=>0,'fallback'=>true];
         $deps=array_map([self::class,'normalize_dependency'],$deps);
         $deps=array_values(array_unique(array_filter($deps,static fn($d)=>is_string($d)&&
             strlen($d)<=190&&preg_match('/^[a-z0-9:._|\/-]+$/i',$d))));
         if(!$deps)return ['status'=>'unknown','affected'=>0,'fallback'=>true];
-        if(count($deps)>160){
-            self::emergency_guard('dependency_list_overflow');
-            return ['status'=>'dependency_list_overflow','affected'=>0,'fallback'=>true,
+        global $wpdb;$pages=self::table('pages');
+        $lookup=self::affected_nodes($deps);
+        if($lookup['status']!=='ok'){
+            self::emergency_guard($lookup['status']);
+            return ['status'=>$lookup['status'],'affected'=>0,'fallback'=>true,
                 'hybrid_guard_bumped'=>true];
         }
-        $hashes=array_map([self::class,'hash'],$deps);
-        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
-        $placeholders=implode(',',array_fill(0,count($hashes),'%s'));
-        $sql=$wpdb->prepare(
-            "SELECT DISTINCT e.page_hash,p.page_path,p.node_kind,p.coverage
-             FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
-             WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
-               AND p.expires_at>UTC_TIMESTAMP() LIMIT ".(self::MAX_PAGES+1),
-             ...$hashes);
-        $hits=$wpdb->get_results($sql,ARRAY_A);
-        if(!is_array($hits) || $wpdb->last_error!==''){
-            self::emergency_guard('graph_lookup_failed');
-            return ['status'=>'graph_lookup_failed','affected'=>0,'fallback'=>true,
-                'hybrid_guard_bumped'=>true];
-        }
-        $overflow=count($hits)>self::MAX_PAGES;
-        if($overflow){
-            self::emergency_guard('graph_overflow');
-            $pathSql = $wpdb->prepare(
-                "SELECT DISTINCT p.page_path FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
-                 WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
-                 AND p.expires_at>UTC_TIMESTAMP() AND p.node_kind='page'", ...$hashes);
-            $paths = $wpdb->get_col($pathSql);
-            $origin = self::purge_origin($paths ?: [], $deps);
-            $receipt = ['contract'=>'mad4b.page-dependency.invalidate.v1','at'=>gmdate('c'),
-                'cause'=>sanitize_key($cause),'status'=>'graph_overflow','affected'=>0,
-                'fallback'=>true,'hybrid_guard_bumped'=>true,'origin_purge'=>$origin];
-            $existing = (array)get_option(self::RECEIPTS, []);
-            $existing[] = $receipt;
-            update_option(self::RECEIPTS,array_slice($existing,-30),false);
-            do_action('mad4b/page_dependency/invalidation_receipt',$receipt);
-            return $receipt;
-        }
+        $hits=$lookup['nodes'];
         $unknown=false;$changed=[];
         foreach($hits as $row){
             if(($row['coverage']??'unknown')!=='complete')$unknown=true;
