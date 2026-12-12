@@ -3,7 +3,7 @@
 import fcntl,hashlib,importlib.util,json,os,re,subprocess,sys,time
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-spec=importlib.util.spec_from_file_location('mad4b_original_public',HERE/'run-public-route.py')
+spec=importlib.util.spec_from_file_location('mad4b_original_public',HERE/'run-public-route-site-owned.py')
 runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
 isspec=importlib.util.spec_from_file_location('mad4b_original_v2_issuer',HERE/'public-ordered-critical-certificate-v2.py')
 issuer=importlib.util.module_from_spec(isspec);isspec.loader.exec_module(issuer)
@@ -166,6 +166,9 @@ def qa_one(site,folder,doc,only_expired=False):
         current=next((x for x in runner.catalog(php,host)['routes']
                       if x.get('route_key')==route['route_key']),None)
         if current!=route:raise ValueError('original-route-changed-before-postrelease-QA')
+        before_qa=runner.graph_postrelease_state(measured,php,host,environment,route)
+        if not issuer.post_release_graph_matches(cert,before_qa):
+            raise ValueError('bulk-graph-revision-changed-before-QA')
         runner.browser(route,wp,host,environment,'verify-ordered-css.js',
           folder/'bulk-ordered-qa.log',{'MAD4B_WIDTHS':'320,390,414,767,768'},limit=260)
         runner.browser(route,wp,host,environment,'verify-native-ordered-critical.js',
@@ -184,7 +187,13 @@ def qa_one(site,folder,doc,only_expired=False):
         current=next((x for x in runner.catalog(php,host)['routes']
                      if x.get('route_key')==route['route_key']),None)
         if current!=route:raise ValueError('route-revision-changed-during-QA')
-        runner.run(args+['verify'],timeout=42)
+        post_state=runner.graph_postrelease_state(measured,php,host,environment,route)
+        if not issuer.post_release_graph_matches(cert,post_state):
+            raise ValueError('bulk-graph-revision-changed-during-QA')
+        post_file=folder/'measured-site-v2-postrelease.json'
+        atomic(post_file,post_state)
+        verify_args=list(args);verify_args[4]=str(post_file)
+        runner.run(verify_args+['verify'],timeout=42)
         phase='revoke'
         final=read(path)
         if (final.get('status')!='certified'
