@@ -77,7 +77,9 @@ $assert( is_wp_error($r) && $r->get_error_code()==='mad4b_forward_archive_guarde
 unlink( $tmp );
 $apply = new ReflectionMethod( 'MAD4B_SCP_Self_Update', 'apply_verified_archive' );
 $r = $apply->invoke( null, '/nonexistent/mad4b-failclosed.zip', array('source_commit_sha'=>str_repeat('a',40)), 'governed_native_release_pull', '', array() );
-$assert( is_wp_error($r) && $r->get_error_code()==='mad4b_release_preflight_verifier_missing', 'unknown host signature authority denies before backup/replacement' );
+$assert( is_wp_error($r) && $r->get_error_code()==='mad4b_official_release_source_required', 'incomplete official identity denies before network, backup or replacement' );
+$r = $apply->invoke( null, '/nonexistent/mad4b-failclosed.zip', $identity, 'governed_staging_candidate_upload', '', array() );
+$assert( is_wp_error($r) && $r->get_error_code()==='mad4b_release_preflight_verifier_missing', 'candidate missing original source proof denies before backup/replacement' );
 
 // Isolated authorization class load: read-only structural dependencies are
 // deliberately predeclared so their unrelated WordPress bootstrap is not run.

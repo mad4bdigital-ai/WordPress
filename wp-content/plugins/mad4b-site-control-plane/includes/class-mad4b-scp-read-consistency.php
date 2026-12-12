@@ -953,6 +953,11 @@ final class MAD4B_SCP_Read_Consistency {
 			'full_runtime_hash_validation_deferred', 'deep_authority_scan_deferred',
 			'live_skill_evaluation_deferred', 'runtime_catalog_rebuild_deferred',
 			'recorded_ready', 'current_candidate_match', 'effective_skill_ready', 'effective_skill_ready_scope', 'candidate_identity_bound_ready', 'live_skill_ready', 'recorded_source_commit_sha', 'recorded_build_fingerprint',
+			'skill_capability_evidence_scope',
+			'live_skill_catalog_read_ready', 'live_skill_local_operations_ready',
+			'live_skill_external_app_projection_ready', 'live_skill_authoring_ready',
+			'recorded_skill_catalog_read_ready', 'recorded_skill_local_operations_ready',
+			'recorded_skill_external_app_projection_ready', 'recorded_skill_authoring_ready',
 			'persisted_authority_ready', 'effective_authority_ready',
 			'read_your_writes', 'database_dropin_present', 'database_dropin_observer_certified', 'database_dropin_ownership', 'observer_dropin_certified',
 			'blocker', 'certified_adapter_version', 'runtime_adapter_version', 'adapter_version_match', 'successor_certification_state',
@@ -1566,6 +1571,17 @@ final class MAD4B_SCP_Read_Consistency {
 		);
 	}
 
+	/** Distinguish recorded capability evidence from fresh read-only inspection. */
+	private static function skill_capability_projection( array $status, $live ) {
+		$dimensions = is_array( $status['capability_readiness'] ?? null ) ? $status['capability_readiness'] : array();
+		$result = array( 'skill_capability_evidence_scope' => $live ? 'live_read_only_inspection' : 'historical_checkpoint_only' );
+		foreach ( array( 'catalog_read_ready', 'local_operations_ready', 'external_app_projection_ready', 'authoring_ready' ) as $key ) {
+			$value = $dimensions[$key] ?? null;
+			$result[($live ? 'live_skill_' : 'recorded_skill_') . $key] = is_bool( $value ) ? $value : null;
+		}
+		return $result;
+	}
+
 	private static function skills_projection() {
 		$status = class_exists( 'MAD4B_SCP_Skill_Runtime_Certification' ) && method_exists( 'MAD4B_SCP_Skill_Runtime_Certification', 'persisted_status' )
 			? MAD4B_SCP_Skill_Runtime_Certification::persisted_status()
@@ -1578,6 +1594,7 @@ final class MAD4B_SCP_Read_Consistency {
 			'expected_managed_skill_count', 'source_commit_sha', 'build_fingerprint',
 			'package_manifest_digest', 'artifact_identity', 'observed_at',
 		) );
+		$result += self::skill_capability_projection( is_array( $status ) ? $status : array(), false );
 		$current = class_exists( 'MAD4B_SCP_Live_Acceptance_Observer' ) && method_exists( 'MAD4B_SCP_Live_Acceptance_Observer', 'build_provenance_identity_status' )
 			? MAD4B_SCP_Live_Acceptance_Observer::build_provenance_identity_status()
 			: array();
@@ -1641,7 +1658,8 @@ final class MAD4B_SCP_Read_Consistency {
 			'contract', 'ready', 'state', 'persistence', 'blocker', 'blockers',
 			'provider_count', 'expected_provider_count', 'managed_skill_count',
 			'expected_managed_skill_count', 'observed_at',
-		) );
+		) ) + self::skill_capability_projection( is_array( $status ) ? $status : array(),
+			'read_only_live_inspection' === ( $status['persistence'] ?? null ) );
 	}
 
 	private static function update_projection() {

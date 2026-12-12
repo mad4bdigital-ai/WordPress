@@ -909,10 +909,24 @@ final class MAD4B_SCP_Self_Update {
 		return $out;
 	}
 
+    /** Shared route declaration for live/cache diagnostics. Never admission. */
+    private static function source_route_observation( $local_route ) {
+        return array(
+            'release_channel_entrypoint' => $local_route ? 'host_pinned_local_git' : 'pointer_first',
+            'manifest_url' => $local_route ? '' : self::MANIFEST_URL,
+            'pointer_url' => $local_route ? '' : self::POINTER_URL,
+            'source_observation' => $local_route ? MAD4B_SCP_Package_Route_Resolver::release_dimensions( 'staging' ) : null,
+            'source_observation_authorizing' => false,
+            'source_verification_is_deployment_admission' => false,
+        );
+    }
+
 	public static function status( $input = array() ) {
 		unset( $input );
 		$current = self::installed_identity();
 		$manifest = self::fetch_manifest();
+        $local_route = self::staging_local_host_route_enabled();
+        $source_route = self::source_route_observation( $local_route );
 		$manifest_error = is_wp_error( $manifest ) ? $manifest->get_error_code() : '';
 		$native_ready = ! is_wp_error( $manifest ) && self::environment_allowed( false );
 		$remote_ready = self::environment_allowed( true ) && current_user_can( 'update_plugins' );
@@ -956,9 +970,12 @@ final class MAD4B_SCP_Self_Update {
 				'modifies_core_update_transients' => false,
 				'automatic_update_enabled' => (bool) $auto_update['effective_enabled'],
 				'automatic_update_observation' => $auto_update,
-				'manifest_url' => self::MANIFEST_URL,
-				'pointer_url' => self::POINTER_URL,
-				'release_channel_entrypoint' => 'pointer_first',
+				'manifest_url' => $source_route['manifest_url'],
+				'pointer_url' => $source_route['pointer_url'],
+				'release_channel_entrypoint' => $source_route['release_channel_entrypoint'],
+                'source_observation' => $source_route['source_observation'],
+                'source_observation_authorizing' => false,
+                'source_verification_is_deployment_admission' => false,
 				'manifest_resolution' => is_wp_error( $manifest ) ? 'unavailable' : self::manifest_resolution( $manifest ),
 				'manifest_state' => is_wp_error( $manifest ) ? 'unavailable' : 'ready',
 				'manifest_error' => $manifest_error,
@@ -1006,12 +1023,12 @@ final class MAD4B_SCP_Self_Update {
 				'generic_raw_sql_breakglass_included' => false,
 			),
 			'governed_native_release_pull' => array(
-				'ready' => (bool) ( $remote_ready && ! is_wp_error( $manifest ) ),
+				'ready' => (bool) ( ! $local_route && $remote_ready && ! is_wp_error( $manifest ) ),
 				'staging_only' => false,
 				'policy' => 'enrolled_managed_write_authority',
-				'fixed_manifest_url' => self::MANIFEST_URL,
-				'fixed_pointer_url' => self::POINTER_URL,
-				'pointer_first' => true,
+				'fixed_manifest_url' => $source_route['manifest_url'],
+				'fixed_pointer_url' => $source_route['pointer_url'],
+				'pointer_first' => ! $local_route,
 				'legacy_fallback_policy' => 'network_or_http_unavailable_only',
 				'caller_url_allowed' => false,
 				'caller_path_allowed' => false,
@@ -1046,9 +1063,7 @@ final class MAD4B_SCP_Self_Update {
 		$manifest = self::cached_manifest();
 		$manifest_error = is_wp_error( $manifest ) ? $manifest->get_error_code() : '';
         $local_route = self::staging_local_host_route_enabled();
-        $source_projection = $local_route
-            ? MAD4B_SCP_Package_Route_Resolver::release_dimensions( 'staging' )
-            : null;
+        $source_route = self::source_route_observation( $local_route );
 		$native_ready = ! is_wp_error( $manifest ) && self::environment_allowed( false );
 		$remote_ready = self::environment_allowed( true ) && current_user_can( 'update_plugins' );
 		$ui_state = self::native_update_ui_state( $manifest );
@@ -1085,10 +1100,11 @@ final class MAD4B_SCP_Self_Update {
 				'continuation_policy' => $continuation_projection,
 				'automatic_update_enabled' => (bool) $auto_update['effective_enabled'],
 				'automatic_update_observation' => $auto_update,
-				'pointer_url' => $local_route ? '' : self::POINTER_URL,
-				'release_channel_entrypoint' => $local_route ? 'host_pinned_local_git' : 'pointer_first',
-                'source_observation' => $source_projection,
+				'pointer_url' => $source_route['pointer_url'],
+				'release_channel_entrypoint' => $source_route['release_channel_entrypoint'],
+                'source_observation' => $source_route['source_observation'],
                 'source_observation_authorizing' => false,
+                'source_verification_is_deployment_admission' => false,
 				'manifest_resolution' => is_wp_error( $manifest ) ? 'not_cached' : self::manifest_resolution( $manifest ),
 				'manifest_state' => is_wp_error( $manifest ) ? 'not_cached' : 'ready',
 				'manifest_error' => $manifest_error,
@@ -1118,9 +1134,8 @@ final class MAD4B_SCP_Self_Update {
 
 		$current = self::installed_identity();
 		$blockers = array();
-        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
-            ? MAD4B_Release_Source_Admission::check( (string) $identity['source_commit_sha'] ) : array();
-        if ( empty( $source_preflight['preflight_ready'] ) )
+        $source_preflight = $staging_candidate ? self::source_admission_preflight( $identity ) : array();
+        if ( $staging_candidate && true !== ( $source_preflight['preflight_ready'] ?? false ) )
             $blockers[] = 'signed_source_reconciliation_preflight_required';
 		$release_manifest = array();
 		$candidate_source = array();
@@ -1180,6 +1195,11 @@ final class MAD4B_SCP_Self_Update {
 			}
 		}
 
+        if ( ! $staging_candidate ) {
+            $source_preflight = self::official_release_source_preflight( $identity, $release_manifest );
+            if ( true !== ( $source_preflight['preflight_ready'] ?? false ) )
+                $blockers[] = 'official_release_source_required';
+        }
 		$plan = array(
 			'contract' => self::PLAN_CONTRACT,
 			'plugin' => plugin_basename( MAD4B_SCP_FILE ),
@@ -1588,10 +1608,9 @@ final class MAD4B_SCP_Self_Update {
             if ( '' !== $lineage_blocker ) $blockers[] = $lineage_blocker;
 		}
 
-        $source_preflight = class_exists( 'MAD4B_Release_Source_Admission' )
-            ? MAD4B_Release_Source_Admission::check( (string) ( $target['source_commit_sha'] ?? '' ) ) : array();
-        if ( empty( $source_preflight['preflight_ready'] ) )
-            $blockers[] = 'signed_source_reconciliation_preflight_required';
+        $source_preflight = self::official_release_source_preflight( $target, $manifest );
+        if ( true !== ( $source_preflight['preflight_ready'] ?? false ) )
+            $blockers[] = 'official_release_source_required';
 		$continuation_projection = self::continuation_policy_projection();
 		$authority_handoff = isset( $continuation_projection['authority_handoff'] ) && is_array( $continuation_projection['authority_handoff'] )
 			? $continuation_projection['authority_handoff']
@@ -1653,6 +1672,10 @@ final class MAD4B_SCP_Self_Update {
 			return new WP_Error( 'mad4b_self_update_plan_changed', 'Control Plane native release plan changed since review.', array( 'current_plan_sha256' => $plan['plan_sha256'], 'expected_plan_sha256' => $expected ) );
 		}
 		if ( empty( $plan['eligible'] ) ) return new WP_Error( 'mad4b_self_update_preflight_blocked', 'Control Plane native release preflight blocked the mutation.', array( 'blockers' => $plan['blockers'] ) );
+        if ( $bootstrap_revalidate ) {
+            $bootstrap_source = self::replacement_source_admission( $plan['target'] );
+            if ( is_wp_error( $bootstrap_source ) ) return $bootstrap_source;
+        }
 
 		$manifest = self::fetch_manifest( true );
 		if ( is_wp_error( $manifest ) ) return $manifest;
@@ -2585,15 +2608,94 @@ final class MAD4B_SCP_Self_Update {
     }
 
     /**
-     * Source trust boundary, independent of the request principal and installer.
-     * The enrolled source verifier remains the only admitted provider; neither
-     * a WordPress user nor a local build receipt substitutes for its proof.
-     * A future provider must be separately qualified before it can be used.
+     * Common source policy for every managed replacement plan.
+     * Verification observations are deliberately not admissions. An alternative
+     * provider must establish trusted source and site-bound replacement evidence
+     * before the execution policy can change.
      */
-    private static function replacement_source_admission( array $target ) {
+    private static function source_admission_preflight( array $target ) {
+        $sha = $target['source_commit_sha'] ?? '';
+        $blocked = array(
+            'preflight_ready' => false,
+            'authorizing' => false,
+            'blockers' => array( 'source_admission_provider_unavailable' ),
+        );
+        if ( ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{40}$/D', $sha ) ) {
+            $blocked['blockers'] = array( 'exact_source_commit_required' );
+            return $blocked;
+        }
+        if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'check' ) ) ) return $blocked;
+        $result = MAD4B_Release_Source_Admission::check( $sha );
+        if ( ! is_array( $result ) ) return $blocked;
+        if ( true !== ( $result['preflight_ready'] ?? false ) ) {
+            $result['preflight_ready'] = false;
+        }
+        if ( isset( $result['source_sha'] ) && '' !== $result['source_sha'] && $result['source_sha'] !== $sha ) {
+            $result['preflight_ready'] = false;
+            $blockers = is_array( $result['blockers'] ?? null ) ? $result['blockers'] : array();
+            $result['blockers'] = array_values( array_unique( array_merge( $blockers, array( 'selected_source_sha_mismatch' ) ) ) );
+        }
+        if ( ( $result['authorizing'] ?? false ) !== false ) {
+            $result['preflight_ready'] = false;
+            $blockers = is_array( $result['blockers'] ?? null ) ? $result['blockers'] : array();
+            $result['blockers'] = array_values( array_unique( array_merge( $blockers, array( 'source_observation_claims_authority' ) ) ) );
+        }
+        return $result;
+    }
+
+    /**
+     * Internal projection of the already fetched fixed repository release.
+     * The official workflow verifies release-root trust before publication.
+     * Never accept a caller-provided manifest as a source authorization.
+     */
+    private static function official_release_source_preflight( array $target, $manifest ) {
+        $result = array( 'contract' => 'mad4b.official-release-source-preflight.v1',
+            'provider' => 'github_official_release', 'preflight_ready' => false,
+            'source_sha' => '', 'authorizing' => false,
+            'blockers' => array( 'official_release_source_required' ) );
+        if ( ! is_array( $manifest ) || ! $manifest ) return $result;
+        if ( 'pointer_immutable' !== self::manifest_resolution( $manifest ) ) {
+            $result['blockers'] = array( 'immutable_release_pointer_required' );
+            return $result;
+        }
+        $valid = self::validate_manifest( $manifest );
+        if ( is_wp_error( $valid ) || ! self::trusted_master_release_candidate( $target, $manifest ) ) {
+            $result['blockers'] = array( 'official_release_identity_mismatch' );
+            return $result;
+        }
+        $result['preflight_ready'] = true;
+        $result['source_sha'] = $manifest['source_commit_sha'];
+        $result['archive_sha256'] = $manifest['archive_sha256'];
+        $result['release_verdict_run_id'] = $manifest['release_verdict_run_id'];
+        $result['blockers'] = array();
+        return $result;
+    }
+
+    /** Normal official updates use the existing published release trust.
+     * Special candidate, recovery and bootstrap operations retain their
+     * original admission requirements; no fallback on a failed source check.
+     */
+    private static function replacement_source_admission( array $target, $channel = '' ) {
         $sha = $target['source_commit_sha'] ?? '';
         if ( ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{40}$/D', $sha ) )
             return new WP_Error( 'mad4b_self_update_target_source_invalid', 'Exact source commit is required.' );
+        if ( in_array( $channel, array( 'wordpress_admin_plugin_update', 'governed_native_release_pull', 'governed_file_upload' ), true ) ) {
+            foreach ( array( 'archive_sha256', 'build_fingerprint', 'package_manifest_digest' ) as $field ) {
+                if ( ! is_string( $target[ $field ] ?? null ) || ! preg_match( '/^[a-f0-9]{64}$/D', $target[ $field ] ) )
+                    return new WP_Error( 'mad4b_official_release_source_required', 'Exact official package identity required.' );
+            }
+            if ( ! is_string( $target['version'] ?? null ) || '' === $target['version']
+                || ! is_int( $target['size_bytes'] ?? null ) || $target['size_bytes'] < 1
+                || $target['size_bytes'] > self::MAX_UPLOAD_BYTES )
+                return new WP_Error( 'mad4b_official_release_source_required', 'Exact official package version and size required.' );
+            // Reacquire the official manifest from the fixed repository rather
+            // than trusting target flags, transient state or a local receipt.
+            $manifest = self::fetch_manifest( true );
+            $proof = self::official_release_source_preflight( $target, $manifest );
+            if ( true !== $proof['preflight_ready'] )
+                return new WP_Error( 'mad4b_official_release_source_required', 'Exact current official release required.', $proof );
+            return true;
+        }
         if ( ! is_callable( array( 'MAD4B_Release_Source_Admission', 'require_for_release' ) ) )
             return new WP_Error( 'mad4b_release_preflight_verifier_missing', 'Signed Host source preflight is required.' );
         $proof = MAD4B_Release_Source_Admission::require_for_release( $sha );
@@ -2626,7 +2728,7 @@ final class MAD4B_SCP_Self_Update {
         if ( is_wp_error( $principal_admission ) ) return $principal_admission;
         // Package-source admission is separate from actor admission.
         // All existing channels still require the original source proof.
-        $source_admission = self::replacement_source_admission( $target );
+        $source_admission = self::replacement_source_admission( $target, $channel );
         if ( is_wp_error( $source_admission ) ) return $source_admission;
         // The same fail-closed check applies to Native, upload, bootstrap,
         // cron recovery and Selected-HEAD: never silently replace new guards.
@@ -3080,12 +3182,16 @@ final class MAD4B_SCP_Self_Update {
 	}
 
 	private static function fetch_release_json( $url, $max_bytes, $kind, $cache_bust = false ) {
+        if ( ! function_exists( 'wp_safe_remote_get' ) )
+            return new WP_Error( 'mad4b_self_update_release_http_unavailable', 'Safe WordPress HTTP client unavailable.' );
 		$request_url = $cache_bust ? self::cache_busted_url( $url ) : (string) $url;
 		$response = wp_safe_remote_get(
 			$request_url,
 			array(
 				'timeout' => 12,
 				'redirection' => 3,
+                'sslverify' => true,
+                'limit_response_size' => (int) $max_bytes + 1,
 				'user-agent' => 'MAD4B-Site-Control-Plane/' . MAD4B_SCP_VERSION,
 				'headers' => array(
 					'Accept' => 'application/json',
@@ -3320,10 +3426,14 @@ final class MAD4B_SCP_Self_Update {
 			}
 			$adapter_parts = wp_parse_url( $adapter_url );
 			$expected_adapter_path = '/WordPress/mcp-adapter/releases/download/v' . $adapter_version . '/mcp-adapter.zip';
+			$expected_directory_path = '/plugin/mcp-adapter.' . $adapter_version . '.zip';
+			$adapter_host = is_array( $adapter_parts ) ? strtolower( (string) ( $adapter_parts['host'] ?? '' ) ) : '';
+			$adapter_path = is_array( $adapter_parts ) ? (string) ( $adapter_parts['path'] ?? '' ) : '';
+			$adapter_source_matches = ( 'github.com' === $adapter_host && $expected_adapter_path === $adapter_path )
+				|| ( 'downloads.wordpress.org' === $adapter_host && $expected_directory_path === $adapter_path );
 			if ( ! is_array( $adapter_parts )
 				|| 'https' !== ( isset( $adapter_parts['scheme'] ) ? strtolower( (string) $adapter_parts['scheme'] ) : '' )
-				|| 'github.com' !== ( isset( $adapter_parts['host'] ) ? strtolower( (string) $adapter_parts['host'] ) : '' )
-				|| $expected_adapter_path !== ( isset( $adapter_parts['path'] ) ? (string) $adapter_parts['path'] : '' )
+				|| ! $adapter_source_matches
 				|| ! empty( $adapter_parts['user'] ) || ! empty( $adapter_parts['pass'] ) || ! empty( $adapter_parts['port'] )
 				|| ! empty( $adapter_parts['query'] ) || ! empty( $adapter_parts['fragment'] ) ) {
 				return new WP_Error( 'mad4b_self_update_runtime_release_set_adapter_url_invalid', 'Runtime release-set MCP Adapter package URL is outside the certified upstream release channel.' );

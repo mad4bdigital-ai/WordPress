@@ -6,8 +6,32 @@ final class MAD4B_SCP_Package_Route_Resolver {
     public static function local_source_selected() {
         return !defined('MAD4B_SCP_RELEASE_SOURCE_PROVIDER') || constant('MAD4B_SCP_RELEASE_SOURCE_PROVIDER')!=='github';
     }
+    /**
+     * Normal official updates default to the published repository channel
+     * only when no source has been explicitly selected. Preserve stored
+     * Local Git / candidate choices and fail closed on malformed settings.
+     * Selected-HEAD retains its separate existing explicit opt-in policy.
+     */
+    public static function official_release_selected() {
+        if ( defined( 'MAD4B_SCP_RELEASE_SOURCE_PROVIDER' ) )
+            return 'github' === constant( 'MAD4B_SCP_RELEASE_SOURCE_PROVIDER' );
+        if ( ! function_exists( 'get_option' ) ) return false;
+        $stored = get_option( 'mad4b_release_source_request_v1', null );
+        $selector = 'MAD4B_Release_Source_Admission';
+        if ( is_callable( array( $selector, 'request' ) ) ) {
+            $request = $selector::request();
+            if ( ! is_array( $request ) ) return false;
+            if ( ! empty( $request ) ) {
+                $selection = self::source_selection( $request );
+                return $selection['selection_valid'] && 'github_master' === $selection['kind'];
+            }
+        }
+        // A missing selector must not hide an existing or invalid setting.
+        return null === $stored;
+    }
+
     public static function staging_local_route() {
-        if(!self::local_source_selected())return false;
+        if(self::official_release_selected())return false;
         if(function_exists('wp_get_environment_type') && wp_get_environment_type()==='staging')return true;
         if(is_callable(array('MAD4B_SCP_Site_Profile','environment_resolution'))) {
             $site=MAD4B_SCP_Site_Profile::environment_resolution();
@@ -128,6 +152,23 @@ final class MAD4B_SCP_Package_Route_Resolver {
             'contract'=>'mad4b.release-route-dimensions.v1',
             'source'=>['kind'=>$source,'reference'=>$reference,'selection_valid'=>$selection_valid,
                 'immutable_source_verified'=>false,'local_observation'=>$local_observation],
+            // Verification providers are declared independently of deployment admission.
+            // Availability of the external CLI is not observed by WordPress.
+            'source_verification_providers'=>[
+                ['id'=>'exact_git_archive','source_compatible'=>$source==='local_integration',
+                    'verification_boundary'=>'external_cli','runtime_availability_verified'=>false,
+                    'host_signature_required_for_observation'=>false,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+                ['id'=>'github_release','source_compatible'=>$github_source,
+                    'verification_boundary'=>'external_release_verifier','runtime_availability_verified'=>false,
+                    'cryptographic_attestation_required_for_verified_release'=>true,
+                    'host_signature_required_for_observation'=>false,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+                ['id'=>'legacy_host_preflight','source_compatible'=>$selection_valid,
+                    'verification_boundary'=>'enrolled_host','runtime_availability_verified'=>false,
+                    'host_signature_required_for_observation'=>true,'deployment_policy_evaluated'=>false,
+                    'execution_authorized'=>false],
+            ],
             'build_providers'=>[
                 ['id'=>'host_local_builder','source_compatible'=>$source==='local_integration',
                     'provider_registration_verified'=>false,'requires_exact_host_source'=>true],
@@ -190,23 +231,36 @@ final class MAD4B_SCP_Package_Route_Resolver {
         $route = 'none';
         $ability = '';
         $blockers = array();
+        // Match Self Update's existing explicit GitHub selection. The
+        // resolver cannot change a site's configured source or grant access.
+        $official = $self && self::official_release_selected();
+        $host = $self && ! $official;
         if ( '' === $target ) {
             $blockers[] = 'target_required';
         } elseif ( $self ) {
             // Local-first Host release router: the Host is the source resolver,
             // WordPress remains a non-authorizing consumer of signed handoffs.
             // No user path, direct archive, or unsigned Git receipt is accepted.
-            $route = 'control_plane_host_local_git';
-            // A Host operation is not a registered WordPress Ability.
-            $ability = '';
+            $route = $official ? 'control_plane_official_release' : 'control_plane_host_local_git';
+            // An explicit official source points to the dedicated native
+            // planner, not the third-party provider installer.
+            $ability = $official ? 'mad4b/control-plane-native-plan' : '';
         } elseif ( is_array( $certified_providers ) && array_key_exists( $target, $certified_providers ) ) {
             $route = 'certified_provider_package';
             $ability = 'mad4b/plugin-package-plan';
         } else {
             $blockers[] = 'uncertified_provider';
         }
-        if ( 'staging' !== $environment ) $blockers[] = 'staging_required';
-        if ( $self ) $blockers[] = 'independent_host_signed_release_required';
+        if ( $official ) {
+            if ( ! in_array( $environment, array( 'local', 'development', 'staging', 'production' ), true ) )
+                $blockers[] = 'environment_unverified';
+            // This is guidance only. The native planner must evaluate
+            // the release, lineage, actor and environment requirements.
+            $blockers[] = 'dedicated_native_plan_required';
+        } else {
+            if ( 'staging' !== $environment ) $blockers[] = 'staging_required';
+            if ( $host ) $blockers[] = 'independent_host_signed_release_required';
+        }
         return array(
             'contract' => 'mad4b.package-route-resolution.v1',
             'target' => $target,
@@ -215,12 +269,12 @@ final class MAD4B_SCP_Package_Route_Resolver {
             'plan_ability' => $ability,
             'blockers' => $blockers,
             'eligible_to_plan' => '' !== $ability && empty( $blockers ),
-            'source_provider' => $self ? 'host_pinned_local_git' : 'certified_provider_registry',
-            'host_operation_id' => $self ? 'host.source.release' : '',
-            'host_route_is_external' => $self,
+            'source_provider' => $official ? 'github_official_release' : ( $host ? 'host_pinned_local_git' : 'certified_provider_registry' ),
+            'host_operation_id' => $host ? 'host.source.release' : '',
+            'host_route_is_external' => $host,
             'remote_git_required' => false,
             'github_fallback_automatic' => false,
-            'host_release_signed_required' => $self,
+            'host_release_signed_required' => $host,
             'host_release_certified' => false,
             'site_write_authorized' => false,
             'route_is_authority' => false,

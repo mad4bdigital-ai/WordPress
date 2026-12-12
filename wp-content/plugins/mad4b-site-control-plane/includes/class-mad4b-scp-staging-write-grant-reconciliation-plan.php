@@ -174,6 +174,28 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 		return $blockers;
 	}
 
+	/** Observe the account lifecycle separately from the exact grant target.
+	 * A dynamically authenticated user must not inherit an unrelated Agent's grants.
+	 * This projection is nonauthorizing and never changes the registry.
+	 */
+	public static function binding_recovery_state( $agent, $user_id, $enrolled, $bound_user_exists ) {
+		$bound_id = is_array( $agent ) ? (int) ( $agent['wp_user_id'] ?? 0 ) : 0;
+		$state = ! is_array( $agent ) ? 'canonical_agent_missing'
+			: ( $bound_id < 1 ? 'agent_user_unassigned'
+			: ( false === $bound_user_exists ? 'agent_user_deleted'
+			: ( $bound_id !== (int) $user_id ? 'agent_user_mismatch' : 'agent_user_matches' ) ) );
+		return array(
+			'state' => $state,
+			'authenticated_user_enrolled' => true === $enrolled,
+			'next_action' => in_array( $state, array( 'agent_user_unassigned', 'agent_user_deleted' ), true )
+				? 'review_orphaned_agent_and_enroll_authenticated_user_independently'
+				: ( 'agent_user_matches' === $state ? 'validate_exact_subject' : 'inspect_authenticated_subject_binding' ),
+			'grant_transfer_allowed' => false,
+			'authorizing' => false,
+			'mutation_performed' => false,
+		);
+	}
+
 	private static function current_agent() {
 		if ( ! class_exists( 'MAD4B_SCP_Agent_Registry' )
 			|| ! method_exists( 'MAD4B_SCP_Agent_Registry', 'get_agent_by_slug' ) )
@@ -187,7 +209,11 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 				? 'mad4b_grant_local_preview_agent_not_exact'
 				: 'mad4b_grant_reconcile_plan_agent_invalid',
 				'Canonical governed-write agent is not exact for the enrolled owner and environment: ' . implode( ', ', $blockers ),
-				array( 'blockers' => $blockers, 'read_only' => true, 'authorizing' => false ) );
+				array( 'blockers' => $blockers, 'read_only' => true, 'authorizing' => false,
+				'binding_recovery' => self::binding_recovery_state( $agent, get_current_user_id(),
+					MAD4B_SCP_Site_Profile::user_is_enrolled( get_current_user_id() ),
+					is_array( $agent ) && (int) ( $agent['wp_user_id'] ?? 0 ) > 0 && function_exists( 'get_userdata' )
+						? (bool) get_userdata( (int) $agent['wp_user_id'] ) : null ) ) );
 		if ( self::$local_owner_preview ) return $agent;
 		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) )
 			return new WP_Error( 'mad4b_grant_reconcile_plan_identity_unavailable', 'Verified OAuth identity context unavailable.' );
@@ -235,6 +261,8 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan {
 				'mad4b_grant_reconcile_plan_oauth_identity_required', 'mad4b_grant_reconcile_plan_subject_agent_mismatch' );
 			$out['reason'] = in_array( $code, $known_codes, true ) ? $code : 'actor_resolution_failed';
 			$data = $agent->get_error_data();
+			if ( is_array( $data ) && is_array( $data['binding_recovery'] ?? null ) )
+				$out['binding_recovery'] = $data['binding_recovery'];
 			if ( 'mad4b_grant_reconcile_plan_agent_invalid' === $code && is_array( $data ) && is_array( $data['blockers'] ?? null ) ) {
 				foreach ( array( 'canonical_agent_missing', 'canonical_agent_invalid', 'agent_not_enabled',
 					'agent_environment_mismatch', 'agent_user_mismatch', 'authenticated_user_not_enrolled' ) as $blocker ) {
