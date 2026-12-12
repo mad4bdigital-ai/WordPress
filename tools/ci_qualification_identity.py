@@ -78,7 +78,8 @@ def runtime_identity(value):
 def observe(repo, prior, candidate, roots=(), prior_runtime=None, candidate_runtime=None):
     roots = scope_roots(roots)
     old_tree, new_tree = commit_tree(repo, prior), commit_tree(repo, candidate)
-    a, b = entries(repo, old_tree, roots), entries(repo, new_tree, roots)
+    a = entries(repo, old_tree, roots)
+    b = a if old_tree == new_tree else entries(repo, new_tree, roots)
     old, new = {r[0]: r[1:] for r in a}, {r[0]: r[1:] for r in b}
     changed = sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
     missing = [r for r in roots if not any(k == r or k.startswith(r + "/") for k in old)

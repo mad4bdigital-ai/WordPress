@@ -177,7 +177,9 @@ def compare_inventories(a, b, workflows=()):
     rows = []
     for workflow in selected:
         old, wa = a.closure(workflow)
-        new, wb = b.closure(workflow)
+        # Identical Git trees have identical lexical dependency observations.
+        # Reuse only the analysis computation, not CI job results.
+        new, wb = (old, wa) if a.tree == b.tree else b.closure(workflow)
         observed = old | new
         affected = sorted(changed & observed)
         added, removed = sorted(new - old), sorted(old - new)
