@@ -288,19 +288,24 @@ final class MAD4B_Page_Dependency_Cache {
         if(!$tax||!$object||empty($object->public))return;
         $all=array_values(array_unique(array_filter(array_map('absint',
             array_merge((array)$ttids,(array)$oldTtids)))));
-        $all=array_slice($all,0,120);
         if(!$all)return;
         global $wpdb;
-        $placeholders=implode(',',array_fill(0,count($all),'%d'));
-        $termIds=$wpdb->get_col($wpdb->prepare(
-            "SELECT term_id FROM {$wpdb->term_taxonomy}
-             WHERE term_taxonomy_id IN ($placeholders)",...$all));
         $deps=['post:'.$postId,'query_pt:'.$type,'query_taxonomy:'.$tax];
-        foreach((array)$termIds as $tid){
-            $tid=absint($tid);
-            $deps[]='term:'.$tax.':'.$tid;
-            $deps[]='query_tax:'.$tax.':'.$tid;
+        $incomplete=false;
+        foreach(array_chunk($all,64) as $chunk){
+            if(!self::collection_has_headroom()){$incomplete=true;break;}
+            $placeholders=implode(',',array_fill(0,count($chunk),'%d'));
+            $termIds=$wpdb->get_col($wpdb->prepare(
+                "SELECT term_id FROM {$wpdb->term_taxonomy}
+                 WHERE taxonomy=%s AND term_taxonomy_id IN ($placeholders)",$tax,...$chunk));
+            if(!is_array($termIds)||$wpdb->last_error!==''||count($termIds)!==count($chunk))$incomplete=true;
+            foreach((array)$termIds as $tid){
+                $tid=absint($tid);if(!$tid){$incomplete=true;continue;}
+                $deps[]='term:'.$tax.':'.$tid;
+                $deps[]='query_tax:'.$tax.':'.$tid;
+            }
         }
+        if($incomplete&&self::ready())self::emergency_guard('term_membership_lookup_incomplete');
         self::invalidate($deps,'object_terms_change');
     }
     private static function query_signature($query): array {
@@ -541,7 +546,7 @@ final class MAD4B_Page_Dependency_Cache {
     }
     private static function persist_node(string $hash,string $path,string $lang,string $device,
                                          string $kind,array $deps,bool $complete): bool {
-        if(!self::ready()||!$deps||!self::collection_revision_matches())return false;
+        if(!self::ready()||!$deps||self::$collectionRevision===null)return false;
         global $wpdb;
         $pages=self::table('pages');$edges=self::table('edges');
         // Query governor permits up to 30-day cache TTL. Keep query epochs
@@ -554,7 +559,12 @@ final class MAD4B_Page_Dependency_Cache {
         // distributed page-render lock. Existing Nginx lock remains independent.
         $lock='persist-'.$hash;
         $throttle='persist-throttle-'.$hash;
-        if(wp_cache_get($throttle,self::GROUP))return false;
+        // A page's old throttle must not suppress the first observation of
+        // a new source revision. Preserve query-node throttle semantics.
+        $throttleValue=$kind==='page'?self::source_stamp(self::$collectionRevision):1;
+        $previousThrottle=wp_cache_get($throttle,self::GROUP);
+        if($kind==='page'?$previousThrottle===$throttleValue:(bool)$previousThrottle)return false;
+        if(!self::collection_revision_matches())return false;
         if($kind==='query') {
             // Bound steady-state MariaDB growth. Existing verified query
             // nodes can be refreshed even after the cap is reached.
@@ -591,7 +601,7 @@ final class MAD4B_Page_Dependency_Cache {
                 $wpdb->query('ROLLBACK');return false;
             }
             if ($wpdb->query('COMMIT') === false) { $wpdb->query('ROLLBACK'); return false; }
-            wp_cache_set($throttle,1,self::GROUP,$kind==='query'?1800:120);
+            wp_cache_set($throttle,$throttleValue,self::GROUP,$kind==='query'?1800:120);
             if($kind==='query')wp_cache_delete('query-node-budget',self::GROUP);
             return true;
         }finally{wp_cache_delete($lock,self::GROUP);}
@@ -891,9 +901,19 @@ final class MAD4B_Page_Dependency_Cache {
         foreach((array)$taxonomies as $tax){
             $deps[]='query_taxonomy:'.$tax;
             $terms=wp_get_object_terms($postId,$tax,['fields'=>'ids']);
-            if(is_wp_error($terms))continue;
-            foreach(array_slice((array)$terms,0,40) as $term)
-                $deps[]='query_tax:'.$tax.':'.absint($term);
+            if(is_wp_error($terms)){
+                if(self::ready())self::emergency_guard('post_term_lookup_failed');
+                continue;
+            }
+            foreach((array)$terms as $term){
+                if(!self::collection_has_headroom()){
+                    if(self::ready())self::emergency_guard('post_term_lookup_resource_pressure');
+                    break 2;
+                }
+                $tid=absint($term);if(!$tid)continue;
+                $deps[]='term:'.$tax.':'.$tid;
+                $deps[]='query_tax:'.$tax.':'.$tid;
+            }
         }
         self::invalidate($deps,'post_change');
     }

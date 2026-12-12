@@ -187,9 +187,9 @@ $prop('collecting')->setValue(null,true);$prop('edges')->setValue(null,['post:1'
 $c::finish();pd_check($prop('collectionRevisionRejected')->getValue()&&!$prop('collecting')->getValue()&&!$prop('edges')->getValue(),'stale render discarded before graph persistence');
 $prop('collectionRevision')->setValue(null,null);$prop('collectionRevisionRejected')->setValue(null,false);
 // Actual transaction control: the final read must not use an old SQL snapshot.
-function wp_cache_get(...$a){return false;}
+function wp_cache_get(...$a){return $GLOBALS['fixture_cache'][$a[0]]??false;}
 function wp_cache_add(...$a){return true;}
-function wp_cache_set(...$a){return true;}
+function wp_cache_set(...$a){$GLOBALS['fixture_cache'][$a[0]]=$a[1];return true;}
 define('DAY_IN_SECONDS',86400);
 final class RevisionPersistDb {
     public string $prefix='fixture_',$options='fixture_options',$last_error='';
@@ -213,6 +213,7 @@ final class RevisionPersistDb {
 }
 $persist=new ReflectionMethod($c,'persist_node');if(PHP_VERSION_ID<80100)$persist->setAccessible(true);
 foreach([false,true] as $drift){
+    $GLOBALS['fixture_cache']=[];
     $db=new RevisionPersistDb();$db->drift=$drift;$GLOBALS['wpdb']=$db;
     $prop('collectionRevision')->setValue(null,['css_epoch'=>19,'guard_epoch'=>'initial']);
     $result=$persist->invoke(null,$c::hash('page|/|en|mobile'),'/','en','mobile','page',['post:1'=>true],false);
@@ -221,5 +222,43 @@ foreach([false,true] as $drift){
     pd_check(in_array($drift?'ROLLBACK':'COMMIT',$db->calls,true)&&!in_array($drift?'COMMIT':'ROLLBACK',$db->calls,true),'exact commit or rollback');
     pd_check(str_contains($db->calls[count($db->calls)-2],'LOCK IN SHARE MODE'),'locking current read before commit or rollback');
 }
+$prop('collectionRevision')->setValue(null,null);
+// Throttle a matching revision only, not the first render after a source edit.
+$db=new RevisionPersistDb();$GLOBALS['wpdb']=$db;
+$hash=$c::hash('page|/|en|mobile');$throttle='persist-throttle-'.$hash;
+$prop('collectionRevision')->setValue(null,['css_epoch'=>19,'guard_epoch'=>'initial']);
+$GLOBALS['fixture_cache']=[$throttle=>'source_revision:'.$c::hash(serialize([18,'initial']))];
+pd_check($persist->invoke(null,$hash,'/','en','mobile','page',['post:1'=>true],false),'old throttle cannot delay a new revision');
+pd_check($GLOBALS['fixture_cache'][$throttle]==='source_revision:'.$c::hash(serialize([19,'initial'])),'new throttle binds current revision');
+$db->calls=[];pd_check(!$persist->invoke(null,$hash,'/','en','mobile','page',['post:1'=>true],false)&&!$db->calls,'same revision throttle avoids database work');
+// Old/new membership across the former 120 and 40 term caps.
+function get_post_type_object($type){return (object)['public'=>true];}
+function get_permalink($id){return false;}
+function get_term_link($id,$tax){return false;}
+function wp_is_post_revision($id){return false;}
+function get_object_taxonomies($type,$output){return ['destination'];}
+function wp_get_object_terms($id,$tax,$args){return range(1,173);}
+function is_wp_error($x){return false;}
+$GLOBALS['doc_fixture'][1]=native_doc('page',[]);
+final class MembershipDb {
+    public string $prefix='fixture_',$term_taxonomy='fixture_term_taxonomy',$last_error='';
+    public array $batches=[],$deps=[];
+    public bool $missing=false;
+    public function prepare($sql,...$args){return [$sql,$args];}
+    public function get_col($q){
+        [$sql,$args]=$q;pd_check(str_contains($sql,'taxonomy=%s')&&array_shift($args)==='destination','taxonomy bound lookup');
+        pd_check(count($args)<=64,'bounded membership lookup');$this->batches[]=$args;
+        if($this->missing&&count($this->batches)===2)array_pop($args);
+        return $args;
+    }
+    public function get_results($q,$format){[$sql,$args]=$q;array_pop($args);$this->deps=array_merge($this->deps,$args);return [];}
+}
+$db=new MembershipDb();$GLOBALS['wpdb']=$db;$c::terms_changed(1,[],range(1,100),'destination',false,range(80,193));
+pd_check(count($db->batches)===4&&count(array_merge(...$db->batches))===193,'all 193 old/new taxonomy IDs mapped');
+foreach([1,121,193] as $id)pd_check(in_array($c::hash('term:destination:'.$id),$db->deps,true)&&in_array($c::hash('query_tax:destination:'.$id),$db->deps,true),'late term and predicate invalidate');
+$db=new MembershipDb();$GLOBALS['wpdb']=$db;$c::event_post(1);
+pd_check(in_array($c::hash('query_tax:destination:173'),$db->deps,true)&&in_array($c::hash('term:destination:173'),$db->deps,true),'post event includes all terms');
+$db=new MembershipDb();$db->missing=true;$GLOBALS['wpdb']=$db;$before=$c::guard_epoch();$c::terms_changed(1,[],range(1,193),'destination',false,[]);
+pd_check($before!==$c::guard_epoch()&&in_array($c::hash('query_tax:destination:193'),$db->deps,true),'incomplete mapping bumps guard and invalidates known later terms');
 $prop('collectionRevision')->setValue(null,null);
 echo "PAGE_DEPENDENCY_DYNAMIC_DISCOVERY: PASS\n";
