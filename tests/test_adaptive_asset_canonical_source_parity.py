@@ -62,7 +62,19 @@ class AdaptiveSourceOwnership(unittest.TestCase):
     self.assertEqual(len(old_versions),1)
     self.assertEqual(len(new_versions),1)
     self.assertGreaterEqual(tuple(map(int,new_versions[0][1].split(b'.'))),tuple(map(int,old_versions[0][1].split(b'.'))))
-    self.assertEqual(re.sub(pattern,rb'\g<1>VERSION',installed),re.sub(pattern,rb'\g<1>VERSION',current))
+    # Explicitly bound successor: declarations are available to native public
+    # graph consumers, while the original management context gate is unchanged.
+    old=b"// Public page rendering is owned exclusively by MU335, not the management module.\n// Load authoring/notification hooks only in WordPress admin, CLI and REST contexts.\n"
+    new=b"// Public readers reuse the canonical identity and stored dependency parser.\n// Loading these declarations does not register authoring hooks or run a scan.\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-asset-intelligence.php';\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-presentation-discovery.php';\n// Keep authoring/notification hooks confined to admin, CLI, REST and cron.\n"
+    old_requires=b"unset($mad4b_req,$mad4b_rest);\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-asset-intelligence.php';\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-presentation-discovery.php';"
+    self.assertEqual(current.count(old),1)
+    self.assertEqual(current.count(old_requires),1)
+    successor_main=current.replace(old,new,1).replace(old_requires,b"unset($mad4b_req,$mad4b_rest);",1)
+    self.assertEqual(re.sub(pattern,rb'\g<1>VERSION',installed),re.sub(pattern,rb'\g<1>VERSION',successor_main))
+    fixture=ROOT/'wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/public-graph-bootstrap.php'
+    for mode in ('public','production','admin','cli','rest','cron','unsupported'):
+     result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
+     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
    else:
     self.assertEqual((ROOT/p).read_bytes(),current)
   theme_test=subprocess.run(['php',str(ROOT/reviewed[theme]['regression'])],cwd=ROOT,capture_output=True,text=True,timeout=45)
