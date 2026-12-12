@@ -53,4 +53,35 @@ with tempfile.TemporaryDirectory() as root:
  catalog['listing_generation']=1
  assert q.choose(catalog,state,d,now)[0]==route
  print('PASS new listing data automatically requeues native-preferred route')
- print('PASS 5/5 independent negative-QA confidence transitions')
+ catalog['listing_generation']=0
+ write(C,catalog)
+ def scenario(old_dep,new_dep,selected,expected):
+  key=q.source_key(catalog,route,state,old_dep)
+  write(L,{'contract':q.QUEUE,'site':site,'routes':{route['route_key']:{'status':'native_candidate','source_key':key,'depends_on_listings':old_dep,'attempted_at':now-3600,'retry_after':now-30,'failures':1}}})
+  write(J,job(key,selected));result=record(site,C,S,L,J,'native_candidate','listing' if new_dep else 'no-listing')
+  assert result.returncode==0,result.stderr
+  observed=json.loads(L.read_text())['routes'][route['route_key']]
+  assert observed['status']==expected and observed['source_key']==q.source_key(catalog,route,state,new_dep)
+ scenario(False,True,now,'native_candidate')
+ print('PASS changed dependency closure starts independent confidence again')
+ scenario(True,False,now,'native_candidate')
+ print('PASS reverse dependency closure change cannot promote native')
+ scenario(True,True,now-60,'native_candidate')
+ print('PASS sample selected before cooldown is not independent')
+ scenario(True,True,now+86400,'native_candidate')
+ print('PASS future selection timestamp is not independent')
+ prior=q.source_key(catalog,route,state,True)
+ state['qa_policy_sha']='b'*64
+ current=q.source_key(catalog,route,state,True)
+ assert prior!=current and q.source_key(catalog,route,{**state,'qa_policy_sha':'c'*64},True)!=current
+ print('PASS QA policy identity changes invalidate old confidence')
+ state['consumer_v2_sha']='d'*64
+ current2=q.source_key(catalog,route,state,True)
+ assert current2!=current and q.source_key(catalog,route,{**state,'consumer_v2_sha':'e'*64},True)!=current2
+ print('PASS V2 consumer identity changes invalidate old confidence')
+ try:q.source_key(catalog,route,{**state,'consumer_v2_sha':'invalid'},True)
+ except ValueError:print('PASS malformed consumer identity rejected')
+ else:raise AssertionError('invalid consumer identity accepted')
+ assert q.choose(catalog,state,d,now)[0]==route
+ print('PASS legacy terminal negative reopens on upgraded renderer identity')
+ print('PASS 13/13 independent negative-QA confidence transitions')
