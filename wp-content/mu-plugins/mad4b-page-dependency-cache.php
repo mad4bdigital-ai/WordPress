@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Page Dependency Cache Graph
  * Description: Local page, fragment and query dependency index, selective epochs, safe fallback and receipts.
- * Version: 0.5.5
+ * Version: 0.5.6
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Page_Dependency_Cache {
-    const VERSION = '0.5.5';
+    const VERSION = '0.5.6';
     const OPTION = 'mad4b_page_dependency_cache_v1';
     const RECEIPTS = 'mad4b_page_dependency_receipts_v1';
     const GROUP = 'mad4b-page-dependency-v1';
@@ -652,11 +652,29 @@ final class MAD4B_Page_Dependency_Cache {
         return (is_int($duration)||is_float($duration))&&is_finite((float)$duration)&&$duration>=0;
     }
 
-    /** Select the existing native provider, not the environment's label. */
+    /** Both adapters are supported on every site; select an observed local capability. */
+    public static function origin_provider_status(): array {
+        $configured=function_exists('get_option')?get_option('mad4b_cache_origin_provider_v1','auto'):'auto';
+        $endpoint=defined('WP_CONTENT_DIR')?WP_CONTENT_DIR.'/.mad4b-purge/origin.sock':'';
+        if($endpoint!=='')clearstatcache(true,$endpoint);
+        $available=[
+            'path_generation'=>$endpoint!==''&&!is_link($endpoint)&&@filetype($endpoint)==='socket',
+            'native_litespeed_web'=>defined('LSCWP_V')&&function_exists('has_action')&&has_action('litespeed_purge_url')!==false&&is_callable(['MAD4B_Cache_Lifecycle_V1','queue_urls']),
+        ];
+        $selected='unavailable';$reason='no_local_provider';
+        if($configured==='auto'){
+            foreach($available as $provider=>$ready)if($ready){$selected=$provider;$reason='auto_detected';break;}
+        }elseif(is_string($configured)&&array_key_exists($configured,$available)){
+            $reason='configured_provider_unavailable';
+            if($available[$configured]){$selected=$configured;$reason='explicit_selection';}
+        }else{$reason='invalid_provider_configuration';}
+        return ['contract'=>'mad4b.cache.origin-provider-selection.v1',
+            'configured'=>is_string($configured)?$configured:null,
+            'supported'=>array_keys($available),'available'=>$available,'selected'=>$selected,
+            'reason'=>$reason,'provider_receipt_verified'=>false,'fresh_response_verified'=>false];
+    }
     public static function origin_provider(): string {
-        if(defined('WP_CONTENT_DIR')&&@filetype(WP_CONTENT_DIR.'/.mad4b-purge/origin.sock')==='socket')return 'path_generation';
-        if(defined('LSCWP_V')&&has_action('litespeed_purge_url')&&is_callable(['MAD4B_Cache_Lifecycle_V1','queue_urls']))return 'native_litespeed_web';
-        return 'unavailable';
+        return self::origin_provider_status()['selected'];
     }
     private static function origin_url(string $path): ?string {
         if($path===''||!str_starts_with($path,'/')||preg_match('/[?#\\x00-\\x20\\x7f]/',$path)||preg_match('/%(?![a-f0-9]{2})/i',$path))return null;
@@ -986,6 +1004,7 @@ final class MAD4B_Page_Dependency_Cache {
         $out=['contract'=>'mad4b.page-dependency.status.v1','version'=>self::VERSION,
             'policy'=>self::policy(),'schema_ready'=>self::ready(),
             'origin_provider'=>self::origin_provider(),
+            'origin_provider_selection'=>self::origin_provider_status(),
             'fastcgi'=>'path_generation',
             'cache_authority'=>'hybrid_certified_query_or_legacy',
             'hybrid_guard_epoch'=>self::guard_epoch(),

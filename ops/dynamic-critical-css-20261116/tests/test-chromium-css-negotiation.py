@@ -29,7 +29,9 @@ checks=[
    and "el.media==='all'" in verify
    and 'some(x=>x.href?.includes' in verify),
  ('strict QA performance/CLS gates unchanged',
-   'fcpGain >=' in verify and 'lcpReg<=Math.max' in verify and 'variant.cls <=' in verify
+   'performancePolicy.fcpPass(width,ADAPTIVE_MAX,fcpGain)' in verify
+   and 'performancePolicy.lcpPass(baseline.lcp,lcpReg)' in verify
+   and 'performancePolicy.clsPass(baseline.cls,variant.cls)' in verify
    and 'variant.styleLoaded&&variant.cssMedia' in verify),
 ]
 for label,passed in checks:

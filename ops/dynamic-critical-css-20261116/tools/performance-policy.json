@@ -1,0 +1,9 @@
+{
+  "contract": "mad4b.renderer.performance-policy.v1",
+  "active_min_fcp_gain_ms": 150,
+  "inactive_max_fcp_regression_ms": 250,
+  "max_lcp_regression_floor_ms": 400,
+  "max_lcp_regression_fraction": 0.1,
+  "max_cls": 0.1,
+  "max_cls_increase": 0.02
+}

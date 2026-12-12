@@ -12,12 +12,13 @@ ROOT=Path('/opt/mad4b-company-provisioning')
 # Worker helpers and Chromium scripts must come from this immutable release.
 TOOLS=Path(__file__).resolve().parent
 IMAGE='mad4b-firecrawl-playwright:20261107-lifecycle-v3'
-CONFIG={
- 'source':('tours.dev.mad4b.com','php-wkgtkzta35wkkgouwt6ruljc',
-           Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content'),'staging'),
- 'wayfa':('wayfatours.com','php-guxhp9y6vgh7oouuw8plxrlr',
-          Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content'),'production')
-}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+CONFIG=site_config.load_config()
+identity_spec=importlib.util.spec_from_file_location("renderer_runtime_identity",TOOLS/"renderer-runtime-identity.py")
+runtime_identity=importlib.util.module_from_spec(identity_spec);identity_spec.loader.exec_module(runtime_identity)
+SITE_POLICIES=site_config.load_policies()
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
@@ -174,7 +175,7 @@ def public_service_route_scope(cat,service_channels):
     """
     if not isinstance(cat,dict):
         raise ValueError('UNTRUSTED_SERVICE_CATALOG')
-    if cat.get('host')!='wayfatours.com':
+    if service_channels is None:
         return cat
     if (not isinstance(service_channels,dict)
         or set(service_channels)!={'tours','properties'}
@@ -228,11 +229,10 @@ def catalog(php,host):
 if(!class_exists("MAD4B_Public_Critical_CSS_Coverage_V1",false)) exit(3);
 $routes=MAD4B_Public_Critical_CSS_Coverage_V1::catalog();
 $service=null;
-if(($routes["host"]??"")==="wayfatours.com"){
+if(function_exists("service_visibility_active")){
     // This is the first-party service visibility policy used by the
     // site's public pre_get_posts and singular-template HTTP 404 gate.
     // Do not infer visibility from published post status or permalink.
-    if(!function_exists("service_visibility_active"))exit(4);
     $service=["tours"=>(bool)service_visibility_active("tours"),
               "properties"=>(bool)service_visibility_active("properties")];
 }
@@ -243,7 +243,12 @@ echo wp_json_encode(["catalog"=>$routes,"public_service_channels"=>$service],
     out=admitted.get('catalog')
     if not isinstance(out,dict) or out.get('contract')!='mad4b.public-critical-css.routes.v1' or out.get('host')!=host:
         raise ValueError('CATALOG_HOST_UNTRUSTED')
-    return public_service_route_scope(out,admitted.get('public_service_channels'))
+    matches=[policy for (h,_),policy in SITE_POLICIES.items() if h==host]
+    if len(matches)!=1:raise ValueError('CATALOG_HOST_UNTRUSTED')
+    service=admitted.get('public_service_channels')
+    if matches[0]['service_visibility_required'] and service is None:
+        raise ValueError('PUBLIC_SERVICE_POLICY_UNATTESTED')
+    return public_service_route_scope(out,service)
 def jsonsave(p,obj):
     p.write_text(json.dumps(obj,indent=2,sort_keys=True)+'\n')
 def optimizer_bundle_missing(capture_index,route):
@@ -267,27 +272,7 @@ def locked(file):
     f=open(file,'a+');fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB);return f
 
 def approved_browser_network(site,env,script):
-    # Original Chromium's default Docker bridge resolves WCML DE to USD,
-    # while the exact same unauthenticated public request from host/outside
-    # resolves DE to EUR. Only the staging public navigation/QA workload may
-    # use host egress; keep capabilities removed and original browser locks.
-    # All other tenant/workload combinations retain their original network.
-    if site=='tours.dev.mad4b.com' and env=='staging' and script in (
-        'capture.js','verify.js','probe-public.js',
-        'capture-ordered-critical.js','verify-native-ordered-critical.js',
-        'verify-ordered-css.js'):
-        # Original Source LiteSpeed CSS directory is www-data:www-data
-        # (0770). With all Linux capabilities dropped, root-in-container
-        # cannot traverse it without group 33. Grant ONLY the supplemental
-        # group needed by the read-only /source-css capture bind, not the
-        # directory write access or DAC override capabilities.
-        if script=='capture.js':
-            return ['--network=host','--cap-drop=ALL','--group-add=33']
-        return ['--network=host','--cap-drop=ALL']
-    if (site,env) not in [
-        ('tours.dev.mad4b.com','staging'),('wayfatours.com','production')]:
-        raise ValueError('UNAPPROVED_BROWSER_SITE_ENVIRONMENT')
-    return []
+    return site_config.browser_args(SITE_POLICIES,site,env,script)[0]
 
 def browser(job,wp,site,env,script,output,extra=None,limit=1320):
     opts={
@@ -300,17 +285,11 @@ def browser(job,wp,site,env,script,output,extra=None,limit=1320):
       'MAD4B_PUBLIC_CSS_TYPE':job['type'],
     }
     opts.update(extra or {})
-    # Larger Chrome memory only for the Wayfatours ordered multi-CSS
-    # post-release checks; keep Source and original workers unchanged.
-    ordered={'capture-ordered-critical.js','verify-ordered-css.js',
-             'verify-native-ordered-critical.js'}
-    resource=(['--memory=1900m','--cpus=1','--shm-size=256m']
-              if site=='wayfatours.com' and script in ordered
-              else ['--memory=1024m','--cpus=1.3'])
+    network,resource=site_config.browser_args(SITE_POLICIES,site,env,script)
     args=['docker','run','--rm','--user','0:0',*resource,
           '--pids-limit=250','--security-opt=no-new-privileges',
           '-v',str(TOOLS/'tools')+':/tools:ro','-v',str(output.parent)+':/out']
-    args+=approved_browser_network(site,env,script)
+    args+=network
     if script=='capture.js':args+=['-v',str(wp/'litespeed/css')+':/source-css:ro']
     for k,v in opts.items():args+=['-e',k+'='+v]
     args+=[IMAGE,'node','/tools/'+script]
@@ -373,11 +352,7 @@ def approved_native_runtime_sha(site,wp):
     # /worktrees/pr814-* checkout. Worktree GC is NOT source drift.
     # The SHA256 pins below match first-party Git blobs ec5f8cf... (421)
     # and 760d254... (original 422). No dynamic observed-live SHA grant.
-    approved_original_sha={
-        '421-mad4b-public-critical-css-coverage.php':
-            'ae7936c7ad09b059375e1960d4c59144af0b4325933db34bcfa63c26e49233bb',
-        '422-mad4b-public-critical-css-runtime.php':
-            'b5ed9a9629e0a547bf42803b4810b492f73a748eaaad66b5dde6e1961c7713f4'}
+    approved_original_sha=runtime_identity.ORIGINAL_RELEASE
 
     # Both new 421 and new 422 must be installed as one Git-pinned pair.
     # Old exact 421/422 versions are independently supported for rollback.
@@ -450,7 +425,7 @@ def qa_policy_sha():
     # Exact deployed original Chromium QA code, never a user-supplied key.
     # Invalidating negative attempts never publishes a public certificate.
     digest=hashlib.sha256(b'mad4b-public-css-qa-implementation-v1\x00')
-    for name in ('verify.js','verify-native-ordered-critical.js',
+    for name in ('verify.js','performance-policy.js','performance-policy.json','verify-native-ordered-critical.js',
                  'lcp-observation-window.js'):
         p=TOOLS/'tools'/name
         if p.is_symlink() or not p.is_file():
@@ -745,7 +720,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'before_capture',site,str(wp),str(catfile),
           str(jobdir/'route.json'),'-',
-          str(jobdir/'cache-before-capture.json')],timeout=24))
+          str(jobdir/'cache-before-capture.json'),php],timeout=80))
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,ValueError) as exc:
         print('HOLD_PUBLIC_CCSS_PRECAPTURE_CACHE',site,jobpath,str(exc)[:200])
         record('hold')
@@ -917,7 +892,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                             'before_capture',site,str(wp),str(catfile),
                             str(jobdir/'route.json'),'-',
-                            str(jobdir/'v2-provisional-route-cache-refresh.json')],timeout=28))
+                            str(jobdir/'v2-provisional-route-cache-refresh.json'),php],timeout=80))
                         print('MULTICSS_V2_PUBLIC_PENDING_POST_QA',site,
                               lang,route['path'],'LEASE_6H_NO_STORE',flush=True)
                         if publish_only:
@@ -962,7 +937,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                             print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                                 'before_capture',site,str(wp),str(catfile),
                                 str(jobdir/'route.json'),'-',
-                                str(jobdir/'v2-failed-postqa-route-cache-refresh.json')],timeout=28))
+                                str(jobdir/'v2-failed-postqa-route-cache-refresh.json'),php],timeout=80))
                             # The original 421/422 market-bound consumer remains
                             # Native CSS. Two independently measured *full*
                             # V2 LCP-only failures are needed before the
@@ -1027,7 +1002,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                             'before_capture',site,str(wp),str(catfile),
                             str(jobdir/'route.json'),'-',
-                            str(jobdir/'v2-qualified-cache-refresh.json')],timeout=28))
+                            str(jobdir/'v2-qualified-cache-refresh.json'),php],timeout=80))
                         # Verify delivered uncacheable origin HTML after QA
                         # promotion, before granting the WordPress queue ACK.
                         if site=='wayfa':
@@ -1089,7 +1064,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                             print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
                                 'before_capture',site,str(wp),str(catfile),
                                 str(jobdir/'route.json'),'-',
-                                str(jobdir/'v2-reverted-cache-refresh.json')],timeout=28))
+                                str(jobdir/'v2-reverted-cache-refresh.json'),php],timeout=80))
                         except (subprocess.CalledProcessError,subprocess.TimeoutExpired,
                                 ValueError,OSError) as rollback_exc:
                             print('MULTICSS_POST_RELEASE_REVERT_DEFERRED',site,
@@ -1214,7 +1189,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
           str(jobdir/'route.json'),str(release_file),
-          str(jobdir/'cache-after-promotion.json')],timeout=24))
+          str(jobdir/'cache-after-promotion.json'),php],timeout=80))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
         readback=jobdir/'readback';readback.mkdir(mode=0o700)

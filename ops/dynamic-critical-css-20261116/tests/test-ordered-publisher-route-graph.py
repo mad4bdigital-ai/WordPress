@@ -58,8 +58,9 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'lcp':2000},'critical':{'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
     certified=issue(bound,False);check('complete five-width isolated QA binds graph',certified['status']=='certified' and certified['evidence']['tested']==5 and certified['route_graph_revision']==cert['route_graph_revision'])
     # All state transitions below use a temporary fixture root, never a live site.
-    p.LIVE_ROOTS={str(wp)};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
+    p.LIVE_ROOTS={str(wp)};p.legacy.SITE_ROOT_HOSTS={str(wp):host};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
     certfile=certdir/(p.sha((host+'|en|'+path+'|static|USD').encode())+'.json')
+    reject('foreign host cannot use enrolled fixture root',lambda:p.finalize_post_release(dict(cert,host='wayfatours.com'),job,wp,current_state=bound))
     def reset():certfile.write_text(json.dumps(cert))
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph));check('exact graph and original QA promote same provisional certificate',out=='certified' and json.loads(certfile.read_text())['route_graph_revision']==cert['route_graph_revision'])
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=bound);check('missing post-release observation reverts exact pending certificate',out=='reverted' and json.loads(certfile.read_text())['status']=='reverted_post_release_qa')

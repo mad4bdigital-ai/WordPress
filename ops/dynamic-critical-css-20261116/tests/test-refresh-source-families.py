@@ -6,7 +6,7 @@ def test(name,ok):
  checks.append(name);print('PASS',name)
 test('separate read-only source coordinator',"for site in ('source','wayfa')" in py and 'public-source-families.py' in py)
 test('budget guard before any site WPCLI',py.index("'public-route-cpu-guard.py'")<py.index('runner.obs(php,host,env)'))
-test('original source and runtime code parity both verified','421-mad4b-public-critical-css-coverage.php' in py and '422-mad4b-public-critical-css-runtime.php' in py)
+test('original source and runtime code parity both verified','runner.runtime_identity.verify_original_release(wp)' in py and all(n in (D/'renderer-runtime-identity.py').read_text() for n in ('421-mad4b-public-critical-css-coverage.php','422-mad4b-public-critical-css-runtime.php')))
 test('authoritative active WPML catalog only',"catalog=runner.catalog(php,host)" in py)
 test('private atomic source group report',"families.queue.atom(root/'source-families-latest.json',result)" in py)
 test('systemd unit only invokes reporting script','refresh-source-families.py' in svc and 'run-public-route.py source' not in svc)

@@ -83,14 +83,22 @@ class CacheForwardParity(unittest.TestCase):
         if actual_blob!=reviewed_blob:
             previous=subprocess.check_output(['git','show','6c5b368c4f962a63c8ab934d1ff44636cf5d4646:'+str(REL)],cwd=ROOT)
             self.assertEqual(subprocess.check_output(['git','rev-parse','6c5b368c4f962a63c8ab934d1ff44636cf5d4646:'+str(REL)],cwd=ROOT,text=True).strip(),'0ee6277f81acb4157c793e8c2ba8998866a395a3')
-            self.assertEqual(previous,reviewed.replace(old_version.group(0),new_version.group(0),1))
+            previous_version=b"const VERSION='1.0.26';"
+            self.assertEqual(previous.count(previous_version),1)
+            self.assertEqual(previous,reviewed.replace(old_version.group(0),previous_version,1))
             # Separate exact reviewed source successor: complete home context
             # inventory and deduplicated presentation invalidation. This is
             # not live certification or permission to skip incomplete graphs.
             self.assertEqual(subprocess.check_output(['git','rev-parse','99072a7084c61387778a35ac687ce74f52caacf0:'+str(REL)],cwd=ROOT,text=True).strip(),'be01a4dcceefaba7a668deaf7c1202c415c87c7e')
             # Exact successor adds registered option changes to the existing
             # CSS queue owner without granting negative coverage.
-            self.assertEqual(actual_blob,'383d106bf5eae0860960e6a1388e646f78b5b6c4')
+            current_review_blob='383d106bf5eae0860960e6a1388e646f78b5b6c4'
+            current_review_ref='fb045878ba4be9771f3f1ed3d12e68f5938205a1:'+str(REL)
+            self.assertEqual(subprocess.check_output(['git','rev-parse',current_review_ref],cwd=ROOT,text=True).strip(),current_review_blob)
+            current_review=subprocess.check_output(['git','show',current_review_ref],cwd=ROOT)
+            self.assertEqual(current_review.count(previous_version),1)
+            self.assertGreaterEqual(tuple(map(int,new_version.group(1).split(b'.'))),(1,0,26))
+            self.assertEqual(raw,current_review.replace(previous_version,new_version.group(0),1))
             for fixture in ('page-dependency-home-impact-hermetic.php','page-dependency-presentation-metadata-hermetic.php'):
                 result=subprocess.run(['php',str(ROOT/'tests'/fixture)],cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)

@@ -10,10 +10,10 @@ from pathlib import Path
 BASE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('public_route_queue',BASE/'public-route-queue.py')
 queue=importlib.util.module_from_spec(spec);spec.loader.exec_module(queue)
-ROOTS={
- 'source':('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content','tours.dev.mad4b.com'),
- 'wayfa':('/opt/wayfa-rebuild-20261102/site-copy/wp-content','wayfatours.com'),
-}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+ROOTS={k:(str(v[2]),v[0]) for k,v in site_config.load_config().items()}
 CONTRACT='mad4b.public-css.source-family-registry.v1'
 PROGRESS_REPORT_ROOT=Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')
 CERT='mad4b.public-critical-css.route-certificate.v1'
