@@ -35217,6 +35217,44 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "49d5fc7c86cd7220a96434160ec10f3e1e66d3de",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source, recovery and rollout controls cover additive nonauthorizing lifecycle observations.",
+      "review_rationale": "Reviewed 52 added lines against exact base blob 8ee8eb9763d90b3b7bd599745eaec3d3bdd3fcc7. Unknown authority is distinguished from confirmed drift; plan digest, actual apply admission, grants, maintenance lease, source and rollback guards are unchanged. New tests preserve independent source, maintenance and continuation observations and deny authorization claims. No live or independent owner approval claimed.",
+      "execution_note": "Four focused PHP fixtures passed on VPS head f57e314697b2555f470c69fcb74540c818ac05d8; CI and live evidence remain required. Other three unchanged fixtures (cached status, pointer and source-plan policy) also passed; the same-PR regression is native-update-routing-runtime.php."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d2f39b00030200aad4eaa063e9443962165f3328",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact byte comparison to Master confirms only numeric version marker advances 0.4.158 to 0.4.159. Bootstrap and numeric version tests passed on VPS (15 assertions/tests across two suites). Historical delivery records remain unchanged; no live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
