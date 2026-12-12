@@ -98,4 +98,35 @@ $GLOBALS['wpdb']=new DynamicImpactDb();$GLOBALS['fixture_memory_limit']=1;
 $r=$c::invalidate($deps,'fixture');
 pd_check($r['status']==='graph_lookup_resource_pressure'&&!$GLOBALS['wpdb']->updates&&$r['fallback'],'resource interruption is not completion');
 unset($GLOBALS['fixture_memory_limit']);
+// Actual Adaptive owner parser, synthetic native WordPress documents.
+require dirname(__DIR__).'/wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-scp-adaptive-presentation-discovery.php';
+function get_post_status($id){return $GLOBALS['doc_fixture'][$id]['status']??false;}
+function get_post_type($id){return $GLOBALS['doc_fixture'][$id]['type']??false;}
+function get_post_meta($id,$key,$single){
+    pd_check($key==='_elementor_data' && $single===false,'native stored tree read');
+    $GLOBALS['doc_reads'][]=$id;
+    return $GLOBALS['doc_fixture'][$id]['meta']??[];
+}
+function tree_template($id){return ['widgetType'=>'template','settings'=>['template_id'=>(string)$id]];}
+function tree_listing($id){return ['widgetType'=>'jet-listing-grid','settings'=>['lisitng_id'=>(string)$id]];}
+function native_doc($type,$nodes,$status='publish'){return ['type'=>$type,'status'=>$status,'meta'=>[json_encode($nodes)]];}
+$GLOBALS['doc_fixture']=[1=>native_doc('page',[tree_template(2),tree_template(3)]),2=>native_doc('elementor_library',[tree_listing(4)]),3=>native_doc('elementor_library',[tree_listing(4),tree_template(5),tree_template(6),tree_template(7)]),4=>native_doc('jet-engine',[tree_template(2)]),5=>native_doc('elementor_library',[],'draft'),6=>native_doc('page',[]),7=>['type'=>'elementor_library','status'=>'publish','meta'=>['[]','[]']],8=>native_doc('elementor_library',[['widgetType'=>'global','templateID'=>9]]),9=>native_doc('elementor_library',[]),99=>native_doc('elementor_library',[])];
+$GLOBALS['doc_reads']=[];
+$prop('edges')->setValue(null,[]);$prop('document_roots')->setValue(null,[]);$prop('unknown')->setValue(null,false);$prop('collecting')->setValue(null,true);
+$root=new ReflectionMethod($c,'document_root');$expand=new ReflectionMethod($c,'expand_document_roots');
+if(PHP_VERSION_ID<80100){$root->setAccessible(true);$expand->setAccessible(true);}
+$root->invoke(null,1);
+$c::elementor_widget(new class {
+    public function get_name(){return 'heading';}
+    public function get_document(){return new class {public function get_main_id(){return 8;}};}
+});
+$expand->invoke(null);
+$keys=array_keys($prop('edges')->getValue());sort($keys);
+pd_check($keys===['listing:4','post:1','template:2','template:3','template:7','template:8','template:9'],'typed transitive closure from page and rendered theme document');
+pd_check(count($GLOBALS['doc_reads'])===7&&count(array_unique($GLOBALS['doc_reads']))===7,'cycle and shared diamond read each document once');
+pd_check(!in_array(5,$GLOBALS['doc_reads'],true)&&!in_array(6,$GLOBALS['doc_reads'],true)&&!in_array(99,$GLOBALS['doc_reads'],true),'no draft, wrong-type or unobserved document read');
+pd_check($prop('unknown')->getValue(),'ambiguous and invalid references retain unknown coverage');
+$prop('edges')->setValue(null,[]);$prop('unknown')->setValue(null,false);$GLOBALS['fixture_memory_limit']=1;$GLOBALS['doc_reads']=[];
+$expand->invoke(null);pd_check(!$GLOBALS['doc_reads']&&$prop('unknown')->getValue(),'resource pressure stops traversal without false proof');
+unset($GLOBALS['fixture_memory_limit']);
 echo "PAGE_DEPENDENCY_DYNAMIC_DISCOVERY: PASS\n";

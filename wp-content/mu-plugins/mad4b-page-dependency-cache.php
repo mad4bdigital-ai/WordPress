@@ -14,6 +14,7 @@ final class MAD4B_Page_Dependency_Cache {
     const LOOKUP_BATCH = 80;
     private static array $edges = [];
     private static array $queries = [];
+    private static array $document_roots = [];
     private static string $pageKey = '';
     private static string $path = '';
     private static string $lang = '';
@@ -151,9 +152,9 @@ final class MAD4B_Page_Dependency_Cache {
             ?$_SERVER['MAD4B_TRUSTED_DEVICE_CLASS']:(wp_is_mobile()?'mobile':'desktop');
         self::$path=$path;self::$lang=$lang;self::$device=$device;
         self::$pageKey=self::hash('page|'.$path.'|'.$lang.'|'.$device);
-        self::$collecting=true;self::$unknown=false;self::$edges=[];
+        self::$collecting=true;self::$unknown=false;self::$edges=[];self::$document_roots=[];
         $id=get_queried_object_id();
-        if($id && (is_singular()||is_page()))self::depend('post:'.(int)$id);
+        if($id && (is_singular()||is_page())){self::depend('post:'.(int)$id);self::document_root((int)$id);}
         if(is_tax()||is_category()||is_tag()){
             $term=get_queried_object();
             if($term instanceof WP_Term)self::depend('term:'.$term->taxonomy.':'.$term->term_id);
@@ -209,7 +210,7 @@ final class MAD4B_Page_Dependency_Cache {
         // Keep native HTML and all active graph collection unchanged.
         if (!self::$collecting) return $input;
         $id=absint($id);
-        if($id)self::depend('listing:'.$id);
+        if($id){self::depend('listing:'.$id);self::document_root($id);}
         if(function_exists('jet_engine')){
             $je=jet_engine();
             $data=is_object($je)&&isset($je->listings->data)?$je->listings->data:null;
@@ -220,15 +221,58 @@ final class MAD4B_Page_Dependency_Cache {
         }
         return $input;
     }
+    private static function document_root(int $id): void {
+        if(!self::$collecting||$id<=0||isset(self::$document_roots[$id]))return;
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
+        self::$document_roots[$id]=true;
+    }
+    /** Positive stored references from observed native render roots only.
+     * Reuse the adaptive owner's parser and keep dynamic/unobserved paths
+     * unknown. No site-wide scan, frontend simulation or new graph store. */
+    private static function expand_document_roots(): void {
+        if(!self::$document_roots)return;
+        $owner='MAD4B_SCP_Adaptive_Presentation_Discovery';
+        if(!is_callable([$owner,'document_asset_inputs'])){self::$unknown=true;return;}
+        $pending=array_keys(self::$document_roots);$seen=[];
+        while($pending){
+            if(!self::collection_has_headroom()){self::$unknown=true;return;}
+            $id=(int)array_pop($pending);
+            if(isset($seen[$id]))continue;
+            $seen[$id]=true;
+            if(get_post_status($id)!=='publish'){self::$unknown=true;continue;}
+            $type=get_post_type($id);
+            if($type==='jet-engine')self::depend('listing:'.$id);
+            elseif($type==='elementor_library'||$type==='elementor-hf')self::depend('template:'.$id);
+            else self::depend('post:'.$id);
+            $values=get_post_meta($id,'_elementor_data',false);
+            if(!$values)continue; // Native non-Elementor documents have no stored tree.
+            if(!is_array($values)||count($values)!==1){self::$unknown=true;continue;}
+            $tree=is_string($values[0])?json_decode($values[0],true):$values[0];
+            if(!is_array($tree)){self::$unknown=true;continue;}
+            try{$inputs=$owner::document_asset_inputs($tree);}catch(\Throwable $e){self::$unknown=true;continue;}
+            foreach((array)($inputs['references']??[]) as $ref){
+                if(!is_string($ref)||!preg_match('/^(template|global|listing):([1-9][0-9]*)$/D',$ref,$match)){self::$unknown=true;continue;}
+                $target=(int)$match[2];$expected=$match[1]==='listing'?'jet-engine':'elementor_library';
+                if(get_post_status($target)!=='publish'||get_post_type($target)!==$expected){self::$unknown=true;continue;}
+                self::depend(($match[1]==='listing'?'listing:':'template:').$target);
+                if(!isset($seen[$target]))$pending[]=$target;
+            }
+        }
+    }
     public static function elementor_widget($widget): void {
         if(!self::$collecting||!is_object($widget)||!method_exists($widget,'get_name'))return;
+        // Actual Elementor document identity includes theme and nested templates.
+        if(is_callable([$widget,'get_document']))try{
+            $doc=$widget->get_document();
+            if(is_object($doc)&&is_callable([$doc,'get_main_id']))self::document_root((int)$doc->get_main_id());
+        }catch(\Throwable $e){self::$unknown=true;}
         $name=(string)$widget->get_name();
-        if(!in_array($name,['template','global-widget','jet-listing-grid'],true))return;
+        if(!in_array($name,['template','global','global-widget','jet-listing-grid'],true))return;
         if(!method_exists($widget,'get_settings_for_display'))return;
         $settings=(array)$widget->get_settings_for_display();
         foreach(['template_id','listing_id','lisitng_id'] as $k){
             $id=absint($settings[$k]??0);
-            if($id)self::depend(($k==='template_id'?'template:':'listing:').$id);
+            if($id){self::depend(($k==='template_id'?'template:':'listing:').$id);self::document_root($id);}
         }
     }
     public static function terms_changed($postId,$terms,$ttids,$taxonomy,$append,$oldTtids): void {
@@ -515,6 +559,7 @@ final class MAD4B_Page_Dependency_Cache {
     }
     public static function finish(): void {
         if(!self::$collecting)return;
+        self::expand_document_roots();
         self::$collecting=false;
         // Persist query nodes as graph entries even for queries with empty
         // results; predicate dependencies are required for newly published posts.
@@ -527,7 +572,7 @@ final class MAD4B_Page_Dependency_Cache {
         // label this page complete or suppress legacy fallback on that basis.
         self::persist_node(self::$pageKey,self::$path,self::$lang,self::$device,'page',
             self::$edges,false);
-        self::$queries=[];self::$edges=[];
+        self::$queries=[];self::$edges=[];self::$document_roots=[];
     }
     /** The native generation coordinator must acknowledge the entire
      * submitted batch. An OK string alone is not an eviction receipt. */
