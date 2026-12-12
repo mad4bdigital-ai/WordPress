@@ -953,4 +953,12 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
       ]
     }
+,
+  "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
+    "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
+    ]
+  }
 }
