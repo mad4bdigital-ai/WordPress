@@ -131,6 +131,15 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             || (int)($variant['css_epoch']??-1)!==(int)get_option('mad4b_css_ai_epoch_v1',0)
             || !is_string($variant['elementor_doc_fingerprint']??null)
             || !preg_match('/^[a-f0-9]{64}$/D',$variant['elementor_doc_fingerprint'])) return null;
+        // Optional exact route graph observation augments, never replaces,
+        // the original epoch, source bytes, Elementor and performance proof.
+        if (array_key_exists('route_graph_revision',$variant)) {
+            $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
+            $context=['path'=>$path,'language'=>$locale,
+                'host'=>strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)),
+                'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
+            if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($variant,$context))return null;
+        }
         // The v2 manifest is immutable per actual CSS SHA, route and locale.
         // An adaptive-width certificate cannot be upgraded to full-width CSS.
         // A separately enrolled native runtime is mandatory for publication;
@@ -470,9 +479,8 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
         $policy=$manifest['routes'][$path.'|'.$locale]??null;
         if (!is_array($policy) || ($policy['page_id']??null)!==$id
             || (!$probe && ($policy['css_epoch']??null)!==(int)get_option('mad4b_css_ai_epoch_v1',0))) return null;
-        // Discovery runs in the admin/CLI control plane. Its class is not
-        // present on ordinary public requests. Read the company-scoped, stored
-        // discovery snapshot directly, with the same freshness checks as status().
+        // Discovery scans remain outside ordinary public requests. Read the
+        // company-scoped stored snapshot; never initiate a scan during render.
         $discovery=get_option('mad4b_adaptive_presentation_discovery_v1',[]);
         $brand=get_option('mad4b_scp_brand_context_profile_v1',[]);
         $host=(string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST);
@@ -570,6 +578,21 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
                 (string)($policy['elementor_doc_fingerprint']??''),$criticalHash,
                 (string)(int)($policy['css_epoch']??-1)]));
             $rule=is_array($rec)?($rec['policies'][$fingerprint]??null):null;
+            // A bundle-specific legacy plan cannot erase a graph binding
+            // required by the enclosing route/device plan.
+            $basePlan=$policy['devices'][$device];
+            $hasBaseGraph=array_key_exists('route_graph_revision',$basePlan);
+            $hasPlanGraph=array_key_exists('route_graph_revision',$plan);
+            $hasReceiptGraph=is_array($rule)&&array_key_exists('route_graph_revision',$rule);
+            if ($hasBaseGraph||$hasPlanGraph||$hasReceiptGraph) {
+                if (!$hasReceiptGraph||($hasBaseGraph&&$basePlan['route_graph_revision']!==$rule['route_graph_revision'])
+                    ||($hasPlanGraph&&$plan['route_graph_revision']!==$rule['route_graph_revision']))return $html;
+                $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
+                $ctx=['host'=>$host,'path'=>(string)($policy['path']??''),
+                    'language'=>(string)apply_filters('wpml_current_language',''),
+                    'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
+                if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($rule,$ctx,$device))return $html;
+            }
             if (!is_array($rec) || ($rec['contract']??'')!=='mad4b.css-runtime-policy.v2'
                 || ($rec['site_host']??'')!==$host
                 || ($rec['environment']??'')!==wp_get_environment_type()

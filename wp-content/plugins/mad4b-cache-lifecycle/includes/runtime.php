@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.25';
+ const VERSION='1.0.26';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -95,20 +95,24 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
    do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
   }
-  foreach(array_chunk($deps,120) as $batch){
-   $receipt=MAD4B_Page_Dependency_Cache::invalidate($batch,'presentation_document_change');
-   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$batch,'coverage_complete'=>false,'receipt'=>$receipt]);
-  }
+  // The graph owner batches SQL internally and deduplicates all affected nodes.
+  $receipt=MAD4B_Page_Dependency_Cache::invalidate($deps,'presentation_document_change');
+  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt]);
  }
  public static function flush_presentation_dependencies():void {
   if(!self::$presentation_dependencies)return;
   $deps=array_keys(self::$presentation_dependencies);
-  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
-   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false]);return;
-  }
   self::$presentation_dependencies=[];
+  // A registered option can affect hidden or unobserved documents. Keep
+  // the existing global CSS revision/queue until negative coverage is proven.
+  $owner='MAD4B_SCP_Adaptive_Asset_Intelligence';
+  try{$css=is_callable([$owner,'mark_dirty'])?$owner::mark_dirty('presentation_option_changed','/',true):['queued'=>false,'state'=>'owner_unavailable'];}
+  catch(Throwable $e){$css=['queued'=>false,'state'=>'owner_failed'];}
+  if(!class_exists('MAD4B_Page_Dependency_Cache',false)||!MAD4B_Page_Dependency_Cache::ready()){
+   do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_unavailable','dependencies'=>$deps,'coverage_complete'=>false,'css_revision_receipt'=>$css]);return;
+  }
   $receipt=MAD4B_Page_Dependency_Cache::invalidate($deps,'presentation_option_change');
-  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt]);
+  do_action('mad4b/cache_lifecycle/presentation_dependency_observation',['state'=>'graph_invalidation_requested','dependencies'=>$deps,'coverage_complete'=>false,'receipt'=>$receipt,'css_revision_receipt'=>$css]);
  }
  /** Preserve the original old-relation dependency observation. */
  public static function observe_previous_related_tour($check,$id,$key){
@@ -334,40 +338,41 @@ final class MAD4B_Cache_Lifecycle_V1 {
     return ['purge'=>true,'reason'=>'dependency_graph_unavailable'];
   $languages=apply_filters('wpml_active_languages',null,['skip_missing'=>0]);
   if(!is_array($languages)||!$languages)return ['purge'=>true,'reason'=>'language_inventory_missing'];
-  $root=home_url('/');
+  $root=home_url('/');$host=(string)wp_parse_url($root,PHP_URL_HOST);
   $paths=[];
   foreach(array_keys($languages) as $code){
-   $url=apply_filters('wpml_permalink',$root,(string)$code);
+   $code=(string)$code;
+   $url=apply_filters('wpml_permalink',$root,$code);
    $path=is_string($url)?wp_parse_url($url,PHP_URL_PATH):null;
-   if(!is_string($path)||!preg_match('~^/(?:[a-z]{2}/)?$~iD',$path))
+   if(!preg_match('/^[a-z]{2}(?:-[a-z]{2})?$/iD',$code)
+      ||!is_string($path)||!preg_match('~^/(?:[a-z]{2}(?:-[a-z]{2})?/)?$~iD',$path)
+      ||wp_parse_url($url,PHP_URL_HOST)!==$host||wp_parse_url($url,PHP_URL_QUERY)!==null)
      return ['purge'=>true,'reason'=>'unexpected_home_path'];
-   $paths[$path]=true;
+   $paths[$path]=$code;
   }
   if(!$paths||count($paths)!==count($languages))
     return ['purge'=>true,'reason'=>'ambiguous_locale_path'];
-  global $wpdb;
-  $pages=$wpdb->prefix.'mad4b_pd_pages';$edges=$wpdb->prefix.'mad4b_pd_edges';
-  $qs=implode(',',array_fill(0,count($paths),'%s'));
-  $sql=$wpdb->prepare("SELECT p.page_path,p.device,p.coverage,p.page_hash,e.dep_key
-      FROM $pages p LEFT JOIN $edges e
-        ON p.page_hash=e.page_hash AND e.expires_at>UTC_TIMESTAMP()
-      WHERE p.node_kind='page' AND p.expires_at>UTC_TIMESTAMP()
-        AND p.page_path IN ($qs) LIMIT 2400",...array_keys($paths));
-  $rows=$wpdb->get_results($sql,ARRAY_A);
-  if(!is_array($rows)||$wpdb->last_error!==''||count($rows)>=2400)
-    return ['purge'=>true,'reason'=>'dependency_inventory_unavailable'];
-  $seen=[];$observed_types=[];$query_ids=[];$direct_posts=[];
-  foreach($rows as $row){
-   if(!in_array($row['device']??'',['desktop','mobile'],true))continue;
-   $seen[($row['page_path']??'').'|'.$row['device']]=true;
-   $key=(string)($row['dep_key']??'');
-   if(preg_match('/^post:([0-9]+)$/D',$key,$m))$direct_posts[(int)$m[1]]=true;
-   if(preg_match('/^query_pt:([a-z0-9_-]+)$/D',$key,$m))$observed_types[$m[1]]=true;
-   if(preg_match('/^query_id:([0-9]+)$/D',$key,$m))$query_ids[(int)$m[1]]=true;
-  }
-  foreach(array_keys($paths) as $path)foreach(['desktop','mobile'] as $device)
-   if(!isset($seen[$path.'|'.$device]))
+  if(!is_callable(['MAD4B_Page_Dependency_Cache','route_revision']))
+    return ['purge'=>true,'reason'=>'dependency_revision_unavailable'];
+  $seen=[];$observed_types=[];$query_ids=[];$direct_posts=[];$unknown=false;$source=null;
+  foreach($paths as $path=>$code)foreach(['desktop','mobile'] as $device){
+   $row=MAD4B_Page_Dependency_Cache::route_revision($path,$code,$device,true);
+   if(($row['state']??'')!=='observed'||!is_array($row['dependencies']??null)
+      ||($row['path']??null)!==$path||($row['language']??null)!==$code
+      ||($row['device']??null)!==$device||($row['site_host']??null)!==$host
+      ||!is_string($row['qualification_revision']??null))
      return ['purge'=>true,'reason'=>'incomplete_home_variant_graph'];
+   $fence=[$row['site_uuid']??null,$row['environment']??null,$row['global_css_epoch']??null,$row['guard_epoch']??null];
+   if($source!==null&&$source!==$fence)return ['purge'=>true,'reason'=>'home_source_revision_changed'];
+   $source=$fence;
+   $seen[$path.'|'.$device]=[$path,$code,$device,$row['qualification_revision']];
+   if(($row['coverage']??'')!=='complete')$unknown=true;
+   foreach($row['dependencies'] as $key){
+    if(preg_match('/^post:([0-9]+)$/D',$key,$m))$direct_posts[(int)$m[1]]=true;
+    if(preg_match('/^query_pt:([a-z0-9_-]+)$/D',$key,$m))$observed_types[$m[1]]=true;
+    if(preg_match('/^query_id:([0-9]+)$/D',$key,$m))$query_ids[(int)$m[1]]=true;
+   }
+  }
   // Directly observed home cards establish currently relevant source types.
   foreach(array_keys($direct_posts) as $id){
    $type=get_post_type($id);
@@ -397,9 +402,10 @@ final class MAD4B_Cache_Lifecycle_V1 {
     return ['purge'=>true,'reason'=>'direct_home_card'];
   foreach(array_keys($changed) as $type)if(isset($observed_types[$type]))
     return ['purge'=>true,'reason'=>'homepage_post_type_dependency'];
-  // Negative dependency observations are not certified as complete by the
-  // Elementor/JetEngine graph. A site-owned audited policy must ALSO allow a
-  // content-only skip for this type. New/unknown types stay fail-open (purge).
+  // Positive observations do not prove negative coverage. Even a site-owned
+  // exclusion policy cannot turn an incomplete graph into a complete one.
+  if($unknown)return ['purge'=>true,'reason'=>'home_graph_coverage_unknown'];
+  // Keep the original additional audited content-only policy requirement.
   $policy=get_option('mad4b_cache_lifecycle_home_content_only_exclusions_v1',[]);
   $policy=is_array($policy)?$policy:[];
   $host=(string)wp_parse_url(home_url('/'),PHP_URL_HOST);
@@ -409,6 +415,12 @@ final class MAD4B_Cache_Lifecycle_V1 {
       ||($rule['host']??'')!==$host
       ||(int)($rule['expires_at']??0)<=time())
      return ['purge'=>true,'reason'=>'unapproved_unrelated_type','type'=>$type];
+  }
+  foreach($seen as [$path,$code,$device,$revision]){
+   $fresh=MAD4B_Page_Dependency_Cache::route_revision($path,$code,$device);
+   if(($fresh['state']??'')!=='observed'||($fresh['coverage']??'')!=='complete'
+      ||($fresh['qualification_revision']??null)!==$revision)
+     return ['purge'=>true,'reason'=>'home_source_revision_changed'];
   }
   return ['purge'=>false,'reason'=>'audited_unrelated_content_only',
     'types'=>array_keys($changed),'observed_types'=>array_keys($observed_types),

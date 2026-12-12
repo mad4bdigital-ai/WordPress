@@ -1,0 +1,279 @@
+{
+  "contract": "mad4b.site-owned-renderer.direct-dependency-observation.v1",
+  "dependencies": [
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "b0cd93c7f487ef51b8dff9d3725f16144c33415b8ae5f0aa4ce5159729dde3cc",
+      "central_sha256": "d9997e80402952c44f4211db3e8fb69545c15239c26a3f8d8203ea8a1d3f2a64",
+      "dependency": "tools/assemble.js",
+      "wayfa_sha256": "d9997e80402952c44f4211db3e8fb69545c15239c26a3f8d8203ea8a1d3f2a64"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "d6d4ea8795c1fc735df036afd8858bfefe215a42843f77835106125cf515be07",
+      "dependency": "tools/capture-ordered-critical.js",
+      "wayfa_sha256": "d6d4ea8795c1fc735df036afd8858bfefe215a42843f77835106125cf515be07"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "3edf892757eeb220ca199077dff05dd5d57b608999ae9cb448d791e299ddc4d4",
+      "central_sha256": "31cc1cbd94ab0f9321385db880d90541655bfb63c5a10da4106828f4a2c00255",
+      "dependency": "tools/capture.js",
+      "wayfa_sha256": "31cc1cbd94ab0f9321385db880d90541655bfb63c5a10da4106828f4a2c00255"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "c449819296e5c340e3060cc283f1906d7cae350425cbc7c230f260cb72ff0abb",
+      "central_sha256": "c449819296e5c340e3060cc283f1906d7cae350425cbc7c230f260cb72ff0abb",
+      "dependency": "home-recovery-priority.py",
+      "wayfa_sha256": "c449819296e5c340e3060cc283f1906d7cae350425cbc7c230f260cb72ff0abb"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "b3b22288d29ed0071e9a1de0dae803688734cf237f254e5b01231e86323ba318",
+      "dependency": "tools/lcp-observation-window.js",
+      "wayfa_sha256": "f9ca26976c1964928274cad065ab72402028f8d90a26f5a8ae1e68767ae2532f"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "17d1e6fbc1db74fe22a216c3f88484ca522c45741e08129f602e0d58a48e49f1",
+      "central_sha256": "17d1e6fbc1db74fe22a216c3f88484ca522c45741e08129f602e0d58a48e49f1",
+      "dependency": "observed-currency-state.py",
+      "wayfa_sha256": "17d1e6fbc1db74fe22a216c3f88484ca522c45741e08129f602e0d58a48e49f1"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "01bf40019bbc257dcecb50da0db6fe802399b59ac473ac6253b47b45601e5689",
+      "central_sha256": "deb4119fd6f99053add561ec48151eaebae2619d20fe4ae37e2c2d1b2864ffd3",
+      "dependency": "tools/probe-public.js",
+      "wayfa_sha256": "deb4119fd6f99053add561ec48151eaebae2619d20fe4ae37e2c2d1b2864ffd3"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "c49155ce385524f620fad1173e7157b19fb400d9fd6a99a8db9edbd9250e1c1d",
+      "dependency": "public-css-manifest-observer.py",
+      "wayfa_sha256": "a5f1d638973d2d227f79e7680cf22cc094eabb063e315b21e59f697bb9563b74"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89",
+      "central_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89",
+      "dependency": "public-ordered-critical-admission.py",
+      "wayfa_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "1bb78ae2acc24a10b572fd67d315c6966c95f62ff9f10b2a01b33c2333c6a338",
+      "central_sha256": "0bc7ec4bbb836b698c61d9e8d114b66c8ec85fff55d887670ffac203bdf49304",
+      "dependency": "public-ordered-critical-certificate-v2.py",
+      "wayfa_sha256": "0bc7ec4bbb836b698c61d9e8d114b66c8ec85fff55d887670ffac203bdf49304"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b",
+      "central_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b",
+      "dependency": "public-route-cache-release.py",
+      "wayfa_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "c3f8a2191c89ce4e546151e6d0ae50bf87615ac5aa183460dba12c42a0f891d1",
+      "central_sha256": "5ff8053eb0358a54e06d207db62286e6fdcfaa13fd1ee03932461058d937914c",
+      "dependency": "public-route-capture-preflight.py",
+      "wayfa_sha256": "5ff8053eb0358a54e06d207db62286e6fdcfaa13fd1ee03932461058d937914c"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "246358e808d501982cfb07c79de4631dc5781fe5ea90bd934d3accf8ecb77e2a",
+      "central_sha256": "e9342e068cbdc294f10c9d2179d4f1822aa819cdc2fd425b52d88f27204d3874",
+      "dependency": "public-route-certificate.py",
+      "wayfa_sha256": "e9342e068cbdc294f10c9d2179d4f1822aa819cdc2fd425b52d88f27204d3874"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5",
+      "central_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5",
+      "dependency": "public-route-cpu-guard.py",
+      "wayfa_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "ea31c2af78095bce0b59605bbd4f4623306d0f08e5820c686674c162f9cf4cdf",
+      "dependency": "public-route-live-css-drift.py",
+      "wayfa_sha256": "7af09de97db1d214aca8b9ed43f04d0f600f16ac8f759a4df4ab115efd02eec6"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "e5e1aa78777f33ecf864ff17de7150911c7098bc99f061bff45fdea22c224650",
+      "central_sha256": "e5e1aa78777f33ecf864ff17de7150911c7098bc99f061bff45fdea22c224650",
+      "dependency": "public-route-native-preferred.py",
+      "wayfa_sha256": "e5e1aa78777f33ecf864ff17de7150911c7098bc99f061bff45fdea22c224650"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "0b28bfe8b7eeaeb6ad4ef109971bb1591f859cea788e34af8bbedc09ba830da3",
+      "central_sha256": "042f05f4eabfad78b872be80fdfd532b105ccf7cdbc2f58f18c730c8e07145af",
+      "dependency": "public-route-queue.py",
+      "wayfa_sha256": "5b46012f8ce0b760cac7ad515cecb3c6b6f8afe8c0679915ebb435d21fcb0033"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "2c017d05c4e0615f60d2655c9450612e0df70ca30a66a21a1c15bc087b728e2c",
+      "central_sha256": "0963b6f60bbfef2eef957e034701f40e9f9c6030cbf7399285771811c7b4c12e",
+      "dependency": "public-route-resume.py",
+      "wayfa_sha256": "0963b6f60bbfef2eef957e034701f40e9f9c6030cbf7399285771811c7b4c12e"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "993c8677b72061d97cf518b77366ef0e97a44e8e8d15f09dfbffa39882ce3345",
+      "central_sha256": "78a045d4a5f858089dd48edf1cffcb7bbd84181277b828478bf26e41271ea12b",
+      "dependency": "public-source-families.py",
+      "wayfa_sha256": "78a045d4a5f858089dd48edf1cffcb7bbd84181277b828478bf26e41271ea12b"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "b032d500d9dec61af41f6dac614aef28a3da15f65b04f2f08eff326832b99b7d",
+      "dependency": "public-source-stability-before-release.py",
+      "wayfa_sha256": "b032d500d9dec61af41f6dac614aef28a3da15f65b04f2f08eff326832b99b7d"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "163006fd2b59bf021e02bf4ddc73ca1b01cc8b433c8fbd42ca7c95d3515dab51",
+      "dependency": "public-template-variant-index.py",
+      "wayfa_sha256": "c96523b20a59d1acf8c1a45b602e7efa3cf6474f9ec050a3a4a1b759491641d0"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98",
+      "dependency": "public-v2-existing-readback.py",
+      "wayfa_sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "81cf489464262dc84ccee8851f3aecdf6a0fadb7d1f031a40d2ff1f8e35d026d",
+      "dependency": "public-v2-negative-performance.py",
+      "wayfa_sha256": "81cf489464262dc84ccee8851f3aecdf6a0fadb7d1f031a40d2ff1f8e35d026d"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "b00ef08dea299e267fa2fe2584d8b2141f88cc798c8f0f85eb4fc7c99001b941",
+      "dependency": "tools/verify-native-ordered-critical.js",
+      "wayfa_sha256": "15f869677c98a509374709a1d2ad0837f36ab04ab6e9ca474cbf90a8540cd190"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0",
+      "dependency": "tools/verify-ordered-css.js",
+      "wayfa_sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0"
+    },
+    {
+      "caller": "run-public-route-site-owned.py",
+      "candidate_present": true,
+      "candidate_sha256": "be4ec2c914280d1890bc7f842da493661535ad958072a14e1dd4efe4770ceabb",
+      "central_sha256": "f12d35d10a38178ea16639cf392db7b574e0bc4a75ab45fdcaf981a2388ff294",
+      "dependency": "tools/verify.js",
+      "wayfa_sha256": "c48e8b546f987836728a0801540c121b2fe27884638069d7db3caaa6fab67f00"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": true,
+      "candidate_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89",
+      "central_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89",
+      "dependency": "public-ordered-critical-admission.py",
+      "wayfa_sha256": "cb65782823053568f1b1cf0775e82c382b0ff13c019b00a506b249c2e7d6cf89"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": true,
+      "candidate_sha256": "1bb78ae2acc24a10b572fd67d315c6966c95f62ff9f10b2a01b33c2333c6a338",
+      "central_sha256": "0bc7ec4bbb836b698c61d9e8d114b66c8ec85fff55d887670ffac203bdf49304",
+      "dependency": "public-ordered-critical-certificate-v2.py",
+      "wayfa_sha256": "0bc7ec4bbb836b698c61d9e8d114b66c8ec85fff55d887670ffac203bdf49304"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": true,
+      "candidate_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b",
+      "central_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b",
+      "dependency": "public-route-cache-release.py",
+      "wayfa_sha256": "9592a72ab5de80bec9d2a33be370c3fc7484858021b230c942fbdf75e399f16b"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": true,
+      "candidate_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5",
+      "central_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5",
+      "dependency": "public-route-cpu-guard.py",
+      "wayfa_sha256": "67309c4c13d676685390e24e8357e47b4c650d07ad04d5366b6313c3429c2df5"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": true,
+      "candidate_sha256": "0b28bfe8b7eeaeb6ad4ef109971bb1591f859cea788e34af8bbedc09ba830da3",
+      "central_sha256": "042f05f4eabfad78b872be80fdfd532b105ccf7cdbc2f58f18c730c8e07145af",
+      "dependency": "public-route-queue.py",
+      "wayfa_sha256": "5b46012f8ce0b760cac7ad515cecb3c6b6f8afe8c0679915ebb435d21fcb0033"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98",
+      "dependency": "public-v2-existing-readback.py",
+      "wayfa_sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "b00ef08dea299e267fa2fe2584d8b2141f88cc798c8f0f85eb4fc7c99001b941",
+      "dependency": "tools/verify-native-ordered-critical.js",
+      "wayfa_sha256": "15f869677c98a509374709a1d2ad0837f36ab04ab6e9ca474cbf90a8540cd190"
+    },
+    {
+      "caller": "bulk-postrelease-qa.py",
+      "candidate_present": false,
+      "candidate_sha256": null,
+      "central_sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0",
+      "dependency": "tools/verify-ordered-css.js",
+      "wayfa_sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0"
+    }
+  ],
+  "deployment_ready": false,
+  "scope": "literal direct script references only; not recursive closure or deployment authority"
+}

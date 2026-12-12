@@ -81,8 +81,19 @@ class CacheForwardParity(unittest.TestCase):
         self.assertGreaterEqual(tuple(map(int,new_version.group(1).split(b'.'))),
                                 tuple(map(int,old_version.group(1).split(b'.'))))
         if actual_blob!=reviewed_blob:
-            self.assertEqual(raw,reviewed.replace(old_version.group(0),new_version.group(0),1),
-                             'Non-version source changes require separate exact review')
+            previous=subprocess.check_output(['git','show','6c5b368c4f962a63c8ab934d1ff44636cf5d4646:'+str(REL)],cwd=ROOT)
+            self.assertEqual(subprocess.check_output(['git','rev-parse','6c5b368c4f962a63c8ab934d1ff44636cf5d4646:'+str(REL)],cwd=ROOT,text=True).strip(),'0ee6277f81acb4157c793e8c2ba8998866a395a3')
+            self.assertEqual(previous,reviewed.replace(old_version.group(0),new_version.group(0),1))
+            # Separate exact reviewed source successor: complete home context
+            # inventory and deduplicated presentation invalidation. This is
+            # not live certification or permission to skip incomplete graphs.
+            self.assertEqual(subprocess.check_output(['git','rev-parse','99072a7084c61387778a35ac687ce74f52caacf0:'+str(REL)],cwd=ROOT,text=True).strip(),'be01a4dcceefaba7a668deaf7c1202c415c87c7e')
+            # Exact successor adds registered option changes to the existing
+            # CSS queue owner without granting negative coverage.
+            self.assertEqual(actual_blob,'383d106bf5eae0860960e6a1388e646f78b5b6c4')
+            for fixture in ('page-dependency-home-impact-hermetic.php','page-dependency-presentation-metadata-hermetic.php'):
+                result=subprocess.run(['php',str(ROOT/'tests'/fixture)],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
         self.assertIn(b'private static function invalidate_object_key(',raw)
         # Observations stay private, bounded, revision-bound and non-authorizing.
         # The separate real WordPress/MariaDB/Memcached fixture exercised the

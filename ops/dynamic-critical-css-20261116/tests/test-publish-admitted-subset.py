@@ -81,6 +81,21 @@ with tempfile.TemporaryDirectory() as t:
  env['MAD4B_CSS_NATIVE_V1_COMPAT']='0'
  env['MAD4B_CSS_ADMITTED_CANDIDATES']='admitted-candidates.json'
  (out/'admitted-candidates.json').write_text(json.dumps({**cand,'candidates':[rows[0]]}))
+ graph={'contract':'mad4b.page-dependency.route-revision.v1','state':'observed',
+        'site_host':'tours.dev.mad4b.com','site_uuid':'12345678-1234-4321-8123-123456789abc',
+        'environment':'staging','path':'/','language':'en','device':'mobile',
+        'global_css_epoch':129,'graph_epoch':'7','qualification_revision':'c'*64,
+        'edge_digest':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
+ state={'site_host':'tours.dev.mad4b.com','environment':'staging','css_epoch':129,'home_route_graph':{'en':graph}}
+ dump('site.json',state);dump('site-after.json',state)
+ check('graph-bound publication requires capable installed consumer',False)
+ consumer.write_text(consumer.read_text()+' route_graph_matches')
+ check('exact before and after graph admitted',True)
+ dump('site-after.json',{**state,'home_route_graph':{'en':dict(graph,graph_epoch='8')}})
+ check('changed home graph prevents promotion',False)
+ dump('site-after.json',{**state,'home_route_graph':{}})
+ check('disappeared home graph prevents promotion',False)
+ dump('site-after.json',state)
  env['MAD4B_DRY_RUN']='0'
  target=root/'mad4b-critical-css-v1/manifest.json'
  preimage=target.read_bytes()
@@ -109,6 +124,7 @@ runpy.run_path(sys.argv[1],run_name='__main__')
  source=rows[0]
  entry=json.loads(target.read_text())['entries'][source['source_sha']]
  assert entry['variants']['/|en|mobile']['critical_sha']==source['critical_sha']
+ assert entry['variants']['/|en|mobile']['route_graph_revision']['qualification_revision']=='c'*64
  retained=root/'litespeed/.mad4b-asset-retention/css'/source['css_file']
  assert h(retained.read_bytes())==source['source_sha'] and retained.stat().st_mode&0o777==0o644
  assert h((target.parent/source['critical_file']).read_bytes())==source['critical_sha']
