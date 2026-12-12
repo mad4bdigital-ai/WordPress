@@ -150,6 +150,27 @@ def is_exact_historical_test_successor(root, path, contents, historic_sha, histo
     return False
 
 
+
+def has_exact_verifier_review(rows, path, blob):
+    """Find an exact CI-only review without discarding historical rows."""
+    if not isinstance(rows, list):
+        return False
+    matching = [row for row in rows if isinstance(row, dict)
+                and row.get("path") == path
+                and row.get("source_blob_sha") == blob]
+    if len(matching) != 1:
+        return False
+    row = matching[0]
+    return (
+        row.get("status") == "reviewed_for_ci_only"
+        and row.get("production_authorized") is False
+        and row.get("live_evidence_required") is True
+        and row.get("regression_tests") == [
+            "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+        ]
+    )
+
+
 def is_exact_ci_history_checkout_successor(root, path, contents, historic_sha, historic_bytes):
     """Closed-path CI successors; preserve all historical SHA/byte records."""
     root = Path(root)
@@ -198,18 +219,8 @@ def is_exact_ci_history_checkout_successor(root, path, contents, historic_sha, h
                 cwd=root, stderr=subprocess.DEVNULL, timeout=8
             ).decode().strip()
             verifier_rows = inventory.get("reviewed_sources", [])
-            reviewed_verifier = any(
-                isinstance(item, dict)
-                and item.get("path") == verifier_path
-                and item.get("source_blob_sha") == verifier_blob
-                and item.get("status") == "reviewed_for_ci_only"
-                and item.get("production_authorized") is False
-                and item.get("live_evidence_required") is True
-                and item.get("regression_tests") == [
-                    "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-                ]
-                for item in verifier_rows
-            )
+            reviewed_verifier = has_exact_verifier_review(
+                verifier_rows, verifier_path, verifier_blob)
         except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError,
                 subprocess.TimeoutExpired, json.JSONDecodeError):
             return False
@@ -370,7 +381,6 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
             # Fail closed if the versioned verifier itself is modified without
             # an exact source/test review bound to the current Git checkout.
             verifier = "wp-content/plugins/mad4b-site-control-plane/tests/historical_source_successor.py"
-            rec = next((e for e in review_rows if e.get("path") == verifier), None)
             actual = (root / verifier).read_bytes()
             actual_git = subprocess.check_output(
                 ["git", "rev-parse", "HEAD:" + verifier],
@@ -379,10 +389,10 @@ def is_exact_historical_delivery_successor(root, path, contents, historic_sha, h
             actual_blob = hashlib.sha1(
                 b"blob " + str(len(actual)).encode("ascii") + b"\0" + actual
             ).hexdigest()
-            if (not rec or not (root / verifier).is_file()
+            if (not (root / verifier).is_file()
                     or (root / verifier).is_symlink()
                     or actual_blob != actual_git
-                    or rec.get("source_blob_sha") != actual_blob):
+                    or not has_exact_verifier_review(review_rows, verifier, actual_blob)):
                 return False
         else:
             review_rows = registry.get("reviewed_changes", [])
