@@ -102,6 +102,11 @@ def route_graph_observation(php,host,env,route):
         raise ValueError('ROUTE_GRAPH_CONTEXT_DRIFT')
     return data
 
+def graph_source_pair(php,host,env,route,before):
+    after=route_graph_observation(php,host,env,route)
+    if before!=after:raise ValueError('ROUTE_GRAPH_SOURCE_CHANGED')
+    return {} if before is None else {'route_graph_before':before,'route_graph_after':after}
+
 def catalog(php,host):
     out=wp_eval(php,r'''
 if(!class_exists("MAD4B_Public_Critical_CSS_Coverage_V1",false)) exit(3);
@@ -379,8 +384,7 @@ def run_core(site):
                      'MAD4B_PROBE_LANGS':lang},limit=190)
             proofout=jobdir/'existing-certificate-proof.json'
             resume_state=dict(state)
-            if graph_before is not None:
-                resume_state.update(route_graph_before=graph_before,route_graph_after=route_graph_observation(php,host,env,route))
+            resume_state.update(graph_source_pair(php,host,env,route,graph_before))
             resume_file=jobdir/'resume-site.json'
             jsonsave(resume_file,resume_state)
             print(run(['python3',str(TOOLS/'public-route-resume.py'),
@@ -397,8 +401,7 @@ def run_core(site):
                 or fresh_catalog.get('global_generation')!=listing.get('global_generation')
                 or fresh_catalog.get('listing_generation')!=listing.get('listing_generation')):
                 raise ValueError('SOURCE_REVISION_CHANGED_DURING_REUSE_READBACK')
-            if graph_before is not None and route_graph_observation(php,host,env,route)!=graph_before:
-                raise ValueError('ROUTE_GRAPH_CHANGED_DURING_REUSE_READBACK')
+            graph_source_pair(php,host,env,route,graph_before)
             resumed=json.loads(proofout.read_text())
             record('certified','listing' if resumed['depends_on_listings'] else 'no-listing')
             print('CERTIFIED_PUBLIC_CCSS_REUSED',site,lang,jobpath,
@@ -484,13 +487,9 @@ def run_core(site):
         current=next((x for x in fresh_catalog['routes'] if x['route_key']==route['route_key']),None)
         if (fresh_state!=state or current!=route):
             raise ValueError('SOURCE_REVISIONS_CHANGED_DURING_QA')
-        if graph_before is not None:
-            graph_after=route_graph_observation(php,host,env,route)
-            if graph_after!=graph_before:
-                raise ValueError('ROUTE_GRAPH_CHANGED_DURING_QA')
-            measured=json.loads((jobdir/'measured-site.json').read_text())
-            measured.update(route_graph_before=graph_before,route_graph_after=graph_after)
-            jsonsave(jobdir/'measured-site.json',measured)
+        measured=json.loads((jobdir/'measured-site.json').read_text())
+        measured.update(graph_source_pair(php,host,env,route,graph_before))
+        jsonsave(jobdir/'measured-site.json',measured)
         # Require every newly issued certificate to originate from its own
         # exact public CSS SHA and native WCML currency, not the CLI base.
         baseargs=['python3',str(TOOLS/'public-route-certificate.py'),
@@ -499,13 +498,19 @@ def run_core(site):
                   str(jobdir/'measured-site.json'),str(wp)]
         print(run(baseargs+['dryrun']))
         print(run(baseargs+['publish']))
+        # Separate fresh receipt; never substitute the pre-publication snapshot.
+        release_state=dict(measured)
+        release_pair=graph_source_pair(php,host,env,route,graph_before)
+        if release_pair:release_state['route_graph_post_release']=release_pair['route_graph_after']
+        release_file=jobdir/'measured-site-cache-release.json'
+        jsonsave(release_file,release_state)
         # The source certificate is now on disk, but FastCGI may serve a
         # pre-certificate HTML snapshot. Confirm the installed certificate,
         # CSS source SHA, critical asset SHA, route revision, market and
         # currency before advancing this one page's generation.
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
-          str(jobdir/'route.json'),str(jobdir/'measured-site.json'),
+          str(jobdir/'route.json'),str(release_file),
           str(jobdir/'cache-after-promotion.json')],timeout=24))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
@@ -524,6 +529,7 @@ def run_core(site):
             or html.count('id="mad4b-public-critical-css-v1"')!=1
             or 'media="not all and (max-width:767px)"' not in html):
             raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
+        graph_source_pair(php,host,env,route,graph_before)
         original=(probe/(lang+'.html')).read_text(errors='replace')
         islisting='jet-listing-grid' in original[original.find('<body'):]
         record('certified','listing' if islisting else 'no-listing')

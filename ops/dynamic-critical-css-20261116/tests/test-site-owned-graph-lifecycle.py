@@ -29,6 +29,15 @@ reject('graph appearing during source QA requires retry',lambda:r.graph_source_p
 check('fresh postrelease observation added',r.graph_postrelease_state(measured,'fixture',host,env,route)['route_graph_post_release']==graph and 'route_graph_post_release' not in measured)
 check('stale postrelease field not reused', 'route_graph_post_release' not in r.graph_postrelease_state({**state,'route_graph_post_release':graph},'fixture',host,env,route))
 reject('mismatched original pair rejected',lambda:r.graph_postrelease_state(dict(measured,route_graph_after=dict(graph,graph_epoch='8')),'fixture',host,env,route))
+legacy_spec=importlib.util.spec_from_file_location('legacy_runner',D/'run-public-route.py')
+legacy=importlib.util.module_from_spec(legacy_spec);legacy_spec.loader.exec_module(legacy)
+for owner in (legacy,r):
+    owner.wp_eval=lambda *a:dict(graph)
+    check(owner.__name__+' matching graph pair',owner.graph_source_pair('fixture',host,env,route,graph)['route_graph_after']==graph)
+    reject(owner.__name__+' appearance requires requalification',lambda:owner.graph_source_pair('fixture',host,env,route,None))
+    owner.wp_eval=lambda *a:{'state':'route_not_observed'}
+    reject(owner.__name__+' disappearance requires requalification',lambda:owner.graph_source_pair('fixture',host,env,route,graph))
+    check(owner.__name__+' legacy pair absence unchanged',owner.graph_source_pair('fixture',host,env,route,None)=={})
 with tempfile.TemporaryDirectory(prefix='bulk-route-graph-') as td:
     root=pathlib.Path(td);wp=root/'wp-content';wp.mkdir();folder=root/'job';folder.mkdir();b.ROOT=root/'reports'
     r.CONFIG={'source':(host,'fixture',wp,env)};cat={'host':host,'routes':[route]}

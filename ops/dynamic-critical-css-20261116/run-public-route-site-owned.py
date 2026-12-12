@@ -1145,13 +1145,19 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                   str(jobdir/'measured-site.json'),str(wp)]
         print(run(baseargs+['dryrun']))
         print(run(baseargs+['publish']))
+        # Separate fresh receipt; never substitute the pre-publication snapshot.
+        release_state=dict(measured)
+        release_pair=graph_source_pair(php,host,env,route,graph_before)
+        if release_pair:release_state['route_graph_post_release']=release_pair['route_graph_after']
+        release_file=jobdir/'measured-site-cache-release.json'
+        jsonsave(release_file,release_state)
         # The source certificate is now on disk, but FastCGI may serve a
         # pre-certificate HTML snapshot. Confirm the installed certificate,
         # CSS source SHA, critical asset SHA, route revision, market and
         # currency before advancing this one page's generation.
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
-          str(jobdir/'route.json'),str(jobdir/'measured-site.json'),
+          str(jobdir/'route.json'),str(release_file),
           str(jobdir/'cache-after-promotion.json')],timeout=24))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
@@ -1170,6 +1176,7 @@ def run_core(site,bulk_route_key=None,publish_only=False):
             or html.count('id="mad4b-public-critical-css-v1"')!=1
             or 'media="(min-width:768px)"' not in html):
             raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
+        graph_source_pair(php,host,env,route,graph_before)
         original=(probe/(lang+'.html')).read_text(errors='replace')
         islisting='jet-listing-grid' in original[original.find('<body'):]
         record('certified','listing' if islisting else 'no-listing')

@@ -80,6 +80,21 @@ with tempfile.TemporaryDirectory() as base:
   typedfile.write_text(json.dumps(typedcert))
   ok('typed '+typ+' requires exact certified route, market, CSS and revision',
      m.validate('source',root,typedcat,typed,'after_promotion',market_state)==path)
+ graph={'contract':'mad4b.page-dependency.route-revision.v1','state':'observed','site_host':'tours.dev.mad4b.com','environment':'staging','site_uuid':'12345678-1234-4321-8123-123456789abc','path':route['path'],'language':'en','device':'mobile','global_css_epoch':129,'graph_epoch':'7','edge_digest':'a'*64,'qualification_revision':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
+ bound=dict(state,site_host='tours.dev.mad4b.com',environment='staging',route_graph_before=graph,route_graph_after=graph)
+ binding=m.publisher.route_graph_binding(bound,route)
+ file.write_text(json.dumps(dict(cert,route_graph_revision=binding)))
+ fresh=dict(bound,route_graph_post_release=graph)
+ ok('fresh exact graph permits bound certificate release',m.validate('source',root,catalog,route,'after_promotion',fresh)==route['path'])
+ for label,bad in [('missing post-release observation',bound),('changed post-release observation',dict(fresh,route_graph_post_release=dict(graph,graph_epoch='8'))),('missing original proof',state),('changed original pair',dict(fresh,route_graph_after=dict(graph,graph_epoch='8')))]:
+  try:m.validate('source',root,catalog,route,'after_promotion',bad)
+  except ValueError:ok(label+' rejects cache release',True)
+  else:raise AssertionError(label)
+ file.write_text(json.dumps(cert))
+ try:m.validate('source',root,catalog,route,'after_promotion',fresh)
+ except ValueError:ok('unbound certificate cannot inherit graph release proof',True)
+ else:raise AssertionError
+ ok('legacy certificate retains original exact release checks',m.validate('source',root,catalog,route,'after_promotion',state)==route['path'])
  endpoint=root/".mad4b-purge/origin.sock"
  requests=[]
  ready=threading.Event()
