@@ -262,12 +262,22 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			|| ! is_array( $snapshot['unreviewed_stale_allow_grants'] ?? null )
 			|| count( $snapshot['stale_allow_grants'] ) !== ( $snapshot['stale_allow_grants_count'] ?? null )
 			|| count( $snapshot['unreviewed_stale_allow_grants'] ) !== ( $snapshot['unreviewed_stale_allow_grants_count'] ?? null ) ) return $out;
-		$live = array(); $stale = array();
+		$environment = $snapshot['environment'] ?? null;
+		if ( ! is_string( $environment ) || '' === $environment ) return $out;
+		$live = array(); $stale = array(); $conflicts = array(); $seen_grant_ids = array();
+		foreach ( array( 'duplicate_exact_allow_grants', 'broad_environment_grants' ) as $kind ) {
+			if ( ! is_array( $snapshot[$kind] ?? null ) ) return $out;
+			foreach ( $snapshot[$kind] as $row ) {
+				if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability'] ) return $out;
+				$conflicts[$row['ability']] = true;
+			}
+		}
 		foreach ( $snapshot['rows'] as $row ) {
 			if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
 				|| ! is_string( $row['provider'] ?? null )
 				|| ! is_bool( $row['mounted'] ?? null ) || ! is_bool( $row['exact_grant_present'] ?? null )
-				|| ( $row['mounted'] ? '' === $row['provider'] : ( '' !== $row['provider'] || 'unmounted' !== ( $row['grant_state'] ?? null ) || $row['exact_grant_present'] ) )
+				|| ! in_array( $row['grant_state'] ?? null, array( 'unmounted', 'explicit_deny', 'exact_current_environment', 'missing_exact_grant', 'broad_environment_grant' ), true )
+				|| ( $row['mounted'] ? ( '' === $row['provider'] || 'unmounted' === $row['grant_state'] || ( 'exact_current_environment' === $row['grant_state'] ) !== $row['exact_grant_present'] ) : ( '' !== $row['provider'] || 'unmounted' !== $row['grant_state'] || $row['exact_grant_present'] ) )
 				|| isset( $live[ $row['ability'] ] ) ) return $out;
 			$live[ $row['ability'] ] = $row;
 		}
@@ -275,21 +285,27 @@ final class MAD4B_SCP_Staging_Write_Authority_Convergence {
 			foreach ( $snapshot[ $kind ] as $row ) {
 				if ( ! is_array( $row ) || ! is_string( $row['ability'] ?? null ) || '' === $row['ability']
 					|| ! is_string( $row['provider'] ?? null ) || '' === $row['provider']
-					|| ! is_int( $row['id'] ?? null ) ) return $out;
-				$row['retirement_reviewed'] = 'stale_allow_grants' === $kind;
+					|| ! is_int( $row['id'] ?? null ) || $row['id'] <= 0 || isset( $seen_grant_ids[$row['id']] )
+					|| ! is_string( $row['environment'] ?? null ) || '' === $row['environment'] ) return $out;
+				$seen_grant_ids[$row['id']] = true;
+				$row['retirement_reviewed'] = 'stale_allow_grants' === $kind && $environment === $row['environment'];
 				$stale[ $row['ability'] ][] = $row;
 			}
 		}
 		ksort( $live, SORT_STRING ); ksort( $stale, SORT_STRING );
 		foreach ( $live as $ability => $row ) {
 			$pair = array( 'ability' => $ability, 'provider' => $row['provider'] );
-			if ( true === ( $row['mounted'] ?? false ) && true === ( $row['exact_grant_present'] ?? false )
+			if ( 'explicit_deny' === $row['grant_state'] ) {
+				$out['blocked_pairs'][] = $pair + array( 'reason' => 'explicit_deny' );
+			} elseif ( isset( $conflicts[$ability] ) ) {
+				$out['blocked_pairs'][] = $pair + array( 'reason' => 'conflicting_grant_evidence' );
+			} elseif ( true === ( $row['mounted'] ?? false ) && true === ( $row['exact_grant_present'] ?? false )
 				&& 'exact_current_environment' === ( $row['grant_state'] ?? '' ) ) {
 				$out['existing_exact_pairs'][] = $pair;
 			} elseif ( true === ( $row['mounted'] ?? false ) && false === ( $row['exact_grant_present'] ?? null )
 				&& 'missing_exact_grant' === ( $row['grant_state'] ?? '' ) ) {
 				$old = $stale[ $ability ] ?? array();
-				if ( 1 === count( $old ) && $old[0]['provider'] !== $row['provider'] ) {
+				if ( 1 === count( $old ) && $environment === $old[0]['environment'] && $old[0]['provider'] !== $row['provider'] ) {
 					$out['provider_transition_candidates'][] = $pair + array(
 						'previous_provider' => $old[0]['provider'], 'previous_grant_id' => $old[0]['id'],
 						'requires_semantic_review' => true,

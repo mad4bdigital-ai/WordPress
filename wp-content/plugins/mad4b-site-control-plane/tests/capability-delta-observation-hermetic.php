@@ -7,7 +7,7 @@ function row($a,$p,$present=false,$state='missing_exact_grant',$mounted=true){
 }
 function stale($id,$a,$p){return ['id'=>$id,'ability'=>$a,'provider'=>$p,'environment'=>'staging'];}
 $c=MAD4B_SCP_Staging_Write_Authority_Convergence::class;
-$s=['live_write_inventory_complete'=>true,'write_tool_count'=>4,'rows'=>[
+$s=['environment'=>'staging','duplicate_exact_allow_grants'=>[],'broad_environment_grants'=>[],'live_write_inventory_complete'=>true,'write_tool_count'=>4,'rows'=>[
  row('mad4b/retained','core',true,'exact_current_environment'),
  row('mad4b/transition','core'),row('mad4b/new','core'),row('mad4b/denied','core',false,'explicit_deny')
 ],'stale_allow_grants_count'=>1,'stale_allow_grants'=>[stale(1,'mad4b/transition','legacy')],
@@ -66,3 +66,19 @@ check($c::capability_contract_observation($s)['state']==='not_observed','invalid
 MAD4B_SCP_Capability_Descriptor_Registry::$invalid='';
 unset(MAD4B_SCP_Post_Update_Continuation::$members['mad4b/new']);
 check($c::capability_contract_observation($s)['state']==='not_observed','incomplete contract census');echo "PASS incomplete contract census\n";
+
+$cross=$s;$cross['stale_allow_grants'][0]['environment']='production';
+$x=$c::capability_delta($cross);
+check(!$x['provider_transition_candidates']&&$x['counts']['blocked_pairs']===2,'cross environment transition withheld');
+echo "PASS cross environment isolation\n";
+foreach(['duplicate_exact_allow_grants','broad_environment_grants'] as $key){
+ $bad=$s;$bad[$key][]=['ability'=>'mad4b/retained'];
+ $x=$c::capability_delta($bad);
+ check($x['inventory_complete']&&$x['counts']['existing_exact_pairs']===0&&$x['counts']['blocked_pairs']===2,'conflicting exact pair: '.$key);
+}
+echo "PASS conflicting exact pairs\n";
+$bad=$s;$bad['unreviewed_stale_allow_grants'][0]['id']=1;
+check(!$c::capability_delta($bad)['inventory_complete'],'duplicate stale record');
+$bad=$s;$bad['rows'][0]['exact_grant_present']=false;
+check(!$c::capability_delta($bad)['inventory_complete'],'contradictory mounted row');
+echo "PASS contradictory grant evidence\n";
