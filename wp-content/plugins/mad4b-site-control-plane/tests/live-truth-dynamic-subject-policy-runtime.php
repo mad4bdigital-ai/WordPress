@@ -77,7 +77,8 @@ final class MAD4B_SCP_Staging_Write_Authority {
 	const CANDIDATE_BOOTSTRAP_ABILITY = 'mad4b/acceptance-target-provision';
 	public static function eligible() { return true; }
 	public static function is_exact_delegated_oauth_agent( $bound, $user_id ) { return false; }
-	public static function write_tools() { return array( 'mad4b/content-update-post' ); }
+	public static $tools = array( 'mad4b/content-update-post' );
+	public static function write_tools() { return self::$tools; }
 	public static function reconciliation_plan() {
 		return array(
 			'current_ready' => true,
@@ -105,6 +106,15 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'remote_write_approval_exceptions' => array(),
 		);
 	}
+}
+final class MAD4B_SCP_Servers {
+	public static $providers = array( 'mad4b/content-update-post' => 'core' );
+	public static $scalar = array( 'mad4b/content-update-post' => 'core' );
+	public static $bulk_calls = 0;
+	public static $scalar_calls = 0;
+	public static function live_write_provider_snapshot() { ++self::$bulk_calls; return self::$providers; }
+	public static function provider_for_ability( $server, $ability ) { ++self::$scalar_calls; return self::$scalar[ $ability ] ?? null; }
+	public static function blocked_write_tools() { return array(); }
 }
 final class MAD4B_SCP_Write_Catalog {
 	public static function write_abilities() { return array( 'mad4b/content-update-post' ); }
@@ -151,4 +161,35 @@ MAD4B_SCP_Staging_OAuth_Autoconfig::$dynamic = false;
 $static_empty = MAD4B_SCP_Live_Truth::current_authority_status();
 assert_check( in_array( 'oauth_subject_unavailable', $static_empty['blockers'], true ), 'static mode with empty OAuth users must fail closed' );
 
+// The exact fingerprint remains the same as the old scalar resolver.
+$identity = new ReflectionMethod( 'MAD4B_SCP_Live_Truth', 'inventory_identity' );
+if ( PHP_VERSION_ID < 80100 ) $identity->setAccessible( true );
+MAD4B_SCP_Servers::$bulk_calls = MAD4B_SCP_Servers::$scalar_calls = 0;
+$first = $identity->invoke( null );
+$expected = hash( 'sha256', wp_json_encode( array( array( 'ability' => 'mad4b/content-update-post', 'provider' => 'core' ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+assert_check( $expected === $first['write_inventory_fingerprint'], 'bulk observation preserves exact fingerprint' );
+assert_check( 1 === MAD4B_SCP_Servers::$bulk_calls && 0 === MAD4B_SCP_Servers::$scalar_calls, 'one bulk lookup and no per-tool lookup' );
+MAD4B_SCP_Servers::$providers = array();
+MAD4B_SCP_Servers::$scalar = array( 'mad4b/content-update-post' => 'replacement' );
+$second = $identity->invoke( null );
+$expected = hash( 'sha256', wp_json_encode( array( array( 'ability' => 'mad4b/content-update-post', 'provider' => 'replacement' ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+assert_check( $expected === $second['write_inventory_fingerprint'], 'missing snapshot entry falls back to current scalar resolver' );
+assert_check( 2 === MAD4B_SCP_Servers::$bulk_calls && 1 === MAD4B_SCP_Servers::$scalar_calls, 'second observation is fresh and resolves missing entry' );
+// Scale the same invariant to a larger catalog; verify the complete sorted digest.
+$rows = array();
+MAD4B_SCP_Staging_Write_Authority::$tools = array();
+MAD4B_SCP_Servers::$providers = array();
+MAD4B_SCP_Servers::$scalar = array();
+for ( $i = 0; $i < 100; ++$i ) {
+	$name = sprintf( 'mad4b/fixture-%03d', $i );
+	MAD4B_SCP_Staging_Write_Authority::$tools[] = $name;
+	MAD4B_SCP_Servers::$providers[ $name ] = 'fixture-provider';
+	$rows[] = array( 'ability' => $name, 'provider' => 'fixture-provider' );
+}
+MAD4B_SCP_Servers::$bulk_calls = MAD4B_SCP_Servers::$scalar_calls = 0;
+$scaled = $identity->invoke( null );
+assert_check( 100 === $scaled['write_tool_count'], 'complete 100-tool inventory preserved' );
+assert_check( hash( 'sha256', wp_json_encode( $rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) === $scaled['write_inventory_fingerprint'], 'complete sorted inventory fingerprint preserved' );
+assert_check( 1 === MAD4B_SCP_Servers::$bulk_calls && 0 === MAD4B_SCP_Servers::$scalar_calls, '100 tools require one bulk lookup, no scalar lookup' );
 echo "LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)\n";
+echo "LIVE_TRUTH_BULK_PROVIDER_OBSERVATION: PASS\n";

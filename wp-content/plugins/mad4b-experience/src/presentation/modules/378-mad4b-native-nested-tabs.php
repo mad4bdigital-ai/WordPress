@@ -54,8 +54,12 @@ final class MAD4B_Native_Nested_Tabs_Presentation {
                 [$slug,$key]=explode('::',$field,2);
                 $page=$pages[$slug]??null;
                 if(!preg_match('/^[a-zA-Z0-9_-]+$/D',$slug)||$key===''||
-                    !is_object($page)||!is_callable([$page,'get_field_type_by_name'])||
-                    !$page->get_field_type_by_name($key))continue;
+                    !is_object($page)||!is_callable([$page,'get_field_type_by_name']))continue;
+                $adapter='MAD4B_SCP_Native_Presentation_Adapters';
+                // Older SCP releases retain the native lookup until upgraded.
+                $type=is_callable([$adapter,'option_field_type'])
+                    ?$adapter::option_field_type($page,$key):$page->get_field_type_by_name($key);
+                if(!$type)continue;
                 $deps['option_page:'.$slug]=true;
             }
             if(in_array($value['jedv_condition']??null,['query-has-items','query-has-not-items'],true)&&

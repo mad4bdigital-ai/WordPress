@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Isolated native option schema, dependency and visibility assertions; no live WP.
+    'tests/mad4b-native-option-field-type-hermetic.php',
     # Reviewed isolated WordPress stubs; no live grants or provider execution.
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php',
@@ -792,6 +794,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/mad4b-native-option-field-type-hermetic.php': ('PASS 22 typed option field, dependency and visibility cases',),
     'tests/mad4b-destination-route-normalization-hermetic.php': (
         'PASS decoded Arabic', 'PASS encoded Arabic', 'PASS mixed encoding',
         'PASS valid suffix', 'PASS wrong parent', 'PASS encoded slash',
@@ -891,6 +894,7 @@ EXACT_STANDALONE_RECEIPTS = {
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php': (
         'LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)',
+        'LIVE_TRUTH_BULK_PROVIDER_OBSERVATION: PASS',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php': (
         'ADAPTER_GENERATION_OBSERVATION_PASS 6',

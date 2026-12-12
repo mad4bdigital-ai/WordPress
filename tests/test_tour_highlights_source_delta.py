@@ -229,8 +229,21 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         marker=b"if ( ! defined( 'ABSPATH' ) ) { exit; }\n"
         # Earlier historical inputs already lack this hook. Only peel the
         # current release family, with an exact predecessor comparison.
-        if route in actual or b'0.4.151' not in actual:
+        if route in actual:
             return actual
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_spans, version_tuple, version_only_forward
+        parsed=version_spans(actual)
+        if not parsed or version_tuple(parsed[0]) < (0,4,151):
+            return actual
+        if parsed[0]!=b'0.4.151':
+            normalized=replace_version(actual,b'0.4.151')
+            self.assertIsNotNone(normalized)
+            self.assertTrue(version_only_forward(normalized,actual))
+            actual=normalized
+        # The normalization is not admission: the exact migration predecessor
+        # comparison below still proves every non-version byte.
         platform=ROOT/'wp-content/plugins/mad4b-platform/mad4b-platform.php'
         owner=ROOT/'wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-localized-destination-route.php'
         legacy=ROOT/'wp-content/plugins/mad4b-site-control-plane/includes/mad4b-destination-taxonomy-query-fix.php'
@@ -371,6 +384,20 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertEqual(self.peel_reviewed_firecrawl_bootstrap((ROOT/MAIN).read_bytes()),prior)
         # No source admission is asserted here; the original exact-reviewed
         # current-source tests and release gates remain independently enforced.
+
+    def test_route_owner_proof_accepts_only_exact_forward_release_metadata(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version
+        source=(ROOT/MAIN).read_bytes()
+        restored=self.peel_platform_route_ownership_migration(source)
+        later=replace_version(source,b'0.4.9999')
+        self.assertIsNotNone(later)
+        self.assertEqual(self.peel_platform_route_ownership_migration(later),restored)
+        for changed in (later+b'\n',
+                        later.replace(b'foreign_admin_ajax',b'unguarded_ajax',1)):
+            with self.assertRaises(AssertionError):
+                self.peel_platform_route_ownership_migration(changed)
 
     def test_new_kernel_addition_is_exact_and_fails_on_mutation(self):
         source=(ROOT/MAIN).read_bytes()

@@ -152,7 +152,8 @@ add_filter('jet-engine/query-builder/query/items',static function($items,$query)
   if($item instanceof WP_Post){$type=$item->post_type;}
   elseif(is_object($item)&&isset($item->post_type,$item->ID)){$type=(string)$item->post_type;}
   else{$type=null;}
-  $keep=!isset($service_types[$type])||service_visible_in_current_page($service_types[$type]);
+  // Non-post results (terms, CCT rows and scalars) are outside this policy.
+  $keep=$type===null||!isset($service_types[$type])||service_visible_in_current_page($service_types[$type]);
   if($observe)$decisions[]=(bool)$keep;
   return $keep;
  }));
