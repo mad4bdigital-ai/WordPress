@@ -315,6 +315,22 @@ def browser(job,wp,site,env,script,output,extra=None,limit=1320):
     for k,v in opts.items():args+=['-e',k+'='+v]
     args+=[IMAGE,'node','/tools/'+script]
     return run(args,timeout=limit,stdout=output)
+# Exact source-staging candidate tuple from merged PR #1178, master
+# f20489c1d51908ef6bd1abc9f834cd82e4579097. Never inferred from live bytes.
+# Source compatibility only: original route, graph and browser QA remain required.
+GRAPH_SOURCE_RELEASE = {
+    '421-mad4b-public-critical-css-coverage.php':'204c0c0e353c03912d86f68ef1ef02c5a9c0160f07df3946f9781589bed4c881',
+    '422-mad4b-public-critical-css-runtime.php':'3c32ae92f73bfd27ea046eb76044a84bcccfdccd2cab7767e2dcf79ba41049e8',
+    '422-mad4b-public-critical-css-v2-consumer.php':'f9556fcd5004aa36bc6f51908feac4a81048f7adb563d0cbc2aeab89f9f0ea6a',
+}
+def graph_source_release_matches(site,wp):
+    if site!='source' or wp!=CONFIG[site][2] or wp.is_symlink():return False
+    for name,expected in GRAPH_SOURCE_RELEASE.items():
+        path=wp/'mu-plugins'/name
+        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
+            return False
+    return True
+
 def approved_native_runtime_sha(site,wp):
     """Exact original Git 421/422 parity shared by runner and registry.
 
@@ -325,6 +341,8 @@ def approved_native_runtime_sha(site,wp):
     """
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('SOURCE_NATIVE_COMPONENT_COMPANY_ROOT_MISMATCH')
+    if graph_source_release_matches(site,wp):
+        return GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']
     approved_stage_422='254c382bb96faadda2510d75501107ac73ae80673093dd3c0a47a5f63f7f2ff6'
     # Explicitly approved source-sha pair. A locally edited or partially
     # installed v2 file cannot impersonate this pair.
@@ -400,6 +418,10 @@ def approved_native_runtime_sha(site,wp):
 def approved_v2_consumer_sha(site,wp,runtime_sha):
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('MULTI_CSS_V2_COMPANY_ROOT_UNTRUSTED')
+    if runtime_sha==GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']:
+        if not graph_source_release_matches(site,wp):
+            raise ValueError('MULTI_CSS_V2_GRAPH_RELEASE_PAIR_DRIFT')
+        return GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-v2-consumer.php']
     approved_pairs={
         'source':('13e98efebaef87918d38c1d5be30bd6cf45c9f40c0e3264a31beca79b4663a36',
                   '249083d5aa0124ea1280a88f5062945cdff2885eca63b36ba5c66682b0faf3d1'),
