@@ -34,6 +34,15 @@ $n=$r['native_wordpress_update'];
 ck($n['release_channel_entrypoint']==='host_pinned_local_git'&&$n['pointer_url']==='','local source shown without GitHub pointer');
 ck($n['source_observation']['source']['local_observation']['report_matches_selection'],'source observation uses original resolver');
 ck(!$n['source_observation_authorizing']&&!$r['authorizing']&&!$n['ready'],'observation is not installation admission');
+$m=new ReflectionMethod(MAD4B_SCP_Self_Update::class,'source_route_observation');
+if(PHP_VERSION_ID<80100)$m->setAccessible(true);
+$local=$m->invoke(null,true);
+ck($local['release_channel_entrypoint']===$n['release_channel_entrypoint'] && $local['manifest_url']==='' && $local['pointer_url']===$n['pointer_url'],'shared live/cache local route');
+ck($local['source_observation']===$n['source_observation'] && !$local['source_verification_is_deployment_admission'],'shared verification projection nonauthorizing');
+ck(count($local['source_observation']['source_verification_providers'])===3,'independent verification catalog visible to update diagnostic');
+$fixed=$m->invoke(null,false);
+ck($fixed['release_channel_entrypoint']==='pointer_first' && $fixed['manifest_url']!=='' && $fixed['pointer_url']!=='' && $fixed['source_observation']===null,'fixed channel unchanged');
+
 ck($n['manifest_error']==='mad4b_self_update_local_package_manifest_required','missing verified manifest explicit');
 ck(empty($GLOBALS['cache_reads'])&&!$r['outbound_network_performed'],'no GitHub cache or network');
 ck($n['source_observation']['source']['local_observation']['package_identity']['source_commit_sha']===str_repeat('a',40),'exact local package identity displayed');

@@ -32,6 +32,11 @@ class MAD4B_SCP_WordPress_Native_Opt_In { public static function enabled(){retur
 function wp_has_ability($name){return in_array($name,['mad4b/wp-native-build-plan','mad4b/control-plane-selected-head-plan'],true);}
 $d=MAD4B_SCP_Package_Route_Resolver::release_dimensions('staging');
 check($d['source']['kind']==='local_integration' && $d['source']['selection_valid'],'selected source not observed');
+$v=$d['source_verification_providers'];
+check(count($v)===3 && $v[0]['source_compatible'] && !$v[1]['source_compatible'],'verification provider catalog wrong');
+check(!$v[0]['host_signature_required_for_observation'] && $v[2]['host_signature_required_for_observation'],'Host observation boundary wrong');
+foreach($v as $entry) check(!$entry['runtime_availability_verified'] && !$entry['deployment_policy_evaluated'] && !$entry['execution_authorized'],'declaration elevated to live verification or authority');
+
 check($d['build_providers'][0]['source_compatible'] && !$d['build_providers'][1]['source_compatible'],'local source incorrectly assigned to GitHub builder');
 check($d['deployment_providers'][1]['enabled'] && !$d['deployment_providers'][1]['selected_local_package_binding_supported'],'opt-in confused with local package binding');
 check(!$d['deployment_providers'][1]['execution_authorized'] && !$d['automatic_fallback_allowed'] && !$d['release_certified'],'unexpected deployment admission');
@@ -41,6 +46,9 @@ $original_route=MAD4B_SCP_Package_Route_Resolver::resolve('mad4b','staging',[]);
 MAD4B_Release_Source_Admission::$source='github_master';
 $d=MAD4B_SCP_Package_Route_Resolver::release_dimensions('staging');
 check($d['build_providers'][1]['source_compatible'] && !$d['build_providers'][0]['source_compatible'],'source update not reflected');
+check($d['source_verification_providers'][1]['source_compatible'] && !$d['source_verification_providers'][0]['source_compatible'],'GitHub verifier compatibility wrong');
+check($d['source_verification_providers'][1]['cryptographic_attestation_required_for_verified_release'],'GitHub identity-only promoted to cryptographic verification');
+
 check(!MAD4B_SCP_Package_Route_Resolver::release_dimensions('production')['deployment_providers'][1]['enabled'],'production native opt-in not denied');
 MAD4B_Release_Source_Admission::$source='unknown';
 check(!MAD4B_SCP_Package_Route_Resolver::release_dimensions('staging')['source']['selection_valid'],'invalid source admitted');

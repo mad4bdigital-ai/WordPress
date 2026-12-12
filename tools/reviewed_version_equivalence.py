@@ -10,7 +10,7 @@ PATH = "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php
 VERSION = rb"(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})"
 HEADER = re.compile(rb"^ \* Version: (" + VERSION + rb")$", re.M)
 CONSTANT = re.compile(rb"^define\( 'MAD4B_SCP_VERSION', '(" + VERSION + rb")' \);$", re.M)
-HINT = re.compile(r"(?<![\d.])(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})(?![\d.])")
+HINT = re.compile(r"(?<![\d.])(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})\.(?:0|[1-9]\d{0,5})(?!\d|\.\d)")
 
 
 def git_blob(data):
@@ -94,6 +94,13 @@ def self_test():
               "review_rationale": "Exact reviewed source 0.4.148"}
     assert version_only_forward(before, after)
     assert reviewed_version_equivalence(PATH, after, [record]) == (record, before)
+    # A sentence-ending full stop is punctuation, not a fourth version field.
+    punctuated = dict(record, review_rationale="Exact reviewed source 0.4.148. Prior unchanged.")
+    assert reviewed_version_equivalence(PATH, after, [punctuated]) == (punctuated, before)
+    for invalid in ("0.4.148.1", "10.4.148", "0.4.1480", "0.0.4.148"):
+        assert reviewed_version_equivalence(PATH, after, [dict(record, review_rationale=invalid)]) is None
+    assert reviewed_version_equivalence(PATH, after+b"// changed executable source", [punctuated]) is None
+
     later = replace_version(after, b"0.4.200")
     assert reviewed_version_equivalence(PATH, later, [record]) == (record, before)
     for bad in (after.replace(b"boot();", b"other();"), after + b"// extra\n",

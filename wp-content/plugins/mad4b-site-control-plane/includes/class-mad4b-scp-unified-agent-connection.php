@@ -158,6 +158,20 @@ final class MAD4B_SCP_Unified_Agent_Connection {
         update_option( self::RECEIPTS, array_slice( $records, -30, null, true ), false );
     }
 
+    private static function delegated_connection_mode() {
+        return class_exists( 'MAD4B_SCP_Delegation_Mode' )
+            && MAD4B_SCP_Delegation_Mode::DELEGATED === MAD4B_SCP_Delegation_Mode::selected_mode();
+    }
+
+    /** One selection predicate for both the UI and POST readback. */
+    public static function connection_agent_selectable( $agent, $user_id, $environment, $delegated ) {
+        if ( ! is_array( $agent ) || (int) $user_id < 1 ) return false;
+        $bound = (int) ( $agent['wp_user_id'] ?? 0 );
+        if ( true === $delegated )
+            return $bound === (int) $user_id && $environment === (string) ( $agent['environment'] ?? '' );
+        return in_array( $bound, array( 0, (int) $user_id ), true );
+    }
+
     public static function available_agents() {
         if ( ! self::allowed() || ! class_exists( 'MAD4B_SCP_Schema', false ) || ! MAD4B_SCP_Schema::is_ready() ) return array();
         global $wpdb;
@@ -171,11 +185,30 @@ final class MAD4B_SCP_Unified_Agent_Connection {
             get_current_user_id(), $canonical
         ), ARRAY_A );
         if ( ! is_array( $rows ) ) return array();
+        $delegated = self::delegated_connection_mode();
+        $user_id = get_current_user_id();
+        $environment = self::environment();
+        $rows = array_values( array_filter( $rows, static function ( $agent ) use ( $user_id, $environment, $delegated ) {
+            return self::connection_agent_selectable( $agent, $user_id, $environment, $delegated );
+        } ) );
         usort( $rows, static function ( $left, $right ) use ( $canonical ) {
             return ( (string) ( $right['slug'] ?? '' ) === $canonical ? 1 : 0 )
                 - ( (string) ( $left['slug'] ?? '' ) === $canonical ? 1 : 0 );
         } );
         return $rows;
+    }
+
+    /** A delegated connection wizard must not claim the shared canonical Agent.
+     * Its receipt is user-local and the wizard grants read abilities only.
+     */
+    public static function new_connection_slug( $user_id, $environment, $delegated, $canonical ) {
+        $user_id = absint( $user_id );
+        if ( $user_id < 1 ) return '';
+        if ( true === $delegated ) {
+            if ( ! in_array( $environment, array( 'local', 'development', 'staging', 'production' ), true ) ) return '';
+            return 'mad4b-connection-user-' . $user_id . '-' . $environment;
+        }
+        return '' !== $canonical ? $canonical : self::SLUG . '-u' . $user_id;
     }
 
     public static function activate() {
@@ -193,26 +226,31 @@ final class MAD4B_SCP_Unified_Agent_Connection {
             $oauth = MAD4B_SCP_ChatGPT_Connection_Admin_UI::status();
             if ( empty( $oauth['ready_for_chatgpt_draft'] ) ) self::fail( 'OAuth runtime is not ready. Review the connection diagnostics.', 409 );
         }
+        $delegated = self::delegated_connection_mode();
         $selected = isset( $_POST['agent'] ) ? sanitize_text_field( wp_unslash( $_POST['agent'] ) ) : '';
         $allowed = array();
         foreach ( self::available_agents() as $row ) $allowed[ (string) $row['public_id'] ] = $row;
         if ( 'new' === $selected ) {
             $canonical = class_exists( 'MAD4B_SCP_Site_Profile', false ) && method_exists( 'MAD4B_SCP_Site_Profile', 'agent_slug' )
                 ? sanitize_title( (string) MAD4B_SCP_Site_Profile::agent_slug() ) : '';
-            $slug = '' !== $canonical ? $canonical : self::SLUG . '-u' . get_current_user_id();
+            $slug = self::new_connection_slug( get_current_user_id(), self::environment(), $delegated, $canonical );
+            if ( '' === $slug ) self::fail( 'Verified user and environment required for connection.', 409 );
             $existing = MAD4B_SCP_Agent_Registry::get_agent_by_slug( $slug );
+            if ( $delegated && $existing && ( (int) ( $existing['wp_user_id'] ?? 0 ) !== get_current_user_id()
+                || self::environment() !== (string) ( $existing['environment'] ?? '' ) ) )
+                self::fail( 'Existing user connection identity does not match.', 409 );
             if ( $existing && ! in_array( (int) ( $existing['wp_user_id'] ?? 0 ), array( 0, get_current_user_id() ), true ) )
                 self::fail( 'An agent with this name belongs to another user.', 409 );
             $agent = $existing ?: MAD4B_SCP_Agent_Registry::create_agent( array(
                 'slug' => $slug, 'label' => 'ChatGPT Governed Agent', 'wp_user_id' => get_current_user_id(),
-                'environment' => 'all', 'status' => 'disabled',
+                'environment' => $delegated ? self::environment() : 'all', 'status' => 'disabled',
             ) );
         } elseif ( isset( $allowed[ $selected ] ) ) {
             $agent = MAD4B_SCP_Agent_Registry::get_agent_by_public_id( $selected );
         } else self::fail( 'Select an existing agent or choose Create new.', 400 );
         if ( is_wp_error( $agent ) ) self::fail( $agent->get_error_message(), 409 );
-        if ( ! is_array( $agent ) || ! in_array( (int) ( $agent['wp_user_id'] ?? 0 ), array( 0, get_current_user_id() ), true ) )
-            self::fail( 'Agent belongs to another WordPress user.', 403 );
+        if ( ! self::connection_agent_selectable( $agent, get_current_user_id(), self::environment(), $delegated ) )
+            self::fail( 'Agent does not match the selected user and connection environment.', 403 );
         if ( $use_password ) {
             $issued = self::issue_credential( $agent );
             if ( is_wp_error( $issued ) ) self::fail( $issued->get_error_message(), 409 );
