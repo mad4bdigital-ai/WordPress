@@ -921,6 +921,57 @@ final class MAD4B_Page_Dependency_Cache {
         $out['recent_receipts']=array_slice((array)get_option(self::RECEIPTS,[]),-5);
         return $out;
     }
+    /** Read-only route observation from the existing graph, never a CSS certificate.
+     * Global source and guard revisions remain mandatory qualification inputs.
+     * A missing edge is not proof that an authored change is unrelated. */
+    public static function route_revision(string $path,string $language,string $device): array {
+        $out=['contract'=>'mad4b.page-dependency.route-revision.v1',
+            'path'=>$path,'language'=>$language,'device'=>$device,
+            'mutation_performed'=>false,'selective_reuse_authorized'=>false];
+        if(strlen($path)>500||!str_starts_with($path,'/')||str_contains($path,'//')||str_contains($path,'..')
+            ||preg_match('/[?#\x00-\x20\x7f]/',$path)||!preg_match('/^[a-z]{2}(?:-[a-z]{2})?$/iD',$language)
+            ||!in_array($device,['mobile','desktop'],true))return $out+['state'=>'invalid_context'];
+        if(!self::ready())return $out+['state'=>'schema_not_ready'];
+        if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+        $owner='MAD4B_SCP_Adaptive_Asset_Intelligence';
+        $identity=is_callable([$owner,'identity'])?$owner::identity():[];
+        if(!$identity)return $out+['state'=>'site_identity_unavailable'];
+        $guard=self::guard_epoch();$global=(int)get_option($owner::EPOCH,0);
+        if($global<1)return $out+['state'=>'global_revision_unavailable'];
+        $hash=self::hash('page|'.$path.'|'.$language.'|'.$device);
+        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
+        // One statement gives a consistent observation of node and live edges.
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT p.epoch,p.coverage,e.dep_hash,e.dep_key
+             FROM $pages p LEFT JOIN $edges e ON e.page_hash=p.page_hash AND e.expires_at>UTC_TIMESTAMP()
+             WHERE p.page_hash=%s AND p.page_path=%s AND p.language=%s AND p.device=%s
+               AND p.node_kind='page' AND p.expires_at>UTC_TIMESTAMP()
+             ORDER BY e.dep_hash ASC",$hash,$path,$language,$device),ARRAY_A);
+        if(!is_array($rows)||$wpdb->last_error!=='')return $out+['state'=>'graph_read_failed'];
+        if(!$rows)return $out+['state'=>'route_not_observed'];
+        if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+        $epoch=(string)($rows[0]['epoch']??'');$coverage=$rows[0]['coverage']??null;
+        if(!preg_match('/^[1-9][0-9]*$/D',$epoch)||!in_array($coverage,['unknown','complete'],true))
+            return $out+['state'=>'graph_inconsistent'];
+        $digest=hash_init('sha256');$last='';$count=0;
+        foreach($rows as $row){
+            $dep=$row['dep_hash']??null;$key=$row['dep_key']??null;
+            if((string)($row['epoch']??'')!==$epoch||($row['coverage']??null)!==$coverage
+                ||!is_string($dep)||!is_string($key)||self::hash($key)!==$dep||strcmp($dep,$last)<=0)
+                return $out+['state'=>'graph_inconsistent'];
+            hash_update($digest,$dep);$last=$dep;++$count;
+        }
+        if(self::guard_epoch()!==$guard||(int)get_option($owner::EPOCH,0)!==$global)
+            return $out+['state'=>'source_changed_during_read'];
+        $edgesDigest=hash_final($digest);
+        $local=self::hash(serialize([$identity['uuid'],$identity['host'],$identity['environment'],$hash,$epoch,$coverage,$edgesDigest]));
+        return $out+['state'=>'observed','site_uuid'=>$identity['uuid'],'site_host'=>$identity['host'],
+            'environment'=>$identity['environment'],'graph_epoch'=>$epoch,'coverage'=>$coverage,'edge_count'=>$count,
+            'edge_digest'=>$edgesDigest,'route_observation_revision'=>$local,'global_css_epoch'=>$global,
+            'guard_epoch'=>$guard,'qualification_revision'=>self::hash(serialize([$local,$global,$guard])),
+            'requires_global_epoch'=>true,'runtime_certified'=>false];
+    }
+
     /**
      * Exact read-only graph census for cache invalidation previews.
      * It does not change page epochs, cache groups or FastCGI generations.

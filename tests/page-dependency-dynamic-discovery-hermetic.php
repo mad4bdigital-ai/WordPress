@@ -129,4 +129,39 @@ pd_check($prop('unknown')->getValue(),'ambiguous and invalid references retain u
 $prop('edges')->setValue(null,[]);$prop('unknown')->setValue(null,false);$GLOBALS['fixture_memory_limit']=1;$GLOBALS['doc_reads']=[];
 $expand->invoke(null);pd_check(!$GLOBALS['doc_reads']&&$prop('unknown')->getValue(),'resource pressure stops traversal without false proof');
 unset($GLOBALS['fixture_memory_limit']);
+// Native route revision: observed local graph and qualification scope are distinct.
+final class MAD4B_SCP_Adaptive_Asset_Intelligence {
+    const EPOCH='mad4b_css_ai_epoch_v1';
+    public static function identity(){return ['uuid'=>'fixture-site','host'=>'example.test','environment'=>'staging'];}
+}
+final class RouteRevisionDb {
+    public string $prefix='fixture_',$last_error='';
+    public array $rows=[],$args=[];
+    public bool $drift=false;
+    public function prepare($sql,...$args){$this->args=$args;return $sql;}
+    public function get_results($sql,$format){
+        pd_check(str_contains($sql,'p.expires_at>UTC_TIMESTAMP()')&&str_contains($sql,'e.expires_at>UTC_TIMESTAMP()'),'only live graph rows');
+        if($this->drift)++$GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1'];
+        return $this->rows;
+    }
+}
+$db=new RouteRevisionDb();$GLOBALS['wpdb']=$db;
+foreach(['post:1','template:2','listing:4'] as $key)$db->rows[]=['epoch'=>'7','coverage'=>'unknown','dep_hash'=>$c::hash($key),'dep_key'=>$key];
+usort($db->rows,static fn($a,$b)=>strcmp($a['dep_hash'],$b['dep_hash']));
+$GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=12;
+$first=$c::route_revision('/','en','mobile');
+pd_check($first['state']==='observed'&&$first['edge_count']===3&&!$first['selective_reuse_authorized']&&!$first['runtime_certified'],'positive observation only');
+pd_check($db->args===[$c::hash('page|/|en|mobile'),'/','en','mobile'],'exact route context');
+$GLOBALS['fixture_options']['mad4b_css_ai_epoch_v1']=13;
+$second=$c::route_revision('/','en','mobile');
+pd_check($first['route_observation_revision']===$second['route_observation_revision']&&$first['qualification_revision']!==$second['qualification_revision'],'unrelated global change distinguished but still fences reuse');
+foreach($db->rows as &$row)$row['epoch']='8';unset($row);
+$third=$c::route_revision('/','en','mobile');
+pd_check($third['route_observation_revision']!==$second['route_observation_revision'],'local node revision changes');
+pd_check($c::route_revision('/','en','desktop')['route_observation_revision']!==$third['route_observation_revision'],'device separation');
+pd_check($c::route_revision('/fr/','fr','mobile')['route_observation_revision']!==$third['route_observation_revision'],'language and path separation');
+$db->drift=true;pd_check($c::route_revision('/','en','mobile')['state']==='source_changed_during_read','concurrent revision drift rejected');$db->drift=false;
+$db->rows[0]['dep_key']='template:999';pd_check($c::route_revision('/','en','mobile')['state']==='graph_inconsistent','corrupt edge rejected');
+$db->rows=[];pd_check($c::route_revision('/','en','mobile')['state']==='route_not_observed','missing graph not proof');
+pd_check($c::route_revision('/?x=1','en','mobile')['state']==='invalid_context','query excluded');
 echo "PAGE_DEPENDENCY_DYNAMIC_DISCOVERY: PASS\n";
