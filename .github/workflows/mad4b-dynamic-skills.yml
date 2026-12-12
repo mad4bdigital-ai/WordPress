@@ -255,7 +255,7 @@ jobs:
       - name: Upload installed runtime input observation
         uses: actions/upload-artifact@v4
         with:
-          name: mad4b-dynamic-skills-runtime-staging-${{ github.event.pull_request.head.sha || github.sha }}
+          name: mad4b-dynamic-skills-runtime-staging-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/mad4b-runtime-staging.json
           if-no-files-found: error
           retention-days: 30
@@ -486,7 +486,7 @@ jobs:
       - name: Upload installed runtime input observation
         uses: actions/upload-artifact@v4
         with:
-          name: mad4b-dynamic-skills-runtime-production-${{ github.event.pull_request.head.sha || github.sha }}
+          name: mad4b-dynamic-skills-runtime-production-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/mad4b-runtime-production.json
           if-no-files-found: error
           retention-days: 30
