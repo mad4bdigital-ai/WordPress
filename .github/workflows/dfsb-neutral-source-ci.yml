@@ -82,7 +82,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find wp-content/plugins/dynamic-filter-seo-bridge -type f -name '*.php' -print0 | sort -z | xargs -0 -n1 php -l
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
+          find wp-content/plugins/dynamic-filter-seo-bridge -type f -name '*.php' -print0 | sort -z | xargs -0 -n "$batch" php -l
           php -l tools/dfsb-neutral/verify_candidate.php
       - name: Verify standalone neutral semantic acceptance
         run: php wp-content/plugins/dynamic-filter-seo-bridge/tests/live-acceptance-provider-smoke.php

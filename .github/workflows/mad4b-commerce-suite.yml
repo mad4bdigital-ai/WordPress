@@ -32,8 +32,13 @@ jobs:
           coverage: none
       - name: Lint Commerce Suite
         run: |
+          set -euo pipefail
+          batch=1
+          if php -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then
+            batch=64
+          fi
           find wp-content/plugins/mad4b-commerce-suite -name '*.php' -type f -print0 |
-            xargs -0 -n1 php -l
+            xargs -0 -n "$batch" php -l
       - name: Verify non-executing module enrollment
         run: php wp-content/plugins/mad4b-commerce-suite/tests/offline-contract.php
       - name: Validate tenant readiness fails closed
