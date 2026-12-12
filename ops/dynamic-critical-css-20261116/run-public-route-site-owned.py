@@ -1164,22 +1164,30 @@ def run_core(site,bulk_route_key=None,publish_only=False):
         readback=jobdir/'readback';readback.mkdir(mode=0o700)
         browser(route,wp,host,env,'probe-public.js',jobdir/'readback.log',
                 {'MAD4B_PROBE_OUTPUT':'/out/readback','MAD4B_PROBE_LANGS':lang},limit=190)
-        headers=(readback/(lang+'.headers')).read_text().lower()
-        market=json.loads((jobdir/'measured-site.json').read_text())
-        measured_country=market['market_country']
-        measured_currency=market['currency']
-        if ('x-mad4b-public-ccss-market: '+measured_country.lower() not in headers
-            or 'x-mad4b-public-ccss-currency: '+measured_currency.lower() not in headers):
+        # Reuse the exact existing certificate verifier for fresh publication
+        # too: same media contract, CSS bytes, native fallback, DOM and scope.
+        readback_state=jobdir/'fresh-readback-site.json'
+        jsonsave(readback_state,{**state,**graph_source_pair(php,host,env,route,graph_before)})
+        proofout=jobdir/'fresh-readback-proof.json'
+        print(run(['python3',str(TOOLS/'public-route-resume.py'),
+                   site,str(wp),str(catfile),str(jobdir/'route.json'),
+                   str(readback_state),str(readback/(lang+'.headers')),
+                   str(readback/(lang+'.html')),str(proofout)],timeout=25))
+        proof=json.loads(proofout.read_text())
+        if (proof.get('market')!=measured['market_country']
+            or proof.get('currency')!=measured['currency']):
             raise ValueError('CERTIFICATE_READBACK_MARKET_OR_CURRENCY_CHANGED')
-        html=(readback/(lang+'.html')).read_text(errors='replace')
-        if ('x-mad4b-public-ccss-ready: 1' not in headers
-            or html.count('id="mad4b-public-critical-css-v1"')!=1
-            or 'media="(min-width:768px)"' not in html):
-            raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
+        fresh_state=obs(php,host,env)
+        fresh_state['runtime_sha']=approved_native_runtime_sha(site,wp)
+        companion_sha=approved_v2_consumer_sha(site,wp,fresh_state['runtime_sha'])
+        if companion_sha:fresh_state['consumer_v2_sha']=companion_sha
+        fresh_state['qa_policy_sha']=qa_policy_sha()
+        fresh_catalog=catalog(php,host)
+        current=next((r for r in fresh_catalog['routes'] if r['route_key']==route['route_key']),None)
+        if fresh_state!=state or current!=route:
+            raise ValueError('SOURCE_REVISION_CHANGED_DURING_PUBLIC_READBACK')
         graph_source_pair(php,host,env,route,graph_before)
-        original=(probe/(lang+'.html')).read_text(errors='replace')
-        islisting='jet-listing-grid' in original[original.find('<body'):]
-        record('certified','listing' if islisting else 'no-listing')
+        record('certified','listing' if proof['depends_on_listings'] else 'no-listing')
         print('CERTIFIED_PUBLIC_CCSS',site,lang,jobpath,'MARKET_CURRENCY_BOUND')
         acknowledge_management_certified(php,jobpath,management_ticket)
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,

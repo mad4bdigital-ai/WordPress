@@ -94,12 +94,15 @@ def ok_cert(site,root,catalog,route,state,headers,html):
         or sha(critical.read_bytes())!=cert['critical_sha']):
         return None
     embedded=re.findall(r'<style id="mad4b-public-critical-css-v1"[^>]*>(.*?)</style>',html,re.S|re.I)
-    if len(embedded)!=1 or sha(embedded[0].encode())!=cert['critical_sha']:
+    style=re.search(r'<style\b[^>]*\bid="mad4b-public-critical-css-v1"[^>]*>',html,re.I)
+    if (not style or not re.search(r'\smedia="\(max-width:767px\)"(?=\s|>)',style.group(0))
+        or len(embedded)!=1 or sha(embedded[0].encode())!=cert['critical_sha']):
         return None
     if not re.search(re.escape('/wp-content/litespeed/css/'+filename),html):
         return None
     rest=re.search(r'<link\b[^>]*id="mad4b-public-css-rest-v1"[^>]*>',html,re.I)
-    if not rest or 'media="not all and (max-width:767px)"' not in rest.group(0):return None
+    if (not rest or not re.search(r'\smedia="not all and \(max-width:767px\)"(?=\s|/?>)',rest.group(0))
+        or not re.search(r'\shref="https://'+re.escape(host)+r'/wp-content/litespeed/css/'+re.escape(filename)+r'"(?=\s|/?>)',rest.group(0))):return None
     body=html.lower().find('<body')
     if body<0:return None
     docids=sorted({int(n) for n in re.findall(r'(?<![a-z0-9_-])elementor-(\d+)\b',html[body:],re.I)})
