@@ -1012,8 +1012,7 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
     ]
-  }
-,
+  },
   "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
     "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",
     "scope": "shared_runtime",
@@ -1027,6 +1026,22 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+    ]
+  },
+  "e6298cacc501a614ec5e05d2e4c685e4b8a32569a1d97a194ec7d4f88d122b81": {
+    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
+    ]
+  },
+  "2363d5b7251fd4d9da35bed9b90db3a2b656546a459917f3cf6fc36cd33bc98e": {
+    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
   }
 }

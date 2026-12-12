@@ -46,6 +46,8 @@ try{
  check($c::origin_provider_status()['available']===['path_generation'=>true,'native_litespeed_web'=>true],'both available on same site');
  $GLOBALS['options']['mad4b_cache_origin_provider_v1']='native_litespeed_web';
  check($c::origin_provider()==='native_litespeed_web','explicit LiteSpeed wins even with socket');
+ $summary=$c::summary();
+ check($summary['origin_provider']==='native_litespeed_web'&&$summary['origin_provider_selection']['configured']==='native_litespeed_web'&&$summary['origin_provider_selection']['available']['path_generation']&&!$summary['origin_provider_selection']['fresh_response_verified'],'summary distinguishes configuration, available providers and evidence');
  check($m->invoke(null,['/fixture/'],[])['status']==='queued_native_litespeed','explicit LiteSpeed actually dispatches');
  $GLOBALS['options']['mad4b_cache_origin_provider_v1']='path_generation';
  check($c::origin_provider()==='path_generation','explicit FastCGI wins with both available');
