@@ -131,6 +131,15 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             || (int)($variant['css_epoch']??-1)!==(int)get_option('mad4b_css_ai_epoch_v1',0)
             || !is_string($variant['elementor_doc_fingerprint']??null)
             || !preg_match('/^[a-f0-9]{64}$/D',$variant['elementor_doc_fingerprint'])) return null;
+        // Optional exact route graph observation augments, never replaces,
+        // the original epoch, source bytes, Elementor and performance proof.
+        if (array_key_exists('route_graph_revision',$variant)) {
+            $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
+            $context=['path'=>$path,'language'=>$locale,
+                'host'=>strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)),
+                'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
+            if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($variant,$context))return null;
+        }
         // The v2 manifest is immutable per actual CSS SHA, route and locale.
         // An adaptive-width certificate cannot be upgraded to full-width CSS.
         // A separately enrolled native runtime is mandatory for publication;

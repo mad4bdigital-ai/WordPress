@@ -63,6 +63,15 @@ docker exec "$PHP" wp --allow-root eval '
  $owner="MAD4B_SCP_Browser_Context_Coverage";
  $plan=is_callable([$owner,"native_mobile_critical_css_plan"])?$owner::native_mobile_critical_css_plan():null;
  $bp=$plan["native_mobile_breakpoint"]??null;
+ $graphs=[];$graph_owner="MAD4B_Page_Dependency_Cache";
+ if(is_callable([$graph_owner,"route_revision"]))foreach($langs as $lang){
+   $url=apply_filters("wpml_permalink",home_url("/"),$lang);
+   $path=(string)wp_parse_url($url,PHP_URL_PATH);
+   if(strtolower((string)wp_parse_url($url,PHP_URL_HOST))!==$home
+      ||!in_array($path,["/","/".$lang."/"],true)||wp_parse_url($url,PHP_URL_QUERY))continue;
+   $observation=$graph_owner::route_revision($path,$lang,"mobile");
+   if(($observation["state"]??null)==="observed")$graphs[$lang]=$observation;
+ }
  echo wp_json_encode([
   "contract"=>"mad4b.critical-css.site-source.v1","site_host"=>$home,
   "environment"=>wp_get_environment_type(),
@@ -71,6 +80,7 @@ docker exec "$PHP" wp --allow-root eval '
   "native_breakpoint"=>$bp,
   "breakpoint_digest"=>$plan["breakpoint_digest"]??null,
   "wpml_languages"=>$langs,
+  "home_route_graph"=>(object)$graphs,
   "default_language"=>(string)(get_option("icl_sitepress_settings",[])["default_language"]??""),
   "last_home_impact_at"=>$last,
   "critical_css_dirty_generation"=>(int)get_option("mad4b_critical_css_home_dirty_v1",0),
