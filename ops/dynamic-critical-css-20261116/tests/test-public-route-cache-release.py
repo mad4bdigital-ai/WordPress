@@ -160,3 +160,23 @@ seq=sequence();seq[-1]=status(route=dict(delivered,revision='b'*24))
 out,calls,reads,rotations=exercise(seq,[{},fresh])
 ok('concurrent native revision drift holds release',out=='native-litespeed-release-revision-drift')
 print(f"PASS {len(checks)}/{len(checks)} route and provider release invariants")
+
+with tempfile.TemporaryDirectory() as temp:
+ root=pathlib.Path(temp)/'wp-content';root.mkdir()
+ m.SITE_CONFIG={'fixture':('fixture.invalid','php-fixture',root,'staging')}
+ m.ROOTS={'fixture':(str(root),'fixture.invalid')}
+ ok('registered PHP runtime bound to site root',m.bound_runtime('fixture',root,'php-fixture')=='php-fixture')
+ for label,args in [('foreign PHP runtime',('fixture',root,'php-other')),('foreign root',('fixture',root.parent,'php-fixture')),('unknown site',('other',root,'php-fixture'))]:
+  try:m.bound_runtime(*args)
+  except ValueError:ok(label+' rejected before execution',True)
+  else:raise AssertionError(label)
+ m.ROOTS['fixture']=(str(root),'foreign.invalid')
+ try:m.bound_runtime('fixture',root,'php-fixture')
+ except ValueError:ok('root and host registry drift rejected',True)
+ else:raise AssertionError('registry drift')
+ m.ROOTS['fixture']=(str(root),'fixture.invalid')
+ root.rmdir();root.symlink_to(root.parent)
+ try:m.bound_runtime('fixture',root,'php-fixture')
+ except ValueError:ok('symbolic WordPress root rejected',True)
+ else:raise AssertionError('symbolic root')
+print(f'PASS {len(checks)}/{len(checks)} route release and runtime binding invariants')

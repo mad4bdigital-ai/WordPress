@@ -8,6 +8,7 @@ Never represent a queued route as a public critical CSS success.
 """
 import collections,hashlib,json,pathlib,re,sys,time,tempfile,os
 from pathlib import Path
+from urllib.parse import unquote
 CATALOG='mad4b.public-critical-css.routes.v1'
 QUEUE='mad4b.public-critical-css.queue.v1'
 TYPES={'page','post','tours-and-activities','properties',
@@ -29,6 +30,20 @@ import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
 SITE_HOSTS={k:v[0] for k,v in site_config.load_config().items()}
+def safe_public_path(path):
+    if (not isinstance(path,str) or not re.fullmatch(r'/[A-Za-z0-9/_%.\-]{0,349}',path)
+        or re.search(r'%(?![a-fA-F0-9]{2})',path)
+        or re.search(r'%(?:2f|5c|25)',path,re.I)):
+        return False
+    try:decoded=unquote(path,encoding='utf-8',errors='strict')
+    except UnicodeError:return False
+    if ('//' in decoded or '..' in decoded or '\\' in decoded
+        or re.search(r'[?#\x00-\x20\x7f]',decoded)):
+        return False
+    return not any(segment.startswith('wp-') or segment in EXCLUDED
+                   or segment in ('.','booking','reserve')
+                   for segment in decoded.lower().split('/'))
+
 def safe_catalog(cat,site):
     host=SITE_HOSTS.get(site)
     if not host or cat.get('contract')!=CATALOG or cat.get('host')!=host:raise ValueError('foreign-catalog')
@@ -39,12 +54,11 @@ def safe_catalog(cat,site):
     keys=set()
     for r in rows:
         p=r.get('path','')
-        if (not isinstance(p,str) or not re.fullmatch(r'/[A-Za-z0-9/_%.\-]{0,349}',p)
+        if (not safe_public_path(p)
             or r.get('type') not in TYPES or r.get('language') not in langs
-            or not isinstance(r.get('id'),int) or r['id']<0
+            or type(r.get('id')) is not int or r['id']<0
             or not re.fullmatch(r'[a-f0-9]{64}',r.get('route_key',''))
-            or p.startswith('/wp-') or '//' in p or '..' in p
-            or any(b in p.lower().split('/') for b in EXCLUDED)):
+            ):
             raise ValueError('untrusted-private-or-inconsistent-route')
         k=r['language']+'|'+p
         if k in keys:raise ValueError('duplicated-WPML-path')

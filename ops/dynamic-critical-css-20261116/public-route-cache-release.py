@@ -15,11 +15,12 @@ publisher=importlib.util.module_from_spec(publisher_spec);publisher_spec.loader.
 import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
-ROOTS={k:(str(v[2]),v[0]) for k,v in site_config.load_config().items()}
+SITE_CONFIG=site_config.load_config()
+ROOTS={k:(str(v[2]),v[0]) for k,v in SITE_CONFIG.items()}
 def sha(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 def validate(site,root,catalog,route,mode,measured=None):
-    if site not in ROOTS or str(root)!=ROOTS[site][0]:
+    if site not in ROOTS or str(root)!=ROOTS[site][0] or root.is_symlink():
         raise ValueError("untrusted-company-root")
     host=ROOTS[site][1]
     trusted=queue.safe_catalog(catalog,site)
@@ -176,10 +177,19 @@ def release(root,host,path,php,call=native_call,observe=public_observation):
             'delivery_state':'HOOK_RETURNED','fresh_response_verified':False,
             'origin_miss_observed':True,'http_observation':fresh,'certificate_verified':False}
 
+def bound_runtime(site,root,php):
+    config=SITE_CONFIG.get(site)
+    if config is None or config[1]!=php or config[2]!=root or root.is_symlink():
+        raise ValueError('untrusted-company-runtime')
+    if ROOTS.get(site)!=(str(config[2]),config[0]):
+        raise ValueError('company-runtime-root-host-drift')
+    return config[1]
+
 def main():
     if len(sys.argv)!=9:raise ValueError("usage: mode site wp-root catalog route measured-or-minus receipt php-runtime")
     mode,site,root,cat,route,state,receipt,php=sys.argv[1:]
     target=Path(root)
+    php=bound_runtime(site,target,php)
     cat=queue.read(cat);route=queue.read(route)
     measured=None if state=="-" else queue.read(state)
     path=validate(site,target,cat,route,mode,measured)
