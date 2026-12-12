@@ -576,6 +576,42 @@
       ],
       "review_rationale": "Exact byte comparison with Master 0.4.152 verifies only numeric release metadata advances to 0.4.153, matching both bootstrap declarations. Original historical archives and prior reviews remain unchanged; no live acceptance or production authorization.",
       "prior_source_blob_sha": "b0674cf35bcea3a175fd2b62955548a85e2002c6"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "93d48e8ad641ea0b57a177b039a50e30a56441bb",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison with merged Master 93760b25452147b7ef0d099d24143f2a4378ed1c proves only numeric release metadata advances from 0.4.153 to 0.4.154. Local numeric version parity tests passed. Historical archive and previous reviews remain unchanged; no owner approval, live acceptance or production authorization.",
+      "prior_source_blob_sha": "2a99800a279f14a224ba2ccd70c20fbc9cda454d"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "5cfcb3aa555d7f16dfd24628b9e0146fcafc24a8",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact byte comparison with merged Master 93760b25452147b7ef0d099d24143f2a4378ed1c proves only numeric release metadata advances from 0.4.153 to 0.4.154. Local numeric version parity tests passed. Historical archive and previous reviews remain unchanged; no owner approval, live acceptance or production authorization.",
+      "prior_source_blob_sha": "b3007d39068f245f2ba42499f355ef307671c9f7"
     }
   ]
 }
