@@ -592,7 +592,7 @@ function native_destinations_sale_term_index(string $language):array {
  // Request-local only: repeated destination terms from multiple published
  // services inherit their canonical default-language mapping and ancestor eligibility.
  // No persisted sales authorization or cross-language/market sharing.
- $canonicalMemo=[];$ancestorMemo=[];
+ $canonicalMemo=[];$activationMemo=[];$ancestorMemo=[];
  foreach((array)$rows as $row){
    $product=(int)$row->product_id;
    // Explicit product-sales policy remains pluggable by existing engines.
@@ -607,16 +607,23 @@ function native_destinations_sale_term_index(string $language):array {
      $canonicalMemo[$localized]=$en_id?:$localized;
    }
    $term_id=$canonicalMemo[$localized];
+   // The activation provider validates the COMPLETE ancestry from the
+   // selected destination. A continent examined alone has no country
+   // ancestor, so the fallback correctly rejects it as a sale destination.
+   // Do not reapply that leaf predicate to each ancestor of a proven path.
+   if(!array_key_exists($term_id,$activationMemo))
+     $activationMemo[$term_id]=native_destination_activation_visible($term_id);
+   if(!$activationMemo[$term_id])continue;
    $seen=[];
-   // Only promote along an entirely public, valid ancestor path.
+   // Promote only the already-authorized path, checking persisted taxonomy,
+   // negative visibility vetoes and cycles at every step.
    while($term_id){
      if(isset($seen[$term_id]))break;
      $seen[$term_id]=1;
      if(!array_key_exists($term_id,$ancestorMemo)){
-       $t=WP_Term::get_instance($term_id);
-       $isAllowed=$t instanceof WP_Term
-         && !in_array((string)get_term_meta($term_id,'is_public',true),['0','false','no','disabled'],true)
-         && native_destination_activation_visible($term_id);
+       $t=WP_Term::get_instance($term_id,'destinations');
+       $isAllowed=$t instanceof WP_Term && $t->taxonomy==='destinations'
+         && !in_array((string)get_term_meta($term_id,'is_public',true),['0','false','no','disabled'],true);
        $ancestorMemo[$term_id]=[
          'allowed'=>$isAllowed,
          'parent'=>$t instanceof WP_Term?(int)$t->parent:0
