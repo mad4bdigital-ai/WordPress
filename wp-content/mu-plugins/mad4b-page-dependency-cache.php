@@ -2,16 +2,15 @@
 /**
  * Plugin Name: MAD4B Page Dependency Cache Graph
  * Description: Local page, fragment and query dependency index, selective epochs, safe fallback and receipts.
- * Version: 0.5.4
+ * Version: 0.5.5
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Page_Dependency_Cache {
-    const VERSION = '0.5.4';
+    const VERSION = '0.5.5';
     const OPTION = 'mad4b_page_dependency_cache_v1';
     const RECEIPTS = 'mad4b_page_dependency_receipts_v1';
     const GROUP = 'mad4b-page-dependency-v1';
-    const MAX_EDGES = 140;
     const MAX_PAGES = 80;
     private static array $edges = [];
     private static array $queries = [];
@@ -183,10 +182,17 @@ final class MAD4B_Page_Dependency_Cache {
         }
         return $key;
     }
+    /** Admit observed dependencies by available request memory, not graph size.
+     * Leave headroom for rendering and the existing transactional SQL writer.
+     * A resource interruption never authorizes complete page coverage. */
+    private static function collection_has_headroom(): bool {
+        $limit=wp_convert_hr_to_bytes((string)ini_get('memory_limit'));
+        return $limit<=0 || memory_get_usage(true)<$limit*0.75;
+    }
     public static function depend(string $key): void {
         $key=self::normalize_dependency($key);
-        if(!self::$collecting||strlen($key)>190||!preg_match('/^[a-z0-9:._|\/-]+$/i',$key))return;
-        if(count(self::$edges)>=self::MAX_EDGES&&!isset(self::$edges[$key])){self::$unknown=true;return;}
+        if(!self::$collecting||strlen($key)>190||!preg_match('/^[a-z0-9:._|\/-]+$/i',$key)||isset(self::$edges[$key]))return;
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
         self::$edges[$key]=true;
     }
     public static function rendered_post($post): void {
@@ -337,9 +343,8 @@ final class MAD4B_Page_Dependency_Cache {
     }
     public static function observe_query($query): void {
         if(!self::$collecting||!self::ready())return;
-        // Hard bound: pages that execute more than 24 unique JetEngine
-        // queries retain the old scope fallback instead of persisting all.
-        if(count(self::$queries)>=24){self::$unknown=true;return;}
+        // Resource pressure keeps the graph partial; query count does not.
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
         if(function_exists('mad4b_render_query_policy')){
             $eligible=mad4b_render_query_policy($query);
             if(empty($eligible['cache']))return;
