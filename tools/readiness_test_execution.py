@@ -138,6 +138,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # assertion, emits an anchored PASS, and cannot touch a live provider/site.
     "tests/mad4b-destination-route-normalization-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-grant-plan-read-lane-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/jetengine-route-observation-runtime.php",
     "tests/test_are_destination_taxonomy_query_fix.php",
     "tests/runtime/site-environment-safety.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
