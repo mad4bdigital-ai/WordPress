@@ -222,7 +222,10 @@ final class MAD4B_Public_Critical_CSS_Consumer_V2 {
                  || time()>$cert['post_release_deadline']))
             || ($cert['runtime_sha']??null)!==hash_file('sha256',(new ReflectionClass('MAD4B_Public_Critical_CSS_Runtime_V1'))->getFileName())
             || !self::approved_consumer_revision($cert['consumer_sha']??null)
-            || !self::verify_deps($cert,$ctx,$html))return null;
+            || !self::verify_deps($cert,$ctx,$html)
+            || (array_key_exists('route_graph_revision',$cert)
+                && (!is_callable(['MAD4B_Public_Critical_CSS_Runtime_V1','route_graph_matches'])
+                    || !MAD4B_Public_Critical_CSS_Runtime_V1::route_graph_matches($cert,$ctx))))return null;
         foreach (['host','path','language','type','object_id','market_country','currency','css_epoch']
                  as $field)if (($cert[$field]??null)!==($ctx[$field]??null))return null;
         if (($cert['critical_cap_px']??null)!==767

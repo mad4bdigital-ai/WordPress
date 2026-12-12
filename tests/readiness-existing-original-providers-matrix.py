@@ -70,7 +70,7 @@ CASES=(
   "PASS unified dependency plan"),
  ("projection-registration-lifecycle.php",
   ("class-mad4b-scp-chatgpt-tool-projection.php",),
-  "PASS protected reflection:"),
+  "PASS negative projection census fastpath with original inspector and fresh classification checks"),
  ("context-pipeline-admission-hermetic.php",
   ("class-mad4b-scp-context-source-pipeline.php",),
   "PASS: 29 source pipeline admission"),

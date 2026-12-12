@@ -48,7 +48,8 @@ class MAD4B_SCP_Execution_Fence {
  static function seal_projected_call( $ability, $args, $tool, $server ) { return true; }
 }
 class MAD4B_SCP_Servers {
- static function chatgpt_base_tools() { return array(); } static function chatgpt_reviewed_direct_step_up_tools() { return array(); }
+ public static $census_calls = 0;
+ static function chatgpt_base_tools() { return array(); } static function chatgpt_reviewed_direct_step_up_tools() { ++self::$census_calls; return array(); }
  static function core_tools( $server ) { return array(); } static function provider_for_ability( $server, $ability ) { return 'runtime-fixture'; }
  static function provider_for_capability_descriptor( $server, $ability ) { return 'fixture'; }
 }
@@ -155,3 +156,31 @@ $GLOBALS['options'][MAD4B_SCP_ChatGPT_Tool_Projection::OPTION]=$original_project
 echo "PASS dynamic projection is unbounded in stored count with bounded batches
 ";
 echo "PASS projection summary remains bounded and deep dependencies fail soft\\n";
+
+// Keep the original real inspector in this regression, including classification
+// and binding checks for selected rows. Negative lookups need no census.
+$projection_option = MAD4B_SCP_ChatGPT_Tool_Projection::OPTION;
+$saved_projection = $GLOBALS['options'][$projection_option];
+$before = MAD4B_SCP_Servers::$census_calls;
+for ( $i = 0; $i < 1000; ++$i ) {
+    if ( MAD4B_SCP_ChatGPT_Tool_Projection::is_projected( 'fixture/absent-' . $i ) )
+        throw new RuntimeException( 'Absent projection unexpectedly effective' );
+}
+$GLOBALS['options'][$projection_option]['abilities']['fixture/malformed'] = 'bad';
+if ( MAD4B_SCP_ChatGPT_Tool_Projection::is_projected( 'fixture/malformed' )
+    || MAD4B_SCP_Servers::$census_calls !== $before )
+    throw new RuntimeException( 'Negative lookup unnecessarily enumerated census' );
+if ( ! MAD4B_SCP_ChatGPT_Tool_Projection::is_projected( $name )
+    || MAD4B_SCP_Servers::$census_calls !== $before + 1 )
+    throw new RuntimeException( 'Selected projection lost original inspection' );
+$GLOBALS['options'][$projection_option]['abilities'][$name]['classification_sha256'] = str_repeat( '0', 64 );
+if ( MAD4B_SCP_ChatGPT_Tool_Projection::is_projected( $name ) )
+    throw new RuntimeException( 'Classification drift not detected' );
+$GLOBALS['options'][$projection_option]['abilities'] = array();
+$before = MAD4B_SCP_Servers::$census_calls;
+if ( array() !== MAD4B_SCP_ChatGPT_Tool_Projection::effective_projection_rows()
+    || MAD4B_SCP_ChatGPT_Tool_Projection::is_projected( $name )
+    || MAD4B_SCP_Servers::$census_calls !== $before )
+    throw new RuntimeException( 'Empty registry did not return immediate negative result' );
+$GLOBALS['options'][$projection_option] = $saved_projection;
+echo "PASS negative projection census fastpath with original inspector and fresh classification checks\n";

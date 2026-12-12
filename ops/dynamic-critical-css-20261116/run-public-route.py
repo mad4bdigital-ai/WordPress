@@ -89,6 +89,24 @@ echo wp_json_encode([
         or not re.fullmatch('[a-f0-9]{64}',str(data.get('source_optimizer_sha','')))):
         raise ValueError('SITE_ENVIRONMENT_OR_DEFAULT_POLICY_HOLD')
     return data
+def route_graph_observation(php,host,env,route):
+    path=route['path'];lang=route['language']
+    if not re.fullmatch(r'/[A-Za-z0-9/_%.\-]{0,349}',path) or not re.fullmatch(r'[a-z]{2}(?:-[a-z]{2})?',lang):
+        raise ValueError('ROUTE_GRAPH_CONTEXT_INVALID')
+    data=wp_eval(php,'$owner="MAD4B_Page_Dependency_Cache";'
+        'echo wp_json_encode(is_callable([$owner,"route_revision"])?$owner::route_revision('
+        +json.dumps(path)+','+json.dumps(lang)+',"mobile"):["state"=>"owner_unavailable"]);')
+    if data.get('state')!='observed':return None
+    if (data.get('site_host')!=host or data.get('environment')!=env
+        or data.get('path')!=path or data.get('language')!=lang or data.get('device')!='mobile'):
+        raise ValueError('ROUTE_GRAPH_CONTEXT_DRIFT')
+    return data
+
+def graph_source_pair(php,host,env,route,before):
+    after=route_graph_observation(php,host,env,route)
+    if before!=after:raise ValueError('ROUTE_GRAPH_SOURCE_CHANGED')
+    return {} if before is None else {'route_graph_before':before,'route_graph_after':after}
+
 def catalog(php,host):
     out=wp_eval(php,r'''
 if(!class_exists("MAD4B_Public_Critical_CSS_Coverage_V1",false)) exit(3);
@@ -327,6 +345,7 @@ def run_core(site):
         return
     lang=route['language'];jobpath=route['path'];rid=route['id']
     jsonsave(jobdir/'route.json',route)
+    graph_before=route_graph_observation(php,host,env,route)
     # The public path may still be an HTML generation from before the
     # latest 421/422 runtime or market-header update. Only this single
     # authenticated WPML page's cache generation is renewed, never cart,
@@ -364,9 +383,13 @@ def run_core(site):
                     {'MAD4B_PROBE_OUTPUT':'/out/existing-certificate',
                      'MAD4B_PROBE_LANGS':lang},limit=190)
             proofout=jobdir/'existing-certificate-proof.json'
+            resume_state=dict(state)
+            resume_state.update(graph_source_pair(php,host,env,route,graph_before))
+            resume_file=jobdir/'resume-site.json'
+            jsonsave(resume_file,resume_state)
             print(run(['python3',str(TOOLS/'public-route-resume.py'),
                        site,str(wp),str(catfile),str(jobdir/'route.json'),
-                       str(statefile),str(resdir/(lang+'.headers')),
+                       str(resume_file),str(resdir/(lang+'.headers')),
                        str(resdir/(lang+'.html')),str(proofout)],timeout=25))
             fresh_state=obs(php,host,env)
             fresh_state['runtime_sha']=hashlib.sha256(
@@ -378,6 +401,7 @@ def run_core(site):
                 or fresh_catalog.get('global_generation')!=listing.get('global_generation')
                 or fresh_catalog.get('listing_generation')!=listing.get('listing_generation')):
                 raise ValueError('SOURCE_REVISION_CHANGED_DURING_REUSE_READBACK')
+            graph_source_pair(php,host,env,route,graph_before)
             resumed=json.loads(proofout.read_text())
             record('certified','listing' if resumed['depends_on_listings'] else 'no-listing')
             print('CERTIFIED_PUBLIC_CCSS_REUSED',site,lang,jobpath,
@@ -463,6 +487,9 @@ def run_core(site):
         current=next((x for x in fresh_catalog['routes'] if x['route_key']==route['route_key']),None)
         if (fresh_state!=state or current!=route):
             raise ValueError('SOURCE_REVISIONS_CHANGED_DURING_QA')
+        measured=json.loads((jobdir/'measured-site.json').read_text())
+        measured.update(graph_source_pair(php,host,env,route,graph_before))
+        jsonsave(jobdir/'measured-site.json',measured)
         # Require every newly issued certificate to originate from its own
         # exact public CSS SHA and native WCML currency, not the CLI base.
         baseargs=['python3',str(TOOLS/'public-route-certificate.py'),
@@ -471,13 +498,19 @@ def run_core(site):
                   str(jobdir/'measured-site.json'),str(wp)]
         print(run(baseargs+['dryrun']))
         print(run(baseargs+['publish']))
+        # Separate fresh receipt; never substitute the pre-publication snapshot.
+        release_state=dict(measured)
+        release_pair=graph_source_pair(php,host,env,route,graph_before)
+        if release_pair:release_state['route_graph_post_release']=release_pair['route_graph_after']
+        release_file=jobdir/'measured-site-cache-release.json'
+        jsonsave(release_file,release_state)
         # The source certificate is now on disk, but FastCGI may serve a
         # pre-certificate HTML snapshot. Confirm the installed certificate,
         # CSS source SHA, critical asset SHA, route revision, market and
         # currency before advancing this one page's generation.
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
-          str(jobdir/'route.json'),str(jobdir/'measured-site.json'),
+          str(jobdir/'route.json'),str(release_file),
           str(jobdir/'cache-after-promotion.json')],timeout=24))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
@@ -496,6 +529,7 @@ def run_core(site):
             or html.count('id="mad4b-public-critical-css-v1"')!=1
             or 'media="not all and (max-width:767px)"' not in html):
             raise ValueError('PUBLIC_READBACK_NOT_CERTIFIED_OR_STALE_HTML')
+        graph_source_pair(php,host,env,route,graph_before)
         original=(probe/(lang+'.html')).read_text(errors='replace')
         islisting='jet-listing-grid' in original[original.find('<body'):]
         record('certified','listing' if islisting else 'no-listing')

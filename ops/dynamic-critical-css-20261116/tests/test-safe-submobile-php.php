@@ -18,7 +18,7 @@ namespace {
     define('ABSPATH','/tmp/');
     define('WP_CONTENT_DIR','/tmp/');
     function add_action(...$args): void {}
-    function get_option($key,$default=null) {return $key==='mad4b_css_ai_epoch_v1' ? 129 : $default;}
+    function get_option($key,$default=null) {return $key==='mad4b_css_ai_epoch_v1' ? 129 : ($key==='home'?'https://fixture.invalid':$default);}
     function wp_parse_url($url,$component=null){return parse_url($url,$component);}
     function get_queried_object_id(){return 123;}
     function assertCase(string $label,bool $result): void {
@@ -73,6 +73,29 @@ namespace {
           \Elementor\Plugin::$instance=(object)['breakpoints'=>new \Elementor\NativeBreakpoints(767)];
           return $result===null;
        })());
+    require dirname(__DIR__,3).'/wp-content/mu-plugins/422-mad4b-public-critical-css-runtime.php';
+    class MAD4B_Page_Dependency_Cache {
+        public static array $revision=[];
+        public static function route_revision($path,$language,$device){return self::$revision;}
+    }
+    $graph=['contract'=>'mad4b.page-dependency.route-revision.v1','state'=>'observed',
+        'site_uuid'=>'12345678-1234-4321-8123-123456789abc','site_host'=>'fixture.invalid',
+        'environment'=>'staging','path'=>'/','language'=>'en','device'=>'mobile',
+        'graph_epoch'=>'7','edge_digest'=>str_repeat('d',64),'qualification_revision'=>str_repeat('c',64),
+        'global_css_epoch'=>129,'requires_global_epoch'=>true,'selective_reuse_authorized'=>false];
+    MAD4B_Page_Dependency_Cache::$revision=$graph;
+    $bound=$row;$bound['route_graph_revision']=array_intersect_key($graph,array_flip(['contract','site_uuid','site_host','environment','path','language','device','graph_epoch','edge_digest','qualification_revision','global_css_epoch']));
+    $boundMeta=$meta;$boundMeta['variants']['/|en|mobile']=$bound;
+    assertCase('home graph-bound variant requires matching native observation',
+       $verify->invoke(null,$m,$boundMeta,$meta['bundle_file'],$buffer,'en')===$bound);
+    MAD4B_Page_Dependency_Cache::$revision['qualification_revision']=str_repeat('e',64);
+    assertCase('changed home graph rejects optimized variant',
+       $verify->invoke(null,$m,$boundMeta,$meta['bundle_file'],$buffer,'en')===null);
+    MAD4B_Page_Dependency_Cache::$revision=[];
+    assertCase('missing home graph rejects bound variant',
+       $verify->invoke(null,$m,$boundMeta,$meta['bundle_file'],$buffer,'en')===null);
+    assertCase('unbound legacy home variant retains original proof gates',
+       $verify->invoke(null,$m,$meta,$meta['bundle_file'],$buffer,'en')===$row);
     $style='x'.str_repeat('a',17000);
     $rest='<html><head><style id="mad4b-critical-css-v1" media="(max-width:599px)">'.$style.'</style>'.
       '<link id="mad4b-css-rest-v1" rel="stylesheet" media="not all and (max-width:599px)" href="/wp-content/litespeed/css/0123456789abcdef0123456789abcdef.css">'.
@@ -89,5 +112,5 @@ namespace {
     \Elementor\Plugin::$instance=(object)['breakpoints'=>new \Elementor\NativeBreakpoints(760)];
     assertCase('Elementor breakpoint changed after transform blocks cache readiness',
        $complete->invoke(null,$rest)===false);
-    echo "PASS 12/12 safe sub-mobile runtime regression cases\n";
+    echo "PASS 16/16 safe sub-mobile runtime regression cases\n";
 }

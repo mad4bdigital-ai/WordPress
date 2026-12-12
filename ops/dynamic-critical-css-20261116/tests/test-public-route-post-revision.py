@@ -58,4 +58,20 @@ with tempfile.TemporaryDirectory() as t:
   try:p.proof(catalog,changed,candidates,qa,html,headers,st,t)
   except ValueError:check(name,True)
   else:raise AssertionError(name)
+ catalog['routes']=[route]
+ graph={'contract':'mad4b.page-dependency.route-revision.v1','state':'observed',
+        'site_host':state['site_host'],'site_uuid':'12345678-1234-4321-8123-123456789abc',
+        'environment':'staging','path':route['path'],'language':'en','device':'mobile',
+        'global_css_epoch':129,'graph_epoch':'7','qualification_revision':'c'*64,
+        'edge_digest':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
+ bound=dict(state,environment='staging',route_graph_before=graph,route_graph_after=graph)
+ z=p.proof(catalog,route,candidates,qa,html,headers,bound,t)
+ check('matched native graph bound in certificate',z['route_graph_revision']['qualification_revision']=='c'*64)
+ check('legacy proof unchanged without graph', 'route_graph_revision' not in x)
+ for name,st in [('drift',dict(bound,route_graph_after=dict(graph,graph_epoch='8'))),
+                 ('missing after',dict(bound,route_graph_after=None)),
+                 ('foreign language',dict(bound,route_graph_before=dict(graph,language='de'),route_graph_after=dict(graph,language='de')))]:
+  try:p.proof(catalog,route,candidates,qa,html,headers,st,t)
+  except ValueError:check('graph '+name+' rejected',True)
+  else:raise AssertionError(name)
  print(f'PASS {len(checks)}/{len(checks)} route post-revision certification contract')

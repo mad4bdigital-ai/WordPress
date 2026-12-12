@@ -53,7 +53,7 @@ class_alias('FixtureElementor','Elementor\Plugin');
 fixture_breakpoints(767);
 $root=dirname(__DIR__,3);
 require $root.'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-context-coverage.php';
-$runtime=$root.'/wp-content/mu-plugins/422-mad4b-public-critical-css-runtime.php';
+$runtime=$root.(in_array('--native-owner',$argv,true)?'/wp-content/plugins/mad4b-platform/modules/critical-css/':'/wp-content/mu-plugins/').'422-mad4b-public-critical-css-runtime.php';
 require $runtime;
 if (in_array('--emit-boundary-markup',$_SERVER['argv']??[],true)) {
  $method=new ReflectionMethod(MAD4B_Public_Critical_CSS_Runtime_V1::class,'single_markup');
@@ -148,6 +148,27 @@ check('missing Elementor 767px performance evidence rejected',MAD4B_Public_Criti
 $cert['evidence']['viewports']=[320,390,414,767,768];
 file_put_contents($path,json_encode($cert));
 check('live certificate restored without regeneration',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)!==$html);
+class MAD4B_Page_Dependency_Cache {
+ public static array $revision=[];
+ public static function route_revision($path,$language,$device){return self::$revision;}
+}
+$graph=['contract'=>'mad4b.page-dependency.route-revision.v1','state'=>'observed',
+ 'site_uuid'=>'12345678-1234-4321-8123-123456789abc','site_host'=>'tours.dev.mad4b.com',
+ 'environment'=>'staging','path'=>'/contact-us/','language'=>'en','device'=>'mobile',
+ 'graph_epoch'=>'7','edge_digest'=>str_repeat('d',64),'qualification_revision'=>str_repeat('c',64),
+ 'global_css_epoch'=>129,'requires_global_epoch'=>true,'selective_reuse_authorized'=>false];
+MAD4B_Page_Dependency_Cache::$revision=$graph;
+$cert['route_graph_revision']=array_intersect_key($graph,array_flip(['contract','site_uuid','site_host','environment','path','language','device','graph_epoch','edge_digest','qualification_revision','global_css_epoch']));
+file_put_contents($path,json_encode($cert));
+check('native graph match retains normal verified CSS',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)!==$html);
+MAD4B_Page_Dependency_Cache::$revision['qualification_revision']=str_repeat('e',64);
+check('graph revision drift retains full CSS',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+MAD4B_Page_Dependency_Cache::$revision=[];
+check('missing graph retains full CSS for graph-bound proof',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+MAD4B_Page_Dependency_Cache::$revision=$graph;$cert['route_graph_revision']['language']='de';
+file_put_contents($path,json_encode($cert));
+check('foreign graph language rejected',MAD4B_Public_Critical_CSS_Runtime_V1::transform($html)===$html);
+unset($cert['route_graph_revision']);
 $cert['runtime_sha']=hash('sha256','outdated-runtime');
 file_put_contents($path,json_encode($cert));
 check('stale PHP transformer version cannot inherit older browser evidence',

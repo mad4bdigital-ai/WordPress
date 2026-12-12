@@ -233,6 +233,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "3ee8f9d4979035abdb387eb5d3cc9d2f7ee608595a479fd498c58c4f730cc461": {
+    "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
   "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
     "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
     "scope": "shared_runtime",
@@ -425,6 +432,15 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "78fbaefa8b5c8c62ee50ee60f635f8faa30b583f3b548a8beafaea4b4172a54d": {
+    "reason": "Source review of native impact invalidation: existing schema and dependency normalization retained; bounded prepared SQL keyset reads enumerate positive matches before node epoch updates, deduplicate across dependency batches, reject inconsistent cursors/read failures/resource pressure with existing emergency guard. Unknown page coverage retains legacy fallback; provider acknowledgements remain independent. Hermetic fixtures exercise 193 dependencies, 241 nodes, failed reads, resource pressure and provider routing. No complete runtime coverage or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php",
+      "tests/page-dependency-origin-receipt-hermetic.php",
+      "tests/page-dependency-provider-routing-hermetic.php"
+    ]
+  },
   "7af8fc004d55aaaed79d5966b3532fef636c8f78aad2d4dc045a2fd026d10f1b": {
     "reason": "Extend the existing topology cron scan with derived filter inspection using the same decoded document and snapshot generation. Filter metadata changes invalidate the snapshot. Fixture verifies 205 filters across resumed batches, equality with standalone inspection, zero additional document reads on snapshot lookup and incomplete state after invalidation. No new cron or mutation authority. CI evidence only.",
     "scope": "shared_runtime",
@@ -476,12 +492,28 @@
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
     ]
   },
+  "8c9fdbae7b89ef65394a3ac4a8ef2afd132d7e6996b764605cadfe71d2e720fb": {
+    "reason": "Source review: native taxonomy membership lookup is scoped to the exact taxonomy and enumerates old/new IDs in bounded SQL batches without truncation. Missing rows or resource pressure retain known positive invalidations and advance the existing emergency guard. Hermetic tests cover 193 distinct memberships, late predicates, incomplete mappings and source revision throttling. No live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
   "8d409ec22b90b938a0d59b4bfb1e8d2b183039e9e4706f5b11e427d0f99acf2a": {
     "reason": "Native topology discovery retains the zero-argument init scheduler, generation-scoped derived inventory options and bounded checkpoint publication. The query update/delete callbacks and topology-changed notification invalidate the derived publication index, not source content. Exact-head automatic publication and sitemap continuity fixtures passed; isolated WordPress 7.1.3/PHP 8.5.12/MariaDB 11.8.9 run verified 105 documents across two batches, native query resolution, topology invalidation, Rank Math publication and deactivation cleanup. Source review only; no production certification or deployment authorization.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
+    "reason": "Source review of native impact invalidation: existing schema and dependency normalization retained; bounded prepared SQL keyset reads enumerate positive matches before node epoch updates, deduplicate across dependency batches, reject inconsistent cursors/read failures/resource pressure with existing emergency guard. Unknown page coverage retains legacy fallback; provider acknowledgements remain independent. Hermetic fixtures exercise 193 dependencies, 241 nodes, failed reads, resource pressure and provider routing. No complete runtime coverage or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php",
+      "tests/page-dependency-origin-receipt-hermetic.php",
+      "tests/page-dependency-provider-routing-hermetic.php"
     ]
   },
   "93c3a6cd61d264a8d20a98f4dae41cbbdf11458fd54653e7559771f80221bdad": {
@@ -578,6 +610,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
+  "a2b7c3ee328b101835874a4f397eeb601f603ac4b186d7c488bd4e4adff53591": {
+    "reason": "Source review: graph requirements from both enclosing device plan and chosen CSS bundle are checked against actual measured evidence; conflicting or missing required binding cannot issue runtime receipt. Original option writer, expiry, scope and purge semantics retained. Native and MU transformer fixtures exercise complete HTML with exact CSS bytes, receipt expiry, graph drift and legacy bundle downgrade rejection. No live certification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/predictive-css-route-graph-hermetic.php"
     ]
   },
   "a2c8050c4d0af1360f309c3b11a0d2230b6486b22149285c018b205845ae7b17": {
@@ -730,6 +769,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "c0ed841f7d206879014af2d356205c884abad63d1a895f0efc4f2d8170630420": {
+    "reason": "Source review: existing predictive CSS receipt writer keeps all prior performance and scope admission conditions, carries an optional exact device route graph binding only from measured evidence, rejects a graph-bound plan without matching evidence. Existing option and purge hooks are unchanged. Hermetic evidence and receipt fixtures cover device mismatch, stale or missing graph and legacy compatibility; no live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/predictive-css-route-graph-hermetic.php"
+    ]
+  },
   "c194d0efed57fa0536eaf6b188414aa2b3d19be406fcd26568f1142bbb64c678": {
     "reason": "Topology discovers Elementor data on pages in addition to library documents and invalidates on page saves. An internal-only native query identity requires unique actual Listing Grid locator, a matching JetSmartFilters provider surface and non-truncated topology; no provider numeric shortcut, custom ID creation or publication grant. Fixture tests correct native binding, raw numeric rejection, conflicting locators, duplicate query IDs, unmatched filter surface and exact count evidence. CI evidence only.",
     "scope": "shared_runtime",
@@ -787,6 +833,13 @@
       "tests/supplier-document-trust-registry-runtime.php"
     ]
   },
+  "ce0becf5a635133ea782abe954d0cc332d3aad33c1c79c3c311591b9e6e068f1": {
+    "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
     "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
     "scope": "shared_runtime",
@@ -826,11 +879,25 @@
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
+  "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
+    "reason": "Exact available_agents callable retains administrator and connection-user checks plus schema readiness before a bounded prepared SELECT. The delegated path filters returned rows by current user and effective environment, rejecting unassigned and foreign principals; independent selection remains compatible. Direct isolated database/user fixtures verify denied reads, prepared parameters, four environments, canonical ordering and unavailable read handling. No live actor grant or runtime certification is issued.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
+    ]
+  },
   "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
     "reason": "Existing file-level dependency and effect multiset unchanged. Pickup form match uses the existing provider constant; isolated actual consumer fixture covers provider absent, missing constant and alternate ID.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/commerce-composition/tests/pickup-provider-identity-contract.php"
+    ]
+  },
+  "e1e73baffb073540f1c2ab0b6e688c766a6ffd0770e7f63dfd6fe5f7d3727516": {
+    "reason": "Source review: native taxonomy membership lookup is scoped to the exact taxonomy and enumerates old/new IDs in bounded SQL batches without truncation. Missing rows or resource pressure retain known positive invalidations and advance the existing emergency guard. Hermetic tests cover 193 distinct memberships, late predicates, incomplete mappings and source revision throttling. No live qualification or deployment authority claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
@@ -945,14 +1012,7 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
     ]
-  },
-  "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
-      "reason": "Exact available_agents callable retains administrator and connection-user checks plus schema readiness before a bounded prepared SELECT. The delegated path filters returned rows by current user and effective environment, rejecting unassigned and foreign principals; independent selection remains compatible. Direct isolated database/user fixtures verify denied reads, prepared parameters, four environments, canonical ordering and unavailable read handling. No live actor grant or runtime certification is issued.",
-      "scope": "shared_runtime",
-      "tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
-      ]
-    }
+  }
 ,
   "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
     "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",

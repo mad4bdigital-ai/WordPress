@@ -10,6 +10,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("public_queue",ROOT/"public-route-queue.py")
 queue=importlib.util.module_from_spec(spec);spec.loader.exec_module(queue)
+publisher_spec=importlib.util.spec_from_file_location('route_certificate',ROOT/'public-route-certificate.py')
+publisher=importlib.util.module_from_spec(publisher_spec);publisher_spec.loader.exec_module(publisher)
 ROOTS={
  "source":("/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content","tours.dev.mad4b.com"),
  "wayfa":("/opt/wayfa-rebuild-20261102/site-copy/wp-content","wayfatours.com")
@@ -58,6 +60,12 @@ def validate(site,root,catalog,route,mode,measured=None):
         or proof.get("critical_cap_px")!=767
         or proof.get("evidence",{}).get("decision")!="passed_evidence"):
         raise ValueError("published-route-certificate-revision-or-market-drift")
+    binding=publisher.route_graph_binding(measured,route)
+    if binding is not None or 'route_graph_revision' in proof or 'route_graph_post_release' in measured:
+        observed=measured.get('route_graph_post_release')
+        if (binding is None or proof.get('route_graph_revision')!=binding
+            or observed!=measured.get('route_graph_after')):
+            raise ValueError('published-route-graph-revision-drift')
     css_name=proof.get("css_file")
     critical_name=proof.get("critical_file")
     if (not isinstance(css_name,str) or not re.fullmatch(r"[a-f0-9]{32}[.]css",css_name)

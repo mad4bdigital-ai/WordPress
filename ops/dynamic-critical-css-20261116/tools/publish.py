@@ -375,6 +375,28 @@ if ("private static function verified_variant(" not in consumer_source
     or "elementor_doc_fingerprint" not in consumer_source):
     raise SystemExit('V2_RUNTIME_CONSUMER_NOT_ENROLLED')
 
+# Optional graph-bound manifest migration. Reuse the canonical route
+# certificate validator; never synthesize an observation from a candidate.
+import importlib.util
+before_path=OUT/'site.json';after_path=OUT/'site-after.json'
+def home_graph_binding(item):
+    def read_state(path):
+        if not path.exists():return {}
+        if path.is_symlink() or not path.is_file():raise ValueError('invalid-home-graph-source')
+        return json.loads(path.read_text())
+    before=read_state(before_path);after=read_state(after_path)
+    lang=item['lang'];left=before.get('home_route_graph',{}).get(lang);right=after.get('home_route_graph',{}).get(lang)
+    if left is None and right is None:return None
+    if ('route_graph_matches' not in consumer_source
+        or before.get('site_host')!=host or after.get('site_host')!=host
+        or before.get('environment')!=after.get('environment')
+        or before.get('css_epoch')!=EPOCH or after.get('css_epoch')!=EPOCH):
+        raise ValueError('home-graph-runtime-or-source-drift')
+    spec=importlib.util.spec_from_file_location('route_graph_contract',pathlib.Path(__file__).resolve().parent.parent/'public-route-certificate.py')
+    mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+    return mod.route_graph_binding(dict(before,route_graph_before=left,route_graph_after=right),
+                                   {'path':item['route'],'language':lang})
+
 manifest = {'version':2, 'contract':'mad4b.mobile-critical-css.v2',
             'site':host, 'updated_utc':datetime.now(timezone.utc).isoformat(),
             'entries':{}}
@@ -462,6 +484,10 @@ for item in candidates['candidates']:
     if crit.is_symlink() or not crit.is_file() or SHA(crit)!=item['critical_sha'] or crit.stat().st_size>1048576:
         holds.append({'language':item['lang'],'reason':'CRITICAL_ASSET_DRIFT'})
         continue
+    try: graph=home_graph_binding(item)
+    except (ValueError,TypeError,AttributeError,KeyError,OSError):
+        holds.append({'language':item['lang'],'reason':'HOME_ROUTE_GRAPH_CHANGED_OR_UNAVAILABLE'})
+        continue
     reg = manifest['entries'].setdefault(item['source_sha'], {
         'bundle_file': item['css_file'],
         'source_css_bytes':item['source_bytes'], 'variants':{}
@@ -476,6 +502,7 @@ for item in candidates['candidates']:
         'route_path':item['route'], 'language':item['lang'], 'device':'mobile',
         'page_id':item['page_id'],
         'css_epoch':EPOCH,
+        **({'route_graph_revision':graph} if graph is not None else {}),
         'elementor_doc_fingerprint':item['dom_sha'],
         'gate_status':'pass',
         'css_fetch_priority':gate.get('cssPriority','low') if gate.get('cssPriority','low') in ('low','auto','high') else 'low',

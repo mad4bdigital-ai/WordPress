@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Isolated exact-source compiler, V2 issuer and post-release graph contract."""
+import hashlib,importlib.util,json,pathlib,sys,tempfile,time
+root=pathlib.Path(sys.argv[1]).resolve()
+spec=importlib.util.spec_from_file_location('issuer',root/'public-ordered-critical-certificate-v2.py')
+p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
+checks=[]
+def check(label,result):
+    assert result,label;checks.append(label);print('PASS',label)
+def reject(label,fn):
+    try:fn()
+    except (ValueError,OSError):check(label,True)
+    else:raise AssertionError(label)
+with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
+    base=pathlib.Path(tmp);wp=base/'wp-content';job=base/'job';job.mkdir();(wp/'css').mkdir(parents=True);mu=wp/'mu-plugins';mu.mkdir()
+    runtime=mu/'422-mad4b-public-critical-css-runtime.php';consumer=mu/'422-mad4b-public-critical-css-v2-consumer.php'
+    runtime.write_text('<?php /* isolated runtime fixture */');consumer.write_text('<?php /* isolated companion fixture */')
+    host='tours.dev.mad4b.com';path='/about-us/';route={'id':93,'type':'page','language':'en','path':path,'revision':7,'route_key':'b'*64}
+    cat={'contract':'mad4b.public-critical-css.routes.v1','host':host,'routes':[route]}
+    html='<html><head><link rel="stylesheet" href="/wp-content/css/a.css"><style>.inline{color:red}</style><link rel="stylesheet" href="/wp-content/css/b.css"></head><body class="page-id-93 elementor-93">Fixture</body></html>'
+    (job/'source.html').write_text(html);(wp/'css/a.css').write_text('.a{color:red}'*1600);(wp/'css/b.css').write_text('.b{color:blue}'*1600)
+    manifest=p.ordered.inspect(html,host,wp);built=p.ordered.compile_manifest(manifest,wp);key=manifest['manifest_sha256'];slots=[];chunks=[]
+    for x in built['chunks']:
+        crit=x['css'];sha=p.sha(crit);name=sha+'.css';(job/name).write_bytes(crit)
+        slots.append({'slot':x['slot'],'source_sha256':x['sha256'],'source_bytes':x['bytes'],'critical_sha256':sha,'critical_bytes':len(crit),'critical_file':name});chunks.append({k:v for k,v in x.items() if k!='css'})
+    def dump(name,obj): (job/name).write_text(json.dumps(obj))
+    check('real compiler preserves inline cascade boundaries',[x['slot'] for x in chunks]==[0,1])
+    dump('css-dependencies.json',manifest);dump('compiled-chunks.json',{'manifest_sha256':key,'chunks':chunks})
+    dump('multi-css-source-report.json',{'contract':'mad4b.public-css.manifest-observer.v1','host':host,'path':path,'language':'en','market_country':'static','currency':'USD','route_key':route['route_key'],'manifest_sha256':key,'css_source_proven':True,'public_css_route_certificate_issued':False,'fastcgi_ready_for_promotion':False,'original_html_sha256':p.sha(html.encode()),'cascade_slots':2})
+    candidate={'contract':'mad4b.public-css.ordered-critical-candidate.v1','manifest_sha256':key,'host':host,'path':path,'viewports':p.VIEWS,'critical_viewports':p.VIEWS[:4],'desktop_validation_viewports':[768],'observation_count':5,'source_cascade_slots':2,'public_route_certificate_issued':False,'critical_total_bytes':sum(x['critical_bytes'] for x in slots),'critical_slots':slots}
+    dump('ordered-critical-candidate.json',candidate)
+    state={'site_host':host,'environment':'staging','critical_css':'on','market_country':'static','currency':'USD','wpml_languages':['en'],'runtime_sha':p.sha(runtime.read_bytes()),'consumer_v2_sha':p.sha(consumer.read_bytes()),'css_epoch':129,'native_breakpoint':767,'global_generation':4,'listing_generation':8}
+    graph={'contract':'mad4b.page-dependency.route-revision.v1','state':'observed','site_host':host,'site_uuid':'12345678-1234-4321-8123-123456789abc','environment':'staging','path':path,'language':'en','device':'mobile','global_css_epoch':129,'graph_epoch':'7','qualification_revision':'c'*64,'edge_digest':'d'*64,'requires_global_epoch':True,'selective_reuse_authorized':False}
+    bound=dict(state,route_graph_before=graph,route_graph_after=graph)
+    def issue(st,release=True):return p.certificate(cat,route,st,job,wp,runtime,consumer,release_first=release)
+    legacy=issue(state);cert=issue(bound)
+    check('legacy provisional certificate unchanged','route_graph_revision' not in legacy and legacy['status']=='released_pending_qa')
+    check('bound release preserves exact graph and pending QA',cert['route_graph_revision']['qualification_revision']=='c'*64 and cert['evidence']['tested']==0)
+    reject('source observation drift rejected',lambda:issue(dict(bound,route_graph_after=dict(graph,graph_epoch='8'))))
+    reject('missing second source observation rejected',lambda:issue(dict(bound,route_graph_after=None)))
+    check('before/after source observation cannot stand in for fresh post-release observation',not p.post_release_graph_matches(cert,bound))
+    check('fresh matching graph admitted',p.post_release_graph_matches(cert,dict(bound,route_graph_post_release=graph)))
+    check('changed graph rejected',not p.post_release_graph_matches(cert,dict(bound,route_graph_post_release=dict(graph,graph_epoch='8'))))
+    check('old unbound certificate keeps original post-release contract',p.post_release_graph_matches(legacy,None))
+    dump('browser-parity.json',{'contract':'mad4b.ordered-css.browser-parity.qa.v1','host':host,'pathname':path,'manifest_sha256':key,'pass':True,'widths':p.VIEWS,'results':[{} for _ in p.VIEWS]})
+    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'lcp':2000},'critical':{'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    certified=issue(bound,False);check('complete five-width isolated QA binds graph',certified['status']=='certified' and certified['evidence']['tested']==5 and certified['route_graph_revision']==cert['route_graph_revision'])
+    # All state transitions below use a temporary fixture root, never a live site.
+    p.LIVE_ROOTS={str(wp)};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
+    certfile=certdir/(p.sha((host+'|en|'+path+'|static|USD').encode())+'.json')
+    def reset():certfile.write_text(json.dumps(cert))
+    reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph));check('exact graph and original QA promote same provisional certificate',out=='certified' and json.loads(certfile.read_text())['route_graph_revision']==cert['route_graph_revision'])
+    reset();out,_=p.finalize_post_release(cert,job,wp,current_state=bound);check('missing post-release observation reverts exact pending certificate',out=='reverted' and json.loads(certfile.read_text())['status']=='reverted_post_release_qa')
+    reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=dict(graph,graph_epoch='8')));check('changed post-release observation reverts',out=='reverted')
+    (wp/'css/a.css').write_text('.a{color:green}');reject('actual source byte drift rejected',lambda:issue(bound))
+print('PASS',len(checks),'ordered publisher route graph regressions')

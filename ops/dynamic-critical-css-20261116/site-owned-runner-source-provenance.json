@@ -1,0 +1,14 @@
+{
+  "bulk_postrelease_qa_sha256": "e6ed341b77d3d8391461a5c586967f9768d1022886418d6dafe77164e120e970",
+  "contract": "mad4b.source-reconciliation.site-owned-runner.v1",
+  "deployment_ready": false,
+  "installed_renderer_changed": false,
+  "remaining": "full recursive renderer dependency and site-owner pin reconciliation",
+  "runner": {
+    "central_sha256": "b59ebc0a2bcdbf1a264662a00f748cbddba2e8d868e7ccfeb4a21f0b35292dc8",
+    "reason": "preserves original document graph drift diagnostic fix",
+    "selected": "wayfa",
+    "wayfa_sha256": "a6cf9bc8697e859dc9da79e5a1404dcb37ec024cba8dcfa6bce1af5bdf73e97f"
+  },
+  "source_candidate_only": true
+}

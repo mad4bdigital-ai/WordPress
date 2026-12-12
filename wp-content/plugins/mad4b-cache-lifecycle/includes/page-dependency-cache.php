@@ -2,25 +2,27 @@
 /**
  * Plugin Name: MAD4B Page Dependency Cache Graph
  * Description: Local page, fragment and query dependency index, selective epochs, safe fallback and receipts.
- * Version: 0.5.4
+ * Version: 0.5.5
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Page_Dependency_Cache {
-    const VERSION = '0.5.4';
+    const VERSION = '0.5.5';
     const OPTION = 'mad4b_page_dependency_cache_v1';
     const RECEIPTS = 'mad4b_page_dependency_receipts_v1';
     const GROUP = 'mad4b-page-dependency-v1';
-    const MAX_EDGES = 140;
-    const MAX_PAGES = 80;
+    const LOOKUP_BATCH = 80;
     private static array $edges = [];
     private static array $queries = [];
+    private static array $document_roots = [];
     private static string $pageKey = '';
     private static string $path = '';
     private static string $lang = '';
     private static string $device = '';
     private static bool $collecting = false;
     private static bool $unknown = false;
+    private static ?array $collectionRevision = null;
+    private static bool $collectionRevisionRejected = false;
 
     public static function defaults(): array {
         // Production begins with a schema-ready but non-writing graph. Native
@@ -152,9 +154,12 @@ final class MAD4B_Page_Dependency_Cache {
             ?$_SERVER['MAD4B_TRUSTED_DEVICE_CLASS']:(wp_is_mobile()?'mobile':'desktop');
         self::$path=$path;self::$lang=$lang;self::$device=$device;
         self::$pageKey=self::hash('page|'.$path.'|'.$lang.'|'.$device);
-        self::$collecting=true;self::$unknown=false;self::$edges=[];
+        self::$collectionRevision=self::source_revision();
+        self::$collectionRevisionRejected=self::$collectionRevision===null;
+        if(self::$collectionRevisionRejected)return;
+        self::$collecting=true;self::$unknown=false;self::$edges=[];self::$document_roots=[];self::$queries=[];
         $id=get_queried_object_id();
-        if($id && (is_singular()||is_page()))self::depend('post:'.(int)$id);
+        if($id && (is_singular()||is_page())){self::depend('post:'.(int)$id);self::document_root((int)$id);}
         if(is_tax()||is_category()||is_tag()){
             $term=get_queried_object();
             if($term instanceof WP_Term)self::depend('term:'.$term->taxonomy.':'.$term->term_id);
@@ -183,10 +188,17 @@ final class MAD4B_Page_Dependency_Cache {
         }
         return $key;
     }
+    /** Admit observed dependencies by available request memory, not graph size.
+     * Leave headroom for rendering and the existing transactional SQL writer.
+     * A resource interruption never authorizes complete page coverage. */
+    private static function collection_has_headroom(): bool {
+        $limit=wp_convert_hr_to_bytes((string)ini_get('memory_limit'));
+        return $limit<=0 || memory_get_usage(true)<$limit*0.75;
+    }
     public static function depend(string $key): void {
         $key=self::normalize_dependency($key);
-        if(!self::$collecting||strlen($key)>190||!preg_match('/^[a-z0-9:._|\/-]+$/i',$key))return;
-        if(count(self::$edges)>=self::MAX_EDGES&&!isset(self::$edges[$key])){self::$unknown=true;return;}
+        if(!self::$collecting||strlen($key)>190||!preg_match('/^[a-z0-9:._|\/-]+$/i',$key)||isset(self::$edges[$key]))return;
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
         self::$edges[$key]=true;
     }
     public static function rendered_post($post): void {
@@ -203,7 +215,7 @@ final class MAD4B_Page_Dependency_Cache {
         // Keep native HTML and all active graph collection unchanged.
         if (!self::$collecting) return $input;
         $id=absint($id);
-        if($id)self::depend('listing:'.$id);
+        if($id){self::depend('listing:'.$id);self::document_root($id);}
         if(function_exists('jet_engine')){
             $je=jet_engine();
             $data=is_object($je)&&isset($je->listings->data)?$je->listings->data:null;
@@ -214,15 +226,71 @@ final class MAD4B_Page_Dependency_Cache {
         }
         return $input;
     }
+    private static function document_root(int $id): void {
+        if(!self::$collecting||$id<=0||isset(self::$document_roots[$id]))return;
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
+        self::$document_roots[$id]=true;
+    }
+    /** Positive stored references from observed native render roots only.
+     * Reuse the adaptive owner's parser and keep dynamic/unobserved paths
+     * unknown. No site-wide scan, frontend simulation or new graph store. */
+    private static function expand_document_roots(): void {
+        if(!self::$document_roots)return;
+        $owner='MAD4B_SCP_Adaptive_Presentation_Discovery';
+        if(!is_callable([$owner,'document_asset_inputs'])){self::$unknown=true;return;}
+        $pending=array_keys(self::$document_roots);$seen=[];
+        // Reuse the native authored option/query parser on every observed
+        // document, not only documents eligible for Nested Tabs projection.
+        $optionOwner='MAD4B_Native_Nested_Tabs_Presentation';$optionPages=[];
+        if(is_callable([$optionOwner,'document_dependency_keys'])&&function_exists('jet_engine')){
+            try{$registered=jet_engine()->options_pages->registered_pages??null;
+                if(is_array($registered))$optionPages=$registered;
+                else self::$unknown=true;
+            }catch(\Throwable $e){self::$unknown=true;}
+        }
+        while($pending){
+            if(!self::collection_has_headroom()){self::$unknown=true;return;}
+            $id=(int)array_pop($pending);
+            if(isset($seen[$id]))continue;
+            $seen[$id]=true;
+            if(get_post_status($id)!=='publish'){self::$unknown=true;continue;}
+            $type=get_post_type($id);
+            if($type==='jet-engine')self::depend('listing:'.$id);
+            elseif($type==='elementor_library'||$type==='elementor-hf')self::depend('template:'.$id);
+            else self::depend('post:'.$id);
+            $values=get_post_meta($id,'_elementor_data',false);
+            if(!$values)continue; // Native non-Elementor documents have no stored tree.
+            if(!is_array($values)||count($values)!==1){self::$unknown=true;continue;}
+            $tree=is_string($values[0])?json_decode($values[0],true):$values[0];
+            if(!is_array($tree)){self::$unknown=true;continue;}
+            try{$inputs=$owner::document_asset_inputs($tree);}catch(\Throwable $e){self::$unknown=true;continue;}
+            if(is_callable([$optionOwner,'document_dependency_keys']))try{
+                foreach($optionOwner::document_dependency_keys($tree,$optionPages) as $dependency)
+                    self::depend($dependency);
+            }catch(\Throwable $e){self::$unknown=true;}
+            foreach((array)($inputs['references']??[]) as $ref){
+                if(!is_string($ref)||!preg_match('/^(template|global|listing):([1-9][0-9]*)$/D',$ref,$match)){self::$unknown=true;continue;}
+                $target=(int)$match[2];$expected=$match[1]==='listing'?'jet-engine':'elementor_library';
+                if(get_post_status($target)!=='publish'||get_post_type($target)!==$expected){self::$unknown=true;continue;}
+                self::depend(($match[1]==='listing'?'listing:':'template:').$target);
+                if(!isset($seen[$target]))$pending[]=$target;
+            }
+        }
+    }
     public static function elementor_widget($widget): void {
         if(!self::$collecting||!is_object($widget)||!method_exists($widget,'get_name'))return;
+        // Actual Elementor document identity includes theme and nested templates.
+        if(is_callable([$widget,'get_document']))try{
+            $doc=$widget->get_document();
+            if(is_object($doc)&&is_callable([$doc,'get_main_id']))self::document_root((int)$doc->get_main_id());
+        }catch(\Throwable $e){self::$unknown=true;}
         $name=(string)$widget->get_name();
-        if(!in_array($name,['template','global-widget','jet-listing-grid'],true))return;
+        if(!in_array($name,['template','global','global-widget','jet-listing-grid'],true))return;
         if(!method_exists($widget,'get_settings_for_display'))return;
         $settings=(array)$widget->get_settings_for_display();
         foreach(['template_id','listing_id','lisitng_id'] as $k){
             $id=absint($settings[$k]??0);
-            if($id)self::depend(($k==='template_id'?'template:':'listing:').$id);
+            if($id){self::depend(($k==='template_id'?'template:':'listing:').$id);self::document_root($id);}
         }
     }
     public static function terms_changed($postId,$terms,$ttids,$taxonomy,$append,$oldTtids): void {
@@ -233,19 +301,24 @@ final class MAD4B_Page_Dependency_Cache {
         if(!$tax||!$object||empty($object->public))return;
         $all=array_values(array_unique(array_filter(array_map('absint',
             array_merge((array)$ttids,(array)$oldTtids)))));
-        $all=array_slice($all,0,120);
         if(!$all)return;
         global $wpdb;
-        $placeholders=implode(',',array_fill(0,count($all),'%d'));
-        $termIds=$wpdb->get_col($wpdb->prepare(
-            "SELECT term_id FROM {$wpdb->term_taxonomy}
-             WHERE term_taxonomy_id IN ($placeholders)",...$all));
         $deps=['post:'.$postId,'query_pt:'.$type,'query_taxonomy:'.$tax];
-        foreach((array)$termIds as $tid){
-            $tid=absint($tid);
-            $deps[]='term:'.$tax.':'.$tid;
-            $deps[]='query_tax:'.$tax.':'.$tid;
+        $incomplete=false;
+        foreach(array_chunk($all,64) as $chunk){
+            if(!self::collection_has_headroom()){$incomplete=true;break;}
+            $placeholders=implode(',',array_fill(0,count($chunk),'%d'));
+            $termIds=$wpdb->get_col($wpdb->prepare(
+                "SELECT term_id FROM {$wpdb->term_taxonomy}
+                 WHERE taxonomy=%s AND term_taxonomy_id IN ($placeholders)",$tax,...$chunk));
+            if(!is_array($termIds)||$wpdb->last_error!==''||count($termIds)!==count($chunk))$incomplete=true;
+            foreach((array)$termIds as $tid){
+                $tid=absint($tid);if(!$tid){$incomplete=true;continue;}
+                $deps[]='term:'.$tax.':'.$tid;
+                $deps[]='query_tax:'.$tax.':'.$tid;
+            }
         }
+        if($incomplete&&self::ready())self::emergency_guard('term_membership_lookup_incomplete');
         self::invalidate($deps,'object_terms_change');
     }
     private static function query_signature($query): array {
@@ -337,9 +410,8 @@ final class MAD4B_Page_Dependency_Cache {
     }
     public static function observe_query($query): void {
         if(!self::$collecting||!self::ready())return;
-        // Hard bound: pages that execute more than 24 unique JetEngine
-        // queries retain the old scope fallback instead of persisting all.
-        if(count(self::$queries)>=24){self::$unknown=true;return;}
+        // Resource pressure keeps the graph partial; query count does not.
+        if(!self::collection_has_headroom()){self::$unknown=true;return;}
         if(function_exists('mad4b_render_query_policy')){
             $eligible=mad4b_render_query_policy($query);
             if(empty($eligible['cache']))return;
@@ -413,6 +485,35 @@ final class MAD4B_Page_Dependency_Cache {
         wp_cache_set($proofKey,'complete',self::GROUP,90);
         return 'dependency';
     }
+    /** Read both native source fences from the current database, not the
+     * request-local or persistent WordPress option cache. No option writes. */
+    private static function source_revision(bool $currentRead=false): ?array {
+        global $wpdb;
+        $cssKey='mad4b_css_ai_epoch_v1';$guardKey='mad4b_page_dependency_guard_epoch_v1';
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT option_name,option_value FROM {$wpdb->options} WHERE option_name IN (%s,%s)".($currentRead?' LOCK IN SHARE MODE':''),
+            $cssKey,$guardKey),ARRAY_A);
+        if(!is_array($rows)||$wpdb->last_error!=='')return null;
+        $values=[];
+        foreach($rows as $row){
+            $key=$row['option_name']??null;$value=$row['option_value']??null;
+            if(!is_string($key)||!in_array($key,[$cssKey,$guardKey],true)
+                ||isset($values[$key])||!is_string($value))return null;
+            $values[$key]=$value;
+        }
+        $css=$values[$cssKey]??'0';$guard=$values[$guardKey]??'initial';
+        if(!preg_match('/^(?:0|[1-9][0-9]*)$/D',$css)||(string)(int)$css!==$css
+            ||($guard!=='initial'&&!preg_match('/^[a-f0-9]{20}$/D',$guard)))return null;
+        return ['css_epoch'=>(int)$css,'guard_epoch'=>$guard];
+    }
+    /** Internal positive-observation stamp, stored atomically with page edges.
+     * Not an authored dependency or evidence of complete coverage. */
+    private static function source_stamp(array $revision): string {
+        return 'source_revision:'.self::hash(serialize([$revision['css_epoch'],$revision['guard_epoch']]));
+    }
+    private static function collection_revision_matches(bool $currentRead=false): bool {
+        return self::$collectionRevision!==null&&self::source_revision($currentRead)===self::$collectionRevision;
+    }
     public static function guard_epoch(): string {
         return (string)get_option('mad4b_page_dependency_guard_epoch_v1','initial');
     }
@@ -458,7 +559,7 @@ final class MAD4B_Page_Dependency_Cache {
     }
     private static function persist_node(string $hash,string $path,string $lang,string $device,
                                          string $kind,array $deps,bool $complete): bool {
-        if(!self::ready()||!$deps)return false;
+        if(!self::ready()||!$deps||self::$collectionRevision===null)return false;
         global $wpdb;
         $pages=self::table('pages');$edges=self::table('edges');
         // Query governor permits up to 30-day cache TTL. Keep query epochs
@@ -471,7 +572,12 @@ final class MAD4B_Page_Dependency_Cache {
         // distributed page-render lock. Existing Nginx lock remains independent.
         $lock='persist-'.$hash;
         $throttle='persist-throttle-'.$hash;
-        if(wp_cache_get($throttle,self::GROUP))return false;
+        // A page's old throttle must not suppress the first observation of
+        // a new source revision. Preserve query-node throttle semantics.
+        $throttleValue=$kind==='page'?self::source_stamp(self::$collectionRevision):1;
+        $previousThrottle=wp_cache_get($throttle,self::GROUP);
+        if($kind==='page'?$previousThrottle===$throttleValue:(bool)$previousThrottle)return false;
+        if(!self::collection_revision_matches())return false;
         if($kind==='query') {
             // Bound steady-state MariaDB growth. Existing verified query
             // nodes can be refreshed even after the cap is reached.
@@ -499,18 +605,29 @@ final class MAD4B_Page_Dependency_Cache {
             if ($saved === false || $wpdb->query($wpdb->prepare("DELETE FROM $edges WHERE page_hash=%s",$hash)) === false) {
                 $wpdb->query('ROLLBACK'); return false;
             }
+            if($kind==='page')$deps[self::source_stamp(self::$collectionRevision)]=true;
             if(!self::insert_edges($edges,$hash,$deps,$expiry)){
                 $wpdb->query('ROLLBACK');return false;
             }
+            // A locking current read avoids a stale REPEATABLE READ snapshot.
+            if(!self::collection_revision_matches(true)){
+                $wpdb->query('ROLLBACK');return false;
+            }
             if ($wpdb->query('COMMIT') === false) { $wpdb->query('ROLLBACK'); return false; }
-            wp_cache_set($throttle,1,self::GROUP,$kind==='query'?1800:120);
+            wp_cache_set($throttle,$throttleValue,self::GROUP,$kind==='query'?1800:120);
             if($kind==='query')wp_cache_delete('query-node-budget',self::GROUP);
             return true;
         }finally{wp_cache_delete($lock,self::GROUP);}
     }
     public static function finish(): void {
         if(!self::$collecting)return;
+        self::expand_document_roots();
         self::$collecting=false;
+        if(!self::collection_revision_matches()){
+            self::$collectionRevisionRejected=true;
+            self::$queries=[];self::$edges=[];self::$document_roots=[];
+            return;
+        }
         // Persist query nodes as graph entries even for queries with empty
         // results; predicate dependencies are required for newly published posts.
         foreach(self::$queries as $hash=>$keys){
@@ -522,7 +639,8 @@ final class MAD4B_Page_Dependency_Cache {
         // label this page complete or suppress legacy fallback on that basis.
         self::persist_node(self::$pageKey,self::$path,self::$lang,self::$device,'page',
             self::$edges,false);
-        self::$queries=[];self::$edges=[];
+        self::$collectionRevisionRejected=!self::collection_revision_matches();
+        self::$queries=[];self::$edges=[];self::$document_roots=[];
     }
     /** The native generation coordinator must acknowledge the entire
      * submitted batch. An OK string alone is not an eviction receipt. */
@@ -596,50 +714,57 @@ final class MAD4B_Page_Dependency_Cache {
         return $result;
     }
 
+    /** Exact positive matches, with keyset pagination and bounded SQL packets.
+     * The inventory remains partial when resources or a read fail. No node
+     * epochs are changed until the lookup completes. Unknown page coverage
+     * still requires legacy fallback, even after every observed match is read. */
+    private static function affected_nodes(array $deps): array {
+        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
+        $nodes=[];
+        foreach(array_chunk(array_map([self::class,'hash'],$deps),64) as $hashes){
+            $cursor='';
+            $placeholders=implode(',',array_fill(0,count($hashes),'%s'));
+            do {
+                if(!self::collection_has_headroom())return ['status'=>'graph_lookup_resource_pressure','nodes'=>[]];
+                $sql=$wpdb->prepare(
+                    "SELECT DISTINCT e.page_hash,p.page_path,p.node_kind,p.coverage
+                     FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
+                     WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
+                       AND p.expires_at>UTC_TIMESTAMP() AND e.page_hash>%s
+                     ORDER BY e.page_hash ASC LIMIT ".self::LOOKUP_BATCH,
+                    ...array_merge($hashes,[$cursor]));
+                $rows=$wpdb->get_results($sql,ARRAY_A);
+                if(!is_array($rows)||$wpdb->last_error!==''||count($rows)>self::LOOKUP_BATCH)
+                    return ['status'=>'graph_lookup_failed','nodes'=>[]];
+                foreach($rows as $row){
+                    $hash=$row['page_hash']??'';
+                    if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)||strcmp($hash,$cursor)<=0
+                        ||!is_string($row['page_path']??null)||!in_array($row['node_kind']??null,['page','query'],true)
+                        ||!in_array($row['coverage']??null,['complete','unknown'],true))
+                        return ['status'=>'graph_lookup_inconsistent','nodes'=>[]];
+                    if(isset($nodes[$hash])&&$nodes[$hash]!==$row)
+                        return ['status'=>'graph_lookup_inconsistent','nodes'=>[]];
+                    $nodes[$hash]=$row;$cursor=$hash;
+                }
+            }while(count($rows)===self::LOOKUP_BATCH);
+        }
+        return ['status'=>'ok','nodes'=>array_values($nodes)];
+    }
+
     public static function invalidate(array $deps,string $cause='manual'): array {
         if(!self::ready())return ['status'=>'schema_not_ready','affected'=>0,'fallback'=>true];
         $deps=array_map([self::class,'normalize_dependency'],$deps);
         $deps=array_values(array_unique(array_filter($deps,static fn($d)=>is_string($d)&&
             strlen($d)<=190&&preg_match('/^[a-z0-9:._|\/-]+$/i',$d))));
         if(!$deps)return ['status'=>'unknown','affected'=>0,'fallback'=>true];
-        if(count($deps)>160){
-            self::emergency_guard('dependency_list_overflow');
-            return ['status'=>'dependency_list_overflow','affected'=>0,'fallback'=>true,
+        global $wpdb;$pages=self::table('pages');
+        $lookup=self::affected_nodes($deps);
+        if($lookup['status']!=='ok'){
+            self::emergency_guard($lookup['status']);
+            return ['status'=>$lookup['status'],'affected'=>0,'fallback'=>true,
                 'hybrid_guard_bumped'=>true];
         }
-        $hashes=array_map([self::class,'hash'],$deps);
-        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
-        $placeholders=implode(',',array_fill(0,count($hashes),'%s'));
-        $sql=$wpdb->prepare(
-            "SELECT DISTINCT e.page_hash,p.page_path,p.node_kind,p.coverage
-             FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
-             WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
-               AND p.expires_at>UTC_TIMESTAMP() LIMIT ".(self::MAX_PAGES+1),
-             ...$hashes);
-        $hits=$wpdb->get_results($sql,ARRAY_A);
-        if(!is_array($hits) || $wpdb->last_error!==''){
-            self::emergency_guard('graph_lookup_failed');
-            return ['status'=>'graph_lookup_failed','affected'=>0,'fallback'=>true,
-                'hybrid_guard_bumped'=>true];
-        }
-        $overflow=count($hits)>self::MAX_PAGES;
-        if($overflow){
-            self::emergency_guard('graph_overflow');
-            $pathSql = $wpdb->prepare(
-                "SELECT DISTINCT p.page_path FROM $edges e JOIN $pages p ON p.page_hash=e.page_hash
-                 WHERE e.dep_hash IN ($placeholders) AND e.expires_at>UTC_TIMESTAMP()
-                 AND p.expires_at>UTC_TIMESTAMP() AND p.node_kind='page'", ...$hashes);
-            $paths = $wpdb->get_col($pathSql);
-            $origin = self::purge_origin($paths ?: [], $deps);
-            $receipt = ['contract'=>'mad4b.page-dependency.invalidate.v1','at'=>gmdate('c'),
-                'cause'=>sanitize_key($cause),'status'=>'graph_overflow','affected'=>0,
-                'fallback'=>true,'hybrid_guard_bumped'=>true,'origin_purge'=>$origin];
-            $existing = (array)get_option(self::RECEIPTS, []);
-            $existing[] = $receipt;
-            update_option(self::RECEIPTS,array_slice($existing,-30),false);
-            do_action('mad4b/page_dependency/invalidation_receipt',$receipt);
-            return $receipt;
-        }
+        $hits=$lookup['nodes'];
         $unknown=false;$changed=[];
         foreach($hits as $row){
             if(($row['coverage']??'unknown')!=='complete')$unknown=true;
@@ -789,9 +914,19 @@ final class MAD4B_Page_Dependency_Cache {
         foreach((array)$taxonomies as $tax){
             $deps[]='query_taxonomy:'.$tax;
             $terms=wp_get_object_terms($postId,$tax,['fields'=>'ids']);
-            if(is_wp_error($terms))continue;
-            foreach(array_slice((array)$terms,0,40) as $term)
-                $deps[]='query_tax:'.$tax.':'.absint($term);
+            if(is_wp_error($terms)){
+                if(self::ready())self::emergency_guard('post_term_lookup_failed');
+                continue;
+            }
+            foreach((array)$terms as $term){
+                if(!self::collection_has_headroom()){
+                    if(self::ready())self::emergency_guard('post_term_lookup_resource_pressure');
+                    break 2;
+                }
+                $tid=absint($term);if(!$tid)continue;
+                $deps[]='term:'.$tax.':'.$tid;
+                $deps[]='query_tax:'.$tax.':'.$tid;
+            }
         }
         self::invalidate($deps,'post_change');
     }
@@ -864,6 +999,76 @@ final class MAD4B_Page_Dependency_Cache {
         $out['recent_receipts']=array_slice((array)get_option(self::RECEIPTS,[]),-5);
         return $out;
     }
+    /** Read-only route observation from the existing graph, never a CSS certificate.
+     * Global source and guard revisions remain mandatory qualification inputs.
+     * A missing edge is not proof that an authored change is unrelated. */
+    public static function route_revision(string $path,string $language,string $device,bool $includeDependencies=false): array {
+        $out=['contract'=>'mad4b.page-dependency.route-revision.v1',
+            'path'=>$path,'language'=>$language,'device'=>$device,
+            'mutation_performed'=>false,'selective_reuse_authorized'=>false];
+        if(strlen($path)>500||!str_starts_with($path,'/')||str_contains($path,'//')||str_contains($path,'..')
+            ||preg_match('/[?#\x00-\x20\x7f]/',$path)||!preg_match('/^[a-z]{2}(?:-[a-z]{2})?$/iD',$language)
+            ||!in_array($device,['mobile','desktop'],true))return $out+['state'=>'invalid_context'];
+        if(!self::ready())return $out+['state'=>'schema_not_ready'];
+        if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+        $owner='MAD4B_SCP_Adaptive_Asset_Intelligence';
+        $identity=is_callable([$owner,'identity'])?$owner::identity():[];
+        if(!$identity)return $out+['state'=>'site_identity_unavailable'];
+        if(self::$collectionRevisionRejected)return $out+['state'=>'render_revision_changed'];
+        $revision=self::source_revision();
+        if($revision===null)return $out+['state'=>'source_revision_unavailable'];
+        if(self::$collectionRevision!==null&&self::$collectionRevision!==$revision)
+            return $out+['state'=>'render_revision_changed'];
+        $guard=$revision['guard_epoch'];$global=$revision['css_epoch'];
+        if($global<1)return $out+['state'=>'global_revision_unavailable'];
+        $hash=self::hash('page|'.$path.'|'.$language.'|'.$device);
+        global $wpdb;$pages=self::table('pages');$edges=self::table('edges');
+        // One statement gives a consistent observation of node and live edges.
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT p.epoch,p.coverage,e.dep_hash,e.dep_key
+             FROM $pages p LEFT JOIN $edges e ON e.page_hash=p.page_hash AND e.expires_at>UTC_TIMESTAMP()
+             WHERE p.page_hash=%s AND p.page_path=%s AND p.language=%s AND p.device=%s
+               AND p.node_kind='page' AND p.expires_at>UTC_TIMESTAMP()
+             ORDER BY e.dep_hash ASC",$hash,$path,$language,$device),ARRAY_A);
+        if(!is_array($rows)||$wpdb->last_error!=='')return $out+['state'=>'graph_read_failed'];
+        if(!$rows)return $out+['state'=>'route_not_observed'];
+        if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+        $epoch=(string)($rows[0]['epoch']??'');$coverage=$rows[0]['coverage']??null;
+        if(!preg_match('/^[1-9][0-9]*$/D',$epoch)||!in_array($coverage,['unknown','complete'],true))
+            return $out+['state'=>'graph_inconsistent'];
+        $digest=hash_init('sha256');$last='';$count=0;$stamp=null;$dependencies=[];
+        foreach($rows as $row){
+            $dep=$row['dep_hash']??null;$key=$row['dep_key']??null;
+            if((string)($row['epoch']??'')!==$epoch||($row['coverage']??null)!==$coverage
+                ||!is_string($dep)||!is_string($key)||self::hash($key)!==$dep||strcmp($dep,$last)<=0)
+                return $out+['state'=>'graph_inconsistent'];
+            $last=$dep;
+            if(str_starts_with($key,'source_revision:')){
+                if($stamp!==null||!preg_match('/^source_revision:[a-f0-9]{64}$/D',$key))
+                    return $out+['state'=>'graph_inconsistent'];
+                $stamp=$key;continue;
+            }
+            hash_update($digest,$dep);++$count;
+            if($includeDependencies){
+                if(!self::collection_has_headroom())return $out+['state'=>'resource_pressure'];
+                $dependencies[]=$key;
+            }
+        }
+        if(self::source_revision()!==$revision)
+            return $out+['state'=>'source_changed_during_read'];
+        if($stamp===null)return $out+['state'=>'graph_source_unbound'];
+        if($stamp!==self::source_stamp($revision))return $out+['state'=>'graph_source_stale'];
+        if(!$count)return $out+['state'=>'graph_inconsistent'];
+        $edgesDigest=hash_final($digest);
+        $local=self::hash(serialize([$identity['uuid'],$identity['host'],$identity['environment'],$hash,$epoch,$coverage,$edgesDigest]));
+        return $out+['state'=>'observed','site_uuid'=>$identity['uuid'],'site_host'=>$identity['host'],
+            'environment'=>$identity['environment'],'graph_epoch'=>$epoch,'coverage'=>$coverage,'edge_count'=>$count,
+            'edge_digest'=>$edgesDigest,'route_observation_revision'=>$local,'global_css_epoch'=>$global,
+            'guard_epoch'=>$guard,'qualification_revision'=>self::hash(serialize([$local,$global,$guard])),
+            'requires_global_epoch'=>true,'runtime_certified'=>false]
+            +($includeDependencies?['dependencies'=>$dependencies]:[]);
+    }
+
     /**
      * Exact read-only graph census for cache invalidation previews.
      * It does not change page epochs, cache groups or FastCGI generations.
