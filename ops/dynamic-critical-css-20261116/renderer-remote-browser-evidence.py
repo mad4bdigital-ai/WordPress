@@ -166,6 +166,8 @@ def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=
                        (b'Cannot find module','node_dependency_missing'),
                        (b'permission denied','permission_denied')):
         if token in combined:codes.append(code)
+    if script=='capture-ordered-critical.js' and b'ENOENT' in combined and b'/out/capture-index.json' in combined:
+        codes.append('legacy_capture_index_missing')
     if timed_out:codes.append('stage_timeout')
     if exit_code==137:codes.append('process_killed')
     if exit_code==125:codes.append('container_start_failed')
