@@ -13,6 +13,9 @@ from slot_observation import observe as observe_slot
 
 ASSET='mad4b-native-asset-qualification.service'
 INTERVALS={ASSET:90,RENDERER:120}
+RECHECK_SECONDS=30
+PREFLIGHT_DEFERRED='preflight_deferred'
+WORKER_FAILED='worker_failed'
 CONTRACT='mad4b.browser-qa-staging-dispatch.v1'
 ROOT=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/browser-qa-staging-dispatch')
 GUARD='/opt/mad4b-company-transport/renderer-release/ops/dynamic-critical-css-20261116/public-route-cpu-guard.py'
@@ -28,18 +31,23 @@ def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
     if slot_busy is not False:return None,'deferred_shared_slot'
     if not bound_service(properties.get(RENDERER,{})) or coordinator_job(properties.get(ASSET,{}))!='asset-staging':
         return None,'hold_worker_identity'
-    if any(properties[u].get('ActiveState')!='inactive' or properties[u].get('Result')!='success'
+    # A running worker blocks concurrent dispatch. A conclusively failed,
+    # inactive worker does not prevent the other worker from making progress.
+    if any(properties[u].get('ActiveState') not in ('inactive','failed')
            or properties[u].get('Type')!='oneshot' for u in INTERVALS):
         return None,'hold_worker_state'
-    candidates=[]
+    candidates=[];quarantined=False
     for unit in INTERVALS:
         if unit==RENDERER and not renderer_pending:continue
         row=state['jobs'].get(unit,{'last_attempt':0,'due':0})
+        if (row.get('quarantined') is True or properties[unit].get('ActiveState')!='inactive'
+                or properties[unit].get('Result')!='success'):
+            quarantined=True;continue
         last,due=row['last_attempt'],row['due']
         if any(type(v) is not int or v<0 for v in (last,due)) or last>now:
             raise ValueError('DISPATCH_STATE_TIMING')
         if due<=now:candidates.append((last,due,unit))
-    if not candidates:return None,'idle'
+    if not candidates:return None,'hold_worker_state' if quarantined else 'idle'
     return min(candidates)[2],'ready'
 
 def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execute,*,apply=False,timers_retired=False,clock=None):
@@ -53,8 +61,20 @@ def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execut
     # dispatch intent. Do not replay it automatically.
     try:ok=execute(unit)
     except (OSError,ValueError,subprocess.SubprocessError):ok=False
-    if ok is not True:return dict(result,state='hold_uncertain_dispatch',dispatch_attempted=True,execution_performed=None)
     finished=max(now,int(clock())) if clock is not None else now
+    if ok==PREFLIGHT_DEFERRED:
+        # No systemctl start was issued. Clear the intent and retain the
+        # previous fairness age; a transient admission race is not uncertainty.
+        row=state['jobs'].setdefault(unit,{'last_attempt':0,'due':0})
+        row.update(due=finished+RECHECK_SECONDS,last_outcome=PREFLIGHT_DEFERRED)
+        state['inflight']=None;save(state)
+        return dict(result,state=PREFLIGHT_DEFERRED,dispatch_attempted=False)
+    if ok==WORKER_FAILED:
+        state['jobs'][unit]={'last_attempt':now,'due':finished+INTERVALS[unit],
+                             'quarantined':True,'last_outcome':WORKER_FAILED}
+        state['inflight']=None;save(state)
+        return dict(result,state=WORKER_FAILED,dispatch_attempted=True,execution_performed=True)
+    if ok is not True:return dict(result,state='hold_uncertain_dispatch',dispatch_attempted=True,execution_performed=None)
     state['jobs'][unit]={'last_attempt':now,'due':finished+INTERVALS[unit]}
     state['inflight']=None
     save(state)
@@ -93,15 +113,22 @@ def atomic(state):
 def execute(unit):
     # Re-check identity, timer state and admission before the original service.
     # The service still acquires its own shared lock; this is not a reservation.
-    if unit not in INTERVALS or not retired() or not resource_ok() or observe_slot()['slot_busy'] is not False:return False
+    if unit not in INTERVALS:return False
+    if not retired() or not resource_ok() or observe_slot()['slot_busy'] is not False:return PREFLIGHT_DEFERRED
     current=workers()
     if (not bound_service(current[RENDERER]) or coordinator_job(current[ASSET])!='asset-staging'
-        or any(p['ActiveState']!='inactive' or p['Result']!='success' or p['Type']!='oneshot' for p in current.values())):return False
+        or any(p['ActiveState'] not in ('inactive','failed') or p['Type']!='oneshot' for p in current.values())
+        or current[unit]['ActiveState']!='inactive' or current[unit]['Result']!='success'):return PREFLIGHT_DEFERRED
     before=props(unit,'ExecMainStartTimestampMonotonic').get('ExecMainStartTimestampMonotonic')
-    subprocess.run(['systemctl','start',unit],check=True,timeout=1170,capture_output=True)
+    if before is None:return PREFLIGHT_DEFERRED
+    proc=subprocess.run(['systemctl','start',unit],check=False,timeout=1170,capture_output=True)
     after=props(unit,'ExecMainStartTimestampMonotonic','ActiveState','Result')
-    return bool(after.get('ExecMainStartTimestampMonotonic') not in (None,'0',before)
-                and after.get('ActiveState')=='inactive' and after.get('Result')=='success')
+    if after.get('ExecMainStartTimestampMonotonic') in (None,'0',before):return False
+    if proc.returncode==0 and after.get('ActiveState')=='inactive' and after.get('Result')=='success':return True
+    if (proc.returncode!=0 and after.get('ActiveState') in ('inactive','failed')
+        and after.get('Result') in ('exit-code','signal','core-dump','timeout','resources','oom-kill')):
+        return WORKER_FAILED
+    return False
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--dispatch',action='store_true');a=p.parse_args()

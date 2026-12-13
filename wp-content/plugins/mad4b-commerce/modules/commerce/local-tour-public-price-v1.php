@@ -153,7 +153,15 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  return ['status'=>'available','source'=>'tour-rates','period'=>$period,
    'currency'=>$target,'best'=>$compare[0],'rate_count'=>count($compare)];
 }
-add_action('init',static function(){
+// A separate display owner must not prevent loading the read-only resolver.
+$mad4b_public_price_renderer=null;
+$mad4b_public_price_owns_shortcode=static function() use (&$mad4b_public_price_renderer): bool {
+ global $shortcode_tags;
+ return $mad4b_public_price_renderer!==null
+  && (($shortcode_tags['travel_dynamic_tour_price']??null)===$mad4b_public_price_renderer
+   || ($shortcode_tags['etg_dynamic_tour_price']??null)===$mad4b_public_price_renderer);
+};
+add_action('init',static function() use (&$mad4b_public_price_renderer){
  $render=static function($atts){
   $data=shortcode_atts(['tour_id'=>get_the_ID(),'date'=>''],$atts,'etg_dynamic_tour_price');
   $tour=absint($data['tour_id']);
@@ -167,11 +175,13 @@ add_action('init',static function(){
    .'<strong class="etg-price-number">'.esc_html(number_format_i18n($b['final'],2)).'</strong>'
    .'<span class="etg-price-code">'.esc_html($r['currency']).'</span></span>';
  };
- add_shortcode('travel_dynamic_tour_price',$render);
- add_shortcode('etg_dynamic_tour_price',$render); // Legacy consumer compatibility.
-},70);
-add_action('wp_head',static function(){
- if(is_admin())return;
+ $mad4b_public_price_renderer=$render;
+ foreach(['travel_dynamic_tour_price','etg_dynamic_tour_price'] as $tag){
+  if(!shortcode_exists($tag))add_shortcode($tag,$render);
+ }
+},$mad4b_public_price_commerce?PHP_INT_MAX:70);
+add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){
+ if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
  ?>
 <style id="lab-tour-price-presentation-v1">
 /* Shared indicative retail price, dark booking heading and archive listings. */
@@ -201,7 +211,7 @@ body.single-tours-and-activities .elementor-location-single .etg-price-native{co
 </style>
  <?php
 },45);
-add_action('wp_head',static function(){
- if(is_admin())return;
+add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){
+ if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
  echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon{color:#315e86}</style>';
 },46);
