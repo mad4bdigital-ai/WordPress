@@ -37,3 +37,24 @@ foreach(['tour-rates','property-rates','transport-rates'] as $type){$v=$c::cpt([
 ck($c::cpt([], 'elementor_library')['capability_type']===['commerce_template','commerce_templates'],'template capability mapping unchanged');
 ck($c::roleSchemaStatus()['wordpress_role_grants_modified']===false,'URE ownership unchanged');
 foreach(['add_post_metadata','update_post_metadata','delete_post_metadata'] as $hook)ck(count($GLOBALS['hooks'][$hook]??[])===1,'registered financial guard '.$hook);
+
+// The inheritance review does not grant a role, restore a denial or elevate finance.
+$GLOBALS['review_roles']=[
+ 'administrator'=>(object)['capabilities'=>['edit_posts'=>true,'edit_others_posts'=>true,'edit_published_posts'=>true,'edit_others_commerce_rates'=>false,'edit_commerce_templates'=>true]],
+ 'master_admin'=>(object)['capabilities'=>['edit_posts'=>true,'edit_published_posts'=>false]],
+];
+function get_role($name){return $GLOBALS['review_roles'][$name]??null;}
+$before=serialize($GLOBALS['review_roles']);
+$v=$c::editorialInheritanceReview();$a=$v['roles']['administrator']['capabilities'];$m=$v['roles']['master_admin']['capabilities'];
+ck($a['edit_commerce_rates']['state']==='review_missing_grant','administrator rate edit review');
+ck($a['edit_published_commerce_rates']['state']==='review_missing_grant','administrator published rate review');
+ck($a['edit_others_commerce_rates']['state']==='explicitly_denied','explicit role denial preserved');
+ck($a['edit_commerce_templates']['state']==='granted','existing template grant preserved');
+ck($m['edit_published_commerce_rates']['state']==='base_capability_missing','master admin source permission required');
+ck($m['edit_commerce_rates']['state']==='review_missing_grant','master admin independent review');
+ck(count($a)===6&&count($m)===6,'only editorial capability mappings');
+foreach(['commerce_manage_pricing','commerce_manage_policies','commerce_publish_rates','publish_commerce_rates','delete_commerce_rates','read_private_commerce_rates'] as $cap)ck(!isset($a[$cap],$m[$cap])&&!array_key_exists($cap,$a)&&!array_key_exists($cap,$m),'no inheritance of '.$cap);
+ck($v['automatic_grants']===false&&$v['financial_grants']===false&&$v['write_authorized']===false,'review cannot grant capabilities');
+ck($before===serialize($GLOBALS['review_roles']),'role review preserves role data');
+unset($GLOBALS['review_roles']['master_admin']);
+$v=$c::editorialInheritanceReview();ck($v['roles']['master_admin']===['exists'=>false,'capabilities'=>[]],'missing master admin not created');
