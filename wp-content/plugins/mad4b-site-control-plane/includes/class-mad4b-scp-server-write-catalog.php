@@ -256,7 +256,11 @@ trait MAD4B_SCP_Server_Write_Catalog {
 			$mutation_candidates = array_values( array_unique( $mutation_candidates ) );
 			if ( empty( $mutation_candidates ) ) continue;
 
-			$status = method_exists( $adapter, 'status' ) ? $adapter->status() : array();
+			// An adapter may provide a single, non-authorizing catalog observation.
+			// Execution permissions always use the ordinary fresh runtime gate.
+			$observation = method_exists( $adapter, 'catalog_write_observation' ) ? $adapter->catalog_write_observation() : array();
+			$status = isset( $observation['status'] ) && is_array( $observation['status'] )
+				? $observation['status'] : ( method_exists( $adapter, 'status' ) ? $adapter->status() : array() );
 			$requires_certification = ! empty( $status['mutation_requires_certification'] );
 			$certification = isset( $status['provider_certification'] ) && is_array( $status['provider_certification'] ) ? $status['provider_certification'] : array();
 			$provider = method_exists( $adapter, 'provider_key' ) ? sanitize_key( (string) $adapter->provider_key() ) : sanitize_key( (string) $adapter->id() );
@@ -276,7 +280,10 @@ trait MAD4B_SCP_Server_Write_Catalog {
 
 			foreach ( $mutation_candidates as $ability_name ) {
 				if ( method_exists( $adapter, 'mutation_ability_runtime_eligibility' ) ) {
-					$runtime_eligibility = $adapter->mutation_ability_runtime_eligibility( $ability_name );
+					$runtime_eligibility = isset( $observation['runtime_eligibility'] ) && is_array( $observation['runtime_eligibility'] )
+						&& array_key_exists( $ability_name, $observation['runtime_eligibility'] )
+						? $observation['runtime_eligibility'][ $ability_name ]
+						: $adapter->mutation_ability_runtime_eligibility( $ability_name );
 					if ( true !== $runtime_eligibility ) {
 						$code = is_wp_error( $runtime_eligibility ) ? (string) $runtime_eligibility->get_error_code() : 'adapter_runtime_eligibility_unverified';
 						$result['blocked'][ $ability_name ] = array(
