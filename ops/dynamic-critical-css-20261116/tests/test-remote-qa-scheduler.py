@@ -37,10 +37,19 @@ class Scheduler(unittest.TestCase):
     def test_foreign_receipt(self):
         r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),lambda _:dict(scope='other:staging',path='/a/',qa_state=m.DONE,publication_authorized=False),100)
         self.assertEqual(r['state'],'hold_receipt_identity')
-    def test_production_and_private_denied(self):
-        for scope,path in [('fixture-a:production','/a/'),('fixture-a:staging','/checkout/')]:
+    def test_unknown_and_private_denied(self):
+        for scope,path in [('fixture-a:unknown','/a/'),('fixture-a:staging','/checkout/')]:
             self.queue['jobs']=[dict(scope=scope,path=path)]
             with self.assertRaises(ValueError):m.jobs(self.queue)
+    def test_registered_environment_parity(self):
+        keys=set()
+        for env in ('staging','production','development','local'):
+            self.queue['jobs']=[dict(scope='fixture-a:'+env,path='/a/')]
+            self.state['jobs']={}
+            self.assertEqual(self.tick()['state'],'ready')
+            self.assertEqual(self.calls[-1]['scope'],'fixture-a:'+env)
+            keys.update(self.state['jobs'])
+        self.assertEqual(len(keys),4)
     def test_duplicate_denied(self):
         self.queue['jobs'].append(self.queue['jobs'][0])
         with self.assertRaisesRegex(ValueError,'DUPLICATE'):m.jobs(self.queue)
