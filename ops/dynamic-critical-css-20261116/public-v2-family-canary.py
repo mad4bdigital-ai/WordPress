@@ -159,6 +159,10 @@ def validate(root,host,route,state,catalog,ledger,cert,source_key):
         or not SHA.fullmatch(evidence['qa_sha256'])
         or not SHA.fullmatch(str(cert.get('elementor_doc_fingerprint','')))):
         return False
+    # Evidence generated under a different policy cannot qualify this family.
+    policy=BASE/'tools/performance-policy.json'
+    if policy.is_symlink() or not policy.is_file():return False
+    if evidence.get('performance_policy_sha256')!=digest(policy.read_bytes()):return False
     runtime=root/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
     companion=root/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
     if (runtime.is_symlink() or companion.is_symlink()

@@ -17,14 +17,14 @@ check('direct report cannot grant deployment or recursive closure',not actual['d
 with tempfile.TemporaryDirectory() as t:
     root=pathlib.Path(t);r.TOOLS=root;r.ROOT=root/'reports-root'
     r.CONFIG={'source':('fixture.invalid','fixture',root/'wp-content','staging')}
-    names=['public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py','tools/verify.js']
+    names=['public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py','public-v2-family-canary.py','tools/verify.js']
     inventory={'contract':'mad4b.site-owned-renderer.direct-dependency-observation.v1','dependencies':[{'dependency':x,'candidate_present':True} for x in names+names[:1]]}
     mp=root/'site-owned-runner-direct-dependencies.json';mp.write_text(json.dumps(inventory))
     report=r.dependency_report(root)
-    check('deduplicated missing files measured from filesystem',report['direct_total']==4 and len(report['missing'])==4)
+    check('deduplicated missing files measured from filesystem',report['direct_total']==5 and len(report['missing'])==5)
     deny('missing discovery stops before creating job directories',lambda:r.run_core('source'),'RENDERER_DISCOVERY_DEPENDENCIES_MISSING')
     check('no report tree created by rejected discovery',not r.ROOT.exists())
-    for name in names[:3]:(root/name).write_text('# fixture')
+    for name in names[:4]:(root/name).write_text('# fixture')
     r.check_discovery_dependencies(root)
     check('browser absence does not prevent independent discovery',r.dependency_report(root)['missing']==['tools/verify.js'])
     (root/'tools').mkdir();(root/'tools/verify.js').write_text('// fixture')

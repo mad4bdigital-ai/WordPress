@@ -91,5 +91,28 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph));check('exact graph and original QA promote same provisional certificate',out=='certified' and json.loads(certfile.read_text())['route_graph_revision']==cert['route_graph_revision'])
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=bound);check('missing post-release observation reverts exact pending certificate',out=='reverted' and json.loads(certfile.read_text())['status']=='reverted_post_release_qa')
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=dict(graph,graph_epoch='8')));check('changed post-release observation reverts',out=='reverted')
+    # The original source-family reader must accept only current, exact V2 evidence.
+    fspec=importlib.util.spec_from_file_location('family',root/'public-source-families.py')
+    family=importlib.util.module_from_spec(fspec);fspec.loader.exec_module(family)
+    family.ROOTS={'source':(str(wp),host)}
+    cat.update(global_generation=4,listing_generation=8,wpml_languages=['en'],default_language='en')
+    family_state=dict(bound,enabled_currencies=['USD'],base_currency='USD',wcml_multi_currency=False)
+    record={'status':'certified','source_key':family.queue.source_key(cat,route,family_state,False)}
+    ledger={'site':'source','routes':{route['route_key']:record}}
+    assets=wp/'mad4b-public-critical-css-v1/assets';assets.mkdir()
+    for slot in slots:
+        if slot['critical_bytes']:
+            (assets/slot['critical_file']).write_bytes((job/slot['critical_file']).read_bytes())
+    certfile.write_text(json.dumps(certified))
+    check('V2-only certificate is discovered without a V1 directory',family.load_certs(wp)[('en',path,'static','USD')]==certified)
+    check('V2 exact immutable assets and current policy admitted',family.valid_canary(wp,host,route,family_state,cat,record,certified))
+    report=family.build('source',cat,family_state,ledger,wp)
+    check('V2 singleton qualifies source family only',report['routes_with_exact_current_certificate']==1 and report['source_canary_qualified_groups']==1)
+    bad=dict(certified,evidence=dict(certified['evidence'],performance_policy_sha256='0'*64))
+    certfile.write_text(json.dumps(bad))
+    check('V2 stale policy never qualifies family',not family.valid_canary(wp,host,route,family_state,cat,record,bad))
+    certfile.write_text(json.dumps(certified))
+    check('V2 foreign ledger generation rejected',not family.valid_canary(wp,host,route,family_state,cat,dict(record,source_key='0'*64),certified))
     (wp/'css/a.css').write_text('.a{color:green}');reject('actual source byte drift rejected',lambda:issue(bound))
+    check('V2 changed source bytes never qualify family',not family.valid_canary(wp,host,route,family_state,cat,record,certified))
 print('PASS',len(checks),'ordered publisher route graph regressions')

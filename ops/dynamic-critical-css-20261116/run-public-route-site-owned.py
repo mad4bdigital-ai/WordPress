@@ -459,7 +459,7 @@ def dependency_report(root):
 def check_discovery_dependencies(root):
     # These are unconditional imports in the source-family discovery phase.
     # Do not block independent discovery just because browser tools are absent.
-    names=('public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py')
+    names=('public-source-families.py','public-route-live-css-drift.py','public-template-variant-index.py','public-v2-family-canary.py')
     unavailable=[]
     for name in names:
         path=Path(root)/name
