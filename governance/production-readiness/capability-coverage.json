@@ -35497,6 +35497,65 @@
       "review_rationale": "Exact numeric-only successor 0.4.164 to 0.4.165 after master synchronization; nonauthorizing technical review, no executable bootstrap change.",
       "prior_source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-authority.php",
+      "source_blob_sha": "8e9ea2d9a769245762a0fa41a2406b551cf8fd55",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover this diagnostic behavior; no new capability, grant, deployment permission or live acceptance is issued.",
+      "review_rationale": "Reuse one current approval-policy projection within base_status rather than recomputing three times. Preserve per-call freshness, field ordering, existing gate and admission semantics; no persistent cache or change to grant authorization.",
+      "execution_note": "Isolated fixture fails on original source and passes 16 cases after correction across four simulated environments; related hotpath, snapshot, binding and staging-write contract suites pass. Technical review only; no owner attestation or live production authorization.",
+      "prior_source_blob_sha": "b3bea337a6c8a02832a9c8cd9e5f5c7088df5abd"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d0f28a4ddb69be9a08ea07a6073af10523da69f5",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.165 to 0.4.166; nonauthorizing technical review, no executable bootstrap entrypoint change.",
+      "prior_source_blob_sha": "2de55f412c7b482ec1b704394fb56f6f0973233d",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-peer-governance.php",
+      "source_blob_sha": "da5b7a10df1512f2a5ef6aa3fe8f6385f2cf6de3",
+      "prior_source_blob_sha": "a34f1e99977aa1145dc9ca5b99d8917bf78ac020",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Classify only exact reviewed UAEL 1.45.4 admin REST registrations while AI surfaces disabled. Verify source SHA256, methods, callback and permission identity. Unknown or changed endpoints remain foreign; no authorization or grant changes.",
+      "execution_note": "Exact original vendor source verified by SHA256 and exercised locally; CI fixture rejects unreviewed source and negative cases. Existing lifecycle, semantic risk and bounds tests pass. No deployment authorization."
     }
   ],
   "code_change_rules": {

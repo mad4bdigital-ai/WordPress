@@ -309,7 +309,46 @@ final class MAD4B_SCP_MCP_Peer_Governance {
         }
         return $found;
     }
+	/**
+	 * UAEL 1.45.4 administration routes, not a JSON-RPC transport. Require
+	 * exact reviewed source, method registration and disabled AI surfaces.
+	 * Any provider upgrade, changed callback or enabled surface remains foreign.
+	 */
+	private static function reviewed_uael_rest_control( $route, $definition ) {
+		$routes = array(
+			'/uael/v1/mcp-settings' => array( 'GET' => 'get_mcp_settings', 'POST' => 'update_mcp_settings' ),
+			'/uael/v1/mcp-abilities' => array( 'GET' => 'get_mcp_abilities' ),
+		);
+		if ( ! isset( $routes[ $route ] ) || ! is_array( $definition ) || ! defined( 'WP_PLUGIN_DIR' ) ) return false;
+		$settings = get_option( 'uae_mcp_settings', array() );
+		if ( ! is_array( $settings ) || ! empty( $settings['enable_abilities'] ) || ! empty( $settings['dedicated_server'] ) || ! empty( $settings['angie_enabled'] ) ) return false;
+		$source = realpath( WP_PLUGIN_DIR . '/ultimate-elementor/includes/admin/settings-api.php' );
+		if ( false === $source || ! is_readable( $source ) || ! class_exists( 'Settings_Api', false ) ) return false;
+		$digest = hash_file( 'sha256', $source );
+		if ( ! is_string( $digest ) || ! hash_equals( '86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1', $digest ) ) return false;
+		$remaining = $routes[ $route ];
+		foreach ( $definition as $key => $endpoint ) {
+			if ( ! is_int( $key ) ) continue;
+			if ( ! is_array( $endpoint ) || ! is_array( $endpoint['methods'] ?? null ) || 1 !== count( $endpoint['methods'] ) ) return false;
+			$method = key( $endpoint['methods'] );
+			if ( ! isset( $remaining[ $method ] ) || true !== $endpoint['methods'][ $method ] ) return false;
+			$callback = $endpoint['callback'] ?? null;
+			$permission = $endpoint['permission_callback'] ?? null;
+			if ( ! is_array( $callback ) || 2 !== count( $callback ) || ! is_object( $callback[0] ) || 'Settings_Api' !== get_class( $callback[0] ) || $remaining[ $method ] !== $callback[1] ) return false;
+			if ( ! is_array( $permission ) || 2 !== count( $permission ) || $permission[0] !== $callback[0] || 'get_items_permissions_check' !== $permission[1] ) return false;
+			try {
+				foreach ( array( $callback[1], $permission[1] ) as $name ) {
+					$ref = new ReflectionMethod( $callback[0], $name );
+					if ( 'Settings_Api' !== $ref->getDeclaringClass()->getName() || $source !== realpath( $ref->getFileName() ) || ! $ref->isPublic() ) return false;
+				}
+			} catch ( Throwable $error ) { return false; }
+			unset( $remaining[ $method ] );
+		}
+		return empty( $remaining );
+	}
+
 	private static function is_reviewed_non_transport_route( $route, $definition = array() ) {
+		if ( self::reviewed_uael_rest_control( $route, $definition ) ) return true;
 		if ( self::reviewed_mad4b_rest_control( (string) $route, $definition ) ) return true;
 		// Recognize only exact third-party MCP administration/configuration REST routes.
 		// Their framework callbacks must match the currently reviewed registration;
