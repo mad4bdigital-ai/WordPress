@@ -41,6 +41,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tools -p 'test_plugin_release_gate.py'
           python3 -m unittest discover -s tools -p 'test_exact_plugin_package_parity.py'
+          python3 -m unittest discover -s tools -p 'test_master_plugin_artifact_intake.py'
       - name: Enforce numeric version increase for changed plugin sources
         run: |
           python3 tools/plugin_release_gate.py --base "${{ steps.scope.outputs.base }}" --head "${{ steps.scope.outputs.head }}" --output plugin-release-manifest.json
