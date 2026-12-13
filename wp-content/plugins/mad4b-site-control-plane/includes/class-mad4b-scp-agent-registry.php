@@ -261,6 +261,20 @@ final class MAD4B_SCP_Agent_Registry {
 
 	public static function counts() {
 		global $wpdb; $t = MAD4B_SCP_Schema::tables();
+		// One fresh read statement for the health counters. The grants aggregate
+		// counts all rows and wildcard rows together; no per-request cache.
+		$row = $wpdb->get_row( "SELECT (SELECT COUNT(*) FROM {$t['agents']} WHERE status='enabled') AS enabled_agents, (SELECT COUNT(*) FROM {$t['subjects']} WHERE status='enabled') AS enabled_subjects, g.grants, g.wildcard_grants FROM (SELECT COUNT(*) AS grants, COUNT(CASE WHEN ability_name LIKE '%*%' OR ability_name LIKE '%?%' THEN 1 END) AS wildcard_grants FROM {$t['grants']}) g", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$keys = array( 'enabled_agents', 'enabled_subjects', 'grants', 'wildcard_grants' );
+		if ( is_array( $row ) ) {
+			$counts = array();
+			foreach ( $keys as $key ) {
+				if ( ! isset( $row[ $key ] ) || ! is_numeric( $row[ $key ] ) || (int) $row[ $key ] < 0 ) break;
+				$counts[ $key ] = (int) $row[ $key ];
+			}
+			if ( count( $keys ) === count( $counts ) ) return $counts;
+		}
+		// Preserve legacy per-table diagnostics if the combined query fails.
+		// In particular, a missing subjects table cannot hide wildcard grants.
 		return array(
 			'enabled_agents' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$t['agents']} WHERE status='enabled'" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			'enabled_subjects' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$t['subjects']} WHERE status='enabled'" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery

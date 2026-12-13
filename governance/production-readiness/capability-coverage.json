@@ -35384,6 +35384,41 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agent-registry.php",
+      "source_blob_sha": "3f13f9ae0e750245ea3d18c1d0e1406128648fc2",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-registry-counts-hermetic.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact source comparison to 2da0dd7c68ce80837244a424f569da098c14375d changes only read-only registry counters. One fresh SQL statement preserves enabled agent and subject predicates, all grants and wildcard LIKE semantics. Incomplete or failed aggregate falls back to the original four independent queries. Six hermetic cases verify exact SQL shape, values, query counts, drift, fallback and recovery; original CAS and live truth tests passed. No change to grant admission or mutation authorization. No live database benchmark or authority claim.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163; bootstrap tests 17/17 and numeric version tests 3/3 passed. No live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
