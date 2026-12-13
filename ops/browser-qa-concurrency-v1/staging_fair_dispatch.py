@@ -80,15 +80,15 @@ def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execut
     save(state)
     return dict(result,state='worker_returned_not_certified',dispatch_attempted=True,execution_performed=True)
 
-def props(unit,*fields):
-    raw=subprocess.check_output(['systemctl','show',unit,*[a for f in fields for a in ('-p',f)]],text=True,timeout=10)
+def props(unit,*fields,timeout=10):
+    raw=subprocess.check_output(['systemctl','show',unit,*[a for f in fields for a in ('-p',f)]],text=True,timeout=timeout)
     return dict(line.split('=',1) for line in raw.splitlines() if '=' in line)
 
 def workers():
     return {u:props(u,'LoadState','NeedDaemonReload','ExecStart','ActiveState','Result','Type') for u in INTERVALS}
 
-def retired():
-    return all(props(u.replace('.service','.timer'),'ActiveState','UnitFileState')==
+def retired(*,timeout=10):
+    return all(props(u.replace('.service','.timer'),'ActiveState','UnitFileState',timeout=timeout)==
                {'ActiveState':'inactive','UnitFileState':'disabled'} for u in INTERVALS)
 
 def resource_ok():
@@ -132,12 +132,12 @@ def journal_completed(unit,rows,started_us,finished_us):
     return (len(starts)==len(ends)==1 and starts[0][0]<=ends[0][0]
             and starts[0][1:]==ends[0][1:] and bool(starts[0][2]))
 
-def manager_journal_completed(unit,started_us,finished_us):
+def manager_journal_completed(unit,started_us,finished_us,*,timeout=10):
     # Current boot only, bounded manager records, no message text persisted.
     raw=subprocess.check_output(['journalctl','-b','-u',unit,'_PID=1',
         '-n','64','-o','json','--no-pager',
         '--output-fields=UNIT,JOB_TYPE,JOB_RESULT,MESSAGE_ID,INVOCATION_ID,_PID,_UID,_BOOT_ID'],
-        text=True,timeout=10)
+        text=True,timeout=timeout)
     return journal_completed(unit,[json.loads(line) for line in raw.splitlines()],
                              started_us,finished_us)
 
@@ -149,11 +149,11 @@ def settled_manager_completion(unit,started_us,returned_us):
     for attempt in range(5):
         now=time.monotonic_ns()//1000
         if now>deadline:return False
-        current=props(unit,'ActiveState','Result','ExecMainStartTimestampMonotonic')
+        current=props(unit,'ActiveState','Result','ExecMainStartTimestampMonotonic',timeout=1)
         if current.get('ActiveState')!='inactive' or current.get('Result')!='success':
             return False
-        if not retired():return False
-        if manager_journal_completed(unit,started_us,min(now,deadline)):
+        if not retired(timeout=1):return False
+        if manager_journal_completed(unit,started_us,min(now,deadline),timeout=1):
             return True
         if attempt<4:time.sleep(0.25)
     return False
