@@ -92,4 +92,21 @@ class Evidence(unittest.TestCase):
         r,_,_=self.checkpoint_fixture()
         f=self.root/'qa-checkpoint.json';doc=json.loads(f.read_text());doc['created']=1;f.write_text(json.dumps(doc))
         with self.assertRaisesRegex(ValueError,'EXPIRED_OR_CHANGED'):m.checkpoint_read(self.root,r)
+
+    def test_failure_receipt_private_and_redacted(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        f=m.failure_receipt(self.root,r,m.STEPS[0][0],4,'capture progress',
+            'HOLD_MULTI_CSS_CRITICAL_CAPTURE Error: PUBLIC_CSS_CAPTURE_BROWSER_FAILED https://fixture.invalid/?secret=private')
+        self.assertEqual(f['codes'],['PUBLIC_CSS_CAPTURE_BROWSER_FAILED'])
+        p=self.root/f['receipt_file']
+        self.assertEqual(p.stat().st_mode&0o777,0o600)
+        self.assertNotIn('secret',p.read_text())
+        self.assertEqual(f['stderr_sha256'],m.ordered.sha(b'HOLD_MULTI_CSS_CRITICAL_CAPTURE Error: PUBLIC_CSS_CAPTURE_BROWSER_FAILED https://fixture.invalid/?secret=private'))
+        self.assertFalse(f['publication_authorized'])
+    def test_timeout_receipt_preserves_byte_digests(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        f=m.failure_receipt(self.root,r,m.STEPS[0][0],None,b'partial',None,timed_out=True)
+        self.assertEqual(f['codes'],['stage_timeout'])
+        self.assertEqual(f['stdout_bytes'],7)
+        self.assertIsNone(f['exit_code'])
 if __name__=='__main__':unittest.main()

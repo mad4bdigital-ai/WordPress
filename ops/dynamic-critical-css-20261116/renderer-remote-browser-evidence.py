@@ -142,6 +142,53 @@ def checkpoint_write(directory,report,stages):
     os.replace(name,p)
 
 
+# Keep the diagnostic vocabulary bounded. Browser stderr can contain URLs
+# or page content; only recognized failure classes and stream digests persist.
+FAILURE_CODES=(
+    'PUBLIC_CSS_CAPTURE_BROWSER_FAILED','COMPILED_CSS_COVERAGE_SOURCE_IDENTITY_DRIFT',
+    'UNTRUSTED_MULTI_CSS_CRITICAL_ASSEMBLY_SLOT','MULTI_CSS_CRITICAL_EXCEEDS_ONE_MIB_LIMIT',
+    'SOURCE_MANIFEST_CAPTURE_MISMATCH','SOURCE_CHUNKS_INVALID',
+    'COMPILED_CSS_CHUNK_SHA_MISMATCH','ORIGINAL_CSS_MANIFEST_SOURCE_DRIFT',
+    'UNMATCHED_CASCADE_SLOT','SOURCE_STYLESHEET_COUNT_DRIFT',
+    'INVALID_BOUNDED_CAPTURE_NAV_TIMEOUT','FOUR_SOURCE_CAPTURES_REQUIRED',
+)
+
+def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=False):
+    def as_bytes(value):
+        return value if isinstance(value,bytes) else (value or '').encode('utf-8',errors='replace')
+    out,err=as_bytes(stdout),as_bytes(stderr)
+    combined=out+err
+    codes=[code for code in FAILURE_CODES if code.encode() in combined]
+    for token,code in ((b'Executable doesn\'t exist','browser_executable_missing'),
+                       (b'browserType.launch','browser_launch_error'),
+                       (b'Target page, context or browser has been closed','browser_closed'),
+                       (b'TimeoutError','browser_navigation_timeout'),
+                       (b'Cannot find module','node_dependency_missing'),
+                       (b'permission denied','permission_denied')):
+        if token in combined:codes.append(code)
+    if timed_out:codes.append('stage_timeout')
+    if exit_code==137:codes.append('process_killed')
+    if exit_code==125:codes.append('container_start_failed')
+    receipt={'contract':'mad4b.renderer.browser-failure.v1',
+             'scope':report['scope'],'path':report['route']['path'],
+             'manifest_sha256':report['manifest_sha256'],'stage':script,
+             'exit_code':exit_code,'codes':codes or ['unclassified_stage_failure'],
+             'stdout_sha256':ordered.sha(out),'stdout_bytes':len(out),
+             'stderr_sha256':ordered.sha(err),'stderr_bytes':len(err),
+             'timed_out':timed_out,'publication_authorized':False}
+    # Atomic private, content-addressed record; no raw browser log persists.
+    payload=ordered.canonical(receipt)+b'\n'
+    name='failure-'+ordered.sha(payload)+'.json'
+    destination=directory/name
+    if destination.exists():
+        if destination.is_symlink() or not destination.is_file() or destination.read_bytes()!=payload:
+            raise ValueError('FAILURE_RECEIPT_IDENTITY_DRIFT')
+    else:
+        fd=os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+        with os.fdopen(fd,'wb') as f:
+            f.write(payload);f.flush();os.fsync(f.fileno())
+    return dict(receipt,receipt_file=name)
+
 def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
     """Preserve only validated diagnostic stages across resource deferrals."""
     result={'chromium_executed':False,'browser_performance_certified':False,'stages':[]}
@@ -172,11 +219,15 @@ def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
             result['chromium_executed']=True
             try:
                 proc=subprocess.run(args,capture_output=True,text=True,timeout=limit)
-            except subprocess.TimeoutExpired:
-                return dict(result,qa_state='hold_browser_timeout',stage=script)
-            row=artifact_row(directory,report,script,artifact,proc.returncode)
+            except subprocess.TimeoutExpired as exc:
+                failure=failure_receipt(directory,report,script,None,exc.stdout,exc.stderr,timed_out=True)
+                return dict(result,qa_state='hold_browser_timeout',stage=script,failure=failure)
+            try:row=artifact_row(directory,report,script,artifact,proc.returncode)
+            except (ValueError,TypeError,KeyError,OSError):
+                row={'script':script,'exit_code':proc.returncode,'artifact_contract_valid':False}
             if proc.returncode or not row.get('manifest_match') or not row.get('artifact_contract_valid'):
-                return dict(result,qa_state='hold_browser_stage',stage=script,failed_stage=row)
+                failure=failure_receipt(directory,report,script,proc.returncode,proc.stdout,proc.stderr)
+                return dict(result,qa_state='hold_browser_stage',stage=script,failed_stage=row,failure=failure)
             result['stages'].append(row);executed+=1
             if resume:checkpoint_write(directory,report,result['stages'])
     return dict(result,qa_state='diagnostic_stages_completed_not_certified')

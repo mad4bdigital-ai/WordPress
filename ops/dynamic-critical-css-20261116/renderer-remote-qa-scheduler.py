@@ -103,8 +103,22 @@ def tick(queue,state,save,guard,execute,now):
         record.update(status='hold_diagnostic',reason=str(outcome)[:160])
     record['last_outcome']=str(outcome)[:160]
     if isinstance(result.get('checkpoint_id'),str):record['checkpoint_id']=result['checkpoint_id']
+    failure=result.get('failure')
+    summary={}
+    if record['status']=='hold_diagnostic' and isinstance(failure,dict):
+        filename=failure.get('receipt_file')
+        codes=failure.get('codes')
+        if (failure.get('contract')=='mad4b.renderer.browser-failure.v1'
+            and failure.get('scope')==job['scope'] and failure.get('path')==job['path']
+            and failure.get('publication_authorized') is False
+            and isinstance(filename,str) and re.fullmatch(r'failure-[a-f0-9]{64}[.]json',filename)
+            and isinstance(codes,list) and 0<len(codes)<=32
+            and all(isinstance(code,str) and re.fullmatch(r'[A-Za-z0-9_]{1,100}',code) for code in codes)
+            and (failure.get('exit_code') is None or type(failure.get('exit_code')) is int)):
+            summary={'failure_receipt':filename,'failure_codes':codes,'failure_exit_code':failure.get('exit_code')}
+            record.update(summary)
     save(state)
-    return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False}
+    return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False,**summary}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
