@@ -77,28 +77,8 @@ final class MAD4B_SCP_Staging_Write_Planning_Guard {
 				? MAD4B_SCP_Identity_Context::current() : null;
 			if ( is_wp_error( $principal ) ) return $principal;
 			if ( is_array( $principal ) && 'oauth' === (string) ( $principal['subject_type'] ?? '' ) ) {
-				if ( 'oauth2_bearer' !== (string) ( $principal['auth_method'] ?? '' )
-					|| ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
-					|| ! class_exists( 'MAD4B_SCP_Agent_Registry' ) )
-					return new WP_Error( 'mad4b_planner_initiator_unverified', 'Exact verified OAuth initiator is required.' );
-				$user = MAD4B_SCP_Delegation_Mode::authenticated_user( $principal );
-				if ( ! is_object( $user ) || is_wp_error( $user )
-					|| ! is_int( $user->ID ?? null ) || $user->ID < 1
-					|| true !== user_can( $user, 'manage_options' ) )
-					return new WP_Error( 'mad4b_planner_initiator_not_admin', 'The verified OAuth initiator must be an enrolled WordPress administrator.' );
-				$initiator = MAD4B_SCP_Agent_Registry::resolve_agent( $principal );
-				if ( is_wp_error( $initiator ) ) return $initiator;
-				if ( ! is_array( $initiator ) || ! isset( $initiator['id'] )
-					|| ! ( is_int( $initiator['id'] )
-						|| ( is_string( $initiator['id'] ) && ctype_digit( $initiator['id'] ) ) )
-					|| (int) $initiator['id'] < 1
-					|| true !== MAD4B_SCP_Staging_Write_Authority::is_exact_delegated_oauth_agent( $initiator, $user->ID ) )
-					return new WP_Error( 'mad4b_planner_delegated_agent_mismatch', 'The initiating OAuth Agent must belong to the verified WordPress user.' );
-				$permission = MAD4B_SCP_Agent_Registry::exact_grant( (int) $initiator['id'], 'mad4b-write', self::ABILITY, 'core' );
-				if ( is_wp_error( $permission ) ) return $permission;
-				if ( ! is_array( $permission ) || ( $permission['effect'] ?? null ) !== 'allow' )
-					return new WP_Error( 'mad4b_planner_delegated_grant_unverified',
-						'The exact initiating OAuth Agent must have an effective allow grant.' );
+				$initiator_check = MAD4B_SCP_Staging_Write_Planning_Guard::verify_oauth_initiator( $principal );
+				if ( is_wp_error( $initiator_check ) ) return $initiator_check;
 			}
 
 			// approval-plan is mounted on the governed write lane, and the
@@ -472,6 +452,45 @@ final class MAD4B_SCP_Staging_Write_Planning_Guard {
 		$rollback = isset( $record['rollback_payload_sha256'] ) ? strtolower( (string) $record['rollback_payload_sha256'] ) : '';
 		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/', $after ) || 1 !== preg_match( '/^[a-f0-9]{64}$/', $rollback ) ) return new WP_Error( 'mad4b_undo_plan_evidence_invalid', 'Undo approval planning requires intact after-state and rollback digests.' );
 		return true;
+	}
+
+	/** Shared read-only predicate; admission still requires the full mutation boundary. */
+	public static function verify_oauth_initiator( array $principal ) {
+		if ( 'oauth2_bearer' !== (string) ( $principal['auth_method'] ?? '' )
+			|| ! class_exists( 'MAD4B_SCP_Delegation_Mode' )
+			|| ! class_exists( 'MAD4B_SCP_Agent_Registry' ) )
+			return new WP_Error( 'mad4b_planner_initiator_unverified', 'Exact verified OAuth initiator is required.' );
+		$user = MAD4B_SCP_Delegation_Mode::authenticated_user( $principal );
+		if ( ! is_object( $user ) || is_wp_error( $user )
+			|| ! is_int( $user->ID ?? null ) || $user->ID < 1
+			|| true !== user_can( $user, 'manage_options' ) )
+			return new WP_Error( 'mad4b_planner_initiator_not_admin', 'The verified OAuth initiator must be an enrolled WordPress administrator.' );
+		$initiator = MAD4B_SCP_Agent_Registry::resolve_agent( $principal );
+		if ( is_wp_error( $initiator ) ) return $initiator;
+		if ( ! is_array( $initiator ) || ! isset( $initiator['id'] )
+			|| ! ( is_int( $initiator['id'] )
+				|| ( is_string( $initiator['id'] ) && ctype_digit( $initiator['id'] ) ) )
+			|| (int) $initiator['id'] < 1
+			|| true !== MAD4B_SCP_Staging_Write_Authority::is_exact_delegated_oauth_agent( $initiator, $user->ID ) )
+			return new WP_Error( 'mad4b_planner_delegated_agent_mismatch', 'The initiating OAuth Agent must belong to the verified WordPress user.' );
+		$permission = MAD4B_SCP_Agent_Registry::exact_grant( (int) $initiator['id'], 'mad4b-write', self::ABILITY, 'core' );
+		if ( is_wp_error( $permission ) ) return $permission;
+		if ( ! is_array( $permission ) || ( $permission['effect'] ?? null ) !== 'allow' )
+			return new WP_Error( 'mad4b_planner_delegated_grant_unverified',
+				'The exact initiating OAuth Agent must have an effective allow grant.' );
+		return true;
+	}
+
+	/** Observe the current request, never manufacture a principal or grant. */
+	public static function oauth_initiator_observation() {
+		$result = array( 'state' => 'not_observed', 'blocker' => '', 'authorizing' => false, 'mutation_performed' => false );
+		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) ) return $result;
+		$principal = MAD4B_SCP_Identity_Context::current();
+		if ( is_wp_error( $principal ) || ! is_array( $principal ) || 'oauth' !== (string) ( $principal['subject_type'] ?? '' ) ) return $result;
+		$check = self::verify_oauth_initiator( $principal );
+		$result['state'] = true === $check ? 'predicate_passed' : 'blocked';
+		$result['blocker'] = is_wp_error( $check ) ? $check->get_error_code() : '';
+		return $result;
 	}
 
 	public static function status() {
