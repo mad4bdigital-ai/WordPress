@@ -35347,6 +35347,26 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php",
+      "source_blob_sha": "b875ee958f0e8639d3df33110c9f7a8bc66fc213",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/wp-cli-readonly-contract.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Fix a false negative in read-only package verification: canonical observer returns an empty mismatch array, not boolean false. The exact changed fixture tests a valid empty list and nine mismatch or invalid-evidence cases. PHP lint and the fixture passed on exact PR head beabd87ef00edf8596c4a27edbaf0ed93f5adff6 in isolated VPS PHP 8.5.12.",
+      "coverage_reuse_rationale": "Existing platform and security controls cover this diagnostic correction; no new operation, permission, installer, or release authority.",
+      "execution_note": "Local isolated regression passed; exact-head CI execution remains required; no live mutation."
     }
   ],
   "code_change_rules": {
