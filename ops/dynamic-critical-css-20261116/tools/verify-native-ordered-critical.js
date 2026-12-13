@@ -3,6 +3,7 @@
 // frozen and rewritten within Chromium. No WordPress or CDN mutation.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {chromium}=require('playwright');
+const networkPolicy=require('./diagnostic-network-policy.js');
 const core=require('./verify-ordered-css.js');
 const {needsReobservation,needsImageNetworkReplay}=require('./lcp-observation-window.js');
 const policy=require('./performance-policy.js');
@@ -69,9 +70,11 @@ if(process.env.MAD4B_VALIDATE_ONLY==='1'){
 }
 const ua='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 async function measure(browser,width,variant,minObservedMs=0){
- const ctx=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:ua,
+ const ctx=await browser.newContext({...networkPolicy.diagnosticOptions(),viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:ua,
     extraHTTPHeaders:{'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8'}});
+ await networkPolicy.guardSockets(ctx);
  await ctx.route('**/*',async route=>{
+  if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
   const u=new URL(route.request().url());
   if(route.request().isNavigationRequest()&&u.origin===origin&&u.pathname===pathname)
     return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:variant?rewriteNative(width):source});
