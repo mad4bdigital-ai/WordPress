@@ -2611,7 +2611,7 @@ final class MAD4B_SCP_Staging_Write_Authority {
 		} elseif ( ! $site_urls_match ) $blocker = 'site_profile_site_urls_mismatch';
 		elseif ( ! $write_enabled ) $blocker = 'site_profile_write_disabled';
 
-		return array(
+		$status = array(
 			'contract' => self::CONTRACT,
 			'version' => self::VERSION,
 			'environment' => $environment,
@@ -2638,10 +2638,15 @@ final class MAD4B_SCP_Staging_Write_Authority {
 			'production_write_confirmed' => 'production' === $environment && $write_enabled,
 			'breakglass_auto_enable' => false,
 			'breakglass_included' => false,
-			'all_remote_writes_require_exact_approval' => self::approval_policy_projection()['all_remote_writes_require_exact_approval'],
+		);
+		// Observe the approval policy once per projection, not once per field.
+		// Independent calls still re-evaluate current eligibility and request scope.
+		$approval_policy = self::approval_policy_projection();
+		return $status + array(
+			'all_remote_writes_require_exact_approval' => $approval_policy['all_remote_writes_require_exact_approval'],
 			'normal_remote_writes_require_exact_approval' => true,
-			'remote_write_approval_policy' => self::approval_policy_projection()['remote_write_approval_policy'],
-			'remote_write_prior_approval_exceptions' => self::approval_policy_projection()['remote_write_prior_approval_exceptions'],
+			'remote_write_approval_policy' => $approval_policy['remote_write_approval_policy'],
+			'remote_write_prior_approval_exceptions' => $approval_policy['remote_write_prior_approval_exceptions'],
 			'candidate_bootstrap_contract' => self::CANDIDATE_BOOTSTRAP_CONTRACT,
 			'remote_transport' => 'mad4b-chatgpt',
 			'authority_server' => 'mad4b-write',
