@@ -35349,6 +35349,43 @@
       "live_evidence_required": true
     },
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-compatibility-certification.php",
+      "source_blob_sha": "fa03db898b4dfe4083494730b9748b06fd80695f",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-compatibility-engine-contract.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact source comparison to 27ffe5749e1b6c2a86485d9a1e227ecc98679a6a preserves first-match lookup, write ordering, deduplication, eligibility and denial reasons. One local ability index is compiled from the existing provider assessment, without changing its cache or mutation_guard. Same-PR reference projection equality covers exact, drifted, unknown and duplicate writes, missing artifact authority and canary-only execution. No live authorization.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Provider compatibility, behavioral recertification and MCP write compiler regressions passed on VPS; full CI and live timing remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "8e20d2037810c8aa346f79911eaddeb24a7d62d6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only successor 0.4.161 to 0.4.162; bootstrap tests 16/16 and numeric version tests 3/3 passed. No live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cli.php",
       "source_blob_sha": "b875ee958f0e8639d3df33110c9f7a8bc66fc213",
       "control_ids": [
