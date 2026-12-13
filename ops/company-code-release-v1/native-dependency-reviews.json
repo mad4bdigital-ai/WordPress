@@ -1043,5 +1043,12 @@
       "tests/page-dependency-provider-routing-hermetic.php",
       "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
+  },
+  "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
+    "reason": "Technical source self-review of queue_renderer_origin on 4f873302e9719b9256377260cc2cb6d657126180. The only option initialization uses the existing Cache Lifecycle OPTION; the local match closure checks exact URL, reason, revision and predecessor. Native mutate_route_ledger owns SELECT FOR UPDATE, commit and rollback; replay performs authoritative readback and does not dispatch a provider. Hermetic fixture exercises exact replay, stale and competing intents, active or unknown delivery states, invalid revisions and foreign URL, external transaction preservation and commit failure. Separate disposable WordPress/InnoDB concurrency fixture passed 16 checks on VPS; this declaration runs the tracked hermetic fixture only and conveys no live certification or caller authorization.",
+    "scope": "trusted_cli",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+    ]
   }
 }
