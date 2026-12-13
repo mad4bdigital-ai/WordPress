@@ -28,6 +28,38 @@ def changed_slugs(paths):
                    and not p.endswith('.zip')})
 
 
+
+def scope_observation(paths, evidence, errors, critical_mode):
+    """Describe component source changes separately from distribution gates.
+
+    A component package can be independently verified even when the common
+    distribution is not required. This observation never grants authority or
+    changes the existing merge/release predicates.
+    """
+    slugs = sorted(set(changed_slugs(paths)) | set(evidence) | set(errors))
+    components = {}
+    for slug in slugs:
+        prefix = 'wp-content/plugins/' + slug + '/'
+        files = sorted({p for p in paths if p.startswith(prefix)})
+        row = evidence.get(slug, {})
+        components[slug] = {
+            'changed_source_files': files,
+            'php_source_paths_present': any(p.endswith('.php') for p in files),
+            'package_verified': row.get('package_verified') is True,
+            'review_ready': row.get('ready') is True,
+            'evidence_error': errors.get(slug),
+        }
+    return {
+        'contract': 'mad4b.component-release-scope-observation.v1',
+        'distribution_check_mode': critical_mode,
+        'component_source_changes_present': bool(changed_slugs(paths)),
+        'components': components,
+        'observation_only': True,
+        'affects_release_authority': False,
+        'deployment_authorized': False,
+    }
+
+
 def exact_job(jobs, name, workflow, source):
     row = jobs.get(name, {})
     if (row.get('name') != name or row.get('workflow_path') != workflow
