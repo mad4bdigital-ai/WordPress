@@ -176,7 +176,7 @@ final class MAD4B_SCP_CLI {
 			&& ( $runtime['manifest_valid'] ?? null ) === true
 			&& ( $runtime['runtime_manifest_match'] ?? null ) === true
 			&& ( $runtime['stale'] ?? null ) === false
-			&& ( $runtime['provenance_mismatch'] ?? null ) === false;
+			&& ( $runtime['provenance_mismatch'] ?? null ) === array();
 		self::emit( array(
 			'contract' => 'mad4b.cli-package-verify.v1',
 			'verified' => (bool) $verified,
