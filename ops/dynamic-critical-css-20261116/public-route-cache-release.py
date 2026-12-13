@@ -288,11 +288,8 @@ def main():
     measured=None if state=="-" else queue.read(state)
     runtime_file=None
     if mode=="after_promotion":
-        host,_,_,env=SITE_CONFIG[site]
-        raw=subprocess.check_output(['docker','exec',php,'wp','--allow-root','eval',
-            renderer_owner.RUNTIME_PHP],text=True,timeout=25)
-        runtime_file=renderer_owner.loaded_local_file(target,
-            '422-mad4b-public-critical-css-runtime.php',json.loads(raw),'https://'+host,env)
+        name='422-mad4b-public-critical-css-runtime.php'
+        runtime_file=renderer_owner.observe_local_runtime(SITE_CONFIG,site,target,[name])[name]
     path=validate(site,target,cat,route,mode,measured,runtime_file=runtime_file)
     identity={'site':site,'host':ROOTS[site][1],'path':path,'mode':mode,
               'route_key':route['route_key'],'route_revision':route['revision']}

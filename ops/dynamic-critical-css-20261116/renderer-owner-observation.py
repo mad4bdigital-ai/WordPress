@@ -133,18 +133,36 @@ def loaded_local_file(root, name, observation, origin, environment):
 # Lightweight live readback for existing local renderer operations. Do not
 # enumerate certificates or infer the owner from the presence of a file.
 RUNTIME_PHP = r"""
-$name='MAD4B_Public_Critical_CSS_Runtime_V1';
+$names=json_decode(RUNTIME_SYMBOLS,true,512,JSON_THROW_ON_ERROR);
 $root=realpath(WP_CONTENT_DIR);$owners=[];
-if(class_exists($name,false)){
- $p=(new ReflectionClass($name))->getFileName();
- $real=is_string($p)?realpath($p):false;
- if($root&&$real&&str_starts_with($real,$root.'/')&&is_file($real)){
-  $owners[$name]=['path'=>substr($real,strlen($root)+1),'sha256'=>hash_file('sha256',$real)];
+foreach($names as $name){
+ if(class_exists($name,false)){
+  $p=(new ReflectionClass($name))->getFileName();
+  $real=is_string($p)?realpath($p):false;
+  if($root&&$real&&str_starts_with($real,$root.'/')&&is_file($real)){
+   $owners[$name]=['path'=>substr($real,strlen($root)+1),'sha256'=>hash_file('sha256',$real)];
+  }
  }
 }
 $site=rtrim(home_url('/'),'/');
 echo wp_json_encode(['site'=>$site,'origin'=>$site,'environment'=>wp_get_environment_type(),'owners'=>$owners]);
-"""
+""".replace('RUNTIME_SYMBOLS',json.dumps(json.dumps(
+    [symbol for group in MODULES.values() for symbol in group])))
+
+
+def observe_local_runtime(config, site, root, names, *, execute=None):
+    """Read actual owner paths from the configured runtime, not a disk guess."""
+    require(site in config,'LOCAL_OWNER_SITE_UNKNOWN')
+    host,php,configured_root,environment=config[site]
+    root=Path(root)
+    require(root==configured_root and root.resolve()==root and root.is_dir(),
+            'LOCAL_OWNER_ROOT_MISMATCH')
+    if execute is None:
+        execute=lambda args:subprocess.check_output(args,text=True,timeout=25)
+    observation=json.loads(execute(['docker','exec',php,'wp','--allow-root','eval',RUNTIME_PHP]))
+    return {name:loaded_local_file(root,name,observation,'https://'+host,environment)
+            for name in names}
+
 
 def transition_impact(observation, expected):
     """Report exact candidate byte compatibility, not certificate eligibility."""
