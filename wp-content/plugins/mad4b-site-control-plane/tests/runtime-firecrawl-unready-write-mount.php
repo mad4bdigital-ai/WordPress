@@ -23,6 +23,16 @@ $check( 'write' === (string)( $metadata['mcp']['surface'] ?? '' )
  && false === ( $metadata['annotations']['readonly'] ?? null ),
  'Registered Firecrawl capture must remain explicitly write-only.' );
 $available = $adapter->is_available();
+// Recognize the historical pair only for owner-reviewed Staging retirement.
+// A current mounted grant never enters stale rows; no new grant is eligible.
+$reconcile = 'MAD4B_SCP_Staging_Write_Grant_Reconciliation';
+$check( class_exists( $reconcile ), 'Canonical grant reconciliation unavailable.' );
+$creation = $reconcile::allowed_ability_providers();
+$retirement = $reconcile::retirable_stale_ability_providers();
+$check( ! isset( $creation[$ability] ), 'Firecrawl retirement must never enable grant creation.' );
+$check( 'staging' === $reconcile::current_environment()
+ ? ( $retirement[$ability] ?? null ) === 'core'
+ : ! isset( $retirement[$ability] ), 'Firecrawl retirement is exact core and Staging-only.' );
 if ( ! $available ) {
  $guard = $adapter->mutation_ability_runtime_eligibility( $ability );
  $check( is_wp_error( $guard ) && 'mad4b_adapter_unavailable' === $guard->get_error_code(),

@@ -549,6 +549,10 @@ if "'elementor/update-widget-settings' => 'elementor'" in allowlist:
     raise SystemExit('historical Elementor grant leaked back into grant-creation allowlist')
 if "'elementor/update-widget-settings'] = 'elementor'" not in retirement_allowlist:
     raise SystemExit('historical Elementor stale grant is not explicitly retirement-only')
+if "mad4b/firecrawl-research-capture" in allowlist:
+    raise SystemExit('Firecrawl retirement must not create grant eligibility')
+if "$providers['mad4b/firecrawl-research-capture'] = 'core';" not in retirement_allowlist.split("if ( 'staging' === self::current_environment() )", 1)[1]:
+    raise SystemExit('Firecrawl historical grant must be recognized for exact Staging retirement only')
 if "retirable_stale_ability_providers" not in grant_plan:
     raise SystemExit('stale grant plan does not use retirement-only historical allowlist')
 

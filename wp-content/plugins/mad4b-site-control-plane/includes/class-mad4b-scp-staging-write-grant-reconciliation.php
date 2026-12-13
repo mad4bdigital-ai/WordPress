@@ -297,6 +297,12 @@ final class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
 		// and only in Staging, after one fresh owner-reviewed plan + step-up.
 		if ( 'staging' === self::current_environment() ) {
 			$providers['mad4b/provider-behavioral-recertify'] = 'core';
+			// Firecrawl capture is a source-owned core ability, but its Bridge may
+			// be dormant on company sites. Only an exact currently unmounted
+			// Staging grant may enter the owner-reviewed retirement plan. The
+			// live inventory, exact grant IDs and OAuth step-up remain mandatory;
+			// this pair never enters the grant-creation allowlist.
+			$providers['mad4b/firecrawl-research-capture'] = 'core';
 			// Two historical exact grants were written while provisional local
 			// Brand Drafts were incorrectly owned by google_drive_context. They
 			// are now a separately reviewed first-party core adapter. Permit
