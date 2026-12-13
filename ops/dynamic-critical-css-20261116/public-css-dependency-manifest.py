@@ -71,13 +71,10 @@ def relative_file(path,content_root):
         raise ValueError('css-source-root-escape')
     return resolved
 
-def inspect(document,host,content_root):
+def stylesheet_requests(document,host):
     if not isinstance(document,str) or len(document.encode())>MAX_HTML or '</head>' not in document.lower():
         raise ValueError('invalid-original-public-html')
     if not re.fullmatch(r'[a-z0-9.-]{3,200}',host):raise ValueError('untrusted-site-host')
-    root=pathlib.Path(content_root)
-    if root.is_symlink() or not root.is_dir() or root.name!='wp-content':
-        raise ValueError('invalid-site-owned-content-root')
     parser=Styles()
     parser.feed(document[:document.lower().index('</head>')+7])
     if not parser.links or len(parser.links)>MAX_LINKS:raise ValueError('unbounded-or-empty-css-dependencies')
@@ -113,21 +110,40 @@ def inspect(document,host,content_root):
             # Preserve media queries, but never interpolate untrusted CSS
             # syntax such as braces, comments, semicolons or URLs.
             raise ValueError('unsupported-css-media-syntax')
-        file=relative_file(css_path,root)
-        size=file.stat().st_size
-        if not 1<=size<=MAX_ASSET:raise ValueError('css-source-size-out-of-range')
-        total+=size
-        if total>MAX_TOTAL:raise ValueError('unbounded-combined-css-bytes')
-        source=file.read_bytes()
-        if len(source)!=size:raise ValueError('css-source-raced-during-read')
-        try:source.decode('utf-8')
-        except UnicodeDecodeError:raise ValueError('css-source-not-utf8')
+        if not (CSS_NAME.fullmatch(css_path) or INCLUDES_NAME.fullmatch(css_path)):
+            raise ValueError('unsupported-local-css-path')
         entries.append({'order':ordinal,'slot':a['_cascade_slot'],
                         'href':'https://'+host+css_path+('?' + parsed.query if parsed.query else ''),
-                        'path':css_path,'media':media,'bytes':size,'sha256':sha(source)})
+                        'path':css_path,'media':media})
+    return entries
+
+def inspect_from_reader(document,host,read_css):
+    entries=[];total=0
+    for row in stylesheet_requests(document,host):
+        source=read_css(row['path'])
+        if not isinstance(source,bytes) or not 1<=len(source)<=MAX_ASSET:
+            raise ValueError('css-source-size-out-of-range')
+        total+=len(source)
+        if total>MAX_TOTAL:raise ValueError('unbounded-combined-css-bytes')
+        try:source.decode('utf-8')
+        except UnicodeDecodeError:raise ValueError('css-source-not-utf8')
+        entries.append(dict(row,bytes=len(source),sha256=sha(source)))
     data={'contract':CONTRACT,'host':host,'files':entries,'total_bytes':total}
     data['manifest_sha256']=sha(canonical(data))
     return data
+
+def inspect(document,host,content_root):
+    root=pathlib.Path(content_root)
+    if root.is_symlink() or not root.is_dir() or root.name!='wp-content':
+        raise ValueError('invalid-site-owned-content-root')
+    def reader(path):
+        file=relative_file(path,root)
+        size=file.stat().st_size
+        if not 1<=size<=MAX_ASSET:raise ValueError('css-source-size-out-of-range')
+        with file.open('rb') as f:source=f.read(MAX_ASSET+1)
+        if len(source)!=size:raise ValueError('css-source-raced-during-read')
+        return source
+    return inspect_from_reader(document,host,reader)
 
 URL_RE=re.compile(r'url\(\s*(?:(["\x27])(.*?)\1|([^"\x27)\s][^)]*))\s*\)',re.I|re.S)
 IMPORT_RE=re.compile(r'@import\b',re.I)
@@ -154,7 +170,7 @@ def rebase_css(source,base_url):
         raise ValueError('unparsed-css-url')
     return css
 
-def compile_manifest(manifest,content_root):
+def compile_from_reader(manifest,read_css):
     if not isinstance(manifest,dict) or manifest.get('contract')!=CONTRACT:
         raise ValueError('invalid-manifest-contract')
     expected=manifest.get('manifest_sha256')
@@ -181,8 +197,9 @@ def compile_manifest(manifest,content_root):
         if slot is None:slot=entry['slot']
         elif entry['slot']!=slot:
             flush();group=[];slot=entry['slot']
-        local=relative_file(entry['path'],pathlib.Path(content_root))
-        raw=local.read_bytes()
+        raw=read_css(entry['path'])
+        if not isinstance(raw,bytes) or not 1<=len(raw)<=MAX_ASSET:
+            raise ValueError('css-source-size-out-of-range')
         if len(raw)!=entry['bytes'] or sha(raw)!=entry['sha256']:
             raise ValueError('source-css-sha-drift')
         seen+=len(raw)
@@ -208,6 +225,12 @@ def compile_manifest(manifest,content_root):
     return {'manifest_sha256':expected,'compiled_sha256':sha(blob),
             'compiled_bytes':len(blob),'css':blob,'chunks':chunks,
             'slot_preserving_delivery_required':len(chunks)>1}
+
+def compile_manifest(manifest,content_root):
+    def read_css(path):
+        local=relative_file(path,pathlib.Path(content_root))
+        with local.open('rb') as f:return f.read(MAX_ASSET+1)
+    return compile_from_reader(manifest,read_css)
 
 if __name__=='__main__':
     if len(sys.argv)!=5:raise SystemExit('USAGE: HTML HOST WP_CONTENT_ROOT OUTPUT_DIR')

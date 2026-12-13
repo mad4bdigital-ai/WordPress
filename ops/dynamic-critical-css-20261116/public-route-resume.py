@@ -6,7 +6,7 @@ It only reuses a previously issued, content-addressed pass whose exact
 visible Critical CSS and native-rest markup still match a fresh browser view,
 WP content revision, market/currency and source CSS.
 """
-import hashlib,importlib.util,json,re,sys
+import hashlib,importlib.util,json,re,sys,subprocess
 from pathlib import Path
 DIR=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("queue",DIR/"public-route-queue.py")
@@ -14,9 +14,12 @@ queue=importlib.util.module_from_spec(spec);spec.loader.exec_module(queue)
 import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
-HOSTS={k:(v[0],str(v[2])) for k,v in site_config.load_config().items()}
+CONFIG=site_config.load_config()
+owner_spec=importlib.util.spec_from_file_location('renderer_owner',DIR/'renderer-owner-observation.py')
+renderer_owner=importlib.util.module_from_spec(owner_spec);owner_spec.loader.exec_module(renderer_owner)
+HOSTS={k:(v[0],str(v[2])) for k,v in CONFIG.items()}
 def sha(raw):return hashlib.sha256(raw).hexdigest()
-def ok_cert(site,root,catalog,route,state,headers,html):
+def ok_cert(site,root,catalog,route,state,headers,html,*,runtime_file=None):
     if site not in HOSTS or HOSTS[site]!=(catalog.get('host'),str(root)):
         raise ValueError('company-context-unauthorized')
     trusted=queue.safe_catalog(catalog,site)
@@ -53,7 +56,10 @@ def ok_cert(site,root,catalog,route,state,headers,html):
     # Public Ready:1 is not sufficient when PHP was upgraded between
     # capture and readback. The exact first-party 422 consumer must match
     # both the authorized WP-CLI state and the issued certificate SHA.
-    native=root/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
+    name='422-mad4b-public-critical-css-runtime.php'
+    native=Path(runtime_file) if runtime_file is not None else root/'mu-plugins'/name
+    if native not in [root/(prefix+name) for prefix in renderer_owner.PREFIXES.values()] or native.resolve()!=native:
+        return None
     expected=state.get('runtime_sha')
     if (native.is_symlink() or not native.is_file()
         or not isinstance(expected,str)
@@ -120,8 +126,10 @@ def main():
     if len(sys.argv)!=9:raise ValueError('usage: site root catalog route state headers html report')
     site,root,catalog,route,state,headers,html,report=sys.argv[1:]
     cat=queue.read(catalog);rt=queue.read(route);st=queue.read(state)
+    name='422-mad4b-public-critical-css-runtime.php'
+    native=renderer_owner.observe_local_runtime(CONFIG,site,Path(root),[name])[name]
     candidate=ok_cert(site,Path(root),cat,rt,st,Path(headers).read_text(),
-                      Path(html).read_text(errors='replace'))
+                      Path(html).read_text(errors='replace'),runtime_file=native)
     if candidate is None:
         print('PUBLIC_CCSS_ACTIVE_CERTIFICATE_NOT_REUSABLE',site,rt.get('path',''))
         sys.exit(10)
@@ -130,5 +138,5 @@ def main():
           candidate['market'],candidate['currency'])
 if __name__=='__main__':
     try:main()
-    except (KeyError,TypeError,OSError,ValueError,IndexError,json.JSONDecodeError) as e:
+    except (KeyError,TypeError,OSError,ValueError,IndexError,json.JSONDecodeError,subprocess.SubprocessError) as e:
         print('HOLD_PUBLIC_CCSS_CERT_RESUME',str(e),file=sys.stderr);sys.exit(4)

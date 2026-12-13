@@ -5,7 +5,7 @@ No generic 'template-level' or guessed evidence is accepted. A different
 WPML route, CSS SHA, Elementor document graph, market or post revision must
 be measured and re-certified separately.
 """
-import hashlib,json,os,pathlib,re,stat,sys,tempfile,time
+import hashlib,json,os,pathlib,re,stat,sys,tempfile,time,subprocess
 from pathlib import Path
 CONTRACT='mad4b.public-critical-css.route-certificate.v1'
 CATALOG='mad4b.public-critical-css.routes.v1'
@@ -19,7 +19,10 @@ PUBLICATION_ROOTS={
     '/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content',
     '/opt/wayfa-rebuild-20261102/site-copy/wp-content',
 }
-SITE_ROOT_HOSTS={str(v[2]):v[0] for v in site_config.load_config().values()}
+CONFIG=site_config.load_config()
+owner_spec=importlib.util.spec_from_file_location('renderer_publisher_owner',Path(__file__).resolve().parent/'renderer-owner-observation.py')
+owner=importlib.util.module_from_spec(owner_spec);owner_spec.loader.exec_module(owner)
+SITE_ROOT_HOSTS={str(v[2]):v[0] for v in CONFIG.values()}
 ALLOWED_HOSTS={SITE_ROOT_HOSTS[r] for r in PUBLICATION_ROOTS if r in SITE_ROOT_HOSTS}
 
 def publication_root_matches(root,host):
@@ -344,6 +347,12 @@ def main():
     target=base/'certs'/(route_key+'.json')
     asset=base/'assets'/cert['critical_file']
     if mode=='publish':
+        sites=[site for site,row in CONFIG.items() if row[0]==cert['host'] and row[2]==root]
+        if len(sites)!=1:raise ValueError('publisher-runtime-site-binding-mismatch')
+        name='422-mad4b-public-critical-css-runtime.php'
+        live=owner.observe_local_runtime(CONFIG,sites[0],root,[name])[name]
+        if sha(live.read_bytes())!=cert['runtime_sha']:
+            raise ValueError('publisher-loaded-runtime-hash-drift')
         if asset.is_symlink() or target.is_symlink():raise ValueError('untrusted-content-addressed-path')
         prepare_public_critical_directories(root)
         atomic_write(asset,payload)
@@ -359,5 +368,5 @@ def main():
           'certificate_path':str(target)},sort_keys=True))
 if __name__=='__main__':
     try:main()
-    except (ValueError,KeyError,TypeError,OSError,AssertionError,IndexError,json.JSONDecodeError) as e:
+    except (ValueError,KeyError,TypeError,OSError,AssertionError,IndexError,json.JSONDecodeError,subprocess.SubprocessError) as e:
         print('HOLD_PUBLIC_ROUTE_CSS_CERTIFICATE',str(e),file=sys.stderr);sys.exit(4)

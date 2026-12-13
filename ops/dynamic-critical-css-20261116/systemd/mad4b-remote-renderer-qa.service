@@ -1,0 +1,18 @@
+[Unit]
+Description=MAD4B remote staging Renderer diagnostic scheduler
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+ConditionPathExists=/opt/mad4b-company-transport/renderer-release/ops/dynamic-critical-css-20261116/renderer-remote-qa-scheduler.py
+ConditionPathExists=/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/renderer-remote-qa-scheduler/queue.json
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/mad4b-company-transport/renderer-release/ops/dynamic-critical-css-20261116/renderer-remote-qa-scheduler.py
+TimeoutStartSec=1150
+Nice=17
+IOSchedulingClass=idle
+NoNewPrivileges=true
+UMask=0077
+Environment=PYTHONUNBUFFERED=1

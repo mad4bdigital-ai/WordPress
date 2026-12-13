@@ -1,0 +1,12 @@
+[Unit]
+Description=MAD4B optional remote Renderer diagnostic opportunity
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=45s
+AccuracySec=15s
+Unit=mad4b-remote-renderer-qa.service
+
+[Install]
+WantedBy=timers.target
