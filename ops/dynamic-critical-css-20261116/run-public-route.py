@@ -16,6 +16,12 @@ site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec
 CONFIG=site_config.load_config()
 identity_spec=importlib.util.spec_from_file_location("renderer_runtime_identity",TOOLS/"renderer-runtime-identity.py")
 runtime_identity=importlib.util.module_from_spec(identity_spec);identity_spec.loader.exec_module(runtime_identity)
+def approved_worker_runtime(site,wp):
+    # Same exact source-compatibility checks as the site-owned worker.
+    spec=importlib.util.spec_from_file_location('site_owned_runtime',TOOLS/'run-public-route-site-owned.py')
+    worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
+    return worker.approved_native_runtime_sha(site,wp)
+
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
@@ -268,7 +274,7 @@ def run_core(site):
         print('SKIP_PUBLIC_CCSS_BROWSER_BUSY',site);return
     # Never use a staging source code that was changed concurrently with
     # publishing or a production runtime version out of sync with Git.
-    verified_runtime_sha=runtime_identity.verify_original_release(wp)
+    verified_runtime_sha=approved_worker_runtime(site,wp)
     # Borrow the host's existing 45-second CPU sensor instead of starting a
     # Chromium run at 51-100% guest CPU (or with two original WPCLI slots).
     # A deferred run never selects a route, mutates the ledger or changes a
@@ -386,8 +392,7 @@ def run_core(site):
                        str(resume_file),str(resdir/(lang+'.headers')),
                        str(resdir/(lang+'.html')),str(proofout)],timeout=25))
             fresh_state=obs(php,host,env)
-            fresh_state['runtime_sha']=hashlib.sha256(
-                (wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes()).hexdigest()
+            fresh_state['runtime_sha']=approved_worker_runtime(site,wp)
             fresh_catalog=catalog(php,host)
             current=next((r for r in fresh_catalog['routes']
                           if r['route_key']==route['route_key']),None)
@@ -457,8 +462,7 @@ def run_core(site):
             mod=importlib.util.module_from_spec(modspec);modspec.loader.exec_module(mod)
             if mod.is_native_preferred(q,lang):
                 fresh=obs(php,host,env)
-                fresh['runtime_sha']=hashlib.sha256(
-                    (wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes()).hexdigest()
+                fresh['runtime_sha']=approved_worker_runtime(site,wp)
                 current=next((x for x in catalog(php,host)['routes']
                               if x['route_key']==route['route_key']),None)
                 if fresh==state and current==route:
@@ -475,8 +479,7 @@ def run_core(site):
              str(statefile),str(probe/(lang+'.headers')),str(jobdir/'measured-site.json')])
         # Re-read global + route-specific revision before admission.
         fresh_state=obs(php,host,env)
-        fresh_state['runtime_sha']=hashlib.sha256(
-            (wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes()).hexdigest()
+        fresh_state['runtime_sha']=approved_worker_runtime(site,wp)
         fresh_catalog=catalog(php,host)
         current=next((x for x in fresh_catalog['routes'] if x['route_key']==route['route_key']),None)
         if (fresh_state!=state or current!=route):
@@ -525,7 +528,7 @@ def run_core(site):
             or proof.get('currency')!=measured['currency']):
             raise ValueError('CERTIFICATE_READBACK_MARKET_OR_CURRENCY_CHANGED')
         fresh_state=obs(php,host,env)
-        fresh_state['runtime_sha']=hashlib.sha256((wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes()).hexdigest()
+        fresh_state['runtime_sha']=approved_worker_runtime(site,wp)
         fresh_catalog=catalog(php,host)
         current=next((r for r in fresh_catalog['routes'] if r['route_key']==route['route_key']),None)
         if fresh_state!=state or current!=route:

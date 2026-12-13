@@ -95,6 +95,16 @@ with tempfile.TemporaryDirectory() as base:
  except ValueError:ok('unbound certificate cannot inherit graph release proof',True)
  else:raise AssertionError
  ok('legacy certificate retains original exact release checks',m.validate('source',root,catalog,route,'after_promotion',state)==route['path'])
+ native=root/"plugins/mad4b-platform/modules/critical-css/422-mad4b-public-critical-css-runtime.php"
+ native.parent.mkdir(parents=True);native.write_bytes(b'<?php // native owner runtime')
+ native_state=dict(state,runtime_sha=h(native.read_bytes()))
+ file.write_text(json.dumps(dict(cert,runtime_sha=native_state['runtime_sha'])))
+ ok('observed native runtime accepts exact native certificate',
+     m.validate('source',root,catalog,route,'after_promotion',native_state,runtime_file=native)==route['path'])
+ try:m.validate('source',root,catalog,route,'after_promotion',native_state)
+ except ValueError:ok('inactive legacy file cannot substitute native certificate',True)
+ else:raise AssertionError
+ file.write_text(json.dumps(cert))
  endpoint=root/".mad4b-purge/origin.sock"
  requests=[]
  ready=threading.Event()

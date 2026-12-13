@@ -7,21 +7,26 @@ uncached origin READY, exact DOM source and market. Only ordinary tours can
 use the original PHP consumer's bounded unrelated-Property dependency proof.
 No other route inherits CSS assets and no original post-release QA is bypassed.
 """
-import hashlib,importlib.util,json,re,sys,urllib.request
+import hashlib,importlib.util,json,re,sys,urllib.request,subprocess
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parent
-ROOTS={'wayfa':('wayfatours.com',Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content'))}
 def mod(filename,name):
  spec=importlib.util.spec_from_file_location(name,BASE/filename)
  out=importlib.util.module_from_spec(spec);spec.loader.exec_module(out);return out
 queue=mod('public-route-queue.py','mad4b_scoped_queue')
 css=mod('public-css-dependency-manifest.py','mad4b_scoped_manifest')
+config=mod('renderer-site-config.py','mad4b_readback_config')
+owner=mod('renderer-owner-observation.py','mad4b_readback_owner')
+origin=mod('public-css-manifest-observer.py','mad4b_readback_origin')
+CONFIG=config.load_config()
+ROOTS={site:(row[0],row[2]) for site,row in CONFIG.items()}
+
 def require(condition,reason):
  if not condition:raise ValueError(reason)
 def sha(raw):return hashlib.sha256(raw).hexdigest()
-def verify(site,wp,catalog,route,state):
- require(site in ROOTS and ROOTS[site][1]==wp,'wrong-site-boundary')
+def verify(site,wp,catalog,route,state,*,runtime_files=None):
+ require(site in ROOTS and ROOTS[site][1]==wp and wp.resolve()==wp,'wrong-site-boundary')
  host=ROOTS[site][0]
  require(route in queue.safe_catalog(catalog,site),'untrusted-public-catalog-route')
  # The original 422 runtime admits both singular posts and public
@@ -32,15 +37,18 @@ def verify(site,wp,catalog,route,state):
                  'tour-types','property-types','tour-categories','category',
                  'archive:tours-and-activities','archive:properties'}
  supported=commerce_types|{'page','post'}
- require(route['type'] in supported and route['language'] in ('en','es'),
+ require(route['type'] in supported and route['language'] in catalog.get('wpml_languages',[])
+         and route['language'] in state.get('wpml_languages',[]),
          'readback-type-or-language-unenrolled')
  require(state.get('site_host')==host
+         and state.get('environment')==CONFIG[site][3]
          and state.get('critical_css')=='on'
          and state.get('all_public_css')=='on'
          and state.get('wcml_multi_currency') is False
          and state.get('enabled_currencies')==[state.get('base_currency')],
          'unsupported-reuse-market-partition')
  currency=state['base_currency']
+ require(isinstance(currency,str) and re.fullmatch('[A-Z]{3}',currency),'invalid-base-currency')
  # Plain posts/pages are static unless WordPress proves another context.
  # Never infer an arbitrary country from a request or a visitor cookie.
  market='base' if route['type'] in commerce_types else 'static'
@@ -55,8 +63,13 @@ def verify(site,wp,catalog,route,state):
    'path':route['path'],'language':route['language'],'object_id':route['id'],
    'market_country':market,'currency':currency,'css_epoch':state['css_epoch']}.items()),
    'uncertified-or-unmatched-v2-route')
- runtime=wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
- consumer=wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
+ names=('422-mad4b-public-critical-css-runtime.php','422-mad4b-public-critical-css-v2-consumer.php')
+ if runtime_files is None:
+  runtime_files=owner.observe_local_runtime(CONFIG,site,wp,names)
+ runtime,consumer=(Path(runtime_files[name]) for name in names)
+ require(all(path in [wp/(prefix+name) for prefix in owner.PREFIXES.values()]
+          and path.resolve()==path and path.is_file() for name,path in zip(names,(runtime,consumer))),
+         'untrusted-runtime-file')
  require(cert.get('runtime_sha')==sha(runtime.read_bytes())
          and cert.get('consumer_sha')==sha(consumer.read_bytes())
          and cert.get('runtime_sha')==state.get('runtime_sha')
@@ -81,20 +94,21 @@ def verify(site,wp,catalog,route,state):
  require(built['manifest_sha256']==cert['source_manifest_sha256'],
          'current-native-CSS-SHA-changed')
  url='https://'+host+route['path']
+ bypass=origin.BYPASS_HEADERS.get(host)
+ require(bypass is not None,'origin-bypass-not-configured')
  request=urllib.request.Request(url,headers={
-     'User-Agent':'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36',
-     'Accept':'text/html,application/xhtml+xml',
+     'User-Agent':origin.UA,'Accept':origin.ACCEPT,'Accept-Encoding':'identity',
      'X-MAD4B-Bypass-Cache':'1'})
- with urllib.request.urlopen(request,timeout=20) as response:
-  require(response.status==200 and response.geturl()==url,
+ with urllib.request.build_opener(origin.NoRedirect()).open(request,timeout=20) as response:
+  require(response.status==200 and response.geturl()==url
+          and response.headers.get('Content-Type','').lower().startswith('text/html'),
           'uncached-WordPress-route-unavailable')
-  headers={k.lower():v for k,v in response.headers.items()}
-  require(headers.get('x-wayfa-origin-cache')=='BYPASS'
-      and headers.get('x-mad4b-public-ccss-ready')=='1'
-      and headers.get('x-mad4b-public-ccss-phase')=='qualified'
-      and headers.get('x-mad4b-public-ccss-currency')==currency
-      and headers.get('x-mad4b-public-ccss-market')==market
-      and 'no-store' in headers.get('cache-control','').lower(),
+  headers=response.headers
+  require(origin.original_proven_fresh(host,headers)
+      and headers.get('X-MAD4B-Public-CCSS-Ready')=='1'
+      and headers.get('X-MAD4B-Public-CCSS-Phase')=='qualified'
+      and headers.get('X-MAD4B-Public-CCSS-Currency')==currency
+      and headers.get('X-MAD4B-Public-CCSS-Market')==market,
           'WordPress-did-not-qualify-current-uncached-context')
   raw=response.read(6_000_001)
   require(2000<len(raw)<=6_000_000,'html-boundary')
@@ -121,8 +135,8 @@ def record_bounded_hold(site,target,error,root=None):
     # Preserve the precise original WordPress 422/Elementor/source reason in
     # the private first-party job only. A previous post-release QA failure
     # must not be erased, marked certified, or ACKed by this diagnostic.
-    if site!='wayfa':return False
-    source=(Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1/wayfa')
+    if site not in CONFIG:return False
+    source=(Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')/site
             if root is None else Path(root))
     output=Path(target)
     if (not output.is_absolute()
@@ -156,7 +170,7 @@ def main():
  print('V2_REUSABLE_PUBLIC_CCSS',site,result['path'],result['source_manifest'],flush=True)
 if __name__=='__main__':
  try:main()
- except (OSError,ValueError,KeyError,TypeError,IndexError,json.JSONDecodeError) as exc:
+ except (OSError,ValueError,KeyError,TypeError,IndexError,json.JSONDecodeError,subprocess.SubprocessError) as exc:
   try:
    if len(sys.argv)==7:
     record_bounded_hold(sys.argv[1],sys.argv[-1],exc)
