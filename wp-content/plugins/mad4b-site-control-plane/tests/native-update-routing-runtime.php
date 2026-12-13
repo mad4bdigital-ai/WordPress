@@ -100,16 +100,21 @@ class MAD4B_SCP_Agent_Registry {
         return self::$grant;
     }
 }
-class MAD4B_SCP_Staging_Write_Authority {
-    public static function is_exact_delegated_oauth_agent( $agent, $id ) {
-        return $agent['slug'] === 'mad4b-delegated-user-' . $id && $agent['wp_user_id'] === $id
-            && 'enabled' === $agent['status'] && 'staging' === $agent['environment'];
-    }
+function absint( $v ) { return abs( (int) $v ); }
+class MAD4B_SCP_Environment {
+    public static $environment = 'staging';
+    public static function effective() { return self::$environment; }
 }
+class MAD4B_SCP_Policy {
+    public static $connect = true;
+    public static function can_connect_user( $id ) { return self::$connect; }
+}
+require dirname( __DIR__ ) . '/includes/class-mad4b-scp-staging-write-authority.php';
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-staging-write-planning-guard.php';
 $check = static function ( $state, $blocker ) {
     $result = MAD4B_SCP_Staging_Write_Planning_Guard::oauth_initiator_observation();
     route_check( $state === $result['state'] && $blocker === $result['blocker']
+        && MAD4B_SCP_Environment::$environment === $result['environment']
         && ! $result['authorizing'] && ! $result['mutation_performed'], 'OAuth observation mismatch: ' . $blocker );
 };
 $check( 'not_observed', '' );
@@ -134,4 +139,29 @@ $check( 'blocked', 'mad4b_planner_initiator_not_admin' );
 MAD4B_SCP_Delegation_Mode::$user->admin = true;
 MAD4B_SCP_Identity_Context::$principal['auth_method'] = 'unverified';
 $check( 'blocked', 'mad4b_planner_initiator_unverified' );
+// Exercise the real exact delegated-agent predicate in every standard WordPress
+// environment. Matching environment is necessary, never sufficient for approval.
+MAD4B_SCP_Identity_Context::$principal['auth_method'] = 'oauth2_bearer';
+foreach ( array( 'local', 'development', 'staging', 'production' ) as $environment ) {
+    MAD4B_SCP_Environment::$environment = $environment;
+    MAD4B_SCP_Agent_Registry::$agent['environment'] = $environment;
+    MAD4B_SCP_Agent_Registry::$grant = array( 'effect' => 'allow' );
+    $check( 'predicate_passed', '' );
+    $scope = MAD4B_SCP_Staging_Write_Planning_Guard::status();
+    route_check( $environment === $scope['environment']
+        && 'effective_site_environment' === $scope['normal_write_environment_policy']
+        && $scope['normal_write_requires_current_environment_authority']
+        && 'staging' === $scope['developer_target_environment']
+        && ! $scope['auto_approves'], 'environment scope overclaimed authority' );
+    MAD4B_SCP_Agent_Registry::$agent['environment'] = 'production' === $environment ? 'staging' : 'production';
+    $check( 'blocked', 'mad4b_planner_delegated_agent_mismatch' );
+    MAD4B_SCP_Agent_Registry::$agent['environment'] = $environment;
+    MAD4B_SCP_Agent_Registry::$grant = new WP_Error( 'mad4b_nhi_grant_denied' );
+    $check( 'blocked', 'mad4b_nhi_grant_denied' );
+    MAD4B_SCP_Agent_Registry::$grant = array( 'effect' => 'allow' );
+    MAD4B_SCP_Policy::$connect = false;
+    $check( 'blocked', 'mad4b_planner_delegated_agent_mismatch' );
+    MAD4B_SCP_Policy::$connect = true;
+}
+echo "OAUTH_PLANNER_ENVIRONMENT_PARITY_PASS 4 environments; matching identity, cross-environment denial, grant denial, policy denial\n";
 echo "NATIVE_UPDATE_ROUTING_PASS\n";

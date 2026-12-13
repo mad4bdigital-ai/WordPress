@@ -35559,7 +35559,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-planning-guard.php",
-      "source_blob_sha": "60766038b935dae40ceef53893684b19d0b9708a",
+      "source_blob_sha": "fb6a1e750be2805e8412f426f63160aaefae9661",
       "prior_source_blob_sha": "89f531451a78bcc26d103ca018761e8a6c962ef6",
       "control_ids": [
         "GOVERNANCE-01",
@@ -35576,7 +35576,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing controls cover the exact nonauthorizing source change; no new permission or deployment authorization.",
-      "review_rationale": "Extract the unchanged OAuth initiator admission predicate and expose its result as a nonauthorizing current-request observation. No alternative agent, grant, ticket or ownership is admitted."
+      "review_rationale": "Extract the unchanged OAuth initiator admission predicate and expose its result as a nonauthorizing current-request observation. No alternative agent, grant, ticket or ownership is admitted. Report effective environment without expanding Developer scope; exercise the original delegated-agent predicate for all four WordPress environments."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",

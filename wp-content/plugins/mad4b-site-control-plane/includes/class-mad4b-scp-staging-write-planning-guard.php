@@ -481,9 +481,15 @@ final class MAD4B_SCP_Staging_Write_Planning_Guard {
 		return true;
 	}
 
+	/** Read-only scope display: environment is never supplied by the caller. */
+	private static function observed_environment() {
+		return class_exists( 'MAD4B_SCP_Environment' )
+			? MAD4B_SCP_Environment::effective() : 'unknown';
+	}
+
 	/** Observe the current request, never manufacture a principal or grant. */
 	public static function oauth_initiator_observation() {
-		$result = array( 'state' => 'not_observed', 'blocker' => '', 'authorizing' => false, 'mutation_performed' => false );
+		$result = array( 'state' => 'not_observed', 'blocker' => '', 'environment' => self::observed_environment(), 'authorizing' => false, 'mutation_performed' => false );
 		if ( ! class_exists( 'MAD4B_SCP_Identity_Context' ) ) return $result;
 		$principal = MAD4B_SCP_Identity_Context::current();
 		if ( is_wp_error( $principal ) || ! is_array( $principal ) || 'oauth' !== (string) ( $principal['subject_type'] ?? '' ) ) return $result;
@@ -497,6 +503,10 @@ final class MAD4B_SCP_Staging_Write_Planning_Guard {
 		return array(
 			'contract' => self::CONTRACT,
 			'ability' => self::ABILITY,
+			'environment' => self::observed_environment(),
+			'normal_write_environment_policy' => 'effective_site_environment',
+			'normal_write_requires_current_environment_authority' => true,
+			'developer_target_environment' => 'staging',
 			'remote_planner_requires_nhi' => true,
 			'remote_planner_requires_exact_mad4b_write_grant' => true,
 			'remote_planner_budgeted' => true,
