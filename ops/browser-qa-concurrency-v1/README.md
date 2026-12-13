@@ -152,3 +152,26 @@ interval begins after completion, not dispatch start.
 Installation of a central timer, retirement of original timers, live cutover
 and rollback are separate operational qualification steps. The existing
 production and Native Lazy services are not changed by this module.
+
+
+## Registered environment parity
+
+The Renderer queue, observer and source verification use the same public-route
+diagnostic contract for WordPress staging, production, development and local
+environments. The environment must match the registered scope and independently
+observed site identity, transport, origin and WordPress root. Registration is
+not inferred from a hostname or environment suffix. The dispatcher considers
+explicitly queued new scopes even before their worker state exists.
+
+Remote Chromium uses the same anonymous request restrictions for every scope:
+non-GET/HEAD requests, private routes, non-asset subrequests and other document
+navigations are blocked; service workers and WebSocket connections are disabled.
+This is bounded diagnostic QA, not proof of complete absence of site-side
+effects, freshness, performance certification, or publication authority.
+
+The installed service names, state contract and existing asset-staging adapter
+remain compatible. No new site or environment is automatically enrolled;
+asset observation outside the existing staging worker requires a registered
+environment-capable asset adapter. Only explicitly enrolled Renderer routes can
+reach the existing identity and resource checks. CI runs the environment-parity,
+dispatch, scope-binding and browser-network regression suite on PRs and master.

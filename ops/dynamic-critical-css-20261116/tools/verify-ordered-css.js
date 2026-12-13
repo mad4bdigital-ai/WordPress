@@ -3,6 +3,7 @@
 // Never promotes a route, modifies WordPress, changes a cookie or purges cache.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {chromium}=require('playwright');
+const networkPolicy=require('./diagnostic-network-policy.js');
 const OUT=process.env.MAD4B_OUTPUT||'/out';
 const manifest=JSON.parse(fs.readFileSync(path.join(OUT,'css-dependencies.json'),'utf8'));
 const summary=JSON.parse(fs.readFileSync(path.join(OUT,'compiled-chunks.json'),'utf8'));
@@ -45,9 +46,11 @@ if(require.main===module && process.env.MAD4B_VALIDATE_ONLY==='1'){
 }
 const styleUrls=new Map(summary.chunks.map(x=>['/__mad4b_qa_compiled_'+x.sha256+'.css',path.join(OUT,x.sha256+'.css')]));
 async function view(browser,width,compiled) {
-  const context=await browser.newContext({viewport:{width,height:850},deviceScaleFactor:1,isMobile:true,hasTouch:true,
+  const context=await browser.newContext({...networkPolicy.diagnosticOptions(),viewport:{width,height:850},deviceScaleFactor:1,isMobile:true,hasTouch:true,
     userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36'});
-  await context.route('**/*',async route=>{
+  await networkPolicy.guardSockets(context);
+ await context.route('**/*',async route=>{
+  if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
     const u=new URL(route.request().url());
     if(u.origin===origin&&styleUrls.has(u.pathname)){
       const css=fs.readFileSync(styleUrls.get(u.pathname));

@@ -28,9 +28,18 @@ class RemoteSource(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'SOURCE_CHANGED'):self.observe(lambda _:next(reads))
     def test_missing_source(self):
         with self.assertRaisesRegex(ValueError,'BATCH_INCOMPLETE'):self.observe(lambda _: {})
-    def test_production(self):
+    def test_registered_environment_parity(self):
+        for env in ('staging','production','development','local'):
+            self.binding['binding'].update(environment=env,scope='fixture:'+env)
+            result=self.observe()
+            self.assertEqual(result['scope'],'fixture:'+env)
+            self.assertFalse(result['publication_authorized'])
+            self.assertFalse(result['mutation_performed'])
+    def test_environment_mismatch_and_unknown_denied(self):
         self.binding['binding']['environment']='production'
-        with self.assertRaisesRegex(ValueError,'STAGING_SCOPE'):self.observe()
+        with self.assertRaisesRegex(ValueError,'REGISTERED_SCOPE'):self.observe()
+        self.binding['binding'].update(environment='unknown',scope='fixture:unknown')
+        with self.assertRaisesRegex(ValueError,'REGISTERED_SCOPE'):self.observe()
     def test_identity(self):
         self.binding['identity_verified']=False
         with self.assertRaisesRegex(ValueError,'IDENTITY_UNVERIFIED'):self.observe()
