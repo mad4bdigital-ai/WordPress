@@ -58,4 +58,13 @@ class Dispatch(unittest.TestCase):
         self.state['jobs']={m.ASSET:{'last_attempt':30,'due':70},m.RENDERER:{'last_attempt':20,'due':80}}
         self.assertEqual(self.tick()['unit'],m.RENDERER)
 
+    def test_completion_based_cadence(self):
+        result=m.tick(self.state,self.p,True,100,False,True,lambda s:None,
+                      lambda u:True,apply=True,timers_retired=True,clock=lambda:300)
+        self.assertEqual(self.state['jobs'][result['unit']]['due'],300+m.INTERVALS[result['unit']])
+    def test_uncertain_execution_not_claimed(self):
+        result=self.tick(ok=False)
+        self.assertTrue(result['dispatch_attempted'])
+        self.assertIsNone(result['execution_performed'])
+
 if __name__=='__main__':unittest.main()
