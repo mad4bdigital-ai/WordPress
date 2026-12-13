@@ -23,14 +23,19 @@ ordered=importlib.util.module_from_spec(spec);spec.loader.exec_module(ordered)
 def require(condition,reason):
     if not condition:raise ValueError(reason)
 
+def scope_matches(scope,environment):
+    return (isinstance(scope,str) and
+            re.fullmatch('[a-z0-9][a-z0-9-]*:(?:staging|production|development|local)',scope) is not None
+            and scope.rsplit(':',1)[1]==environment)
+
 def observe(binding,catalog,route,html,fetch_batch,*,origin_status):
     require(binding.get('identity_verified') is True and
             binding.get('wordpress_root_verified') is True and
             binding.get('mutation_performed') is False,'REMOTE_IDENTITY_UNVERIFIED')
     target=binding.get('binding',{})
     origin=target.get('origin','');host=urlsplit(origin).hostname
-    require(target.get('environment')=='staging' and origin=='https://'+str(host)
-            and target.get('site_uuid') and target.get('scope'),'REMOTE_STAGING_SCOPE_REQUIRED')
+    require(scope_matches(target.get('scope'),target.get('environment')) and origin=='https://'+str(host)
+            and target.get('site_uuid') and target.get('scope'),'REMOTE_REGISTERED_SCOPE_REQUIRED')
     require(catalog.get('contract')=='mad4b.public-critical-css.routes.v1'
             and catalog.get('host')==host and route in catalog.get('routes',[])
             and route.get('language') in catalog.get('wpml_languages',[])
@@ -113,8 +118,9 @@ def observe_registered_scope(scope,path,*,snapshot=None):
     from wpml_census import ROOT,load,census
     identity=identity_read(scope);binding=identity['binding']
     require(identity.get('identity_verified') is True and identity.get('wordpress_root_verified') is True
-            and binding.get('scope')==scope and binding.get('environment')=='staging',
-            'REMOTE_STAGING_SCOPE_REQUIRED')
+            and binding.get('scope')==scope and scope_matches(scope,binding.get('environment'))
+            and identity.get('mutation_performed') is False,
+            'REMOTE_REGISTERED_SCOPE_REQUIRED')
     host=urlsplit(binding['origin']).hostname
     code='$path='+json.dumps(path)+';'+r"""
 $c=MAD4B_Public_Critical_CSS_Coverage_V1::catalog();
