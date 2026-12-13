@@ -122,44 +122,76 @@ provider='native_litespeed_web'
 row={'url':'https://'+host+path,'revision':'a'*24,'reason':'page_dependency_origin','delivery_state':'READY'}
 def status(selected=provider,**kw):
  return {'selected':selected,'available':{'path_generation':True,provider:True},**kw}
-fresh={'status':200,'litespeed':'miss','age':'0','cf_cache':'dynamic','content_type':'text/html'}
-def exercise(responses,observations):
- calls=[];reads=[]
+fresh={'status':200,'litespeed':'miss','age':'0','cf_cache':'dynamic','content_type':'text/html',
+       'content_revision':row['revision'],'body_sha256':'c'*64}
+def exercise(responses,observations,checkpoint=None):
+ calls=[];reads=[];saved=[]
  def call(php,h,p,action):
   assert (php,h,p)==('fixture-php',host,path)
   calls.append(action)
   return deepcopy(responses.pop(0))
  def observe(h,p):
   assert (h,p)==(host,path)
-  reads.append(p)
+  reads.append('public')
   return observations.pop(0)
+ def trigger(h,p):
+  assert (h,p)==(host,path)
+  reads.append('delivery')
+  assert saved==[row['revision']]
+  return {}
  with patch.object(m,'rotate',return_value={'status':'ok','paths':1,'versioned':1}) as rotate:
-  try: result=m.release(pathlib.Path('/unused'),host,path,'fixture-php',call,observe)
+  try: result=m.release(pathlib.Path('/unused'),host,path,'fixture-php',call,observe,trigger,checkpoint,saved.append)
   except ValueError as e:result=str(e)
   return result,calls,reads,rotate.call_count
 delivered=dict(row,delivery_state='HOOK_RETURNED')
 def sequence():
  return [status(),status(queued=True,route=row),status(route=delivered),status(route=delivered)]
-out,calls,reads,rotations=exercise(sequence(),[{},fresh])
+out,calls,reads,rotations=exercise(sequence(),[fresh])
 ok('explicit LiteSpeed with both providers present never touches FastCGI',rotations==0 and out['provider']==provider)
-ok('exact revision and public miss required after native hook',calls==['status','queue','status','status'] and len(reads)==2 and out['revision']==row['revision'] and out['origin_miss_observed'])
-ok('miss and hook are not certificate or source freshness proof',out['fresh_response_verified'] is False and out['certificate_verified'] is False)
+ok('exact revision and public miss required after native hook',calls==['status','queue','status','status'] and reads==['delivery','public'] and out['revision']==row['revision'] and out['origin_miss_observed'])
+ok('exact public content revision and body fingerprint observed',out['content_revision_verified'] is True and out['http_observation']['body_sha256']==fresh['body_sha256'])
+ok('revision and miss do not certify CSS or semantic content freshness',out['fresh_response_verified'] is False and out['certificate_verified'] is False)
 out,calls,reads,rotations=exercise([status('path_generation')],[])
 ok('native FastCGI selection routes to existing socket only',rotations==1 and calls==['status'] and not reads and out['provider']=='path_generation')
 out,calls,reads,rotations=exercise([status('unavailable')],[])
 ok('unavailable explicit selection never falls back',out=='selected-origin-provider-unavailable' and rotations==0)
-out,calls,reads,rotations=exercise([status(),status(blocked=True,route=row)],[])
-ok('pending or uncertain native intent is held without retry',out=='native-litespeed-intent-not-confirmed' and calls==['status','queue'] and not reads)
+out,calls,reads,rotations=exercise([status(route=row),status(route=delivered),status(route=delivered)],[fresh])
+ok('existing READY intent resumes without enqueue',calls==['status','status','status'] and reads==['delivery','public'] and out['content_revision_verified'])
+out,calls,reads,rotations=exercise([status(),status(blocked=True,route=row),status(route=delivered),status(route=delivered)],[fresh])
+ok('competing READY intent resumes without another enqueue',calls.count('queue')==1 and out['content_revision_verified'])
+out,calls,reads,rotations=exercise([status(route=dict(row,reason='content_change'))],[])
+ok('foreign active intent is not claimed',out=='native-litespeed-foreign-pending-intent' and calls==['status'] and not reads)
+out,calls,reads,rotations=exercise([status(route=dict(row,delivery_state='UNCERTAIN'))],[])
+ok('uncertain intent never replays provider hook',out=='native-litespeed-delivery-uncertain-no-replay' and calls==['status'] and not reads)
+out,calls,reads,rotations=exercise([status(route=dict(row,delivery_state='ENTERED')),status(route=delivered),status(route=delivered)],[fresh])
+ok('ENTERED intent resumes by readback only',calls==['status','status','status'] and reads==['public'] and out['content_revision_verified'])
+out,calls,reads,rotations=exercise([status(route=delivered),status(route=delivered),status(route=delivered)],[fresh],row['revision'])
+ok('checkpoint resumes HOOK_RETURNED without replay',calls==['status','status','status'] and reads==['public'] and out['content_revision_verified'])
+out,calls,reads,rotations=exercise([status(route=dict(delivered,revision='b'*24))],[],row['revision'])
+ok('checkpoint cannot adopt a different revision',out=='native-litespeed-resume-revision-drift' and not reads and calls==['status'])
+out,calls,reads,rotations=exercise([status('path_generation')],[],row['revision'])
+ok('resume cannot silently switch provider',out=='native-litespeed-provider-changed-during-resume' and not rotations)
 for label,bad in [('still queued',row),('unknown delivery',dict(delivered,delivery_state='UNCERTAIN')),('changed revision',dict(delivered,revision='b'*24)),('foreign URL',dict(delivered,url='https://other.invalid/public/'))]:
- out,calls,reads,rotations=exercise([status(),status(queued=True,route=row),status(route=bad)],[{}])
- ok(label+' cannot qualify native web delivery',out=='native-litespeed-web-delivery-unconfirmed' and calls.count('queue')==1 and len(reads)==1)
-for label,bad in [('cache hit',dict(fresh,litespeed='hit')),('stale age',dict(fresh,age='2')),('CDN hit',dict(fresh,cf_cache='hit')),('redirect',dict(fresh,status=301)),('non HTML',dict(fresh,content_type='application/json'))]:
- out,calls,reads,rotations=exercise(sequence(),[{},bad])
+ out,calls,reads,rotations=exercise([status(),status(queued=True,route=row),status(route=bad)],[])
+ ok(label+' cannot qualify native web delivery',out=='native-litespeed-web-delivery-unconfirmed' and calls.count('queue')==1 and reads==['delivery'])
+for label,bad in [('cache hit',dict(fresh,litespeed='hit')),('stale age',dict(fresh,age='2')),('CDN hit',dict(fresh,cf_cache='hit')),('redirect',dict(fresh,status=301)),('non HTML',dict(fresh,content_type='application/json')),('stale content revision',dict(fresh,content_revision='b'*24)),('missing content revision',dict(fresh,content_revision='')),('missing body evidence',dict(fresh,body_sha256=''))]:
+ out,calls,reads,rotations=exercise(sequence(),[bad])
  ok(label+' cannot qualify public readback',out=='native-litespeed-fresh-response-unconfirmed')
 seq=sequence();seq[-1]=status(route=dict(delivered,revision='b'*24))
-out,calls,reads,rotations=exercise(seq,[{},fresh])
+out,calls,reads,rotations=exercise(seq,[fresh])
 ok('concurrent native revision drift holds release',out=='native-litespeed-release-revision-drift')
-print(f"PASS {len(checks)}/{len(checks)} route and provider release invariants")
+with tempfile.TemporaryDirectory() as temp:
+ receipt=pathlib.Path(temp)/'receipt.json'
+ identity={'site':'fixture','path':path}
+ prior,save=m.intent_checkpoint(receipt,identity)
+ ok('first operation has no checkpoint',prior is None)
+ save(row['revision'])
+ prior,_=m.intent_checkpoint(receipt,identity)
+ ok('checkpoint persists exact revision with private permissions',prior==row['revision'] and stat.S_IMODE(pathlib.Path(str(receipt)+'.intent.json').stat().st_mode)==0o600)
+ try:m.intent_checkpoint(receipt,dict(identity,path='/other/'))
+ except ValueError:ok('checkpoint scope mismatch denied',True)
+ else:raise AssertionError('checkpoint scope mismatch')
+ print(f"PASS {len(checks)}/{len(checks)} route and provider release invariants")
 
 with tempfile.TemporaryDirectory() as temp:
  root=pathlib.Path(temp)/'wp-content';root.mkdir()

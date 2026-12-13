@@ -5,7 +5,7 @@ No wildcard, query, guessed URL or remote request is accepted. This is
 required before capturing a new page (fresh market/CSS headers), and after
 publishing its independent page certificate (fresh Ready:1 public HTML).
 """
-import hashlib,http.client,importlib.util,json,pathlib,re,socket,stat,subprocess,sys
+import hashlib,http.client,importlib.util,json,os,pathlib,re,socket,stat,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("public_queue",ROOT/"public-route-queue.py")
@@ -123,59 +123,118 @@ def native_call(php,host,path,action):
         raise ValueError('native-origin-provider-unavailable')
     return reply
 
-def public_observation(host,path):
-    # Ordinary anonymous HTTPS GET: no cache bypass, cookies, or redirects.
+def public_observation(host,path,*,delivery=False):
+    # The existing private-context query reaches the web owner even on HIT.
+    # It is only a delivery stimulus, never public content evidence.
+    target=path+'?_mad4b_cache_delivery=1' if delivery else path
     conn=http.client.HTTPSConnection(host,timeout=8)
     try:
-        conn.request('GET',path,headers={'User-Agent':'MAD4B-Renderer-Readback/1.0','Accept':'text/html'})
+        conn.request('GET',target,headers={'User-Agent':'MAD4B-Renderer-Readback/1.0','Accept':'text/html','Accept-Encoding':'identity'})
         response=conn.getresponse()
-        return {'status':response.status,
+        result={'status':response.status,
                 'litespeed':response.getheader('X-LiteSpeed-Cache','').lower().strip(),
                 'cf_cache':response.getheader('CF-Cache-Status','').lower().strip(),
                 'age':response.getheader('Age','0').strip(),
-                'content_type':response.getheader('Content-Type','').lower()}
+                'content_type':response.getheader('Content-Type','').lower(),
+                'content_revision':response.getheader('X-MAD4B-Content-Revision','').strip()}
+        if not delivery:
+            body=response.read(6000001)
+            if not 0<len(body)<=6000000:raise ValueError('native-public-html-size-unconfirmed')
+            result['body_sha256']=hashlib.sha256(body).hexdigest()
+        return result
     finally:
         conn.close()
 
-def release(root,host,path,php,call=native_call,observe=public_observation):
+def trigger_delivery(host,path):
+    return public_observation(host,path,delivery=True)
+
+def release(root,host,path,php,call=native_call,observe=public_observation,
+            trigger=trigger_delivery,checkpoint=None,save=lambda _revision:None):
     status=call(php,host,path,'status')
     selected=status.get('selected')
     if status.get('available',{}).get(selected) is not True:
         raise ValueError('selected-origin-provider-unavailable')
     if selected=='path_generation':
+        if checkpoint is not None:raise ValueError('native-litespeed-provider-changed-during-resume')
         return {**rotate(root,path),'provider':selected,'fresh_response_verified':False}
     if selected!='native_litespeed_web':
         raise ValueError('unsupported-origin-provider')
-    queued=call(php,host,path,'queue')
-    row=queued.get('route') or {}
-    revision=row.get('revision','')
-    if (queued.get('selected')!=selected or queued.get('available',{}).get(selected) is not True
-        or queued.get('queued') is not True
-        or not re.fullmatch(r'[a-f0-9]{24}',revision)
-        or row.get('url')!='https://'+host+path
-        or row.get('reason')!='page_dependency_origin'):
-        raise ValueError('native-litespeed-intent-not-confirmed')
-    # First response gives native web delivery a chance to run. Hook return
-    # alone is not proof of delivery. Never re-enqueue within this attempt.
-    observe(host,path)
+    url='https://'+host+path
+    def row_for(reply):
+        if reply.get('selected')!=selected or reply.get('available',{}).get(selected) is not True:
+            raise ValueError('native-litespeed-provider-drift')
+        row=reply.get('route') or {}
+        if not isinstance(row,dict):raise ValueError('native-litespeed-invalid-ledger-row')
+        return row
+    def exact(row):
+        return (row.get('url')==url and row.get('reason')=='page_dependency_origin'
+                and isinstance(row.get('revision'),str) and re.fullmatch(r'[a-f0-9]{24}',row['revision']))
+    row=row_for(status)
+    active=('READY','ENTERED','UNCERTAIN')
+    if checkpoint is not None:
+        if not exact(row) or row['revision']!=checkpoint:
+            raise ValueError('native-litespeed-resume-revision-drift')
+    elif row.get('delivery_state') in active:
+        if not exact(row):raise ValueError('native-litespeed-foreign-pending-intent')
+    else:
+        queued=call(php,host,path,'queue')
+        row=row_for(queued)
+        if not exact(row) or not (queued.get('queued') is True or
+            (queued.get('blocked') is True and row.get('delivery_state') in active)):
+            raise ValueError('native-litespeed-intent-not-confirmed')
+    revision=row['revision']
+    save(revision)
+    if row.get('delivery_state')=='READY':
+        trigger(host,path)
+    elif row.get('delivery_state') not in ('ENTERED','HOOK_RETURNED'):
+        raise ValueError('native-litespeed-delivery-uncertain-no-replay')
+    # A READY request is first-delivery only; ENTERED is never reissued.
+    # Read authoritative state again, even if an earlier HTTP response was a HIT.
     delivered=call(php,host,path,'status')
-    current=delivered.get('route') or {}
-    if (delivered.get('selected')!=selected or delivered.get('available',{}).get(selected) is not True
-        or current.get('revision')!=revision
-        or current.get('url')!=row['url'] or current.get('delivery_state')!='HOOK_RETURNED'):
+    current=row_for(delivered)
+    if not exact(current) or current['revision']!=revision or current.get('delivery_state')!='HOOK_RETURNED':
         raise ValueError('native-litespeed-web-delivery-unconfirmed')
     fresh=observe(host,path)
     if (fresh.get('status')!=200 or fresh.get('litespeed')!='miss'
         or fresh.get('age')!='0' or fresh.get('cf_cache') not in ('','miss','dynamic','bypass')
-        or not fresh.get('content_type','').startswith('text/html')):
+        or not fresh.get('content_type','').startswith('text/html')
+        or fresh.get('content_revision')!=revision
+        or not re.fullmatch(r'[a-f0-9]{64}',str(fresh.get('body_sha256','')))):
         raise ValueError('native-litespeed-fresh-response-unconfirmed')
     final=call(php,host,path,'status')
-    if (final.get('selected')!=selected or final.get('available',{}).get(selected) is not True
-        or final.get('route')!=current):
+    if row_for(final)!=current:
         raise ValueError('native-litespeed-release-revision-drift')
     return {'status':'ok','provider':selected,'paths':1,'revision':revision,
             'delivery_state':'HOOK_RETURNED','fresh_response_verified':False,
-            'origin_miss_observed':True,'http_observation':fresh,'certificate_verified':False}
+            'origin_miss_observed':True,'content_revision_verified':True,
+            'http_observation':fresh,'certificate_verified':False}
+
+def intent_checkpoint(receipt,identity):
+    file=Path(str(receipt)+'.intent.json')
+    prior=None
+    if file.is_symlink():raise ValueError('unsafe-cache-release-checkpoint')
+    if file.exists():
+        if not file.is_file() or file.stat().st_size>8192 or file.stat().st_mode&0o022:
+            raise ValueError('unsafe-cache-release-checkpoint')
+        doc=json.loads(file.read_text())
+        if (not isinstance(doc,dict) or doc.get('identity')!=identity
+            or doc.get('contract')!='mad4b.renderer.cache-release-intent.v1'
+            or not re.fullmatch(r'[a-f0-9]{24}',str(doc.get('revision','')))):
+            raise ValueError('cache-release-checkpoint-identity-drift')
+        prior=doc['revision']
+    def save(revision):
+        doc={'contract':'mad4b.renderer.cache-release-intent.v1','identity':identity,'revision':revision}
+        fd,temp=tempfile.mkstemp(prefix='.cache-release-',dir=file.parent)
+        try:
+            with os.fdopen(fd,'w') as out:
+                json.dump(doc,out,sort_keys=True);out.flush();os.fsync(out.fileno())
+            os.replace(temp,file)
+            dfd=os.open(file.parent,os.O_DIRECTORY)
+            try:os.fsync(dfd)
+            finally:os.close(dfd)
+        finally:
+            if os.path.exists(temp):os.unlink(temp)
+    return prior,save
 
 def bound_runtime(site,root,php):
     config=SITE_CONFIG.get(site)
@@ -193,7 +252,10 @@ def main():
     cat=queue.read(cat);route=queue.read(route)
     measured=None if state=="-" else queue.read(state)
     path=validate(site,target,cat,route,mode,measured)
-    result=release(target,ROOTS[site][1],path,php)
+    identity={'site':site,'host':ROOTS[site][1],'path':path,'mode':mode,
+              'route_key':route['route_key'],'route_revision':route['revision']}
+    checkpoint,save=intent_checkpoint(receipt,identity)
+    result=release(target,ROOTS[site][1],path,php,checkpoint=checkpoint,save=save)
     Path(receipt).write_text(json.dumps({
         "contract":"mad4b.public-ccss.route-cache-release.v1",
         "site":site,"mode":mode,"path":path,"result":result
