@@ -1533,6 +1533,7 @@ final class MAD4B_SCP_Self_Update {
             'state' => 'authority_reconciliation_required', 'apply_ability' => '',
             'dispatch_tool' => '', 'direct_tool_required' => false,
             'normal_write_authority_ready' => $ready,
+            'oauth_planner_observation' => $signals['oauth_planner_observation'] ?? array( 'state' => 'not_observed', 'blocker' => '', 'authorizing' => false, 'mutation_performed' => false ),
             'host_tool_visibility_verified' => false, 'route_is_authority' => false,
             'automatic_execution_allowed' => false, 'automatic_retry_allowed' => false,
             'bootstrap_must_not_replace_normal_apply' => $ready,
@@ -1548,6 +1549,13 @@ final class MAD4B_SCP_Self_Update {
         if ( ! is_bool( $signals['write_authority_ready'] ?? null ) ) return array_replace( $out,
             array( 'state' => 'authority_not_observed', 'next_action' => 'inspect_continuation_observation' ) );
         if ( $ready ) {
+            // A stored grant/candidate match does not establish current OAuth planner admission.
+            // Report the existing predicate's denial without offering a substitute route.
+            if ( 'blocked' === ( $out['oauth_planner_observation']['state'] ?? '' ) ) {
+                $out['state'] = 'oauth_planner_identity_blocked';
+                $out['next_action'] = 'resolve_verified_oauth_initiator_with_site_owner';
+                return $out;
+            }
             $out['apply_ability'] = 'mad4b/control-plane-native-apply';
             if ( true === ( $signals['write_dispatch_mounted'] ?? null )
                 && true === ( $signals['native_admin_mounted'] ?? null ) ) {
@@ -1581,6 +1589,8 @@ final class MAD4B_SCP_Self_Update {
         return self::native_execution_guidance_from_signals( array(
             'staging_exact' => self::environment_allowed( true ),
             'write_authority_ready' => $continuation['current_authority_ready'] ?? null,
+            'oauth_planner_observation' => class_exists( 'MAD4B_SCP_Staging_Write_Planning_Guard' )
+                ? MAD4B_SCP_Staging_Write_Planning_Guard::oauth_initiator_observation() : null,
             'candidate_drift_eligible' => $continuation['bootstrap_candidate_drift_eligible'] ?? false,
             'write_dispatch_mounted' => $mounted( 'mad4b-chatgpt', 'mad4b/write-execute' ),
             'native_admin_mounted' => $mounted( 'mad4b-admin', 'mad4b/control-plane-native-apply' ),
