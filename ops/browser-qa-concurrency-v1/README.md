@@ -138,7 +138,15 @@ inactive. The manager identities, original CPU admission and shared browser
 slot are rechecked; the worker still owns final admission. One invocation
 dispatches at most one existing service. The dispatch intent is persisted
 before the manager call, and uncertain outcomes remain on hold for review.
-Successful service return is not a browser result or certificate. The next
+A known pre-start admission race clears the intent, retains the previous
+fairness age, and sets a 30-second recheck. A confirmed terminal failure
+with a changed manager start timestamp quarantines that worker in private
+state. The other enrolled worker may proceed if both are quiescent and
+their identities remain valid. Unknown execution outcomes still hold all
+dispatch; a failed worker is never automatically reset or replayed.
+Quarantine recovery requires a separate reviewed repair and state update.
+Successful service return is not a browser result or certificate, and
+attempt fairness is not proof of browser-slot admission fairness. The next
 interval begins after completion, not dispatch start.
 
 Installation of a central timer, retirement of original timers, live cutover

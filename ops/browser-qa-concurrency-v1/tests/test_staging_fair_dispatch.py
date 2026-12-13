@@ -1,4 +1,6 @@
 import copy,sys,unittest
+from unittest.mock import patch
+import subprocess
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import staging_fair_dispatch as m
@@ -52,8 +54,41 @@ class Dispatch(unittest.TestCase):
         self.p[m.RENDERER]['ActiveState']='activating'
         self.assertEqual(self.tick()['state'],'hold_worker_state')
     def test_failed_worker_not_replayed(self):
-        self.p[m.RENDERER]['Result']='exit-code'
-        self.assertEqual(self.tick()['state'],'hold_worker_state')
+        self.p[m.RENDERER].update(ActiveState='failed',Result='exit-code')
+        self.assertEqual(self.tick()['unit'],m.ASSET)
+        self.assertEqual(self.tick(now=101)['state'],'hold_worker_state')
+        self.assertEqual(self.calls,[m.ASSET])
+    def test_preflight_race_releases_intent_without_aging(self):
+        result=self.tick(ok=m.PREFLIGHT_DEFERRED)
+        unit=result['unit']
+        self.assertEqual(result['state'],m.PREFLIGHT_DEFERRED)
+        self.assertFalse(result['dispatch_attempted'])
+        self.assertFalse(result['execution_performed'])
+        self.assertIsNone(self.state['inflight'])
+        self.assertEqual(self.state['jobs'][unit]['last_attempt'],0)
+        self.assertEqual(self.state['jobs'][unit]['due'],100+m.RECHECK_SECONDS)
+        self.assertNotEqual(self.tick(now=101)['unit'],unit)
+    def test_confirmed_failure_isolated_and_persisted(self):
+        failed=self.tick(ok=m.WORKER_FAILED)
+        unit=failed['unit']
+        self.assertEqual(failed['state'],m.WORKER_FAILED)
+        self.assertTrue(failed['execution_performed'])
+        self.assertTrue(self.state['jobs'][unit]['quarantined'])
+        self.assertIsNone(self.state['inflight'])
+        self.assertNotEqual(self.tick(now=101)['unit'],unit)
+        self.assertNotEqual(self.tick(now=500)['unit'],unit)
+    def test_execute_resource_race_never_starts(self):
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=False),patch.object(m.subprocess,'run') as run:
+            self.assertEqual(m.execute(m.ASSET),m.PREFLIGHT_DEFERRED)
+            run.assert_not_called()
+    def test_execute_terminal_failure_requires_changed_start(self):
+        before={'ExecMainStartTimestampMonotonic':'1'}
+        after={'ExecMainStartTimestampMonotonic':'2','ActiveState':'failed','Result':'exit-code'}
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
+            self.assertEqual(m.execute(m.ASSET),m.WORKER_FAILED)
+        after['ExecMainStartTimestampMonotonic']='1'
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
+            self.assertIs(m.execute(m.ASSET),False)
     def test_oldest_attempt_wins(self):
         self.state['jobs']={m.ASSET:{'last_attempt':30,'due':70},m.RENDERER:{'last_attempt':20,'due':80}}
         self.assertEqual(self.tick()['unit'],m.RENDERER)
