@@ -142,6 +142,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Pure routing and lifecycle projection fixture, no WordPress or live operations.
     "wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/context-write-mount-runtime.php",
     "tests/test_are_destination_taxonomy_query_fix.php",
     "tests/runtime/site-environment-safety.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/adapter-runtime-contract-drift-fixtures.php",
@@ -812,6 +813,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php': ('NATIVE_UPDATE_ROUTING_PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php': ('acceptance target runtime smoke: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/context-write-mount-runtime.php': ('mad4b.site-control-plane.context-write-mount.runtime.v6: PASS',),
     'tests/mad4b-native-option-field-type-hermetic.php': ('PASS 22 typed option field, dependency and visibility cases',),
     'tests/mad4b-destination-route-normalization-hermetic.php': (
         'PASS decoded Arabic', 'PASS encoded Arabic', 'PASS mixed encoding',

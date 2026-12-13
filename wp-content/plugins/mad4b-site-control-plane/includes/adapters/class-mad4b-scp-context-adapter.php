@@ -601,7 +601,26 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 		);
 	}
 
+	/**
+	 * Share observations only within this catalog projection. The ordinary
+	 * eligibility entry point below always starts with a fresh observation.
+	 */
+	public function catalog_write_observation() {
+		$status = $this->status();
+		$observations = array();
+		$eligibility = array();
+		foreach ( $this->ability_names()['write'] as $ability_name ) {
+			$eligibility[ $ability_name ] = $this->evaluate_runtime_eligibility( $ability_name, $observations );
+		}
+		return array( 'status' => $status, 'runtime_eligibility' => $eligibility );
+	}
+
 	public function mutation_ability_runtime_eligibility( $ability_name ) {
+		$observations = array();
+		return $this->evaluate_runtime_eligibility( $ability_name, $observations );
+	}
+
+	private function evaluate_runtime_eligibility( $ability_name, array &$observations ) {
 		$ability_name = (string) $ability_name;
 		if ( ! in_array( $ability_name, $this->ability_names()['write'], true ) ) return true;
 		if ( ! $this->is_available() ) return new WP_Error( 'mad4b_context_provider_unavailable', 'Context Authority Google Drive provider is unavailable.' );
@@ -611,7 +630,10 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 			return new WP_Error( 'mad4b_legacy_transfer_rollback_certification_required',
 				'Host-certified crash-safe rollback acceptance is required before the legacy owner-transfer write can mount.' );
 		if ( in_array( $ability_name, array('context/brand-profile-save','context/governed-source-upsert','context/legacy-owner-transfer-apply','context/native-owner-transfer-apply','context/remote-owner-review-apply'), true ) ) {
-			$site = class_exists('MAD4B_SCP_Site_Profile') ? MAD4B_SCP_Site_Profile::status() : array();
+			if ( ! array_key_exists( 'site', $observations ) ) {
+				$observations['site'] = class_exists('MAD4B_SCP_Site_Profile') ? MAD4B_SCP_Site_Profile::status() : array();
+			}
+			$site = $observations['site'];
 			return 'staging' === (string)($site['environment'] ?? '') &&
 				!empty($site['origin_match']) && !empty($site['environment_match']) ? true
 				: new WP_Error('mad4b_brand_registry_staging_only','Governed Brand Registry writes are exact Staging only.');
@@ -625,7 +647,10 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'Arbitrary Drive asset creation is not mounted until an exact post-create identity and rollback contract are certified. Use update for ready assets or recreate for assets proven unavailable.'
 			);
 		}
-		$status = MAD4B_SCP_Google_Drive_Context::write_capability_status();
+		if ( ! array_key_exists( 'drive', $observations ) ) {
+			$observations['drive'] = MAD4B_SCP_Google_Drive_Context::write_capability_status();
+		}
+		$status = $observations['drive'];
 		if ( empty( $status['write_available'] ) ) return new WP_Error( 'mad4b_google_drive_write_scope_required', 'Google Drive read+write OAuth scope is required before Context write abilities can mount.' );
 		if ( empty( $status['selected_source_count'] ) ) return new WP_Error( 'mad4b_context_source_required_for_write', 'Select a governed Google Drive source folder before Context write abilities can mount.' );
 		$operation_map = array(
@@ -645,7 +670,10 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				array( 'operation' => $mapping['operation'] )
 			);
 		}
-		$provider_contract = $this->context_provider_contract_status();
+		if ( ! array_key_exists( 'provider_contract', $observations ) ) {
+			$observations['provider_contract'] = $this->context_provider_contract_status();
+		}
+		$provider_contract = $observations['provider_contract'];
 		if ( empty( $provider_contract['ready'] ) ) {
 			return new WP_Error(
 				'mad4b_context_provider_contract_not_ready',
