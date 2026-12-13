@@ -16,6 +16,8 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sp=importlib.util.spec_from_file_location('css_dependency_manifest',HERE/'public-css-dependency-manifest.py')
 css=importlib.util.module_from_spec(sp);sp.loader.exec_module(css)
+policy_spec=importlib.util.spec_from_file_location('renderer_performance_policy',HERE/'renderer-performance-policy.py')
+policy_rules=importlib.util.module_from_spec(policy_spec);policy_spec.loader.exec_module(policy_rules)
 CONTRACT='mad4b.public-css.ordered-critical-admission.v1'
 VIEWPORTS=[320,390,414,767,768]
 def load(path):
@@ -107,25 +109,22 @@ def proof(directory):
                 or target.stat().st_size!=item['critical_bytes']
                 or sha(target.read_bytes())!=item['critical_sha256']):
                 raise ValueError('critical-css-content-sha-drift')
+    policy=policy_rules.validate(load(HERE/'tools/performance-policy.json'))
+    cap=max(candidate['critical_viewports'])
     metrics=[]
+    performance_checks=[]
     for width,row in zip(VIEWPORTS,qa['viewport_results']):
         if row.get('width')!=width:raise ValueError('viewport-order-and-proof-drift')
         native=row.get('source',{})
         adaptive=row.get('critical',{})
-        if (not isinstance(row.get('fcp_gain_ms'),(int,float))
-            or not isinstance(row.get('lcp_reg_ms'),(int,float))
-            or not isinstance(adaptive.get('cls'),(int,float))
-            or not isinstance(native.get('lcp'),(int,float))):
-            raise ValueError('invalid-QA-performance-metrics')
-        metrics.append({'width':width,'fcp_gain_ms':row['fcp_gain_ms'],
-            'lcp_reg_ms':row['lcp_reg_ms'],'cls':adaptive['cls']})
-    performance_passed=(qa['pass'] is True
+        performance_checks.append(policy_rules.evaluate(policy,width,cap,native,adaptive,row.get('fcp_gain_ms'),row.get('lcp_reg_ms')))
+        metrics.append({'width':width,'fcp_gain_ms':native['fcp']-adaptive['fcp'],
+            'lcp_reg_ms':adaptive['lcp']-native['lcp'],'cls':adaptive['cls']})
+    performance_passed=(qa['pass'] is True and all(performance_checks)
         and all(r.get('pass') is True and r.get('layout_pass') is True
                 and not r.get('failed_css') and not r.get('errors')
-                and (r['width']>=768 or (r.get('real_css_links_loaded') is True
+                and (r['width']>cap or (r.get('real_css_links_loaded') is True
                      and r.get('stylesheet_count')==len(manifest['files'])))
-                and r['lcp_reg_ms']<=max(400,r['source']['lcp']*.1)
-                and (r['width']>=768 or r['fcp_gain_ms']>=150)
                 for r in qa['viewport_results']))
     return {'contract':CONTRACT,'host':host,
         'path':observer['path'],'language':observer['language'],

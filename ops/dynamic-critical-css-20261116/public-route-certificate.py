@@ -216,22 +216,14 @@ def proof(catalog,route,candidates,qa,source_html,source_headers,site_state,root
             breakpoint_digest=reviewed['breakpoint_digest'],performance_certified=False,publish_allowed=False)
     return result
 
+policy_spec=importlib.util.spec_from_file_location('renderer_performance_policy',Path(__file__).resolve().parent/'renderer-performance-policy.py')
+policy_rules=importlib.util.module_from_spec(policy_spec);policy_spec.loader.exec_module(policy_rules)
+
 def performance_policy():
-    import math
-    policy=load(Path(__file__).resolve().parent/'tools/performance-policy.json')
-    ms=('active_min_fcp_gain_ms','inactive_max_fcp_regression_ms','max_lcp_regression_floor_ms')
-    ratios=('max_lcp_regression_fraction','max_cls','max_cls_increase')
-    if (not isinstance(policy,dict) or set(policy)!={'contract',*ms,*ratios}
-        or policy.get('contract')!='mad4b.renderer.performance-policy.v1'
-        or any(type(policy[k]) not in (int,float) or not math.isfinite(policy[k]) or policy[k]<0 for k in ms+ratios)
-        or any(policy[k]>1 for k in ratios)):
-        raise ValueError('invalid-renderer-performance-policy')
-    return policy
+    return policy_rules.validate(load(Path(__file__).resolve().parent/'tools/performance-policy.json'))
 
 def planned_performance_pass(policy,width,cap,gain,baseline_lcp,lcp_reg,baseline_cls,cls):
-    return (gain>=(-policy['inactive_max_fcp_regression_ms'] if cap>0 and width>cap else policy['active_min_fcp_gain_ms'])
-            and lcp_reg<=max(policy['max_lcp_regression_floor_ms'],baseline_lcp*policy['max_lcp_regression_fraction'])
-            and cls<=policy['max_cls'] and cls<=baseline_cls+policy['max_cls_increase'])
+    return policy_rules.passes(policy,width,cap,gain,baseline_lcp,lcp_reg,baseline_cls,cls)
 
 def review_planned_manifest(capture,candidates,qa,route,plan,current_plan,source_bytes,critical_bytes):
     """Validate the planned evidence shape only; never issue a certificate.

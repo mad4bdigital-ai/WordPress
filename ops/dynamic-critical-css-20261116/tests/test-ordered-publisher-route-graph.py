@@ -55,7 +55,24 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     check('changed graph rejected',not p.post_release_graph_matches(cert,dict(bound,route_graph_post_release=dict(graph,graph_epoch='8'))))
     check('old unbound certificate keeps original post-release contract',p.post_release_graph_matches(legacy,None))
     dump('browser-parity.json',{'contract':'mad4b.ordered-css.browser-parity.qa.v1','host':host,'pathname':path,'manifest_sha256':key,'pass':True,'widths':p.VIEWS,'results':[{} for _ in p.VIEWS]})
-    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'lcp':2000},'critical':{'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    qa=json.loads((job/'ordered-native-critical-qa.json').read_text())
+    for label,field,value,reported in [
+        ('V2 inactive FCP regression rejected','fcp',1551,-251),
+        ('V2 absolute CLS rejected','cls',0.11,None),
+        ('V2 relative CLS rejected','cls',0.021,None),
+        ('V2 forged FCP delta rejected','fcp',1400,300),
+        ('V2 forged LCP delta rejected','lcp',2500,0),
+        ('V2 nonfinite metric rejected','cls',float('nan'),None),
+    ]:
+        changed=json.loads(json.dumps(qa))
+        row=changed['viewport_results'][-1]
+        row['critical'][field]=value
+        if field=='fcp':row['fcp_gain_ms']=reported
+        if field=='lcp':row['lcp_reg_ms']=reported
+        dump('ordered-native-critical-qa.json',changed)
+        reject(label,lambda:issue(bound,False))
+    dump('ordered-native-critical-qa.json',qa)
     certified=issue(bound,False);check('complete five-width isolated QA binds graph',certified['status']=='certified' and certified['evidence']['tested']==5 and certified['route_graph_revision']==cert['route_graph_revision'])
     # All state transitions below use a temporary fixture root, never a live site.
     p.LIVE_ROOTS={str(wp)};p.legacy.SITE_ROOT_HOSTS={str(wp):host};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
