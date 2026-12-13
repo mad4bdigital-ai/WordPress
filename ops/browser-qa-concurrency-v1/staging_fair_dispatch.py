@@ -4,7 +4,7 @@ Preview is the default. Applying requires a private state directory and both
 original timers disabled and inactive. Existing worker resource checks and
 shared browser locks remain authoritative. A service exit is not certification.
 """
-import argparse,fcntl,json,os,subprocess,tempfile,time
+import argparse,fcntl,json,os,re,subprocess,tempfile,time
 from pathlib import Path
 from renderer_queue_observation import (UNIT as RENDERER, ROOT as RENDERER_ROOT,
     STATE_CONTRACT, bound_service, read_private, project)
@@ -110,6 +110,33 @@ def atomic(state):
     try:os.fsync(fd)
     finally:os.close(fd)
 
+def journal_completed(unit,rows,started_us,finished_us):
+    """Require one exact manager start/finish pair in the current call window."""
+    if unit not in INTERVALS or not 0<started_us<=finished_us:return False
+    starts=[];ends=[]
+    for row in rows:
+        if row.get('_PID')!='1' or row.get('_UID')!='0' or row.get('UNIT')!=unit or row.get('JOB_TYPE')!='start':continue
+        try:stamp=int(row['__MONOTONIC_TIMESTAMP'])
+        except (KeyError,ValueError,TypeError):return False
+        if not started_us<=stamp<=finished_us:continue
+        identity=row.get('INVOCATION_ID')
+        if not isinstance(identity,str) or not re.fullmatch('[a-f0-9]{32}',identity):return False
+        event=(stamp,identity,row.get('_BOOT_ID'))
+        if row.get('MESSAGE_ID')=='7d4958e842da4a758f6c1cdc7b36dcc5':starts.append(event)
+        elif row.get('MESSAGE_ID')=='39f53479d3a045ac8e11786248231fbf' and row.get('JOB_RESULT')=='done':ends.append(event)
+        else:return False
+    return (len(starts)==len(ends)==1 and starts[0][0]<=ends[0][0]
+            and starts[0][1:]==ends[0][1:] and bool(starts[0][2]))
+
+def manager_journal_completed(unit,started_us,finished_us):
+    # Current boot only, bounded manager records, no message text persisted.
+    raw=subprocess.check_output(['journalctl','-b','-u',unit,'_PID=1',
+        '-n','64','-o','json','--no-pager',
+        '--output-fields=UNIT,JOB_TYPE,JOB_RESULT,MESSAGE_ID,INVOCATION_ID,_PID,_UID,_BOOT_ID'],
+        text=True,timeout=10)
+    return journal_completed(unit,[json.loads(line) for line in raw.splitlines()],
+                             started_us,finished_us)
+
 def execute(unit):
     # Re-check identity, timer state and admission before the original service.
     # The service still acquires its own shared lock; this is not a reservation.
@@ -121,9 +148,17 @@ def execute(unit):
         or current[unit]['ActiveState']!='inactive' or current[unit]['Result']!='success'):return PREFLIGHT_DEFERRED
     before=props(unit,'ExecMainStartTimestampMonotonic').get('ExecMainStartTimestampMonotonic')
     if before is None:return PREFLIGHT_DEFERRED
+    started_us=time.monotonic_ns()//1000
     proc=subprocess.run(['systemctl','start',unit],check=False,timeout=1170,capture_output=True)
+    finished_us=time.monotonic_ns()//1000
     after=props(unit,'ExecMainStartTimestampMonotonic','ActiveState','Result')
-    if after.get('ExecMainStartTimestampMonotonic') in (None,'0',before):return False
+    # Inactive oneshots can be garbage-collected when no original timer
+    # retains them. A zero timestamp is not proof of a missing invocation.
+    if after.get('ExecMainStartTimestampMonotonic') in (None,'0'):
+        return (proc.returncode==0 and after.get('ActiveState')=='inactive'
+                and after.get('Result')=='success'
+                and manager_journal_completed(unit,started_us,finished_us))
+    if after.get('ExecMainStartTimestampMonotonic')==before:return False
     if proc.returncode==0 and after.get('ActiveState')=='inactive' and after.get('Result')=='success':return True
     if (proc.returncode!=0 and after.get('ActiveState') in ('inactive','failed')
         and after.get('Result') in ('exit-code','signal','core-dump','timeout','resources','oom-kill')):
