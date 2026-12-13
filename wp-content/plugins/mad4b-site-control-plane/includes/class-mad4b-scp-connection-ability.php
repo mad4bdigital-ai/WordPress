@@ -14,6 +14,7 @@ final class MAD4B_SCP_Connection_Ability {
 	const ABILITY = 'mad4b/connection-status';
 	const PREFLIGHT_ABILITY = 'mad4b/connector-preflight';
 	const PREFLIGHT_CONTRACT = 'mad4b.connector-preflight.v1';
+	const OAUTH_CONTINUITY_ABILITY = 'mad4b/oauth-connection-continuity-status';
 
 	public static function boot() {
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register' ), 25 );
@@ -63,6 +64,20 @@ final class MAD4B_SCP_Connection_Ability {
 				)
 			);
 		}
+		if ( ! ( function_exists( 'wp_has_ability' ) && wp_has_ability( self::OAUTH_CONTINUITY_ABILITY ) ) ) {
+			wp_register_ability(
+				self::OAUTH_CONTINUITY_ABILITY,
+				array(
+					'label' => 'OAuth Connection Continuity',
+					'description' => 'Observe the current OAuth initiator and native refresh protocol readiness without accessing credentials, changing identity or granting execution authority.',
+					'category' => 'mad4b-read',
+					'execute_callback' => array( __CLASS__, 'oauth_continuity_status' ),
+					'permission_callback' => array( 'MAD4B_SCP_Policy', 'can_read' ),
+					'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+					'meta' => self::read_meta(),
+				)
+			);
+		}
 	}
 
 	private static function read_meta() {
@@ -71,6 +86,57 @@ final class MAD4B_SCP_Connection_Ability {
 			'show_in_rest' => false,
 			'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ),
 			'annotations' => array( 'readonly' => true, 'destructive' => false, 'idempotent' => true ),
+		);
+	}
+
+	/**
+	 * Observe continuity only. The OAuth client owns its refresh credential;
+	 * refresh belongs to the existing token endpoint, not an MCP ability.
+	 */
+	public static function oauth_continuity_status() {
+		$environment = class_exists( 'MAD4B_SCP_Environment' ) ? MAD4B_SCP_Environment::effective() : 'unknown';
+		$local = array();
+		$observation = array();
+		$inspection_failed = false;
+		try {
+			if ( class_exists( 'MAD4B_SCP_Local_OAuth_Server' ) && method_exists( 'MAD4B_SCP_Local_OAuth_Server', 'runtime_identity_status' ) ) {
+				$local = MAD4B_SCP_Local_OAuth_Server::runtime_identity_status();
+			}
+			if ( class_exists( 'MAD4B_SCP_Staging_Write_Planning_Guard' ) && method_exists( 'MAD4B_SCP_Staging_Write_Planning_Guard', 'oauth_initiator_observation' ) ) {
+				$observation = MAD4B_SCP_Staging_Write_Planning_Guard::oauth_initiator_observation();
+			}
+		} catch ( Throwable $error ) {
+			$inspection_failed = true;
+		}
+		$local = is_array( $local ) ? $local : array();
+		$observation = is_array( $observation ) ? $observation : array();
+		$state = isset( $observation['state'] ) && in_array( $observation['state'], array( 'not_observed', 'blocked', 'predicate_passed' ), true ) ? $observation['state'] : 'not_observed';
+		$blocker = 'blocked' === $state && isset( $observation['blocker'] ) ? sanitize_key( (string) $observation['blocker'] ) : '';
+		$action = 'observe_authenticated_oauth_request';
+		if ( 'blocked' === $state ) $action = 'review_verified_initiator_binding';
+		if ( 'predicate_passed' === $state ) $action = 'continue_normal_operation_preflight';
+		if ( $inspection_failed ) {
+			$state = 'not_observed';
+			$blocker = 'continuity_inspection_failed';
+			$action = 'inspect_connection_status';
+		}
+		return array(
+			'contract' => 'mad4b.oauth-connection-continuity.v1',
+			'environment' => $environment,
+			'initiator_state' => $state,
+			'initiator_blocker' => $blocker,
+			'local_refresh_protocol_ready' => ! $inspection_failed && ! empty( $local['effective'] ) && ! empty( $local['oauth_store_ready'] ),
+			'refresh_transport' => 'oauth_client_to_token_endpoint',
+			'active_refresh_credential_observed' => false,
+			'refresh_credential_status' => 'client_managed_not_observed',
+			'refresh_requires_existing_valid_grant' => true,
+			'refresh_can_repair_identity_mismatch' => false,
+			'refresh_performed' => false,
+			'next_action' => $action,
+			'read_only' => true,
+			'authorizing' => false,
+			'mutation_performed' => false,
+			'execution_authorized' => false,
 		);
 	}
 
