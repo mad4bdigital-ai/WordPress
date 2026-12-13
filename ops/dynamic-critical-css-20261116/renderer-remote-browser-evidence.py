@@ -233,6 +233,26 @@ def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
     return dict(result,qa_state='diagnostic_stages_completed_not_certified')
 
 
+def browser_slot_available():
+    """A cheap advisory probe, not a reservation or admission grant."""
+    with open('/run/lock/mad4b-native-lazy-browser-global.lock','a+') as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+def qa_preflight(scope,path):
+    guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],
+                         capture_output=True,text=True,timeout=6)
+    base={'scope':scope,'path':path,'chromium_executed':False,'publication_authorized':False}
+    if guard.returncode:
+        return dict(base,qa_state='deferred_resource_budget',reason=guard.stdout.strip()[:180])
+    if not browser_slot_available():
+        return dict(base,qa_state='deferred_browser_busy',reason='shared_browser_slot_busy_before_source')
+    return None
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--scope',required=True);p.add_argument('--path',required=True)
@@ -246,9 +266,9 @@ def main():
     if root.resolve()!=root or root.stat().st_uid!=os.getuid() or stat.S_IMODE(root.stat().st_mode)!=0o700:
         raise ValueError('PRIVATE_DIAGNOSTIC_ROOT_REQUIRED')
     if args.qa:
-        guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],capture_output=True,text=True,timeout=6)
-        if guard.returncode:
-            print(json.dumps({'scope':args.scope,'path':args.path,'qa_state':'deferred_resource_budget','reason':guard.stdout.strip(),'chromium_executed':False,'publication_authorized':False}));return
+        deferred=qa_preflight(args.scope,args.path)
+        if deferred is not None:
+            print(json.dumps(deferred,sort_keys=True));return
     with tempfile.TemporaryDirectory(prefix='prepare-',dir=root) as tmp:
         directory=Path(tmp);report={}
         def snapshot(result,html,files):report.update(prepare(result,html,files,directory))
