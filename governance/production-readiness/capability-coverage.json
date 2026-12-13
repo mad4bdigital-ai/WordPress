@@ -35404,6 +35404,24 @@
       "review_rationale": "Fix a false negative in read-only package verification: canonical observer returns an empty mismatch array, not boolean false. The exact changed fixture tests a valid empty list and nine mismatch or invalid-evidence cases. PHP lint and the fixture passed on exact PR head beabd87ef00edf8596c4a27edbaf0ed93f5adff6 in isolated VPS PHP 8.5.12.",
       "coverage_reuse_rationale": "Existing platform and security controls cover this diagnostic correction; no new operation, permission, installer, or release authority.",
       "execution_note": "Local isolated regression passed; exact-head CI execution remains required; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163 verified byte-for-byte against immutable Master. Bootstrap 16/16 and numeric version tests 3/3 passed on VPS. Historical delivery manifests unchanged; technical CI-only review, no live authorization.",
+      "prior_source_blob_sha": "8e20d2037810c8aa346f79911eaddeb24a7d62d6",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
     }
   ],
   "code_change_rules": {
