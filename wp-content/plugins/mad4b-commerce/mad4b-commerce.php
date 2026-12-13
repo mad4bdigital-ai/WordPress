@@ -55,6 +55,7 @@ require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.p
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
 require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
+require_once __DIR__.'/modules/presentation/native-package-context-v1.php';
 // Native owner for shared last-minute policy; keep the original MU source
 // and its priority while allowing the compatibility loader to be retired.
 add_action('plugins_loaded', static function (): void {
