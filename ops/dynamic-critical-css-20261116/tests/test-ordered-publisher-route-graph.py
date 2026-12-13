@@ -55,14 +55,64 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     check('changed graph rejected',not p.post_release_graph_matches(cert,dict(bound,route_graph_post_release=dict(graph,graph_epoch='8'))))
     check('old unbound certificate keeps original post-release contract',p.post_release_graph_matches(legacy,None))
     dump('browser-parity.json',{'contract':'mad4b.ordered-css.browser-parity.qa.v1','host':host,'pathname':path,'manifest_sha256':key,'pass':True,'widths':p.VIEWS,'results':[{} for _ in p.VIEWS]})
-    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'lcp':2000},'critical':{'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','performance_policy_sha256':p.sha((root/'tools/performance-policy.json').read_bytes()),'critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'unequal_late_lcp':False,'peer_order_confirmation':{'critical_first':True,'pass':True,'layout_pass':True,'unequal_late_lcp':False,'real_css_links_loaded':True,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0},'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    qa=json.loads((job/'ordered-native-critical-qa.json').read_text())
+    for label,field,value,reported in [
+        ('V2 inactive FCP regression rejected','fcp',1551,-251),
+        ('V2 absolute CLS rejected','cls',0.11,None),
+        ('V2 relative CLS rejected','cls',0.021,None),
+        ('V2 forged FCP delta rejected','fcp',1400,300),
+        ('V2 forged LCP delta rejected','lcp',2500,0),
+        ('V2 nonfinite metric rejected','cls',float('nan'),None),
+    ]:
+        changed=json.loads(json.dumps(qa))
+        row=changed['viewport_results'][-1]
+        row['critical'][field]=value
+        if field=='fcp':row['fcp_gain_ms']=reported
+        if field=='lcp':row['lcp_reg_ms']=reported
+        dump('ordered-native-critical-qa.json',changed)
+        reject(label,lambda:issue(bound,False))
+    for label,mutate in [
+        ('V2 stale performance policy rejected',lambda q:q.update(performance_policy_sha256='0'*64)),
+        ('V2 missing reverse order rejected',lambda q:q['viewport_results'][0].update(peer_order_confirmation=None)),
+        ('V2 fabricated reverse FCP rejected',lambda q:q['viewport_results'][0]['peer_order_confirmation'].update(fcp_gain_ms=999)),
+        ('V2 unequal observation window rejected',lambda q:q['viewport_results'][0].update(unequal_late_lcp=True)),
+    ]:
+        changed=json.loads(json.dumps(qa));mutate(changed)
+        dump('ordered-native-critical-qa.json',changed)
+        reject(label,lambda:issue(bound,False))
+    dump('ordered-native-critical-qa.json',qa)
     certified=issue(bound,False);check('complete five-width isolated QA binds graph',certified['status']=='certified' and certified['evidence']['tested']==5 and certified['route_graph_revision']==cert['route_graph_revision'])
     # All state transitions below use a temporary fixture root, never a live site.
-    p.LIVE_ROOTS={str(wp)};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
+    p.LIVE_ROOTS={str(wp)};p.legacy.SITE_ROOT_HOSTS={str(wp):host};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
     certfile=certdir/(p.sha((host+'|en|'+path+'|static|USD').encode())+'.json')
+    reject('foreign host cannot use enrolled fixture root',lambda:p.finalize_post_release(dict(cert,host='wayfatours.com'),job,wp,current_state=bound))
     def reset():certfile.write_text(json.dumps(cert))
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph));check('exact graph and original QA promote same provisional certificate',out=='certified' and json.loads(certfile.read_text())['route_graph_revision']==cert['route_graph_revision'])
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=bound);check('missing post-release observation reverts exact pending certificate',out=='reverted' and json.loads(certfile.read_text())['status']=='reverted_post_release_qa')
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=dict(graph,graph_epoch='8')));check('changed post-release observation reverts',out=='reverted')
+    # The original source-family reader must accept only current, exact V2 evidence.
+    fspec=importlib.util.spec_from_file_location('family',root/'public-source-families.py')
+    family=importlib.util.module_from_spec(fspec);fspec.loader.exec_module(family)
+    family.ROOTS={'source':(str(wp),host)}
+    cat.update(global_generation=4,listing_generation=8,wpml_languages=['en'],default_language='en')
+    family_state=dict(bound,enabled_currencies=['USD'],base_currency='USD',wcml_multi_currency=False)
+    record={'status':'certified','source_key':family.queue.source_key(cat,route,family_state,False)}
+    ledger={'site':'source','routes':{route['route_key']:record}}
+    assets=wp/'mad4b-public-critical-css-v1/assets';assets.mkdir()
+    for slot in slots:
+        if slot['critical_bytes']:
+            (assets/slot['critical_file']).write_bytes((job/slot['critical_file']).read_bytes())
+    certfile.write_text(json.dumps(certified))
+    check('V2-only certificate is discovered without a V1 directory',family.load_certs(wp)[('en',path,'static','USD')]==certified)
+    check('V2 exact immutable assets and current policy admitted',family.valid_canary(wp,host,route,family_state,cat,record,certified))
+    report=family.build('source',cat,family_state,ledger,wp)
+    check('V2 singleton qualifies source family only',report['routes_with_exact_current_certificate']==1 and report['source_canary_qualified_groups']==1)
+    bad=dict(certified,evidence=dict(certified['evidence'],performance_policy_sha256='0'*64))
+    certfile.write_text(json.dumps(bad))
+    check('V2 stale policy never qualifies family',not family.valid_canary(wp,host,route,family_state,cat,record,bad))
+    certfile.write_text(json.dumps(certified))
+    check('V2 foreign ledger generation rejected',not family.valid_canary(wp,host,route,family_state,cat,dict(record,source_key='0'*64),certified))
     (wp/'css/a.css').write_text('.a{color:green}');reject('actual source byte drift rejected',lambda:issue(bound))
+    check('V2 changed source bytes never qualify family',not family.valid_canary(wp,host,route,family_state,cat,record,certified))
 print('PASS',len(checks),'ordered publisher route graph regressions')

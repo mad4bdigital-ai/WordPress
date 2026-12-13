@@ -2,6 +2,7 @@
 No WordPress site, deployed origin service or external network is contacted.
 """
 import json
+import os
 import socket
 import subprocess
 import tempfile
@@ -9,6 +10,7 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
 OWNER = ROOT / "wp-content/plugins/mad4b-cache-lifecycle/includes/page-dependency-cache.php"
 
 def exercise(n, fail_second=False, no_service=False):
@@ -21,7 +23,7 @@ def exercise(n, fail_second=False, no_service=False):
         server = None
         if not no_service:
             server = socket.socket(socket.AF_UNIX)
-            server.bind(str(endpoint))
+            server.bind(str(endpoint.relative_to(ROOT)))
             server.listen(2)
             server.settimeout(6)
 
