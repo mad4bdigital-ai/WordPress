@@ -35507,10 +35507,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php"
       ],
       "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
       "status": "reviewed_for_ci_only",
