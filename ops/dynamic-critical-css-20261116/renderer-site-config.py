@@ -11,10 +11,12 @@ def unique_pairs(pairs):
 
 DEFAULT_POLICY={'browser_profile':'restricted_bridge','ordered_resources':'standard','service_visibility_required':False}
 def validate_policy(value):
-    if (not isinstance(value,dict) or set(value)!=set(DEFAULT_POLICY)
+    if (not isinstance(value,dict) or set(value)-{'origin_bypass_header'}!=set(DEFAULT_POLICY)
         or value['browser_profile'] not in ('restricted_bridge','legacy_bridge','host_capture_readonly')
         or value['ordered_resources'] not in ('standard','extended')
-        or type(value['service_visibility_required']) is not bool):
+        or type(value['service_visibility_required']) is not bool
+        or ('origin_bypass_header' in value and (not isinstance(value['origin_bypass_header'],str)
+            or not re.fullmatch(r'X-[A-Za-z0-9-]{1,100}',value['origin_bypass_header'])))):
         raise ValueError('invalid-renderer-site-policy')
     return dict(value)
 

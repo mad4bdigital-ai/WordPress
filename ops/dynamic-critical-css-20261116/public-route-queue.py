@@ -70,6 +70,15 @@ def read_ledger(p,site):
     x=json.loads(p.read_text())
     if x.get('contract')!=QUEUE or x.get('site')!=site or not isinstance(x.get('routes'),dict):raise ValueError('foreign-ledger')
     return x
+def independently_certified_home(route):
+    # Home EN and translated Home pages already have an independent first-
+    # fold and origin-cache lifecycle. The per-route cache release refuses
+    # them on purpose; never select them for this separate worker.
+    language=route.get('language')
+    path=route.get('path')
+    return (isinstance(language,str) and isinstance(path,str)
+            and path in ('/','/'+language+'/'))
+
 def source_key(cat,r,state,depends_on_listings=False):
     deps=[cat['host'],r['language'],r['path'],r['route_key'],
           str(r.get('revision',0)),str(cat.get('global_generation',0)),

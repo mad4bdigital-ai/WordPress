@@ -8,6 +8,7 @@
       "policy": {
         "browser_profile": "host_capture_readonly",
         "ordered_resources": "standard",
+        "origin_bypass_header": "X-MAD4B-Preset-Cache",
         "service_visibility_required": false
       },
       "wp_content": "/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content"
@@ -19,6 +20,7 @@
       "policy": {
         "browser_profile": "legacy_bridge",
         "ordered_resources": "extended",
+        "origin_bypass_header": "X-Wayfa-Origin-Cache",
         "service_visibility_required": true
       },
       "wp_content": "/opt/wayfa-rebuild-20261102/site-copy/wp-content"

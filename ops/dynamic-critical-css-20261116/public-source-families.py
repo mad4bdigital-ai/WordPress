@@ -262,6 +262,7 @@ def build(site,catalog,state,ledger,root=None,variant_index=None):
         rows.append({'family_key':key,'source_profile':source_profile(head),'route_type':head['type'],
           'language':head['language'],'member_count':len(members),'canary_count':len(seen),'attempted_canary_count':len(set(attempted)),
           'native_no_bundle_canaries':len(no_bundle),
+          'policy_state':'active','quality_checks':'observational_nonblocking_for_policy',
           'status':status,'source_graph_status':head.get('source_graph_status','legacy'),
           'source_graph':head.get('source_graph'),
           'required_currencies':supported,
@@ -296,6 +297,7 @@ def build(site,catalog,state,ledger,root=None,variant_index=None):
       'country_market_scope':'dynamic_not_enumerated' if state.get('wcml_multi_currency') else 'base',
       'routes_discovered':len(catalogrows),'routes_with_exact_current_certificate':qualified_routes,
       'routes_on_native_or_unproven_css':len(catalogrows)-qualified_routes,
+      'policy_state':'active','quality_checks':'observational_nonblocking_for_policy',
       'source_families':rows,'next_canary_route_key':wants[0]['next_canary'] if wants else None,
       'next_individual_css_route_key':min(individual)[3] if individual else None,
       'source_lineage_note':'Source behavior proof requires two exact five-viewport canaries (or singleton); unsampled routes do not inherit CSS assets or route-ready headers.'}
