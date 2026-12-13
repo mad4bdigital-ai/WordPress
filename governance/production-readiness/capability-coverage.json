@@ -10549,6 +10549,26 @@
       "coverage_reuse_rationale": "Existing MCP, provider and execution controls cover this source; no new runtime grant or production authorization.",
       "review_rationale": "InnoDB only, exact row locking and CAS, no nested transaction, cache invalidation after commit and rollback verification.",
       "execution_note": "Focused hermetic regression passed on VPS; live behavioral certification remains separate."
+    },
+    {
+      "id": "ability:mad4b/oauth-connection-continuity-status",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "OAUTH-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/staging-write-planning-guard-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, MCP and security controls cover bounded read-only observation; no new privilege, credential handling or release authority.",
+      "review_rationale": "Registers a nonauthorizing read-only observation of current initiator and native refresh protocol readiness. Identity mismatch remains blocked; client credentials are unobserved and refresh is never invoked. Exact hermetic regression must execute in CI."
     }
   ],
   "lifecycle": [],
@@ -35618,6 +35638,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing controls cover the exact nonauthorizing source change; no new permission or deployment authorization.",
       "review_rationale": "Numeric-only successor 0.4.166 to 0.4.167; no executable bootstrap behavior change."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-ability.php",
+      "source_blob_sha": "d8558bb9eac71b54b71571dcd48d9faf8bd58587",
+      "prior_source_blob_sha": "c3d83c6bf1250a8852133252259a01706668935a",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "OAUTH-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/staging-write-planning-guard-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, MCP and security controls cover bounded read-only observation; no new privilege, credential handling or release authority.",
+      "review_rationale": "Adds bounded OAuth connection continuity status using existing initiator predicate and local runtime observation. Does not issue tokens, repair ownership, expose secrets or authorize execution. Hermetic coverage checks blocked, passed, absent and unavailable states and failure isolation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "057683fb4dbbbb058bdc5f8935d1f529b575a129",
+      "prior_source_blob_sha": "9c1242475ae98558f00e3e809afb3563a9fbe948",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, MCP and security controls cover bounded read-only observation; no new privilege, credential handling or release authority.",
+      "review_rationale": "Numeric-only successor 0.4.167 to 0.4.168; no executable bootstrap change."
     }
   ],
   "code_change_rules": {
