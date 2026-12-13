@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.21
+ * Version: 0.1.22
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -55,6 +55,7 @@ require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.p
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
 require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
+require_once __DIR__.'/modules/presentation/native-package-context-v1.php';
 // Native owner for shared last-minute policy; keep the original MU source
 // and its priority while allowing the compatibility loader to be retired.
 add_action('plugins_loaded', static function (): void {
@@ -156,7 +157,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.21';
+ public const VERSION='0.1.22';
  public static function installed():bool {return true;}
 }
 

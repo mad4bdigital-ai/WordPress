@@ -23,6 +23,7 @@ abstract class MAD4B_SCP_Adapter_Base {
 	abstract public function is_available();
 	abstract public function ability_names();
 	abstract public function register_abilities();
+	public function status() { return array( 'available' => $this->is_available(), 'mutation_requires_certification' => false ); }
 	protected function add_ability() {}
 	protected function schema( array $properties, array $required = array() ) { return array(); }
 	public function reversible_contracts() { return array(); }
@@ -56,7 +57,8 @@ class MAD4B_SCP_Google_Drive_Context {
 	const MAX_WRITE_BYTES = 1048576;
 	const MAX_REVERSIBLE_TEXT_BYTES = 196608;
 	public static $status = array();
-	public static function write_capability_status() { return self::$status; }
+	public static $status_calls = 0;
+	public static function write_capability_status() { ++self::$status_calls; return self::$status; }
 	public static function read_context_asset() { return array( 'content' => 'fixture', 'observed_at' => gmdate( 'c' ) ); }
 	public static function scan_folder() { return array( 'files' => array() ); }
 	public static function rollback_created_brand_asset() { return true; }
@@ -90,8 +92,15 @@ class MAD4B_SCP_Google_Drive_Context {
 	public static function restore_recreate_state() { return true; }
 }
 
+class MAD4B_SCP_Site_Profile {
+	public static $calls = 0;
+	public static $status = array( 'environment' => 'staging', 'origin_match' => true, 'environment_match' => true );
+	public static function status() { ++self::$calls; return self::$status; }
+}
 class MAD4B_SCP_External_Handshake_Evidence {
-	public static function build_fingerprint() { return str_repeat( 'c', 64 ); }
+	public static $calls = 0;
+	public static $fingerprint = 'c';
+	public static function build_fingerprint() { ++self::$calls; return str_repeat( self::$fingerprint, 64 ); }
 }
 
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-context-provider-gateway.php';
@@ -190,6 +199,49 @@ mad4b_context_mount_assert( is_wp_error( $result ), 'Managed source must not mou
 mad4b_context_mount_assert( 'mad4b_google_drive_create_rollback_not_certified' === $result->get_error_code(), 'Create mount must expose the rollback-certification blocker.', $result->get_error_code() );
 
 mad4b_context_mount_assert( true === $adapter->mutation_ability_runtime_eligibility( 'context/status' ), 'Read ability eligibility must remain unaffected by write gates.' );
+
+// Compare every declared write against independently observed eligibility.
+$normalize_eligibility = static function ( $value ) {
+	return is_wp_error( $value ) ? array( $value->get_error_code(), $value->get_error_message(), $value->get_error_data() ) : $value;
+};
+$names = $adapter->ability_names()['write'];
+$base_status = array( 'write_available' => true, 'selected_source_count' => 1, 'create_source_count' => 1, 'update_source_count' => 1, 'recreate_source_count' => 1 );
+foreach ( array(
+	$base_status,
+	array_merge( $base_status, array( 'write_available' => false ) ),
+	array_merge( $base_status, array( 'selected_source_count' => 0 ) ),
+	array_merge( $base_status, array( 'create_source_count' => 0 ) ),
+	array_merge( $base_status, array( 'update_source_count' => 0, 'recreate_source_count' => 0 ) ),
+) as $status_fixture ) {
+	MAD4B_SCP_Google_Drive_Context::$status = $status_fixture;
+	MAD4B_SCP_Site_Profile::$calls = MAD4B_SCP_Google_Drive_Context::$status_calls = MAD4B_SCP_External_Handshake_Evidence::$calls = 0;
+	$expected = array();
+	foreach ( $names as $name ) $expected[ $name ] = $normalize_eligibility( $adapter->mutation_ability_runtime_eligibility( $name ) );
+	if ( $status_fixture === $base_status ) {
+		mad4b_context_mount_assert( 4 === MAD4B_SCP_Site_Profile::$calls && 5 === MAD4B_SCP_Google_Drive_Context::$status_calls && 5 === MAD4B_SCP_External_Handshake_Evidence::$calls, 'Independent per-ability baseline must retain fresh observations for each applicable operation.' );
+	}
+	MAD4B_SCP_Site_Profile::$calls = MAD4B_SCP_Google_Drive_Context::$status_calls = MAD4B_SCP_External_Handshake_Evidence::$calls = 0;
+	$observation = $adapter->catalog_write_observation();
+	mad4b_context_mount_assert( $expected === array_map( $normalize_eligibility, $observation['runtime_eligibility'] ), 'Catalog parity for all declared writes and denial data.' );
+	mad4b_context_mount_assert( 1 === MAD4B_SCP_Site_Profile::$calls && 1 === MAD4B_SCP_Google_Drive_Context::$status_calls, 'Site and Drive observations must occur once per catalog.' );
+	$has_eligible_drive = ! empty( $status_fixture['write_available'] ) && ! empty( $status_fixture['selected_source_count'] ) && ( ! empty( $status_fixture['create_source_count'] ) || ! empty( $status_fixture['update_source_count'] ) || ! empty( $status_fixture['recreate_source_count'] ) );
+	mad4b_context_mount_assert( ( $has_eligible_drive ? 1 : 0 ) === MAD4B_SCP_External_Handshake_Evidence::$calls, 'Provider contract must be lazy and shared only for eligible Drive operations.' );
+}
+MAD4B_SCP_Google_Drive_Context::$status = $base_status;
+$ready_observation = $adapter->catalog_write_observation();
+mad4b_context_mount_assert( true === $ready_observation['runtime_eligibility']['context/update-drive-asset'], 'Ready catalog must contain update.' );
+MAD4B_SCP_Google_Drive_Context::$status['write_available'] = false;
+mad4b_context_mount_assert( 'mad4b_google_drive_write_scope_required' === $adapter->mutation_ability_runtime_eligibility( 'context/update-drive-asset' )->get_error_code(), 'Execution eligibility must observe OAuth revocation after catalog.' );
+MAD4B_SCP_Google_Drive_Context::$status = $base_status;
+MAD4B_SCP_Site_Profile::$status['environment'] = 'production';
+mad4b_context_mount_assert( 'mad4b_brand_registry_staging_only' === $adapter->mutation_ability_runtime_eligibility( 'context/brand-profile-save' )->get_error_code(), 'Execution eligibility must observe changed environment.' );
+MAD4B_SCP_External_Handshake_Evidence::$fingerprint = 'z';
+$drift = $adapter->catalog_write_observation();
+mad4b_context_mount_assert( 'mad4b_context_provider_contract_not_ready' === $drift['runtime_eligibility']['context/update-drive-asset']->get_error_code(), 'Fresh catalog must detect contract drift.' );
+mad4b_context_mount_assert( 'mad4b_context_provider_contract_not_ready' === $adapter->mutation_ability_runtime_eligibility( 'context/update-drive-asset' )->get_error_code(), 'Execution independently rejects contract drift.' );
+MAD4B_SCP_External_Handshake_Evidence::$fingerprint = 'c';
+MAD4B_SCP_Site_Profile::$status['environment'] = 'staging';
+mad4b_context_mount_assert( true === $adapter->catalog_write_observation()['runtime_eligibility']['context/update-drive-asset'], 'Next catalog must recover without cached denial.' );
 
 $governed_id = str_repeat( '1', 64 );
 $task_a_id = str_repeat( '2', 64 );

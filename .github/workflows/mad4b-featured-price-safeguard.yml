@@ -46,6 +46,7 @@ jobs:
       - name: Reject invalid fallback/cache actions
         run: |
           set -eu
+          php tests/mad4b-native-rate-package-context-hermetic.php
           for mode in legacy-first commerce-first disabled missing; do
             php tests/mad4b-rate-display-ownership-hermetic.php "$mode"
           done
