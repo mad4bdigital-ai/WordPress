@@ -78,3 +78,5 @@ jobs:
           python3 -B ops/dynamic-critical-css-20261116/tests/test-remote-browser-evidence.py
           node ops/dynamic-critical-css-20261116/tests/test-diagnostic-network-policy.js
           node ops/dynamic-critical-css-20261116/tests/test-ordered-assembly-import.js
+      - name: Native asset scope, transport and browser admission parity
+        run: python3 -B -m unittest discover -s ops/native-asset-qualification-v1/tests -p 'test_*.py' -v
