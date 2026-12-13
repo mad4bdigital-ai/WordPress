@@ -146,8 +146,7 @@ def qa_one(site,folder,doc,only_expired=False):
     args=['python3',str(HERE/'public-ordered-critical-certificate-v2.py'),
           str(folder/'catalog.json'),str(folder/'route.json'),
           str(folder/'measured-site-v2.json'),str(folder),str(wp),
-          str(wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'),
-          str(wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php')]
+          '-','-']
     outcome='reverted'
     phase='revert'
     reason='expired_or_source_changed'
