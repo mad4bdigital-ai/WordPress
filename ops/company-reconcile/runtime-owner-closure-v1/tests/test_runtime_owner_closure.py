@@ -142,15 +142,16 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
                            'symbols':['pricing_render_currency_header'],'shortcode':'pricing_header_switcher'}
         expected_price={'file':'local-tour-public-price-v1.php','priority':25,
                         'symbols':['shared_lab_tour_price_resolve','shared_lab_tour_price_resolve_uncached'],
-                        'shortcode':'etg_dynamic_tour_price'}
+                        'shortcode':'etg_dynamic_tour_price',
+                        'symbols_independent_of_shortcode':True}
         self.assertEqual(plans['presentation'],[expected_currency,expected_price])
-        self.assertEqual(plans['commerce'],[expected_currency])
+        self.assertEqual(plans['commerce'],[expected_currency,expected_price])
         self.assertEqual(plans['disabled'],[])
         self.assertEqual(plans['conflict'],[])
         contract_source=contract.read_text()
         self.assertIn("dirname(__DIR__) . '/commerce/' . $provider['file']",contract_source)
         self.assertIn('require_once $file',contract_source)
-        for row in plans['presentation']:
+        for row in plans['presentation'] + plans['commerce']:
             self.assertEqual(Path(row['file']).name,row['file'])
             provider=(COM/'modules/commerce'/row['file']).resolve()
             self.assertTrue(provider.is_relative_to(COM.resolve()))

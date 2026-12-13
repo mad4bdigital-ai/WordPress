@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.25
+ * Version: 0.1.26
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -153,14 +153,14 @@ add_action('plugins_loaded', static function (): void {
 }, 15);
 
 
-// Load the original public price renderer in tenant Presentation-only mode.
-// It owns just the public shortcode and its CSS, never checkout or pricing writes.
+// Load the read-only public price resolver in either active runtime.
+// Register renderer fallbacks only for unowned shortcodes; never write prices.
 add_action('plugins_loaded', static function (): void {
     MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_ui(25);
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.25';
+ public const VERSION='0.1.26';
  public static function installed():bool {return true;}
 }
 
