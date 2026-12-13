@@ -25,14 +25,12 @@ final class MAD4B_Tour_Cruise_Property_Field_V1 {
  }
  public static function allowed_ids():array {
   $ids=get_posts(['post_type'=>self::PROPERTY,'post_status'=>'publish',
-   'posts_per_page'=>2000,'fields'=>'ids','orderby'=>'title','order'=>'ASC',
+   'posts_per_page'=>-1,'fields'=>'ids','orderby'=>'title','order'=>'ASC',
    'suppress_filters'=>true,'no_found_rows'=>true,'update_post_meta_cache'=>false,
    'update_post_term_cache'=>false,'tax_query'=>[['taxonomy'=>'property-types',
-     'field'=>'slug','terms'=>self::TYPES,'operator'=>'IN','include_children'=>true]]]);
-  $out=[];foreach((array)$ids as $raw){
-   $id=absint($raw);if(self::is_cruise_property($id))$out[]=$id;
-  }
-  return $out;
+     'field'=>'slug','terms'=>self::TYPES,'operator'=>'IN','include_children'=>false]]]);
+  // Exact published Property/type predicates already run in the native query.
+  return array_values(array_map('absint',(array)$ids));
  }
  private static function should_build_options():bool {
   if(!is_admin())return false;
@@ -88,7 +86,9 @@ final class MAD4B_Tour_Cruise_Property_Field_V1 {
   register_post_meta(self::TOUR,self::KEY,['single'=>true,'type'=>'integer',
    'default'=>0,'show_in_rest'=>true,
    'sanitize_callback'=>[self::class,'sanitize'],
-   'auth_callback'=>static function() {return current_user_can('edit_posts');}]);
+   'auth_callback'=>static function($allowed,$meta_key,$post_id,$user_id) {
+    return user_can($user_id,'edit_posts') && user_can($user_id,'edit_post',$post_id);
+   }]);
  }
  private static function wpml_family(int $tour):array {
   $result=[$tour];
@@ -197,7 +197,9 @@ final class MAD4B_Tour_Cruise_Property_Field_V1 {
  public static function audit_save(int $post_id):void {
   if(wp_is_post_revision($post_id)||get_post_type($post_id)!==self::TOUR)return;
   $selected=absint(get_post_meta($post_id,self::KEY,true));
-  if($selected&&!self::is_cruise_property($selected))delete_post_meta($post_id,self::KEY);
+  // Invalid historical selections remain intact for explicit reconciliation.
+  if($selected&&!self::is_cruise_property($selected))
+   do_action('mad4b_tour_cruise_property_invalid_selection_v1',$post_id,$selected);
  }
  public static function cli($args,$assoc):void {
   $cmd=$args[0]??'context';
