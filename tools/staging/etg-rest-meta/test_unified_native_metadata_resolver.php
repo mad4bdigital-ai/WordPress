@@ -69,8 +69,23 @@ $rows=['post'=>[
 $values=['post'=>[10=>['custom_extra_items'=>['mixed']],11=>['custom_price'=>'12.5','_wpml_import_language_code'=>'en'],12=>['custom_media_label'=>'caption']],
  'term'=>[20=>['custom_label'=>'label','jet_related'=>['a','b']]]];
 $source=file_get_contents(__DIR__.'/bulk-rest-meta-exposure-v1.4.0.snippet');
-check(hash('sha256',$source)==='bc134fb202044b0ade796ebaa3b5d65b9518e54a4e8a57d98a157b95f7dcdec8','Exact candidate bytes');
+check(hash('sha256',$source)==='bdeeff8dd1dc1557292cd4e6d234f68bb14c42b2b3ce5a7b3d50415949c1d259','Exact candidate bytes');
 eval($source);
+$resolve=fn($type,$field)=>fixture_filter('jet-engine/meta-boxes/rest-api/fields/field-type',$type,$field);
+foreach ([true,1,'1','true','yes','on'] as $flag) {
+ check($resolve('string',['type'=>'posts','is_multiple'=>$flag])==='array','Native Posts multiple alias');
+ check($resolve('string',['type'=>'select','is_multiple'=>$flag,'is_array'=>$flag])==='array','Native Select array alias');
+}
+foreach ([false,0,'0','false','off','',null] as $flag) {
+ check($resolve('string',['type'=>'posts','is_multiple'=>$flag])==='string','Single Posts stays string');
+ check($resolve('string',['type'=>'select','is_multiple'=>true,'is_array'=>$flag])==='string','Scalar Select stays string');
+}
+check($resolve('string',['type'=>'posts','multiple'=>false,'is_multiple'=>true])==='string','Conflict retains provider contract');
+check($resolve('integer',['type'=>'posts','is_multiple'=>true])==='integer','Already typed contract unchanged');
+check($resolve('array',['type'=>'select','is_multiple'=>false])==='array','Native array retained');
+check($resolve('string',['type'=>'posts','jet_engine_field_type'=>'taxonomy','is_multiple'=>true])==='string','Taxonomy contract unchanged');
+check($resolve('string',['type'=>'gallery','value_format'=>'url'])==='string','Gallery contract unchanged');
+check($resolve('string',['type'=>'repeater','is_multiple'=>true])==='string','Repeater handled by existing dedicated path');
 $provider=new Jet_Engine_Rest_Post_Meta();
 $native=['object_subtype'=>'tours-and-activities','type'=>'object','single'=>true,'show_in_rest'=>['schema'=>['additionalProperties'=>true],'prepare_callback'=>[$provider,'prepare_object_value']],'sanitize_callback'=>[$provider,'sanitize_repeater_value']];
 $native=fixture_filter('register_meta_args',$native,[],'post','custom_extra_items');

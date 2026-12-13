@@ -137,6 +137,26 @@ add_filter( 'rest_prepare_tours-and-activities', function( $response, $post, $re
 }, 20, 3 );
 
 /**
+ * JetEngine's stored Posts/Select definitions may use is_multiple rather
+ * than multiple. Resolve only explicitly declared list contracts, before
+ * the provider builds its own schema. Preserve ambiguous/conflicting or
+ * already typed contracts, and do not infer multiplicity from stored data.
+ */
+add_filter( 'jet-engine/meta-boxes/rest-api/fields/field-type', static function( $type, $field ) {
+	if ( 'string' !== $type || ! is_array( $field ) ) return $type;
+	if ( ! in_array( $field['type'] ?? '', array( 'posts', 'select' ), true ) ) return $type;
+	if ( ! empty( $field['jet_engine_field_type'] ) && 'taxonomy' === $field['jet_engine_field_type'] ) return $type;
+	$is_true = static function( $value ) {
+		return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true );
+	};
+	// Explicit legacy multiple settings take precedence; conflicts need review.
+	if ( array_key_exists( 'multiple', $field ) || ! $is_true( $field['is_multiple'] ?? false ) ) return $type;
+	// Select can store multi-select choices as a scalar when is_array is off.
+	if ( 'select' === $field['type'] && ! $is_true( $field['is_array'] ?? false ) ) return $type;
+	return 'array';
+}, 20, 2 );
+
+/**
  * Native-first resolver: never overwrite a registration already owned by
  * WordPress or another provider, including deliberately non-REST fields.
  * A global registration is also authoritative for an unregistered subtype.
