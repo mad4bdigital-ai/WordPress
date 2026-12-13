@@ -35461,6 +35461,42 @@
       "needs_new_control": false,
       "review_rationale": "Recognize exactly the historical core Firecrawl grant for retirement-only review on Staging, never for grant creation. Existing live inventory, environment, exact stale set, owner review, OAuth step-up and audit gates remain unchanged. Live ETG read-only inspection showed registered but unmounted capture with missing bridge. PHP lint and staging authority source contract passed; disposable WP fixture added, CI execution still required.",
       "coverage_reuse_rationale": "Existing exact grant reconciliation controls remain applicable. No new grant or authority issued; no live mutation."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agent-registry.php",
+      "source_blob_sha": "3f13f9ae0e750245ea3d18c1d0e1406128648fc2",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/authority-registry-counts-hermetic.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact source comparison to 2da0dd7c68ce80837244a424f569da098c14375d changes only read-only registry counters. One fresh SQL statement preserves enabled agent and subject predicates, all grants and wildcard LIKE semantics. Incomplete or failed aggregate falls back to the original four independent queries. Six hermetic cases verify exact SQL shape, values, query counts, drift, fallback and recovery; original CAS and live truth tests passed. No change to grant admission or mutation authorization. No live database benchmark or authority claim.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "2de55f412c7b482ec1b704394fb56f6f0973233d",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.164 to 0.4.165 after master synchronization; nonauthorizing technical review, no executable bootstrap change.",
+      "prior_source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
     }
   ],
   "code_change_rules": {
