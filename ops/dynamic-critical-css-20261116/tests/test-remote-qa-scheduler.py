@@ -44,4 +44,23 @@ class Scheduler(unittest.TestCase):
     def test_duplicate_denied(self):
         self.queue['jobs'].append(self.queue['jobs'][0])
         with self.assertRaisesRegex(ValueError,'DUPLICATE'):m.jobs(self.queue)
+
+    def test_failure_summary_is_bound_to_job(self):
+        def execute(job):
+            failure=dict(job,contract='mad4b.renderer.browser-failure.v1',publication_authorized=False,
+                receipt_file='failure-'+'a'*64+'.json',codes=['browser_launch_error'],exit_code=4)
+            return dict(job,publication_authorized=False,qa_state='hold_browser_stage',failure=failure)
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100)
+        self.assertEqual(r['failure_codes'],['browser_launch_error'])
+        self.assertEqual(r['failure_exit_code'],4)
+        self.assertEqual(r['state'],'hold_diagnostic')
+        record=next(v for v in self.state['jobs'].values() if v['status']=='hold_diagnostic')
+        self.assertEqual(record['failure_receipt'],r['failure_receipt'])
+    def test_foreign_failure_summary_is_not_persisted(self):
+        def execute(job):
+            return dict(job,publication_authorized=False,qa_state='hold_browser_stage',
+                failure=dict(scope='foreign:staging',path=job['path'],contract='mad4b.renderer.browser-failure.v1',
+                    publication_authorized=False,receipt_file='failure-'+'a'*64+'.json',codes=['browser_launch_error'],exit_code=4))
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100)
+        self.assertNotIn('failure_codes',r)
 if __name__=='__main__':unittest.main()
