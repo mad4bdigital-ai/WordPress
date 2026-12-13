@@ -164,4 +164,37 @@ foreach ( array( 'local', 'development', 'staging', 'production' ) as $environme
     MAD4B_SCP_Policy::$connect = true;
 }
 echo "OAUTH_PLANNER_ENVIRONMENT_PARITY_PASS 4 environments; matching identity, cross-environment denial, grant denial, policy denial\n";
+
+// Exact immutable comparison must not reject valid large GitHub file metadata.
+function wp_safe_remote_get( $url, $args ) {
+    route_check( 0 === strpos( $url, 'https://api.github.com/repos/mad4bdigital-ai/WordPress/' ), 'foreign lineage endpoint' );
+    route_check( true === $args['sslverify'] && 0 === $args['redirection'], 'transport integrity changed' );
+    route_check( ! array_key_exists( 'limit_response_size', $args ), 'fixed byte ceiling still applied' );
+    $GLOBALS['lineage_requests'][] = $url;
+    return array_shift( $GLOBALS['lineage_responses'] );
+}
+function wp_remote_retrieve_response_code( $r ) { return $r['code']; }
+function wp_remote_retrieve_body( $r ) { return $r['body']; }
+$installed = array( 'source_commit_sha' => str_repeat( 'a', 40 ), 'version' => '0.4.166' );
+$target = array( 'source_commit_sha' => str_repeat( 'b', 40 ), 'version' => '0.4.168' );
+$relation = static function ( $responses, $expected ) use ( $installed, $target ) {
+    $GLOBALS['lineage_requests'] = array();
+    $GLOBALS['lineage_responses'] = $responses;
+    route_check( $expected === MAD4B_SCP_Self_Update::native_source_relationship( $installed, $target ), 'lineage result mismatch: ' . $expected );
+    route_check( empty( $GLOBALS['lineage_responses'] ), 'unexpected lineage request count' );
+};
+foreach ( array( 332939, 1048576, 4194304 ) as $bytes ) {
+    $body = json_encode( array( 'status' => 'ahead', 'ahead_by' => 119, 'behind_by' => 0, 'files' => array( array( 'patch' => str_repeat( 'x', $bytes ) ) ) ) );
+    $relation( array( array( 'code' => 200, 'body' => $body ) ), 'target_ahead' );
+    $relation( array( array( 'code' => 200, 'body' => substr( $body, 0, -1 ) ) ), 'unknown' );
+}
+$relation( array( array( 'code' => 200, 'body' => '{"status":"ahead","ahead_by":1,"behind_by":1}' ) ), 'unknown' );
+$relation( array( array( 'code' => 200, 'body' => '{"status":"diverged","ahead_by":1,"behind_by":1}' ) ), 'diverged' );
+$relation( array( array( 'code' => 200, 'body' => '{"status":"behind","ahead_by":0,"behind_by":1}' ) ), 'target_behind' );
+$relation( array( array( 'code' => 403, 'body' => '{}' ) ), 'unknown' );
+$relation( array( array( 'code' => 404, 'body' => '{}' ), array( 'code' => 422, 'body' => str_repeat( 'x', 4096 ) ) ), 'installed_source_unresolvable' );
+$relation( array( array( 'code' => 404, 'body' => '{}' ), array( 'code' => 404, 'body' => '{}' ) ), 'unknown' );
+route_check( 'unknown' === MAD4B_SCP_Self_Update::native_source_relationship( $installed, $target, false ), 'passive UI initiated network request' );
+echo "NATIVE_LINEAGE_LARGE_RESPONSE_PASS\n";
+
 echo "NATIVE_UPDATE_ROUTING_PASS\n";
