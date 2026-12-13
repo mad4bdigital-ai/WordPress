@@ -132,17 +132,37 @@ class Dispatch(unittest.TestCase):
                           ('_PID','42'),('JOB_RESULT','failed')]:
             bad=copy.deepcopy(rows);bad[1][key]=value
             self.assertFalse(m.journal_completed(m.RENDERER,bad,90,210))
+    def test_late_manager_record_is_reobserved_without_worker_start(self):
+        state={'ActiveState':'inactive','Result':'success','ExecMainStartTimestampMonotonic':'0'}
+        with patch.object(m,'props',return_value=state),patch.object(m,'retired',return_value=True),patch.object(m.time,'monotonic_ns',side_effect=[205000,455000]),patch.object(m.time,'sleep') as sleep,patch.object(m,'manager_journal_completed',side_effect=[False,True]) as read,patch.object(m.subprocess,'run') as start:
+            self.assertTrue(m.settled_manager_completion(m.RENDERER,90,200))
+            self.assertEqual(read.call_count,2)
+            sleep.assert_called_once_with(0.25)
+            start.assert_not_called()
+
+    def test_settlement_is_bounded_and_requires_quiescence(self):
+        state={'ActiveState':'inactive','Result':'success','ExecMainStartTimestampMonotonic':'0'}
+        with patch.object(m,'props',return_value=state),patch.object(m,'retired',return_value=True),patch.object(m.time,'monotonic_ns',return_value=201000),patch.object(m.time,'sleep'),patch.object(m,'manager_journal_completed',return_value=False) as read:
+            self.assertFalse(m.settled_manager_completion(m.RENDERER,90,200))
+            self.assertEqual(read.call_count,5)
+        with patch.object(m.time,'monotonic_ns',return_value=2_000_201_000),patch.object(m,'manager_journal_completed') as read:
+            self.assertFalse(m.settled_manager_completion(m.RENDERER,90,200))
+            read.assert_not_called()
+        with patch.object(m,'props',return_value=dict(state,ActiveState='activating')),patch.object(m.time,'monotonic_ns',return_value=201000),patch.object(m,'manager_journal_completed') as read:
+            self.assertFalse(m.settled_manager_completion(m.RENDERER,90,200))
+            read.assert_not_called()
+
     def test_execute_gc_receipt_and_unknown_outcome(self):
         before={'ExecMainStartTimestampMonotonic':'0'}
         after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
         for valid in (True,False):
-            with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(m,'manager_journal_completed',return_value=valid) as evidence:
+            with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(m,'settled_manager_completion',return_value=valid) as evidence:
                 self.assertIs(m.execute(m.RENDERER),valid)
                 evidence.assert_called_once()
     def test_failed_manager_call_not_promoted_by_journal(self):
         before={'ExecMainStartTimestampMonotonic':'0'}
         after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
-        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)),patch.object(m,'manager_journal_completed') as evidence:
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)),patch.object(m,'settled_manager_completion') as evidence:
             self.assertFalse(m.execute(m.RENDERER))
             evidence.assert_not_called()
 
