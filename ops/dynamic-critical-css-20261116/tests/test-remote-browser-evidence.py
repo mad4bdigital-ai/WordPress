@@ -50,4 +50,46 @@ class Evidence(unittest.TestCase):
             r=m.chromium_diagnostics(self.root,{})
         self.assertEqual(r['qa_state'],'deferred_browser_busy')
         run.assert_not_called()
+    def checkpoint_fixture(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        raw=b'a{color:red}';digest=m.ordered.sha(raw)
+        (self.root/(digest+'.css')).write_bytes(raw)
+        artifact=self.root/'ordered-critical-candidate.json'
+        candidate={'contract':'mad4b.public-css.ordered-critical-candidate.v1',
+                   'manifest_sha256':r['manifest_sha256'],'host':'fixture.invalid','path':'/about/',
+                   'observation_count':5,'viewports':[320,390,414,767,768],
+                   'public_route_certificate_issued':False,
+                   'critical_slots':[{'critical_bytes':len(raw),'critical_sha256':digest,'critical_file':digest+'.css'}]}
+        artifact.write_text(json.dumps(candidate))
+        row=m.artifact_row(self.root,r,m.STEPS[0][0],m.STEPS[0][2],0)
+        self.assertTrue(row['artifact_contract_valid'])
+        m.checkpoint_write(self.root,r,[row])
+        return r,row,digest
+
+    def test_checkpoint_resume_skips_completed_capture(self):
+        r,row,_=self.checkpoint_fixture()
+        from unittest.mock import patch,mock_open
+        import subprocess
+        denied=subprocess.CompletedProcess([],75,stdout='DEFER cpu_headroom_insufficient')
+        with patch('builtins.open',mock_open()),patch.object(m.fcntl,'flock'),patch.object(m.subprocess,'run',return_value=denied) as run:
+            result=m.chromium_diagnostics(self.root,r,resume=True)
+        self.assertEqual(result['stages'],[row])
+        self.assertFalse(result['chromium_executed'])
+        self.assertEqual(result['qa_state'],'deferred_resource_budget')
+        self.assertEqual(run.call_count,1)
+
+    def test_checkpoint_artifact_drift(self):
+        r,_,digest=self.checkpoint_fixture()
+        (self.root/(digest+'.css')).write_bytes(b'drift')
+        with self.assertRaisesRegex(ValueError,'ARTIFACT_DRIFT'):m.checkpoint_read(self.root,r)
+
+    def test_checkpoint_scope_change(self):
+        r,_,_=self.checkpoint_fixture()
+        with self.assertRaisesRegex(ValueError,'EXPIRED_OR_CHANGED'):
+            m.checkpoint_read(self.root,dict(r,source_html_sha256='0'*64))
+
+    def test_checkpoint_expiry(self):
+        r,_,_=self.checkpoint_fixture()
+        f=self.root/'qa-checkpoint.json';doc=json.loads(f.read_text());doc['created']=1;f.write_text(json.dumps(doc))
+        with self.assertRaisesRegex(ValueError,'EXPIRED_OR_CHANGED'):m.checkpoint_read(self.root,r)
 if __name__=='__main__':unittest.main()

@@ -12,6 +12,8 @@ import os
 import stat
 import subprocess
 import tempfile
+import time
+import re
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
@@ -56,23 +58,108 @@ def prepare(result,html,files,directory):
         with os.fdopen(fd,'wb') as f:f.write(blob)
     return report
 
-def chromium_diagnostics(directory,report):
-    """Optional bounded anonymous QA; no certificate or publication authority."""
-    steps=[
-        ('capture-ordered-critical.js',390,'ordered-critical-candidate.json'),
-        ('verify-ordered-css.js',260,'browser-parity.json'),
-        ('verify-native-ordered-critical.js',880,'ordered-native-critical-qa.json'),
-    ]
+STEPS=[
+    ('capture-ordered-critical.js',390,'ordered-critical-candidate.json'),
+    ('verify-ordered-css.js',260,'browser-parity.json'),
+    ('verify-native-ordered-critical.js',880,'ordered-native-critical-qa.json'),
+]
+
+def artifact_row(directory,report,script,artifact,exit_code):
+    row={'script':script,'exit_code':exit_code}
+    p=directory/artifact
+    if p.is_file() and not p.is_symlink() and p.stat().st_size<=2_000_000:
+        raw=p.read_bytes();data=json.loads(raw)
+        row.update(artifact_sha256=ordered.sha(raw),artifact_pass=data.get('pass'),
+                   manifest_match=data.get('manifest_sha256')==report['manifest_sha256'])
+        widths=[320,390,414,767,768]
+        if script=='capture-ordered-critical.js':
+            valid=(data.get('contract')=='mad4b.public-css.ordered-critical-candidate.v1'
+                   and data.get('observation_count')==5 and data.get('viewports')==widths
+                   and data.get('public_route_certificate_issued') is False)
+            # The candidate's content-addressed chunks are consumed by later
+            # stages. Revalidate each actual byte, not just the JSON receipt.
+            slots=data.get('critical_slots',[])
+            valid=valid and isinstance(slots,list) and bool(slots)
+            for slot in slots:
+                n=slot.get('critical_bytes');digest=slot.get('critical_sha256')
+                if type(n) is not int or n<0 or n>1048576 or not isinstance(digest,str) or not re.fullmatch('[a-f0-9]{64}',digest):
+                    valid=False;break
+                if n:
+                    f=directory/(digest+'.css')
+                    if slot.get('critical_file')!=f.name or f.is_symlink() or not f.is_file() or f.stat().st_size!=n or ordered.sha(f.read_bytes())!=digest:
+                        valid=False;break
+                elif digest!=ordered.sha(b'') or slot.get('critical_file') is not None:
+                    valid=False;break
+        elif script=='verify-ordered-css.js':
+            valid=(data.get('contract')=='mad4b.ordered-css.browser-parity.qa.v1'
+                   and data.get('widths')==widths and data.get('pass') is True
+                   and data.get('css_certificate_issued') is False)
+        else:
+            candidate=directory/'ordered-critical-candidate.json'
+            valid=(data.get('contract')=='mad4b.public-css.ordered-critical-real-origin-qa.v1'
+                   and [x.get('width') for x in data.get('viewport_results',[])]==widths
+                   and data.get('pass') is True and data.get('smoke_only') is False
+                   and data.get('public_certificate_issued') is False
+                   and candidate.is_file() and not candidate.is_symlink()
+                   and data.get('critical_candidate_sha256')==ordered.sha(candidate.read_bytes())
+                   and data.get('performance_policy_sha256')==ordered.sha((HERE/'tools/performance-policy.json').read_bytes()))
+        row['artifact_contract_valid']=bool(valid and
+            data.get('host')==report['origin'].removeprefix('https://') and
+            data.get('path',data.get('pathname'))==report['route']['path'])
+    return row
+
+def checkpoint_identity(report):
+    source={k:report[k] for k in
+        ('scope','origin','site_uuid','route','source_html_sha256','manifest_sha256','compiled_sha256')}
+    source['qa_tool_sha256']={name:ordered.sha((HERE/'tools'/name).read_bytes()) for name in
+        ('capture-ordered-critical.js','verify-ordered-css.js','verify-native-ordered-critical.js',
+         'assemble.js','lcp-observation-window.js','performance-policy.js','performance-policy.json')}
+    source['checkpoint_contract']='mad4b.renderer.remote-diagnostic-checkpoint.v1'
+    return ordered.sha(ordered.canonical(source))
+
+def checkpoint_read(directory,report):
+    p=directory/'qa-checkpoint.json'
+    if not p.exists():return []
+    if p.is_symlink() or not p.is_file() or p.stat().st_uid!=os.getuid() or p.stat().st_mode&0o077 or p.stat().st_size>65536:
+        raise ValueError('UNTRUSTED_QA_CHECKPOINT')
+    doc=json.loads(p.read_text())
+    if (doc.get('identity')!=checkpoint_identity(report)
+        or type(doc.get('created')) is not int or not 0<=time.time()-doc['created']<=21600
+        or not isinstance(doc.get('stages'),list) or len(doc['stages'])>len(STEPS)):
+        raise ValueError('QA_CHECKPOINT_EXPIRED_OR_CHANGED')
+    for row,(script,_,artifact) in zip(doc['stages'],STEPS):
+        if row!=artifact_row(directory,report,script,artifact,0) or not row.get('artifact_contract_valid') or not row.get('manifest_match'):
+            raise ValueError('QA_CHECKPOINT_ARTIFACT_DRIFT')
+    return doc['stages']
+
+def checkpoint_write(directory,report,stages):
+    p=directory/'qa-checkpoint.json'
+    created=json.loads(p.read_text())['created'] if p.exists() else int(time.time())
+    with tempfile.NamedTemporaryFile(dir=directory,delete=False) as f:
+        name=f.name
+        f.write(ordered.canonical({'identity':checkpoint_identity(report),'created':created,'stages':stages}))
+        f.flush();os.fsync(f.fileno())
+    os.replace(name,p)
+
+
+def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
+    """Preserve only validated diagnostic stages across resource deferrals."""
     result={'chromium_executed':False,'browser_performance_certified':False,'stages':[]}
     with open('/run/lock/mad4b-native-lazy-browser-global.lock','a+') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
             return dict(result,qa_state='deferred_browser_busy')
-        for script,limit,artifact in steps:
+        completed=checkpoint_read(directory,report) if resume else []
+        result['stages']=list(completed)
+        executed=0
+        for script,limit,artifact in STEPS[len(completed):]:
+            if executed>=max_stages:return dict(result,qa_state='checkpoint_ready')
             guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],
                 capture_output=True,text=True,timeout=6)
             if guard.returncode:
                 return dict(result,qa_state='deferred_resource_budget',reason=guard.stdout.strip()[:180])
+            p=directory/artifact
+            if p.exists() or p.is_symlink():p.unlink()
             args=['docker','run','--rm','--pull','never','--user','0:0','--cap-drop','ALL',
                   '--security-opt=no-new-privileges','--pids-limit=250',
                   '--memory=1024m','--cpus=1.3',
@@ -87,33 +174,11 @@ def chromium_diagnostics(directory,report):
                 proc=subprocess.run(args,capture_output=True,text=True,timeout=limit)
             except subprocess.TimeoutExpired:
                 return dict(result,qa_state='hold_browser_timeout',stage=script)
-            p=directory/artifact
-            row={'script':script,'exit_code':proc.returncode}
-            if p.is_file() and not p.is_symlink() and p.stat().st_size<=2_000_000:
-                raw=p.read_bytes();data=json.loads(raw)
-                row.update(artifact_sha256=ordered.sha(raw),artifact_pass=data.get('pass'),
-                           manifest_match=data.get('manifest_sha256')==report['manifest_sha256'])
-            if 'artifact_sha256' in row:
-                widths=[320,390,414,767,768]
-                if script=='capture-ordered-critical.js':
-                    valid=(data.get('contract')=='mad4b.public-css.ordered-critical-candidate.v1'
-                           and data.get('observation_count')==5 and data.get('viewports')==widths
-                           and data.get('public_route_certificate_issued') is False)
-                elif script=='verify-ordered-css.js':
-                    valid=(data.get('contract')=='mad4b.ordered-css.browser-parity.qa.v1'
-                           and data.get('widths')==widths and data.get('pass') is True
-                           and data.get('css_certificate_issued') is False)
-                else:
-                    valid=(data.get('contract')=='mad4b.public-css.ordered-critical-real-origin-qa.v1'
-                           and [x.get('width') for x in data.get('viewport_results',[])]==widths
-                           and data.get('pass') is True and data.get('smoke_only') is False
-                           and data.get('public_certificate_issued') is False)
-                row['artifact_contract_valid']=bool(valid and
-                    data.get('host')==report['origin'].removeprefix('https://') and
-                    data.get('path',data.get('pathname'))==report['route']['path'])
-            result['stages'].append(row)
+            row=artifact_row(directory,report,script,artifact,proc.returncode)
             if proc.returncode or not row.get('manifest_match') or not row.get('artifact_contract_valid'):
-                return dict(result,qa_state='hold_browser_stage',stage=script)
+                return dict(result,qa_state='hold_browser_stage',stage=script,failed_stage=row)
+            result['stages'].append(row);executed+=1
+            if resume:checkpoint_write(directory,report,result['stages'])
     return dict(result,qa_state='diagnostic_stages_completed_not_certified')
 
 
@@ -121,6 +186,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--scope',required=True);p.add_argument('--path',required=True)
     p.add_argument('--qa',action='store_true',help='Run guarded diagnostic Chromium stages; never publish')
+    p.add_argument('--max-stages',type=int,choices=(1,2,3),default=1)
     args=p.parse_args()
     # Fixed root-private diagnostic directory. No live paths or configurable
     # publication destinations. Individual jobs are created exclusively.
@@ -128,6 +194,10 @@ def main():
     root.mkdir(mode=0o700,exist_ok=True)
     if root.resolve()!=root or root.stat().st_uid!=os.getuid() or stat.S_IMODE(root.stat().st_mode)!=0o700:
         raise ValueError('PRIVATE_DIAGNOSTIC_ROOT_REQUIRED')
+    if args.qa:
+        guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],capture_output=True,text=True,timeout=6)
+        if guard.returncode:
+            print(json.dumps({'scope':args.scope,'path':args.path,'qa_state':'deferred_resource_budget','reason':guard.stdout.strip(),'chromium_executed':False,'publication_authorized':False}));return
     with tempfile.TemporaryDirectory(prefix='prepare-',dir=root) as tmp:
         directory=Path(tmp);report={}
         def snapshot(result,html,files):report.update(prepare(result,html,files,directory))
@@ -145,7 +215,28 @@ def main():
         if 'PASS_SOURCE_HTML_ORDER' not in checked.stdout:raise ValueError('BROWSER_INPUT_VALIDATION_MISSING')
         report['browser_input_validation_passed']=True
         report['chromium_executed']=False
-        if args.qa:report.update(chromium_diagnostics(directory,report))
+        if args.qa:
+            # Snapshot identity includes exact HTML, manifest, scope and route.
+            # Never reuse stages for a different or expired source snapshot.
+            key=checkpoint_identity(report)
+            job=root/('qa-'+key)
+            job.mkdir(mode=0o700,exist_ok=True)
+            if job.resolve()!=job or job.stat().st_uid!=os.getuid() or stat.S_IMODE(job.stat().st_mode)!=0o700:
+                raise ValueError('PRIVATE_CHECKPOINT_ROOT_REQUIRED')
+            lock_fd=os.open(job/'job.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+            with os.fdopen(lock_fd,'a+') as job_lock:
+                fcntl.flock(job_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                for src in directory.iterdir():
+                    dest=job/src.name
+                    if dest.is_symlink():raise ValueError('CHECKPOINT_INPUT_SYMLINK')
+                    if dest.exists():
+                        if not dest.is_file() or dest.read_bytes()!=src.read_bytes():
+                            raise ValueError('CHECKPOINT_INPUT_DRIFT')
+                    else:
+                        fd=os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+                        with os.fdopen(fd,'wb') as f:f.write(src.read_bytes())
+                report.update(chromium_diagnostics(job,report,resume=True,max_stages=args.max_stages))
+                report['checkpoint_id']=key
         print(json.dumps(report,sort_keys=True))
 
 if __name__=='__main__':main()
