@@ -873,6 +873,42 @@
       ],
       "review_rationale": "Exact numeric-only successor 0.4.160 to 0.4.161; original historical records unchanged. Bootstrap tests 15/15 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
       "prior_source_blob_sha": "a9f2a1887c828efdc3be00d5f8f16c9ce1546b56"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "9c98c0f3677c82121a3659ae67ac33c56250e78b",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.161 to 0.4.162; original historical records unchanged. Bootstrap tests 16/16 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "f28d7597f4387fc4579dd12a2956d043d44fdfd9"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "c90a2119090bc4590b237243e99ad9eb7b1c736c",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.161 to 0.4.162; original historical records unchanged. Bootstrap tests 16/16 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "prior_source_blob_sha": "941ec610c52367c9bc2df21118be2bbf2995bdee"
     }
   ]
 }
