@@ -32,6 +32,18 @@ class Dispatch(unittest.TestCase):
         self.assertFalse(second['certificate_verified'])
     def test_no_pending_renderer(self):
         self.assertEqual(self.tick(pending=False)['unit'],m.ASSET)
+    def test_new_environment_queue_entries_get_opportunities(self):
+        for env in ('staging','production','development','local'):
+            queue={'contract':'mad4b.renderer.remote-qa-queue.v1',
+                   'jobs':[{'scope':'fixture:'+env,'path':'/public/'}]}
+            state={'contract':m.STATE_CONTRACT,'jobs':{}}
+            with patch.object(m,'read_private',side_effect=[queue,state]):
+                self.assertTrue(m.renderer_pending(100))
+    def test_empty_registered_queue_is_not_dispatched(self):
+        queue={'contract':'mad4b.renderer.remote-qa-queue.v1','jobs':[]}
+        state={'contract':m.STATE_CONTRACT,'jobs':{}}
+        with patch.object(m,'read_private',side_effect=[queue,state]):
+            self.assertFalse(m.renderer_pending(100))
     def test_pre_dispatch_persisted(self):
         self.tick()
         self.assertEqual(self.saved[0]['inflight']['unit'],self.calls[0])
