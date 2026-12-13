@@ -42,9 +42,9 @@ def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
     if not candidates:return None,'idle'
     return min(candidates)[2],'ready'
 
-def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execute,*,apply=False,timers_retired=False):
+def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execute,*,apply=False,timers_retired=False,clock=None):
     unit,reason=select(state,properties,renderer_pending,now,slot_busy,resource_ok)
-    result={'contract':CONTRACT,'state':reason,'unit':unit,'execution_performed':False,'certificate_verified':False}
+    result={'contract':CONTRACT,'state':reason,'unit':unit,'execution_performed':False,'dispatch_attempted':False,'timers_retired':timers_retired,'certificate_verified':False}
     if unit is None or not apply:return result
     if not timers_retired:return dict(result,state='hold_original_timers_active')
     state['inflight']={'unit':unit,'started_at':now}
@@ -53,11 +53,12 @@ def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execut
     # dispatch intent. Do not replay it automatically.
     try:ok=execute(unit)
     except (OSError,ValueError,subprocess.SubprocessError):ok=False
-    if ok is not True:return dict(result,state='hold_uncertain_dispatch',execution_performed=True)
-    state['jobs'][unit]={'last_attempt':now,'due':now+INTERVALS[unit]}
+    if ok is not True:return dict(result,state='hold_uncertain_dispatch',dispatch_attempted=True,execution_performed=None)
+    finished=max(now,int(clock())) if clock is not None else now
+    state['jobs'][unit]={'last_attempt':now,'due':finished+INTERVALS[unit]}
     state['inflight']=None
     save(state)
-    return dict(result,state='worker_returned_not_certified',execution_performed=True)
+    return dict(result,state='worker_returned_not_certified',dispatch_attempted=True,execution_performed=True)
 
 def props(unit,*fields):
     raw=subprocess.check_output(['systemctl','show',unit,*[a for f in fields for a in ('-p',f)]],text=True,timeout=10)
@@ -109,12 +110,12 @@ def main():
         except FileNotFoundError:state=initial()
         now=int(time.time())
         result=tick(state,workers(),renderer_pending(now),now,observe_slot()['slot_busy'],
-            resource_ok(),atomic,execute,apply=a.dispatch,timers_retired=retired())
+            resource_ok(),atomic,execute,apply=a.dispatch,timers_retired=retired(),clock=time.time)
         print(json.dumps(result,sort_keys=True))
     if not a.dispatch:
         run();return
     st=ROOT.stat()
-    if ROOT.resolve()!=ROOT or st.st_uid!=0 or (st.st_mode&0o777)!=0o700:
+    if ROOT.resolve()!=ROOT or not ROOT.is_dir() or st.st_uid!=0 or (st.st_mode&0o777)!=0o700:
         raise ValueError('PRIVATE_DISPATCH_ROOT_REQUIRED')
     with os.fdopen(os.open(ROOT/'dispatch.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600),'a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
