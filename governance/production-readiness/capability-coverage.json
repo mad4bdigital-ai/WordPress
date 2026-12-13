@@ -35556,6 +35556,68 @@
       "live_evidence_required": true,
       "review_rationale": "Classify only exact reviewed UAEL 1.45.4 admin REST registrations while AI surfaces disabled. Verify source SHA256, methods, callback and permission identity. Unknown or changed endpoints remain foreign; no authorization or grant changes.",
       "execution_note": "Exact original vendor source verified by SHA256 and exercised locally; CI fixture rejects unreviewed source and negative cases. Existing lifecycle, semantic risk and bounds tests pass. No deployment authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-planning-guard.php",
+      "source_blob_sha": "fb6a1e750be2805e8412f426f63160aaefae9661",
+      "prior_source_blob_sha": "89f531451a78bcc26d103ca018761e8a6c962ef6",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php",
+        "tests/staging-write-planning-guard-original-hermetic.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact nonauthorizing source change; no new permission or deployment authorization.",
+      "review_rationale": "Extract the unchanged OAuth initiator admission predicate and expose its result as a nonauthorizing current-request observation. No alternative agent, grant, ticket or ownership is admitted. Report effective environment without expanding Developer scope; exercise the original delegated-agent predicate for all four WordPress environments."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "8c11aba7b9ba339a5b275bb0285d48d737478e54",
+      "prior_source_blob_sha": "49d5fc7c86cd7220a96434160ec10f3e1e66d3de",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact nonauthorizing source change; no new permission or deployment authorization.",
+      "review_rationale": "Distinguish stored authority readiness from OAuth planner predicate failure in native update route guidance. Explicit denial suppresses proposed remote execution; unknown observations remain unverified. Plan identity and execution authority remain unchanged."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "9c1242475ae98558f00e3e809afb3563a9fbe948",
+      "prior_source_blob_sha": "d0f28a4ddb69be9a08ea07a6073af10523da69f5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover the exact nonauthorizing source change; no new permission or deployment authorization.",
+      "review_rationale": "Numeric-only successor 0.4.166 to 0.4.167; no executable bootstrap behavior change."
     }
   ],
   "code_change_rules": {
