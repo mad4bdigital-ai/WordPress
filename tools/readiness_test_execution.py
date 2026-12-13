@@ -116,6 +116,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     # Offline audit snapshot fixture: fake SQL reads; no site or provider access.
     'wp-content/plugins/mad4b-site-control-plane/tests/audit-checkpoint-snapshot-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-registry-counts-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/managed-skills-heartbeat-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-runtime-recovery-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/provider-version-neutral-read-runtime.php',
@@ -913,6 +914,9 @@ EXACT_STANDALONE_RECEIPTS = {
     ),
     'tests/presentation-responsive-adapter-hermetic.php': (
         'PRESENTATION_RESPONSIVE_ADAPTER: PASS native ranges, authored switchers, boundary, comparison and stale context',
+    ),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-registry-counts-hermetic.php': (
+        'AUTHORITY_REGISTRY_COUNTS: PASS (6 cases; normal queries 4 to 1)',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/live-truth-dynamic-subject-policy-runtime.php': (
         'LIVE_TRUTH_DYNAMIC_SUBJECT_POLICY: PASS (3 cases)',
