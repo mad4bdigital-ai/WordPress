@@ -137,4 +137,11 @@ class Evidence(unittest.TestCase):
         with patch.object(m.subprocess,'run',return_value=allowed),patch('builtins.open',mock_open()),patch.object(m.fcntl,'flock') as acquire:
             self.assertIsNone(m.qa_preflight('fixture:staging','/about/'))
         acquire.assert_called_once()
+    def test_legacy_capture_index_error_classified(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        f=m.failure_receipt(self.root,r,'capture-ordered-critical.js',1,b'',
+            b"Error: ENOENT: no such file or directory, open '/out/capture-index.json'")
+        self.assertEqual(f['codes'],['legacy_capture_index_missing'])
+        self.assertFalse(f['publication_authorized'])
+        self.assertNotIn('/out/capture-index.json',(self.root/f['receipt_file']).read_text())
 if __name__=='__main__':unittest.main()
