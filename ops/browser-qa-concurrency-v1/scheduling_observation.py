@@ -143,6 +143,9 @@ def observe():
     slot=observe_slot()
     result=observation(timers,props,journals,now,os.getloadavg()[0],slot_busy=slot['slot_busy'])
     result['slot_observation']=slot
+    from renderer_queue_observation import observe as observe_renderer
+    result['remote_renderer_observation']=observe_renderer(timers,props,int(time.time()))
+
     result['direct_worker_observation']=direct_observation(timers,props,journals,workers,now)
     result['direct_worker_count']=len(result['direct_worker_observation'])
     from coverage_observation import observe as observe_coverage
