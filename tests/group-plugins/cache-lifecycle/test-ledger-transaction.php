@@ -68,6 +68,26 @@ ck($c::queue_urls([$url],'page_dependency_origin')===[$url]&&$wpdb->rows[$key]['
 $events=[];$out=$c::recover_ready_delivery();
 ck($out['entered']===0&&$wpdb->rows[$key]['delivery_state']==='READY'&&!in_array('litespeed_purge_url',$events),'CLI recovery cannot consume web-only intent');
 ck($c::deliver_page_dependency_web()['state']==='WEB_DELIVERY_UNAVAILABLE','CLI does not impersonate web request');
+reset_db();
+$first=$c::queue_renderer_origin($url,null);
+ck($first['state']==='QUEUED'&&$first['route']===$wpdb->rows[$key]&&$first['route']['delivery_state']==='READY','renderer CAS creates one exact durable revision');
+$rev=$first['route']['revision'];$events=[];
+ck($c::queue_renderer_origin($url,null)['state']==='REVISION_CONFLICT'&&$wpdb->rows[$key]['revision']===$rev&&!in_array('litespeed_purge_url',$events),'second absent observation cannot replace first committed revision');
+foreach(['READY','ENTERED','UNCERTAIN','UNKNOWN'] as $delivery){
+ $wpdb->rows[$key]['delivery_state']=$delivery;$before=$wpdb->rows;
+ ck($c::queue_renderer_origin($url,$rev)['state']==='ACTIVE_OR_UNKNOWN_INTENT'&&$wpdb->rows===$before,'renderer cannot overwrite '.$delivery);
+}
+$wpdb->rows[$key]['delivery_state']='HOOK_RETURNED';
+$second=$c::queue_renderer_origin($url,$rev);
+ck($second['state']==='QUEUED'&&$second['route']['revision']!==$rev&&$wpdb->rows[$key]===$second['route'],'exact returned revision permits new renderer phase');
+ck($c::queue_renderer_origin($url,$rev)['state']==='REVISION_CONFLICT','stale completed revision cannot overwrite next phase');
+ck($c::queue_renderer_origin('https://foreign.invalid/tour/',null)['state']==='INVALID_INTENT','renderer CAS rejects foreign URL');
+ck($c::queue_renderer_origin($url,'bad')['state']==='INVALID_INTENT','renderer CAS rejects malformed revision');
+reset_db('commit');
+ck($c::queue_renderer_origin($url,null)['state']==='LEDGER_UNCONFIRMED'&&$wpdb->rows===[]&&!in_array('litespeed_purge_url',$events),'renderer CAS commit failure never authorizes delivery');
+reset_db();$wpdb->tx=true;
+ck($c::queue_renderer_origin($url,null)['state']==='LEDGER_UNAVAILABLE'&&$events===[],'renderer CAS preserves external transaction');
+
 reset_db();$c::queue_urls([$url]);
 $revision=$wpdb->rows[$key]['revision'];
 $events=[];ck(!$ack->invoke(null,$key,'stale','VERIFIED',[])&&$events===['START TRANSACTION','ROLLBACK'],'stale ack rolls back without effects');

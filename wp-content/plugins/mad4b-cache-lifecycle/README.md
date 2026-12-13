@@ -151,3 +151,7 @@ activation, cache purge, policy changes or automatic deletion is introduced.
 ## 1.0.27 site-neutral origin selection
 
 The local WordPress option `mad4b_cache_origin_provider_v1` accepts `auto` (default), `path_generation` (FastCGI generation coordinator), or `native_litespeed_web` (native LiteSpeed deferred URL delivery). Every installation supports both adapter choices regardless of company or environment. Auto preserves the existing socket-first precedence. Explicit selection of an unavailable adapter holds rather than dispatching a purge to another provider. Status reports supported and observed available adapters separately from selection; neither selection nor durable enqueue verifies a fresh response. No server software installation or live settings change is implied. The separate public CSS renderer still needs its provider-specific release integration qualified.
+
+## 1.0.28 renderer origin CAS
+
+Renderer requests compare the previously observed route revision inside the native ledger transaction before creating a deferred origin intent. Active or unknown delivery states cannot be overwritten by this renderer-only operation. Concurrent stale requests fail without issuing a provider hook; general content invalidation retains its existing semantics. Live provider behavior still requires independent qualification.

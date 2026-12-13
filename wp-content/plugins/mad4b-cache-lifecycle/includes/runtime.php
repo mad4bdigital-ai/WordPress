@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.27';
+ const VERSION='1.0.28';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -1109,6 +1109,31 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!$ok)return [];
   if($reason!=='page_dependency_origin')self::deliver_ready_rows($created,12);
   return $safe; // Durable enqueue, not a provider receipt.
+ }
+ /** Renderer-specific compare-and-swap. The observed revision is a
+  * precondition, not authority to overwrite an in-flight route intent.
+  * General content invalidation keeps its own existing enqueue semantics.
+  */
+ public static function queue_renderer_origin(string $url,?string $expected):array {
+  if(!self::safe_url($url)||($expected!==null&&!preg_match('/^[a-f0-9]{24}$/D',$expected)))
+   return ['state'=>'INVALID_INTENT','route'=>null];
+  if(self::ledger_connection(false)===null)return ['state'=>'LEDGER_UNAVAILABLE','route'=>null];
+  add_option(self::OPTION,[],'','no');
+  $key=self::key($url);$created=self::build_route_intents([$url],'page_dependency_origin');
+  $result=['state'=>'LEDGER_UNCONFIRMED','route'=>null];
+  $ok=self::mutate_route_ledger(static function(array $rows)use($key,$url,$expected,$created,&$result){
+   $present=array_key_exists($key,$rows);$old=$rows[$key]??null;
+   if(($present&&(!is_array($old)||($old['url']??null)!==$url||
+      !is_string($old['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$old['revision'])))||
+      ($present?($old['revision']!==$expected):($expected!==null))){
+    $result=['state'=>'REVISION_CONFLICT','route'=>null];return null;
+   }
+   if($present&&($old['delivery_state']??null)!=='HOOK_RETURNED'){
+    $result=['state'=>'ACTIVE_OR_UNKNOWN_INTENT','route'=>null];return null;
+   }
+   $rows[$key]=$created[$key];return $rows;
+  });
+  return $ok?['state'=>'QUEUED','route'=>$created[$key]]:$result;
  }
  /** Read authoritative pending rows even if the options object cache is stale. */
  public static function read_route_ledger():?array {

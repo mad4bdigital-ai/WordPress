@@ -125,11 +125,16 @@ def status(selected=provider,**kw):
 fresh={'status':200,'litespeed':'miss','age':'0','cf_cache':'dynamic','content_type':'text/html',
        'content_revision':row['revision'],'body_sha256':'c'*64}
 def exercise(responses,observations,checkpoint=None):
- calls=[];reads=[];saved=[]
- def call(php,h,p,action):
+ calls=[];reads=[];saved=[];observed_revision=[None]
+ def call(php,h,p,action,*expected):
   assert (php,h,p)==('fixture-php',host,path)
   calls.append(action)
-  return deepcopy(responses.pop(0))
+  if action=='queue':
+   assert expected==(observed_revision[0],)
+  else:assert not expected
+  response=deepcopy(responses.pop(0))
+  if action=='status':observed_revision[0]=(response.get('route') or {}).get('revision')
+  return response
  def observe(h,p):
   assert (h,p)==(host,path)
   reads.append('public')
@@ -157,8 +162,14 @@ out,calls,reads,rotations=exercise([status('unavailable')],[])
 ok('unavailable explicit selection never falls back',out=='selected-origin-provider-unavailable' and rotations==0)
 out,calls,reads,rotations=exercise([status(route=row),status(route=delivered),status(route=delivered)],[fresh])
 ok('existing READY intent resumes without enqueue',calls==['status','status','status'] and reads==['delivery','public'] and out['content_revision_verified'])
-out,calls,reads,rotations=exercise([status(),status(blocked=True,route=row),status(route=delivered),status(route=delivered)],[fresh])
-ok('competing READY intent resumes without another enqueue',calls.count('queue')==1 and out['content_revision_verified'])
+out,calls,reads,rotations=exercise([status(),status(queued=False,intent_state='REVISION_CONFLICT')],[])
+ok('competing new intent is not silently adopted',out=='native-litespeed-concurrent-enqueue-conflict' and calls==['status','queue'] and not reads)
+previous=dict(delivered,revision='b'*24)
+out,calls,reads,rotations=exercise([status(route=previous),status(queued=True,route=row),status(route=delivered),status(route=delivered)],[fresh])
+ok('new phase passes the exact previously observed revision into native CAS',out['content_revision_verified'] and calls==['status','queue','status','status'])
+out,calls,reads,rotations=exercise([status(route=delivered),status(queued=True,route=row)],[])
+ok('same revision cannot be represented as a new committed phase',out=='native-litespeed-intent-not-confirmed' and not reads)
+
 out,calls,reads,rotations=exercise([status(route=dict(row,reason='content_change'))],[])
 ok('foreign active intent is not claimed',out=='native-litespeed-foreign-pending-intent' and calls==['status'] and not reads)
 out,calls,reads,rotations=exercise([status(route=dict(row,delivery_state='UNCERTAIN'))],[])

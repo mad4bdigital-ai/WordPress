@@ -94,7 +94,7 @@ def rotate(root,path):
         or reply.get("versioned")!=1):
         raise ValueError("selective-cache-generation-not-acknowledged")
     return reply
-def native_call(php,host,path,action):
+def native_call(php,host,path,action,expected=None):
     """Use the installed WordPress owner, not a second provider selector."""
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',php):
         raise ValueError('invalid-wordpress-runtime')
@@ -109,12 +109,12 @@ def native_call(php,host,path,action):
         'if(!is_callable([$c,"read_route_ledger"])||!$c::safe_url($url)){echo "{}";return;}'
         '$rows=$c::read_route_ledger();if(!is_array($rows)){echo "{}";return;}'
         '$key=$c::key($url);$old=$rows[$key]??null;'
-        +('if(is_array($old)&&in_array($old["delivery_state"]??null,["READY","ENTERED","UNCERTAIN"],true))'
-          '{$out["blocked"]=true;}else{'
-          '$queued=$c::queue_urls([$url],"page_dependency_origin");'
-          '$rows=$c::read_route_ledger();$new=is_array($rows)?($rows[$key]??null):null;'
-          '$out["queued"]=$queued===[$url]&&is_array($new)&&($new["revision"]??null)!==($old["revision"]??null);'
-          '$old=$new;}' if action=='queue' else '')
+        +('if(($out["available"]["native_litespeed_web"]??false)!==true){echo wp_json_encode($out);return;}'
+          'if(!is_callable([$c,"queue_renderer_origin"])){echo "{}";return;}'
+          '$intent=$c::queue_renderer_origin($url,'+json.dumps(expected)+');'
+          '$out["intent_state"]=$intent["state"];'
+          '$out["queued"]=$intent["state"]==="QUEUED";'
+          '$old=$intent["route"];' if action=='queue' else '')
         +'$out["route"]=$old;}echo wp_json_encode($out,JSON_UNESCAPED_SLASHES);')
     result=subprocess.run(['docker','exec',php,'wp','--allow-root','eval',code],
                           check=True,capture_output=True,text=True,timeout=12)
@@ -177,10 +177,14 @@ def release(root,host,path,php,call=native_call,observe=public_observation,
     elif row.get('delivery_state') in active:
         if not exact(row):raise ValueError('native-litespeed-foreign-pending-intent')
     else:
-        queued=call(php,host,path,'queue')
+        expected=row.get('revision') if row else None
+        if row and (not isinstance(expected,str) or not re.fullmatch(r'[a-f0-9]{24}',expected)):
+            raise ValueError('native-litespeed-invalid-previous-revision')
+        queued=call(php,host,path,'queue',expected)
         row=row_for(queued)
-        if not exact(row) or not (queued.get('queued') is True or
-            (queued.get('blocked') is True and row.get('delivery_state') in active)):
+        if queued.get('intent_state')=='REVISION_CONFLICT':
+            raise ValueError('native-litespeed-concurrent-enqueue-conflict')
+        if not exact(row) or queued.get('queued') is not True or row['revision']==expected:
             raise ValueError('native-litespeed-intent-not-confirmed')
     revision=row['revision']
     save(revision)
