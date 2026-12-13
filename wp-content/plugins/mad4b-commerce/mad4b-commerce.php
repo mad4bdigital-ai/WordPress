@@ -180,3 +180,7 @@ add_action('plugins_loaded',static function():void{
 // Preserve the original tour-origin callback and its edit_post guard.
 require_once __DIR__.'/modules/presentation/native-tour-origin-loader.php';
 add_action('plugins_loaded',[MAD4B_Native_Tour_Origin_Loader_V1::class,'boot'],28);
+
+// Native Extra display preserves the existing Commerce-mode presentation owner.
+require_once __DIR__.'/modules/presentation/native-extra-display-loader-v1.php';
+add_action('plugins_loaded',[MAD4B_Native_Extra_Display_Loader_V1::class,'boot'],29);
