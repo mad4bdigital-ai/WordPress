@@ -1,4 +1,4 @@
-"""Opt-in staging dispatch through existing systemd workers; no new browser owner.
+"""Opt-in dispatch through explicitly enrolled systemd workers; no new browser owner.
 
 Preview is the default. Applying requires a private state directory and both
 original timers disabled and inactive. Existing worker resource checks and
@@ -99,7 +99,11 @@ def renderer_pending(now):
     try:state=read_private(RENDERER_ROOT/'state.json')
     except FileNotFoundError:state={'contract':STATE_CONTRACT,'jobs':{}}
     observed=project(queue,state,now)
-    return bool(observed['pending_review_order'])
+    # An explicitly queued new environment has no historical state until
+    # the worker runs. Give it an opportunity; the worker still validates
+    # identity and initializes its own record, not the observation layer.
+    return bool(observed['pending_review_order'] or
+                any(row['state']=='unobserved' for row in observed['jobs']))
 
 def atomic(state):
     with tempfile.NamedTemporaryFile(dir=ROOT,delete=False) as f:
