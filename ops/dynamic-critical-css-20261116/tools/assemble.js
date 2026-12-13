@@ -2,20 +2,6 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const out=process.env.MAD4B_OUTPUT||'/out';
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
-const index=JSON.parse(fs.readFileSync(path.join(out,'capture-index.json'),'utf8'));
-const device={
- 'mad4b.mobile-critical.capture.v1':'mobile',
- 'mad4b.desktop-critical.capture.v1':'desktop',
-}[index.contract];
-if(!device||(index.device!==undefined&&index.device!==device)||(device==='desktop'&&index.device!==device))
- throw Error('UNRECOGNIZED_CAPTURE_DEVICE');
-const {readPlan,sameWidths,assertPlan}=require('./desktop-breakpoint-plan');
-const viewportPlan=device==='desktop'?readPlan(out,index.host):null;
-if(viewportPlan)assertPlan(index.viewport_plan,viewportPlan);
-const VP=require('./viewport-plan');
-const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
-if(device==='desktop'&&plan)throw Error('MOBILE_PLAN_ON_DESKTOP');
-if(device==='mobile'){VP.bind(plan,index);if(plan)VP.complete(plan,index.widths);}
 function unionRanges(ranges){
  ranges=ranges.filter(x=>Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end>x.start).sort((a,b)=>a.start-b.start);
  let r=[];for(const x of ranges){let p=r.at(-1);if(p&&x.start<=p.end){p.end=Math.max(p.end,x.end)}else r.push({start:x.start,end:x.end});}return r;
@@ -95,6 +81,22 @@ function assemble(source,rangeSet){
  const css=scan(0,source.length).join('\n');
  return {css,stats:{sourceBytes:Buffer.byteLength(source),usedRanges:used.length,selected,atRules,all,failed}};
 }
+
+function main(){
+const index=JSON.parse(fs.readFileSync(path.join(out,'capture-index.json'),'utf8'));
+const device={
+ 'mad4b.mobile-critical.capture.v1':'mobile',
+ 'mad4b.desktop-critical.capture.v1':'desktop',
+}[index.contract];
+if(!device||(index.device!==undefined&&index.device!==device)||(device==='desktop'&&index.device!==device))
+ throw Error('UNRECOGNIZED_CAPTURE_DEVICE');
+const {readPlan,sameWidths,assertPlan}=require('./desktop-breakpoint-plan');
+const viewportPlan=device==='desktop'?readPlan(out,index.host):null;
+if(viewportPlan)assertPlan(index.viewport_plan,viewportPlan);
+const VP=require('./viewport-plan');
+const plan=VP.read(process.env.MAD4B_VIEWPORT_PLAN);
+if(device==='desktop'&&plan)throw Error('MOBILE_PLAN_ON_DESKTOP');
+if(device==='mobile'){VP.bind(plan,index);if(plan)VP.complete(plan,index.widths);}
 let candidates=[],errors=[];
 const groups={};
 for(const row of index.scenarios){
@@ -136,3 +138,7 @@ const manifest={contract:'mad4b.'+device+'-critical.candidates.v1',device,host:i
 fs.writeFileSync(path.join(out,'candidates.json'),JSON.stringify(manifest,null,2));
 console.log('ASSEMBLE_DONE',JSON.stringify({candidates:candidates.length,errors:errors.length}));
 if(errors.length)process.exitCode=2;
+
+}
+module.exports={assemble};
+if(require.main===module)main();
