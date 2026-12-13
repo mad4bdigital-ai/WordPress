@@ -109,4 +109,32 @@ class Evidence(unittest.TestCase):
         self.assertEqual(f['codes'],['stage_timeout'])
         self.assertEqual(f['stdout_bytes'],7)
         self.assertIsNone(f['exit_code'])
+
+    def test_preflight_busy_skips_source(self):
+        from unittest.mock import patch
+        import subprocess
+        allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
+        with patch.object(m.subprocess,'run',return_value=allowed),patch.object(m,'browser_slot_available',return_value=False):
+            r=m.qa_preflight('fixture:staging','/about/')
+        self.assertEqual(r['qa_state'],'deferred_browser_busy')
+        self.assertEqual(r['reason'],'shared_browser_slot_busy_before_source')
+        self.assertFalse(r['chromium_executed'])
+        self.assertFalse(r['publication_authorized'])
+
+    def test_preflight_budget_before_lock(self):
+        from unittest.mock import patch
+        import subprocess
+        denied=subprocess.CompletedProcess([],75,stdout='DEFER')
+        with patch.object(m.subprocess,'run',return_value=denied),patch.object(m,'browser_slot_available') as probe:
+            r=m.qa_preflight('fixture:staging','/about/')
+        probe.assert_not_called()
+        self.assertEqual(r['qa_state'],'deferred_resource_budget')
+
+    def test_preflight_available_is_only_advisory(self):
+        from unittest.mock import patch,mock_open
+        import subprocess
+        allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
+        with patch.object(m.subprocess,'run',return_value=allowed),patch('builtins.open',mock_open()),patch.object(m.fcntl,'flock') as acquire:
+            self.assertIsNone(m.qa_preflight('fixture:staging','/about/'))
+        acquire.assert_called_once()
 if __name__=='__main__':unittest.main()
