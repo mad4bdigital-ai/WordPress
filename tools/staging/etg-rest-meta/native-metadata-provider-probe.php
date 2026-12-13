@@ -33,13 +33,17 @@ foreach ($records as [$subtype, $field, $before]) {
     $key = $field['name'];
     $rest = $object->get_rest_schema($after);
     $schema = is_array($rest) ? ($rest['schema'] ?? ['type'=>$after]) : ['type'=>$after];
-    $rows = $wpdb->get_col($wpdb->prepare(
+    $rows = $wpdb->get_results($wpdb->prepare(
         "SELECT m.meta_value FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE p.post_type=%s AND m.meta_key=%s", $subtype, $key
-    ));
+    ), ARRAY_A);
     if ($wpdb->last_error) throw new RuntimeException('Metadata read failed');
     $shapes = [];
     $invalid = 0;
-    foreach ($rows as $raw) {
+    // get_col() calls get_var(), which converts empty strings to null.
+    // Preserve the exact SQL value; never coalesce missing and null.
+    foreach ($rows as $row) {
+        if (!array_key_exists('meta_value', $row)) throw new RuntimeException('Missing metadata column');
+        $raw = $row['meta_value'];
         $value = maybe_unserialize($raw);
         $shape = is_array($value) ? (empty($value) ? 'empty_array' : (array_is_list($value) ? 'list' : 'map')) : ($value === '' ? 'empty_string' : gettype($value));
         $shapes[$shape] = ($shapes[$shape] ?? 0) + 1;
