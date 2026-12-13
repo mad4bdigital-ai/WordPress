@@ -5,7 +5,7 @@ No wildcard, query, guessed URL or remote request is accepted. This is
 required before capturing a new page (fresh market/CSS headers), and after
 publishing its independent page certificate (fresh Ready:1 public HTML).
 """
-import hashlib,http.client,importlib.util,json,os,pathlib,re,socket,stat,subprocess,sys,tempfile
+import secrets,fcntl,hashlib,http.client,importlib.util,json,os,pathlib,re,socket,stat,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("public_queue",ROOT/"public-route-queue.py")
@@ -94,7 +94,7 @@ def rotate(root,path):
         or reply.get("versioned")!=1):
         raise ValueError("selective-cache-generation-not-acknowledged")
     return reply
-def native_call(php,host,path,action,expected=None):
+def native_call(php,host,path,action,expected=None,revision=None):
     """Use the installed WordPress owner, not a second provider selector."""
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',php):
         raise ValueError('invalid-wordpress-runtime')
@@ -111,9 +111,9 @@ def native_call(php,host,path,action,expected=None):
         '$key=$c::key($url);$old=$rows[$key]??null;'
         +('if(($out["available"]["native_litespeed_web"]??false)!==true){echo wp_json_encode($out);return;}'
           'if(!is_callable([$c,"queue_renderer_origin"])){echo "{}";return;}'
-          '$intent=$c::queue_renderer_origin($url,'+json.dumps(expected)+');'
+          '$intent=$c::queue_renderer_origin($url,'+json.dumps(expected)+','+json.dumps(revision)+');'
           '$out["intent_state"]=$intent["state"];'
-          '$out["queued"]=$intent["state"]==="QUEUED";'
+          '$out["queued"]=in_array($intent["state"],["QUEUED","REPLAYED"],true);'
           '$old=$intent["route"];' if action=='queue' else '')
         +'$out["route"]=$old;}echo wp_json_encode($out,JSON_UNESCAPED_SLASHES);')
     result=subprocess.run(['docker','exec',php,'wp','--allow-root','eval',code],
@@ -149,7 +149,7 @@ def trigger_delivery(host,path):
     return public_observation(host,path,delivery=True)
 
 def release(root,host,path,php,call=native_call,observe=public_observation,
-            trigger=trigger_delivery,checkpoint=None,save=lambda _revision:None):
+            trigger=trigger_delivery,checkpoint=None,save=lambda _intent:None):
     status=call(php,host,path,'status')
     selected=status.get('selected')
     if status.get('available',{}).get(selected) is not True:
@@ -171,23 +171,38 @@ def release(root,host,path,php,call=native_call,observe=public_observation,
                 and isinstance(row.get('revision'),str) and re.fullmatch(r'[a-f0-9]{24}',row['revision']))
     row=row_for(status)
     active=('READY','ENTERED','UNCERTAIN')
-    if checkpoint is not None:
+    if isinstance(checkpoint,str):
+        # A previously acknowledged v1 checkpoint is read-only on resume.
         if not exact(row) or row['revision']!=checkpoint:
             raise ValueError('native-litespeed-resume-revision-drift')
-    elif row.get('delivery_state') in active:
-        if not exact(row):raise ValueError('native-litespeed-foreign-pending-intent')
+        revision=checkpoint
     else:
-        expected=row.get('revision') if row else None
-        if row and (not isinstance(expected,str) or not re.fullmatch(r'[a-f0-9]{24}',expected)):
-            raise ValueError('native-litespeed-invalid-previous-revision')
-        queued=call(php,host,path,'queue',expected)
-        row=row_for(queued)
-        if queued.get('intent_state')=='REVISION_CONFLICT':
-            raise ValueError('native-litespeed-concurrent-enqueue-conflict')
-        if not exact(row) or queued.get('queued') is not True or row['revision']==expected:
-            raise ValueError('native-litespeed-intent-not-confirmed')
-    revision=row['revision']
-    save(revision)
+        if checkpoint is None:
+            if row.get('delivery_state') in active:
+                raise ValueError('native-litespeed-unowned-active-intent')
+            expected=row.get('revision') if row else None
+            if row and (not isinstance(expected,str) or not re.fullmatch(r'[a-f0-9]{24}',expected)):
+                raise ValueError('native-litespeed-invalid-previous-revision')
+            checkpoint={'revision':secrets.token_hex(12),'expected':expected,'accepted':False}
+            save(checkpoint)
+        revision=checkpoint['revision'];expected=checkpoint['expected']
+        def matches(r):
+            return (exact(r) and r['revision']==revision and
+                    'renderer_expected_revision' in r and r['renderer_expected_revision']==expected)
+        if not matches(row):
+            if checkpoint['accepted']:
+                raise ValueError('native-litespeed-resume-revision-drift')
+            if (row.get('revision') if row else None)!=expected:
+                raise ValueError('native-litespeed-concurrent-enqueue-conflict')
+            queued=call(php,host,path,'queue',expected,revision)
+            row=row_for(queued)
+            if queued.get('intent_state')=='REVISION_CONFLICT':
+                raise ValueError('native-litespeed-concurrent-enqueue-conflict')
+            if not matches(row) or queued.get('queued') is not True:
+                raise ValueError('native-litespeed-intent-not-confirmed')
+        if not checkpoint['accepted']:
+            checkpoint={**checkpoint,'accepted':True}
+            save(checkpoint)
     if row.get('delivery_state')=='READY':
         trigger(host,path)
     elif row.get('delivery_state') not in ('ENTERED','HOOK_RETURNED'):
@@ -221,13 +236,22 @@ def intent_checkpoint(receipt,identity):
         if not file.is_file() or file.stat().st_size>8192 or file.stat().st_mode&0o022:
             raise ValueError('unsafe-cache-release-checkpoint')
         doc=json.loads(file.read_text())
-        if (not isinstance(doc,dict) or doc.get('identity')!=identity
-            or doc.get('contract')!='mad4b.renderer.cache-release-intent.v1'
-            or not re.fullmatch(r'[a-f0-9]{24}',str(doc.get('revision','')))):
+        if not isinstance(doc,dict) or doc.get('identity')!=identity:
             raise ValueError('cache-release-checkpoint-identity-drift')
-        prior=doc['revision']
-    def save(revision):
-        doc={'contract':'mad4b.renderer.cache-release-intent.v1','identity':identity,'revision':revision}
+        if doc.get('contract')=='mad4b.renderer.cache-release-intent.v1':
+            prior=doc.get('revision')
+            if not isinstance(prior,str) or not re.fullmatch(r'[a-f0-9]{24}',prior):
+                raise ValueError('cache-release-checkpoint-identity-drift')
+        elif doc.get('contract')=='mad4b.renderer.cache-release-intent.v2':
+            prior=doc.get('intent')
+            if (not isinstance(prior,dict) or set(prior)!={'revision','expected','accepted'}
+                or not re.fullmatch(r'[a-f0-9]{24}',str(prior['revision']))
+                or (prior['expected'] is not None and not re.fullmatch(r'[a-f0-9]{24}',str(prior['expected'])))
+                or prior['revision']==prior['expected'] or type(prior['accepted']) is not bool):
+                raise ValueError('cache-release-checkpoint-identity-drift')
+        else:raise ValueError('cache-release-checkpoint-identity-drift')
+    def save(intent):
+        doc={'contract':'mad4b.renderer.cache-release-intent.v2','identity':identity,'intent':intent}
         fd,temp=tempfile.mkstemp(prefix='.cache-release-',dir=file.parent)
         try:
             with os.fdopen(fd,'w') as out:
@@ -258,12 +282,17 @@ def main():
     path=validate(site,target,cat,route,mode,measured)
     identity={'site':site,'host':ROOTS[site][1],'path':path,'mode':mode,
               'route_key':route['route_key'],'route_revision':route['revision']}
-    checkpoint,save=intent_checkpoint(receipt,identity)
-    result=release(target,ROOTS[site][1],path,php,checkpoint=checkpoint,save=save)
-    Path(receipt).write_text(json.dumps({
-        "contract":"mad4b.public-ccss.route-cache-release.v1",
-        "site":site,"mode":mode,"path":path,"result":result
-    },sort_keys=True,indent=2)+"\n")
+    # Serialize callers sharing the same durable job/phase receipt.
+    lockfd=os.open(str(receipt)+'.intent.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(lockfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        checkpoint,save=intent_checkpoint(receipt,identity)
+        result=release(target,ROOTS[site][1],path,php,checkpoint=checkpoint,save=save)
+        Path(receipt).write_text(json.dumps({
+            "contract":"mad4b.public-ccss.route-cache-release.v1",
+            "site":site,"mode":mode,"path":path,"result":result
+        },sort_keys=True,indent=2)+"\n")
+    finally:os.close(lockfd)
     print("PUBLIC_CCSS_SELECTIVE_CACHE_RELEASE",site,mode,path,result.get("status"))
 if __name__=="__main__":
     try:main()

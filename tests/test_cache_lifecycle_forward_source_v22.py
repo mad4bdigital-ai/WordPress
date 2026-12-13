@@ -98,7 +98,7 @@ class CacheForwardParity(unittest.TestCase):
             current_review=subprocess.check_output(['git','show',current_review_ref],cwd=ROOT)
             self.assertEqual(current_review.count(previous_version),1)
             self.assertGreaterEqual(tuple(map(int,new_version.group(1).split(b'.'))),(1,0,26))
-            if new_version.group(1)==b'1.0.28':
+            if new_version.group(1) in (b'1.0.28',b'1.0.29'):
                 # New functional candidate, not a version-only successor or
                 # a claim of independent review/live release certification.
                 # Preserve the entire prior runtime except the exact CAS addition.
@@ -108,7 +108,8 @@ class CacheForwardParity(unittest.TestCase):
                 start=raw.index(begin); stop=raw.index(end,start)
                 self.assertEqual(raw[:start]+raw[stop:],
                                  current_review.replace(previous_version,new_version.group(0),1))
-                self.assertEqual(actual_blob,'1c0a7c01eca3a6488bfb65f5589becf570d6fae6')
+                self.assertEqual(actual_blob,{b'1.0.28':'1c0a7c01eca3a6488bfb65f5589becf570d6fae6',
+                                             b'1.0.29':'0aba5d49e13e32388d63ad293376f0e05ad79545'}[new_version.group(1)])
                 result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-ledger-transaction.php')],
                                       cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
