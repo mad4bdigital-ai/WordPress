@@ -925,7 +925,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163; original historical records unchanged. Bootstrap tests 17/17 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163 verified byte-for-byte against immutable Master. Bootstrap 16/16 and numeric version tests 3/3 passed on VPS. Historical delivery manifests unchanged; technical CI-only review, no live authorization.",
       "prior_source_blob_sha": "9c98c0f3677c82121a3659ae67ac33c56250e78b"
     },
     {
@@ -943,8 +943,44 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163; original historical records unchanged. Bootstrap tests 17/17 and numeric version tests 3/3 passed. Technical CI-only review; no live authorization.",
+      "review_rationale": "Exact numeric-only successor 0.4.162 to 0.4.163 verified byte-for-byte against immutable Master. Bootstrap 16/16 and numeric version tests 3/3 passed on VPS. Historical delivery manifests unchanged; technical CI-only review, no live authorization.",
       "prior_source_blob_sha": "c90a2119090bc4590b237243e99ad9eb7b1c736c"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "36eaf399b0cae8bd017424e86f94ebe86b85a44f",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.163 to 0.4.164 after master synchronization; no live authorization.",
+      "prior_source_blob_sha": "42ebbf22ca1b1808329991004715c38109636ef4"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "eff8abaf27b81bda755e4554893cc586107d5850",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.163 to 0.4.164 after master synchronization; no live authorization.",
+      "prior_source_blob_sha": "4893672dd993287b43fccc12adbf01b5291448bd"
     }
   ]
 }

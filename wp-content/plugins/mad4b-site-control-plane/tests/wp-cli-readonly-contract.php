@@ -24,15 +24,16 @@ final class MAD4B_SCP_Schema {
 	public static function status( $fresh = false ) { return array( 'ready' => true, 'fresh' => (bool) $fresh ); }
 }
 final class MAD4B_SCP_Live_Acceptance_Observer {
+	public static $overrides = array();
 	public static function build_provenance_status() {
-		return array(
+		return array_replace( array(
 			'manifest_present' => true,
 			'manifest_valid' => true,
 			'runtime_manifest_match' => true,
 			'stale' => false,
-			'provenance_mismatch' => false,
+			'provenance_mismatch' => array(),
 			'source_commit_sha' => str_repeat( 'a', 40 ),
-		);
+		), self::$overrides );
 	}
 }
 $GLOBALS['wp_version'] = '7.1.2';
@@ -115,6 +116,35 @@ foreach ( array(
 ) as $forbidden ) {
 	$check( false === strpos( $source, $forbidden ), 'CLI contains forbidden mutation/command primitive: ' . $forbidden );
 }
+
+
+$verify = static function ( $overrides ) {
+    MAD4B_SCP_Live_Acceptance_Observer::$overrides = $overrides;
+    call_user_func( WP_CLI::$commands['mad4b package verify'], array(), array() );
+    return json_decode( end( WP_CLI::$lines ), true );
+};
+$good = $verify( array() );
+$check( true === $good['verified'] && false === $good['authorizing']
+    && false === $good['mutation_performed']
+    && true === $good['external_release_root_required_for_release_authorization']
+    && 'runtime_readback_only' === $good['verification_scope'],
+    'canonical empty mismatch list must verify runtime only' );
+foreach ( array(
+    array( 'provenance_mismatch' => array( 'runtime_file_mismatch:example.php' ) ),
+    array( 'provenance_mismatch' => false ),
+    array( 'provenance_mismatch' => null ),
+    array( 'provenance_mismatch' => '' ),
+    array( 'provenance_mismatch' => '0' ),
+    array( 'manifest_present' => false ),
+    array( 'manifest_valid' => false ),
+    array( 'runtime_manifest_match' => false ),
+    array( 'stale' => true ),
+) as $invalid ) {
+    $row = $verify( $invalid );
+    $check( false === $row['verified'] && false === $row['authorizing']
+        && false === $row['mutation_performed'], 'invalid or mismatched evidence verified: ' . json_encode( $invalid ) );
+}
+MAD4B_SCP_Live_Acceptance_Observer::$overrides = array();
 
 // CLI must forward only original selectors and preserve original plan truth.
 class MAD4B_SCP_Policy { public static $allowed=false; public static function can_read(){return self::$allowed;} }
