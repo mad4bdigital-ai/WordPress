@@ -1472,7 +1472,7 @@ jobs:
                   hub_artifact_error=str(exc)
                   hub_artifact={'verified':False,'reason':hub_artifact_error}
 
-          from tools.component_release_evidence import collect
+          from tools.component_release_evidence import collect, scope_observation
           event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
           component_base=(event.get('before') if os.environ.get('GITHUB_EVENT_NAME')=='push'
                           else os.environ.get('BASE_SHA'))
@@ -1535,6 +1535,9 @@ jobs:
               'context_authority_affecting':bool(scope.get('context_authority_affecting')),
               'repository_merge_gate_ready':merge_gate_ready,
               'component_release_evidence':component_evidence,
+              'component_scope_observation':scope_observation(
+                  scope.get('changed_files',[]), component_evidence, component_errors,
+                  scope.get('mode','full_runtime_release')),
               'component_release_errors':component_errors,
               'repository_release_ready':bool(
                   merge_gate_ready
