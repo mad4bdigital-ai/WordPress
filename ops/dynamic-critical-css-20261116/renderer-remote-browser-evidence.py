@@ -113,7 +113,8 @@ def checkpoint_identity(report):
         ('scope','origin','site_uuid','route','source_html_sha256','manifest_sha256','compiled_sha256')}
     source['qa_tool_sha256']={name:ordered.sha((HERE/'tools'/name).read_bytes()) for name in
         ('capture-ordered-critical.js','verify-ordered-css.js','verify-native-ordered-critical.js',
-         'assemble.js','lcp-observation-window.js','performance-policy.js','performance-policy.json')}
+         'assemble.js','lcp-observation-window.js','performance-policy.js','performance-policy.json',
+         'diagnostic-network-policy.js')}
     source['checkpoint_contract']='mad4b.renderer.remote-diagnostic-checkpoint.v1'
     return ordered.sha(ordered.canonical(source))
 
@@ -215,6 +216,7 @@ def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
                   '-v',str(HERE/'tools')+':/tools:ro','-v',str(directory)+':/out',
                   '-e','NODE_PATH=/usr/src/app/node_modules',
                   '-e','MAD4B_WIDTHS=320,390,414,767,768',
+                  '-e','MAD4B_DIAGNOSTIC_PUBLIC_ONLY=1',
                   '-e','MAD4B_SOURCE_SITE='+report['origin'],
                   '-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
                   'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/'+script]
