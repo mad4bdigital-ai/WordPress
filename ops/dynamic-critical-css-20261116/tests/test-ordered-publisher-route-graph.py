@@ -12,7 +12,7 @@ def reject(label,fn):
     except (ValueError,OSError):check(label,True)
     else:raise AssertionError(label)
 with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
-    base=pathlib.Path(tmp);wp=base/'wp-content';job=base/'job';job.mkdir();(wp/'css').mkdir(parents=True);mu=wp/'mu-plugins';mu.mkdir()
+    base=pathlib.Path(tmp);wp=base/'site-copy/wp-content';job=base/'job';job.mkdir();(wp/'css').mkdir(parents=True);mu=wp/'mu-plugins';mu.mkdir()
     runtime=mu/'422-mad4b-public-critical-css-runtime.php';consumer=mu/'422-mad4b-public-critical-css-v2-consumer.php'
     runtime.write_text('<?php /* isolated runtime fixture */');consumer.write_text('<?php /* isolated companion fixture */')
     host='tours.dev.mad4b.com';path='/about-us/';route={'id':93,'type':'page','language':'en','path':path,'revision':7,'route_key':'b'*64}
@@ -86,11 +86,40 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     # All state transitions below use a temporary fixture root, never a live site.
     p.LIVE_ROOTS={str(wp)};p.legacy.SITE_ROOT_HOSTS={str(wp):host};certdir=wp/'mad4b-public-critical-css-v1/certs-v2';certdir.mkdir(parents=True)
     certfile=certdir/(p.sha((host+'|en|'+path+'|static|USD').encode())+'.json')
+    # Standalone fixture uses an observed native pair, while inactive
+    # legacy copies remain on disk. Mock only the WordPress observation.
+    from unittest.mock import patch
+    import os
+    native=wp/'plugins/mad4b-platform/modules/critical-css'
+    native.mkdir(parents=True)
+    nr=native/runtime.name;nc=native/consumer.name
+    nr.write_bytes(runtime.read_bytes());nc.write_bytes(consumer.read_bytes())
+    p.CONFIG={'source':(host,'fixture-runtime',wp,'staging')}
+    reflected={'site':'https://'+host,'origin':'https://'+host,'environment':'staging',
+               'owners':{
+                'MAD4B_Public_Critical_CSS_Runtime_V1':{'path':str(nr.relative_to(wp)),'sha256':p.sha(nr.read_bytes())},
+                'MAD4B_Public_Critical_CSS_Consumer_V2':{'path':str(nc.relative_to(wp)),'sha256':p.sha(nc.read_bytes())}}}
+    observer_patch=patch.object(p.owner.subprocess,'check_output',return_value=json.dumps(reflected))
+    observer_patch.start()
+    check('reflected native pair is selected even with inactive legacy files',p.observed_pair(wp,host)==(nr,nc))
+    check('native pair exact certificate hashes',p.verify_live_pair(cert,wp)==(nr,nc))
+    reject('different host cannot resolve pair',lambda:p.observed_pair(wp,'wayfatours.com'))
+    old=nr.read_bytes();nr.write_bytes(b'changed')
+    reject('native owner drift cannot substitute inactive legacy bytes',lambda:p.verify_live_pair(cert,wp))
+    nr.write_bytes(old)
+    with patch.dict(os.environ,{'MAD4B_MULTI_CSS_V2_RELEASE_APPROVED':'0'}):
+        reject('native ownership does not waive release approval',lambda:p.publish(cert,job,wp))
+
     reject('foreign host cannot use enrolled fixture root',lambda:p.finalize_post_release(dict(cert,host='wayfatours.com'),job,wp,current_state=bound))
     def reset():certfile.write_text(json.dumps(cert))
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph));check('exact graph and original QA promote same provisional certificate',out=='certified' and json.loads(certfile.read_text())['route_graph_revision']==cert['route_graph_revision'])
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=bound);check('missing post-release observation reverts exact pending certificate',out=='reverted' and json.loads(certfile.read_text())['status']=='reverted_post_release_qa')
     reset();out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=dict(graph,graph_epoch='8')));check('changed post-release observation reverts',out=='reverted')
+    reset();nr.write_bytes(b'changed')
+    out,_=p.finalize_post_release(cert,job,wp,current_state=dict(bound,route_graph_post_release=graph))
+    check('owner drift after QA reverts exact pending certificate',out=='reverted')
+    nr.write_bytes(old)
+    observer_patch.stop()
     # The original source-family reader must accept only current, exact V2 evidence.
     fspec=importlib.util.spec_from_file_location('family',root/'public-source-families.py')
     family=importlib.util.module_from_spec(fspec);fspec.loader.exec_module(family)
@@ -113,6 +142,21 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     check('V2 stale policy never qualifies family',not family.valid_canary(wp,host,route,family_state,cat,record,bad))
     certfile.write_text(json.dumps(certified))
     check('V2 foreign ledger generation rejected',not family.valid_canary(wp,host,route,family_state,cat,dict(record,source_key='0'*64),certified))
+    observer_patch.start()
+    with patch.dict(os.environ,{'MAD4B_MULTI_CSS_V2_RELEASE_APPROVED':'1'}):
+        stage=pathlib.Path(p.stage_candidate(cert,job,wp))
+        check('native owner permits exact private stage only',json.loads(stage.read_text())==cert and json.loads(certfile.read_text())==certified)
+        check('private candidate remains outside WP content',wp not in stage.parents)
+        nr.write_bytes(b'changed')
+        reject('owner drift blocks publishing candidate',lambda:p.publish(certified,job,wp))
+        check('old public certificate unchanged on drift',json.loads(certfile.read_text())==certified)
+        nr.write_bytes(old)
+        promoted,target=p.promote_staged(cert,job,wp,cat,route,bound,nr,nc)
+        check('native pair and fresh QA promote staged certificate',promoted=='certified' and pathlib.Path(target)==certfile and json.loads(certfile.read_text())['status']=='certified')
+        check('private stage still available for independent readback',json.loads(stage.read_text())==cert)
+        check('exact stage cleanup',p.discard_staged(cert,wp)=='discarded' and not stage.exists())
+    observer_patch.stop()
+    certfile.write_text(json.dumps(certified))
     (wp/'css/a.css').write_text('.a{color:green}');reject('actual source byte drift rejected',lambda:issue(bound))
     check('V2 changed source bytes never qualify family',not family.valid_canary(wp,host,route,family_state,cat,record,certified))
 print('PASS',len(checks),'ordered publisher route graph regressions')
