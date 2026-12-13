@@ -278,6 +278,19 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         self.assertFalse(version_only_forward(prior,candidate+b'// executable drift'))
         self.assertFalse(version_only_forward(candidate,prior))
 
+    def test_release_168_numeric_successor(self):
+        import sys
+        sys.path.insert(0, str(ROOT/'tools'))
+        from reviewed_version_equivalence import version_only_forward, git_blob
+        prior=subprocess.check_output(['git','cat-file','blob','9c1242475ae98558f00e3e809afb3563a9fbe948'],cwd=ROOT)
+        candidate=replace_version(prior,b'0.4.168')
+        self.assertEqual(git_blob(candidate),'057683fb4dbbbb058bdc5f8935d1f529b575a129')
+        self.assertTrue(version_only_forward(prior,candidate))
+        if version_fields(SOURCE.read_bytes())[0].group(1)==b'0.4.168':
+            self.assertEqual(SOURCE.read_bytes(),candidate)
+        self.assertFalse(version_only_forward(prior,candidate+b'// executable drift'))
+        self.assertFalse(version_only_forward(candidate,prior))
+
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
         self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)

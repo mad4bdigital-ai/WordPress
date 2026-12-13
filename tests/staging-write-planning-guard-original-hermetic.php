@@ -215,3 +215,55 @@ guard_assert($permission($payload)===true&&MAD4B_SCP_Authorization::$calls===$be
 echo 'PASS: OAUTH_PLANNER_OBSERVATION_PARITY '.(($GLOBALS['checks']??0)-$original_checks).PHP_EOL;
 echo 'PASS: STAGING_WRITE_PLANNING_GUARD_ORIGINAL '.$original_checks.
  ' exact WordPress permissions, runtime readiness, prior authorization and OAuth scope'.PHP_EOL;
+
+
+// Native connection continuity reuses the real planning-guard observation.
+// Never obtain/rotate credentials or create approvals on this read-only surface.
+class MAD4B_SCP_Local_OAuth_Server {
+ static $ready=true,$fail=false;
+ static function runtime_identity_status(){
+  if(self::$fail)throw new RuntimeException('synthetic private exception');
+  return ['effective'=>self::$ready,'oauth_store_ready'=>true,'private_key'=>'synthetic-secret'];
+ }
+}
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-ability.php';
+$continuity_checks=$GLOBALS['checks']??0;
+$before=MAD4B_SCP_Authorization::$calls;
+MAD4B_SCP_Staging_Write_Authority::$delegated=false;
+$status=MAD4B_SCP_Connection_Ability::oauth_continuity_status();
+guard_assert($status['initiator_state']==='blocked'
+ &&$status['initiator_blocker']==='mad4b_planner_delegated_agent_mismatch'
+ &&$status['local_refresh_protocol_ready']
+ &&!$status['refresh_can_repair_identity_mismatch']
+ &&$status['next_action']==='review_verified_initiator_binding',
+ 'Refresh readiness cannot repair or conceal a denied initiating identity');
+guard_assert(!$status['active_refresh_credential_observed']&&!$status['refresh_performed']
+ &&!$status['execution_authorized']&&!$status['authorizing']&&!$status['mutation_performed']
+ &&$status['read_only']&&$status['refresh_requires_existing_valid_grant']
+ &&strpos(json_encode($status),'synthetic-secret')===false,
+ 'Continuity diagnostics never expose credentials, mint grants or authorize writes');
+MAD4B_SCP_Staging_Write_Authority::$delegated=true;
+$status=MAD4B_SCP_Connection_Ability::oauth_continuity_status();
+guard_assert($status['initiator_state']==='predicate_passed'
+ &&$status['next_action']==='continue_normal_operation_preflight'&&!$status['execution_authorized'],
+ 'Passing identity observation still requires normal authorization');
+MAD4B_SCP_Identity_Context::$principal=null;
+$status=MAD4B_SCP_Connection_Ability::oauth_continuity_status();
+guard_assert($status['initiator_state']==='not_observed'
+ &&$status['next_action']==='observe_authenticated_oauth_request',
+ 'No verified OAuth request is not a successful observation');
+MAD4B_SCP_Local_OAuth_Server::$ready=false;
+$status=MAD4B_SCP_Connection_Ability::oauth_continuity_status();
+guard_assert(!$status['local_refresh_protocol_ready']
+ &&$status['refresh_credential_status']==='client_managed_not_observed',
+ 'Unavailable local protocol is not proof of a missing or revoked client grant');
+MAD4B_SCP_Local_OAuth_Server::$fail=true;
+$status=MAD4B_SCP_Connection_Ability::oauth_continuity_status();
+guard_assert($status['initiator_state']==='not_observed'
+ &&$status['initiator_blocker']==='continuity_inspection_failed'
+ &&!$status['local_refresh_protocol_ready']
+ &&strpos(json_encode($status),'synthetic private exception')===false,
+ 'Inspection failure stays non-authorizing and does not disclose raw exceptions');
+guard_assert(MAD4B_SCP_Authorization::$calls===$before,
+ 'No central mutation authorization is called by continuity diagnostics');
+echo 'PASS: OAUTH_CONNECTION_CONTINUITY '.(($GLOBALS['checks']??0)-$continuity_checks).PHP_EOL;
