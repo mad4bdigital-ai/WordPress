@@ -35424,6 +35424,45 @@
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
     },
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "cb642f2cf670dff6027c00b2b235e3cd68b85825",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.163 to 0.4.164 verified byte-for-byte against immutable Master. Bootstrap 18/18 and numeric version 3/3 passed. Historical manifests unchanged; technical CI-only review, no live authorization.",
+      "prior_source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation.php",
+      "source_blob_sha": "766006b8c1c06d3428aec742c1d0b5a151db9747",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-authority-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-firecrawl-unready-write-mount.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Recognize exactly the historical core Firecrawl grant for retirement-only review on Staging, never for grant creation. Existing live inventory, environment, exact stale set, owner review, OAuth step-up and audit gates remain unchanged. Live ETG read-only inspection showed registered but unmounted capture with missing bridge. PHP lint and staging authority source contract passed; disposable WP fixture added, CI execution still required.",
+      "coverage_reuse_rationale": "Existing exact grant reconciliation controls remain applicable. No new grant or authority issued; no live mutation."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agent-registry.php",
       "source_blob_sha": "3f13f9ae0e750245ea3d18c1d0e1406128648fc2",
       "control_ids": [
@@ -35443,7 +35482,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "cb642f2cf670dff6027c00b2b235e3cd68b85825",
+      "source_blob_sha": "2de55f412c7b482ec1b704394fb56f6f0973233d",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -35455,8 +35494,8 @@
       "regression_tests": [
         "tests/test_control_plane_bootstrap_version_successor.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.163 to 0.4.164 after master synchronization; nonauthorizing technical review, no executable bootstrap change.",
-      "prior_source_blob_sha": "8e20d2037810c8aa346f79911eaddeb24a7d62d6",
+      "review_rationale": "Exact numeric-only successor 0.4.164 to 0.4.165 after master synchronization; nonauthorizing technical review, no executable bootstrap change.",
+      "prior_source_blob_sha": "35f6fbadf8ebce528372fe63a7b53382e4497fc3",
       "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review"
     }
   ],
