@@ -56,6 +56,9 @@ require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.p
 // companies. It cannot provide payment or a second booking implementation.
 require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
 require_once __DIR__.'/modules/presentation/native-package-context-v1.php';
+// Rate locale policy is independent of the optional Ordered MU Router.
+require_once __DIR__.'/modules/presentation/native-rate-language-loader-v1.php';
+add_action('plugins_loaded',[MAD4B_Native_Rate_Language_Loader_V1::class,'boot'],8);
 // Native owner for shared last-minute policy; keep the original MU source
 // and its priority while allowing the compatibility loader to be retired.
 add_action('plugins_loaded', static function (): void {
