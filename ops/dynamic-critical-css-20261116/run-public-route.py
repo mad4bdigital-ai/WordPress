@@ -10,12 +10,12 @@ from pathlib import Path
 ROOT=Path('/opt/mad4b-company-provisioning')
 TOOLS=Path(__file__).resolve().parent
 IMAGE='mad4b-firecrawl-playwright:20261107-lifecycle-v3'
-CONFIG={
- 'source':('tours.dev.mad4b.com','php-wkgtkzta35wkkgouwt6ruljc',
-           Path('/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content'),'staging'),
- 'wayfa':('wayfatours.com','php-guxhp9y6vgh7oouuw8plxrlr',
-          Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content'),'production')
-}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+CONFIG=site_config.load_config()
+identity_spec=importlib.util.spec_from_file_location("renderer_runtime_identity",TOOLS/"renderer-runtime-identity.py")
+runtime_identity=importlib.util.module_from_spec(identity_spec);identity_spec.loader.exec_module(runtime_identity)
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
@@ -268,12 +268,7 @@ def run_core(site):
         print('SKIP_PUBLIC_CCSS_BROWSER_BUSY',site);return
     # Never use a staging source code that was changed concurrently with
     # publishing or a production runtime version out of sync with Git.
-    for name in ['421-mad4b-public-critical-css-coverage.php',
-                 '422-mad4b-public-critical-css-runtime.php']:
-        src=ROOT/'worktrees/pr814-converged-local-20261115/wp-content/mu-plugins'/name
-        dst=wp/'mu-plugins'/name
-        if not src.is_file() or not dst.is_file() or src.read_bytes()!=dst.read_bytes():
-            raise ValueError('SOURCE_LIVE_NATIVE_COMPONENT_DRIFT:'+name)
+    verified_runtime_sha=runtime_identity.verify_original_release(wp)
     # Borrow the host's existing 45-second CPU sensor instead of starting a
     # Chromium run at 51-100% guest CPU (or with two original WPCLI slots).
     # A deferred run never selects a route, mutates the ledger or changes a
@@ -293,8 +288,7 @@ def run_core(site):
     if pressure>max(4,cores*1.35):
         print('HOLD_PUBLIC_CCSS_HIGH_LOAD',round(pressure,2));return
     state=obs(php,host,env)
-    state['runtime_sha']=hashlib.sha256(
-        (wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes()).hexdigest()
+    state['runtime_sha']=verified_runtime_sha
     listing=catalog(php,host)
     stamp=time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
     jobdir=base/stamp
@@ -354,7 +348,7 @@ def run_core(site):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'before_capture',site,str(wp),str(catfile),
           str(jobdir/'route.json'),'-',
-          str(jobdir/'cache-before-capture.json')],timeout=24))
+          str(jobdir/'cache-before-capture.json'),php],timeout=80))
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,ValueError) as exc:
         print('HOLD_PUBLIC_CCSS_PRECAPTURE_CACHE',site,jobpath,str(exc)[:200])
         record('hold')
@@ -511,7 +505,7 @@ def run_core(site):
         print(run(['python3',str(TOOLS/'public-route-cache-release.py'),
           'after_promotion',site,str(wp),str(catfile),
           str(jobdir/'route.json'),str(release_file),
-          str(jobdir/'cache-after-promotion.json')],timeout=24))
+          str(jobdir/'cache-after-promotion.json'),php],timeout=80))
         # Critical CSS may still be hidden by an older public HTML FastCGI
         # snapshot. Recheck rather than claiming live certification.
         readback=jobdir/'readback';readback.mkdir(mode=0o700)
