@@ -1,0 +1,173 @@
+{
+  "additional_entrypoints": [
+    "public-v2-family-canary.py"
+  ],
+  "contract": "mad4b.renderer.source-recovery-observation.v1",
+  "data_dependencies": [
+    {
+      "caller": "renderer-site-config.py",
+      "dependency": "renderer-sites.json"
+    }
+  ],
+  "files": [
+    {
+      "path": "public-css-manifest-observer.py",
+      "relation": "different",
+      "sources": {
+        "central": {
+          "bytes": 13023,
+          "sha256": "c49155ce385524f620fad1173e7157b19fb400d9fd6a99a8db9edbd9250e1c1d"
+        },
+        "wayfa": {
+          "bytes": 12845,
+          "sha256": "a5f1d638973d2d227f79e7680cf22cc094eabb063e315b21e59f697bb9563b74"
+        }
+      }
+    },
+    {
+      "path": "public-route-live-css-drift.py",
+      "relation": "different",
+      "sources": {
+        "central": {
+          "bytes": 6954,
+          "sha256": "ea31c2af78095bce0b59605bbd4f4623306d0f08e5820c686674c162f9cf4cdf"
+        },
+        "wayfa": {
+          "bytes": 13669,
+          "sha256": "7af09de97db1d214aca8b9ed43f04d0f600f16ac8f759a4df4ab115efd02eec6"
+        }
+      }
+    },
+    {
+      "path": "public-source-stability-before-release.py",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 6075,
+          "sha256": "b032d500d9dec61af41f6dac614aef28a3da15f65b04f2f08eff326832b99b7d"
+        },
+        "wayfa": {
+          "bytes": 6075,
+          "sha256": "b032d500d9dec61af41f6dac614aef28a3da15f65b04f2f08eff326832b99b7d"
+        }
+      }
+    },
+    {
+      "path": "public-template-variant-index.py",
+      "relation": "different",
+      "sources": {
+        "central": {
+          "bytes": 14927,
+          "sha256": "163006fd2b59bf021e02bf4ddc73ca1b01cc8b433c8fbd42ca7c95d3515dab51"
+        },
+        "wayfa": {
+          "bytes": 15004,
+          "sha256": "c96523b20a59d1acf8c1a45b602e7efa3cf6474f9ec050a3a4a1b759491641d0"
+        }
+      }
+    },
+    {
+      "path": "public-v2-existing-readback.py",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 9120,
+          "sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98"
+        },
+        "wayfa": {
+          "bytes": 9120,
+          "sha256": "dd064b4a2e6e88cc1ae54209e102ed7b321079ded1a0ba7c2eddfcce14230b98"
+        }
+      }
+    },
+    {
+      "path": "public-v2-family-canary.py",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 10868,
+          "sha256": "a6c80b2c22ff6f7b4502c505249e6c2afa15e8bd9b5ec7f2386fbf4cba79db69"
+        },
+        "wayfa": {
+          "bytes": 10868,
+          "sha256": "a6c80b2c22ff6f7b4502c505249e6c2afa15e8bd9b5ec7f2386fbf4cba79db69"
+        }
+      }
+    },
+    {
+      "path": "public-v2-negative-performance.py",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 3439,
+          "sha256": "81cf489464262dc84ccee8851f3aecdf6a0fadb7d1f031a40d2ff1f8e35d026d"
+        },
+        "wayfa": {
+          "bytes": 3439,
+          "sha256": "81cf489464262dc84ccee8851f3aecdf6a0fadb7d1f031a40d2ff1f8e35d026d"
+        }
+      }
+    },
+    {
+      "path": "tools/capture-ordered-critical.js",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 6009,
+          "sha256": "d6d4ea8795c1fc735df036afd8858bfefe215a42843f77835106125cf515be07"
+        },
+        "wayfa": {
+          "bytes": 6009,
+          "sha256": "d6d4ea8795c1fc735df036afd8858bfefe215a42843f77835106125cf515be07"
+        }
+      }
+    },
+    {
+      "path": "tools/lcp-observation-window.js",
+      "relation": "different",
+      "sources": {
+        "central": {
+          "bytes": 1937,
+          "sha256": "b3b22288d29ed0071e9a1de0dae803688734cf237f254e5b01231e86323ba318"
+        },
+        "wayfa": {
+          "bytes": 724,
+          "sha256": "f9ca26976c1964928274cad065ab72402028f8d90a26f5a8ae1e68767ae2532f"
+        }
+      }
+    },
+    {
+      "path": "tools/verify-native-ordered-critical.js",
+      "relation": "different",
+      "sources": {
+        "central": {
+          "bytes": 19046,
+          "sha256": "b00ef08dea299e267fa2fe2584d8b2141f88cc798c8f0f85eb4fc7c99001b941"
+        },
+        "wayfa": {
+          "bytes": 13408,
+          "sha256": "15f869677c98a509374709a1d2ad0837f36ab04ab6e9ca474cbf90a8540cd190"
+        }
+      }
+    },
+    {
+      "path": "tools/verify-ordered-css.js",
+      "relation": "identical",
+      "sources": {
+        "central": {
+          "bytes": 6771,
+          "sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0"
+        },
+        "wayfa": {
+          "bytes": 6771,
+          "sha256": "3e8ca55b0f0d4eabc5b93b0a053aa90ed9ec0d5610ee455b2397ec1def9bb0f0"
+        }
+      }
+    }
+  ],
+  "observed_on": "2026-12-12",
+  "source_roles": [
+    "central",
+    "wayfa"
+  ]
+}

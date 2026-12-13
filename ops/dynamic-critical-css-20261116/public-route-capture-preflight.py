@@ -5,9 +5,12 @@ This is not a certificate issuer. It admits full QA only if CSS URL, exact
 source bytes, Elementor document graph, market/currency and object/locale
 remain identical in four independently rendered viewport captures.
 """
-import hashlib,json,re,sys
+import hashlib,importlib.util,json,re,sys
 from pathlib import Path
 
+spec=importlib.util.spec_from_file_location('capture_site_config',Path(__file__).resolve().parent/'renderer-site-config.py')
+config=importlib.util.module_from_spec(spec);spec.loader.exec_module(config)
+SITE_HOSTS={rec[0] for rec in config.load_config().values()}
 REQUIRED={320,390,414,768}
 MARKET_ERROR='PUBLIC_CAPTURE_REQUIRES_TRUSTED_SERVER_WCML_CURRENCY_AND_MARKET'
 ERRORS={
@@ -54,7 +57,7 @@ def examine(capture,candidates,route,expected_plan=None):
     if (capture.get('contract')!='mad4b.mobile-critical.capture.v1'
         or candidates.get('contract')!='mad4b.mobile-critical.candidates.v1'
         or capture.get('host')!=candidates.get('host')
-        or capture.get('host') not in ('tours.dev.mad4b.com','wayfatours.com')
+        or capture.get('host') not in SITE_HOSTS
         or not re.fullmatch(r'[a-z]{2}',route.get('language',''))
         or not isinstance(route.get('path'),str)
         or not isinstance(route.get('id'),int)):

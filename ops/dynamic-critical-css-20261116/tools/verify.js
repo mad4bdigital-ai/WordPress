@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('fs'),path=require('path');
 const {readQualified}=require('./candidate-qualification');
+const performancePolicy=require('./performance-policy');
 const SITE=process.env.MAD4B_SOURCE_SITE||'https://tours.dev.mad4b.com';
 const OUT=process.env.MAD4B_OUTPUT||'/out';
 const QUALIFIED=process.env.MAD4B_QUALIFIED_DIR||OUT;
@@ -177,10 +178,9 @@ function qualityPasses(baseline,variant,width){
  return !baseline.error&&!variant.error&&variant.rewritten&&baseline.status===200&&variant.status===200
        &&variant.styleLoaded&&variant.cssMedia==='all' &&variant.failedCss?.length===0
        &&variant.errors?.length===0&&variant.overflow<=0
-       &&Number.isFinite(fcpGain)&&fcpGain >= (ADAPTIVE_MAX&&width>ADAPTIVE_MAX ? -250 : 150)
-       &&lcpReg<=Math.max(400,(baseline.lcp||0)*0.10)
-       &&variant.cls<=0.10
-       &&variant.cls <= (baseline.cls+0.02)
+       &&performancePolicy.fcpPass(width,ADAPTIVE_MAX,fcpGain)
+       &&performancePolicy.lcpPass(baseline.lcp,lcpReg)
+       &&performancePolicy.clsPass(baseline.cls,variant.cls)
        &&JSON.stringify(variant.h1)===JSON.stringify(baseline.h1)
        &&JSON.stringify(variant.hero)===JSON.stringify(baseline.hero)
        &&(!baseline.popupOpened || variant.popupOpened)

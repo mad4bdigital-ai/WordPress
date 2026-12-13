@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.26';
+ const VERSION='1.0.29';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -1109,6 +1109,45 @@ final class MAD4B_Cache_Lifecycle_V1 {
   if(!$ok)return [];
   if($reason!=='page_dependency_origin')self::deliver_ready_rows($created,12);
   return $safe; // Durable enqueue, not a provider receipt.
+ }
+ /** Renderer-specific compare-and-swap. The observed revision is a
+  * precondition, not authority to overwrite an in-flight route intent.
+  * General content invalidation keeps its own existing enqueue semantics.
+  */
+ public static function queue_renderer_origin(string $url,?string $expected,string $revision):array {
+  if(!self::safe_url($url)||!preg_match('/^[a-f0-9]{24}$/D',$revision)||
+     ($expected!==null&&(!preg_match('/^[a-f0-9]{24}$/D',$expected)||$expected===$revision)))
+   return ['state'=>'INVALID_INTENT','route'=>null];
+  if(self::ledger_connection(false)===null)return ['state'=>'LEDGER_UNAVAILABLE','route'=>null];
+  add_option(self::OPTION,[],'','no');
+  $key=self::key($url);$created=self::build_route_intents([$url],'page_dependency_origin');
+  $created[$key]['revision']=$revision;
+  $created[$key]['renderer_expected_revision']=$expected;
+  $matches=static fn($row)=>is_array($row)&&($row['url']??null)===$url&&
+   ($row['reason']??null)==='page_dependency_origin'&&($row['revision']??null)===$revision&&
+   array_key_exists('renderer_expected_revision',$row)&&$row['renderer_expected_revision']===$expected;
+  $result=['state'=>'LEDGER_UNCONFIRMED','route'=>null];
+  $ok=self::mutate_route_ledger(static function(array $rows)use($key,$url,$expected,$created,$matches,&$result){
+   $present=array_key_exists($key,$rows);$old=$rows[$key]??null;
+   if($matches($old)){
+    $result=['state'=>'REPLAY_OBSERVED','route'=>null];return null;
+   }
+   if(($present&&(!is_array($old)||($old['url']??null)!==$url||
+      !is_string($old['revision']??null)||!preg_match('/^[a-f0-9]{24}$/D',$old['revision'])))||
+      ($present?($old['revision']!==$expected):($expected!==null))){
+    $result=['state'=>'REVISION_CONFLICT','route'=>null];return null;
+   }
+   if($present&&($old['delivery_state']??null)!=='HOOK_RETURNED'){
+    $result=['state'=>'ACTIVE_OR_UNKNOWN_INTENT','route'=>null];return null;
+   }
+   $rows[$key]=$created[$key];return $rows;
+  });
+  if($ok)return ['state'=>'QUEUED','route'=>$created[$key]];
+  if($result['state']==='REPLAY_OBSERVED'){
+   $rows=self::read_route_ledger();$row=$rows[$key]??null;
+   return $matches($row)?['state'=>'REPLAYED','route'=>$row]:['state'=>'LEDGER_UNCONFIRMED','route'=>null];
+  }
+  return $result;
  }
  /** Read authoritative pending rows even if the options object cache is stale. */
  public static function read_route_ledger():?array {

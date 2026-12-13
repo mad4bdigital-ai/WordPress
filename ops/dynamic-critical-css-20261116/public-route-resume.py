@@ -11,8 +11,10 @@ from pathlib import Path
 DIR=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("queue",DIR/"public-route-queue.py")
 queue=importlib.util.module_from_spec(spec);spec.loader.exec_module(queue)
-HOSTS={'source':('tours.dev.mad4b.com','/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content'),
-       'wayfa':('wayfatours.com','/opt/wayfa-rebuild-20261102/site-copy/wp-content')}
+import importlib.util
+config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
+site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+HOSTS={k:(v[0],str(v[2])) for k,v in site_config.load_config().items()}
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 def ok_cert(site,root,catalog,route,state,headers,html):
     if site not in HOSTS or HOSTS[site]!=(catalog.get('host'),str(root)):

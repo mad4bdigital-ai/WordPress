@@ -110,3 +110,17 @@ for wrong in ['../private', 'a'*64]:
  except ValueError:ok('untrusted or missing source route rejected',True)
  else:raise AssertionError('forged source selector accepted')
 print('PASS',len(checks),'/',len(checks),'incremental route scheduler invariants')
+
+for bad in ('/%63heckout/','/en/%77p-admin/','/EN/CART/','/en/%2e%2e/private/',
+            '/en/a%2fb/','/en/%255c/','/en/%00/','/en/%3fquery/',
+            '/en/%23fragment/','/en/%xx/','/en/%ff/','/booking/','/reserve/'):
+    try:q.safe_catalog(dict(cat,routes=[row('page',1,bad)]),'source')
+    except ValueError:ok('unsafe encoded or private route rejected '+bad,True)
+    else:raise AssertionError(bad)
+ok('valid percent encoded Arabic slug retained',q.safe_public_path('/ar/%D8%B1%D8%AD%D9%84%D8%A7%D8%AA/'))
+ok('valid percent encoded accented slug retained',q.safe_public_path('/es/caf%C3%A9/'))
+ok('valid public tour retained',q.safe_public_path('/tours-and-activities/nile-tour/'))
+try:q.safe_catalog(dict(cat,routes=[row('page',True,'/public/')]),'source')
+except ValueError:ok('boolean object identity denied',True)
+else:raise AssertionError('boolean object identity')
+print(f'PASS {len(checks)}/{len(checks)} route scheduler and path identity invariants')
