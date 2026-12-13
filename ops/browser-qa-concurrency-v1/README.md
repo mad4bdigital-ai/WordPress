@@ -121,3 +121,26 @@ status counts and, when present, exact native timing bindings.
 The latest pointer and bounded root-owned files are read without editing
 them. A legacy report supplies historical coverage only. No current source
 or certificate validity is inferred, and no scheduling operation is issued.
+
+
+## Staging fair dispatch (opt-in)
+
+`staging_fair_dispatch.py` previews the next due diagnostic worker, using the
+least recently attempted worker first. The first enrollment consists of the
+existing asset-staging and remote Renderer oneshot services. Renderer is due
+only when its registered queue has an eligible pending job. Existing idle
+intervals (90 and 120 seconds respectively) are retained from the observed
+manager configuration. This does not enroll production or certificate writers.
+
+The default CLI is read-only preview. `--dispatch` requires a pre-provisioned
+root-private state directory and both enrolled original timers disabled and
+inactive. The manager identities, original CPU admission and shared browser
+slot are rechecked; the worker still owns final admission. One invocation
+dispatches at most one existing service. The dispatch intent is persisted
+before the manager call, and uncertain outcomes remain on hold for review.
+Successful service return is not a browser result or certificate. The next
+interval begins after completion, not dispatch start.
+
+Installation of a central timer, retirement of original timers, live cutover
+and rollback are separate operational qualification steps. The existing
+production and Native Lazy services are not changed by this module.
