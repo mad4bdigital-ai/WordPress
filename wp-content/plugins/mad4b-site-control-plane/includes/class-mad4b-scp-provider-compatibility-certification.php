@@ -659,8 +659,23 @@ final class MAD4B_SCP_Provider_Compatibility_Certification {
 		$write_abilities = array_values( array_unique( $write_abilities ) );
 		$eligible = array();
 		$blocked = array();
+		// A projection needs only one provider assessment and a first-match
+		// ability index, not a separate capability scan for every write.
+		// Preserve the original ability_status precedence for overlapping entries.
+		// This local index is diagnostic only; mutation_guard is unchanged.
+		$by_ability = array();
+		if ( ! empty( $write_abilities ) ) {
+			$assessment = self::assess_provider( $provider, $adapter ?: self::adapter_for_provider( $provider ) );
+			foreach ( (array) ( $assessment['capabilities'] ?? array() ) as $capability_id => $capability ) {
+				foreach ( (array) ( $capability['abilities'] ?? array() ) as $name ) {
+					if ( ! is_string( $name ) || array_key_exists( $name, $by_ability ) ) continue;
+					$by_ability[ $name ] = $capability;
+					$by_ability[ $name ]['capability_id'] = $capability_id;
+				}
+			}
+		}
 		foreach ( $write_abilities as $ability ) {
-			$status = self::ability_status( $provider, $ability, $adapter );
+			$status = $by_ability[ $ability ] ?? array();
 			$entry = array(
 				'ability' => $ability,
 				'capability_id' => isset( $status['capability_id'] ) ? (string) $status['capability_id'] : '',

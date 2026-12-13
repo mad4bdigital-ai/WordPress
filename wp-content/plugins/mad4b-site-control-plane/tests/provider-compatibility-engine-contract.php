@@ -126,6 +126,31 @@ expect_same(1,count($bridge_candidates),'native provider bridge candidate missin
 expect_same('jetengine',$bridge_candidates[0]['provider_key'],'bridge candidate must expose canonical provider identity');
 expect_same('REVIEWED_POLICY_OVERLAY',$bridge_candidates[0]['policy_state'],'bridge candidate must match provider policy identity rather than adapter id only');
 
+// Independent reference using the original per-ability lookup and exact output schema.
+function expect_projection_parity($provider,$adapter) {
+    $projection=MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection($provider,$adapter);
+    $names=array();
+    $map=$adapter->ability_names();
+    foreach(array('content','admin','write') as $surface) foreach((array)($map[$surface]??array()) as $name) if(''!==(string)$name) $names[]=(string)$name;
+    $names=array_values(array_unique($names));
+    $eligible=array();$blocked=array();
+    foreach($names as $name) {
+        $status=MAD4B_SCP_Provider_Compatibility_Certification::ability_status($provider,$name,$adapter);
+        $entry=array('ability'=>$name,'capability_id'=>(string)($status['capability_id']??''),'certification_level'=>(string)($status['certification_level']??'UNKNOWN'),'certification_source'=>(string)($status['certification_source']??'unknown'),'risk'=>(string)($status['risk']??'unknown'),'activation_stage'=>(string)($status['activation_stage']??'shadow'),'canary_eligible'=>!empty($status['canary_eligible']),'behavioral_evidence_state'=>(string)($status['behavioral_evidence']['state']??'not_applicable'));
+        if(!empty($status['write_eligible'])) $eligible[]=$entry;
+        else {
+            $entry['reason']=empty($status)?'ability_capability_not_cataloged':(!empty($status['artifact_authority_required'])?'artifact_authority_required':('high_risk_write'===$entry['risk']?'high_risk_activation_required':'capability_write_certification_required'));
+            $blocked[]=$entry;
+        }
+    }
+    expect_same(array('provider_id'=>$provider,'cataloged'=>true,'write_abilities'=>$names,'eligible'=>$eligible,'blocked'=>$blocked,'all_write_abilities_eligible'=>!empty($names)&&empty($blocked),'authorizing'=>false),$projection,'indexed projection must equal original per-ability projection');
+}
+final class FakeProjectionAdapter {
+    public function is_available(){return true;}
+    public function ability_names(){return array('read'=>array(),'content'=>array('jetengine/update-post-meta','jetengine/unknown-write'),'admin'=>array('jetengine/create-query','jetengine/update-post-meta'),'write'=>array('jetengine/unknown-write','jetengine/create-query'));}
+    public function reversible_contracts(){return array('jetengine/update-post-meta'=>'mad4b.rollback.jetengine-post-meta.v1');}
+}
+
 $adapter=new FakeJetEngineAdapter();
 MAD4B_SCP_Provider_Contracts::$exact=false;
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
@@ -139,6 +164,7 @@ expect_same(0,$drift['structural_scope']['exposed_incompatibility_count'],'laten
 expect_same('DISCOVERED',$drift['capabilities']['post_meta.bounded-write']['certification_level'],'write capability does not self-certify from structure');
 expect_true(false===$drift['capabilities']['post_meta.bounded-write']['write_eligible'],'version drift cannot open write');
 $drift_projection=MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection('jetengine',$adapter);
+expect_projection_parity('jetengine',$adapter);
 expect_same(false,$drift_projection['all_write_abilities_eligible'],'MCP compatibility bridge remains fail closed while a write capability is unattested');
 expect_true(in_array('jetengine/update-post-meta',array_column($drift_projection['blocked'],'ability'),true),'drifted write appears in capability-blocked mount evidence');
 $guard=MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard('jetengine','jetengine/update-post-meta',true,$adapter);
@@ -189,6 +215,10 @@ expect_same('REVERSIBLE_WRITE_CERTIFIED',$exact['capabilities']['post_meta.bound
 expect_same('active',$exact['capabilities']['post_meta.bounded-write']['activation_stage'],'exact bounded reversible write can be active');
 expect_true(true===$exact['capabilities']['post_meta.bounded-write']['write_eligible'],'exact reversible write is eligible for mount compilation');
 $exact_projection=MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection('jetengine',$adapter);
+expect_projection_parity('jetengine',$adapter);
+$multi=new FakeProjectionAdapter();
+expect_projection_parity('jetengine',$multi);
+expect_same('ability_capability_not_cataloged',array_values(array_filter(MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection('jetengine',$multi)['blocked'],static function($entry){return 'jetengine/unknown-write'===$entry['ability'];}))[0]['reason'],'unknown writes must remain fail closed');
 expect_same(true,$exact_projection['all_write_abilities_eligible'],'exact reversible write compiles into the MCP provider gate');
 expect_true(in_array('jetengine/update-post-meta',array_column($exact_projection['eligible'],'ability'),true),'exact certified write appears in MCP mount evidence');
 expect_same(true,MAD4B_SCP_Provider_Compatibility_Certification::mutation_guard('jetengine','jetengine/update-post-meta',true,$adapter),'exact bounded capability guard passes');
@@ -208,6 +238,7 @@ MAD4B_SCP_Provider_Contracts::$exact=true;
 $seo=new FakeSeoAdapter();
 MAD4B_SCP_Provider_Compatibility_Certification::clear_request_cache();
 $rank=MAD4B_SCP_Provider_Compatibility_Certification::assess_provider('rank_math',$seo);
+expect_projection_parity('rank_math',$seo);
 expect_same('compatible_unattested',$rank['compatibility_state'],'Rank Math structural reads may be compatible without artifact certification');
 expect_same(false,$rank['artifact']['artifact_authority_bound'],'Rank Math repository evidence is not a certified provider artifact authority');
 expect_same('READ_COMPATIBLE',$rank['capabilities']['seo_meta.read']['certification_level'],'Rank Math read surface is structurally classifiable');
@@ -237,6 +268,7 @@ expect_same(true,$high['capabilities']['flow.execute']['activation_required'],'h
 expect_same(true,$high['capabilities']['flow.execute']['behavioral_probe_required'],'first canary is still the behavioral evidence-producing step');
 expect_same(false,$high['capabilities']['flow.execute']['write_eligible'],'canary bootstrap never auto-mounts normal write authority');
 $high_projection=MAD4B_SCP_Provider_Compatibility_Certification::adapter_mount_projection('bit_pi',$bitflows);
+expect_projection_parity('bit_pi',$bitflows);
 expect_same(false,$high_projection['all_write_abilities_eligible'],'high-risk adapter remains write-blocked before governed activation');
 expect_true(in_array('bitflows/run-flow',array_column($high_projection['blocked'],'ability'),true),'high-risk mutation appears in blocked mount evidence');
 $blocked_high=$high_projection['blocked'][0];
