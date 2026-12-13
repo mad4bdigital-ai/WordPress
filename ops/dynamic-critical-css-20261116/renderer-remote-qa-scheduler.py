@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""One bounded staging-only diagnostic stage per tick, never publication.
+
+The root-private operator queue selects routes. No discovery of production
+jobs, timer installation, or changes to existing services.
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+HERE=Path(__file__).resolve().parent
+ROOT=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/renderer-remote-qa-scheduler')
+CONTRACT='mad4b.renderer.remote-qa-queue.v1'
+DEFER={'deferred_resource_budget','deferred_browser_busy'}
+DONE='diagnostic_stages_completed_not_certified'
+
+def private_directory(path):
+    st=path.stat()
+    if path.resolve()!=path or not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or stat.S_IMODE(st.st_mode)!=0o700:
+        raise ValueError('PRIVATE_SCHEDULER_DIRECTORY_REQUIRED')
+
+def read_json(path):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    with os.fdopen(fd,'rb') as f:
+        st=os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077 or st.st_size>1_000_000:
+            raise ValueError('PRIVATE_SCHEDULER_JSON_REQUIRED')
+        return json.load(f)
+
+def atomic(path,doc):
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        name=f.name
+        f.write(json.dumps(doc,sort_keys=True,separators=(',',':')).encode())
+        f.flush();os.fsync(f.fileno())
+    os.replace(name,path)
+    fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+def jobs(doc):
+    if not isinstance(doc,dict) or set(doc)!={'contract','jobs'} or doc['contract']!=CONTRACT or not isinstance(doc['jobs'],list):
+        raise ValueError('QUEUE_CONTRACT')
+    result={}
+    for row in doc['jobs']:
+        if not isinstance(row,dict) or set(row)!={'scope','path'}:
+            raise ValueError('QUEUE_JOB_CONTRACT')
+        scope,path=row['scope'],row['path']
+        if (not isinstance(scope,str) or not re.fullmatch('[a-z0-9][a-z0-9-]*:staging',scope)
+            or not isinstance(path,str) or not re.fullmatch('/[A-Za-z0-9/_%.-]{0,345}',path)
+            or '..' in path or '//' in path or re.search('%2f|%5c',path,re.I)
+            or set(path.lower().split('/'))&{'cart','checkout','my-account','wp-admin','wp-json','order-pay'}):
+            raise ValueError('QUEUE_STAGING_PUBLIC_ROUTE_REQUIRED')
+        key=hashlib.sha256((scope+'|'+path).encode()).hexdigest()
+        if key in result:raise ValueError('QUEUE_DUPLICATE_JOB')
+        result[key]=row
+    return result
+
+def tick(queue,state,save,guard,execute,now):
+    """Schedule fairly by last attempt, preserve uncertain dispatch as HOLD."""
+    entries=jobs(queue)
+    if state.get('contract')!='mad4b.renderer.remote-qa-scheduler.v1' or not isinstance(state.get('jobs'),dict):
+        raise ValueError('SCHEDULER_STATE_CONTRACT')
+    records=state['jobs']
+    for key in entries:
+        row=records.setdefault(key,{'status':'ready','due':0,'last_attempt':0,'deferrals':0})
+        if row['status']=='dispatching':
+            row['status']='hold_uncertain_dispatch'
+            save(state)
+    eligible=[key for key in entries if records[key]['status'] in ('ready','deferred') and records[key]['due']<=now]
+    if not eligible:return {'state':'idle','publication_authorized':False}
+    key=min(eligible,key=lambda k:(records[k]['last_attempt'],k))
+    record=records[key];job=entries[key]
+    allowed,reason=guard()
+    if not allowed:
+        # Global pressure: do not touch the source or claim a dispatch.
+        return {'state':'deferred_resource_budget','reason':reason,'publication_authorized':False}
+    record.update(status='dispatching',last_attempt=now)
+    save(state)
+    try:result=execute(job)
+    except (ValueError,OSError,subprocess.SubprocessError):
+        record.update(status='hold_uncertain_dispatch')
+        save(state)
+        return {'state':record['status'],'job':job,'publication_authorized':False}
+    outcome=result.get('qa_state')
+    if result.get('publication_authorized') is not False or result.get('scope')!=job['scope'] or result.get('path',result.get('route',{}).get('path'))!=job['path']:
+        record.update(status='hold_receipt_identity')
+    elif outcome in DEFER:
+        count=record['deferrals']+1
+        record.update(status='deferred',deferrals=count,due=now+min(900,60*2**min(count-1,4)))
+    elif outcome=='checkpoint_ready':
+        record.update(status='ready',deferrals=0,due=now+60)
+    elif outcome==DONE:
+        record.update(status='diagnostic_complete',deferrals=0)
+    else:
+        record.update(status='hold_diagnostic',reason=str(outcome)[:160])
+    record['last_outcome']=str(outcome)[:160]
+    if isinstance(result.get('checkpoint_id'),str):record['checkpoint_id']=result['checkpoint_id']
+    save(state)
+    return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--check-queue',action='store_true')
+    a=p.parse_args()
+    private_directory(ROOT)
+    queue=read_json(ROOT/'queue.json')
+    if a.check_queue:
+        print(json.dumps({'queue_jobs':len(jobs(queue)),'publication_authorized':False}));return
+    fd=os.open(ROOT/'scheduler.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'a+') as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(json.dumps({'state':'scheduler_busy','publication_authorized':False}));return
+        state_path=ROOT/'state.json'
+        state=read_json(state_path) if state_path.exists() else {'contract':'mad4b.renderer.remote-qa-scheduler.v1','jobs':{}}
+        def guard():
+            proc=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],capture_output=True,text=True,timeout=6)
+            return proc.returncode==0,proc.stdout.strip()[:180]
+        def execute(job):
+            proc=subprocess.run(['python3',str(HERE/'renderer-remote-browser-evidence.py'),'--scope',job['scope'],'--path',job['path'],'--qa','--max-stages','1'],
+                capture_output=True,text=True,timeout=1100,check=True)
+            return json.loads(proc.stdout)
+        result=tick(queue,state,lambda s:atomic(state_path,s),guard,execute,int(time.time()))
+        print(json.dumps(result,sort_keys=True))
+
+if __name__=='__main__':main()
