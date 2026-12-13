@@ -100,7 +100,7 @@ def decode_batch(raw):
     return {key:base64.b64decode(value,validate=True) for key,value in doc.items()}
 
 
-def observe_registered_scope(scope,path):
+def observe_registered_scope(scope,path,*,snapshot=None):
     """Use the existing independent identity + read-only SSH/WP-CLI lanes."""
     require(isinstance(path,str) and re.fullmatch(r'/[A-Za-z0-9/_%.-]{0,345}',path)
             and '..' not in path and '//' not in path and not re.search(r'%2f|%5c',path,re.I)
@@ -148,10 +148,13 @@ echo 'P:'.wp_json_encode(['site'=>home_url('/'),'root'=>realpath(ABSPATH),
     publisher.verify_queried_object(route,html)
     remote=load(ROOT/'registry-remote-v1/registry_remote.py')
     base,ssh_host,_,_=remote.ssh_base(binding['transport'])
+    captured={}
     def fetch(paths):
         proc=subprocess.run(base+[ssh_host,shlex.join(['python3','-c',REMOTE_READ,binding['root']])],
             input=json.dumps(paths).encode(),capture_output=True,timeout=45,check=True)
-        return decode_batch(proc.stdout)
+        rows=decode_batch(proc.stdout)
+        captured.clear();captured.update(rows)
+        return rows
     result=observe(identity,cat,route,html,fetch,origin_status=origin_status)
     require(read_catalog()==cat,'REMOTE_CATALOG_CHANGED')
     again=identity_read(scope)
@@ -159,6 +162,7 @@ echo 'P:'.wp_json_encode(['site'=>home_url('/'),'root'=>realpath(ABSPATH),
             and again.get('wordpress_root_verified') is True,'REMOTE_IDENTITY_CHANGED')
     result['catalog_stable']=True
     result['rendered_object_verified']=True
+    if snapshot is not None:snapshot(result,html,captured)
     return result
 
 def main():

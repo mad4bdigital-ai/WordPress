@@ -170,7 +170,7 @@ def rebase_css(source,base_url):
         raise ValueError('unparsed-css-url')
     return css
 
-def compile_manifest(manifest,content_root):
+def compile_from_reader(manifest,read_css):
     if not isinstance(manifest,dict) or manifest.get('contract')!=CONTRACT:
         raise ValueError('invalid-manifest-contract')
     expected=manifest.get('manifest_sha256')
@@ -197,8 +197,9 @@ def compile_manifest(manifest,content_root):
         if slot is None:slot=entry['slot']
         elif entry['slot']!=slot:
             flush();group=[];slot=entry['slot']
-        local=relative_file(entry['path'],pathlib.Path(content_root))
-        raw=local.read_bytes()
+        raw=read_css(entry['path'])
+        if not isinstance(raw,bytes) or not 1<=len(raw)<=MAX_ASSET:
+            raise ValueError('css-source-size-out-of-range')
         if len(raw)!=entry['bytes'] or sha(raw)!=entry['sha256']:
             raise ValueError('source-css-sha-drift')
         seen+=len(raw)
@@ -224,6 +225,12 @@ def compile_manifest(manifest,content_root):
     return {'manifest_sha256':expected,'compiled_sha256':sha(blob),
             'compiled_bytes':len(blob),'css':blob,'chunks':chunks,
             'slot_preserving_delivery_required':len(chunks)>1}
+
+def compile_manifest(manifest,content_root):
+    def read_css(path):
+        local=relative_file(path,pathlib.Path(content_root))
+        with local.open('rb') as f:return f.read(MAX_ASSET+1)
+    return compile_from_reader(manifest,read_css)
 
 if __name__=='__main__':
     if len(sys.argv)!=5:raise SystemExit('USAGE: HTML HOST WP_CONTENT_ROOT OUTPUT_DIR')
