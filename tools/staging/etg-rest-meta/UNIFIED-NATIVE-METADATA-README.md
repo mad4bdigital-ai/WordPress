@@ -48,3 +48,35 @@ The 566 historical null values are already projected as null by WordPress. A hyp
 Remaining four differences: Central scalar cruise selector is registered as integer, whereas all three provider definitions declare a single scalar manual Select and ARE/ETG currently register string; and three optional-extra repeater registrations differ from the native object contract. The dedicated repeater protection in the candidate must be tested separately, not via default preparation, because authorized edit-only projection is intentional. No live authenticated REST acceptance or deployment is claimed.
 
 Full aggregate diagnostic evidence on VPS: runtime-performance-profiler-v1/unified-native-projection-1.4.0.json.
+
+
+## Diagnostic correction and deployment readback (2026-12-13)
+
+The original 566 reported nulls were a measurement artifact, not a data defect:
+WordPress wpdb::get_col() delegates to get_var(), which returns null for empty
+strings. Both provider and projection probes now use get_results(..., ARRAY_A)
+and read the metadata column without coalescing. The historical tables above
+retain the original observation; their null counts and validation failures
+attributable to empty strings are superseded by the corrected census.
+
+| Site | Empty strings previously reported as null | Actual SQL nulls | Empty strings valid as array schema |
+|---|---:|---:|---:|
+| Central | 249 | 0 | 249 |
+| ARE | 61 | 0 | 61 |
+| ETG | 256 | 0 | 256 |
+| Total | 566 | 0 | 566 |
+
+No data migration is warranted. Empty strings project to empty arrays using
+WordPress native validation and preparation. Actual SQL nulls, if discovered
+later, must still be distinguished and qualified independently.
+
+The exact merged 1.4.0 snippet is installed and active on Central, ARE, and ETG
+Staging with SHA-256 1e47bd6438dc6fab5d14343acc960e0824786910c401fc94938364aa845747e2.
+Fresh registry readback confirmed 5056 effective field occurrences and 8013
+routes, unchanged from the immediate pre-deployment baseline. Public HTTP
+home and REST index returned 200 on each site; public extra-repeater samples
+returned 200 with the field hidden, anonymous edit requests returned 401.
+Installed-source in-process REST dispatch checked 98 public and 98 authorized
+edit samples with no mismatch or leakage. This is not external authenticated
+HTTP acceptance. Cruise Property ownership parity remains separate work.
+No production deployment or stored tour data change is claimed.
