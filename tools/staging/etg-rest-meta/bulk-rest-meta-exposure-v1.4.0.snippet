@@ -144,8 +144,11 @@ add_filter( 'rest_prepare_tours-and-activities', function( $response, $post, $re
  */
 add_filter( 'jet-engine/meta-boxes/rest-api/fields/field-type', static function( $type, $field ) {
 	if ( 'string' !== $type || ! is_array( $field ) ) return $type;
-	if ( ! in_array( $field['type'] ?? '', array( 'posts', 'select' ), true ) ) return $type;
 	if ( ! empty( $field['jet_engine_field_type'] ) && 'taxonomy' === $field['jet_engine_field_type'] ) return $type;
+	// URL galleries are multi-value media collections. WordPress already
+	// parses their stored scalar lists using the native array schema.
+	if ( 'gallery' === ( $field['type'] ?? '' ) && 'url' === ( $field['value_format'] ?? '' ) ) return 'array';
+	if ( ! in_array( $field['type'] ?? '', array( 'posts', 'select' ), true ) ) return $type;
 	$is_true = static function( $value ) {
 		return in_array( $value, array( true, 1, '1', 'true', 'yes', 'on' ), true );
 	};
