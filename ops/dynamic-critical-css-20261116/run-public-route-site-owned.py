@@ -830,19 +830,18 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                     # WordPress source has a new graph. Never issue a pending
                     # certificate based on stale cached source: prove the
                     # exact current, no-store original before release-first.
-                    if site=='wayfa':
-                        try:
-                            print(run(['python3',str(TOOLS/'public-source-stability-before-release.py'),
-                                str(catfile),str(jobdir/'route.json'),str(wp),
-                                str(jobdir)],timeout=34))
-                        except subprocess.CalledProcessError as origin_exc:
-                            # Keep the *exact* fail-closed reason inside the
-                            # root-private native worker log. Never publish
-                            # the invalid candidate or issue a WordPress ACK.
-                            reason=(origin_exc.stderr or '').strip()[-180:]
-                            print('PUBLIC_SOURCE_PRE_RELEASE_HOLD',site,
-                                  route['path'],reason,flush=True)
-                            raise
+                    try:
+                        print(run(['python3',str(TOOLS/'public-source-stability-before-release.py'),
+                            str(catfile),str(jobdir/'route.json'),str(wp),
+                            str(jobdir)],timeout=34))
+                    except subprocess.CalledProcessError as origin_exc:
+                        # Keep the *exact* fail-closed reason inside the
+                        # root-private native worker log. Never publish
+                        # the invalid candidate or issue a WordPress ACK.
+                        reason=(origin_exc.stderr or '').strip()[-180:]
+                        print('PUBLIC_SOURCE_PRE_RELEASE_HOLD',site,
+                              route['path'],reason,flush=True)
+                        raise
                     if release_first:
                         # Release the exact source/market-bound candidate
                         # to WordPress BEFORE performance QA, using the V2

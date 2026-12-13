@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fresh original WordPress HTML pre-release source graph stability proof.
 
-This is a mandatory READ-ONLY source preflight for Wayfatours ordered
+This is a mandatory READ-ONLY source preflight for configured site ordered
 Multi-CSS certification. It cannot issue CSS, modify certificates or ACK a
 WordPress job. It rejects source drift BEFORE release-first issuance, leaving
 the current native CSS intact and a retryable first-party queue HOLD.
@@ -21,9 +21,8 @@ observer=load('mad4b_original_source_stability_observer',
               'public-css-manifest-observer.py')
 queue=load('mad4b_original_source_stability_ledger','public-route-queue.py')
 CONTRACT='mad4b.public-css.original-html-stable-before-release.v1'
-HOST='wayfatours.com'
-ROOT=Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1/wayfa')
-WP=Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content')
+CONFIG=observer.config.load_config()
+ROOT=Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')
 SHA=re.compile(r'^[0-9a-f]{64}$')
 
 def check(ok,reason):
@@ -39,17 +38,20 @@ def doc_fingerprint(page):
 
 def verify(catalog,route,wp,job,*,fetch=observer.public_fetch):
  wp=Path(wp);job=Path(job)
+ site=next((key for key,rec in CONFIG.items() if rec[0]==catalog.get('host') and rec[2]==wp),None) if isinstance(catalog,dict) else None
+ check(site is not None,'source-stability-site-root-not-enrolled')
+ host=CONFIG[site][0]
  check(isinstance(catalog,dict)
        and catalog.get('contract')=='mad4b.public-critical-css.routes.v1'
-       and catalog.get('host')==HOST
-       and route in catalog.get('routes',[]),
+       and catalog.get('host')==host
+       and route in queue.safe_catalog(catalog,site),
        'source-stability-route-not-firstparty-enrolled')
  check(isinstance(route,dict)
        and route.get('type') in {
           'page','post','tours-and-activities','properties',
           'destinations','tour-types','property-types','tour-categories',
           'category','archive:tours-and-activities','archive:properties'}
-       and route.get('language') in ('en','es')
+       and route.get('language') in catalog['wpml_languages']
        and isinstance(route.get('path'),str)
        and isinstance(route.get('route_key'),str)
        and SHA.fullmatch(route['route_key']) is not None,
@@ -68,7 +70,7 @@ def verify(catalog,route,wp,job,*,fetch=observer.public_fetch):
  report=json.loads(reportfile.read_text())
  persisted=json.loads(manifestfile.read_text())
  check(report.get('contract')==observer.CONTRACT
-       and report.get('host')==HOST
+       and report.get('host')==host
        and report.get('path')==route['path']
        and report.get('route_key')==route['route_key']
        and report.get('language')==route['language']
@@ -77,22 +79,21 @@ def verify(catalog,route,wp,job,*,fetch=observer.public_fetch):
  check(report.get('original_html_sha256')
        ==observer.ordered.sha(original.encode()),
        'source-stability-stored-html-tampered')
- before=observer.ordered.inspect(original,HOST,wp)
+ before=observer.ordered.inspect(original,host,wp)
  check(before==persisted
        and before.get('manifest_sha256')==report.get('manifest_sha256'),
        'source-stability-recorded-css-source-mismatch')
- current,head=fetch(HOST,route['path'])
+ current,head=fetch(host,route['path'])
  check(isinstance(current,str) and isinstance(head,dict),
        'source-stability-fresh-origin-malformed')
- check(head.get('X-Wayfa-Origin-Cache')=='BYPASS'
-       and 'no-store' in head.get('Cache-Control','').lower(),
+ check(observer.original_proven_fresh(host,head),
        'source-stability-fresh-wordpress-bypass-missing')
  check(head.get('X-MAD4B-Public-CCSS-Ready')!='1',
        'source-stability-original-already-optimized')
  check(head.get('X-MAD4B-Public-CCSS-Market')==report.get('market_country')
        and head.get('X-MAD4B-Public-CCSS-Currency')==report.get('currency'),
        'source-stability-wcml-market-context-changed')
- after=observer.ordered.inspect(current,HOST,wp)
+ after=observer.ordered.inspect(current,host,wp)
  check(after['manifest_sha256']==before['manifest_sha256'],
        'source-stability-ordered-css-manifest-changed')
  initial_doc=doc_fingerprint(original)
@@ -100,7 +101,7 @@ def verify(catalog,route,wp,job,*,fetch=observer.public_fetch):
  check(initial_doc==latest_doc,
        'source-stability-elementor-document-graph-changed')
  return {'contract':CONTRACT,'decision':'same-original-source-before-release',
-   'site':'wayfa','route_key':route['route_key'],
+   'site':site,'route_key':route['route_key'],
    'path':route['path'],'language':route['language'],
    'market_country':report['market_country'],'currency':report['currency'],
    'ordered_css_sha':before['manifest_sha256'],
@@ -112,12 +113,13 @@ def verify(catalog,route,wp,job,*,fetch=observer.public_fetch):
 def main():
  check(len(sys.argv)==5,'USAGE catalog.json route.json wp-content private-job')
  _,cat,route,wp,job=sys.argv
- root=ROOT
+ catalog=queue.read(cat)
+ site=next((key for key,rec in CONFIG.items() if rec[0]==catalog.get('host') and rec[2]==Path(wp)),None)
  output=Path(job)
- check(Path(wp)==WP and output.parent==root
+ check(site is not None and output.parent==ROOT/site
        and re.fullmatch(r'20[0-9]{6}T[0-9]{6}Z',output.name) is not None,
        'source-stability-path-not-enrolled')
- data=verify(queue.read(cat),queue.read(route),Path(wp),output)
+ data=verify(catalog,queue.read(route),Path(wp),output)
  receipt=output/'original-source-stability-before-release.json'
  check(not receipt.is_symlink(),'source-stability-output-symlink')
  queue.atom(receipt,data)

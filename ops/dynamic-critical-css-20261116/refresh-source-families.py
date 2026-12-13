@@ -23,7 +23,7 @@ def main():
             print('SKIP_SOURCE_FAMILY_REFRESH_ALREADY_RUNNING');return
         runner=load('ccss_source_refresh_runner','run-public-route.py')
         families=load('ccss_source_refresh_families','public-source-families.py')
-        for site in ('source','wayfa'):
+        for site in sorted(runner.CONFIG):
             host,php,wp,env=runner.CONFIG[site]
             # Do not ingest arbitrary URLs; WP-CLI and original site-profile
             # runtime provide the only identities. This is a pure report.
