@@ -14,6 +14,7 @@ def allowed_request(url,method,resource_type,navigation,site,path):
         u=urlsplit(url)
         if u.scheme!='https' or not u.hostname or u.username or u.password or u.port is not None:return False
         decoded=unquote(u.path).lower()
+        if '%' in decoded or chr(92) in decoded or ';' in decoded or '..' in decoded.split('/'):return False
         if any(x in PRIVATE for x in decoded.split('/')):return False
         if any(k.lower() in MUTATING_KEYS for k,_ in parse_qsl(u.query,keep_blank_values=True)):return False
         if navigation:

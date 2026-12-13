@@ -53,8 +53,15 @@ def checkpoint_directory(root,target):
     scope_environment(target)
     return Path(root)/'by-scope'/target
 
+def select_scope(records,scopes,previous=None):
+    if not scopes or len(set(scopes))!=len(scopes):
+        raise ValueError('EXACT_ASSET_SCOPE_LIST_REQUIRED')
+    choices=sorted(registered_target(target,records).target for target in scopes)
+    return choices[(choices.index(previous)+1)%len(choices)] if previous in choices else choices[0]
+
 def inventory(records):
+    ready=set(ready_targets(records))
     return [{'target':name,'environment':record.environment,
-             'transport_ready':name in ready_targets(records),
+             'transport_ready':name in ready,
              'browser_execution_authorized':False,'publication_authorized':False}
             for name,record in sorted(records.items())]

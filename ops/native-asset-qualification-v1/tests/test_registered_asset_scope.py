@@ -66,6 +66,24 @@ class RegisteredAssetScope(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'NOT_REGISTERED'):
             m.registered_target(target,{target:record})
 
+    def test_explicit_scope_fair_rotation(self):
+        records={t:r for t,r,_ in (self.fixture(env) for env in ENVIRONMENTS)}
+        selected=[]
+        prior=None
+        for _ in range(4):
+            prior=m.select_scope(records,list(records),prior)
+            selected.append(prior)
+        self.assertEqual(set(selected),set(records))
+        self.assertEqual(m.select_scope(records,list(records),prior),selected[0])
+        self.assertEqual(m.select_scope(records,['fixture:production']),'fixture:production')
+
+    def test_scope_list_cannot_admit_unselected_or_unready_target(self):
+        t,r,_=self.fixture('production')
+        for scopes in ([],[t,t],['fixture:staging']):
+            with self.assertRaises(ValueError):m.select_scope({t:r},scopes)
+        r.transport_ready=False
+        with self.assertRaises(ValueError):m.select_scope({t:r},[t])
+
     def test_origin_is_canonical(self):
         for bad in ['http://fixture.test','https://fixture.test:8443','https://user@fixture.test','https://fixture.test/?a=1','https://fixture.test/page']:
             with self.assertRaises(ValueError):m.canonical_origin(bad)
