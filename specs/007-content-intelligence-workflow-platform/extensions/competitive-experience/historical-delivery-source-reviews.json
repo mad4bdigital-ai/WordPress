@@ -1089,6 +1089,42 @@
       ],
       "review_rationale": "Exact numeric-only successor 0.4.166 to 0.4.167 verified byte-for-byte against synchronized Master. Historical delivery manifests remain immutable; CI-only, no live authorization.",
       "prior_source_blob_sha": "c0c539a67c2fefed2d403749f3cca031b020f0a4"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "e1271ee7d3ca35c8ba922c66b45577a745094434",
+      "prior_source_blob_sha": "7ca648e0fab463f7d4515aff0be30eaa999e76d9",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.167 to 0.4.168; compared complete old and new contents and verified only the version field changes. Historical manifests unchanged; technical CI-only review, no live authorization. New head CI remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "7225faef8a899156afc202a81d4cfc742d98a9c9",
+      "prior_source_blob_sha": "75474f5390db572c17980fcc147d019c5a471970",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.167 to 0.4.168; compared complete old and new contents and verified only the version field changes. Historical manifests unchanged; technical CI-only review, no live authorization. New head CI remains required."
     }
   ]
 }
