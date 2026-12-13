@@ -19,6 +19,8 @@ CONFIG=site_config.load_config()
 identity_spec=importlib.util.spec_from_file_location("renderer_runtime_identity",TOOLS/"renderer-runtime-identity.py")
 runtime_identity=importlib.util.module_from_spec(identity_spec);identity_spec.loader.exec_module(runtime_identity)
 SITE_POLICIES=site_config.load_policies()
+owner_spec=importlib.util.spec_from_file_location("renderer_owner",TOOLS/"renderer-owner-observation.py")
+renderer_owner=importlib.util.module_from_spec(owner_spec);owner_spec.loader.exec_module(renderer_owner)
 def run(args,timeout=150,stdout=None,env=None):
     kwargs={'timeout':timeout,'check':True,'env':env}
     if stdout is not None:
@@ -302,13 +304,44 @@ GRAPH_SOURCE_RELEASE = {
     '422-mad4b-public-critical-css-runtime.php':'3c32ae92f73bfd27ea046eb76044a84bcccfdccd2cab7767e2dcf79ba41049e8',
     '422-mad4b-public-critical-css-v2-consumer.php':'f9556fcd5004aa36bc6f51908feac4a81048f7adb563d0cbc2aeab89f9f0ea6a',
 }
-def graph_source_release_matches(site,wp):
+# Exact native Platform source tuple from merged master 05584537a16294f594fa0f3c9465f038f6136c27.
+# Source compatibility, not a new publication grant; all existing QA remains mandatory.
+NATIVE_PLATFORM_RELEASE={
+    '415-mad4b-critical-css-orchestrator.php':'b9fca180a132791a6db63360da1b8f4446daab7facd9c1099ffbb843a3b6be9b',
+    '421-mad4b-public-critical-css-coverage.php':'996c3099cb949df4471819fb72fc20e0267c8ad6c857e8b86c137145b91ecd0d',
+    '422-mad4b-public-critical-css-runtime.php':'3888a4d813b66451040b92f73eaad003590060d3e2e253998a833b728d849313',
+    '422-mad4b-public-critical-css-v2-consumer.php':'09c7eb04df1e1dad4767124061a32a2667d099e4b2b85cad03c8700d55deeb9c',
+}
+RUNTIME_NAME='422-mad4b-public-critical-css-runtime.php'
+CONSUMER_NAME='422-mad4b-public-critical-css-v2-consumer.php'
+COVERAGE_NAME='421-mad4b-public-critical-css-coverage.php'
+
+def observed_worker_files(site,wp,names):
+    return renderer_owner.observe_local_runtime(CONFIG,site,wp,names)
+
+def worker_owner(site,wp):
+    files=observed_worker_files(site,wp,[COVERAGE_NAME,RUNTIME_NAME])
+    roles={role for name,path in files.items() for role,prefix in renderer_owner.PREFIXES.items()
+           if path==wp/(prefix+name)}
+    if len(roles)!=1:raise ValueError('SOURCE_MIXED_RUNTIME_OWNERS')
+    role=roles.pop()
+    if role=='native':
+        files=observed_worker_files(site,wp,list(NATIVE_PLATFORM_RELEASE))
+        if any(files[n]!=wp/(renderer_owner.PREFIXES['native']+n)
+               or hashlib.sha256(files[n].read_bytes()).hexdigest()!=digest
+               for n,digest in NATIVE_PLATFORM_RELEASE.items()):
+            raise ValueError('SOURCE_NATIVE_PLATFORM_RELEASE_DRIFT')
+    return role,files
+
+def graph_source_release_matches(site,wp,*,files=None):
     if site!='source' or wp!=CONFIG[site][2] or wp.is_symlink():return False
-    for name,expected in GRAPH_SOURCE_RELEASE.items():
-        path=wp/'mu-plugins'/name
-        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
-            return False
-    return True
+    try:
+        files=files if files is not None else observed_worker_files(site,wp,list(GRAPH_SOURCE_RELEASE))
+        return all(files[name]==wp/'mu-plugins'/name and
+                   hashlib.sha256(files[name].read_bytes()).hexdigest()==expected
+                   for name,expected in GRAPH_SOURCE_RELEASE.items())
+    except (ValueError,OSError,KeyError,subprocess.SubprocessError):
+        return False
 
 def approved_native_runtime_sha(site,wp):
     """Exact original Git 421/422 parity shared by runner and registry.
@@ -320,6 +353,8 @@ def approved_native_runtime_sha(site,wp):
     """
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('SOURCE_NATIVE_COMPONENT_COMPANY_ROOT_MISMATCH')
+    role,files=worker_owner(site,wp)
+    if role=='native':return NATIVE_PLATFORM_RELEASE[RUNTIME_NAME]
     if graph_source_release_matches(site,wp):
         return GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']
     approved_stage_422='254c382bb96faadda2510d75501107ac73ae80673093dd3c0a47a5f63f7f2ff6'
@@ -362,13 +397,14 @@ def approved_native_runtime_sha(site,wp):
     runtime=None
     for name in ['421-mad4b-public-critical-css-coverage.php',
                  '422-mad4b-public-critical-css-runtime.php']:
-        live=wp/'mu-plugins'/name
+        live=files[name]
         if live.is_symlink() or not live.is_file():
             raise ValueError('SOURCE_LIVE_NATIVE_COMPONENT_DRIFT:'+name)
         blob=live.read_bytes()
         actual_sha=hashlib.sha256(blob).hexdigest()
         if name=='422-mad4b-public-critical-css-runtime.php' and actual_sha in (released_v2_422,current_git_release[0]):
-            companion=wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
+            companion=observed_worker_files(site,wp,[CONSUMER_NAME])[CONSUMER_NAME]
+            if companion!=wp/'mu-plugins'/CONSUMER_NAME:raise ValueError('SOURCE_MIXED_RUNTIME_OWNERS')
             expected_companion=(new_422 if installed_421 in new_421_pair else
                                 current_git_release[1] if actual_sha==current_git_release[0]
                                 else released_v2_consumer)
@@ -393,6 +429,10 @@ def approved_native_runtime_sha(site,wp):
 def approved_v2_consumer_sha(site,wp,runtime_sha):
     if site not in CONFIG or wp!=CONFIG[site][2] or wp.is_symlink():
         raise ValueError('MULTI_CSS_V2_COMPANY_ROOT_UNTRUSTED')
+    role,files=worker_owner(site,wp)
+    if hashlib.sha256(files[RUNTIME_NAME].read_bytes()).hexdigest()!=runtime_sha:
+        raise ValueError('MULTI_CSS_V2_RUNTIME_CHANGED')
+    if role=='native':return NATIVE_PLATFORM_RELEASE[CONSUMER_NAME]
     if runtime_sha==GRAPH_SOURCE_RELEASE['422-mad4b-public-critical-css-runtime.php']:
         if not graph_source_release_matches(site,wp):
             raise ValueError('MULTI_CSS_V2_GRAPH_RELEASE_PAIR_DRIFT')
@@ -409,13 +449,14 @@ def approved_v2_consumer_sha(site,wp,runtime_sha):
         approved=current_git_release[1]
     elif runtime_sha!=released_runtime:
         return None
-    source421=wp/'mu-plugins/421-mad4b-public-critical-css-coverage.php'
+    source421=files[COVERAGE_NAME]
     if source421.is_symlink() or not source421.is_file():
         raise ValueError('MULTI_CSS_V2_MISSING_421_BOUNDED_SOURCE_PROOF')
     if hashlib.sha256(source421.read_bytes()).hexdigest() in (
          '8779fa2cf78c2edb2654216284f19241777be92087bbb247804e454ef461c1c7','204c0c0e353c03912d86f68ef1ef02c5a9c0160f07df3946f9781589bed4c881'):
         approved='f68813a57f02cd607864fcb9708c753ec2fd9c1694b2e6c8324588871d953c5f'
-    companion=wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
+    companion=observed_worker_files(site,wp,[CONSUMER_NAME])[CONSUMER_NAME]
+    if companion!=wp/'mu-plugins'/CONSUMER_NAME:raise ValueError('SOURCE_MIXED_RUNTIME_OWNERS')
     if (companion.is_symlink() or not companion.is_file()
         or hashlib.sha256(companion.read_bytes()).hexdigest()!=approved):
         raise ValueError('MULTI_CSS_V2_COMPANION_RELEASE_SHA_UNAPPROVED')
@@ -869,8 +910,8 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         release_args=['python3',str(TOOLS/'public-ordered-critical-certificate-v2.py'),
                             str(catfile),str(jobdir/'route.json'),str(jobdir/'measured-site-v2.json'),
                             str(jobdir),str(wp),
-                            str(wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'),
-                            str(wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php')]
+                            str(observed_worker_files(site,wp,[RUNTIME_NAME])[RUNTIME_NAME]),
+                            str(observed_worker_files(site,wp,[CONSUMER_NAME])[CONSUMER_NAME])]
                         if publish_only:
                             # A durable intent precedes the publisher's CAS
                             # write. A crash between publish and pending is
@@ -1043,8 +1084,8 @@ def run_core(site,bulk_route_key=None,publish_only=False):
                         args=['python3',str(TOOLS/'public-ordered-critical-certificate-v2.py'),
                             str(catfile),str(jobdir/'route.json'),
                             str(jobdir/'measured-site-v2.json'),str(jobdir),
-                            str(wp),str(wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'),
-                            str(wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php')]
+                            str(wp),str(observed_worker_files(site,wp,[RUNTIME_NAME])[RUNTIME_NAME]),
+                            str(observed_worker_files(site,wp,[CONSUMER_NAME])[CONSUMER_NAME])]
                         print(run(args+['dryrun'],timeout=24))
                         # Publication is independently owner-/runtime-gated
                         # and is OFF by default. Even a published certificate

@@ -15,6 +15,7 @@ import os
 import pathlib
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -29,6 +30,26 @@ def module(filename,name):
 admission=module('public-ordered-critical-admission.py','mad4b_multicss_admission')
 ordered=module('public-css-dependency-manifest.py','mad4b_multicss_manifest')
 legacy=module('public-route-certificate.py','mad4b_original_queried_object')
+owner=module('renderer-owner-observation.py','mad4b_publisher_owner')
+CONFIG=legacy.site_config.load_config()
+RUNTIME_NAMES=('422-mad4b-public-critical-css-runtime.php','422-mad4b-public-critical-css-v2-consumer.php')
+
+def observed_pair(wp,host):
+    wp=Path(wp)
+    if not publication_root_matches(wp,host):
+        raise ValueError('non-enrolled-live-WordPress-site')
+    sites=[site for site,row in CONFIG.items() if row[0]==host and row[2]==wp]
+    if len(sites)!=1:raise ValueError('publisher-runtime-site-binding-mismatch')
+    files=owner.observe_local_runtime(CONFIG,sites[0],wp,RUNTIME_NAMES)
+    return tuple(files[n] for n in RUNTIME_NAMES)
+
+def verify_live_pair(cert,wp):
+    runtime,consumer=observed_pair(wp,cert.get('host'))
+    if (sha(runtime.read_bytes())!=cert['runtime_sha']
+        or sha(consumer.read_bytes())!=cert['consumer_sha']):
+        raise ValueError('publisher-loaded-runtime-hash-drift')
+    return runtime,consumer
+
 CONTRACT='mad4b.public-critical-css.route-certificate.v2'
 VIEWS=[320,390,414,767,768]
 LIVE_ROOTS=legacy.PUBLICATION_ROOTS
@@ -257,14 +278,9 @@ def publish(cert,job,wp_content):
     if not publication_root_matches(wp,cert.get("host")):
         raise ValueError('non-enrolled-live-WordPress-site')
     # Deploying only a Git clone cannot authorize publication into WP.
-    runtime=wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
-    companion=wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
-    if (not runtime.is_file() or runtime.is_symlink()
-        or not companion.is_file() or companion.is_symlink()
-        or sha(runtime.read_bytes())!=cert['runtime_sha']
-        or sha(companion.read_bytes())!=cert['consumer_sha']
-        or os.environ.get('MAD4B_MULTI_CSS_V2_RELEASE_APPROVED')!='1'):
+    if os.environ.get('MAD4B_MULTI_CSS_V2_RELEASE_APPROVED')!='1':
         raise ValueError('live-native-release-and-approval-not-proven')
+    verify_live_pair(cert,wp)
     base=wp/'mad4b-public-critical-css-v1'
     paths=[base,base/'assets',base/'certs-v2']
     for directory in paths:
@@ -294,6 +310,7 @@ def publish(cert,job,wp_content):
     final=base/'certs-v2'/(routekey+'.json')
     if final.is_symlink():raise ValueError('certificate-path-symlink')
     payload=(json.dumps(cert,indent=2,sort_keys=True,ensure_ascii=True)+'\n').encode()
+    verify_live_pair(cert,wp)
     _atomic(final,payload)
     if data(final)!=cert:raise ValueError('certificate-publish-readback-mismatch')
     return str(final)
@@ -341,13 +358,9 @@ def stage_candidate(cert,job,wp_content):
                 and old.get('status')=='released_pending_qa'):
                 raise ValueError('active-source-candidate-conflict')
             # Expired private receipt cannot block fresh source issuance.
-    runtime=Path(wp_content)/'mu-plugins/422-mad4b-public-critical-css-runtime.php'
-    consumer=Path(wp_content)/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php'
-    if (runtime.is_symlink() or consumer.is_symlink() or
-        sha(runtime.read_bytes())!=cert['runtime_sha'] or
-        sha(consumer.read_bytes())!=cert['consumer_sha'] or
-        os.environ.get('MAD4B_MULTI_CSS_V2_RELEASE_APPROVED')!='1'):
+    if os.environ.get('MAD4B_MULTI_CSS_V2_RELEASE_APPROVED')!='1':
         raise ValueError('private-stage-site-runtime-authorization-missing')
+    verify_live_pair(cert,wp_content)
     _private_atomic(path,(json.dumps(cert,sort_keys=True,indent=2)+'\n').encode())
     if data(path)!=cert:raise ValueError('private-stage-readback-failed')
     return str(path)
@@ -369,6 +382,7 @@ def promote_staged(cert,job,wp_content,cat,route,state,runtime,consumer):
             or path.stat().st_mtime<cert['released_at']
             or path.stat().st_mtime>time.time()+300):
             raise ValueError('private-release-fresh-post-stage-QA-required')
+    runtime,consumer=verify_live_pair(cert,wp_content)
     qualified=certificate(cat,route,state,job,wp_content,runtime,consumer)
     stable=('host','path','language','type','object_id','market_country',
             'currency','css_epoch','runtime_sha','consumer_sha',
@@ -447,6 +461,7 @@ def finalize_post_release(cert,job,wp_content,*,failed=False,current_state=None)
     decision=None
     if not failed:
         try:
+            verify_live_pair(cert,wp)
             decision=admission.proof(job)
             if (decision['decision']=='qualified_for_delivery_review'
                 and decision['host']==cert['host']
@@ -456,11 +471,9 @@ def finalize_post_release(cert,job,wp_content,*,failed=False,current_state=None)
                 and decision['currency']==cert['currency']
                 and decision['source_manifest_sha256']==cert['source_manifest_sha256']
                 and post_release_graph_matches(cert,current_state)
-                and sha(Path(wp/'mu-plugins/422-mad4b-public-critical-css-runtime.php').read_bytes())==cert['runtime_sha']
-                and sha(Path(wp/'mu-plugins/422-mad4b-public-critical-css-v2-consumer.php').read_bytes())==cert['consumer_sha']
                 and ordered.compile_manifest(cert['source_manifest'],wp)['manifest_sha256']==cert['source_manifest_sha256']):
                 outcome='certified'
-        except (ValueError,OSError,KeyError,TypeError,IndexError,UnicodeError):
+        except (ValueError,OSError,KeyError,TypeError,IndexError,UnicodeError,subprocess.SubprocessError):
             outcome='reverted'
     updated=dict(cert)
     updated['status']=outcome if outcome=='certified' else 'reverted_post_release_qa'
@@ -565,7 +578,9 @@ def main():
             'certificate_path':target,'mode':mode},sort_keys=True))
         return
     release_first=mode in ('release','stage')
-    cert=certificate(data(cat),data(route),data(state),Path(job),Path(wp),
+    catalog=data(cat);site_state=data(state)
+    runtime,consumer=observed_pair(Path(wp),catalog.get('host'))
+    cert=certificate(catalog,data(route),site_state,Path(job),Path(wp),
                      runtime,consumer,release_first=release_first)
     target=(stage_candidate(cert,job,wp) if mode=='stage'
             else publish(cert,job,wp) if mode in ('publish','release')
@@ -580,6 +595,6 @@ def main():
 if __name__=='__main__':
     try:main()
     except (OSError,ValueError,TypeError,KeyError,IndexError,AssertionError,
-            AttributeError,UnicodeError,json.JSONDecodeError) as e:
+            AttributeError,UnicodeError,json.JSONDecodeError,subprocess.SubprocessError) as e:
         print('HOLD_MULTI_CSS_V2_CERTIFICATE',str(e)[:200],file=sys.stderr)
         sys.exit(4)

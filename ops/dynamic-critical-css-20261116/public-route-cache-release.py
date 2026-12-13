@@ -15,11 +15,13 @@ publisher=importlib.util.module_from_spec(publisher_spec);publisher_spec.loader.
 import importlib.util
 config_spec=importlib.util.spec_from_file_location("renderer_site_config",Path(__file__).resolve().parent/"renderer-site-config.py")
 site_config=importlib.util.module_from_spec(config_spec);config_spec.loader.exec_module(site_config)
+owner_spec=importlib.util.spec_from_file_location("renderer_owner",ROOT/"renderer-owner-observation.py")
+renderer_owner=importlib.util.module_from_spec(owner_spec);owner_spec.loader.exec_module(renderer_owner)
 SITE_CONFIG=site_config.load_config()
 ROOTS={k:(str(v[2]),v[0]) for k,v in SITE_CONFIG.items()}
 def sha(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
-def validate(site,root,catalog,route,mode,measured=None):
+def validate(site,root,catalog,route,mode,measured=None,*,runtime_file=None):
     if site not in ROOTS or str(root)!=ROOTS[site][0] or root.is_symlink():
         raise ValueError("untrusted-company-root")
     host=ROOTS[site][1]
@@ -45,6 +47,11 @@ def validate(site,root,catalog,route,mode,measured=None):
     if cert.is_symlink() or not cert.is_file() or cert.stat().st_size>8192:
         raise ValueError("certificate-not-published")
     proof=json.loads(cert.read_text())
+    name="422-mad4b-public-critical-css-runtime.php"
+    runtime_file=Path(runtime_file) if runtime_file is not None else root/"mu-plugins"/name
+    if (runtime_file not in [root/(prefix+name) for prefix in renderer_owner.PREFIXES.values()]
+        or runtime_file.resolve()!=runtime_file or not runtime_file.is_file()):
+        raise ValueError("untrusted-public-runtime-file")
     if (proof.get("contract")!="mad4b.public-critical-css.route-certificate.v1"
         or proof.get("status")!="certified"
         or proof.get("host")!=host
@@ -57,7 +64,7 @@ def validate(site,root,catalog,route,mode,measured=None):
         or proof.get("dependencies",{}).get("route_generation")!=route["revision"]
         or proof.get("css_epoch")!=measured.get("css_epoch")
         or proof.get("runtime_sha")!=measured.get("runtime_sha")
-        or proof.get("runtime_sha")!=sha(root/"mu-plugins/422-mad4b-public-critical-css-runtime.php")
+        or proof.get("runtime_sha")!=sha(runtime_file)
         or proof.get("critical_cap_px")!=767
         or proof.get("evidence",{}).get("decision")!="passed_evidence"):
         raise ValueError("published-route-certificate-revision-or-market-drift")
@@ -279,7 +286,11 @@ def main():
     php=bound_runtime(site,target,php)
     cat=queue.read(cat);route=queue.read(route)
     measured=None if state=="-" else queue.read(state)
-    path=validate(site,target,cat,route,mode,measured)
+    runtime_file=None
+    if mode=="after_promotion":
+        name='422-mad4b-public-critical-css-runtime.php'
+        runtime_file=renderer_owner.observe_local_runtime(SITE_CONFIG,site,target,[name])[name]
+    path=validate(site,target,cat,route,mode,measured,runtime_file=runtime_file)
     identity={'site':site,'host':ROOTS[site][1],'path':path,'mode':mode,
               'route_key':route['route_key'],'route_revision':route['revision']}
     # Serialize callers sharing the same durable job/phase receipt.

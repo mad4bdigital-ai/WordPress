@@ -1,0 +1,47 @@
+import importlib.util,subprocess,unittest
+from pathlib import Path
+p=Path(__file__).resolve().parents[1]/'renderer-remote-qa-scheduler.py'
+s=importlib.util.spec_from_file_location('scheduler',p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+class Scheduler(unittest.TestCase):
+    def setUp(self):
+        self.queue={'contract':m.CONTRACT,'jobs':[{'scope':'fixture-a:staging','path':'/a/'},{'scope':'fixture-b:staging','path':'/b/'}]}
+        self.state={'contract':'mad4b.renderer.remote-qa-scheduler.v1','jobs':{}}
+        self.calls=[];self.saved=[]
+    def tick(self,now=100,allowed=True,outcome='checkpoint_ready'):
+        def execute(job):
+            self.calls.append(job)
+            return dict(job,qa_state=outcome,publication_authorized=False)
+        return m.tick(self.queue,self.state,lambda s:self.saved.append(True),lambda:(allowed,'fixture_budget'),execute,now)
+    def test_one_stage_and_fairness(self):
+        self.assertEqual(self.tick()['state'],'ready');self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.tick(now=101)['state'],'ready');self.assertNotEqual(self.calls[0],self.calls[1])
+        self.assertEqual(self.tick(now=102)['state'],'idle')
+    def test_global_pressure_no_dispatch(self):
+        self.assertEqual(self.tick(allowed=False)['state'],'deferred_resource_budget');self.assertEqual(self.calls,[]);self.assertEqual(self.saved,[])
+    def test_deferred_backoff(self):
+        self.tick(outcome='deferred_browser_busy')
+        record=next(r for r in self.state['jobs'].values() if r['status']=='deferred')
+        self.assertEqual(record['due'],160);self.assertEqual(record['deferrals'],1)
+    def test_done_not_repeated(self):
+        self.tick(outcome=m.DONE);self.tick(now=101,outcome=m.DONE);self.assertEqual(self.tick(now=999)['state'],'idle')
+    def test_hold_not_repeated(self):
+        self.tick(outcome='hold_browser_stage');self.tick(now=101,outcome='hold_browser_stage')
+        self.assertEqual(self.tick(now=999)['state'],'idle')
+    def test_uncertain_dispatch(self):
+        key=next(iter(m.jobs(self.queue)));self.state['jobs'][key]={'status':'dispatching','due':0,'last_attempt':99,'deferrals':0}
+        self.tick();self.assertEqual(self.state['jobs'][key]['status'],'hold_uncertain_dispatch');self.assertEqual(len(self.calls),1)
+    def test_timeout(self):
+        def bad(_):raise subprocess.TimeoutExpired('fixture',1)
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),bad,100)
+        self.assertEqual(r['state'],'hold_uncertain_dispatch')
+    def test_foreign_receipt(self):
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),lambda _:dict(scope='other:staging',path='/a/',qa_state=m.DONE,publication_authorized=False),100)
+        self.assertEqual(r['state'],'hold_receipt_identity')
+    def test_production_and_private_denied(self):
+        for scope,path in [('fixture-a:production','/a/'),('fixture-a:staging','/checkout/')]:
+            self.queue['jobs']=[dict(scope=scope,path=path)]
+            with self.assertRaises(ValueError):m.jobs(self.queue)
+    def test_duplicate_denied(self):
+        self.queue['jobs'].append(self.queue['jobs'][0])
+        with self.assertRaisesRegex(ValueError,'DUPLICATE'):m.jobs(self.queue)
+if __name__=='__main__':unittest.main()
