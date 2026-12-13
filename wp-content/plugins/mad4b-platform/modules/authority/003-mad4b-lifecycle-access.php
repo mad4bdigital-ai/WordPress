@@ -26,6 +26,31 @@ final class MAD4B_Lifecycle_Access {
   foreach(['commerce_rates','commerce_templates'] as $type)foreach(['edit_','edit_others_','edit_private_','edit_published_','publish_','read_private_','delete_','delete_others_','delete_private_','delete_published_'] as $prefix)$caps[]=$prefix.$type;
   return array_values(array_unique($caps));
  }
+ // Review-only inheritance from existing editorial privileges. URE remains
+ // the sole owner of persisted role grants; missing and explicitly denied
+ // capabilities are intentionally distinct and never repaired on boot.
+ public static function editorialInheritanceReview():array {
+  $domain=[];
+  foreach(self::definitions() as $definition)foreach($definition[1] as $cap)$domain[$cap]=true;
+  $roles=[];
+  foreach(['administrator','master_admin'] as $name){
+   $role=get_role($name);$rows=[];
+   if($role)foreach(['commerce_rates','commerce_templates'] as $type){
+    foreach(['edit_posts','edit_others_posts','edit_published_posts'] as $base){
+     $cap=substr($base,0,-strlen('posts')).$type;
+     if(!isset($domain[$cap]))continue;
+     $has=array_key_exists($cap,$role->capabilities);
+     $state=$has?($role->capabilities[$cap]?'granted':'explicitly_denied'):
+      (!empty($role->capabilities[$base])?'review_missing_grant':'base_capability_missing');
+     $rows[$cap]=['source_capability'=>$base,'state'=>$state];
+    }
+   }
+   $roles[$name]=['exists'=>(bool)$role,'capabilities'=>$rows];
+  }
+  return ['contract'=>'mad4b.lifecycle-editorial-inheritance-review.v1','roles'=>$roles,
+   'editor'=>'User Role Editor','automatic_grants'=>false,'financial_grants'=>false,
+   'write_authorized'=>false,'wordpress_role_grants_modified'=>false];
+ }
  public static function roleSchemaStatus():array {
   return [
    'contract'=>'mad4b.lifecycle-roles.manual-seed.v1',
