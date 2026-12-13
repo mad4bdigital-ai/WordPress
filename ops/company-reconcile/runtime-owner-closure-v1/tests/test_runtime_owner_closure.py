@@ -208,6 +208,8 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/105-global-offer-seasonal-master.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/106-seasonal-mad4b-context-bridge.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/109-seasonal-topbar-content.php',
+            # Original targeting owner now reachable from the native seasonal loader.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/111-woo-offer-shared-targeting.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
