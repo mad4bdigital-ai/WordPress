@@ -48,8 +48,10 @@ $rows=['post'=>[
  ]];
 $values=['post'=>[10=>['custom_extra_items'=>['mixed']],11=>['custom_price'=>'12.5','_wpml_import_language_code'=>'en'],12=>['custom_media_label'=>'caption']],
  'term'=>[20=>['custom_label'=>'label','jet_related'=>['a','b']]]];
-$source=file_get_contents(__DIR__.'/bulk-rest-meta-exposure-v1.2.2.snippet');
-check(hash('sha256',$source)==='2ba0d6ebcd9d451cf81c74dc903ce17150e1fb01a77a3c7fe0cc3006a3c34d49','Exact candidate bytes');
+$are_profile = ($argv[1] ?? '') === '--are';
+check($argc === 1 || ($are_profile && $argc === 3),'Expected default or --are <rendered-source>');
+$source=file_get_contents($are_profile ? $argv[2] : __DIR__.'/bulk-rest-meta-exposure-v1.2.2.snippet');
+check(hash('sha256',$source)===($are_profile ? 'df72b5a21acedb1ac43b2f58c822527d1023bf5db169a53c1019286361dd2f92' : '2ba0d6ebcd9d451cf81c74dc903ce17150e1fb01a77a3c7fe0cc3006a3c34d49'),'Exact candidate bytes');
 eval($source);
 foreach(['init','rest_api_init'] as $hook) {ksort($hooks[$hook]);foreach($hooks[$hook] as $callbacks)foreach($callbacks as $cb)$cb();}
 check(count($wpdb->queries)===2,'Exactly two grouped queries');
@@ -61,7 +63,9 @@ foreach ($wpdb->queries as [$sql,$args]) {
  check(in_array('custom_',$args,true)&&in_array(7,$args,true),'Literal underscore prefix, length bound');
 }
 check($wp_post_types['attachment']->show_in_rest && !$wp_post_types['hidden']->show_in_rest,'Public route behavior');
-check($registered['post']['tours-and-activities']['custom_extra_items']['type']==='string','Legacy heterogeneous field contract');
+$extra = $registered['post']['tours-and-activities']['custom_extra_items'];
+check($extra['type']===($are_profile ? 'array' : 'string'),'Site-specific legacy field contract');
+if ($are_profile) check($extra['show_in_rest']['schema']['items']['type']==='string','ARE array item schema preserved');
 check($registered['post']['tours-and-activities']['custom_price']['type']==='number','Numeric inference');
 check($registered['post']['tours-and-activities']['_wpml_import_language_code']['type']==='string','WPML allowed key');
 check($registered['post']['attachment']['custom_media_label']['type']==='string','No blanket attachment exclusion');
