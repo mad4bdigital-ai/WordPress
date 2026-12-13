@@ -71,6 +71,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php',
     # Exact Alpha13 legacy-only service fixture; fake WordPress, no network or writes.
@@ -861,6 +862,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php': ('mad4b.wpcli-passive-gate.v1: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php': ('Write authority hotpath projection isolation: PASS (24 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php': ('Bootstrap policy projection: PASS (16 cases; observations 3 to 1)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php': ('UAEL administrative REST classification: PASS (unreviewed source + negative cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php': ('Registry change preparation: PASS (20 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php': ('Coherent authority snapshot: PASS (28 cases)', 'Live vs historical write inventory: PASS (16 cases)'),
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
