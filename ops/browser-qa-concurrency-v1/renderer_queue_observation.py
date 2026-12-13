@@ -1,4 +1,4 @@
-"""Read-only adapter for the existing remote staging Renderer scheduler.
+"""Read-only adapter for the existing registered-environment Renderer scheduler.
 
 Queue intent and last dispatch outcomes are not browser evidence. This module
 does not acquire the browser slot, start systemd units, or authorize execution.
@@ -51,7 +51,7 @@ def project(queue,state,now):
     for job in queue['jobs']:
         if not isinstance(job,dict) or set(job)!={'scope','path'}:raise ValueError('INVALID_RENDERER_JOB')
         scope,path=job['scope'],job['path']
-        if (not isinstance(scope,str) or not re.fullmatch('[a-z0-9][a-z0-9-]*:staging',scope)
+        if (not isinstance(scope,str) or not re.fullmatch('[a-z0-9][a-z0-9-]*:(?:staging|production|development|local)',scope)
             or not isinstance(path,str) or not re.fullmatch('/[A-Za-z0-9/_%.-]{0,345}',path)
             or '..' in path or '//' in path or re.search('%2f|%5c',path,re.I)
             or set(path.lower().split('/'))&{'cart','checkout','my-account','wp-admin','wp-json','order-pay'}):
