@@ -192,5 +192,26 @@ guard_assert(in_array('ability:mad4b/approval-plan',
 MAD4B_SCP_Staging_Write_Authority::$effective=true;
 guard_assert($permission($payload)===true,
  'Valid original pending ticket permission recovers after denied probes without creating one');
-echo 'PASS: STAGING_WRITE_PLANNING_GUARD_ORIGINAL '.($GLOBALS['checks']??0).
+$original_checks=$GLOBALS['checks']??0;
+// Compare the real wrapped permission with the new read-only observation.
+// The same denial must be visible before central authorization is attempted.
+MAD4B_SCP_Identity_Context::$principal=['subject_type'=>'oauth','auth_method'=>'oauth2_bearer'];
+MAD4B_SCP_Staging_Write_Authority::$delegated=false;
+$before=MAD4B_SCP_Authorization::$calls;
+$observed=$c::oauth_initiator_observation();
+$denied=$permission($payload);
+guard_assert(is_wp_error($denied)&&$denied->get_error_code()==='mad4b_planner_delegated_agent_mismatch'
+ &&$observed['state']==='blocked'&&$observed['blocker']===$denied->get_error_code()
+ &&MAD4B_SCP_Authorization::$calls===$before&&!$observed['authorizing']&&!$observed['mutation_performed'],
+ 'OAuth planner denial is reported without changing admission or invoking central authorization');
+MAD4B_SCP_Staging_Write_Authority::$delegated=true;
+$before=MAD4B_SCP_Authorization::$calls;
+$observed=$c::oauth_initiator_observation();
+guard_assert($observed['state']==='predicate_passed'&&!$observed['authorizing']
+ &&MAD4B_SCP_Authorization::$calls===$before,
+ 'Observation of a passing predicate does not authorize a ticket');
+guard_assert($permission($payload)===true&&MAD4B_SCP_Authorization::$calls===$before+1,
+ 'Actual pending ticket admission still requires central authorization');
+echo 'PASS: OAUTH_PLANNER_OBSERVATION_PARITY '.(($GLOBALS['checks']??0)-$original_checks).PHP_EOL;
+echo 'PASS: STAGING_WRITE_PLANNING_GUARD_ORIGINAL '.$original_checks.
  ' exact WordPress permissions, runtime readiness, prior authorization and OAuth scope'.PHP_EOL;
