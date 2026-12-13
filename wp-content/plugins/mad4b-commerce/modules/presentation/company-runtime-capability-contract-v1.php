@@ -464,16 +464,15 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         $plan = [
             ['file' => 'pricing-header-switcher.php', 'priority' => 15, 'symbols' => ['pricing_render_currency_header'], 'shortcode' => 'pricing_header_switcher'],
         ];
-        if ($mode === 'presentation') {
-            $plan[] = ['file' => 'local-tour-public-price-v1.php', 'priority' => 25, 'symbols' => ['shared_lab_tour_price_resolve', 'shared_lab_tour_price_resolve_uncached'], 'shortcode' => 'etg_dynamic_tour_price'];
-        }
+        // Resolver symbols and shortcode renderers can have separate owners.
+        $plan[] = ['file' => 'local-tour-public-price-v1.php', 'priority' => 25, 'symbols' => ['shared_lab_tour_price_resolve', 'shared_lab_tour_price_resolve_uncached'], 'shortcode' => 'etg_dynamic_tour_price', 'symbols_independent_of_shortcode' => true];
         return $plan;
     }
 
     public static function load_presentation_ui(int $priority): string {
         foreach (self::presentation_ui_load_plan() as $provider) {
             if ($provider['priority'] !== $priority) continue;
-            if (shortcode_exists($provider['shortcode'])) return 'existing_shortcode_owner';
+            if (empty($provider['symbols_independent_of_shortcode']) && shortcode_exists($provider['shortcode'])) return 'existing_shortcode_owner';
             $count = count(array_filter($provider['symbols'], 'function_exists'));
             if ($count === count($provider['symbols'])) return 'existing_symbol_owner';
             if ($count !== 0) return 'partial_provider_conflict';
