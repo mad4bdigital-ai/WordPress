@@ -1,0 +1,510 @@
+/**
+ * Plugin Name: Restricted REST Meta Exposure for JetEngine + Elementor + WPML
+ * Description: Restricted REST exposure for selected public post meta, taxonomy meta, WPML import fields, and explicit Elementor page fields.
+ * Version: 1.4.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Ensure public post types and taxonomies are REST-enabled.
+ */
+add_action( 'init', function () {
+	global $wp_post_types, $wp_taxonomies;
+
+	foreach ( $wp_post_types as $post_type => $obj ) {
+		if ( empty( $obj->public ) ) {
+			continue;
+		}
+
+		$wp_post_types[ $post_type ]->show_in_rest = true;
+
+		if ( post_type_exists( $post_type ) && ! post_type_supports( $post_type, 'custom-fields' ) ) {
+			add_post_type_support( $post_type, 'custom-fields' );
+		}
+	}
+
+	foreach ( $wp_taxonomies as $taxonomy => $obj ) {
+		if ( empty( $obj->public ) ) {
+			continue;
+		}
+
+		$wp_taxonomies[ $taxonomy ]->show_in_rest = true;
+	}
+}, 20 );
+
+/**
+ * Shared capability callback.
+ */
+if ( ! function_exists( 'areg_rest_meta_can_edit' ) ) {
+function areg_rest_meta_can_edit() {
+	return current_user_can( 'edit_posts' );
+}
+}
+
+/**
+ * Build a safe REST schema for a meta type.
+ *
+ * WordPress requires array meta exposed in REST to define schema.items.
+ */
+if ( ! function_exists( 'areg_build_rest_schema' ) ) {
+function areg_build_rest_schema( $meta_type ) {
+	switch ( $meta_type ) {
+		case 'array':
+			return array(
+				'type'  => 'array',
+				'items' => array(
+					'type' => 'string',
+				),
+			);
+
+		case 'object':
+			return array(
+				'type'                 => 'object',
+				'additionalProperties' => true,
+			);
+
+		default:
+			return array(
+				'type' => $meta_type,
+			);
+	}
+}
+}
+
+
+/**
+ * Reviewed migration scope: optional-extra repeater, not a site profile.
+ * Capture the provider's real registered schema and sanitization callback.
+ * Public reads must not start exposing internal costing when fixing the type.
+ */
+if ( ! function_exists( 'areg_is_native_repeater_scope' ) ) {
+	function areg_is_native_repeater_scope( $kind, $subtype, $key ) {
+		return 'post' === $kind && 'tours-and-activities' === $subtype && 'custom_extra_items' === $key;
+	}
+}
+$areg_native_repeater_prepare = null;
+add_filter( 'register_meta_args', function( $args, $defaults, $kind, $key ) use ( &$areg_native_repeater_prepare ) {
+	$subtype = $args['object_subtype'] ?? '';
+	if ( ! areg_is_native_repeater_scope( $kind, $subtype, $key ) ) return $args;
+	$rest = $args['show_in_rest'] ?? null;
+	$prepare = is_array( $rest ) ? ( $rest['prepare_callback'] ?? null ) : null;
+	$provider = is_array( $prepare ) ? ( $prepare[0] ?? null ) : null;
+	if ( 'object' !== ( $args['type'] ?? '' ) || ! is_object( $provider )
+		|| ! is_a( $provider, 'Jet_Engine_Rest_Post_Meta' )
+		|| 'repeater' !== ( $provider->field['type'] ?? '' )
+		|| $key !== ( $provider->field['name'] ?? '' )
+		|| $subtype !== $provider->object_subtype
+		|| 'prepare_object_value' !== ( $prepare[1] ?? '' )
+		|| ! is_callable( $prepare )
+		|| ! is_callable( $args['sanitize_callback'] ?? null ) ) {
+		// A different provider or an unexpected native contract requires review.
+		// Never infer this structured field from stored values or expose raw costs.
+		$areg_native_repeater_prepare = null;
+		$args['show_in_rest'] = false;
+		return $args;
+	}
+	$areg_native_repeater_prepare = $prepare;
+	$original_auth = $args['auth_callback'] ?? null;
+	$args['auth_callback'] = static function( $allowed, $meta_key, $object_id, $user_id, $cap, $caps ) use ( $original_auth ) {
+		return current_user_can( 'edit_posts' )
+			&& current_user_can( 'edit_post', $object_id )
+			&& ( ! is_callable( $original_auth ) || call_user_func( $original_auth, $allowed, $meta_key, $object_id, $user_id, $cap, $caps ) );
+	};
+	$args['show_in_rest']['schema']['context'] = array( 'edit' );
+	// The native metadata callback does not receive an object ID. Only the
+	// post response filter below may return the value after object-level checks.
+	$args['show_in_rest']['prepare_callback'] = static function() { return null; };
+	return $args;
+}, PHP_INT_MAX, 4 );
+
+add_filter( 'rest_prepare_tours-and-activities', function( $response, $post, $request ) use ( &$areg_native_repeater_prepare ) {
+	if ( 'edit' !== $request->get_param( 'context' ) || ! is_callable( $areg_native_repeater_prepare )
+		|| ! current_user_can( 'edit_posts' ) || ! current_user_can( 'edit_post', $post->ID ) ) return $response;
+	$key = 'custom_extra_items';
+	$data = $response->get_data();
+	// Respect context filtering and _fields; never add a field not requested.
+	if ( ! isset( $data['meta'] ) || ! is_array( $data['meta'] ) || ! array_key_exists( $key, $data['meta'] ) ) return $response;
+	$value = call_user_func( $areg_native_repeater_prepare, get_post_meta( $post->ID, $key, true ), $request, array() );
+	// Keep all existing row keys. Represent empty values and numeric-keyed
+	// repeaters as JSON objects without rewriting stored postmeta.
+	if ( '' === $value || null === $value ) $value = array();
+	$data['meta'][$key] = is_array( $value ) ? (object) $value : null;
+	$response->set_data( $data );
+	return $response;
+}, 20, 3 );
+
+/**
+ * Native-first resolver: never overwrite a registration already owned by
+ * WordPress or another provider, including deliberately non-REST fields.
+ * A global registration is also authoritative for an unregistered subtype.
+ * Do not infer provider contracts from database samples.
+ */
+if ( ! function_exists( 'areg_has_native_meta_registration' ) ) {
+function areg_has_native_meta_registration( $kind, $subtype, $key ) {
+	$registered = get_registered_meta_keys( $kind, $subtype );
+	if ( array_key_exists( $key, $registered ) ) return true;
+	return array_key_exists( $key, get_registered_meta_keys( $kind ) );
+}
+}
+
+/**
+ * Explicit Elementor exposure.
+ *
+ * Keep this narrow and stable.
+ * Do not rely on type inference for these fields.
+ */
+add_action( 'rest_api_init', function () {
+	$elementor_meta = array(
+		'_elementor_edit_mode' => array(
+			'type'   => 'string',
+			'single' => true,
+			'schema' => array(
+				'type' => 'string',
+			),
+		),
+		'_elementor_template_type' => array(
+			'type'   => 'string',
+			'single' => true,
+			'schema' => array(
+				'type' => 'string',
+			),
+		),
+		'_elementor_data' => array(
+			// Stored as JSON string in many Elementor installs.
+			'type'   => 'string',
+			'single' => true,
+			'schema' => array(
+				'type' => 'string',
+			),
+		),
+		'_elementor_page_settings' => array(
+			'type'   => 'object',
+			'single' => true,
+			'schema' => array(
+				'type'                 => 'object',
+				'additionalProperties' => true,
+			),
+		),
+		'_elementor_conditions' => array(
+			'type'   => 'array',
+			'single' => true,
+			'schema' => array(
+				'type'  => 'array',
+				'items' => array(
+					'type' => 'object',
+				),
+			),
+		),
+		'_elementor_version' => array(
+			'type'   => 'string',
+			'single' => true,
+			'schema' => array(
+				'type' => 'string',
+			),
+		),
+	);
+
+	foreach ( $elementor_meta as $meta_key => $config ) {
+		register_post_meta(
+			'page',
+			$meta_key,
+			array(
+				'single'        => $config['single'],
+				'type'          => $config['type'],
+				'show_in_rest'  => array(
+					'schema' => $config['schema'],
+				),
+				'auth_callback' => 'areg_rest_meta_can_edit',
+			)
+		);
+	}
+}, 20 );
+
+/**
+ * Restricted generic meta exposure.
+ *
+ * Only expose:
+ * - approved private keys
+ * - non-private keys that are explicitly allowed or match safe prefixes
+ *
+ * This is intentionally much narrower than "expose everything discoverable".
+ */
+add_action( 'rest_api_init', function () {
+	global $wpdb, $wp_post_types, $wp_taxonomies;
+
+	/**
+	 * Explicit private keys allowed in REST.
+	 */
+	$allowed_private_keys = array(
+		'_description',
+
+		// WPML import fields
+		'_wpml_import_translation_group',
+		'_wpml_import_language_code',
+		'_wpml_import_source_language_code',
+		'_wpml_import_after_process_post_status',
+	);
+
+	/**
+	 * Explicitly handled elsewhere or always excluded.
+	 */
+	$excluded_keys = array(
+		'_edit_lock',
+		'_edit_last',
+		'_thumbnail_id',
+		'_wp_old_slug',
+		'_wp_page_template',
+		'_elementor_css',
+		'_elementor_page_assets',
+		'_elementor_controls_usage',
+
+		// Explicit Elementor keys are registered separately above.
+		'_elementor_edit_mode',
+		'_elementor_template_type',
+		'_elementor_data',
+		'_elementor_page_settings',
+		'_elementor_conditions',
+		'_elementor_version',
+	);
+
+	/**
+	 * Optional: allow selected non-private prefixes.
+	 * Adjust to your environment.
+	 */
+	$allowed_public_prefixes = array(
+		'jet_',
+		'rs_',
+		'rank_math_',
+		'custom_',
+		'ast-',
+		'ast_',
+	);
+
+	/**
+	 * Optional: explicit non-private keys.
+	 */
+	$allowed_public_keys = array(
+		'copied_media_ids',
+		'referenced_media_ids',
+		'litespeed_vpi_list',
+		'litespeed_vpi_list_mobile',
+		'rate_review',
+	);
+
+	$infer_meta_type = function( $raw_value ) {
+		if ( is_bool( $raw_value ) ) {
+			return 'boolean';
+		}
+
+		if ( is_int( $raw_value ) ) {
+			return 'integer';
+		}
+
+		if ( is_float( $raw_value ) ) {
+			return 'number';
+		}
+
+		if ( is_array( $raw_value ) ) {
+			return 'array';
+		}
+
+		if ( is_object( $raw_value ) ) {
+			return 'object';
+		}
+
+		if ( is_numeric( $raw_value ) && is_string( $raw_value ) ) {
+			return ( strpos( $raw_value, '.' ) !== false ) ? 'number' : 'integer';
+		}
+
+		return 'string';
+	};
+
+	$is_allowed_public_key = function( $meta_key ) use ( $allowed_public_keys, $allowed_public_prefixes ) {
+		if ( in_array( $meta_key, $allowed_public_keys, true ) ) {
+			return true;
+		}
+
+		foreach ( $allowed_public_prefixes as $prefix ) {
+			if ( strpos( $meta_key, $prefix ) === 0 ) {
+				return true;
+			}
+		}
+
+		return false;
+	};
+
+
+	// SQL prefilter is a coarse, collation-aware candidate reduction only.
+	// The strict PHP policy below remains authoritative. Use the same policy
+	// arrays and bind every value, including literal prefix lengths.
+	$build_meta_prefilter = function( $column ) use ( $allowed_private_keys, $allowed_public_keys, $allowed_public_prefixes ) {
+		$exact = array_merge( $allowed_private_keys, $allowed_public_keys );
+		$parts = array( $column . ' IN (' . implode( ',', array_fill( 0, count( $exact ), '%s' ) ) . ')' );
+		$args = $exact;
+		foreach ( $allowed_public_prefixes as $prefix ) {
+			$parts[] = 'LEFT(' . $column . ',%d) = %s';
+			$args[] = strlen( $prefix );
+			$args[] = $prefix;
+		}
+		return array( '(' . implode( ' OR ', $parts ) . ')', $args );
+	};
+
+	// Request-local grouped inventory; retain the approved REST metadata policy.
+	$post_meta_samples = array();
+	$post_types_for_meta = array();
+	foreach ( $wp_post_types as $type_name => $type_object ) {
+		if ( ! empty( $type_object->public ) ) $post_types_for_meta[] = $type_name;
+	}
+	if ( $post_types_for_meta ) {
+		$placeholders = implode( ',', array_fill( 0, count( $post_types_for_meta ), '%s' ) );
+		list( $meta_predicate, $meta_args ) = $build_meta_prefilter( 'pm.meta_key' );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT p.post_type, pm.meta_key, MIN(pm.post_id) AS sample_id
+			FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
+			WHERE p.post_type IN ($placeholders) AND $meta_predicate
+			GROUP BY p.post_type, pm.meta_key", array_merge( $post_types_for_meta, $meta_args ) ), ARRAY_A );
+		foreach ( (array) $rows as $row ) {
+			$key = $row['meta_key'];
+			if ( in_array( $key, $excluded_keys, true ) || ( strpos( $key, '_' ) === 0 ? ! in_array( $key, $allowed_private_keys, true ) : ! $is_allowed_public_key( $key ) ) ) continue;
+			$post_meta_samples[$row['post_type']][$row['meta_key']] = (int) $row['sample_id'];
+		}
+	}
+	$post_sample_ids = array();
+	foreach ( $post_meta_samples as $sample_group ) $post_sample_ids = array_merge( $post_sample_ids, array_values( $sample_group ) );
+	if ( $post_sample_ids ) update_meta_cache( 'post', array_values( array_unique( $post_sample_ids ) ) );
+
+	/**
+	 * Register post meta.
+	 */
+	foreach ( $wp_post_types as $post_type => $obj ) {
+		if ( empty( $obj->public ) ) {
+			continue;
+		}
+
+		$keys = array_keys( $post_meta_samples[$post_type] ?? array() );
+
+		if ( empty( $keys ) ) {
+			continue;
+		}
+
+		foreach ( $keys as $meta_key ) {
+			$is_private = strpos( $meta_key, '_' ) === 0;
+
+			if ( in_array( $meta_key, $excluded_keys, true ) ) {
+				continue;
+			}
+
+			if ( $is_private ) {
+				if ( ! in_array( $meta_key, $allowed_private_keys, true ) ) {
+					continue;
+				}
+			} else {
+				if ( ! $is_allowed_public_key( $meta_key ) ) {
+					continue;
+				}
+			}
+
+			// Provider-owned repeater: do not overwrite the native registration.
+			if ( areg_is_native_repeater_scope( 'post', $post_type, $meta_key ) ) continue;
+			if ( areg_has_native_meta_registration( 'post', $post_type, $meta_key ) ) continue;
+
+			$sample_post_id = $post_meta_samples[$post_type][$meta_key] ?? 0;
+
+			$sample_value = $sample_post_id ? get_post_meta( (int) $sample_post_id, $meta_key, true ) : '';
+			$meta_type    = $infer_meta_type( $sample_value );
+
+			register_post_meta(
+				$post_type,
+				$meta_key,
+				array(
+					'single'        => true,
+					'type'          => $meta_type,
+					'show_in_rest'  => array(
+						'schema' => areg_build_rest_schema( $meta_type ),
+					),
+					'auth_callback' => 'areg_rest_meta_can_edit',
+				)
+			);
+		}
+	}
+
+
+	$term_meta_samples = array();
+	$taxonomies_for_meta = array();
+	foreach ( $wp_taxonomies as $taxonomy_name => $taxonomy_object ) {
+		if ( ! empty( $taxonomy_object->public ) ) $taxonomies_for_meta[] = $taxonomy_name;
+	}
+	if ( $taxonomies_for_meta ) {
+		$placeholders = implode( ',', array_fill( 0, count( $taxonomies_for_meta ), '%s' ) );
+		list( $meta_predicate, $meta_args ) = $build_meta_prefilter( 'tm.meta_key' );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT tt.taxonomy, tm.meta_key, MIN(tm.term_id) AS sample_id
+			FROM {$wpdb->term_taxonomy} tt INNER JOIN {$wpdb->termmeta} tm ON tm.term_id = tt.term_id
+			WHERE tt.taxonomy IN ($placeholders) AND $meta_predicate
+			GROUP BY tt.taxonomy, tm.meta_key", array_merge( $taxonomies_for_meta, $meta_args ) ), ARRAY_A );
+		foreach ( (array) $rows as $row ) {
+			$key = $row['meta_key'];
+			if ( in_array( $key, $excluded_keys, true ) || ( strpos( $key, '_' ) === 0 ? ! in_array( $key, $allowed_private_keys, true ) : ! $is_allowed_public_key( $key ) ) ) continue;
+			$term_meta_samples[$row['taxonomy']][$row['meta_key']] = (int) $row['sample_id'];
+		}
+	}
+	$term_sample_ids = array();
+	foreach ( $term_meta_samples as $sample_group ) $term_sample_ids = array_merge( $term_sample_ids, array_values( $sample_group ) );
+	if ( $term_sample_ids ) update_meta_cache( 'term', array_values( array_unique( $term_sample_ids ) ) );
+
+	/**
+	 * Register term meta.
+	 */
+	foreach ( $wp_taxonomies as $taxonomy => $obj ) {
+		if ( empty( $obj->public ) ) {
+			continue;
+		}
+
+		$keys = array_keys( $term_meta_samples[$taxonomy] ?? array() );
+
+		if ( empty( $keys ) ) {
+			continue;
+		}
+
+		foreach ( $keys as $meta_key ) {
+			$is_private = strpos( $meta_key, '_' ) === 0;
+
+			if ( in_array( $meta_key, $excluded_keys, true ) ) {
+				continue;
+			}
+
+			if ( $is_private ) {
+				if ( ! in_array( $meta_key, $allowed_private_keys, true ) ) {
+					continue;
+				}
+			} else {
+				if ( ! $is_allowed_public_key( $meta_key ) ) {
+					continue;
+				}
+			}
+
+			if ( areg_has_native_meta_registration( 'term', $taxonomy, $meta_key ) ) continue;
+
+			$sample_term_id = $term_meta_samples[$taxonomy][$meta_key] ?? 0;
+
+			$sample_value = $sample_term_id ? get_term_meta( (int) $sample_term_id, $meta_key, true ) : '';
+			$meta_type    = $infer_meta_type( $sample_value );
+
+			register_term_meta(
+				$taxonomy,
+				$meta_key,
+				array(
+					'single'        => true,
+					'type'          => $meta_type,
+					'show_in_rest'  => array(
+						'schema' => areg_build_rest_schema( $meta_type ),
+					),
+					'auth_callback' => 'areg_rest_meta_can_edit',
+				)
+			);
+		}
+	}
+}, 30 );
