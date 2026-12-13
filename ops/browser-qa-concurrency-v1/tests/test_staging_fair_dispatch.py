@@ -102,4 +102,36 @@ class Dispatch(unittest.TestCase):
         self.assertTrue(result['dispatch_attempted'])
         self.assertIsNone(result['execution_performed'])
 
+    def journal_pair(self):
+        common={'_PID':'1','_UID':'0','UNIT':m.RENDERER,'JOB_TYPE':'start',
+                'INVOCATION_ID':'a'*32,'_BOOT_ID':'b'*32}
+        return [dict(common,__MONOTONIC_TIMESTAMP='100',
+                     MESSAGE_ID='7d4958e842da4a758f6c1cdc7b36dcc5'),
+                dict(common,__MONOTONIC_TIMESTAMP='200',JOB_RESULT='done',
+                     MESSAGE_ID='39f53479d3a045ac8e11786248231fbf')]
+    def test_exact_manager_receipt(self):
+        self.assertTrue(m.journal_completed(m.RENDERER,self.journal_pair(),90,210))
+    def test_journal_rejects_stale_duplicate_and_unbound_records(self):
+        rows=self.journal_pair()
+        self.assertFalse(m.journal_completed(m.RENDERER,rows,101,210))
+        self.assertFalse(m.journal_completed(m.RENDERER,rows+[rows[0]],90,210))
+        self.assertFalse(m.journal_completed(m.ASSET,rows,90,210))
+        for key,value in [('INVOCATION_ID','c'*32),('_BOOT_ID','d'*32),
+                          ('_PID','42'),('JOB_RESULT','failed')]:
+            bad=copy.deepcopy(rows);bad[1][key]=value
+            self.assertFalse(m.journal_completed(m.RENDERER,bad,90,210))
+    def test_execute_gc_receipt_and_unknown_outcome(self):
+        before={'ExecMainStartTimestampMonotonic':'0'}
+        after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
+        for valid in (True,False):
+            with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(m,'manager_journal_completed',return_value=valid) as evidence:
+                self.assertIs(m.execute(m.RENDERER),valid)
+                evidence.assert_called_once()
+    def test_failed_manager_call_not_promoted_by_journal(self):
+        before={'ExecMainStartTimestampMonotonic':'0'}
+        after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)),patch.object(m,'manager_journal_completed') as evidence:
+            self.assertFalse(m.execute(m.RENDERER))
+            evidence.assert_not_called()
+
 if __name__=='__main__':unittest.main()
