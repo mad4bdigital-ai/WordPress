@@ -4,6 +4,7 @@
 // Does NOT write WordPress CSS, certificates, cache headers or live HTML.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {chromium}=require('playwright');
+const networkPolicy=require('./diagnostic-network-policy.js');
 const original=require('./verify-ordered-css.js');
 const {assemble}=require('./assemble.js');
 const {manifest,summary,source,origin,pathname,OUT,styleUrls,sha,rewrite}=original;
@@ -31,8 +32,10 @@ const chunks=summary.chunks.map(x=>{
 const rewritten=rewrite(source);
 const mobileUA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 async function capture(browser,width){
- const ctx=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:mobileUA});
+ const ctx=await browser.newContext({...networkPolicy.diagnosticOptions(),viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:mobileUA});
+ await networkPolicy.guardSockets(ctx);
  await ctx.route('**/*',async route=>{
+  if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
   const url=new URL(route.request().url());
   if(url.origin===origin&&styleUrls.has(url.pathname))
    return route.fulfill({status:200,contentType:'text/css; charset=utf-8',

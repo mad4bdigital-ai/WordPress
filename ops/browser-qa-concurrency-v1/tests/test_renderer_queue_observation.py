@@ -35,8 +35,15 @@ class RendererQueue(unittest.TestCase):
         self.assertTrue(all(j['state']=='unobserved' for j in r['jobs']))
         self.assertEqual(r['pending_review_order'],[])
     def test_invalid_scope_and_duplicate(self):
-        for bad in [dict(self.a,scope='fixture-a:production'),dict(self.a,path='/checkout/'),self.b]:
+        for bad in [dict(self.a,scope='fixture-a:unknown'),dict(self.a,path='/checkout/'),self.b]:
             with self.assertRaises(ValueError):m.project(dict(self.queue,jobs=[bad,self.b]),self.state,100)
+    def test_registered_environment_parity(self):
+        for env in ('staging','production','development','local'):
+            job=dict(self.a,scope='fixture-a:'+env)
+            state={'contract':m.STATE_CONTRACT,'jobs':{self.key(job):{'status':'ready','due':0,'last_attempt':0,'deferrals':0}}}
+            observed=m.project(dict(self.queue,jobs=[job]),state,100)
+            self.assertEqual(observed['pending_review_order'],[self.key(job)])
+            self.assertFalse(observed['authorizing'])
     def test_unbound_service_does_not_read(self):
         with patch.object(m,'read_private') as read:
             self.assertEqual(m.observe(self.timers,{},100)['state'],'renderer_service_not_bound')

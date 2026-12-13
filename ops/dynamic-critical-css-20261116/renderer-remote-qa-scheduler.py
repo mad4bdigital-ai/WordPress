@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""One bounded staging-only diagnostic stage per tick, never publication.
+"""One bounded registered-environment diagnostic stage per tick, never publication.
 
-The root-private operator queue selects routes. No discovery of production
-jobs, timer installation, or changes to existing services.
+The root-private operator queue selects routes. No automatic environment enrollment,
+timer installation, or changes to existing services.
 """
 import argparse
 import fcntl
@@ -53,11 +53,11 @@ def jobs(doc):
         if not isinstance(row,dict) or set(row)!={'scope','path'}:
             raise ValueError('QUEUE_JOB_CONTRACT')
         scope,path=row['scope'],row['path']
-        if (not isinstance(scope,str) or not re.fullmatch('[a-z0-9][a-z0-9-]*:staging',scope)
+        if (not isinstance(scope,str) or not re.fullmatch('[a-z0-9][a-z0-9-]*:(?:staging|production|development|local)',scope)
             or not isinstance(path,str) or not re.fullmatch('/[A-Za-z0-9/_%.-]{0,345}',path)
             or '..' in path or '//' in path or re.search('%2f|%5c',path,re.I)
             or set(path.lower().split('/'))&{'cart','checkout','my-account','wp-admin','wp-json','order-pay'}):
-            raise ValueError('QUEUE_STAGING_PUBLIC_ROUTE_REQUIRED')
+            raise ValueError('QUEUE_REGISTERED_PUBLIC_ROUTE_REQUIRED')
         key=hashlib.sha256((scope+'|'+path).encode()).hexdigest()
         if key in result:raise ValueError('QUEUE_DUPLICATE_JOB')
         result[key]=row
