@@ -35312,6 +35312,41 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-context-adapter.php",
+      "source_blob_sha": "31dbfcba9d9fd78f60f007aea206d225e3e90ee7",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-write-mount-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact source comparison to 565b7c19c4cdc34b8699adc35b200dc6942a0672 preserves eligibility predicates, errors, provider bindings and fresh mutation-time checks. One local observation map is shared solely during catalog construction. Same-PR hermetic tests compare each of 12 write results and denial data across five policy scenarios, prove observation counts and independently deny after scope, environment or contract drift. No owner approval or live authorization is claimed.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "execution_note": "Focused PHP and Context source-contract regressions passed on VPS; full CI and live timing validation remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "4a8d431982012704c7ba5464de225422cffa043e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Exact numeric-only successor 0.4.160 to 0.4.161; bootstrap tests 15/15 and numeric version tests 3/3 passed. No live authorization.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
