@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
     check('changed graph rejected',not p.post_release_graph_matches(cert,dict(bound,route_graph_post_release=dict(graph,graph_epoch='8'))))
     check('old unbound certificate keeps original post-release contract',p.post_release_graph_matches(legacy,None))
     dump('browser-parity.json',{'contract':'mad4b.ordered-css.browser-parity.qa.v1','host':host,'pathname':path,'manifest_sha256':key,'pass':True,'widths':p.VIEWS,'results':[{} for _ in p.VIEWS]})
-    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
+    dump('ordered-native-critical-qa.json',{'contract':'mad4b.public-css.ordered-critical-real-origin-qa.v1','manifest_sha256':key,'host':host,'path':path,'source_css_mode':'original-css-urls','performance_policy_sha256':p.sha((root/'tools/performance-policy.json').read_bytes()),'critical_candidate_sha256':p.sha((job/'ordered-critical-candidate.json').read_bytes()),'public_certificate_issued':False,'fastcgi_purged':False,'pass':True,'viewport_results':[{'width':w,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0,'pass':True,'layout_pass':True,'unequal_late_lcp':False,'peer_order_confirmation':{'critical_first':True,'pass':True,'layout_pass':True,'unequal_late_lcp':False,'real_css_links_loaded':True,'source':{'fcp':1300,'lcp':2000,'cls':0},'critical':{'fcp':1000,'lcp':2000,'cls':0},'fcp_gain_ms':300,'lcp_reg_ms':0},'failed_css':[],'errors':[],'real_css_links_loaded':True,'stylesheet_count':2} for w in p.VIEWS]})
     qa=json.loads((job/'ordered-native-critical-qa.json').read_text())
     for label,field,value,reported in [
         ('V2 inactive FCP regression rejected','fcp',1551,-251),
@@ -70,6 +70,15 @@ with tempfile.TemporaryDirectory(prefix='ordered-graph-fixture-') as tmp:
         row['critical'][field]=value
         if field=='fcp':row['fcp_gain_ms']=reported
         if field=='lcp':row['lcp_reg_ms']=reported
+        dump('ordered-native-critical-qa.json',changed)
+        reject(label,lambda:issue(bound,False))
+    for label,mutate in [
+        ('V2 stale performance policy rejected',lambda q:q.update(performance_policy_sha256='0'*64)),
+        ('V2 missing reverse order rejected',lambda q:q['viewport_results'][0].update(peer_order_confirmation=None)),
+        ('V2 fabricated reverse FCP rejected',lambda q:q['viewport_results'][0]['peer_order_confirmation'].update(fcp_gain_ms=999)),
+        ('V2 unequal observation window rejected',lambda q:q['viewport_results'][0].update(unequal_late_lcp=True)),
+    ]:
+        changed=json.loads(json.dumps(qa));mutate(changed)
         dump('ordered-native-critical-qa.json',changed)
         reject(label,lambda:issue(bound,False))
     dump('ordered-native-critical-qa.json',qa)

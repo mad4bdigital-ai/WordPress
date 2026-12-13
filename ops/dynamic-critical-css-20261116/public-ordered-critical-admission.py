@@ -109,7 +109,11 @@ def proof(directory):
                 or target.stat().st_size!=item['critical_bytes']
                 or sha(target.read_bytes())!=item['critical_sha256']):
                 raise ValueError('critical-css-content-sha-drift')
-    policy=policy_rules.validate(load(HERE/'tools/performance-policy.json'))
+    policy_path=HERE/'tools/performance-policy.json'
+    policy=policy_rules.validate(load(policy_path))
+    policy_sha=sha(policy_path.read_bytes())
+    if qa.get('performance_policy_sha256')!=policy_sha:
+        raise ValueError('QA-performance-policy-identity-mismatch')
     cap=max(candidate['critical_viewports'])
     metrics=[]
     performance_checks=[]
@@ -118,11 +122,22 @@ def proof(directory):
         native=row.get('source',{})
         adaptive=row.get('critical',{})
         performance_checks.append(policy_rules.evaluate(policy,width,cap,native,adaptive,row.get('fcp_gain_ms'),row.get('lcp_reg_ms')))
+        if width==min(VIEWPORTS) and row.get('pass') is True:
+            peer=row.get('peer_order_confirmation')
+            if (not isinstance(peer,dict) or peer.get('critical_first') is not True
+                or peer.get('pass') is not True or peer.get('layout_pass') is not True
+                or peer.get('unequal_late_lcp') is not False
+                or peer.get('real_css_links_loaded') is not True):
+                performance_checks.append(False)
+            else:
+                performance_checks.append(policy_rules.evaluate(
+                    policy,width,cap,peer.get('source'),peer.get('critical'),
+                    peer.get('fcp_gain_ms'),peer.get('lcp_reg_ms')))
         metrics.append({'width':width,'fcp_gain_ms':native['fcp']-adaptive['fcp'],
             'lcp_reg_ms':adaptive['lcp']-native['lcp'],'cls':adaptive['cls']})
     performance_passed=(qa['pass'] is True and all(performance_checks)
         and all(r.get('pass') is True and r.get('layout_pass') is True
-                and not r.get('failed_css') and not r.get('errors')
+                and r.get('unequal_late_lcp') is False and not r.get('failed_css') and not r.get('errors')
                 and (r['width']>cap or (r.get('real_css_links_loaded') is True
                      and r.get('stylesheet_count')==len(manifest['files'])))
                 for r in qa['viewport_results']))
@@ -134,6 +149,7 @@ def proof(directory):
         'verified_source_cascade_slots':len(crit),
         'viewport_results':metrics,
         'performance_source':'real-original-css-urls',
+        'performance_policy_sha256':policy_sha,
         'decision':'qualified_for_delivery_review' if performance_passed
                    else 'hold_performance_or_interaction',
         'wordpress_runtime_authorized':False,

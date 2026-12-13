@@ -225,6 +225,7 @@ def certificate(catalog,route,state,job,wp_content,runtime,consumer,*,release_fi
               if release_first else
               {'decision':'passed_evidence','tested':5,'viewports':VIEWS,
                'performance_source':'real-original-css-urls',
+                'performance_policy_sha256':decision['performance_policy_sha256'],
                'qa_sha256':sha(qa_file.read_bytes()),
                'minimum_mobile_fcp_gain_ms':min(v['fcp_gain_ms'] for v in values[:4]),
                'worst_lcp_reg_ms':max(v['lcp_reg_ms'] for v in values),
@@ -469,6 +470,7 @@ def finalize_post_release(cert,job,wp_content,*,failed=False,current_state=None)
         updated['evidence']={
             'decision':'passed_evidence','tested':5,'viewports':VIEWS,
             'performance_source':'real-original-css-urls',
+                'performance_policy_sha256':decision['performance_policy_sha256'],
             'qa_sha256':sha(qa_file.read_bytes()),
             'minimum_mobile_fcp_gain_ms':min(v['fcp_gain_ms'] for v in verified[:4]),
             'worst_lcp_reg_ms':max(v['lcp_reg_ms'] for v in verified),

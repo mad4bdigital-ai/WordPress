@@ -15,9 +15,9 @@ function fcpPass(width,cap,gain){
         &&gain>=(cap>0&&width>cap?-policy.inactive_max_fcp_regression_ms:policy.active_min_fcp_gain_ms);
 }
 function lcpPass(baseline,regression){
-    return regression<=Math.max(policy.max_lcp_regression_floor_ms,(baseline||0)*policy.max_lcp_regression_fraction);
+    return Number.isFinite(baseline)&&baseline>=0&&Number.isFinite(regression)&&regression<=Math.max(policy.max_lcp_regression_floor_ms,baseline*policy.max_lcp_regression_fraction);
 }
 function clsPass(baseline,variant){
-    return variant<=policy.max_cls&&variant<=baseline+policy.max_cls_increase;
+    return Number.isFinite(baseline)&&baseline>=0&&Number.isFinite(variant)&&variant>=0&&variant<=policy.max_cls&&variant<=baseline+policy.max_cls_increase;
 }
 module.exports={fcpPass,lcpPass,clsPass};
