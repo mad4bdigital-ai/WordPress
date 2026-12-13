@@ -141,6 +141,23 @@ def manager_journal_completed(unit,started_us,finished_us):
     return journal_completed(unit,[json.loads(line) for line in raw.splitlines()],
                              started_us,finished_us)
 
+def settled_manager_completion(unit,started_us,returned_us):
+    # systemctl can return before journald has made the final manager record
+    # queryable. Never start the worker again; re-observe within a bounded
+    # window only, while the dispatcher owns its lock.
+    deadline=returned_us+2_000_000
+    for attempt in range(5):
+        now=time.monotonic_ns()//1000
+        if now>deadline:return False
+        current=props(unit,'ActiveState','Result','ExecMainStartTimestampMonotonic')
+        if current.get('ActiveState')!='inactive' or current.get('Result')!='success':
+            return False
+        if not retired():return False
+        if manager_journal_completed(unit,started_us,min(now,deadline)):
+            return True
+        if attempt<4:time.sleep(0.25)
+    return False
+
 def execute(unit):
     # Re-check identity, timer state and admission before the original service.
     # The service still acquires its own shared lock; this is not a reservation.
@@ -161,7 +178,7 @@ def execute(unit):
     if after.get('ExecMainStartTimestampMonotonic') in (None,'0'):
         return (proc.returncode==0 and after.get('ActiveState')=='inactive'
                 and after.get('Result')=='success'
-                and manager_journal_completed(unit,started_us,finished_us))
+                and settled_manager_completion(unit,started_us,finished_us))
     if after.get('ExecMainStartTimestampMonotonic')==before:return False
     if proc.returncode==0 and after.get('ActiveState')=='inactive' and after.get('Result')=='success':return True
     if (proc.returncode!=0 and after.get('ActiveState') in ('inactive','failed')
