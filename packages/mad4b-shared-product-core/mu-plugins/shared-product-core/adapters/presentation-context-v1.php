@@ -224,30 +224,36 @@ add_shortcode('shared_tour_inquiry_price',static function(){
  return '<p class="tour-price-inquiry">'.esc_html__('Price on request','woocommerce').'</p>';
 });
 add_shortcode('shared_tour_included_bundle_label',static function(){
- $tour=(int)get_queried_object_id();
- if(!function_exists('BookingExperience\tour_stay_rate_plan'))return '';
- if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return '';
- $quote=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::resolve($tour);
- if(is_wp_error($quote)||($quote['source']??'')!=='tour-rates')return '';
- // Page-wide included labels must not assert entitlements from one cheaper
- // Rate when the Elementor grid offers other package/Rate alternatives.
- $translations=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::language_ids($tour);
- $related=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
-  'posts_per_page'=>151,'fields'=>'ids','suppress_filters'=>true,
-  'meta_query'=>[['key'=>'related_tour_id','value'=>array_map('strval',$translations),
-    'compare'=>'IN']]]);
- if(count($related)>=151)return '';
+ $tour_post=function_exists('shared_presentation_primary_tour_post_v1')?shared_presentation_primary_tour_post_v1():null;
+ if(!($tour_post instanceof WP_Post)||$tour_post->post_type!=='tours-and-activities'||$tour_post->post_status!=='publish')return '';
+ $tour=(int)$tour_post->ID;
+ if(!function_exists('BookingExperience\tour_stay_rate_plan')
+    ||!function_exists('shared_lab_tour_price_resolve')
+    ||!function_exists('shared_product_eligible_tour_rate_ids'))return '';
+ $quote=shared_lab_tour_price_resolve($tour);
+ if(is_wp_error($quote)||($quote['status']??'')!=='available'
+    ||($quote['source']??'')!=='tour-rates'||($quote['period']??'')!=='current')return '';
+ if((shared_tour_presentation_scenario_v2($tour)['scenario']??'')!=='rates')return '';
+ $parent=$tour;
+ if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false))
+  $parent=(int)(MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour)['query_tour_id']??0);
+ if($parent<1)return '';
+ $related=array_values(array_unique(array_map('intval',shared_product_eligible_tour_rate_ids($parent))));
+ $best=(int)($quote['best']['rate_id']??0);
+ if(!$best||!in_array($best,$related,true))return '';
+ // Keep the conservative single commercial family rule. Never infer
+ // page-wide inclusions from the cheapest alternative or an upcoming price.
  $groups=[];
  foreach($related as $rid){
-  if(in_array(strtolower((string)get_post_meta($rid,'stop_sale',true)),['1','yes','true'],true))continue;
+  if($rid<1||get_post_type($rid)!=='tour-rates'||get_post_status($rid)!=='publish'
+     ||(int)get_post_meta($rid,'related_tour_id',true)!==$parent
+     ||in_array(strtolower((string)get_post_meta($rid,'stop_sale',true)),['1','yes','true'],true))return '';
   $trid=apply_filters('wpml_element_trid',null,$rid,'post_tour-rates');
   $groups[(string)($trid?:$rid)]=true;
  }
- if(count($groups)>1)return '';
+ if(count($groups)!==1)return '';
  $states=[];
- foreach($quote['rates'] as $rate){
-  $id=absint($rate['id']??0);
-  if(!$id)return '';
+ foreach($related as $id){
   $plan=BookingExperience\tour_stay_rate_plan($id);
   $hotel=false;$transport=false;
   if(is_array($plan)){

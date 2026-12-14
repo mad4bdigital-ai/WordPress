@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "86a9c74e52f0587b1b0cd30194f7b60f1e82356936487fc795ecbd6fb86c2d48",
+  "source_manifest_sha256": "b51c4e7fb7ab1d64e7e9f4452f30c8e74fe1e00c536482d6506627e9e1b36cbb",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -44,6 +44,6 @@
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Dynamic native Rate binding, filters, actions, semantic lifecycle and complete parent-scoped Form 6 rate census; isolated local checks only; no live deployment certification."
+    "review_note": "Dynamic native Rate binding, filters, actions, semantic lifecycle, complete Form 6 census and unified current-rate inclusion labels; isolated local checks only; no live deployment certification."
   }
 }

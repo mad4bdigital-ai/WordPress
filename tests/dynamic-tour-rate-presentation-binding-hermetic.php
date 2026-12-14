@@ -8,6 +8,9 @@ namespace Jet_Engine\Query_Builder {
   }
  }
 }
+namespace BookingExperience {
+ function tour_stay_rate_plan($id){return $GLOBALS['stay_plans'][$id]??[];}
+}
 namespace {
 define('ABSPATH',__DIR__.'/');
 define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
@@ -16,7 +19,8 @@ class WP_Post {public $ID=19,$post_status='publish',$post_type='tours-and-activi
 function wp_get_environment_type(){return 'local';}
 function add_filter($name,$fn,$priority=10,$args=1){$GLOBALS['hooks'][$name][$priority]=$fn;}
 function add_action(...$args){}
-function add_shortcode(...$args){}
+function add_shortcode($tag,$cb){$GLOBALS["shortcodes"][$tag]=$cb;}
+function esc_html__($s,$d){return esc_html($s);}
 function get_post_type($id){return $GLOBALS['types'][$id]??false;}
 function get_post_status($id){return $GLOBALS['statuses'][$id]??'publish';}
 function get_post_meta($id,$key,$single){
@@ -59,7 +63,7 @@ function sanitize_title($v){return strtolower($v);}
 function add_submenu_page(...$args){}
 function is_admin(){return $GLOBALS['admin']??false;}
 function shared_presentation_primary_tour_post_v1(){return new WP_Post;}
-function shared_lab_tour_price_resolve($id){return ['status'=>'available','source'=>$GLOBALS['source']??'tour-rates'];}
+function shared_lab_tour_price_resolve($id){return ['status'=>'available','source'=>$GLOBALS['source']??'tour-rates','period'=>$GLOBALS['period']??'current','best'=>['rate_id'=>$GLOBALS['best_id']??99]];}
 function is_wp_error($x){return false;}
 function grid($provider,$listing,$query,$id){return ['id'=>$id,'elType'=>'widget','widgetType'=>'jet-listing-grid','settings'=>['_element_id'=>$provider,'lisitng_id'=>$listing,'custom_query_id'=>$query,'custom_query'=>'yes'],'elements'=>[]];}
 function tree($container,$a,$g,$q){return [['id'=>'outer','elType'=>'container','elements'=>[['id'=>$container,'elType'=>'container','elements'=>[grid('tour_rates_accordion',$a,$q,'acc'),grid('tour_rates',$g,$q,'grid')]]]]];}
@@ -210,5 +214,23 @@ check(shared_product_rate_selection_actions_markup()==='','selection rejects inv
 $css=file_get_contents($base.'/rate-actions-styles.php');
 check(!preg_match('/\.elementor-(?:46193|57381)\b|\.elementor-element-f4afb2e\b/',$css),'rate CSS has no reference listing or date element IDs');
 check(str_contains($css,':where(#tour_rates,#tour_rates_accordion)')&&str_contains($css,'.tour-rate-period-row'),'rate CSS uses authored provider and date identities');
+$GLOBALS['source']='tour-rates';$GLOBALS['eligible_ids']=[99];
+$GLOBALS['rate_meta'][99]['related_tour_id']=19;
+$GLOBALS['rate_meta'][99]['stop_sale']='';
+$GLOBALS['stay_plans'][99]=['mode'=>'simple_or','price_policy'=>'included','properties'=>[7]];
+$bundle=$GLOBALS['shortcodes']['shared_tour_included_bundle_label'];
+check(str_contains($bundle(),'Accommodation included'),'bundle uses unified current eligible rate');
+$GLOBALS['period']='upcoming';
+check($bundle()==='','upcoming price cannot promise current inclusions');
+$GLOBALS['period']='current';$GLOBALS['best_id']=100;
+check($bundle()==='','foreign best rate cannot promise inclusions');
+$GLOBALS['best_id']=99;$GLOBALS['eligible_ids']=[99,100];
+$GLOBALS['rate_meta'][100]['related_tour_id']=19;
+$GLOBALS['rate_meta'][100]['stop_sale']='';
+check($bundle()==='','multiple commercial alternatives suppress global inclusions');
+$GLOBALS['eligible_ids']=[99];$GLOBALS['source']='simple';
+check($bundle()==='','direct price cannot promise rate inclusions');
+$GLOBALS['source']='tour-rates';$GLOBALS['rate_meta'][99]['stop_sale']='1';
+check($bundle()==='','stopped rate suppresses inclusion claim');
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }
