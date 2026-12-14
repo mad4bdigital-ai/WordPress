@@ -19,6 +19,8 @@ namespace Elementor {
 namespace Elementor\Core\Files\CSS {
     class Post {
         public function __construct(public int $id=0){}
+        public static function create($id){return new static($id);}
+        public function enqueue(){$GLOBALS['native_enqueues'][]=$this->id;}
         public function get_name(){return 'post';}
         public function get_post_id(){return $this->id;}
         public function get_path(){return $GLOBALS['fixture_dir'].'/post-'.$this->id.'.css';}
@@ -309,6 +311,13 @@ namespace {
     file_put_contents($rateFile,$rateCss);
     $GLOBALS['meta'][$target]['_elementor_css']=['status'=>'file'];
     check($rate::canonical_css()===$rateCss,'legacy rate owner resolves native external CSS');
+    $rate::enqueue_native();
+    check($GLOBALS['native_enqueues']===[$target],'native rate stylesheet registered before head through vendor enqueue');
+    $GLOBALS['is_admin']=true;
+    $rate::enqueue_native();
+    check($GLOBALS['native_enqueues']===[$target],'legacy early native enqueue remains frontend-scoped');
+    $GLOBALS['is_admin']=false;
+
     $GLOBALS['printed_styles']['elementor-post-'.$target]=true;
     ob_start();$rate::render();$html=ob_get_clean();
     check($html==='','legacy shadow not duplicated when native CSS already delivered');

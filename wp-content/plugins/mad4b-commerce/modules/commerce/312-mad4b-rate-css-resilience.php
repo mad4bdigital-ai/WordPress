@@ -41,6 +41,21 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
             return ['css'=>$last['css'],'source'=>'verified_last_known_good','sha256'=>$last['sha256']];
         return null;
     }
+    /**
+     * Transitional owner: move the original native stylesheet before head
+     * printing on the same routes previously served by the legacy shadow.
+     * The vendor enqueue owns registration, fonts, dependencies and ordering.
+     * Leave the shadow available if native delivery cannot be observed.
+     */
+    public static function enqueue_native(){
+        if(!self::bound()||is_admin()||wp_doing_ajax()||is_preview()
+            ||!is_singular('tours-and-activities'))return;
+        $meta=get_post_meta(self::TARGET,'_elementor_css',true);
+        if(($meta['status']??'')!=='file'||!self::canonical_css())return;
+        if(!class_exists('Elementor\\Core\\Files\\CSS\\Post'))return;
+        $css=\Elementor\Core\Files\CSS\Post::create(self::TARGET);
+        $css->enqueue();
+    }
     public static function render(){
         if(!self::bound()||is_admin()||wp_doing_ajax()||is_preview()
             ||!is_singular('tours-and-activities'))return;
@@ -115,6 +130,7 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
     }
     public static function register(){
         if(!self::bound())return;
+        add_action('wp_enqueue_scripts',[__CLASS__,'enqueue_native'],90);
         add_action('wp_head',[__CLASS__,'render'],96);
         add_action('elementor/document/after_save',static function($document){
             if(is_object($document)&&method_exists($document,'get_main_id'))self::saved($document->get_main_id());
