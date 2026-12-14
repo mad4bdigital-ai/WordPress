@@ -63,6 +63,11 @@ namespace {
     }
     require $argv[1]??__DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php';
     $class=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
+    if(($argv[2]??'')==='--atomic-worker'){
+        for($i=0;$i<25;$i++)$class::atomic_native_file($argv[3],str_repeat($argv[4],131072));
+        exit(0);
+    }
+
     $css=new \Elementor\Core\Files\CSS\Post();
     $el=new \Elementor\Element_Base();
     $h='elementor/element/get_child_type';
@@ -140,6 +145,35 @@ namespace {
     check($GLOBALS['meta'][1]['_elementor_css']['css']===$original,'native inline publication preserves native metadata mode');
     check(file_get_contents($file)===$original,'inline publication does not overwrite external file');
     check(count(glob($dir.'/.mad4b-native-css-*'))===0,'atomic temporary files removed');
+    $a=str_repeat('a',131072);$b=str_repeat('b',131072);
+    $class::atomic_native_file($file,$a);
+    $workers=[];
+    foreach(['a','b'] as $char){
+        $pipes=[];
+        $proc=proc_open([PHP_BINARY,__FILE__,$argv[1]??__DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php','--atomic-worker',$file,$char],
+            [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('worker start failed');
+        fclose($pipes[0]);$workers[]=[$proc,$pipes];
+    }
+    $valid=true;
+    $reads=0;
+    $deadline=microtime(true)+10;
+    do{
+        $raw=file_get_contents($file);
+        $valid=$valid&&($raw===$a||$raw===$b);
+        $reads++;
+        usleep(1000);
+        $running=false;
+        foreach($workers as [$proc,$pipes])if(proc_get_status($proc)['running'])$running=true;
+    }while($running&&microtime(true)<$deadline);
+    foreach($workers as [$proc,$pipes]){
+        if(proc_get_status($proc)['running']){proc_terminate($proc);$valid=false;}
+        $stderr=stream_get_contents($pipes[2]);
+        fclose($pipes[1]);fclose($pipes[2]);proc_close($proc);
+        if($stderr!=='')$valid=false;
+    }
+    check($valid&&$reads>0,'concurrent atomic writers and reader never expose partial bytes');
+    check(count(glob($dir.'/.mad4b-native-css-*'))===0,'concurrent temporary files removed');
     unlink($file);rmdir($dir);
 
 
