@@ -1,5 +1,5 @@
-import copy,hashlib,json,sys,unittest,subprocess,tempfile
-from contextlib import nullcontext
+import copy,hashlib,json,sys,unittest,subprocess,tempfile,os,stat
+from contextlib import nullcontext,contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock,patch
@@ -16,6 +16,22 @@ with patch.dict(sys.modules,deps):
     import asset_observation_dispatch as dispatcher
     import asset_observation_service as service
 from registered_asset_scope import checkpoint_directory
+
+@contextmanager
+def fixture_root_metadata(root,*,uid=0,mode=0o700):
+    # Simulate only the isolated fixture directory's ownership. CI runners
+    # are unprivileged; the production guard and all other stat calls remain
+    # unchanged. Keep actual file descriptors, paths and locks in the test.
+    original=Path.stat
+    def fixture_stat(path,*args,**kwargs):
+        info=original(path,*args,**kwargs)
+        if path!=root:return info
+        fields=list(info)
+        fields[0]=stat.S_IFMT(info.st_mode)|mode
+        fields[4]=uid
+        return os.stat_result(fields)
+    with patch.object(Path,'stat',fixture_stat):
+        yield
 
 class Integration(unittest.TestCase):
     def fixture(self,env):
@@ -114,7 +130,7 @@ class Integration(unittest.TestCase):
         writes=[]
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            with patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append((p.name,copy.deepcopy(v)))),patch.object(dispatcher,'run',side_effect=worker.InitialSourceUnavailable(scope,'INITIAL_SOURCE_READ_FAILED',255)),patch.object(dispatcher,'route_inventory') as inventory:
+            with fixture_root_metadata(root),patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append((p.name,copy.deepcopy(v)))),patch.object(dispatcher,'run',side_effect=worker.InitialSourceUnavailable(scope,'INITIAL_SOURCE_READ_FAILED',255)),patch.object(dispatcher,'route_inventory') as inventory:
                 result=dispatcher.dispatch([scope],2)
             self.assertEqual(result['state'],'source_review_required')
             self.assertFalse(result['browser_execution_performed'])
@@ -130,10 +146,21 @@ class Integration(unittest.TestCase):
         writes=[]
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
-            with patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append(copy.deepcopy(v))),patch.object(dispatcher,'run',side_effect=RuntimeError('post-browser snapshot unavailable')):
+            with fixture_root_metadata(root),patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append(copy.deepcopy(v))),patch.object(dispatcher,'run',side_effect=RuntimeError('post-browser snapshot unavailable')):
                 with self.assertRaisesRegex(RuntimeError,'post-browser'):dispatcher.dispatch([scope],2)
             self.assertEqual(len(writes),1)
             self.assertEqual(writes[0]['inflight']['target'],scope)
+
+    def test_dispatch_rejects_nonroot_or_nonprivate_fixture_before_execution(self):
+        scope,record,_=self.fixture('staging')
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for uid,mode in ((65534,0o700),(0,0o755)):
+                with self.subTest(uid=uid,mode=mode),fixture_root_metadata(root,uid=uid,mode=mode),patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'exclusive_run') as locked,patch.object(dispatcher,'run') as run:
+                    with self.assertRaisesRegex(ValueError,'PRIVATE_ASSET_SCHEDULER_ROOT_REQUIRED'):
+                        dispatcher.dispatch([scope],2)
+                    locked.assert_not_called()
+                    run.assert_not_called()
 
     def test_failure_receipt_rejects_cross_scope(self):
         a,_,_=self.fixture('staging')
