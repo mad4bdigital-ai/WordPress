@@ -120,6 +120,8 @@ class CacheForwardParity(unittest.TestCase):
                 self.assertEqual(subprocess.check_output(['git','rev-parse',prior_ref],cwd=ROOT,text=True).strip(),'0aba5d49e13e32388d63ad293376f0e05ad79545')
                 prior_runtime=subprocess.check_output(['git','show',prior_ref],cwd=ROOT)
                 self.assertEqual(raw,prior_runtime.replace(b"const VERSION='1.0.29';",new_version.group(0),1))
+                result=subprocess.run(['php',str(ROOT/'tests/cache-published-scope-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                 for mode in ('native','legacy'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)

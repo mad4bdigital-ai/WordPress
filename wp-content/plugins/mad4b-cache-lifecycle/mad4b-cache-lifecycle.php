@@ -15,6 +15,9 @@ if(!class_exists('MAD4B_Page_Dependency_Cache',false)){
 if(!class_exists('MAD4B_Company_Browser_HTML_Policy',false)){
     require_once __DIR__.'/includes/company-browser-html-policy.php';
 }
+if(!class_exists('MAD4B_Published_Content_Scope_Cache',false)){
+    require_once __DIR__.'/includes/published-content-scope-cache.php';
+}
 require_once __DIR__.'/includes/query-definition-observer.php';
 require_once __DIR__.'/includes/query-definition-epochs.php';
 require_once __DIR__.'/includes/query-definition-delivery.php';

@@ -163,3 +163,5 @@ The renderer persists its proposed revision and predecessor before calling the n
 ## 1.0.30 native browser policy provider
 
 The original browser HTML policy is available from Cache Lifecycle when no legacy owner is loaded. Its existing site, market, cookie, canonical route and public response eligibility checks remain unchanged. Provider availability alone never authorizes a public cache response.
+
+Published content scoped-cache provider 1.1.2 requires the original query governor before enabling scoped generations. Without that runtime, the provider is discoverable but does not suppress global invalidation. Scope queue entries are not silently dropped; a failed epoch write retains native global fallback.
