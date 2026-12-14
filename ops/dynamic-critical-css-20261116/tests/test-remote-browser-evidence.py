@@ -115,32 +115,79 @@ class Evidence(unittest.TestCase):
         self.assertIsNone(f['exit_code'])
 
     def test_preflight_busy_skips_source(self):
-        from unittest.mock import patch
+        from unittest.mock import patch, Mock
         import subprocess
         allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
-        with patch.object(m.subprocess,'run',return_value=allowed),patch.object(m,'browser_slot_available',return_value=False):
-            r=m.qa_preflight('fixture:staging','/about/')
+        slot=self.root/'browser.lock'
+        work=Mock()
+        with slot.open('a+') as owner:
+            m.fcntl.flock(owner,m.fcntl.LOCK_EX|m.fcntl.LOCK_NB)
+            with patch.object(m,'BROWSER_LOCK',str(slot)),patch.object(m.subprocess,'run',return_value=allowed):
+                r=m.run_reserved_qa('fixture:staging','/about/',work)
+        work.assert_not_called()
         self.assertEqual(r['qa_state'],'deferred_browser_busy')
         self.assertEqual(r['reason'],'shared_browser_slot_busy_before_source')
         self.assertFalse(r['chromium_executed'])
         self.assertFalse(r['publication_authorized'])
 
     def test_preflight_budget_before_lock(self):
-        from unittest.mock import patch
+        from unittest.mock import patch, Mock
         import subprocess
         denied=subprocess.CompletedProcess([],75,stdout='DEFER')
-        with patch.object(m.subprocess,'run',return_value=denied),patch.object(m,'browser_slot_available') as probe:
-            r=m.qa_preflight('fixture:staging','/about/')
+        work=Mock()
+        with patch.object(m.subprocess,'run',return_value=denied),patch('builtins.open') as probe:
+            r=m.run_reserved_qa('fixture:staging','/about/',work)
         probe.assert_not_called()
+        work.assert_not_called()
         self.assertEqual(r['qa_state'],'deferred_resource_budget')
 
-    def test_preflight_available_is_only_advisory(self):
-        from unittest.mock import patch,mock_open
-        import subprocess
+    def test_reservation_retained_across_work_and_released(self):
+        from unittest.mock import patch
+        import subprocess,sys
+        slot=self.root/'browser.lock'
         allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
-        with patch.object(m.subprocess,'run',return_value=allowed),patch('builtins.open',mock_open()),patch.object(m.fcntl,'flock') as acquire:
-            self.assertIsNone(m.qa_preflight('fixture:staging','/about/'))
-        acquire.assert_called_once()
+        child_code="""import fcntl,sys
+with open(sys.argv[1],'a+') as lock:
+    try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:sys.exit(75)
+"""
+        def competitor():
+            with subprocess.Popen([sys.executable,'-c',child_code,str(slot)]) as proc:
+                return proc.wait(timeout=5)
+        def work():
+            self.assertEqual(competitor(),75)
+            self.assertEqual(competitor(),75)
+            return {'qa_state':'fixture_complete'}
+        with patch.object(m,'BROWSER_LOCK',str(slot)),patch.object(m.subprocess,'run',return_value=allowed):
+            self.assertEqual(m.run_reserved_qa('fixture:staging','/about/',work)['qa_state'],'fixture_complete')
+        self.assertEqual(competitor(),0)
+
+    def test_reservation_released_on_exception_and_timeout(self):
+        from unittest.mock import patch,Mock
+        import subprocess
+        slot=self.root/'browser.lock'
+        allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
+        for failure in (ValueError('source failed'),subprocess.TimeoutExpired('source',45)):
+            with self.subTest(failure=type(failure).__name__):
+                with patch.object(m,'BROWSER_LOCK',str(slot)),patch.object(m.subprocess,'run',return_value=allowed):
+                    with self.assertRaises(type(failure)):
+                        m.run_reserved_qa('fixture:staging','/about/',Mock(side_effect=failure))
+                with slot.open('a+') as other:
+                    m.fcntl.flock(other,m.fcntl.LOCK_EX|m.fcntl.LOCK_NB)
+
+    def test_reserved_diagnostics_rechecks_guard_without_reacquiring(self):
+        from unittest.mock import patch
+        import subprocess
+        slot=self.root/'browser.lock'
+        allowed=subprocess.CompletedProcess([],0,stdout='ADMIT')
+        denied=subprocess.CompletedProcess([],75,stdout='DEFER')
+        original=m.fcntl.flock
+        with patch.object(m,'BROWSER_LOCK',str(slot)),patch.object(m.subprocess,'run',side_effect=[allowed,denied]) as run,patch.object(m.fcntl,'flock',wraps=original) as acquire:
+            result=m.run_reserved_qa('fixture:staging','/about/',lambda:m._chromium_diagnostics_reserved(self.root,{}))
+        self.assertEqual(result['qa_state'],'deferred_resource_budget')
+        self.assertFalse(result['chromium_executed'])
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(acquire.call_count,1)
     def test_legacy_capture_index_error_classified(self):
         r=m.prepare(self.result,self.html,self.files,self.root)
         f=m.failure_receipt(self.root,r,'capture-ordered-critical.js',1,b'',
