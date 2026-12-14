@@ -18,7 +18,7 @@ function set_transient( $key, $value, $ttl ) {
 function wp_safe_remote_get( $url, $options ) {
     $GLOBALS['lineage_requests'][] = array( $url, $options );
     if ( $options['sslverify'] !== true || $options['redirection'] !== 0
-        || $options['limit_response_size'] !== 262145
+        || array_key_exists( 'limit_response_size', $options )
         || strpos( $url, 'https://api.github.com/repos/mad4bdigital-ai/WordPress/compare/' ) !== 0 )
         throw new RuntimeException( 'Untrusted lineage request' );
     return $GLOBALS['lineage_response'];
@@ -72,6 +72,15 @@ require_relation( 'target_ahead' === $c::native_source_relationship( $current, $
     'Successful retry should independently attest successor' );
 require_relation( count( $GLOBALS['lineage_requests'] ) === 6,
     'Unexpected network accesses; UI and same/older source should remain local' );
+// Complete large payloads are valid; incomplete JSON must still fail closed.
+$large = $target; $large['source_commit_sha'] = str_repeat( '1', 40 );
+$body = json_encode( array( 'status' => 'ahead', 'ahead_by' => 119, 'behind_by' => 0,
+    'files' => array( array( 'patch' => str_repeat( 'x', 1048576 ) ) ) ) );
+$GLOBALS['lineage_response'] = array( 'code' => 200, 'body' => substr( $body, 0, -1 ) );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $large ), 'Truncated large response was accepted' );
+$GLOBALS['lineage_response'] = array( 'code' => 200, 'body' => $body );
+require_relation( 'target_ahead' === $c::native_source_relationship( $current, $large ), 'Complete large response was rejected' );
+require_relation( 'target_ahead' === $c::native_source_relationship( $current, $large, false ), 'Large verified relationship was not cached' );
 $fixture = sys_get_temp_dir() . '/mad4b-lineage-' . bin2hex( random_bytes( 8 ) ) . '/';
 mkdir( $fixture, 0700 );
 define( 'MAD4B_SCP_DIR', $fixture );

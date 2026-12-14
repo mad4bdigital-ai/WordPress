@@ -35680,6 +35680,47 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing OAuth, MCP and security controls cover bounded read-only observation; no new privilege, credential handling or release authority.",
       "review_rationale": "Numeric-only successor 0.4.167 to 0.4.168; no executable bootstrap change."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "5984877eff7980827f0cc47f8a9fa4e53e86913e",
+      "prior_source_blob_sha": "8c11aba7b9ba339a5b275bb0285d48d737478e54",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for exact reviewed source blobs; no execution privilege or deployment authorization established.",
+      "review_rationale": "Remove fixed response-byte truncation and rejection from immutable GitHub compare and diagnostic probe. Retain TLS, fixed URL, exact commit comparison, timeout, fail-closed JSON and relationship checks. Regression fixtures cover large complete payloads, malformed payloads and denial states; final CI and live verification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "da0a28627384c8f8cca42ab42ee29bc409abaed3",
+      "prior_source_blob_sha": "057683fb4dbbbb058bdc5f8935d1f529b575a129",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for exact reviewed source blobs; no execution privilege or deployment authorization established.",
+      "review_rationale": "Exact numeric-only successor 0.4.168 to 0.4.169; executable bootstrap unchanged."
     }
   ],
   "code_change_rules": {

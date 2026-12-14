@@ -700,7 +700,10 @@ jobs:
           cd /tmp/mad4b-playwright
           npm init -y >/dev/null 2>&1
           npm install --no-save playwright@1.56.1
-          npx playwright install --with-deps chromium
+          # The pinned Ubuntu 24.04 hosted image already supplies browser libraries.
+          # Do not refresh unrelated APT repositories during Chromium installation.
+          npx playwright install chromium
+          # The mandatory E2E launches Chromium; missing libraries remain a hard failure.
           node ./test.mjs
 
       - name: Prove browser canary is unavailable in Production
