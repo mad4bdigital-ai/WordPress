@@ -44,9 +44,13 @@ class Handoff(unittest.TestCase):
             self.assertFalse(row['certificate_verified'])
             self.assertEqual(row['observed_contexts'][0]['problems'],['VISIBLE_GRID_PENDING_OR_UNKNOWN'])
 
-    def test_local_source_requires_actual_adapter_not_litespeed_fallback(self):
+    def test_local_source_selects_registered_local_capability(self):
         row=self.proposal('staging',root=None,transport='central_execution_adapter')
-        self.assertEqual(row['state'],'local_source_adapter_required')
+        self.assertEqual(row['state'],'ready_for_explicit_queue_admission')
+        self.assertEqual(row['adapter'],'ordered-local-renderer')
+        self.assertEqual(row['queue_job'],{'scope':'fixture:staging','path':'/public/'})
+        row=self.proposal('staging',root=None,transport='unknown')
+        self.assertEqual(row['state'],'source_adapter_required')
         self.assertNotIn('queue_job',row)
 
     def test_stale_cross_environment_and_unverified_evidence_rejected(self):
