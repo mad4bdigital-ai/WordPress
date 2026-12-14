@@ -171,6 +171,7 @@ def main():
             or identity.get('wordpress_root_verified') is not True
             or identity.get('mutation_performed') is not False
             or binding.get('scope')!=a.scope or binding.get('environment')!=record.environment
+            or binding.get('site_uuid')!=record.site_uuid or binding.get('provider')!='external-ssh'
             or binding.get('origin','').rstrip('/')!=record.origin.rstrip('/')
             or binding.get('root')!=record.root or binding.get('transport')!=record.transport
             or registered_target(a.scope,catalogue())!=record):
