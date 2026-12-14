@@ -327,4 +327,3 @@ add_action('wp_ajax_'.MAD4B_Transport_Start_Price_Roles_V1::ACTION,
 add_action('admin_enqueue_scripts',
   [MAD4B_Transport_Start_Price_Roles_V1::class,'adminScript'],75);
 }
-

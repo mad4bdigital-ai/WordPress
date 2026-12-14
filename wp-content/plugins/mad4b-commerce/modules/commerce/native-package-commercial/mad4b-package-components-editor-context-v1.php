@@ -284,4 +284,3 @@ add_action('add_meta_boxes_tours-and-activities',
 add_action('admin_enqueue_scripts',
     [MAD4B_Package_Components_Editor_Context_V1::class,'assets'],75,1);
 }
-

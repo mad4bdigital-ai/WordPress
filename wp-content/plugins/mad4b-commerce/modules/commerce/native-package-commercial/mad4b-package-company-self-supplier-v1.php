@@ -140,4 +140,3 @@ final class MAD4B_Package_Company_Supplier_V1 {
  }
 }
 }
-

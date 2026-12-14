@@ -85,4 +85,3 @@ final class MAD4B_Company_Global_Profit_V1 {
 add_filter('mad4b/policy_registry/providers',
     ['MAD4B_Company_Global_Profit_V1','provider'],15);
 }
-
