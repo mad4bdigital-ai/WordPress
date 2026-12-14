@@ -11,7 +11,6 @@ final class MAD4B_Property_Cruise_Runs_V1 {
  const RUNS='mad4b_property_cruise_runs_v1';
  const EXCEPTIONS='mad4b_property_cruise_run_exceptions_v1';
  const PROPERTY_TYPES=['cruise','nile-cruise','dahabiya-nile-cruise','lake-nasser-cruises','felucca-nile-cruise','boat'];
- const SOURCE='tours.dev.mad4b.com';
  public static function isCruise(int $property):bool {
    if(get_post_type($property)!=='properties')return false;
    $terms=wp_get_object_terms($property,'property-types',['fields'=>'slugs']);
@@ -353,7 +352,7 @@ final class MAD4B_Property_Cruise_Runs_V1 {
  }
  public static function package(int $tour,string $startDate,int $tier=0,int $page=1):array {
     static $cache=[];
-    $page=max(1,min(100,$page));
+    $page=max(1,$page);
     $cacheKey=implode('|',[$tour,$startDate,$tier,$page]);
     if(isset($cache[$cacheKey]))return $cache[$cacheKey];
     $result=['contract'=>self::CONTRACT,'tour_id'=>$tour,'travel_date'=>$startDate,
@@ -364,22 +363,21 @@ final class MAD4B_Property_Cruise_Runs_V1 {
        'cost_approved'=>false,'bookable'=>false,'rate_created'=>false,
        'status'=>'candidate_discovery'];
     $tour=self::canonical($tour,'tours-and-activities');
-    if(!self::cleanDate($startDate))return $result+['status'=>'invalid_date'];
+    if(!self::cleanDate($startDate))return array_replace($result,['status'=>'invalid_date']);
     if(!class_exists('MAD4B_Package_Stage_Rate_Guard_V1',false)||
       !MAD4B_Package_Stage_Rate_Guard_V1::applies($tour))
-      return $result+['status'=>'not_package_tour'];
+      return array_replace($result,['status'=>'not_package_tour']);
     $plan=get_post_meta($tour,MAD4B_Package_Stage_Rate_Guard_V1::SOURCE,true);
     $bind=get_post_meta($tour,MAD4B_Package_Stage_Rate_Guard_V1::BINDINGS,true);
     $by=[];
     foreach((array)($bind['bindings']??[]) as $b)
        if(is_array($b)&&isset($b['stage_key']))$by[$b['stage_key']]=$b;
     $vessels=get_posts(['post_type'=>'properties','post_status'=>'publish',
-       'fields'=>'ids','posts_per_page'=>1000,'suppress_filters'=>true,
+       'fields'=>'ids','posts_per_page'=>-1,'suppress_filters'=>true,
        'no_found_rows'=>true,'tax_query'=>[[
           'taxonomy'=>'property-types','field'=>'slug',
-          'terms'=>self::PROPERTY_TYPES,'operator'=>'IN'
+          'terms'=>self::PROPERTY_TYPES,'operator'=>'IN','include_children'=>false
        ]]]);
-    if(count($vessels)>=1000)return $result+['status'=>'vessel_inventory_query_limit'];
     foreach((array)($plan['stages']??[]) as $stage){
       if(!is_array($stage)||($stage['lodging_kind']??'')!=='cruise')continue;
       $key=(string)($stage['stage_key']??'');
@@ -390,7 +388,17 @@ final class MAD4B_Property_Cruise_Runs_V1 {
       $date=$start>0?(new DateTimeImmutable($startDate,new DateTimeZone('Africa/Cairo')))
           ->modify('+'.($start-1).' days')->format('Y-m-d'):'';
       $context=['from'=>$program['route_from']??'','to'=>$program['route_to']??''];
-      if($term===2350 && !empty($program['route_variant']))$context['variant']=$program['route_variant'];
+      // Use the local taxonomy identity and the composer, never another site's term IDs.
+      $programTerm=get_term($term,'programs');
+      $programSlug=$programTerm instanceof WP_Term?$programTerm->slug:'';
+      $definition=class_exists('MAD4B_Cruise_Program_Composer_V1',false)
+         ? MAD4B_Cruise_Program_Composer_V1::definition($term):null;
+      $combined=$programSlug==='7-nights-8-day-itinerary'||is_array($definition);
+      if($combined && !empty($program['route_variant']))$context['variant']=$program['route_variant'];
+      $classicNile=in_array($programSlug,['3-nights-4-day-itinerary',
+         '4-nights-5-day-itinerary','7-nights-8-day-itinerary'],true)
+         ||(in_array($context['from'],['luxor','aswan'],true)
+         &&in_array($context['to'],['luxor','aswan'],true));
       $row=['stage_key'=>$key,'program_term_id'=>$term,
         'departure_date'=>$date,'nights'=>$night,
         'route_from'=>$context['from'],'route_to'=>$context['to'],
@@ -425,7 +433,7 @@ final class MAD4B_Property_Cruise_Runs_V1 {
         // Lake Nasser runs cannot satisfy classic Luxor/Aswan Nile Programs.
         // Keep Lake Nasser vessels in their own programme candidate pool.
         $vesselTypes=wp_get_post_terms($canonical,'property-types',['fields'=>'slugs']);
-        if(in_array($term,[2348,2349,2350],true) && is_array($vesselTypes) &&
+        if($classicNile && is_array($vesselTypes) &&
            in_array('lake-nasser-cruises',$vesselTypes,true))continue;
         $levels=wp_get_object_terms($canonical,'package_levels',['fields'=>'ids']);
         if(is_wp_error($levels))continue;
@@ -495,7 +503,7 @@ final class MAD4B_Property_Cruise_Runs_V1 {
         $shortlist[]=$item;
         foreach($item['runs'] as $run){
           $row['candidate_count']++;
-          if(count($row['runs'])<25)$row['runs'][]=$run;
+          $row['runs'][]=$run;
         }
       }
       usort($shortlist,static function($a,$b){
@@ -508,8 +516,9 @@ final class MAD4B_Property_Cruise_Runs_V1 {
         return strcasecmp($a['name'],$b['name']);
       });
       $size=20;$row['page']=$page;$row['page_size']=$size;
-      $row['has_more']=$page*$size<count($shortlist);
-      $row['candidates']=array_slice($shortlist,($page-1)*$size,$size);
+      $lastPage=(int)ceil(count($shortlist)/$size);
+      $row['has_more']=$page<$lastPage;
+      $row['candidates']=$page<=$lastPage?array_slice($shortlist,($page-1)*$size,$size):[];
       $row['status']=$row['pricing_ready_count']?'pricing_ready':
         ($row['schedule_matched_count']?'schedule_matched':
         ($row['discovery_count']?'candidate':'no_cruise_properties_eligible'));
