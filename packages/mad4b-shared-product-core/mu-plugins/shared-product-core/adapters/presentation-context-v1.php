@@ -114,6 +114,7 @@ final class Shared_Product_Presentation_Context_v1 {
   return ['ok'=>true,'code'=>'REFERER_TOUR_VERIFIED','tour_id'=>$tour_id,
    'provider_id'=>$context['binding']['provider_id'],'mode'=>$context['mode'],
    'listing_id'=>$context['binding']['listing_id'],
+   'query_id'=>$context['binding']['query_id'],
    'requested_currency'=>$currency,'currency_is_rate_filter'=>false,
    'signed_request_validated'=>false,'booking_authorized'=>false];
  }

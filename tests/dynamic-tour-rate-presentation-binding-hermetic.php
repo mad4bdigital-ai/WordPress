@@ -24,11 +24,26 @@ function get_post_meta($id,$key,$single){
  return $key==='_elementor_data'?json_encode($GLOBALS['trees'][$id]??[]):'Accordion';
 }
 define('DAY_IN_SECONDS',86400);
-function wp_doing_ajax(){return true;}
+function wp_doing_ajax(){return $GLOBALS['ajax']??true;}
+function wp_parse_url($v){return parse_url($v);}
+function home_url($p='/'){return 'https://example.test'.$p;}
+function url_to_postid($v){return $v==='https://example.test/tour/'?19:0;}
+function wp_get_referer(){return 'https://example.test/tour/';}
+function get_queried_object_id(){return 19;}
+function shared_product_rate_facet_tour_id(){return 19;}
+function term_exists($id,$taxonomy){return $id===77&&in_array($taxonomy,['package_levels','season'],true);}
+function do_action(...$args){}
+function jet_smart_filters(){
+ return (object)['data'=>new class {function get_request(){return $GLOBALS['signed_request'];}},
+ 'render'=>new class {
+  function prepare_provider_settings_for_signature($s,$provider){return $s;}
+  function create_signature($s){return hash('sha256',json_encode($s));}
+ }];
+}
 function wp_unslash($v){return $v;}
 function absint($v){return abs((int)$v);}
-function shared_product_verified_presentation_tour_id(){return 19;}
-function get_posts($args){return array_keys($GLOBALS['trees']);}
+
+function get_posts($args){return ($args['post_type']??'')==='tour-rates'?[99]:array_keys($GLOBALS['trees']);}
 function apply_filters($name,$value,...$args){return $name==='wpml_post_language_details'?['language_code'=>$GLOBALS['languages'][$args[0]]??'en']:($name==='wpml_current_language'?'en':$value);}
 function get_woocommerce_currency(){return 'USD';}
 function sanitize_text_field($s){return $s;}
@@ -108,5 +123,39 @@ $_POST=['action'=>'jet_smart_filters','provider'=>'jet-engine/tour_rates_accordi
 $args=['post__in'=>[99,100]];
 check($date_hook($args,(object)['id'=>311,'query_id'=>'tour_rates','query_type'=>'posts'])['post__in']===[99],'date hook intersects eligible local Rates');
 check($date_hook($args,(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===$args,'date hook leaves foreign query unchanged');
+$signed=['queried_id'=>19,'custom_query_id'=>311,'lisitng_id'=>43976,'_element_id'=>'tour_rates_accordion'];
+$make_request=static function($s){$s['jsf_signature']=hash('sha256',json_encode($s));return ['action'=>'jet_smart_filters','provider'=>'jet-engine/tour_rates_accordion','settings'=>$s];};
+$ref='https://example.test/tour/';
+$ctx=Shared_Product_Presentation_Context_v1::resolve_referer(19,$ref,'example.test');
+check($ctx['ok']&&$ctx['query_id']===311,'referer returns local query identity');
+check(!Shared_Product_Presentation_Context_v1::resolve_referer(19,'https://foreign.test/tour/','example.test')['ok'],'foreign referer rejected');
+$GLOBALS['signed_request']=$make_request($signed);
+$_REQUEST=['action'=>'jet_smart_filters'];$_SERVER['HTTP_HOST']='example.test';
+require $base.'/tour-rate-ajax-context.php';
+$ajax=$GLOBALS['hooks']['jet-engine/query-builder/types/posts-query/args'][25];
+$q=(object)['id'=>311,'query_id'=>'tour_rates','query_type'=>'posts'];
+$original=['meta_query'=>[['key'=>'related_tour_id','value'=>'0']]];
+check($ajax($original,$q)['queried_object_id']===19,'signed AJAX restores verified parent for local query');
+check($ajax($original,(object)['id'=>310,'query_id'=>'tour_rates'])===$original,'AJAX rejects foreign executed query');
+$GLOBALS['signed_request']=$make_request(array_replace($signed,['custom_query_id'=>310]));
+check($ajax($original,$q)===$original,'AJAX rejects foreign signed query identity');
+$GLOBALS['signed_request']=$make_request($signed);$GLOBALS['signed_request']['settings']['jsf_signature']='invalid';
+check($ajax($original,$q)===$original,'AJAX rejects invalid signature');
+if(($argv[1]??'')!=='package'){
+ require $root.'/wp-content/plugins/mad4b-commerce/modules/commerce/096-verified-tour-render-context.php';
+ $cls='Shared_Product_Verified_Tour_Render_Context_v1';
+ check($cls::resolve($make_request($signed),$ref,'example.test')['query_id']===311,'native signed renderer accepts local query');
+ check($cls::resolve($make_request(array_replace($signed,['custom_query_id'=>310])),$ref,'example.test')===null,'native signed renderer rejects foreign query');
+}
+$GLOBALS['ajax']=false;
+$_GET=['jsf'=>'jet-engine:tour_rates'];$_REQUEST=$_GET+['_meta_query_related_package_term_id'=>'77','_tax_query_season'=>'77'];
+require $base.'/tour-rate-filter-url-context.php';
+$package=$GLOBALS['hooks']['jet-engine/query-builder/types/posts-query/args'][25];
+check(($package([],$q)['meta_query'][0]['value']??null)==='77','package URL uses native local query');
+check($package([],(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===[],'package URL rejects foreign query');
+require $base.'/tour-rate-season-url-context.php';
+$season=$GLOBALS['hooks']['jet-engine/query-builder/types/posts-query/args'][25];
+check(($season([],$q)['tax_query'][0]['terms']??null)===[77],'season URL uses native local query');
+check($season([],(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===[],'season URL rejects foreign query');
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }

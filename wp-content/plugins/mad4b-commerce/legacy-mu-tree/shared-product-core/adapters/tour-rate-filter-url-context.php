@@ -4,6 +4,8 @@ if (!defined('ABSPATH') || (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_
 add_filter('jet-engine/query-builder/types/posts-query/args', static function ($args,$query) {
  if(function_exists('shared_product_is_rate_facet_query') && shared_product_is_rate_facet_query($query))return $args;
  if (is_admin() || wp_doing_ajax() || ($query->query_id ?? '') !== 'tour_rates') return $args;
+ if(!class_exists('Shared_Tour_Rate_Presentation_Binding_v1',false)
+    ||!Shared_Tour_Rate_Presentation_Binding_v1::matches_listing_query($query,(string)apply_filters('wpml_current_language',null)))return $args;
  if (!in_array($_REQUEST['jsf']??'', ['jet-engine:tour_rates','jet-engine:tour_rates_accordion'],true))return $args;
  $tour_id=shared_product_rate_facet_tour_id();
  if (get_post_type($tour_id)!=='tours-and-activities') return $args;
