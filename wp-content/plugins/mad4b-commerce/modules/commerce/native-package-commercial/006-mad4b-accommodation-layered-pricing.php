@@ -106,9 +106,9 @@ final class MAD4B_Stay_Layered_Pricing_V1 {
         $out=['unit_rate'=>[],'property_rate'=>[]];
         if($date==='')return $out;
         $ids=get_posts(['post_type'=>$map['rate_post_type'],'post_status'=>'publish','fields'=>'ids',
-            'posts_per_page'=>101,'suppress_filters'=>true,
+            'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,
             'meta_query'=>[['key'=>'prop_related_property_id','value'=>(string)$property,'compare'=>'=']]]);
-        if(count($ids)>100)return new WP_Error('stay_layer_rate_limit');
+        if($ids){_prime_post_caches($ids,true,true);}
         foreach($ids as $id){
             $id=(int)$id;$post=get_post($id);
             if(!$post||!empty($post->post_password)||get_post_type($id)!==$map['rate_post_type']||get_post_status($id)!=='publish')continue;

@@ -53,7 +53,7 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
         if(($scope['status']??'unmapped')!=='mapped'||!$terms)
             return self::$hotelCache[$key]=$out;
         $ids=get_posts(['post_type'=>$map['property_post_type'],'post_status'=>'publish',
-            'fields'=>'ids','posts_per_page'=>250,'orderby'=>'ID','order'=>'ASC',
+            'fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'orderby'=>'ID','order'=>'ASC',
             'suppress_filters'=>true,'tax_query'=>[[
                 'taxonomy'=>'destinations','field'=>'term_id',
                 'terms'=>$terms,'operator'=>'IN','include_children'=>false
@@ -100,7 +100,7 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
                         JOIN {$wpdb->posts} p ON p.ID=r.child_object_id
                         WHERE r.rel_id=%d AND r.parent_object_id=%d
                           AND p.post_type=%s AND p.post_status='draft'
-                        ORDER BY p.ID ASC LIMIT 40",(int)$map['relation_id'],$id,$map['unit_post_type']));
+                        ORDER BY p.ID ASC",(int)$map['relation_id'],$id,$map['unit_post_type']));
                     foreach((array)$draftIds as $uid){
                         $uid=(int)$uid;
                         $r=get_post_meta($uid,'_mad4b_room_source_receipt_v1',true);
@@ -203,6 +203,13 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
             return 0;
         return (int)$p->ID;
     }
+    private static function ramsesStation():int {
+        $p=get_page_by_path('ramses-station',OBJECT,'stations');
+        if(!$p instanceof WP_Post || $p->post_type!=='stations' ||
+           $p->post_status!=='publish' || $p->post_title!=='Ramses Station')return 0;
+        $slugs=wp_get_object_terms((int)$p->ID,'destinations',['fields'=>'slugs']);
+        return !is_wp_error($slugs)&&in_array('cairo-city',(array)$slugs,true)?(int)$p->ID:0;
+    }
     private static function stationCities(int $station):array {
         $terms=wp_get_object_terms($station,'destinations',['fields'=>'slugs']);
         if(is_wp_error($terms))return [];
@@ -229,8 +236,9 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
             'checkout_ready'=>false,'cost_total'=>null,'writes'=>false];
         if($route['status']!=='itinerary_route_proposal')return $out;
         $bashtil=self::bashtilStation();
+        $ramses=self::ramsesStation();
         $ids=get_posts(['post_type'=>'transportations','post_status'=>'publish',
-            'fields'=>'ids','posts_per_page'=>100,'suppress_filters'=>true,
+            'fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,
             'tax_query'=>[
                 'relation'=>'AND',
                 ['taxonomy'=>'transportation-types','field'=>'slug',
@@ -295,14 +303,14 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
                     ];
             $segment=count($segments)===1?$segments[0]:null;
             $rates=get_posts(['post_type'=>'transport-rates','post_status'=>'publish',
-                'fields'=>'ids','posts_per_page'=>20,'meta_key'=>'source_post_id',
+                'fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'meta_key'=>'source_post_id',
                 'meta_value'=>(string)$id,'suppress_filters'=>true]);
             $number=(string)get_post_meta($id,'trans_train_number',true);
             // Publicly published late-2026 train 86/87 reference lists
             // Bashtil/Upper Egypt, not the old Ramses terminal. This is
             // an editorial warning, NEVER an operator-approved timetable.
             $staleTerminal=in_array($number,['86','87'],true) &&
-                isset($nativeStationIds[54231]) &&
+                ($ramses>0 && isset($nativeStationIds[$ramses])) &&
                 ($bashtil===0 || !isset($nativeStationIds[$bashtil]));
             $out['train_candidates'][]=[
                 'id'=>$id,'title'=>wp_strip_all_tags(html_entity_decode(get_the_title($id),ENT_QUOTES,'UTF-8')),
@@ -326,7 +334,7 @@ final class MAD4B_Package_Stage_Sourcing_V1 {
                 'proposed_travel_segment'=>$segment,
                 'proposed_segment_ambiguous'=>count($segments)!==1,
                 'native_terminal_needs_schedule_revalidation'=>$staleTerminal,
-                'native_terminal_source_station_id'=>isset($nativeStationIds[54231])?54231:0,
+                'native_terminal_source_station_id'=>($ramses>0 && isset($nativeStationIds[$ramses]))?$ramses:0,
                 'public_timetable_terminal_station_id'=>$bashtil,
                 'native_bashtil_station_in_route'=>$bashtil>0 && isset($nativeStationIds[$bashtil]),
                 'public_timetable_reference'=>'https://egypttrains.com/trains/'.$number.'?lang=en',

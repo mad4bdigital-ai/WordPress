@@ -5,7 +5,7 @@
  * Description: Native-provider-only readiness of Package cost components; no rates, quotes, or checkout changes.
  */
 defined('ABSPATH') || exit;
-require_once __DIR__.'/000-mad4b-pricing-page-context.php';
+if (!class_exists('MAD4B_Pricing_Page_Context_V1',false)) require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 final class MAD4B_Package_Supplier_Admission_V1 {
     const CONTRACT='mad4b.package-supplier-admission.read.v1';
