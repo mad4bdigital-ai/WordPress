@@ -54,6 +54,37 @@ class DetachedRuntimeReleaseTests(unittest.TestCase):
                 'import stdio_probe_auto, broker_313_readiness, stdio_read_probe'],
                 cwd=temp,check=True,timeout=10)
 
+    def test_refreshed_master_candidate_keeps_original_admission(self):
+        old=json.loads(MANIFEST.read_text())
+        row=json.loads((ROOT/'release/detached-runtime-ff112d31d3.json').read_text())
+        digest=row.pop('manifest_sha256')
+        self.assertEqual(digest,sha(json.dumps(row,sort_keys=True,separators=(',',':')).encode()))
+        for k in ('required_admission','owner_id','owner_enrolled','publication_authorized',
+                  'service_activated','existing_external_dependencies'):
+            self.assertEqual(row[k],old[k])
+        self.assertFalse(row['publication_authorized'])
+        self.assertEqual(row['owner_candidate']['locks'],old['owner_candidate']['locks'])
+        self.assertEqual(row['owner_candidate']['file_claims'],[
+            {k:f[k] for k in ('source','target')} for f in row['files']])
+        self.assertEqual(row['source_branch'],'master')
+        self.assertEqual(len(row['files']),5)
+        with tempfile.TemporaryDirectory() as temp:
+            for f in row['files']:
+                self.assertEqual(f['mode'],0o600)
+                self.assertEqual(f['target'],row['source_commit']+'/'+Path(f['source']).name)
+                raw=subprocess.check_output(['git','show',row['source_commit']+':'+f['source']],cwd=ROOT,timeout=10)
+                self.assertEqual(sha(raw),f['sha256'])
+                compile(raw,f['source'],'exec')
+                (Path(temp)/Path(f['source']).name).write_bytes(raw)
+            subprocess.run([sys.executable,'-B','-c','import stdio_probe_auto, broker_313_readiness, stdio_read_probe'],cwd=temp,check=True,timeout=10)
+        service=(ROOT/'release'/Path(row['service_candidate']['source']).name).read_bytes()
+        self.assertEqual(sha(service),row['service_candidate']['sha256'])
+        self.assertIn(('WorkingDirectory='+row['release_root']).encode(),service)
+        self.assertIn(b'flock -n -E 75 /run/lock/mad4b-central-wpcli-site.lock',service)
+        self.assertIn((row['release_root']+'/stdio_probe_auto.py').encode(),service)
+        self.assertIn(b'SuccessExitStatus=75',service)
+        self.assertNotIn(b'/source-git/',service)
+
     def test_current_runtime_import_closure_separate_from_historical_proof(self):
         row=json.loads(MANIFEST.read_text())
         with tempfile.TemporaryDirectory() as temp:

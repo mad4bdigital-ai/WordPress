@@ -22,6 +22,41 @@ class Scheduler(unittest.TestCase):
         self.tick(outcome='deferred_browser_busy')
         record=next(r for r in self.state['jobs'].values() if r['status']=='deferred')
         self.assertEqual(record['due'],160);self.assertEqual(record['deferrals'],1)
+    def test_slow_resource_deferral_gets_full_cooldown_after_completion(self):
+        self.queue['jobs']=self.queue['jobs'][:1]
+        def execute(job):
+            return dict(job,qa_state='deferred_resource_budget',publication_authorized=False)
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100,clock=lambda:195)
+        row=next(iter(self.state['jobs'].values()))
+        self.assertEqual((row['last_attempt'],row['last_finished_at'],row['due']),(100,195,255))
+        self.assertEqual((r['finished_at'],r['retry_due_at']),(195,255))
+        self.assertEqual(self.tick(now=254)['state'],'idle')
+
+    def test_source_timeout_cooldown_after_completion(self):
+        self.queue['jobs']=self.queue['jobs'][:1]
+        def execute(job):
+            return dict(job,qa_state='deferred_source_timeout',publication_authorized=False,
+                chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                preparation_reason='PREPARATION_TIMEOUT')
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100,clock=lambda:165)
+        row=next(iter(self.state['jobs'].values()))
+        self.assertEqual((r['retry_due_at'],row['last_attempt'],row['source_timeout_streak']),(285,100,1))
+
+    def test_checkpoint_cadence_and_backwards_clock(self):
+        def execute(job):
+            return dict(job,qa_state='checkpoint_ready',publication_authorized=False)
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100,clock=lambda:460)
+        self.assertEqual((r['finished_at'],r['retry_due_at']),(460,520))
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,101,clock=lambda:99)
+        self.assertEqual((r['finished_at'],r['retry_due_at']),(101,161))
+
+    def test_uncertain_dispatch_does_not_claim_completion(self):
+        def execute(job):raise subprocess.TimeoutExpired('fixture',1100)
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100,clock=lambda:1200)
+        self.assertEqual(r['state'],'hold_uncertain_dispatch')
+        self.assertNotIn('last_finished_at',next(r for r in self.state['jobs'].values() if r['status']=='hold_uncertain_dispatch'))
+        self.assertNotIn('retry_due_at',r)
+
     def test_bound_source_busy_defers(self):
         def execute(job):
             return dict(job,qa_state='deferred_source_busy',publication_authorized=False,

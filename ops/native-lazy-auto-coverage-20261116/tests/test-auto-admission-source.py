@@ -8,7 +8,9 @@ issuer=(p/'issue-browser-certified-cohort.php').read_text()
 prepare=(p/'prepare-cohort-probe.py').read_text()
 timer=(p/'systemd/mad4b-native-lazy-auto-coverage-admission.timer').read_text()
 checks=[
- ('source/runtime SHA guarded', 'sha256sum "$SRC/wp-content/mu-plugins/$file"' in worker and 'sha256sum "$LIVE/wp-content/mu-plugins/$file"' in worker),
+ ('source/runtime SHA guarded', 'verify-runtime-owners.sh' in worker and
+   'hashlib.sha256(p.read_bytes()).hexdigest()!=digest' in (p/'verify-runtime-owners.py').read_text()
+   and 'ReflectionFunction' in (p/'observe-runtime-owners.php.txt').read_text()),
  ('new CSS epoch atomically holds every old proof', 'hold_css_epoch_rollover' in issuer and "$registry['css_epoch']=$nextEpoch" in issuer and 'hold_existing_until_per_cohort_signed_qa' in issuer),
  ('concurrent epoch and listing CSS changes fail', 'Last moment query/CSS source changed' in issuer),
  ('bounded three candidates', 'max_batch=3' in worker),

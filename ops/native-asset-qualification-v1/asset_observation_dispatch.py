@@ -3,8 +3,9 @@ import argparse,fcntl,json,os,stat,subprocess,time
 from pathlib import Path
 from environment_target import catalogue
 from mutation_guard import atomic_json,exclusive_run
-from native_asset_qualification_worker import run
-from registered_asset_scope import inventory,select_scope
+from native_asset_qualification_worker import run,snapshot,plan
+from registered_asset_scope import inventory,select_scope,registered_target,checkpoint_directory
+from asset_renderer_handoff import propose_routes,private_observation
 
 ROOT=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/asset-observation-environment-v1')
 LOCK=Path('/run/lock/mad4b-native-lazy-browser-global.lock')
@@ -33,7 +34,17 @@ def review(records,scopes,state):
     if state.get('inflight') is not None:return dict(base,state='hold_uncertain_dispatch')
     return dict(base,state='ready',target=target)
 
-def dispatch(scopes,limit):
+def route_inventory(target,records):
+    # No Renderer lock or admission here: the asset lane owns the shared
+    # browser slot. A separate explicit handoff can admit a reviewed route.
+    record=registered_target(target,records)
+    current=snapshot(target)
+    if catalogue()!=records:raise ValueError('ASSET_REGISTRATION_CHANGED')
+    contexts,_=plan(current)
+    root=checkpoint_directory(ROOT,target)
+    return propose_routes(target,record,contexts,lambda c:private_observation(root,c))
+
+def dispatch(scopes,limit,*,service_cycle=False):
     if not 1<=limit<=4:raise ValueError('INVALID_ASSET_BATCH_LIMIT')
     ROOT.mkdir(mode=0o700,exist_ok=True)
     st=ROOT.stat()
@@ -47,7 +58,9 @@ def dispatch(scopes,limit):
         with os.fdopen(os.open(LOCK,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600),'a+') as lock:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError:return dict(proposal,state='deferred_shared_slot')
-            if subprocess.run(['python3',str(GUARD)],capture_output=True,timeout=6).returncode:
+            # Keep the original asset coordinator's more conservative load
+            # ceiling during a service replacement, as well as the host guard.
+            if (service_cycle and os.getloadavg()[0]>=5.6) or subprocess.run(['python3',str(GUARD)],capture_output=True,timeout=6).returncode:
                 return dict(proposal,state='deferred_resource_budget')
             target=proposal['target']
             if catalogue()!=records:
@@ -61,6 +74,15 @@ def dispatch(scopes,limit):
                 raise ValueError('ASSET_RECEIPT_IDENTITY_MISMATCH')
             receipt=dict(proposal,state='observed_not_certified',execution_performed=True,
                          result=result,started_at=state['inflight']['started_at'])
+            if service_cycle:
+                try:
+                    receipt['route_inventory']=route_inventory(target,records)
+                except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,TypeError,KeyError):
+                    # Browser observation already returned with bound identity.
+                    # A failed read-only inventory is not a browser replay.
+                    receipt['route_inventory']={'state':'source_review_required',
+                        'queue_modified':False,'publication_authorized':False,
+                        'certificate_verified':False}
             atomic_json(ROOT/'receipts'/(str(state['inflight']['started_at'])+'.json'),receipt)
             atomic_json(ROOT/'state.json',{'contract':CONTRACT,'last_scope':target,'inflight':None},replace=True)
             return receipt

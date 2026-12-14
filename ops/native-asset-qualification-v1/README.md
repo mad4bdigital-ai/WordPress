@@ -73,3 +73,22 @@ No live queue enrollment or service replacement is performed by this source
 change. The legacy combined scheduler remains active until its replacement
 is separately qualified and activated. The existing
 browser-qa-environment-parity CI job automatically discovers the handoff tests.
+
+
+## Candidate shared service replacement
+
+The existing asset unit may be separately qualified with
+`asset-observation-service.override.conf.CANDIDATE`. No unit is installed or
+activated here. Its exact argv is accepted by the shared dispatcher alongside
+the original coordinator. The service reads a root-private
+`asset-observation-environment-v1/service-scopes.json` containing contract
+`mad4b.asset-observation-service-scopes.v1`, an explicit list of registered
+full scopes, and limit 1–4. It takes its own shared browser lock and retains
+the original 5.6 load ceiling plus the existing host CPU guard. Never run it
+inside the old coordinator. The same new scoped worker observes one batch
+and reports a current public route inventory without acquiring the Renderer
+scheduler lock or admitting routes. An inventory failure does not replay
+a completed browser observation. Existing legacy checkpoints, timers and
+production publishing remain untouched. Activation requires independent
+source/dependency readback and an explicitly approved private scope list;
+the old service must be quiescent, its pending work and evidence reviewed.
