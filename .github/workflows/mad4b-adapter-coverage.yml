@@ -18,6 +18,9 @@ on:
       - 'wp-content/plugins/accommodation-booking-core/**'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-field-choices-readonly.php'
       - 'tests/test_mad4b_platform_cct_field_adapter.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/test-google-sector.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/daily-service-signed-evidence-fixture.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/**'
       - 'ops/company-code-release-v1/**'
       - 'wp-content/themes/**'
       - 'wp-content/*.php'
@@ -45,6 +48,9 @@ on:
       - 'wp-content/plugins/accommodation-booking-core/**'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/financial-field-choices-readonly.php'
       - 'tests/test_mad4b_platform_cct_field_adapter.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/test-google-sector.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/daily-service-signed-evidence-fixture.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/**'
       - 'ops/company-code-release-v1/**'
       - 'wp-content/themes/**'
       - 'wp-content/*.php'
@@ -477,6 +483,13 @@ jobs:
           php tests/group-plugins/integration/native-package-supplier.php
           php -l tests/test_mad4b_platform_cct_field_adapter.php
           php tests/test_mad4b_platform_cct_field_adapter.php
+          php tests/test_mad4b_platform_cct_field_adapter.php native
+      - name: Historical commercial lifecycle — original and relocated owners
+        shell: bash
+        run: |
+          set -euo pipefail
+          php ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/test-google-sector.php
+          php ops/local-source-mcp-reconciliation-20261124/native-fixed-transport-rate/test-google-sector.php native
 
   isolated-wordpress-browser-acceptance:
     name: Disposable WordPress + MariaDB + Playwright

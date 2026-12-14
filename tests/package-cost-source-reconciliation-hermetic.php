@@ -7,7 +7,7 @@ function is_wp_error($v){return $v instanceof WP_Error;}
 function current_user_can(...$a){return false;}
 function ck($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS $label\n";}
 $p=dirname(__DIR__).'/wp-content/mu-plugins/';
-require $p.'mad4b-package-commercial-cost-preflight-v1.php';
+require (($argv[1]??'')==='native'?dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':$p).'mad4b-package-commercial-cost-preflight-v1.php';
 require $p.'mad4b-package-hotel-stage-cost-preview-v1.php';
 require $p.'mad4b-accommodation-weight-policies-v1.php';
 $c='MAD4B_Package_Commercial_Cost_Preflight_V1';$h='MAD4B_Package_Hotel_Stage_Cost_Preview_V1';$w='MAD4B_Accommodation_Weight_Policies_V1';

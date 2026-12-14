@@ -3,6 +3,25 @@
 defined('ABSPATH')||exit;
 final class MAD4B_Pricing_Workbench {
  const TYPES=['tours-and-activities'=>'tour','properties'=>'accommodation','transportations'=>'transport'];
+ /** Native per-site relation map; unknown configuration must not become zero inventory. */
+ static function accommodationInventory(int $id):array {
+  $unknown=['linked_published_units'=>null,'published_site_rates'=>null];
+  if(!function_exists('abk_entity_map'))return $unknown;
+  $map=abk_entity_map();
+  if(is_wp_error($map)||!is_array($map))return $unknown;
+  global $wpdb;
+  $table=$wpdb->prefix.($map['relation_table_suffix']??'');
+  $relation=filter_var($map['relation_id']??0,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+  if(!$relation||empty($map['property_post_type'])||empty($map['unit_post_type'])||empty($map['rate_post_type'])||
+     !preg_match('/^[A-Za-z0-9_]+$/D',$table)||($id&&get_post_type($id)!==$map['property_post_type']))return $unknown;
+  $rates=$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type=%s AND post_status='publish'",$map['rate_post_type']));
+  if($rates!==null)$unknown['published_site_rates']=(int)$rates;
+  if($id){
+   $units=$wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT p.ID) FROM {$table} r JOIN {$wpdb->posts} p ON p.ID=r.child_object_id WHERE r.rel_id=%d AND r.parent_object_id=%d AND p.post_type=%s AND p.post_status='publish'",$relation,$id,$map['unit_post_type']));
+   if($units!==null)$unknown['linked_published_units']=(int)$units;
+  }
+  return $unknown;
+ }
  static function inspect($id){
   $id=absint($id);$type=get_post_type($id);
   if(!isset(self::TYPES[$type]))return new WP_Error('pricing_product_unsupported');
@@ -31,16 +50,17 @@ final class MAD4B_Pricing_Workbench {
     $alerts['pricing_start_price_only']='Public starting price is indicative, not bookable';
   } elseif($domain==='accommodation'){
    global $wpdb;
-   $units=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}jet_rel_default r JOIN {$wpdb->posts} p ON p.ID=r.child_object_id WHERE r.rel_id=223 AND r.parent_object_id=%d AND p.post_type='units' AND p.post_status='publish'",$id));
-   $rates=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='property-rates' AND post_status='publish'");
+   $units=self::accommodationInventory($id)['linked_published_units'];
+   $rates=self::accommodationInventory(0)['published_site_rates'];
    $source=['pricing_authority'=>'property-rate','published_site_rates'=>$rates,'linked_published_units'=>$units];
    $settings=['service_channel'=>function_exists('service_channel_mode')?service_channel_mode('properties'):null,
      'amenities_are_descriptive'=>true,'local_property_offers'=>class_exists('Shared_Property_Amenity_Offers')?count(Shared_Property_Amenity_Offers::rows($id)):0];
-   if(!$units)$alerts['pricing_property_unit_missing']='Property has no linked published Unit';
-   if(!$rates)$alerts['pricing_property_rate_missing']='No published Property Rates exist';
+   if($units===0)$alerts['pricing_property_unit_missing']='Property has no linked published Unit';
+   if($units===null||$rates===null)$alerts['pricing_accommodation_map_unverified']='Native accommodation inventory provider unavailable';
+   if($rates===0)$alerts['pricing_property_rate_missing']='No published Property Rates exist';
   } else {
    $ids=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids',
-     'posts_per_page'=>100,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>(string)$id]]]);
+     'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>(string)$id]]]);
    $approved=0;
    foreach($ids as $rate)if(function_exists('BookingExperience\\transport_rate_approval_verified')&&BookingExperience\transport_rate_approval_verified($rate))$approved++;
    $source=['pricing_authority'=>'transport-rate','published_rate_ids'=>$ids,'approved_rate_count'=>$approved];
@@ -69,7 +89,7 @@ final class MAD4B_Pricing_Workbench {
   echo '<form><input type="hidden" name="page" value="mad4b-pricing-workbench">';
   echo '<label>Product ID <input type="number" min="1" name="product_id" value="'.esc_attr((string)$id).'"></label> ';
   submit_button('Inspect','secondary','submit',false);echo '</form>';
-  if(!$id){echo '<p>Try Tour 60627, Property 36362 or Transport 39707.</p></div>';return;}
+  if(!$id){echo '<p>Select a local Tour, Property or Transportation ID.</p></div>';return;}
   $result=self::inspect($id);
   if(is_wp_error($result)){echo '<p>Unsupported item.</p></div>';return;}
   echo '<h2>'.esc_html($result['title']).'</h2><p><a href="'.esc_url(get_edit_post_link($id)).'">Open native editor</a></p>';
@@ -99,10 +119,10 @@ function mad4b_pricing_workbench_alerts($previous,$cfg){
   $add('site',0,'pricing_market_profile_missing','high','Pricing: no site-bound approved Market Profiles');
  if(get_option('woocommerce_calc_taxes')!=='yes')
   $add('site',0,'pricing_tax_policy_missing','high','Pricing: tax calculation rules not configured');
- $propertyRates=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='property-rates' AND post_status='publish'");
- if(!$propertyRates)$add('site',0,'pricing_property_rate_missing','critical','Accommodation: zero published Property Rates');
+ $propertyRates=MAD4B_Pricing_Workbench::accommodationInventory(0)['published_site_rates'];
+ if($propertyRates===0)$add('site',0,'pricing_property_rate_missing','critical','Accommodation: zero published Property Rates');
  $transportRateIds=get_posts(['post_type'=>'transport-rates','post_status'=>'publish',
-   'fields'=>'ids','posts_per_page'=>100,'suppress_filters'=>true]);
+   'fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true]);
  $approved=0;foreach($transportRateIds as $rate)
   if(function_exists('BookingExperience\\transport_rate_approval_verified') &&
    BookingExperience\transport_rate_approval_verified($rate))$approved++;
@@ -110,7 +130,7 @@ function mad4b_pricing_workbench_alerts($previous,$cfg){
  $original=(string)apply_filters('wpml_default_language','en');
  foreach(['tours-and-activities','transportations','properties'] as $type){
   $posts=get_posts(['post_type'=>$type,'post_status'=>'publish','fields'=>'ids',
-    'posts_per_page'=>1200,'suppress_filters'=>true]);
+    'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true]);
   foreach($posts as $id){
    $id=(int)$id;
    if(has_filter('wpml_object_id')){
@@ -118,6 +138,7 @@ function mad4b_pricing_workbench_alerts($previous,$cfg){
     if($root && (int)$root!==$id)continue;
    }
    if($type==='tours-and-activities'){
+    if(!class_exists('Shared_Tour_Pricing_Entry_v1')||!function_exists('shared_lab_tour_price_resolve'))continue;
     $r=Shared_Tour_Pricing_Entry_v1::inspect($id);
     if(empty($r['ok']))continue;
     if(in_array($r['type']??'',['package','cruise'],true)&&empty($r['rate_ids']))
@@ -127,7 +148,7 @@ function mad4b_pricing_workbench_alerts($previous,$cfg){
      $add($type,$id,'pricing_display_inquiry_conflict','critical','Tour: visible price but effective mode is Inquiry');
    }elseif($type==='transportations'){
     $rates=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids',
-      'posts_per_page'=>50,'suppress_filters'=>true,
+      'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,
       'meta_query'=>[['key'=>'source_post_id','value'=>(string)$id]]]);
     $yes=false;foreach($rates as $rid)
      if(function_exists('BookingExperience\\transport_rate_approval_verified') &&
@@ -136,8 +157,8 @@ function mad4b_pricing_workbench_alerts($previous,$cfg){
    }else{
     // Only properties explicitly marked for overnight stays can require a Unit.
     if(get_post_meta($id,'prop_supports_overnight_stay',true)!=='supported')continue;
-    $units=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}jet_rel_default r JOIN {$wpdb->posts} p ON p.ID=r.child_object_id WHERE r.rel_id=223 AND r.parent_object_id=%d AND p.post_type='units' AND p.post_status='publish'",$id));
-    if(!$units)$add($type,$id,'pricing_property_unit_missing','high','Overnight property has no published linked Unit');
+    $units=MAD4B_Pricing_Workbench::accommodationInventory($id)['linked_published_units'];
+    if($units===0)$add($type,$id,'pricing_property_unit_missing','high','Overnight property has no published linked Unit');
    }
   }
  }
