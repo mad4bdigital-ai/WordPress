@@ -222,6 +222,12 @@ def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=
         if observation is not None:
             receipt['capture_observation']=observation
             receipt['codes']=list(dict.fromkeys(codes+observation['codes']))
+    prefix=b'MAD4B_GUEST_NEGOTIATION_ISOLATION '
+    lines=[line[len(prefix):] for line in err.splitlines() if line.startswith(prefix)]
+    if len(lines)==1 and len(lines[0])<=1024:
+        try:guest=json.loads(lines[0])
+        except (ValueError,UnicodeError):guest=None
+        if guest_isolation_valid(guest):receipt['guest_negotiation']=guest
     # Atomic private, content-addressed record; no raw browser log persists.
     payload=ordered.canonical(receipt)+b'\n'
     name='failure-'+ordered.sha(payload)+'.json'
