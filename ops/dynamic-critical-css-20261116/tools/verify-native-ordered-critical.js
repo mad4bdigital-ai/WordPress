@@ -8,6 +8,7 @@ const core=require('./verify-ordered-css.js');
 const {needsReobservation,needsImageNetworkReplay}=require('./lcp-observation-window.js');
 const policy=require('./performance-policy.js');
 const {manifest,summary,source,origin,pathname,OUT,sha}=core;
+const guestIsolation=networkPolicy.createGuestIsolation(origin,pathname);
 const candidate=JSON.parse(fs.readFileSync(path.join(OUT,'ordered-critical-candidate.json'),'utf8'));
 const smoke=process.env.MAD4B_SMOKE_WIDTH?Number(process.env.MAD4B_SMOKE_WIDTH):null;
 if(smoke!==null && ![320,390,414,767,768].includes(smoke))
@@ -74,6 +75,7 @@ async function measure(browser,width,variant,minObservedMs=0){
     extraHTTPHeaders:{'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8'}});
  await networkPolicy.guardSockets(ctx);
  await ctx.route('**/*',async route=>{
+  if(await guestIsolation.respond(route))return;
   if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
   const u=new URL(route.request().url());
   if(route.request().isNavigationRequest()&&u.origin===origin&&u.pathname===pathname)
@@ -323,7 +325,7 @@ function layout(a,b){
    console.log('NATIVE_ORDERED_CRITICAL_QA',JSON.stringify({width,pass,fcpGain,lcpReg,layout:same,cssLinks:b.links,cssRestored:b.linksRestored}));
   }
  }finally{await browser.close()}
- const report={contract:'mad4b.public-css.ordered-critical-real-origin-qa.v1',
+ const report={guest_negotiation:guestIsolation.evidence(),contract:'mad4b.public-css.ordered-critical-real-origin-qa.v1',
      host:manifest.host,path:pathname,manifest_sha256:manifest.manifest_sha256,
      critical_candidate_sha256:sha(fs.readFileSync(path.join(OUT,'ordered-critical-candidate.json'))),
      source_css_mode:'original-css-urls',viewport_results:results,
