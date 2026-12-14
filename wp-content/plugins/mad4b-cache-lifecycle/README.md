@@ -159,3 +159,7 @@ Renderer requests compare the previously observed route revision inside the nati
 ## 1.0.29 durable renderer identity
 
 The renderer persists its proposed revision and predecessor before calling the native CAS. Exact retries return the existing authoritative route without replacing its delivery state. A superseded or missing accepted revision holds; a new operation cannot adopt an unrelated active intent. General invalidation semantics are unchanged.
+
+## 1.0.30 native browser policy provider
+
+The original browser HTML policy is available from Cache Lifecycle when no legacy owner is loaded. Its existing site, market, cookie, canonical route and public response eligibility checks remain unchanged. Provider availability alone never authorizes a public cache response.
