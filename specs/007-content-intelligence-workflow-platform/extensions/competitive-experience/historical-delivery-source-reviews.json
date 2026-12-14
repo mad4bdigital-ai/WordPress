@@ -1214,7 +1214,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.170 to 0.4.171; complete byte comparison proves only version fields changed. Existing runtime controls unchanged. Historical manifests remain immutable; CI-only technical review, no live authorization. Final-head CI remains required."
+      "review_rationale": "Numeric-only successor 0.4.170 to 0.4.171. Historical manifests unchanged; CI and live qualification remain required."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
@@ -1232,7 +1232,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
-      "review_rationale": "Exact numeric-only successor 0.4.170 to 0.4.171; complete byte comparison proves only version fields changed. Existing runtime controls unchanged. Historical manifests remain immutable; CI-only technical review, no live authorization. Final-head CI remains required."
+      "review_rationale": "Numeric-only successor 0.4.170 to 0.4.171. Historical manifests unchanged; CI and live qualification remain required."
     }
   ]
 }

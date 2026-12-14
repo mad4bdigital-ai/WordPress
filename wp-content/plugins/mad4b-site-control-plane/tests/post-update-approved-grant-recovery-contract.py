@@ -33,7 +33,7 @@ for lint in (True, False):
     result = subprocess.run(cmd, cwd=plugin, capture_output=True, text=True, timeout=45)
     if result.returncode:
         raise RuntimeError("Recovery runtime failed: " + result.stdout + result.stderr)
-    if not lint and "POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)" not in result.stdout.splitlines():
+    if not lint and not {"POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)", "POST_UPDATE_RECOVERY_RETAINED_PERMIT: PASS (14 cases)"}.issubset(result.stdout.splitlines()):
         raise RuntimeError("Recovery fixture did not complete: " + result.stdout + result.stderr)
 
 print("POST_UPDATE_APPROVED_GRANT_RECOVERY: PASS")
