@@ -154,6 +154,33 @@ FAILURE_CODES=(
     'INVALID_BOUNDED_CAPTURE_NAV_TIMEOUT','FOUR_SOURCE_CAPTURES_REQUIRED',
 )
 
+def capture_failure_observation(stderr):
+    # Accept a single exact structured line. Do not retain free-form browser data.
+    prefix=b'MAD4B_CAPTURE_FAILURE_OBSERVATION '
+    lines=[line[len(prefix):] for line in stderr.splitlines() if line.startswith(prefix)]
+    if len(lines)!=1 or len(lines[0])>4096:return None
+    try:doc=json.loads(lines[0])
+    except (ValueError,UnicodeError):return None
+    counters={'css_policy_blocked','css_transport_failed','css_http_failed','page_js_errors'}
+    types={'document','stylesheet','script','image','font','media','xhr','fetch','other'}
+    names={'TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError','Error','other'}
+    def count(x):return type(x) is int and 0<=x<=1_000_000
+    if (not isinstance(doc,dict) or set(doc)!=counters|{'contract','width','status','blocked_types','error_names','codes'}
+        or doc['contract']!='mad4b.capture.failure-observation.v1'
+        or type(doc['width']) is not int or doc['width'] not in (320,390,414,767,768)
+        or type(doc['status']) is not int or not 100<=doc['status']<=599
+        or not all(count(doc[k]) for k in counters)):return None
+    for key,allowed in (('blocked_types',types),('error_names',names)):
+        if not isinstance(doc[key],dict) or set(doc[key])!=allowed or not all(count(v) for v in doc[key].values()):return None
+    if sum(doc['error_names'].values())!=doc['page_js_errors'] or doc['css_policy_blocked']>sum(doc['blocked_types'].values()):return None
+    expected=[]
+    if doc['status']!=200:expected.append('CAPTURE_DOCUMENT_HTTP_NOT_200')
+    for key,code in (('css_policy_blocked','CAPTURE_CSS_POLICY_BLOCKED'),('css_transport_failed','CAPTURE_CSS_TRANSPORT_FAILED'),
+        ('css_http_failed','CAPTURE_CSS_HTTP_FAILED'),('page_js_errors','CAPTURE_PAGE_JS_ERROR')):
+        if doc[key]:expected.append(code)
+    if not expected or doc['codes']!=expected:return None
+    return doc
+
 def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=False):
     def as_bytes(value):
         return value if isinstance(value,bytes) else (value or '').encode('utf-8',errors='replace')
@@ -179,6 +206,11 @@ def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=
              'stdout_sha256':ordered.sha(out),'stdout_bytes':len(out),
              'stderr_sha256':ordered.sha(err),'stderr_bytes':len(err),
              'timed_out':timed_out,'publication_authorized':False}
+    if script=='capture-ordered-critical.js':
+        observation=capture_failure_observation(err)
+        if observation is not None:
+            receipt['capture_observation']=observation
+            receipt['codes']=list(dict.fromkeys(codes+observation['codes']))
     # Atomic private, content-addressed record; no raw browser log persists.
     payload=ordered.canonical(receipt)+b'\n'
     name='failure-'+ordered.sha(payload)+'.json'
