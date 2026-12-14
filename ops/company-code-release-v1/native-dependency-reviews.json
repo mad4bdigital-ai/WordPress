@@ -1261,5 +1261,12 @@
       "tests/mad4b-public-price-owner-parity-hermetic.php",
       "tests/mad4b-date-aware-rate-eligibility-hermetic.php"
     ]
+  },
+  "3a34858c171ab920affe29f3b8f28323e31b395720ba73d8e2cfbe62ff9809f0": {
+    "scope": "shared_runtime",
+    "reason": "Native company policy registry save retains manage_options and provider validation, writes the existing local registry option, checks the update result and exact option readback before either invalidation or revision-saved events. Hermetic fixtures verify unauthorized callers, failed storage, mismatched readback, successful revision and failed rollback. No new authority, live certification or atomic concurrency guarantee.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
   }
 }
