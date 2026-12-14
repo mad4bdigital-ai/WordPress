@@ -171,3 +171,7 @@ Pricing Cache Inheritance 1.1.1 reuses the original reviewed definition-only mem
 ## 1.0.31 native public cookie contract
 
 Preserves the byte-exact original Central cookie contract (SHA-256 `adc7c270971c7065b0c4e20c756c8ec9bfe0f93aedc0752d018cfb65c467aad5`). Existing MU ownership is preserved. Site-local policy remains required for nonempty cookies; no policy file is created, copied, or activated. This does not certify shared cache admission, market isolation, or host edge caching. The isolated native and legacy fixtures verify original allow/deny semantics.
+
+## 1.0.32 market canary inspection
+
+Canary is a local staging WP-CLI read-only policy preview, not cache admission. The original public market-header denial is unchanged. The inspection reports candidate eligibility with `cache=false`, `ttl=0`; the ordinary Governor still denies all shared reads/writes in canary. Neither web requests nor fragments receive a canary authorization. No local option changes or live provider certification are implied.
