@@ -100,3 +100,17 @@ A rejected post-observation context now records bounded reason codes for CSS epo
 ### Initial source failure isolation
 
 A typed exception is emitted only from the initial snapshot, before Chromium admission. A bound nonzero WP-CLI census exit with empty stdout records a redacted no-browser receipt and holds only its registered scope; a source timeout rotates normally for a later scheduled opportunity. Existing source holds survive successful work on other scopes. Unknown failures, partial source responses, identity failures, and later snapshot failures preserve the original uncertain intent. A held scope needs explicit source review before release; there is no automatic hold clearing, certificate, or queue acknowledgement. Existing historical inflight state is not automatically recovered by installation.
+
+### Bounded JavaScript diagnostics
+
+The existing public diagnostic browser attaches an independent page-error
+listener before navigation. Private observations retain bounded error
+categories, allowlisted dependency hints, document generations and first-party
+WordPress script coordinates (no query, raw exception message, stack, arbitrary
+function name or external URL). Document/unknown/external frames carry no
+source path. Counts remain complete even when detail is capped; blocked
+request types are separate correlation evidence, never a claimed cause.
+An error from either listener keeps the existing JavaScript review requirement.
+No new navigation, request permission, retry, certificate or checkpoint
+identity is introduced. Successful historical observations remain reusable.
+The old observer and its existing request classification remain unchanged.

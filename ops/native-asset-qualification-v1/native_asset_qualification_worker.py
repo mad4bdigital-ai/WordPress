@@ -106,7 +106,10 @@ def assess(context,o):
         return ['NAVIGATION_TRANSPORT_REVIEW' if o.get('error_category')=='navigation_transport' else 'NAVIGATION_INCOMPLETE_REVIEW']
     if o.get('error') or o.get('http')!=200 or not o.get('same_origin_final'):problems.append('HTTP_OR_BROWSER_REVIEW')
     if unquote(urlsplit(o.get('final_url','')).path)!=context['path']:problems.append('ROUTE_REDIRECT_REVIEW')
-    if o.get('page_error_count')!=0:problems.append('JS_ERROR_OR_UNKNOWN')
+    diagnostics=o.get('page_error_diagnostics')
+    if (o.get('page_error_count')!=0 or (diagnostics is not None and
+            (not isinstance(diagnostics,dict) or type(diagnostics.get('count')) is not int or diagnostics['count']!=0))):
+        problems.append('JS_ERROR_OR_UNKNOWN')
     if any(r['status']>=400 and r['type'] in ('script','stylesheet') for r in o.get('responses',[])):problems.append('ASSET_HTTP_ERROR')
     if observer.classify_asset_request_failures(o)['unresolved']:problems.append('ASSET_REQUEST_FAILED')
     a=o.get('after',{})
@@ -144,6 +147,7 @@ def run(target,directory,limit,review_only=False):
                         with public_browser(b,c['site'],c['path']) as guarded:
                             o=observer.observe(guarded,{'url':c['site'].rstrip('/')+c['path'],'type':'queued','kind':'queued'},c['width'],c['site'],d)
                             o['diagnostic_network']=guarded.evidence()
+                            o['page_error_diagnostics']=guarded.page_error_evidence()
                         o['asset_delivery']=observer.asset_delivery_evidence(o)
                         o['asset_request_review']=observer.classify_asset_request_failures(o)
                         x={'contract':'mad4b.asset-observation.v1','context':c,'observation':o,'problems':assess(c,o),'source_before_match':True,'source_after_match':False,'certificate_issued':False,'queue_acknowledged':False}
@@ -164,6 +168,6 @@ def run(target,directory,limit,review_only=False):
                     x['problems'].append('SOURCE_OR_BREAKPOINT_CHANGED')
                     x['source_change_reasons']=source_change_reasons(x['context'],after,current_by_route)
                 atomic_json(root/(x['context']['key']+'.json'),x,replace=True)
-        results=[{'key':x['context']['key'],'path':x['context']['path'],'width':x['context']['width'],'http':x['observation'].get('http'),'problems':x['problems'],'source_after_match':x['source_after_match'],'source_change_reasons':x['source_change_reasons'],'fonts_status':x['observation'].get('after',{}).get('fonts_status'),'scroll_width':x['observation'].get('after',{}).get('scroll_width')} for x in rows]
+        results=[{'key':x['context']['key'],'path':x['context']['path'],'width':x['context']['width'],'http':x['observation'].get('http'),'problems':x['problems'],'source_after_match':x['source_after_match'],'source_change_reasons':x['source_change_reasons'],'page_error_count':x['observation'].get('page_error_count'),'page_error_categories':sorted({r['category'] for r in x['observation'].get('page_error_diagnostics',{}).get('details',[])}),'fonts_status':x['observation'].get('after',{}).get('fonts_status'),'scroll_width':x['observation'].get('after',{}).get('scroll_width')} for x in rows]
         summary={'contract':'mad4b.asset-observation-batch.v1','site':s['site'],'scope':target,'network_policy':POLICY,'at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'queued_jobs':len(s['jobs']),'eligible_contexts':len(contexts),'already_observed':len(contexts)-len(pending),'batch':results,'unqualified_jobs':unresolved,'certificate_issued':False,'queue_acknowledged':False,'mutation_performed':False}
         atomic_json(root/'latest-batch.json',summary,replace=True);return summary
