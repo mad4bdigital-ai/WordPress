@@ -1340,5 +1340,21 @@
       "tests/cache-wcml-runtime-readiness-hermetic.php",
       "tests/cache-render-governor-owner-hermetic.php"
     ]
+  },
+  "09c313c5c485f3ecdb081afa9b3959db6cebdd57ffade1bd835f762521bbc8c7": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "8afe8445b74a19276b78b070c34f639dbb271793564ec89b9bfe993ea4da69c6": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
   }
 }

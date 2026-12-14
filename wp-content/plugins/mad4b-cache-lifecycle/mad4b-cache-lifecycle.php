@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Cache Lifecycle
  * Description: Tenant-local targeted invalidation, cache freshness and context isolation, coordinated by the existing Company Manager.
- * Version: 1.0.31
+ * Version: 1.0.32
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -34,6 +34,9 @@ add_action('plugins_loaded',static function():void{
         'mad4b_render_query_market_identity',
         'mad4b_render_query_sensitive_semantics',
         'mad4b_render_query_market_partition_ready',
+        'mad4b_render_query_market_canary_context',
+        'mad4b_render_query_market_canary_inspect',
+        'mad4b_render_query_policy_candidate',
         'mad4b_render_query_policy',
         'mad4b_render_query_scope_option',
         'mad4b_render_query_scope_bump',
