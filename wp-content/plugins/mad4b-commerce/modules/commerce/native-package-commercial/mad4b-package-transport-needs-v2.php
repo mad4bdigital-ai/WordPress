@@ -422,4 +422,3 @@ final class MAD4B_Package_Transport_Needs_V2 {
 }
 MAD4B_Package_Transport_Needs_V2::boot();
 }
-
