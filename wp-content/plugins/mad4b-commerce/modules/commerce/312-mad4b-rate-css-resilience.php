@@ -26,6 +26,10 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
     public static function canonical_css(){
         $meta=get_post_meta(self::TARGET,'_elementor_css',true);
         $css=is_array($meta)?($meta['css']??null):null;
+        if(($meta['status']??'')==='file'&&class_exists('Elementor\\Core\\Files\\CSS\\Post')){
+            $path=(new \Elementor\Core\Files\CSS\Post(self::TARGET))->get_path();
+            $css=is_file($path)?file_get_contents($path):null;
+        }
         return self::valid_css($css)?$css:null;
     }
     public static function shadow(){
@@ -37,11 +41,29 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
             return ['css'=>$last['css'],'source'=>'verified_last_known_good','sha256'=>$last['sha256']];
         return null;
     }
+    /**
+     * Transitional owner: move the original native stylesheet before head
+     * printing on the same routes previously served by the legacy shadow.
+     * The vendor enqueue owns registration, fonts, dependencies and ordering.
+     * Leave the shadow available if native delivery cannot be observed.
+     */
+    public static function enqueue_native(){
+        if(!self::bound()||is_admin()||wp_doing_ajax()||is_preview()
+            ||!is_singular('tours-and-activities'))return;
+        $meta=get_post_meta(self::TARGET,'_elementor_css',true);
+        if(($meta['status']??'')!=='file'||!self::canonical_css())return;
+        if(!class_exists('Elementor\\Core\\Files\\CSS\\Post'))return;
+        $css=\Elementor\Core\Files\CSS\Post::create(self::TARGET);
+        $css->enqueue();
+    }
     public static function render(){
         if(!self::bound()||is_admin()||wp_doing_ajax()||is_preview()
             ||!is_singular('tours-and-activities'))return;
         $chosen=self::shadow();
         if(!$chosen){self::schedule();return;}
+        $native='MAD4B_Elementor_Widget_CSS_Integrity_V1';
+        if(is_callable([$native,'native_style_already_delivered'])
+            &&$native::native_style_already_delivered(self::TARGET,$chosen['sha256']))return;
         if($chosen['source']==='verified_last_known_good')self::schedule();
         // Keep the original template's global token references and entire CSS. It
         // appears before Elementor's regular inline CSS, so fresh Elementor wins.
@@ -68,8 +90,13 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
             $before=self::shadow();
             $meta_before=get_post_meta(self::TARGET,'_elementor_css',true);
             if(!class_exists('Elementor\\Core\\Files\\CSS\\Post'))return new WP_Error('elementor_css_class_unavailable');
-            $css=\Elementor\Core\Files\CSS\Post::create(self::TARGET);
-            $css->update();
+            $owner='MAD4B_Elementor_Widget_CSS_Integrity_V1';
+            if(!is_callable([$owner,'publish_native_repair']))return new WP_Error('native_css_lifecycle_unavailable');
+            $revision=$owner::source_revision(self::TARGET);
+            $preview=(new \Elementor\Core\Files\CSS\Post(self::TARGET))->get_content();
+            if(!self::valid_css($preview))return new WP_Error('rate_css_native_preview_invalid');
+            try{$owner::publish_native_repair(self::TARGET,$revision,hash('sha256',$preview));}
+            catch(\Throwable $e){return new WP_Error('rate_css_native_publication_failed',$e->getMessage());}
             wp_cache_delete(self::TARGET,'post_meta');
             $new=self::canonical_css();
             if(!self::valid_css($new)){
@@ -103,6 +130,7 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
     }
     public static function register(){
         if(!self::bound())return;
+        add_action('wp_enqueue_scripts',[__CLASS__,'enqueue_native'],90);
         add_action('wp_head',[__CLASS__,'render'],96);
         add_action('elementor/document/after_save',static function($document){
             if(is_object($document)&&method_exists($document,'get_main_id'))self::saved($document->get_main_id());
