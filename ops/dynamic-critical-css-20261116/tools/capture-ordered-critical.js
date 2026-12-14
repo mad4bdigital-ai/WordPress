@@ -5,6 +5,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const {chromium}=require('playwright');
 const networkPolicy=require('./diagnostic-network-policy.js');
+const {createObservation}=require('./capture-failure-observation.js');
 const original=require('./verify-ordered-css.js');
 const {assemble}=require('./assemble.js');
 const {manifest,summary,source,origin,pathname,OUT,styleUrls,sha,rewrite}=original;
@@ -33,9 +34,12 @@ const rewritten=rewrite(source);
 const mobileUA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36';
 async function capture(browser,width){
  const ctx=await browser.newContext({...networkPolicy.diagnosticOptions(),viewport:{width,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:mobileUA});
+ const evidence=createObservation();
  await networkPolicy.guardSockets(ctx);
  await ctx.route('**/*',async route=>{
-  if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
+  if(networkPolicy.blocked(route.request(),origin,pathname)){
+   evidence.blocked(route.request());return route.abort('blockedbyclient');
+  }
   const url=new URL(route.request().url());
   if(url.origin===origin&&styleUrls.has(url.pathname))
    return route.fulfill({status:200,contentType:'text/css; charset=utf-8',
@@ -44,9 +48,10 @@ async function capture(browser,width){
    return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:rewritten});
   return route.continue();
  });
- const page=await ctx.newPage(),errors=[],failed=[];
- page.on('pageerror',e=>errors.push(e.message.slice(0,150)));
- page.on('requestfailed',r=>{if(/\.css(?:$|\?)/.test(r.url()))failed.push(r.url().slice(-130))});
+ const page=await ctx.newPage();
+ page.on('pageerror',e=>evidence.pageError(e));
+ page.on('requestfailed',r=>evidence.failed(r));
+ page.on('response',r=>evidence.response(r));
  let observation;
  try{
   await page.coverage.startCSSCoverage({resetOnNavigation:false});
@@ -54,7 +59,11 @@ async function capture(browser,width){
   await page.waitForTimeout(1100);
   const css=await page.coverage.stopCSSCoverage();
   const map=new Map(css.map(x=>[x.url,x]));
-  if(r.status()!==200||failed.length||errors.length)throw Error('PUBLIC_CSS_CAPTURE_BROWSER_FAILED');
+  const failure=evidence.summary(width,r.status());
+  if(failure.codes.length){
+   console.error('MAD4B_CAPTURE_FAILURE_OBSERVATION '+JSON.stringify(failure));
+   throw Error('PUBLIC_CSS_CAPTURE_BROWSER_FAILED');
+  }
   const ranges={};
   for(const chunk of chunks){
    const v=map.get(chunk.url);
@@ -62,7 +71,7 @@ async function capture(browser,width){
     throw Error('COMPILED_CSS_COVERAGE_SOURCE_IDENTITY_DRIFT:'+chunk.slot);
    ranges[String(chunk.slot)]=v.ranges;
   }
-  observation={width,status:r.status(),ranges,errors,failed,
+  observation={width,status:r.status(),ranges,errors:[],failed:[],
    docGraph:await page.evaluate(()=>[...new Set([...document.querySelectorAll('[class]')]
      .flatMap(el=>(el.getAttribute('class')||'').match(/(?:^|\s)elementor-\d+/g)||[]))].sort()),
    route:pathname,manifest_sha256:manifest.manifest_sha256};
