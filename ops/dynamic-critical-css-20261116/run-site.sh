@@ -218,21 +218,19 @@ if ! flock -n 8;then
  GATE_REASON=browser_busy
  exit 0
 fi
-# Avoid costly six-language fetches when another VPS task saturates CPU.
-if ! python3 - <<'EARLY_LOAD'
-import os,sys
-cpus=os.cpu_count() or 1
-load=os.getloadavg()[0]
-limit=max(4.0,cpus*1.75)
-print('CSS_IDLE_ADMISSION',f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
-if load>limit:sys.exit(3)
-EARLY_LOAD
-then
- echo "HOLD $SITE CPU pressure; next timer will retry"
- GATE_STATUS=pending
- GATE_REASON=browser_cpu_pressure
- exit 0
-fi
+# Use the same root-owned CPU telemetry contract as the public-route
+# and unified asset lanes. A missing or stale guard fails closed.
+require_browser_budget(){
+ local stage="$1" reason="${2:-host_cpu_busy}"
+ if ! python3 "$TOOLS/public-route-cpu-guard.py";then
+  echo "HOLD $SITE high VPS load or unavailable CPU telemetry stage=$stage"
+  GATE_STATUS=pending
+  GATE_REASON="$reason"
+  exit 0
+ fi
+ echo "QA_LOAD_OK $SITE stage=$stage"
+}
+require_browser_budget CSS_IDLE_ADMISSION browser_cpu_pressure
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 JOB="$OUT/$SITE/$stamp"
 mkdir -m 700 "$JOB" "$JOB/observed"
@@ -249,6 +247,9 @@ PY
 # the last-moment source identity check, or QA can never publish safely.
 probe_public(){
  local LANGCSV="$1" DIRECTORY="$2"
+ local reason=host_cpu_busy
+ if [[ "$DIRECTORY" == released ]];then reason=post_publish_public_readback_pending;fi
+ require_browser_budget "probe-$DIRECTORY" "$reason"
  timeout 425 docker run --rm --user 0:0 --memory=1024m --cpus=1.3    --pids-limit=250 --security-opt=no-new-privileges    -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"    -e NODE_PATH=/usr/src/app/node_modules    -e "MAD4B_SOURCE_SITE=https://$HOST"    -e "MAD4B_PROBE_OUTPUT=/out/$DIRECTORY"    -e "MAD4B_PROBE_LANGS=$LANGCSV" -e "MAD4B_DEFAULT_LANG=$DEFAULT_LANG"    "$IMAGE" node /tools/probe-public.js
 }
 DEFAULT_LANG=$(python3 - "$STATE" <<'LANG'
@@ -355,6 +356,7 @@ fi
 echo "CAPTURE $SITE $LANGS"
 browser_step(){
  local file="$1"
+ require_browser_budget "$file"
  timeout 1300 docker run --rm --user 0:0 --memory=1024m --cpus=1.3 \
    --pids-limit=250 --security-opt=no-new-privileges \
    -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out" \
@@ -395,25 +397,8 @@ if ! node "$TOOLS/tools/candidate-qualification.js" "$JOB" "$HOST" "$WP/litespee
  echo "HOLD $SITE Critical CSS source qualification failed"
  exit 0
 fi
-# Never measure LCP/FCP against a CPU-saturated VPS. The test browser is
-# CPU-throttled, but unrelated root tasks can still bias real response times.
-if ! python3 - <<'LOAD_GUARD'
-import os,sys
-cpus=os.cpu_count() or 1
-load=os.getloadavg()[0]
-limit=max(4.0,cpus*1.75)
-if load>limit:
- print('HOLD: high VPS load prevents trustworthy browser QA',
-       f'load1={load:.2f}',f'cores={cpus}',f'limit={limit:.2f}')
- sys.exit(3)
-print('QA_LOAD_OK',f'load1={load:.2f}',f'cores={cpus}')
-LOAD_GUARD
-then
- echo "CCSS_QUALITY_PENDING $SITE: browser QA deferred until resource contention ends"
- GATE_STATUS=pending
- GATE_REASON=host_cpu_busy
- exit 0
-fi
+# browser_step rechecks the shared guard before every Chromium stage,
+# including paired performance QA after capture and assembly.
 browser_step verify.js > "$JOB/browser-qa.log" 2>&1 ||
    { echo "CCSS_QUALITY_INCOMPLETE $SITE Chromium paired CSS QA failed";tail -4 "$JOB/browser-qa.log";exit 0;}
 # Self-heal 767px-only LCP regression without changing Elementor. A
@@ -428,6 +413,7 @@ if [[ "$SITE" == source ]];then
    SAFE_LANGS=$(cat "$JOB/safe-cap/batch.txt")
    if [[ -n "$SAFE_LANGS" ]];then
      echo "SOURCE_SAFE_CAP_599_CHROMIUM_PROBE $SAFE_LANGS"
+     require_browser_budget safe-cap-verify
      if node "$TOOLS/tools/candidate-qualification.js" "$JOB/safe-cap" "$HOST" "$WP/litespeed/css" &&
         timeout 1800 docker run --rm --user 0:0        --memory=1024m --cpus=1.3 --pids-limit=250        --security-opt=no-new-privileges        -v "$TOOLS/tools:/tools:ro" -v "$JOB:/out"        -e NODE_PATH=/usr/src/app/node_modules        -e MAD4B_OUTPUT=/out/safe-cap        -e "MAD4B_SOURCE_SITE=https://$HOST"        -e "MAD4B_QA_LANGS=$SAFE_LANGS"        -e MAD4B_QA_WIDTHS=320,390,414,599,600,767,768        -e MAD4B_CSS_PRIORITY=high -e MAD4B_CSS_PRELOAD=1        -e MAD4B_CSS_ADAPTIVE_MAX=599        -e MAD4B_HERO_900_CANDIDATE=0        -e MAD4B_FIRST_CITY_DEFER_CANDIDATE=0        "$IMAGE" node /tools/verify.js > "$JOB/safe-cap-chromium-qa.log" 2>&1;then
        if ! python3 "$TOOLS/safe-cap-fallback.py" merge          "$JOB/verification-primary-767.json" "$JOB/safe-cap/verification.json"          "$JOB/safe-cap/decision.json" "$JOB/verification.json"          > "$JOB/safe-cap-merge.log" 2>&1;then
@@ -507,6 +493,7 @@ publish_step(){
 }
 publish_step 1 > "$JOB/publish-dryrun.log" 2>&1 ||
  { echo "HOLD $SITE native publisher refused dry-run";tail -6 "$JOB/publish-dryrun.log";exit 0;}
+require_browser_budget publish-commit
 publish_step 0 > "$JOB/publish.log" 2>&1 ||
  { echo "HOLD $SITE native publisher refused commit";tail -6 "$JOB/publish.log";exit 0;}
 # Publication is a necessary but insufficient proof of public activation:

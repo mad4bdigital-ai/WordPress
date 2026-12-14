@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory() as folder:
 run=(D/'run-site.sh').read_text()
 public=(D/'run-public-route.py').read_text()
 assert_ok('every global browser collision is short pending', 'GATE_REASON=browser_busy' in run and 'GATE_STATUS=pending' in run)
-assert_ok('load deferral is not treated as failed QA', 'GATE_REASON=host_cpu_busy' in run)
+assert_ok('load deferral is not treated as failed QA', 'reason="${2:-host_cpu_busy}"' in run and 'GATE_REASON="$reason"' in run)
 assert_ok('company home priority runs before global browser lock',public.index('DEFER_PUBLIC_CCSS_HOME_RECOVERY')<public.index("b=locked('/run/lock/mad4b-native-lazy-browser-global.lock')"))
 assert_ok('no critical CSS made ready by watchdog',all(x not in (D/'performance-continuity-watchdog.py').read_text() for x in ('update_option(', 'wp_remote_post(', 'wp-cron.php','docker run')))
 print(f'PASS {total}/{total} Performance Continuity v2 core and safety tests')
