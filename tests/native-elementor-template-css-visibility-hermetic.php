@@ -34,8 +34,9 @@ namespace Elementor\Core\Files\CSS {
 }
 namespace {
     define('ABSPATH',__DIR__);
+    define('WP_PLUGIN_DIR',__DIR__.'/../wp-content/plugins');
     $GLOBALS['filters']=[];
-    function add_action(...$args){}
+    function add_action(...$args){$GLOBALS['registered_actions'][]=$args;}
     function absint($v){return abs((int)$v);}
     function get_option($key,$default=[]){return $GLOBALS['options'][$key]??$default;}
     function update_option($key,$value,$autoload=false){$GLOBALS['options'][$key]=$value;return true;}
@@ -65,6 +66,15 @@ namespace {
     }
     require $argv[1]??__DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php';
     $class=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
+    if(!isset($argv[1])){
+        $owner=(new ReflectionClass($class))->getFileName();
+        check(realpath($owner)===realpath(WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'),'Platform owns CSS lifecycle implementation');
+        $registered=count($GLOBALS['registered_actions']);
+        require WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php';
+        require __DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php';
+        check(count($GLOBALS['registered_actions'])===$registered,'MU compatibility and native owner do not duplicate hooks');
+    }
+
     if(($argv[2]??'')==='--atomic-worker'){
         for($i=0;$i<25;$i++)$class::atomic_native_file($argv[3],str_repeat($argv[4],131072));
         exit(0);
@@ -130,6 +140,21 @@ namespace {
     check($class::fast_audit(1)['status']==='revision_changed','native inline CSS mode change requires native comparison');
     $GLOBALS['meta'][1]['_elementor_css']['css']=str_replace('child','xxxxx',$original);
     check($class::fast_audit(1)['status']==='incomplete','inline content change invalidates receipt');
+    $tokens=$class::inspect_kit_tokens([
+        'system_typography'=>[['_id'=>'shared','font'=>'A']],
+        'custom_typography'=>[['_id'=>'shared','font'=>'B'],['_id'=>'same','font'=>'C'],['font'=>'C','_id'=>'same']],
+        'system_colors'=>[['_id'=>'primary','color'=>'#000']],
+        'custom_colors'=>[['_id'=>'primary','color'=>'#fff'],['bad'=>true]]
+    ]);
+    check($tokens['typography']['conflicting_ids']===['shared'=>2],'conflicting global token identities detected across native groups');
+    check($tokens['typography']['duplicate_ids']===['shared'=>2,'same'=>2],'identical duplicate tokens distinguished from conflicting tokens');
+    check($tokens['colors']['conflicting_ids']===['primary'=>2]&&$tokens['colors']['invalid_rows']===1,'native color conflicts and invalid identities reported');
+    $GLOBALS['native_content']=$original;
+    $GLOBALS['meta'][1]['_elementor_css']=['status'=>'file'];
+    check($class::native_comparison(1)['state']==='exact_native_match','full native artifact comparison distinct from coverage');
+    $GLOBALS['native_content']=str_replace('grid','flex',$original);
+    check($class::native_comparison(1)['state']==='context_or_artifact_difference','native comparison reports declaration divergence without write');
+    check(file_get_contents($file)===$original,'comparison does not overwrite CSS');
     $GLOBALS['options']['elementor_css_print_method']='external';
     $revision=$class::source_revision(1);
     $GLOBALS['native_content']=$original;
