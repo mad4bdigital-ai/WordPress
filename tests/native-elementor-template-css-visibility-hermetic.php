@@ -45,6 +45,9 @@ namespace {
     function metadata_exists($type,$id,$key){return isset($GLOBALS['meta'][$id][$key]);}
     function delete_post_meta($id,$key){unset($GLOBALS['meta'][$id][$key]);return true;}
     function get_post_meta($id,$key,$single){if(isset($GLOBALS['meta'][$id][$key]))return $GLOBALS['meta'][$id][$key];if($key!=='_elementor_data')return '';return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
+    function is_admin(){return $GLOBALS['is_admin']??false;}
+    function current_user_can($cap){return $cap==='manage_options'&&($GLOBALS['manage_options']??false);}
+    function wp_doing_ajax(){return $GLOBALS['is_ajax']??false;}
     function delete_transient($key){unset($GLOBALS['transients'][$key]);}
     function get_transient($key){return $GLOBALS['transients'][$key]??false;}
     function set_transient($key,$value,$ttl){$GLOBALS['transients'][$key]=$value;return true;}
@@ -110,6 +113,20 @@ namespace {
     check(count($class::template_ids())===48,'preview does not persist catalog');
     $applied=$class::reconcile_route_templates(true);
     check($applied['state']==='written_verified' && count($class::template_ids())===120,'uncapped catalog roundtrip');
+    $GLOBALS['options']['mad4b_native_elementor_css_templates_v1']=range(1,48);
+    $class::maybe_admin_reconcile();
+    check(count($class::template_ids())===48,'frontend cannot enroll catalog');
+    $GLOBALS['is_admin']=true;
+    $class::maybe_admin_reconcile();
+    check(count($class::template_ids())===48,'unprivileged admin cannot enroll catalog');
+    $GLOBALS['manage_options']=true;
+    $GLOBALS['is_ajax']=true;
+    $class::maybe_admin_reconcile();
+    check(count($class::template_ids())===48,'AJAX cannot enroll catalog');
+    $GLOBALS['is_ajax']=false;
+    $class::maybe_admin_reconcile();
+    check(count($class::template_ids())===120,'existing authorized admin native enrollment preserved');
+
     $dir=sys_get_temp_dir().'/mad4b-css-fixture-'.bin2hex(random_bytes(6));
     mkdir($dir);
     $GLOBALS['fixture_dir']=$dir;

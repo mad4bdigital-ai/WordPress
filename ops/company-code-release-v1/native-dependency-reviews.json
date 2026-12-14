@@ -248,6 +248,13 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
+  "400d045a1f42a2ec26090a7d20fd88702375417a741e38ec45e7240e6ec67487": {
+    "reason": "Existing published native document discovery moved from standalone MU to Platform. Preserves source-based enrollment, preview-only behavior and exact catalog readback; fixture covers uncapped discovery, existing authorization gate and persisted readback.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
     "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
     "scope": "shared_runtime",
@@ -402,6 +409,13 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/native-plugin-management-zero-touch-runtime.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php"
+    ]
+  },
+  "6c0367a2a860e9fb2eacdea44fe4eddcbe73d4b8ff4ebc9cd01f6b77c7062955": {
+    "reason": "Unchanged native admin lifecycle moved to Platform. Existing is_admin, manage_options, non-AJAX and cooldown gates preserved. Fixture tests guest, unprivileged admin and AJAX denial, existing privileged admin success, and single registration. No new authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
@@ -655,6 +669,13 @@
       "tests/presentation-recheck-native-events-hermetic.php"
     ]
   },
+  "a437bb499e53912b2840600da99d183884fad6a8ccbcc16adee3e87f141d132c": {
+    "reason": "Existing source metadata lifecycle moved to Platform with duplicate hook registration prevented. Derived per-document element cache invalidation and source-bound receipt comparison preserved. Fixture verifies cache invalidation, changed source and single owner.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "a48b996c9de3f5ba865bbca5e6104e546563091e2d00c25dbb4020ccc2500207": {
     "reason": "The front-end admission callback performs request-local dequeue only for eligible published GET Tour pages. Its hermetic fixture checks admin, AJAX, preview, non-GET, non-Tour, draft, authored gallery, explicit exception, missing/template gallery, and the exact five Woo gallery handles. CI evidence only; no production authorization or runtime certification.",
     "scope": "web_only",
@@ -863,13 +884,6 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
-  "d1aebd8c81cc09fae88b39fda204532bdfacc2d70253ffb38125bf2c30b8f53f": {
-    "reason": "Existing native post-meta save hook invalidates only derived element HTML cache, registers authored style documents across post types excluding revisions, and retains prior short-lived CSS receipt to detect source change before reuse. Fixture checks native cache invalidation and changed-source comparison. No new endpoint or principal.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/native-elementor-template-css-visibility-hermetic.php"
-    ]
-  },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
     "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
     "scope": "shared_runtime",
@@ -1049,13 +1063,6 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
-    ]
-  },
-  "fc5f49ca96f5ad7254618fa5959c0c754840d281e58d70f70b9c8651c846f984": {
-    "reason": "Native catalog discovers published documents with actual nonempty Elementor source across post types. Existing admin manage_options and non-AJAX entry guard, preview-only path, native option ownership and targeted cache invalidation preserved. Fixture checks uncapped discovery including a page, nonmutating preview and persisted readback; no new authority.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "fd49f4e7785b9290b2595866565c34c0e95d238a57e10b49827c0d5fc507137d": {
