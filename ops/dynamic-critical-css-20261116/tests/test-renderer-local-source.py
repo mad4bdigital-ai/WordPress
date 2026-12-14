@@ -60,7 +60,7 @@ class MAD4B_SCP_Adaptive_Asset_Intelligence {static function identity(){global $
 define('ABSPATH',$fixture['root']);define('WP_CONTENT_DIR',$fixture['content_root']);
 '''+code
                 cp=subprocess.run(['php'],input=program,text=True,capture_output=True)
-                if cp.returncode:raise ValueError(cp.stderr)
+                if cp.returncode:raise ValueError(cp.stderr+cp.stdout)
                 return json.loads(next(line[len(marker):] for line in cp.stdout.splitlines() if line.startswith(marker)))
             self.assertEqual(m.identity(r,census)['binding'],binding)
             self.assertEqual(m.read_batch(r,binding,['/wp-content/a.css','/wp-includes/b.css'],census),
