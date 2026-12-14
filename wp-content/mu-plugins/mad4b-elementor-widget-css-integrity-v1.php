@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Native Elementor Widget CSS Integrity
  * Description: Detects Elementor CSS generated without JetEngine/JetTabs widget selectors, repairs natively only in complete frontend context.
- * Version: 1.2.2
+ * Version: 1.2.3
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Elementor_Widget_CSS_Integrity_V1', false)) {
@@ -10,6 +10,36 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
     private const OPTION = 'mad4b_native_elementor_css_templates_v1';
     private const CACHE_TTL = 120;
     private static array $auditMemo=[];
+    /**
+     * Shared native document CSS must include the authored child tree.
+     * Elementor Pro and JetEngine temporarily register __return_false on
+     * get_child_type while rendering hidden HTML. A nested CSS compilation
+     * can inherit that request-local filter and persist root-only CSS.
+     *
+     * Initialise only this native compiler element's children with those
+     * two known presentation callbacks suspended. Elementor still resolves
+     * child types, builds controls, parses CSS and owns the output.
+     * Never alter HTML visibility, other child-type callbacks, or
+     * context-dependent Dynamic_CSS compilation.
+     */
+    public static function prepare_native_css_children($css,$element):void {
+        if(!$css instanceof \Elementor\Core\Files\CSS\Post
+            || $css->get_name()!=='post'
+            || !$element instanceof \Elementor\Element_Base)return;
+        $hook='elementor/element/get_child_type';
+        $suspended=[];
+        try {
+            foreach([10,100] as $priority){
+                if(remove_filter($hook,'__return_false',$priority))
+                    $suspended[]=$priority;
+            }
+            if($suspended)$element->get_children();
+        } finally {
+            foreach($suspended as $priority)
+                add_filter($hook,'__return_false',$priority,1);
+        }
+    }
+
     /**
      * Persistent observed-template catalog, not a static operation list.
      * Existing sites are enrolled once by their authorized native actor;
@@ -381,6 +411,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         }
     }
 }}
+add_action('elementor/element/before_parse_css',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'prepare_native_css_children'],-1000,2);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_before'],8);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_after'],12);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'verify_and_repair'],25);
