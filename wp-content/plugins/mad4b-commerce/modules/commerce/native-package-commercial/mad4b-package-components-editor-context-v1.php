@@ -49,7 +49,7 @@ final class MAD4B_Package_Components_Editor_Context_V1 {
         $ids=get_posts([
             'post_type'=>'tour-rates',
             'post_status'=>['publish','draft','pending','private'],
-            'posts_per_page'=>250,'fields'=>'ids','no_found_rows'=>true,
+            'posts_per_page'=>-1,'fields'=>'ids','no_found_rows'=>true,
             'suppress_filters'=>true,'meta_key'=>'related_tour_id',
             'meta_value'=>(string)$tour,'orderby'=>'ID','order'=>'ASC',
         ]);
@@ -272,10 +272,10 @@ final class MAD4B_Package_Components_Editor_Context_V1 {
         $tour=absint($_GET['post']??0);
         if(!$tour||!self::isPackage($tour)||!current_user_can('edit_post',$tour))
             return;
-        $file=WPMU_PLUGIN_DIR.'/assets/mad4b-package-components-editor-context-v1.css';
+        $file=__DIR__.'/assets/mad4b-package-components-editor-context-v1.css';
         if(is_readable($file))wp_enqueue_style(
             'mad4b-package-components-editor-context-v1',
-            content_url('mu-plugins/assets/mad4b-package-components-editor-context-v1.css'),
+            plugins_url('assets/mad4b-package-components-editor-context-v1.css',__FILE__),
             [],(string)filemtime($file));
     }
 }

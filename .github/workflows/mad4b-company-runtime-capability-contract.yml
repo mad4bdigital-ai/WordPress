@@ -13,6 +13,7 @@ on:
       - 'wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php'
+      - 'tests/native-transport-price-role-client-hermetic.mjs'
       - 'tests/cost-source-registry-mapping-contract.php'
       - 'tests/native-package-commercial-relocation-hermetic.php'
       - 'tests/group-plugins/integration/native-package-supplier.php'
@@ -129,6 +130,7 @@ jobs:
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php
+            node tests/native-transport-price-role-client-hermetic.mjs
             php tests/cost-source-registry-mapping-contract.php native
             php wp-content/plugins/mad4b-commerce/tests/rate-planner-cost-coverage-contract.php
             php tests/group-plugins/integration/native-package-supplier.php native
