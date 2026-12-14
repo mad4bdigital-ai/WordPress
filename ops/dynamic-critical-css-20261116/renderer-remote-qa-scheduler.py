@@ -68,7 +68,7 @@ def jobs(doc):
         result[key]=row
     return result
 
-def tick(queue,state,save,guard,execute,now):
+def tick(queue,state,save,guard,execute,now,*,clock=None):
     """Schedule fairly by last attempt, preserve uncertain dispatch as HOLD."""
     entries=jobs(queue)
     if state.get('contract')!='mad4b.renderer.remote-qa-scheduler.v1' or not isinstance(state.get('jobs'),dict):
@@ -94,6 +94,12 @@ def tick(queue,state,save,guard,execute,now):
         record.update(status='hold_uncertain_dispatch')
         save(state)
         return {'state':record['status'],'job':job,'publication_authorized':False}
+    # Fairness is still ordered by dispatch start. Retry spacing is measured
+    # after the synchronous worker returns, not while source preparation or
+    # Chromium is consuming resources. A backward wall-clock step must not
+    # shorten the interval below the original start-based bound.
+    finished=max(now,int(clock())) if clock is not None else now
+    record['last_finished_at']=finished
     outcome=result.get('qa_state')
     if result.get('publication_authorized') is not False or result.get('scope')!=job['scope'] or result.get('path',result.get('route',{}).get('path'))!=job['path']:
         record.update(status='hold_receipt_identity')
@@ -118,15 +124,15 @@ def tick(queue,state,save,guard,execute,now):
                 record['source_timeout_streak']=count
                 if count<=len(SOURCE_TIMEOUT_BACKOFF):
                     record.update(status='deferred',deferrals=record['deferrals']+1,
-                                  due=now+SOURCE_TIMEOUT_BACKOFF[count-1])
+                                  due=finished+SOURCE_TIMEOUT_BACKOFF[count-1])
                 else:
                     record.update(status='hold_diagnostic',reason='source_timeout_retry_exhausted')
     elif outcome in DEFER:
         count=record['deferrals']+1
-        record.update(status='deferred',deferrals=count,due=now+min(900,60*2**min(count-1,4)))
+        record.update(status='deferred',deferrals=count,due=finished+min(900,60*2**min(count-1,4)))
     elif outcome=='checkpoint_ready':
         record.pop('source_timeout_streak',None)
-        record.update(status='ready',deferrals=0,due=now+60)
+        record.update(status='ready',deferrals=0,due=finished+60)
     elif outcome==DONE:
         record.pop('source_timeout_streak',None)
         record.update(status='diagnostic_complete',deferrals=0)
@@ -173,6 +179,8 @@ def tick(queue,state,save,guard,execute,now):
         summary['source_timeout_streak']=record['source_timeout_streak']
         if record['status']=='hold_diagnostic':
             summary['reason']='source_timeout_retry_exhausted'
+    if record['status'] in ('ready','deferred'):
+        summary.update(finished_at=finished,retry_due_at=record['due'])
     save(state)
     return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False,**summary}
 
@@ -198,7 +206,7 @@ def main():
             proc=subprocess.run(['python3',str(HERE/'renderer-remote-browser-evidence.py'),'--scope',job['scope'],'--path',job['path'],'--qa','--max-stages','1'],
                 capture_output=True,text=True,timeout=1100,check=True)
             return json.loads(proc.stdout)
-        result=tick(queue,state,lambda s:atomic(state_path,s),guard,execute,int(time.time()))
+        result=tick(queue,state,lambda s:atomic(state_path,s),guard,execute,int(time.time()),clock=time.time)
         print(json.dumps(result,sort_keys=True))
 
 if __name__=='__main__':main()
