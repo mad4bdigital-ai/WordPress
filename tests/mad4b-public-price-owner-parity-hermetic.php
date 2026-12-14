@@ -48,6 +48,7 @@ class ReadonlyPriceSQL{
  function get_col($query){return [99,100];}
 }
 function shared_product_eligible_tour_rate_ids($tour){return $tour===19?$GLOBALS['eligible']:[];}
+function shared_product_eligible_tour_rate_ids_for_day($tour,$day){$GLOBALS['day_calls'][]=$day;return $tour===19?($GLOBALS['eligible_by_day'][$day]??$GLOBALS['eligible']):[];}
 function shared_product_price_source_policy($mode){return ['fallback'=>$GLOBALS['fallback']??'next_valid'];}
 function wp_get_object_terms($id,$tax,$args){return $GLOBALS['seasons'][$id]??[];}
 function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
@@ -82,6 +83,21 @@ $GLOBALS['mad4b_catalog_rate_lookup_v1']=$map;
 $GLOBALS['query_parent']=0;
 check(shared_lab_tour_price_resolve_uncached(19)['reason']==='rate_unavailable','unresolved language parent does not admit rates');
 unset($GLOBALS['query_parent']);
+$future=shared_lab_tour_price_resolve_uncached(19,'2027-01-15');
+check($future['best']['rate_id']===99&&$future['best']['final']===2310.0,'future date preserves native intersection');
+check(in_array('2027-01-15',$GLOBALS['day_calls'],true),'explicit date passed to native owner');
+$GLOBALS['eligible_by_day']['2027-01-15']=[];
+check(shared_lab_tour_price_resolve_uncached(19,'2027-01-15')['reason']==='rate_unavailable','future date cannot bypass empty native eligibility');
+unset($GLOBALS['eligible_by_day']);
+$old_start=$GLOBALS['meta'][99]['tour_rate_start_date'];
+$GLOBALS['meta'][99]['tour_rate_start_date']=strtotime('2027-02-01 UTC');
+$GLOBALS['eligible_by_day']=['2027-01-15'=>[],'2027-02-01'=>[99]];
+$future=shared_lab_tour_price_resolve_uncached(19,'2027-01-15');
+check($future['period']==='upcoming'&&$future['best']['rate_id']===99,'nearest upcoming qualifies at native start day');
+$GLOBALS['eligible_by_day']['2027-02-01']=[];
+check(shared_lab_tour_price_resolve_uncached(19,'2027-01-15')['reason']==='rate_unavailable','upcoming also fails closed without native eligibility');
+unset($GLOBALS['eligible_by_day']);
+$GLOBALS['meta'][99]['tour_rate_start_date']=$old_start;
 $GLOBALS['eligible']=[];
 check(shared_lab_tour_price_resolve_uncached(19)['reason']==='rate_unavailable','empty native eligibility remains unavailable');
 $GLOBALS['eligible']=[99];
