@@ -15,7 +15,8 @@ FUNCTIONS={
 PATHS={
  'lazy': {'wp-content/mu-plugins/mad4b-secondary-listing-lazy.php',
           'wp-content/plugins/mad4b-platform/modules/presentation/secondary-listing-lazy.php'},
- 'governor': {'wp-content/mu-plugins/mad4b-render-query-governor.php'},
+ 'governor': {'wp-content/mu-plugins/mad4b-render-query-governor.php',
+              'wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-render-query-governor.php'},
 }
 
 def verify(observation,source,live,mount,*,origin,environment):

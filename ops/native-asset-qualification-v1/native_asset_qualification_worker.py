@@ -53,6 +53,24 @@ def plan(s,now=None):
             key={'site':s['site'],'uuid':s['identity']['uuid'],'epoch':s['epoch'],'breakpoint_digest':native['digest'],'mobile_plan_digest':critical['digest'],'observer_contract':'document-generation-v3-public-network','scope':s['scope'],'network_policy':POLICY,'path':path,'width':w,'device':'mobile' if w<=mobile else 'desktop','tokens':sorted(j['source_token'] for j in jobs)}
             contexts.append({**key,'key':stable_sha(key),'job_count':len(jobs)})
     return contexts,unresolved
+def source_change_reasons(context,after,current_by_route):
+    # Diagnostic only. Never accept a changed key, even if the route renders
+    # equivalently. Compare native fields independently; never echo tokens.
+    reasons=[]
+    for field,value,reason in (
+        ('epoch',after['epoch'],'CSS_EPOCH_CHANGED'),
+        ('breakpoint_digest',after['breakpoints']['digest'],'BREAKPOINT_PLAN_CHANGED'),
+        ('mobile_plan_digest',after['mobile_plan']['digest'],'MOBILE_PLAN_CHANGED'),
+    ):
+        if context[field]!=value:reasons.append(reason)
+    current=current_by_route.get((context['path'],context['width']))
+    if current is None:
+        reasons.append('ROUTE_VIEWPORT_NOT_CURRENTLY_ELIGIBLE')
+    else:
+        if current['tokens']!=context['tokens']:reasons.append('ROUTE_SOURCE_TOKENS_CHANGED')
+        if current['device']!=context['device']:reasons.append('DEVICE_CLASSIFICATION_CHANGED')
+    return reasons or ['UNCLASSIFIED_CONTEXT_CHANGE']
+
 def assess(context,o):
     problems=[]
     if o.get('error') and o.get('error_stage')=='navigation' and not o.get('navigations'):
@@ -107,11 +125,16 @@ def run(target,directory,limit,review_only=False):
                             atomic_json(root/'attempt-history'/c['key']/(stamp+'.json'),old)
                         atomic_json(previous,x,replace=True);rows.append(x)
                 finally:b.close()
-            after=snapshot(target);current={c['key'] for c in plan(after)[0]}
+            after=snapshot(target);after_contexts=plan(after)[0]
+            current={c['key'] for c in after_contexts}
+            current_by_route={(c['path'],c['width']):c for c in after_contexts}
             for x in rows:
                 x['source_after_match']=x['context']['key'] in current
-                if not x['source_after_match']:x['problems'].append('SOURCE_OR_BREAKPOINT_CHANGED')
+                x['source_change_reasons']=[]
+                if not x['source_after_match']:
+                    x['problems'].append('SOURCE_OR_BREAKPOINT_CHANGED')
+                    x['source_change_reasons']=source_change_reasons(x['context'],after,current_by_route)
                 atomic_json(root/(x['context']['key']+'.json'),x,replace=True)
-        results=[{'key':x['context']['key'],'path':x['context']['path'],'width':x['context']['width'],'http':x['observation'].get('http'),'problems':x['problems'],'source_after_match':x['source_after_match'],'fonts_status':x['observation'].get('after',{}).get('fonts_status'),'scroll_width':x['observation'].get('after',{}).get('scroll_width')} for x in rows]
+        results=[{'key':x['context']['key'],'path':x['context']['path'],'width':x['context']['width'],'http':x['observation'].get('http'),'problems':x['problems'],'source_after_match':x['source_after_match'],'source_change_reasons':x['source_change_reasons'],'fonts_status':x['observation'].get('after',{}).get('fonts_status'),'scroll_width':x['observation'].get('after',{}).get('scroll_width')} for x in rows]
         summary={'contract':'mad4b.asset-observation-batch.v1','site':s['site'],'scope':target,'network_policy':POLICY,'at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'queued_jobs':len(s['jobs']),'eligible_contexts':len(contexts),'already_observed':len(contexts)-len(pending),'batch':results,'unqualified_jobs':unresolved,'certificate_issued':False,'queue_acknowledged':False,'mutation_performed':False}
         atomic_json(root/'latest-batch.json',summary,replace=True);return summary

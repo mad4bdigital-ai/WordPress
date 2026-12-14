@@ -36,3 +36,5 @@ is issued by this read-only check. The browser cohort runner loads its browser
 script from the same qualified source directory, not a historical worktree.
 The source bundle must include the approved native owner and current Governor
 bytes before activation. Existing signed certificate and resource gates remain.
+
+The Governor owner may also be the exact Cache Lifecycle native module introduced by the merged native-owner relocation. Reflection and exact reviewed/live file digests remain mandatory; a split or stale owner does not pass.

@@ -25,6 +25,19 @@ class RuntimeOwners(unittest.TestCase):
     def test_original_owner_still_supported(self):
         self.write('lazy','wp-content/mu-plugins/mad4b-secondary-listing-lazy.php')
         self.assertEqual(self.verify()['state'],'verified')
+    def test_relocated_governor_is_verified_by_actual_owner(self):
+        path='wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-render-query-governor.php'
+        self.write('governor',path)
+        # Retired MU bytes are not evidence for the native owner.
+        (self.live/'wp-content/mu-plugins/mad4b-render-query-governor.php').unlink()
+        self.assertEqual(self.verify()['owners']['governor']['path'],path)
+        (self.source/path).write_text('drift')
+        with self.assertRaisesRegex(ValueError,'REVIEWED_SOURCE_OWNER_DIGEST_MISMATCH'):self.verify()
+    def test_relocated_governor_split_owner_still_rejected(self):
+        path='wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-render-query-governor.php'
+        self.write('governor',path)
+        self.doc['owners']['governor'][next(iter(m.FUNCTIONS['governor']))]['path']='wp-content/mu-plugins/mad4b-render-query-governor.php'
+        with self.assertRaisesRegex(ValueError,'OWNER_SPLIT'):self.verify()
     def test_reviewed_source_drift_blocks(self):
         p=self.source/'wp-content/mu-plugins/mad4b-render-query-governor.php';p.write_text('other')
         with self.assertRaisesRegex(ValueError,'REVIEWED_SOURCE_OWNER_DIGEST_MISMATCH'):self.verify()

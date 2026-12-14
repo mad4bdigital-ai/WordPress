@@ -92,3 +92,7 @@ a completed browser observation. Existing legacy checkpoints, timers and
 production publishing remain untouched. Activation requires independent
 source/dependency readback and an explicitly approved private scope list;
 the old service must be quiescent, its pending work and evidence reviewed.
+
+### Exact source-change diagnostics
+
+A rejected post-observation context now records bounded reason codes for CSS epoch, native breakpoint plan, mobile critical plan, route source token or device changes, and no-longer-eligible route/viewports. The original mismatch remains a rejection; no token values, new certificate, automatic queue admission or relaxed checkpoint identity are introduced. Older receipts remain readable without the optional detail.

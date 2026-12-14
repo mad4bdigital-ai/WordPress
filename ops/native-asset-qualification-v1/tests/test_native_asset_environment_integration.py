@@ -42,6 +42,35 @@ class Integration(unittest.TestCase):
             self.assertFalse(keys.intersection(c['key'] for c in contexts))
             keys.update(c['key'] for c in contexts)
 
+    def test_source_drift_reports_exact_changed_dimensions_without_tokens(self):
+        scope,rec,live=self.fixture('staging');before=dict(live,scope=scope)
+        c=worker.plan(before,now=1)[0][0]
+        after=copy.deepcopy(before)
+        after['epoch']+=1
+        after['jobs'][0]['source_token']='b'*32
+        contexts=worker.plan(after,now=1)[0]
+        index={(x['path'],x['width']):x for x in contexts}
+        self.assertNotIn(c['key'],{x['key'] for x in contexts})
+        reasons=worker.source_change_reasons(c,after,index)
+        self.assertEqual(reasons,['CSS_EPOCH_CHANGED','ROUTE_SOURCE_TOKENS_CHANGED'])
+        self.assertNotIn('b'*32,json.dumps(reasons))
+
+    def test_breakpoint_change_and_removed_context_not_misreported_as_epoch(self):
+        scope,rec,live=self.fixture('staging');before=dict(live,scope=scope)
+        c=worker.plan(before,now=1)[0][0]
+        after=copy.deepcopy(before)
+        after['breakpoints']['digest']='next'
+        after['mobile_plan'].update(digest='next-mobile',breakpoint_digest='next')
+        after['jobs']=[]
+        self.assertEqual(worker.source_change_reasons(c,after,{}),
+            ['BREAKPOINT_PLAN_CHANGED','MOBILE_PLAN_CHANGED','ROUTE_VIEWPORT_NOT_CURRENTLY_ELIGIBLE'])
+
+    def test_unclassified_context_change_is_never_positive_evidence(self):
+        scope,rec,live=self.fixture('staging');before=dict(live,scope=scope)
+        c=worker.plan(before,now=1)[0][0]
+        self.assertEqual(worker.source_change_reasons(c,before,{(c['path'],c['width']):c}),
+            ['UNCLASSIFIED_CONTEXT_CHANGE'])
+
     def test_wrong_registry_or_identity_never_observed(self):
         scope,rec,live=self.fixture('production')
         rec.transport_ready=False
