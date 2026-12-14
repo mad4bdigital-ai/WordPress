@@ -195,6 +195,11 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             # Verified vessel schedule owner and guarded loader.
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-price-source-fallback-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-program-composer-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-nile-program-first-editor-v1.php',
+            'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
@@ -241,6 +246,16 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_cruise_commercial_dependencies(self):
+        fixture=COM/'tests/native-cruise-commercial-dependencies-hermetic.php'
+        self.assertTrue(fixture.is_file())
+        for mode in ('commerce','presentation','existing'):
+            with self.subTest(mode=mode):
+                result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,
+                                      capture_output=True,text=True,timeout=20)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                self.assertIn('PASS 3 assertions' if mode=='existing' else 'PASS 22 assertions',result.stdout)
 
     def test_native_property_cruise_runs_behavior(self):
         fixture=COM/'tests/native-property-cruise-runs-hermetic.php'
