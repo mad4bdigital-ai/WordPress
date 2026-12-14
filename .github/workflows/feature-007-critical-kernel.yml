@@ -65,12 +65,16 @@ on:
       - '.github/workflows/mad4b-control-plane-package.yml'
       - '.github/workflows/mad4b-live-acceptance-evidence.yml'
       - '.github/workflows/mad4b-release-verdict.yml'
+      - 'tools/control_plane_release_continuity.py'
+      - 'tools/test_control_plane_release_continuity.py'
       - '.github/workflows/feature-007-critical-kernel.yml'
       - '.github/workflows/mad4b-context-authority.yml'
   push:
     branches:
       - master
     paths:
+      # An unrelated master push can carry an unpublished runtime release.
+      - '**'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - 'wp-content/plugins/mcp-adapter.zip'
       - 'wp-content/plugins/*.zip'
@@ -133,6 +137,8 @@ on:
       - '.github/workflows/mad4b-control-plane-package.yml'
       - '.github/workflows/mad4b-live-acceptance-evidence.yml'
       - '.github/workflows/mad4b-release-verdict.yml'
+      - 'tools/control_plane_release_continuity.py'
+      - 'tools/test_control_plane_release_continuity.py'
       - '.github/workflows/feature-007-critical-kernel.yml'
       - '.github/workflows/mad4b-context-authority.yml'
   workflow_dispatch:
