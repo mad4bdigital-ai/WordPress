@@ -20,6 +20,9 @@ on:
       - 'tools/normalize-premium-provider-package.py'
       - 'tools/browser-acceptance/**'
       - 'tests/presentation-*-hermetic.php'
+      - 'tests/native-elementor-template-css-visibility-hermetic.php'
+      - 'wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'
       - 'tests/browser-context-coverage-hermetic.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-*.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php'
@@ -62,6 +65,9 @@ on:
       - 'tools/normalize-premium-provider-package.py'
       - 'tools/browser-acceptance/**'
       - 'tests/presentation-*-hermetic.php'
+      - 'tests/native-elementor-template-css-visibility-hermetic.php'
+      - 'wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'
       - 'tests/browser-context-coverage-hermetic.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-presentation-*.php'
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-presentation-adapters.php'
@@ -172,6 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           php tests/presentation-integrity-jetengine-source-hermetic.php
+          php tests/native-elementor-template-css-visibility-hermetic.php
           php tests/presentation-browser-evidence-local-import-hermetic.php
           php tests/presentation-runtime-behavior-hermetic.php
           php tests/presentation-runtime-context-hermetic.php

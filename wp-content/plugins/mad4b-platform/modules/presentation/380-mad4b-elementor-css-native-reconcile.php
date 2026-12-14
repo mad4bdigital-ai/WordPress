@@ -30,6 +30,9 @@ final class MAD4B_Elementor_CSS_Native_Reconcile_CLI {
         $raw=(string)get_post_meta($post_id,'_elementor_data',true);
         if(strlen($raw)<2||!is_array(json_decode($raw,true)))
            return new WP_Error('mad4b_wpml_css_publish_source_missing');
+        $lifecycle=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
+        if(!class_exists($lifecycle))return new WP_Error('mad4b_native_css_lifecycle_unavailable');
+        $revision=$lifecycle::source_revision($post_id);
         $css=new \Elementor\Core\Files\CSS\Post($post_id);
         $expected=$css->get_content();
         if(!is_string($expected)||strlen($expected)<100)
@@ -48,7 +51,7 @@ final class MAD4B_Elementor_CSS_Native_Reconcile_CLI {
            !is_array($prior)||($prior['status']??'')!==$mode;
         if($needs){
            try{
-               $css->update();
+               $lifecycle::publish_native_repair($post_id,$revision,$digest);
                $meta=get_post_meta($post_id,'_elementor_css',true);
                $now=$mode==='file'
                  ?(is_file($path)?hash_file('sha256',$path):'')
@@ -57,6 +60,8 @@ final class MAD4B_Elementor_CSS_Native_Reconcile_CLI {
                   !hash_equals($digest,(string)$now))
                   throw new RuntimeException('POST_PUBLISH_CSS_HASH_READBACK_FAILED');
            }catch(Throwable $e){
+               if(in_array($e->getMessage(),['native_css_lock_busy','native_css_lock_unavailable','native_css_publish_revision_changed','native_css_publish_unexpected_empty'],true))
+                   return new WP_Error('mad4b_wpml_css_publish_not_written',$e->getMessage());
                if(is_array($prior))update_post_meta($post_id,'_elementor_css',$prior);
                else delete_post_meta($post_id,'_elementor_css');
                if($mode==='file'){
@@ -147,12 +152,16 @@ final class MAD4B_Elementor_CSS_Native_Reconcile_CLI {
         // in a file, not in _elementor_css['css']; comparing inline-only rejected
         // valid CSS and could never complete readback on this site's configuration.
         $mode=get_option('elementor_css_print_method')==='external'?'file':'inline';
+        $lifecycle=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
+        if(!class_exists($lifecycle))self::fail('NATIVE_CSS_LIFECYCLE_UNAVAILABLE');
+        $revisions=[];
         $backup=array();$file_backups=array();$any_drift=false;
         $report=array('contract'=>'mad4b.elementor-css-native-reconcile.v1',
             'origin'=>$current,'kit_id'=>$kit,'kit_source_sha256'=>$source_sha,
             'css_storage_mode'=>$mode,'applied'=>false,'documents'=>array());
         foreach($ids as $id) {
             // Separate preview and writer avoids Elementor's double-append bug.
+            $revisions[$id]=$lifecycle::source_revision($id);
             $preview=new Elementor\Core\Files\CSS\Post($id);
             $source=$id===$kit ? $setting : (string)get_post_meta($id,'_elementor_data',true);
             $compiled=$preview->get_content();
@@ -204,8 +213,8 @@ final class MAD4B_Elementor_CSS_Native_Reconcile_CLI {
                             throw new RuntimeException('ELEMENTOR_CSS_FILE_BACKUP_UNAVAILABLE_'.$id);
                         $file_backups[$id]=array('path'=>$path,'previous'=>$old);
                     }
+                    $lifecycle::publish_native_repair($id,$revisions[$id],$report['documents'][$i]['expected_compiled_sha256']);
                     $written[]=$id;
-                    $writer->update();
                     $meta=get_post_meta($id,'_elementor_css',true);
                     $expected=$report['documents'][$i]['expected_compiled_sha256'];
                     $actual=$mode==='file'

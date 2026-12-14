@@ -6,6 +6,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "035008e2d082f3b0b6eb5c16b506415c9c9282f2f02bd3597c21b6ffabe798ea": {
+    "reason": "Existing CLI reconciliation uses shared native publisher with preview source revision, existing origin and explicit apply/source checks preserved. Actual caller fixture exercises one-document apply and exact readback.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
     "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
     "scope": "shared_runtime",
@@ -144,6 +151,14 @@
       "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
     ]
   },
+  "2363d5b7251fd4d9da35bed9b90db3a2b656546a459917f3cf6fc36cd33bc98e": {
+    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
+    ]
+  },
   "27a3a6109a822e951067399f6ebd8678751ddb4f0ec2ae13b6200c4d79bd39b8": {
     "reason": "Profile Manager adds only the auto_publish checkbox to the existing bounded structured profile mutation. Existing manage_options, action nonce, configuration revision, option lease, global-off editing boundary and exact persisted readback remain unchanged. Candidate discovery and eligibility are tested separately for same-object combinations, missing translations, thin content, authoritative counts and AJAX denial. CI evidence only; no live or deployment authority.",
     "scope": "shared_runtime",
@@ -240,6 +255,13 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
+  "400d045a1f42a2ec26090a7d20fd88702375417a741e38ec45e7240e6ec67487": {
+    "reason": "Existing published native document discovery moved from standalone MU to Platform. Preserves source-based enrollment, preview-only behavior and exact catalog readback; fixture covers uncapped discovery, existing authorization gate and persisted readback.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "40b9a04fecdee675b463927541c9395e43274180f7a111fff0d3f476576c1616": {
     "reason": "Tenant-scoped dynamic cost-source configuration requires both manage_options and commerce_manage_pricing; field mappings are rediscovered against the live schema fingerprint, reject incomplete or non-independent fields, and save under a per-site database lock with option readback. The fixture covers actor admission, schema drift, field type/storage constraints and non-authorizing reference semantics.",
     "scope": "shared_runtime",
@@ -252,6 +274,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
+  },
+  "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
+    "reason": "Technical source self-review of queue_renderer_origin on 4f873302e9719b9256377260cc2cb6d657126180. The only option initialization uses the existing Cache Lifecycle OPTION; the local match closure checks exact URL, reason, revision and predecessor. Native mutate_route_ledger owns SELECT FOR UPDATE, commit and rollback; replay performs authoritative readback and does not dispatch a provider. Hermetic fixture exercises exact replay, stale and competing intents, active or unknown delivery states, invalid revisions and foreign URL, external transaction preservation and commit failure. Separate disposable WordPress/InnoDB concurrency fixture passed 16 checks on VPS; this declaration runs the tracked hermetic fixture only and conveys no live certification or caller authorization.",
+    "scope": "trusted_cli",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
     ]
   },
   "465dc12a129b63de4b944cc01ad5e9663ef5a2e20775127eee774cd9f4b19b17": {
@@ -389,6 +418,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php"
     ]
   },
+  "6c0367a2a860e9fb2eacdea44fe4eddcbe73d4b8ff4ebc9cd01f6b77c7062955": {
+    "reason": "Unchanged native admin lifecycle moved to Platform. Existing is_admin, manage_options, non-AJAX and cooldown gates preserved. Fixture tests guest, unprivileged admin and AJAX denial, existing privileged admin success, and single registration. No new authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
     "reason": "Revocation requires the authorized current actor, a reason and the same per-tenant registry lock used by enrollment; the stored status is read back and revoked keys are excluded from resolution. The fixture covers successful revocation, lock denial and post-revocation resolution.",
     "scope": "shared_runtime",
@@ -409,6 +445,13 @@
     "tests": [
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
+    ]
+  },
+  "73ca6e7bb1cd9077e0d3ab326e37378a3caba15585aaa5999e9f15b4b3a6c349": {
+    "reason": "Existing source lifecycle additionally observes native Elementor page settings changes, with targeted derived element cache invalidation and prior receipt retained. Fixture checks parent dependency revision, Kit revision and editor cache invalidation.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "7679a6782ca3d494b9dadc9e526daee48d5d25ce29adf5e55f6c059d61556166": {
@@ -505,6 +548,13 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "933ac4866c9a5b7c8a45e686b02b3b24f4d89a96e21c8acc6eeff14f35220d99": {
+    "reason": "Existing bound rate CSS refresh uses the shared native compiler, source revision and atomic publisher. Existing site binding and scheduled entry retained; real caller fixture exercises native external readback and fallback suppression only when native delivery observed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
@@ -833,6 +883,14 @@
       "tests/supplier-document-trust-registry-runtime.php"
     ]
   },
+  "cde704621f29a94fc16c9884e257f3e049d7a0de90cbdd6247091d4773d21bba": {
+    "reason": "Technical source self-review of the exact run_safe_phases profile on 4347581d0761e6d9576ecd0a0f99b5344d6c769d. Added final nonauthorizing worklist projection before the existing checkpoint write. No new configuration key, callback dispatch or execution capability. Existing lease/ticket checks and write scope unchanged. Guided convergence fixture checks final disposition and rejects duplicate/contradictory/authority-bearing evidence; G8 fixture checks generation fencing. CI-only evidence, no live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+    ]
+  },
   "ce0becf5a635133ea782abe954d0cc332d3aad33c1c79c3c311591b9e6e068f1": {
     "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
     "scope": "shared_runtime",
@@ -886,6 +944,20 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
     ]
   },
+  "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
+    "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
+    ]
+  },
+  "e0c947490b4e8750d9084a94c88970f42984833d1ab9a06711c718e4a3d0ea13": {
+    "reason": "Existing WPML post-publication native CSS operation uses the shared locked publisher and source revision. Existing CLI, origin, policy and actor guards retained. Actual caller fixture exercises regeneration and independent readback; no new principal.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
     "reason": "Existing file-level dependency and effect multiset unchanged. Pickup form match uses the existing provider constant; isolated actual consumer fixture covers provider absent, missing constant and alternate ID.",
     "scope": "shared_runtime",
@@ -921,6 +993,14 @@
       "tests/mad4b-tour-origin-sync-hermetic.php"
     ]
   },
+  "e6298cacc501a614ec5e05d2e4c685e4b8a32569a1d97a194ec7d4f88d122b81": {
+    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/page-dependency-provider-routing-hermetic.php",
+      "tests/page-dependency-ordinary-owner-hermetic.php"
+    ]
+  },
   "e78bd2ea9a332e0aa38ed0f1f85e98af7d93700a468112da697ebd42a72c2d70": {
     "reason": "Activation checkpoint is reused only for the same bounded package identity and existing activation source; preserves retry budget, blocker and operator decisions, schedules only eligible safe phases and retains restart barrier. Fixture calls actual activation method and checks repeat and blocked checkpoints. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -933,6 +1013,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
+    ]
+  },
+  "ec255e7db69968963d48bff602d3281699bf6553a6b245fb25f29da7dac5812d": {
+    "reason": "Technical source review of exact migrated Property Cruise Runs applySchema scope. Original manage_options check, exact preimage digest, private backup, native JetEngine schema anchor, advisory lock, CAS update and independent readback retained. Fixture tests denial, stale preimage, backup path, lock contention, CAS failure, readback mismatch, exact schema insertion and duplicate denial. No automatic schema mutation, live authorization or runtime certification inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
     ]
   },
   "eec66d3f6dcbae8af916b45d1e7188ac556401a52b611106fa051df6727f9c4d": {
@@ -1011,51 +1098,6 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
-    ]
-  },
-  "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
-    "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",
-    "scope": "shared_runtime",
-    "tests": [
-      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
-    ]
-  },
-  "cde704621f29a94fc16c9884e257f3e049d7a0de90cbdd6247091d4773d21bba": {
-    "reason": "Technical source self-review of the exact run_safe_phases profile on 4347581d0761e6d9576ecd0a0f99b5344d6c769d. Added final nonauthorizing worklist projection before the existing checkpoint write. No new configuration key, callback dispatch or execution capability. Existing lease/ticket checks and write scope unchanged. Guided convergence fixture checks final disposition and rejects duplicate/contradictory/authority-bearing evidence; G8 fixture checks generation fencing. CI-only evidence, no live certification.",
-    "scope": "shared_runtime",
-    "tests": [
-      "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
-      "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
-    ]
-  },
-  "e6298cacc501a614ec5e05d2e4c685e4b8a32569a1d97a194ec7d4f88d122b81": {
-    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/page-dependency-provider-routing-hermetic.php",
-      "tests/page-dependency-ordinary-owner-hermetic.php"
-    ]
-  },
-  "2363d5b7251fd4d9da35bed9b90db3a2b656546a459917f3cf6fc36cd33bc98e": {
-    "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/page-dependency-provider-routing-hermetic.php",
-      "tests/page-dependency-ordinary-owner-hermetic.php"
-    ]
-  },
-  "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
-    "reason": "Technical source self-review of queue_renderer_origin on 4f873302e9719b9256377260cc2cb6d657126180. The only option initialization uses the existing Cache Lifecycle OPTION; the local match closure checks exact URL, reason, revision and predecessor. Native mutate_route_ledger owns SELECT FOR UPDATE, commit and rollback; replay performs authoritative readback and does not dispatch a provider. Hermetic fixture exercises exact replay, stale and competing intents, active or unknown delivery states, invalid revisions and foreign URL, external transaction preservation and commit failure. Separate disposable WordPress/InnoDB concurrency fixture passed 16 checks on VPS; this declaration runs the tracked hermetic fixture only and conveys no live certification or caller authorization.",
-    "scope": "trusted_cli",
-    "tests": [
-      "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
-    ]
-  },
-  "ec255e7db69968963d48bff602d3281699bf6553a6b245fb25f29da7dac5812d": {
-    "reason": "Technical source review of exact migrated Property Cruise Runs applySchema scope. Original manage_options check, exact preimage digest, private backup, native JetEngine schema anchor, advisory lock, CAS update and independent readback retained. Fixture tests denial, stale preimage, backup path, lock contention, CAS failure, readback mismatch, exact schema insertion and duplicate denial. No automatic schema mutation, live authorization or runtime certification inferred.",
-    "scope": "shared_runtime",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
     ]
   },
   "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
