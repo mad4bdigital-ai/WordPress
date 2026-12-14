@@ -125,6 +125,8 @@ class CacheForwardParity(unittest.TestCase):
                 for mode in ('fail','mismatch','success'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-pricing-inheritance-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                result=subprocess.run(['php',str(ROOT/'tests/native-listing-media-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                 for mode in ('native','legacy','partial'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-render-governor-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
