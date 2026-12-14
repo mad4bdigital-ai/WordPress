@@ -12,12 +12,21 @@ if (!defined('ABSPATH') || !((defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B
  * A Rate with at least one valid occupancy option remains selectable.
  */
 function shared_product_eligible_tour_rate_ids($tour_id): array {
+ return shared_product_eligible_tour_rate_ids_internal_v1($tour_id,null);
+}
+/** Exact date-aware native eligibility contract; older providers cannot silently admit future rates. */
+function shared_product_eligible_tour_rate_ids_for_day($tour_id,string $day): array {
+ if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$day)||!checkdate((int)substr($day,5,2),(int)substr($day,8,2),(int)substr($day,0,4)))return [];
+ if(!function_exists('pricing_audience_quote_for_day'))return [];
+ return shared_product_eligible_tour_rate_ids_internal_v1($tour_id,$day);
+}
+function shared_product_eligible_tour_rate_ids_internal_v1($tour_id,?string $day): array {
  static $cache=[];
  $tour_id=absint($tour_id);
  if(!$tour_id || get_post_type($tour_id)!=='tours-and-activities' || get_post_status($tour_id)!=='publish')
   return [];
  $currency=function_exists('pricing_display_currency')?pricing_display_currency():get_woocommerce_currency();
- $cache_key=$tour_id.'|'.$currency.'|'.(string)apply_filters('wpml_current_language',null);
+ $cache_key=$tour_id.'|'.$currency.'|'.(string)apply_filters('wpml_current_language',null).'|'.($day??'current').'|'.(int)($GLOBALS['mad4b_pricing_request_revision_v1']??0);
  if(isset($cache[$cache_key]))return $cache[$cache_key];
  if(!function_exists('pricing_audience_quote') || !function_exists('pricing_audience_display'))
   return $cache[$cache_key]=[];
@@ -59,7 +68,7 @@ function shared_product_eligible_tour_rate_ids($tour_id): array {
   if(function_exists('shared_product_cruise_rate_program_valid_v1')
     && !shared_product_cruise_rate_program_valid_v1($tour_id,$rate_id))continue;
   foreach(['single','double','triple'] as $occupancy){
-   $quote=pricing_audience_quote($rate_id,'general',$occupancy);
+   $quote=$day===null?pricing_audience_quote($rate_id,'general',$occupancy):pricing_audience_quote_for_day($rate_id,'general',$occupancy,$day);
    if(($quote['status']??null)!=='available')continue;
    if(pricing_audience_display($quote,'final',$currency)==='')continue;
    $eligible[]=$rate_id;
