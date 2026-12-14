@@ -190,4 +190,3 @@ final class MAD4B_Company_Package_Levels_V1 {
 // Native loader runs after muplugins_loaded and registers with the selected registry.
 if(class_exists('MAD4B_Company_Policy_Registry_V2',false)) MAD4B_Company_Package_Levels_V1::register();
 }
-
