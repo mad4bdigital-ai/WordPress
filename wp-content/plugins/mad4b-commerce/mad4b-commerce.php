@@ -192,3 +192,7 @@ add_action('plugins_loaded',[MAD4B_Native_Cruise_Property_Loader_V1::class,'boot
 // Shared vessel-owned sailing schedules; retain any live legacy owner until cutover.
 require_once __DIR__.'/modules/presentation/native-property-cruise-runs-loader-v1.php';
 add_action('plugins_loaded',[MAD4B_Native_Property_Cruise_Runs_Loader_V1::class,'boot'],31);
+
+// Shared cruise program, vessel pricing and package source qualification providers.
+require_once __DIR__.'/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php';
+add_action('plugins_loaded',[MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1::class,'boot'],32);
