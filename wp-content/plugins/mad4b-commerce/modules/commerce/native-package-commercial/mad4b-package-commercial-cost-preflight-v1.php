@@ -220,6 +220,11 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $out=[];foreach($parts as $currency=>$costs)$out[$currency]=['components'=>$costs,'partial_cost_reference_subtotal'=>round(array_sum($costs),2)];
         return ['by_currency'=>$out,'complete_package_cost'=>null,'margin_applied'=>false,'approved_price'=>null,'guide_alternatives_not_summed'=>true,'fx_applied'=>false,'full_itinerary_coverage_verified'=>false];
     }
+    /** A legacy or absent transport provider must not turn a readiness review into a fatal error or zero-cost proof. */
+    public static function transportCoverage(array $needs,array $reference):array {
+        if(is_callable(['MAD4B_Package_Transport_Needs_V2','coverage']))return MAD4B_Package_Transport_Needs_V2::coverage($needs,$reference);
+        return ['status'=>'transport_coverage_provider_unavailable','required_count'=>null,'matched_count'=>0,'matches'=>[],'blockers'=>['transport_coverage_provider_unavailable'],'unmatched_saved_stages'=>[],'declared_requirements_covered'=>false,'pickup_dropoff_confirmed'=>false,'commercially_approved'=>false];
+    }
     public static function extendReport(array $report,int $tour,int $tier):array {
         $out=['contract'=>self::CONTRACT,'tour_id'=>$tour,'tier_id'=>$tier,
             'status'=>'source_stage_plan_unavailable','stage_count'=>0,
@@ -328,7 +333,7 @@ final class MAD4B_Package_Commercial_Cost_Preflight_V1 {
         $bags=$rawBags===''?null:filter_var($rawBags,FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>480]]);
         $reference=($rate===false||$bags===false)?['status'=>'transport_preview_input_invalid','cost_egp'=>null]:self::transportReference($tour,$tier,$rate,$hotel,$bags);
         if(isset($trans)&&class_exists('MAD4B_Package_Transport_Needs_V2',false)){
-            $coverage=MAD4B_Package_Transport_Needs_V2::coverage($trans,$reference);
+            $coverage=self::transportCoverage($trans,$reference);
             if($rate&&get_post_meta($rate,'related_program_term_id',true)){$coverage['declared_requirements_covered']=false;$coverage['status']='transport_program_scope_review_required';$coverage['blockers'][]='alternate_program_scope_unverified';}
             $out['transport_itinerary_coverage']=$coverage;
             $reference['declared_requirements_covered']=$coverage['declared_requirements_covered'];

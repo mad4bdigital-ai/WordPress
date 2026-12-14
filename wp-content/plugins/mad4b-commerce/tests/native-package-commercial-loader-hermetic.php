@@ -28,11 +28,16 @@ ck($c::boot()===['state'=>'commerce_not_selected']&&!$hooks,'presentation does n
 $mode='disabled';ck($c::boot()===['state'=>'commerce_not_selected']&&!$hooks,'disabled mode does not load');
 $mode='commerce';$late=true;ck($c::boot()===['state'=>'registration_already_completed']&&!$hooks,'late registration rejected');$late=false;
 if(($argv[1]??'')==='existing'){
+ class MAD4B_Package_Transport_Needs_V2 { public static function inspect($tour,$tier,$program=0){return ['status'=>'ok'];} }
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php';
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/mad4b-package-cost-receipt-gate-v1.php';
 }
-$r=$c::boot();ck(count($r)===30&&!array_diff($r,['loaded','existing_owner']),'thirty native owners available');
+$r=$c::boot();ck(count($r)===31&&!array_diff($r,['loaded','existing_owner']),'thirty-one native or retained owners available');
 if(($argv[1]??'')==='existing')ck($r['MAD4B_Pricing_Page_Context_V1']==='existing_owner'&&$r['MAD4B_Package_Cost_Receipt_Gate_V1']==='existing_owner','early legacy symbols retained');
+$coverage=MAD4B_Package_Commercial_Cost_Preflight_V1::transportCoverage([],[]);
+ck($coverage['declared_requirements_covered']===false&&$coverage['commercially_approved']===false,'missing transport evidence never proves commercial coverage');
+if(($argv[1]??'')==='existing')ck($r['MAD4B_Package_Transport_Needs_V2']==='existing_owner'&&$coverage['required_count']===null&&$coverage['blockers']===['transport_coverage_provider_unavailable'],'old transport owner retained without fatal or zero-cost inference');
+else ck($r['MAD4B_Package_Transport_Needs_V2']==='loaded'&&is_callable(['MAD4B_Package_Transport_Needs_V2','coverage']),'native original transport coverage available');
 $before=count($hooks);ck(array_unique(array_values($c::boot()))===['existing_owner']&&count($hooks)===$before,'repeat boot no duplicate registration');
 ck(count(array_filter($hooks,fn($a)=>($a[0]??'')==='mad4b/pricing_registry/quote_handlers'))===1,'layered quote hook registered once');
 $gate=MAD4B_Package_Cost_Receipt_Gate_V1::class;
