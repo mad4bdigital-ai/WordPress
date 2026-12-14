@@ -106,9 +106,13 @@ def resolve_actor(runner=subprocess.run, *,
         p=runner(cli,capture_output=True,text=True,check=False,timeout=40)
         if p.returncode==0:
             break
-        if "STAGING_WPCLI_BUSY" not in (p.stderr or "") or attempt==3:
-            raise RuntimeError("WPCLI_DYNAMIC_ACTOR_READBACK_DENIED")
-        time.sleep(attempt+1)
+        if "WPCLI_BUSY" in (p.stderr or ""):
+            if attempt==3:
+                # Capacity is a retryable condition, not failed authorization.
+                raise RuntimeError("WPCLI_DYNAMIC_ACTOR_BUSY")
+            time.sleep(attempt+1)
+            continue
+        raise RuntimeError("WPCLI_DYNAMIC_ACTOR_READBACK_DENIED")
     try:
         result=json.loads(p.stdout.strip().splitlines()[-1])
     except (ValueError,TypeError,IndexError):

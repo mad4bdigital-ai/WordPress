@@ -44,12 +44,22 @@ class Original312YieldTests(unittest.TestCase):
 
 class CycleReuseTests(unittest.TestCase):
  def test_valid_persisted_cycle_and_expiry(self):
-  import tempfile,json
+  import tempfile,json,os
+  from types import SimpleNamespace
   from pathlib import Path
   from unittest.mock import patch
   import optional_wpcli_scheduler as s
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/'state.json';r={'contract':'mad4b.optional-wpcli-scheduler.v1','inspect':False,'tasks':{k:{} for k in s.TASKS}};p.write_text(json.dumps({'contract':r['contract'],'boot':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),'last_cycle_observation':{'observed_epoch':100,'result':r}}));p.chmod(0o600)
-   with patch.object(s,'STATE',p):
+   original_fstat=os.fstat
+   def fixture_stat(fd):
+    st=original_fstat(fd)
+    return SimpleNamespace(st_mode=st.st_mode,st_size=st.st_size,st_uid=0)
+   with patch.object(s,'STATE',p),patch.object(s.os,'fstat',side_effect=fixture_stat):
     self.assertEqual(s.last_cycle(120),r)
     with self.assertRaises(ValueError):s.last_cycle(221)
+    p.chmod(0o644)
+    with self.assertRaisesRegex(ValueError,'untrusted_scheduler_state'):s.last_cycle(120)
+    p.chmod(0o600)
+   with patch.object(s,'STATE',p),patch.object(s.os,'fstat',return_value=SimpleNamespace(st_mode=p.stat().st_mode,st_size=p.stat().st_size,st_uid=1000)):
+    with self.assertRaisesRegex(ValueError,'untrusted_scheduler_state'):s.last_cycle(120)

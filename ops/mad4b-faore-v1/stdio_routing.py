@@ -15,26 +15,68 @@ CONTAINER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 PROTOCOL = "2025-06-18"
 
 
+def command_stage(argv, payload=None):
+    """Fixed diagnostic labels, never command arguments or response content."""
+    if "mcp-adapter" in argv:
+        index=argv.index("mcp-adapter")+1
+        action=argv[index] if index<len(argv) else ""
+        if action=="list":return "SERVER_LIST"
+        if action=="serve":
+            # Identify the request without exporting its arguments.
+            for line in (payload or "").splitlines():
+                try:row=json.loads(line)
+                except ValueError:continue
+                if isinstance(row,dict) and row.get("id")==2:
+                    method=row.get("method")
+                    return {"tools/list":"TOOLS_LIST","tools/call":"TOOLS_CALL"}.get(method,"SERVE") if isinstance(method,str) else "SERVE"
+            return "SERVE"
+    if "eval" in argv:return "OBSERVATION_STORE"
+    return "HOST_READ"
+
+
+def command_failure(result):
+    """Classify known signals without logging provider output or credentials."""
+    output=((result.stderr or "")+"\n"+(result.stdout or "")).lower()
+    if "wpcli_busy" in output:return "READ_SLOT_BUSY"
+    if "not a registered wp command" in output:return "WPCLI_COMMAND_UNAVAILABLE"
+    if "invalid user" in output or "invalid user id" in output:return "ACTOR_REJECTED"
+    if "php fatal error" in output or "fatal error:" in output:return "PHP_FATAL"
+    if "permission denied" in output:return "PERMISSION_DENIED"
+    if "no such container" in output or "is not running" in output:return "CONTAINER_UNAVAILABLE"
+    if result.returncode in (126,127):return "EXECUTABLE_UNAVAILABLE"
+    if result.returncode<0:return "PROCESS_SIGNAL"
+    return "NONZERO_EXIT"
+
+
 def run(argv, *, payload=None, timeout=35):
-    p = subprocess.run(argv, input=payload, capture_output=True, text=True,
-                       check=False, timeout=timeout)
+    stage=command_stage(argv,payload)
+    try:
+        p=subprocess.run(argv,input=payload,capture_output=True,text=True,
+                         check=False,timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE:"+stage+":TIMEOUT") from None
+    except OSError:
+        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE:"+stage+":PROCESS_START_FAILED") from None
     if p.returncode != 0:
-        if "STAGING_WPCLI_BUSY" in ((p.stderr or "") + (p.stdout or "")):
+        reason=command_failure(p)
+        if reason=="READ_SLOT_BUSY":
             raise RuntimeError("MCP_STDIO_READ_SLOT_BUSY")
-        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE")
+        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE:"+stage+":"+reason)
     if len(p.stdout) > 5_000_000:
-        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE")
+        raise RuntimeError("MCP_STDIO_PROBE_UNAVAILABLE:"+stage+":OUTPUT_LIMIT")
     return p.stdout
 
 
 def server_ids(container: str, actor: int, *, runner: Callable = run) -> list[str]:
     if not CONTAINER.fullmatch(container) or type(actor) is not int or actor <= 0:
         raise ValueError("MCP_PROBE_ACTOR_OR_TARGET_INVALID")
-    rows = json.loads(runner([
+    raw = runner([
         "docker","exec","-u","www-data",container,"wp",
         "--path=/var/www/html","--skip-themes",
         "mcp-adapter","list","--format=json",
-    ]))
+    ])
+    try:rows=json.loads(raw)
+    except ValueError:raise RuntimeError("MCP_STDIO_SERVER_REGISTRY_INVALID_JSON") from None
     if not isinstance(rows,list) or len(rows)>30:
         raise RuntimeError("MCP_SERVER_REGISTRY_UNBOUNDED")
     names=[]

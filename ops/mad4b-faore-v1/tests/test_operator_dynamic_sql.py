@@ -5,6 +5,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from root_owned_fixture import fixture_owner
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -24,6 +25,7 @@ class NativeOperatorIntegrationTests(unittest.TestCase):
         self.readback.write_bytes(b"SELECT 1;\n")
         self.command.chmod(0o600)
         self.readback.chmod(0o600)
+        owner=fixture_owner([self.command,self.readback]);owner.start();self.addCleanup(owner.stop)
         self.args=types.SimpleNamespace(
             kind="sql",intent="read",company="wayfatours",
             environment="production",
@@ -50,6 +52,12 @@ class NativeOperatorIntegrationTests(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def test_untrusted_owner_rejected_without_sql_execution(self):
+        with fixture_owner([self.command],uid=1000),patch.object(OP,"scoped_sql_runtime",return_value=self.target),patch.object(OP,"sql_exec") as execute:
+            with self.assertRaisesRegex(RuntimeError,"UNSAFE_COMMAND_FILE"):
+                OP.preflight(self.args,self.policy)
+            execute.assert_not_called()
 
     def test_no_hardcoded_target_map(self):
         self.assertFalse(hasattr(OP,"TARGETS"))

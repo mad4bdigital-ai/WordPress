@@ -79,5 +79,22 @@ jobs:
           python3 -B ops/dynamic-critical-css-20261116/tests/test-remote-browser-evidence.py
           node ops/dynamic-critical-css-20261116/tests/test-diagnostic-network-policy.js
           node ops/dynamic-critical-css-20261116/tests/test-ordered-assembly-import.js
+      - name: Optional scheduler fairness, completion and dependency regression
+        run: |
+          cd ops/central-execution-coordinator
+          python3 -B -m unittest test_optional_wpcli_scheduler test_child_scheduler test_observation_scheduler test_shared_order test_native_priority test_scheduler_adaptive_fairness test_execution_dependency_review test_publish_execution_dependency_review
       - name: Native asset scope, transport and browser admission parity
         run: python3 -B -m unittest discover -s ops/native-asset-qualification-v1/tests -p 'test_*.py' -v
+
+  faore-stdio-diagnostics:
+    name: FAORE STDIO transport and scope regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: STDIO diagnostic and read-only contracts
+        run: python3 -B -m unittest discover -s ops/mad4b-faore-v1/tests -p 'test_*.py' -v
