@@ -139,6 +139,8 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
 			),
 			'wp_user_id' => self::configured_user_id( self::primary_issuer() ),
 			'wp_user_capable' => $wp_users_ready,
+			// A locally signed, per-user subject does not require a fixed administrator mapping.
+			'dynamic_primary_subject_policy' => self::dynamic_local_subject_policy( self::primary_issuer() ),
 			'https' => self::resources_are_https(),
 			'resource_transport_allowed' => $resource_transport_allowed,
 			'environment_allowed' => $environment_allowed,
@@ -215,6 +217,8 @@ final class MAD4B_SCP_OAuth_Resource_Bridge {
 			),
 			'wp_user_id' => self::configured_user_id( self::primary_issuer() ),
 			'wp_user_capable' => $wp_users_ready,
+			// A locally signed, per-user subject does not require a fixed administrator mapping.
+			'dynamic_primary_subject_policy' => self::dynamic_local_subject_policy( self::primary_issuer() ),
 			'https' => $https,
 			'resource_transport_allowed' => $resource_transport_allowed,
 			'http_loopback_local_only' => ( ! $https && $resource_transport_allowed ),

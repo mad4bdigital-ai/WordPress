@@ -252,8 +252,18 @@ final class MAD4B_SCP_Connection_Status {
 		}
 		if ( empty( $oauth['configured'] ) ) $blockers[] = 'oauth_resource_bridge_not_configured';
 		if ( empty( $oauth['issuer_configured'] ) ) $blockers[] = 'oauth_issuer_unconfigured';
-		if ( empty( $oauth['wp_user_id'] ) ) $blockers[] = 'oauth_wp_subject_unconfigured';
-		elseif ( empty( $oauth['wp_user_capable'] ) ) $blockers[] = 'oauth_wp_subject_invalid';
+		// In native per-user OAuth, zero is the intentional absence of a fixed
+		// compatibility mapping, not an unauthenticated or missing account.
+		// Consume only the bridge's own policy observations; never project the
+		// configured owner onto an authenticated request or grant authority here.
+		if ( true === ( $oauth['dynamic_primary_subject_policy'] ?? false ) ) {
+			if ( empty( $oauth['authority_registry_valid'] ) || empty( $oauth['subject_policy_ready'] ) )
+				$blockers[] = 'oauth_wp_subject_unconfigured';
+			elseif ( empty( $oauth['wp_user_capable'] ) ) $blockers[] = 'oauth_wp_subject_invalid';
+		} else {
+			if ( empty( $oauth['wp_user_id'] ) ) $blockers[] = 'oauth_wp_subject_unconfigured';
+			elseif ( empty( $oauth['wp_user_capable'] ) ) $blockers[] = 'oauth_wp_subject_invalid';
+		}
 		if ( empty( $oauth['https'] ) ) $blockers[] = 'oauth_https_required';
 		$env = isset( $oauth['environment'] ) ? sanitize_key( (string) $oauth['environment'] ) : '';
 		$profile_ok = class_exists( 'MAD4B_SCP_Site_Profile' ) && MAD4B_SCP_Site_Profile::origin_enrolled() && MAD4B_SCP_Site_Profile::oauth_enabled();
@@ -284,6 +294,8 @@ final class MAD4B_SCP_Connection_Status {
 			'scopes_supported' => isset( $oauth['scopes_supported'] ) && is_array( $oauth['scopes_supported'] ) ? array_slice( array_map( 'sanitize_text_field', $oauth['scopes_supported'] ), 0, 20 ) : array(),
 			'wp_user_id' => isset( $oauth['wp_user_id'] ) ? absint( $oauth['wp_user_id'] ) : 0,
 			'wp_user_capable' => ! empty( $oauth['wp_user_capable'] ),
+			'dynamic_primary_subject_policy' => true === ( $oauth['dynamic_primary_subject_policy'] ?? false ),
+			'wp_user_id_is_fixed_mapping_only' => true,
 			'https' => ! empty( $oauth['https'] ),
 			'accepted_bearer_algorithms' => $accepted_algorithms,
 			'jwks_x5c_required' => ! empty( $oauth['jwks_x5c_required'] ),
