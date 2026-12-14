@@ -43,6 +43,53 @@ class Scheduler(unittest.TestCase):
         self.assertEqual(r['state'],'hold_diagnostic')
         self.assertEqual(r['preparation_reason'],'REMOTE_CATALOG_CHANGED')
 
+    def test_source_timeout_bounded_retries_and_capacity_does_not_reset(self):
+        self.queue['jobs']=self.queue['jobs'][:1]
+        def timeout(job):
+            return dict(job,qa_state='deferred_source_timeout',publication_authorized=False,
+                chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                preparation_reason='PREPARATION_TIMEOUT')
+        def run(now):
+            return m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),timeout,now)
+        r=run(100)
+        record=next(iter(self.state['jobs'].values()))
+        self.assertEqual((r['state'],record['due'],r['source_timeout_streak']),('deferred',220,1))
+        self.assertEqual(run(219)['state'],'idle')
+        self.tick(now=220,outcome='deferred_browser_busy')
+        self.assertEqual(record['source_timeout_streak'],1)
+        now=record['due']
+        self.assertEqual(run(now)['source_timeout_streak'],2)
+        self.assertEqual(record['due'],now+240)
+        now=record['due']
+        self.assertEqual(run(now)['source_timeout_streak'],3)
+        self.assertEqual(record['due'],now+480)
+        r=run(record['due'])
+        self.assertEqual(r['state'],'hold_diagnostic')
+        self.assertEqual(r['reason'],'source_timeout_retry_exhausted')
+        self.assertEqual(run(9999)['state'],'idle')
+
+    def test_source_timeout_receipt_must_prove_no_browser(self):
+        self.assertEqual(self.tick(outcome='deferred_source_timeout')['state'],'hold_receipt_identity')
+        self.state['jobs']={}
+        def invalid(job):
+            return dict(job,qa_state='deferred_source_timeout',publication_authorized=False,
+                chromium_executed=True,mutation_performed=False,preparation_phase='source',
+                preparation_reason='PREPARATION_TIMEOUT')
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),invalid,100)
+        self.assertEqual(r['state'],'hold_receipt_identity')
+
+    def test_checkpoint_success_resets_timeout_budget(self):
+        self.queue['jobs']=self.queue['jobs'][:1]
+        def timeout(job):
+            return dict(job,qa_state='deferred_source_timeout',publication_authorized=False,
+                chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                preparation_reason='PREPARATION_TIMEOUT')
+        m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),timeout,100)
+        record=next(iter(self.state['jobs'].values()))
+        self.tick(now=220)
+        self.assertNotIn('source_timeout_streak',record)
+        self.assertEqual(record['status'],'ready')
+
     def test_done_not_repeated(self):
         self.tick(outcome=m.DONE);self.tick(now=101,outcome=m.DONE);self.assertEqual(self.tick(now=999)['state'],'idle')
     def test_hold_not_repeated(self):

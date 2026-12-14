@@ -347,6 +347,8 @@ def preparation_failure(args,phase,exc):
     state='hold_source_preparation' if phase=='source' else 'hold_input_validation'
     if isinstance(exc,subprocess.TimeoutExpired) or isinstance(exc,TimeoutError):
         reason='PREPARATION_TIMEOUT'
+        if phase=='source':
+            state='deferred_source_timeout'
     elif isinstance(exc,subprocess.CalledProcessError):
         reason='PREPARATION_COMMAND_FAILED'
     elif isinstance(exc,RuntimeError) and phase=='source' and str(exc).startswith('WPCLI_CENSUS_FAILED:'):

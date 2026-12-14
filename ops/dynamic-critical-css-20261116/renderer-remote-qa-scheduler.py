@@ -21,6 +21,7 @@ ROOT=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/renderer-
 CONTRACT='mad4b.renderer.remote-qa-queue.v1'
 DEFER={'deferred_resource_budget','deferred_browser_busy','deferred_source_busy'}
 DONE='diagnostic_stages_completed_not_certified'
+SOURCE_TIMEOUT_BACKOFF=(120,240,480)
 
 def private_directory(path):
     st=path.stat()
@@ -96,12 +97,34 @@ def tick(queue,state,save,guard,execute,now):
         result.get('chromium_executed') is False and result.get('mutation_performed') is False
         and result.get('preparation_phase')=='source' and result.get('preparation_reason')=='WPCLI_SOURCE_BUSY'):
         record.update(status='hold_receipt_identity')
+    elif outcome=='deferred_source_timeout':
+        if not (result.get('chromium_executed') is False
+                and result.get('mutation_performed') is False
+                and result.get('preparation_phase')=='source'
+                and result.get('preparation_reason')=='PREPARATION_TIMEOUT'):
+            record.update(status='hold_receipt_identity')
+        else:
+            # A bounded number of read-only source retries, never a browser
+            # replay. Capacity deferrals must not reset the timeout budget.
+            prior=record.get('source_timeout_streak',0)
+            if type(prior) is not int or not 0<=prior<=len(SOURCE_TIMEOUT_BACKOFF)+1:
+                record.update(status='hold_receipt_identity')
+            else:
+                count=min(prior+1,len(SOURCE_TIMEOUT_BACKOFF)+1)
+                record['source_timeout_streak']=count
+                if count<=len(SOURCE_TIMEOUT_BACKOFF):
+                    record.update(status='deferred',deferrals=record['deferrals']+1,
+                                  due=now+SOURCE_TIMEOUT_BACKOFF[count-1])
+                else:
+                    record.update(status='hold_diagnostic',reason='source_timeout_retry_exhausted')
     elif outcome in DEFER:
         count=record['deferrals']+1
         record.update(status='deferred',deferrals=count,due=now+min(900,60*2**min(count-1,4)))
     elif outcome=='checkpoint_ready':
+        record.pop('source_timeout_streak',None)
         record.update(status='ready',deferrals=0,due=now+60)
     elif outcome==DONE:
+        record.pop('source_timeout_streak',None)
         record.update(status='diagnostic_complete',deferrals=0)
     else:
         record.update(status='hold_diagnostic',reason=str(outcome)[:160])
@@ -128,13 +151,17 @@ def tick(queue,state,save,guard,execute,now):
         record.pop(field,None)
     phase=result.get('preparation_phase');reason=result.get('preparation_reason')
     if (record['status'] in ('deferred','hold_diagnostic') and
-        outcome in ('deferred_source_busy','hold_source_preparation','hold_input_validation')
+        outcome in ('deferred_source_busy','deferred_source_timeout','hold_source_preparation','hold_input_validation')
         and result.get('chromium_executed') is False
         and result.get('mutation_performed') is False
         and phase in ('source','input_validation') and isinstance(reason,str)
         and re.fullmatch('[A-Z][A-Z0-9_]{1,79}',reason)):
         summary.update(preparation_phase=phase,preparation_reason=reason)
         record.update(summary)
+    if outcome=='deferred_source_timeout' and record['status'] in ('deferred','hold_diagnostic'):
+        summary['source_timeout_streak']=record['source_timeout_streak']
+        if record['status']=='hold_diagnostic':
+            summary['reason']='source_timeout_retry_exhausted'
     save(state)
     return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False,**summary}
 
