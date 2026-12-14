@@ -27,7 +27,8 @@ concurrency:
 jobs:
   external-read-only:
     name: Raw Staging WPML HTTP evidence
-    runs-on: ubuntu-latest
+    # Playwright 1.55 supports Ubuntu 24.04, not the floating 26.04 runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

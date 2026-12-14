@@ -1233,6 +1233,42 @@
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
       "review_rationale": "Numeric-only successor 0.4.170 to 0.4.171. Historical manifests unchanged; CI and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "a50f034dd1683996a8615bb52ad8fc99f92f44bf",
+      "prior_source_blob_sha": "529939bdd0e969b37e13c2e29cfb98ac666e9bea",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.171 to 0.4.172; complete byte comparison verifies only version fields changed. Historical manifests unchanged. Technical CI-only review; no production authorization. Final-head CI and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "20e2b8cc35f8b75e251e798ee5b9adb3b2013c58",
+      "prior_source_blob_sha": "d94ee2d9b0db29895884ef7966bd2b8295d3f63b",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.171 to 0.4.172; complete byte comparison verifies only version fields changed. Historical manifests unchanged. Technical CI-only review; no production authorization. Final-head CI and live qualification remain required."
     }
   ]
 }

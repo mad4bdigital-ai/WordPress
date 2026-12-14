@@ -129,12 +129,20 @@ root=Path(sys.argv[1])
 dropin=(root/"object-cache.php").read_text()
 config={"object":True,"object-kind":True,"object-host":"/fixture-socket/redis.sock","object-port":0,"object-persistent":False,"object-admin":True,"object-db_id":0,"object-global_groups":[],"object-non_persistent_groups":[],"object-life":120,"object-user":"","object-pswd":"","debug":False}
 # Select the actual packaged drop-in's configuration contract, not its version.
-legacy=".litespeed_conf.php" in dropin
-data=".litespeed_conf.dat" in dropin
-if legacy == data:
-    raise SystemExit("Unrecognized or ambiguous LiteSpeed configuration contract")
-name=".litespeed_conf.php" if legacy else ".litespeed_conf.dat"
-prefix="<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n" if legacy else ""
+guarded=".litespeed_conf.php" in dropin
+legacy=".litespeed_conf.dat" in dropin
+if guarded and legacy:
+    # The native dual-format drop-in selects the guarded configuration first.
+    # Require its actual precedence and parser contract, not a version guess.
+    import re
+    native_root=(root/"plugins/litespeed-cache/src/root.cls.php").read_text()
+    precedence=r"file_exists\(\s*WP_CONTENT_DIR\s*\.\s*'/\.litespeed_conf\.php'\s*\)\s*\?\s*WP_CONTENT_DIR\s*\.\s*'/\.litespeed_conf\.php'\s*:\s*WP_CONTENT_DIR\s*\.\s*'/\.litespeed_conf\.dat'"
+    if not re.search(precedence,dropin) or not re.search(r"const\s+CONF_FILE\s*=\s*'\.litespeed_conf\.php'",native_root) or not re.search(r"const\s+CONF_FILE_LEGACY\s*=\s*'\.litespeed_conf\.dat'",native_root) or 'CONF_FILE_GUARD' not in native_root or 'parse_conf_file' not in native_root:
+        raise SystemExit("Unrecognized dual-format LiteSpeed configuration contract")
+elif not (guarded or legacy):
+    raise SystemExit("Unrecognized LiteSpeed configuration contract")
+name=".litespeed_conf.php" if guarded else ".litespeed_conf.dat"
+prefix="<?php exit; // LiteSpeed Cache runtime configuration. Do not edit. ?>\n" if guarded else ""
 (root/name).write_text(prefix+json.dumps(config))
 PYCONF
 fi
