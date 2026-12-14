@@ -49,6 +49,31 @@ class Evidence(unittest.TestCase):
         self.assertNotIn('private-secret',json.dumps(r))
         self.assertFalse(r['chromium_executed'])
 
+    def test_source_timeout_is_retryable_before_browser(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import subprocess
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        exc=subprocess.TimeoutExpired('private-command',45)
+        with patch.object(m.remote,'observe_registered_scope',side_effect=exc),patch.object(m.subprocess,'run') as run:
+            r=m._run_evidence(args,self.root)
+        run.assert_not_called()
+        self.assertEqual(r['qa_state'],'deferred_source_timeout')
+        self.assertEqual(r['preparation_reason'],'PREPARATION_TIMEOUT')
+        self.assertFalse(r['chromium_executed'])
+        self.assertNotIn('private-command',json.dumps(r))
+
+    def test_input_validation_timeout_not_retried(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import subprocess
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        def observe(scope,path,snapshot):snapshot(self.result,self.html,self.files)
+        with patch.object(m.remote,'observe_registered_scope',side_effect=observe),patch.object(m.subprocess,'run',side_effect=subprocess.TimeoutExpired('validator',30)):
+            r=m._run_evidence(args,self.root)
+        self.assertEqual(r['qa_state'],'hold_input_validation')
+        self.assertEqual(r['preparation_reason'],'PREPARATION_TIMEOUT')
+
     def test_exact_bundle(self):
         r=m.prepare(self.result,self.html,self.files,self.root)
         self.assertEqual(r['cascade_slots'],2);self.assertFalse(r['publication_authorized'])
