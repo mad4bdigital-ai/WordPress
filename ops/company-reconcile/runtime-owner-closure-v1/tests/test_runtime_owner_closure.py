@@ -196,6 +196,36 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial-loader-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-package-levels-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-policy-registry-v2.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/370-mad4b-pricing-workbench.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-cost-source-admission-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-global-profit-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cost-component-rules-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-entrance-tariff-catalog-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-guide-taxonomy-pricing-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-components-editor-context-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-product-cost-review-ledger-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php',
+            'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cost-source-registry-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-entrance-source-rates-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-generic-cost-composition-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-daily-cost-components-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-guide-service-composition-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-transport-start-price-roles-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/005-mad4b-hotel-meal-base-policy.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-geographic-route-registry-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-company-self-supplier-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-cost-receipt-gate-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-stage-sourcing-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-supplier-admission-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-price-source-fallback-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-program-composer-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-nile-program-first-editor-v1.php',
@@ -246,6 +276,14 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_package_commercial_loader(self):
+        fixture=COM/'tests/native-package-commercial-loader-hermetic.php'
+        for mode in ('native','existing'):
+            with self.subTest(mode=mode):
+                result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,capture_output=True,text=True,timeout=20)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                self.assertIn('PASS 13 assertions' if mode=='existing' else 'PASS 12 assertions',result.stdout)
 
     def test_native_cruise_commercial_dependencies(self):
         fixture=COM/'tests/native-cruise-commercial-dependencies-hermetic.php'
