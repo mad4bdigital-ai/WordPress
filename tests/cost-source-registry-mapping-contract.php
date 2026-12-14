@@ -26,7 +26,8 @@ class MAD4B_Field_Mapping_Discovery_V1 {
  public static function contexts(){return [];}
 }
 require dirname(__DIR__).'/wp-content/mu-plugins/000-mad4b-pricing-page-context.php';
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-source-registry-v1.php';
+$registryFile=dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-cost-source-registry-v1.php';
+require $registryFile;
 function expect($condition,$label){if(!$condition)throw new RuntimeException($label);echo "PASS ".$label.PHP_EOL;}
 function code_is($value,$code){return is_wp_error($value)&&$value->get_error_code()===$code;}
 $c='MAD4B_Cost_Source_Registry_V1';
@@ -50,7 +51,7 @@ $normalized=$c::validate($validInput);
 expect(is_array($normalized)&&$normalized['role']==='unverified_cost_reference','valid dynamic mapping remains an unverified reference');
 $missingAmount=$validInput;$missingAmount['field_map']=['currency'=>'currency'];
 expect(code_is($c::validate($missingAmount),'cost_amount_field_required'),'amount mapping remains mandatory');
-$source=file_get_contents(dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-source-registry-v1.php');
+$source=file_get_contents($registryFile);
 foreach(['GET_LOCK(%s,0)','try{','update_option(self::OPTION,$all,false)','get_option(self::OPTION,[])!==$all','RELEASE_LOCK(%s)'] as $token)
  expect(strpos($source,$token)!==false,'save path preserves lock and readback invariant: '.$token);
 echo "COST_SOURCE_REGISTRY_MAPPING_CONTRACT: PASS".PHP_EOL;
