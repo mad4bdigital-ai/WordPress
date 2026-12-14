@@ -16,7 +16,20 @@ namespace Elementor {
     }
 }
 namespace Elementor\Core\Files\CSS {
-    class Post { public function __construct(public int $id=0){} public function get_name(){return 'post';} public function get_path(){return $GLOBALS['fixture_dir'].'/post-'.$this->id.'.css';} }
+    class Post {
+        public function __construct(public int $id=0){}
+        public function get_name(){return 'post';}
+        public function get_post_id(){return $this->id;}
+        public function get_path(){return $GLOBALS['fixture_dir'].'/post-'.$this->id.'.css';}
+        public function get_content(){return $GLOBALS['native_content']??'';}
+        protected function use_external_file(){return ($GLOBALS['options']['elementor_css_print_method']??'external')!=='internal';}
+        public function write(){file_put_contents($this->get_path(),$this->get_content());}
+        public function delete(){unlink($this->get_path());}
+        public function update(){
+            if($this->get_content()!=='')$this->write();else $this->delete();
+            $GLOBALS['meta'][$this->id]['_elementor_css']=$this->use_external_file()?['status'=>'file']:['status'=>'inline','css'=>$this->get_content()];
+        }
+    }
     class Dynamic extends Post {public function get_name(){return 'dynamic';}}
 }
 namespace {
@@ -105,6 +118,28 @@ namespace {
     check($class::fast_audit(1)['status']==='revision_changed','native inline CSS mode change requires native comparison');
     $GLOBALS['meta'][1]['_elementor_css']['css']=str_replace('child','xxxxx',$original);
     check($class::fast_audit(1)['status']==='incomplete','inline content change invalidates receipt');
+    $GLOBALS['options']['elementor_css_print_method']='external';
+    $revision=$class::source_revision(1);
+    $GLOBALS['native_content']=$original;
+    $digest=hash('sha256',$original);
+    $class::publish_native_repair(1,$revision,$digest);
+    check(file_get_contents($file)===$original,'atomic native external repair publishes exact bytes');
+    $GLOBALS['native_content']='partial';
+    try{$class::publish_native_repair(1,$revision,$digest);throw new RuntimeException('expected divergence');}
+    catch(RuntimeException $e){check($e->getMessage()==='native_css_publish_revision_changed','divergent compiler output rejected before write');}
+    check(file_get_contents($file)===$original,'divergence preserves previous file');
+    $GLOBALS['native_content']='';
+    try{$class::publish_native_repair(1,$revision,$digest);throw new RuntimeException('expected empty rejection');}
+    catch(RuntimeException $e){check($e->getMessage()==='native_css_publish_unexpected_empty','unexpected empty native output cannot delete existing file');}
+    $GLOBALS['native_content']=$original;
+    $GLOBALS['meta'][900]['_elementor_page_settings']=['primary'=>'#654321'];
+    try{$class::publish_native_repair(1,$revision,$digest);throw new RuntimeException('expected source rejection');}
+    catch(RuntimeException $e){check($e->getMessage()==='native_css_publish_revision_changed','stale source rejected before publication');}
+    $GLOBALS['options']['elementor_css_print_method']='internal';
+    $class::publish_native_repair(1,$class::source_revision(1),$digest);
+    check($GLOBALS['meta'][1]['_elementor_css']['css']===$original,'native inline publication preserves native metadata mode');
+    check(file_get_contents($file)===$original,'inline publication does not overwrite external file');
+    check(count(glob($dir.'/.mad4b-native-css-*'))===0,'atomic temporary files removed');
     unlink($file);rmdir($dir);
 
 

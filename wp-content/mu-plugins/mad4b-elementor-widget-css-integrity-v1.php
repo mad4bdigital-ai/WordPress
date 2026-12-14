@@ -371,6 +371,50 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         } finally {@unlink($tmp);}
     }
 
+    /**
+     * Commit a complete native compiler result with a same-directory rename.
+     * This protects the MAD4B repair path; Elementor's own other writers
+     * are not intercepted. Never replace the original with partial bytes.
+     */
+    public static function atomic_native_file(string $path,string $content):void {
+        if($content===''||is_link($path)||!is_dir(dirname($path)))
+            throw new \RuntimeException('native_css_publish_path_invalid');
+        $tmp=tempnam(dirname($path),'.mad4b-native-css-');
+        if($tmp===false)throw new \RuntimeException('native_css_publish_temp_failed');
+        try {
+            if(realpath(dirname($tmp))!==realpath(dirname($path))
+                ||file_put_contents($tmp,$content,LOCK_EX)!==strlen($content)
+                ||hash_file('sha256',$tmp)!==hash('sha256',$content)
+                ||!chmod($tmp,is_file($path)?(fileperms($path)&0777):(0666&~umask()))
+                ||!rename($tmp,$path))
+                throw new \RuntimeException('native_css_publish_failed');
+        } finally {
+            if(is_file($tmp))unlink($tmp);
+        }
+    }
+    public static function publish_native_repair(int $id,string $revision,string $digest):void {
+        // Keep native CSS compilation, metadata and inline mode. Override
+        // only the final file write for this explicitly checked repair.
+        $writer=new class($id,$revision,$digest) extends \Elementor\Core\Files\CSS\Post {
+            public function __construct($id,private string $revision,private string $digest){
+                parent::__construct($id);
+            }
+            public function write(){
+                $content=$this->get_content();
+                if(!is_string($content)||hash('sha256',$content)!==$this->digest
+                    ||MAD4B_Elementor_Widget_CSS_Integrity_V1::source_revision($this->get_post_id())!==$this->revision)
+                    throw new \RuntimeException('native_css_publish_revision_changed');
+                if($this->use_external_file())
+                    MAD4B_Elementor_Widget_CSS_Integrity_V1::atomic_native_file($this->get_path(),$content);
+            }
+            public function delete(){
+                // Repair was authorized only for a nonempty preview.
+                throw new \RuntimeException('native_css_publish_unexpected_empty');
+            }
+        };
+        $writer->update();
+    }
+
     public static function verify_and_repair($documentCss):void {
         if((defined('WP_CLI')&&WP_CLI)||is_admin()||wp_doing_ajax()
            ||(defined('REST_REQUEST')&&REST_REQUEST)
@@ -421,8 +465,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                     continue;
                 }
                 // Fresh native writer: do not append into the preview's stylesheet.
-                $writer=new \Elementor\Core\Files\CSS\Post($id);
-                $writer->update();
+                self::publish_native_repair($id,$revision,hash('sha256',$preview));
                 unset(self::$auditMemo[$id]);
                 $after=self::audit($id);
                 $published=self::native_artifact($id);
