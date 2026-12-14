@@ -52,7 +52,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         return is_array($filtered)?array_values(array_unique(array_filter(array_map('absint',$filtered)))):$ids;
     }
     /**
-     * Discover published native Elementor and JetEngine template documents.
+     * Discover published native Elementor documents across post types.
      * Eligibility derives from authored element settings, not route names.
      * Executed only on approved editor admin visits or explicit CLI release,
      * never on a public guest render or AJAX price/booking operation.
@@ -65,10 +65,10 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             "SELECT DISTINCT p.ID
              FROM {$wpdb->posts} p
              INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
-             WHERE p.post_type IN (%s,%s) AND p.post_status=%s
+             WHERE p.post_status=%s
                 AND pm.meta_key=%s AND pm.meta_value NOT IN ('','[]')
              ORDER BY p.ID ASC",
-            'elementor_library','jet-engine','publish','_elementor_data'
+            'publish','_elementor_data'
         );
         $candidateIds=array_map('absint',(array)$wpdb->get_col($sql));
         $eligible=[];
@@ -118,7 +118,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         // This hook also covers non-template Elementor post types.
         if(metadata_exists('post',$post_id,'_elementor_element_cache'))
             delete_post_meta($post_id,'_elementor_element_cache');
-        if(!in_array(get_post_type($post_id),['elementor_library','jet-engine'],true))return;
+        if(get_post_type($post_id)==='revision')return;
         $catalog=self::template_ids();
         // A newly edited styled Jet widget joins without maintaining
         // an ID whitelist. Removed styling or deleted templates drop out.
@@ -153,7 +153,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         return $missing;
     }
     private static function expected_selectors(int $id):array {
-        if(get_post_type($id)!=='elementor_library' && get_post_type($id)!=='jet-engine') return [];
+        if(!get_post_type($id)||get_post_type($id)==='revision')return [];
         $data=json_decode((string)get_post_meta($id,'_elementor_data',true),true);
         if(!is_array($data)) return [];
         $out=[];
@@ -424,9 +424,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         if(!class_exists('\Elementor\Core\Files\CSS\Post')
           ||!class_exists('\Elementor\Plugin'))return;
         $manager=\Elementor\Plugin::instance()->widgets_manager;
-        if(!is_object($manager)
-          ||!$manager->get_widget_types('jet-accordion')
-          ||!$manager->get_widget_types('jet-listing-dynamic-field'))return;
+        if(!is_object($manager))return;
         $id=(int)$documentCss->get_post_id();
         $artifact=self::native_artifact($id);
         if(!is_string($artifact['raw'])||$artifact['mode']==='empty')return;

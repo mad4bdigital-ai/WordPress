@@ -40,7 +40,9 @@ namespace {
     function get_option($key,$default=[]){return $GLOBALS['options'][$key]??$default;}
     function update_option($key,$value,$autoload=false){$GLOBALS['options'][$key]=$value;return true;}
     function apply_filters($hook,$value){return $value;}
-    function get_post_type($id){return $id%2?'jet-engine':'elementor_library';}
+    function get_post_type($id){return $id===120?'page':($id%2?'jet-engine':'elementor_library');}
+    function metadata_exists($type,$id,$key){return isset($GLOBALS['meta'][$id][$key]);}
+    function delete_post_meta($id,$key){unset($GLOBALS['meta'][$id][$key]);return true;}
     function get_post_meta($id,$key,$single){if(isset($GLOBALS['meta'][$id][$key]))return $GLOBALS['meta'][$id][$key];if($key!=='_elementor_data')return '';return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
     function delete_transient($key){unset($GLOBALS['transients'][$key]);}
     function get_transient($key){return $GLOBALS['transients'][$key]??false;}
@@ -48,7 +50,7 @@ namespace {
     class FixtureDB {
         public $posts='posts';
         public $postmeta='postmeta';
-        public function prepare($sql,...$args){if(stripos($sql,'LIMIT')!==false)throw new RuntimeException('discovery cap');return $sql;}
+        public function prepare($sql,...$args){if(stripos($sql,'LIMIT')!==false||stripos($sql,'post_type IN')!==false)throw new RuntimeException('discovery cap or hardcoded type');return $sql;}
         public function get_col($sql){return range(1,120);}
     }
 
@@ -117,6 +119,11 @@ namespace {
     file_put_contents($file,str_replace('grid','flex',$original));touch($file,$time);
     check($class::fast_audit(1)['status']==='revision_changed','same-selector declaration change requires native comparison');
     file_put_contents($file,$original);
+    $GLOBALS['meta'][1]['_elementor_element_cache']=['stale'=>true];
+    $GLOBALS['meta'][1]['_elementor_page_settings']=['new'=>'style'];
+    $class::track_elementor_source(1,1,'_elementor_data','changed');
+    check(!isset($GLOBALS['meta'][1]['_elementor_element_cache']),'native editor save invalidates only derived element cache');
+    check($class::fast_audit(1)['status']==='revision_changed','editor source change retains prior receipt for comparison');
     $GLOBALS['meta'][900]['_elementor_page_settings']=['primary'=>'#abcdef'];
     check($class::fast_audit(1)['status']==='revision_changed','global kit revision cannot reuse old receipt');
     $GLOBALS['meta'][1]['_elementor_css']=['status'=>'inline','css'=>$original];
