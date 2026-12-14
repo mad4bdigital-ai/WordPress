@@ -325,22 +325,75 @@ def main():
         report=_run_evidence(args,root)
     print(json.dumps(report,sort_keys=True))
 
+# Preparation is read-only and has not started Chromium. Do not turn a
+# known preparation failure into an ambiguous browser execution outcome.
+SOURCE_REASONS=frozenset({
+    'REMOTE_REGISTERED_SCOPE_REQUIRED','REMOTE_IDENTITY_UNVERIFIED',
+    'REMOTE_CATALOG_ROUTE_MISMATCH','REMOTE_PRIVATE_OR_INVALID_ROUTE',
+    'REMOTE_CSS_BATCH_INCOMPLETE','REMOTE_CSS_BATCH_SIZE_INVALID',
+    'REMOTE_CSS_SOURCE_CHANGED','REMOTE_CSS_WIRE_SIZE_INVALID',
+    'REMOTE_CSS_DUPLICATE_PATH','REMOTE_CSS_WIRE_INVALID',
+    'REGISTERED_SOURCE_BINDING_CHANGED','REMOTE_RUNTIME_UNAVAILABLE',
+    'REMOTE_ROUTE_OR_ROOT_NOT_UNIQUE','REMOTE_PUBLIC_HTML_UNAVAILABLE',
+    'REMOTE_HTML_SIZE_INVALID','ORDERED_SOURCE_PROVIDER_UNKNOWN',
+    'REMOTE_CATALOG_CHANGED','REMOTE_IDENTITY_CHANGED',
+    'REMOTE_OBSERVATION_NOT_BOUND','REMOTE_SNAPSHOT_MANIFEST_DRIFT',
+    'PRIVATE_EMPTY_JOB_REQUIRED',
+})
+
+def preparation_failure(args,phase,exc):
+    # Never copy raw exception text or provider output into a public receipt.
+    reason='PREPARATION_ERROR'
+    state='hold_source_preparation' if phase=='source' else 'hold_input_validation'
+    if isinstance(exc,subprocess.TimeoutExpired) or isinstance(exc,TimeoutError):
+        reason='PREPARATION_TIMEOUT'
+    elif isinstance(exc,subprocess.CalledProcessError):
+        reason='PREPARATION_COMMAND_FAILED'
+    elif isinstance(exc,RuntimeError) and phase=='source' and str(exc).startswith('WPCLI_CENSUS_FAILED:'):
+        reason='WPCLI_CENSUS_FAILED'
+        try:
+            data=json.loads(str(exc).split(':',1)[1])
+            if (isinstance(data,dict) and data.get('exit_code')==75 and
+                re.search(r'(?<![A-Z0-9_])(?:STAGING_)?WPCLI_BUSY(?![A-Z0-9_])',
+                          str(data.get('stderr_tail','')))):
+                reason='WPCLI_SOURCE_BUSY';state='deferred_source_busy'
+        except (ValueError,TypeError):pass
+    elif isinstance(exc,ValueError) and str(exc) in SOURCE_REASONS:
+        reason=str(exc)
+    elif isinstance(exc,ValueError) and phase=='input_validation' and str(exc) in (
+            'BROWSER_INPUT_VALIDATION_FAILED','BROWSER_INPUT_VALIDATION_MISSING'):
+        reason=str(exc)
+    elif isinstance(exc,OSError):
+        reason='PREPARATION_IO_ERROR'
+    return {'scope':args.scope,'path':args.path,'qa_state':state,
+            'preparation_phase':phase,'preparation_reason':reason,
+            'chromium_executed':False,'publication_authorized':False,
+            'mutation_performed':False,'browser_performance_certified':False}
+
 def _run_evidence(args,root):
     with tempfile.TemporaryDirectory(prefix='prepare-',dir=root) as tmp:
         directory=Path(tmp);report={}
         def snapshot(result,html,files):report.update(prepare(result,html,files,directory))
-        remote.observe_registered_scope(args.scope,args.path,snapshot=snapshot)
+        try:
+            remote.observe_registered_scope(args.scope,args.path,snapshot=snapshot)
+        except (ValueError,RuntimeError,OSError,subprocess.SubprocessError,KeyError,TypeError) as exc:
+            if not args.qa:raise
+            return preparation_failure(args,'source',exc)
         # Existing QA input validator only: no network, no Chromium launch.
-        checked=subprocess.run(['docker','run','--rm','--pull','never','--network','none',
-            '--user','0:0','--cap-drop','ALL','--security-opt=no-new-privileges',
-            '-v',str(HERE/'tools')+':/tools:ro','-v',str(directory)+':/out:ro',
-            '-e','NODE_PATH=/usr/src/app/node_modules','-e','MAD4B_VALIDATE_ONLY=1',
-            '-e','MAD4B_SOURCE_SITE='+report['origin'],'-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
-            'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/verify-ordered-css.js'],
-            capture_output=True,text=True,timeout=30)
-        if checked.returncode:
-            raise ValueError("BROWSER_INPUT_VALIDATION_FAILED:"+checked.stderr[-800:])
-        if 'PASS_SOURCE_HTML_ORDER' not in checked.stdout:raise ValueError('BROWSER_INPUT_VALIDATION_MISSING')
+        try:
+            checked=subprocess.run(['docker','run','--rm','--pull','never','--network','none',
+                '--user','0:0','--cap-drop','ALL','--security-opt=no-new-privileges',
+                '-v',str(HERE/'tools')+':/tools:ro','-v',str(directory)+':/out:ro',
+                '-e','NODE_PATH=/usr/src/app/node_modules','-e','MAD4B_VALIDATE_ONLY=1',
+                '-e','MAD4B_SOURCE_SITE='+report['origin'],'-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
+                'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/verify-ordered-css.js'],
+                capture_output=True,text=True,timeout=30)
+            if checked.returncode:
+                raise ValueError("BROWSER_INPUT_VALIDATION_FAILED")
+            if 'PASS_SOURCE_HTML_ORDER' not in checked.stdout:raise ValueError('BROWSER_INPUT_VALIDATION_MISSING')
+        except (ValueError,RuntimeError,OSError,subprocess.SubprocessError,KeyError,TypeError) as exc:
+            if not args.qa:raise
+            return preparation_failure(args,'input_validation',exc)
         report['browser_input_validation_passed']=True
         report['chromium_executed']=False
         if args.qa:
