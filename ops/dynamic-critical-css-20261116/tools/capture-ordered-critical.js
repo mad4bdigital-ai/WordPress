@@ -9,6 +9,7 @@ const {createObservation}=require('./capture-failure-observation.js');
 const original=require('./verify-ordered-css.js');
 const {assemble}=require('./assemble.js');
 const {manifest,summary,source,origin,pathname,OUT,styleUrls,sha,rewrite}=original;
+const guestIsolation=networkPolicy.createGuestIsolation(origin,pathname);
 // Observe 768px for tablet parity, but do NOT transfer its CSS to the <=767px mobile payload.
 const widths=[320,390,414,767,768];
 const criticalWidths=[320,390,414,767];
@@ -37,6 +38,7 @@ async function capture(browser,width){
  const evidence=createObservation();
  await networkPolicy.guardSockets(ctx);
  await ctx.route('**/*',async route=>{
+  if(await guestIsolation.respond(route))return;
   if(networkPolicy.blocked(route.request(),origin,pathname)){
    evidence.blocked(route.request());return route.abort('blockedbyclient');
   }
@@ -108,7 +110,7 @@ async function capture(browser,width){
       critical_bytes:bytes,critical_file:bytes?hash+'.css':null,
       stats:selected.stats});
  }
- const report={contract:'mad4b.public-css.ordered-critical-candidate.v1',
+ const report={guest_negotiation:guestIsolation.evidence(),contract:'mad4b.public-css.ordered-critical-candidate.v1',
    manifest_sha256:manifest.manifest_sha256,host:manifest.host,path:pathname,
    viewports:widths,critical_viewports:criticalWidths,
    desktop_validation_viewports:[768],source_cascade_slots:chunks.length,
@@ -119,4 +121,4 @@ async function capture(browser,width){
    source_css_unmodified:true};
  fs.writeFileSync(path.join(OUT,'ordered-critical-candidate.json'),JSON.stringify(report,null,2));
  console.log('MULTI_CSS_CRITICAL_CANDIDATE',JSON.stringify({slots:candidates.length,bytes:total,sha:sha(JSON.stringify(candidates))}));
-})().catch(e=>{console.error('HOLD_MULTI_CSS_CRITICAL_CAPTURE',String(e).slice(0,250));process.exitCode=4});
+})().catch(e=>{console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));console.error('HOLD_MULTI_CSS_CRITICAL_CAPTURE',String(e).slice(0,250));process.exitCode=4});
