@@ -338,6 +338,7 @@ final class MAD4B_Guide_Taxonomy_Pricing_V1 {
         } finally {delete_option($lock);}
     }
     public static function saveGlobal(array $input): array|WP_Error {
+        if(!self::permitted())return new WP_Error('guide_cost_company_pricing_permission_required');
         $base=MAD4B_Guide_Daily_Base_Cost_V1::read();
         if(is_wp_error($base))return $base;
         $expected=(string)($input['expected_hash']??'');
