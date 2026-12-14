@@ -25,7 +25,13 @@ $canonical=$root.'/plugins/mad4b-platform/legacy-mu-tree/assets';$legacy=WPMU_PL
 $css='feature009-mobile-filters/mad4b-feature009-mobile-filters.css';$js='feature009-mobile-filters/mad4b-feature009-mobile-filters.js';$faq='mad4b-taxonomy-faq-runtime.js';
 require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-safe-tour-context.php';
 require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-feature009-mobile-filters.php';
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-taxonomy-faq-runtime.php';
+$nativeFaq=dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-taxonomy-faq-runtime.php';
+$legacyFaq=dirname(__DIR__).'/wp-content/mu-plugins/mad4b-taxonomy-faq-runtime.php';
+check(hash_file('sha256',$nativeFaq)===hash_file('sha256',$legacyFaq),'native and compatibility runtime sources match');
+require ($argv[1]??'native')==='mu'?$legacyFaq:$nativeFaq;
+$platform=file_get_contents(dirname(__DIR__).'/wp-content/plugins/mad4b-platform/mad4b-platform.php');
+check(str_contains($platform,"if (!class_exists('MAD4B_Taxonomy_FAQ_Runtime', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-runtime.php';"),'Platform loads native FAQ runtime only without MU owner');
+check(count($GLOBALS['actions']['init']??[])===1,'one FAQ initialization callback');
 $enqueue=$GLOBALS['actions']['wp_enqueue_scripts'][0];
 try {
     check(mad4b_native_asset_v1('../file')===null && mad4b_native_asset_v1('https://evil.invalid/x')===null && mad4b_native_asset_v1('a/../b')===null,'reject nonlocal or traversal paths');
