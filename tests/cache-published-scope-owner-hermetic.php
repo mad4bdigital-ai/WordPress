@@ -7,7 +7,8 @@ function register_activation_hook(...$a){}
 function get_option($k,$d=false){return $GLOBALS['opts'][$k]??$d;}
 function update_option($k,$v,...$a){if($GLOBALS['fail'])return false;$GLOBALS['opts'][$k]=$v;return true;}
 function wp_get_environment_type(){return $GLOBALS['environment'];}
-function get_post_type($id){return 'public-type-'.$id;}
+function get_post_type($id){return $id===999?'tours-and-activities':'public-type-'.$id;}
+function get_post_status($id){return 'publish';}
 function get_post_type_object($t){return (object)['public'=>true];}
 function get_taxonomy($t){return (object)['public'=>true];}
 function sanitize_key($s){return $s;}
@@ -31,4 +32,8 @@ for($i=1;$i<=64;$i++)ck($c::global_required(true,['kind'=>'public_post_change','
 $c::commit();ck(count($opts)===64&&count($events)===64&&!$fallback,'all 64 scope epochs written and confirmed without old cap');
 ck($c::global_required(true,['kind'=>'public_post_change','post_id'=>65])===false,'new scope queued');$fail=true;$c::commit();
 ck(count($events)===64&&$fallback===[['kind'=>'scoped_epoch_write_failed']],'failed scope write invokes global fallback without false receipt');
+$fail=false;$before=count($hooks);$c::on_original_itinerary_meta_change(1,999,'unrelated');ck(count($hooks)===$before,'unrelated metadata cannot queue repeater generation');
+$c::on_original_itinerary_meta_change(2,999,'itinerary_item');$c::on_original_itinerary_meta_change(3,999,'itinerary_item');ck(count($hooks)===$before+1,'published itinerary batch queues one shutdown callback');
+$c::commit_original_itinerary_repeater_generation();ck(isset($opts['mad4b_render_query_data_generation'])&&!isset($GLOBALS['mad4b_render_query_invalidation_origin']),'original repeater generation written and origin marker cleared');
+$previous=$opts['mad4b_render_query_data_generation'];$c::commit_original_itinerary_repeater_generation();ck($opts['mad4b_render_query_data_generation']===$previous,'repeat commit without new edit is inert');
 echo "PASS $n assertions\n";

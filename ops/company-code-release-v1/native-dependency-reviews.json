@@ -1268,5 +1268,19 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
     ]
+  },
+  "ed441f4e13ba0d74f5f6b211fb3c0e0d7fb7cdabe2093467a199185106b568e3": {
+    "scope": "shared_runtime",
+    "reason": "Native published scope cache retains original governor dependency, local option epochs and scope update hook; failed persistence triggers the original global invalidation fallback without a scope success receipt. Fixture checks missing governor, 64 distinct scopes and failed writes. No new live cache eligibility or authority.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
+    "scope": "shared_runtime",
+    "reason": "Original published itinerary repeater generation update remains scoped to native published itinerary metadata batches, requires enabled governor and clears its temporary origin marker. Fixture verifies unrelated metadata inert, one callback per batch and one generation update. No live cache acceptance inferred.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
   }
 }
