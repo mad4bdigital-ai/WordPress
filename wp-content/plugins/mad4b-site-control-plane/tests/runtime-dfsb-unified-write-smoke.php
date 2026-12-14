@@ -23,30 +23,12 @@ namespace DynamicFilterSEOBridge\Diagnostics {
             'proposed_profile'=>array('post_types'=>array('tours-and-activities'),'routes'=>array(array('query_id'=>'tours_query_archive'))))));}
     }
 }
-namespace DynamicFilterSEOBridge\Presentation {
-    class ContentSlotRegistry {
-        public function revision(){return hash('sha256',\wp_json_encode($GLOBALS['etg_test_slots']));}
-        public function normalize(array $slot){return array('id'=>\sanitize_key($slot['id']??''),'type'=>'text',
-            'template'=>(string)($slot['template']??''),'enabled'=>!empty($slot['enabled']));}
-        public function get(string $id){if(!isset($GLOBALS['etg_test_slots'][$id]))return array();
-            return $GLOBALS['etg_test_slots'][$id]+array('origin'=>'custom');}
-        public function save(array $slot,?string $expectedRevision=null):array {
-            if(null!==$expectedRevision && !hash_equals($this->revision(),$expectedRevision))
-                return array('saved'=>false,'reason'=>'stale_revision');
-            $n=$this->normalize($slot);$GLOBALS['etg_test_slots'][$n['id']]=$n;
-            return array('saved'=>true,'reason'=>'saved');
-        }
-        public function delete(string $id,?string $expectedRevision=null):bool{
-            if($expectedRevision!==null&&!hash_equals($this->revision(),$expectedRevision))return false;
-            if(!isset($GLOBALS['etg_test_slots'][$id]))return false;
-            unset($GLOBALS['etg_test_slots'][$id]);return true;
-        }
-    }
-}
 namespace {
     require_once dirname(__DIR__, 2).'/dynamic-filter-seo-bridge/includes/Runtime/OptionMutationGate.php';
     define('ABSPATH',__DIR__);
-    define('DFSB_VERSION','0.4.19');
+    define('DFSB_VERSION',$argv[1]??'0.4.23');
+    require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Runtime/LegacyOptionMirror.php';
+    require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Presentation/ContentSlotRegistry.php';
     $GLOBALS['etg_test_env']='staging';
     $GLOBALS['etg_test_admin']=true;
     $GLOBALS['etg_test_context']=true;
@@ -58,6 +40,7 @@ namespace {
     function add_action($hook,$callback){}
     function wp_get_environment_type(){return $GLOBALS['etg_test_env'];}
     function current_user_can($cap){return 'manage_options'===$cap && $GLOBALS['etg_test_admin'];}
+    function sanitize_text_field($value){return trim(strip_tags((string)$value));}
     function sanitize_key($value){return preg_replace('/[^a-z0-9_\-]/','',strtolower((string)$value));}
     function wp_generate_uuid4(){return 'fixture-uuid-'.bin2hex(random_bytes(4));}
     function wp_json_encode($value,$opts=0){return json_encode($value,$opts);}
@@ -100,14 +83,40 @@ namespace {
         abstract public function register_abilities();
         protected function schema(array $p,array $r=array()){return array('type'=>'object','properties'=>$p,'required'=>$r);}
     }
+    require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-dfsb-adapter.php';
     require_once dirname(__DIR__).'/includes/adapters/class-mad4b-scp-dfsb-write-adapter.php';
     function assert_etg($condition,$message){if(!$condition){fwrite(STDERR,"FAIL: $message\n");exit(1);}}
     function error_etg($value,$code){return $value instanceof WP_Error && $value->get_error_code()===$code;}
+    spl_autoload_register(static function($class){
+        $prefix='DynamicFilterSEOBridge\\';
+        if(strpos($class,$prefix)!==0)return;
+        $file=dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/'.str_replace('\\','/',substr($class,strlen($prefix))).'.php';
+        if(is_file($file))require_once $file;
+    });
+    $reader=new MAD4B_SCP_DFSB_Adapter();
     $writer=new MAD4B_SCP_DFSB_Write_Adapter();
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.23'),'current exact release supported');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.19'),'previous supported release retained');
+    assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'unknown release denied');
+    if(!in_array(DFSB_VERSION,array('0.4.19','0.4.23'),true)){
+        assert_etg(!$writer->is_available(),'unreviewed writer unavailable');
+        assert_etg(!$reader->is_available(),'unreviewed reader unavailable');
+        assert_etg(error_etg($reader->slot_plan(array()),'mad4b_etg_dfsb_version_drift'),'unknown read denied before provider access');
+        echo "PASS DFSB unsupported version denied\n";exit(0);
+    }
+    // Actual native slot storage, with disposable WordPress options and mocked inventory/config.
+    assert_etg((new ReflectionClass('\\DynamicFilterSEOBridge\\Presentation\\ContentSlotRegistry'))->isFinal(),'real native slot registry loaded');
     assert_etg($writer->is_available(),'writer available in Staging only');
     $slot=array('id'=>'intro','template'=>'Hello','enabled'=>true);
     $slots=new \DynamicFilterSEOBridge\Presentation\ContentSlotRegistry();
     $normalized=$slots->normalize($slot);
+    assert_etg($reader->is_available(),'native read service classes available');
+    $optionsBefore=$GLOBALS['etg_test_options'];
+    $plan=$reader->slot_plan(array('slot'=>$slot));
+    assert_etg(is_array($plan)&&$plan['state']==='create_candidate'&&!$plan['authorizing']&&!$plan['mutation_performed'],'native read plan remains non-authorizing');
+    assert_etg($plan['proposed_sha256']===hash('sha256',wp_json_encode($normalized))&&$plan['revision']===$slots->revision(),'native read and write plan identity parity');
+    assert_etg($optionsBefore===$GLOBALS['etg_test_options'],'read plan changed no fixture options');
+
     $slotInput=array('confirmed'=>true,'slot'=>$slot,'expected_revision'=>$slots->revision(),
         'expected_proposed_sha256'=>hash('sha256',wp_json_encode($normalized)));
     assert_etg(error_etg($writer->capture_reversible_state($writer::SLOT_APPLY,

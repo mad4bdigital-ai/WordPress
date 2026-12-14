@@ -143,10 +143,17 @@ class ConsumerReadinessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_audit(catalog=data)
 
+    def test_writer_must_share_exact_read_compatibility(self):
+        source = self.sources["write"].replace(
+            "MAD4B_SCP_DFSB_Adapter::supports_neutral_version(DFSB_VERSION)", "true"
+        )
+        with self.assertRaises(ValueError):
+            self.run_audit(write=source)
+
     def test_removed_native_version_contract_is_detected(self):
         source = self.sources["read"].replace(
-            "const SUPPORTED_VERSION = '0.4.19';",
-            "const REMOVED_VERSION = '0.4.19';",
+            "const SUPPORTED_VERSION = '" + self.run_audit()["neutral_plugin_version"] + "';",
+            "const REMOVED_VERSION = 'missing';",
         )
         with self.assertRaises(ValueError):
             self.run_audit(read=source)

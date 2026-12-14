@@ -31,18 +31,16 @@
     },
     {
       "id": "dynamic-filter-seo-bridge",
-      "label": "Dynamic Filter SEO Bridge — tenant-neutral source",
+      "label": "Dynamic Filter SEO Bridge \u2014 tenant-neutral source",
       "repository": "mad4bdigital-ai/WordPress",
       "plugin_subdirectory": "wp-content/plugins/dynamic-filter-seo-bridge",
       "plugin_file": "dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php",
       "provider_id": "dynamic-filter-seo-bridge",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b",
-      "candidate_artifact_version": "0.4.19",
+      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
+      "candidate_artifact_version": "0.4.23",
       "build_contract": "dfsb-release-review.v1",
-      "candidate_archive_sha256": "b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea",
-      "candidate_review_run_id": 48247905808,
-      "candidate_review_artifact_id": 16257556548,
+      "candidate_archive_sha256": "f303276f80eab19478cbd3cf420dd59d1448d98be6b666c5124dfe2e7e70ce67",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
@@ -52,7 +50,15 @@
         "staging",
         "production"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "previous_signed_review": {
+        "candidate_review_run_id": 48247905808,
+        "candidate_review_artifact_id": 16257556548,
+        "source_commit_sha": "1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b",
+        "version": "0.4.19",
+        "archive_sha256": "b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea",
+        "review_only": true
+      }
     },
     {
       "id": "accommodation-booking-core",
