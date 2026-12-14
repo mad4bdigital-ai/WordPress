@@ -35785,6 +35785,27 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing OAuth, connection and runtime controls cover this source change; no execution privilege or deployment authorization.",
       "review_rationale": "Numeric-only version successor 0.4.169 to 0.4.170."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
+      "source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",
+      "prior_source_blob_sha": "f09c87b5aac7efc540c054331b3588994ab89396",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/local-oauth-standalone-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bound client and resource before replay revocation; prepare the signed access token before consuming a refresh token. Original replay denial, current user and site checks, scope normalization and rotation CAS remain. New isolated behavioral test executes the source exchange; CI and live results pending.",
+      "coverage_reuse_rationale": "Existing OAuth and security controls cover the bounded source change. No new grant, owner approval or release authority."
     }
   ],
   "code_change_rules": {

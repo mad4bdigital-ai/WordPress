@@ -308,9 +308,9 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         import sys
         sys.path.insert(0, str(ROOT/'tools'))
         from reviewed_version_equivalence import version_only_forward, git_blob
-        prior=subprocess.check_output(['git','cat-file','blob','905e233e587bf3fdad85c203d807e0bc8453b28b'],cwd=ROOT)
+        prior=subprocess.check_output(['git','cat-file','blob','da0a28627384c8f8cca42ab42ee29bc409abaed3'],cwd=ROOT)
         candidate=replace_version(prior,b'0.4.170')
-        self.assertEqual(git_blob(candidate),'da0a28627384c8f8cca42ab42ee29bc409abaed3')
+        self.assertEqual(git_blob(candidate),'905e233e587bf3fdad85c203d807e0bc8453b28b')
         self.assertTrue(version_only_forward(prior,candidate))
         if version_fields(SOURCE.read_bytes())[0].group(1)==b'0.4.170':
             self.assertEqual(SOURCE.read_bytes(),candidate)
