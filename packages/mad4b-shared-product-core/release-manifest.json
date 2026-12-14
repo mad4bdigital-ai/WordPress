@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "3ec2680a2219f5af2b33b31e7218fb5b3f2c0cc50d9e1aa1a0f57efca1df8c6a",
+  "source_manifest_sha256": "86a9c74e52f0587b1b0cd30194f7b60f1e82356936487fc795ecbd6fb86c2d48",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -33,6 +33,7 @@
     "source_base": "d28aeb317e55a299fe940cc498947e20da197b90",
     "changed_source_paths": [
       "shared-product-core/adapters/presentation-context-v1.php",
+      "shared-product-core/adapters/presentation-form6-source-context-v1.php",
       "shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
       "shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
       "shared-product-core/adapters/rate-actions-styles.php",
@@ -43,6 +44,6 @@
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Dynamic native Rate binding, filters, actions and semantic lifecycle; isolated local checks only; no live deployment certification."
+    "review_note": "Dynamic native Rate binding, filters, actions, semantic lifecycle and complete parent-scoped Form 6 rate census; isolated local checks only; no live deployment certification."
   }
 }
