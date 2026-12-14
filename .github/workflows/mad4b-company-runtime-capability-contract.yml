@@ -85,6 +85,7 @@ on:
       - 'wp-content/plugins/mad4b-commerce/modules/commerce/tour-origin-sync.php'
       - 'tests/mad4b-native-service-policy-hermetic.php'
       - 'tests/mad4b-presentation-projection-native-hermetic.php'
+      - 'tests/tour-rate-season-filter-identity-v386.php'
       - 'tests/mad4b-booking-v2-form6-readonly-hermetic.php'
       - 'tests/test_company_core_parity.py'
       - 'tools/verify-company-core-parity.py'
@@ -193,6 +194,8 @@ jobs:
             for mode in appearance presentation existing partial disabled commerce conflict root-portable root-legacy root-partial root-link root-missing root-invalid root-asset-portable root-asset-legacy root-asset-link diagnostic-unloaded diagnostic-loaded phase-plan-source phase-loader-portable phase-loader-legacy phase-loader-admin phase-loader-cli phase-loader-cron phase-loader-disabled phase-loader-conflict phase-loader-partial phase-loader-missing-provider phase-loader-missing-related-reader phase-loader-missing-context-reader phase-loader-missing-plan phase-loader-missing-phase phase-loader-drift phase-loader-legacy-conflict; do
               php tests/mad4b-presentation-projection-native-hermetic.php "$mode"
             done
+            php -l tests/tour-rate-season-filter-identity-v386.php
+            php tests/tour-rate-season-filter-identity-v386.php
             for mode in normal ambiguous portable; do
               php tests/native-destination-hierarchy-hermetic.php "$mode"
             done
