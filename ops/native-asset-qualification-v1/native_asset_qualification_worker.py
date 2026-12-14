@@ -3,7 +3,7 @@
 No site writes, no policy certificates, no queue acknowledgement.
 A new revision or breakpoint plan automatically gets a different checkpoint key.
 """
-import argparse, collections, datetime, json, re, time
+import argparse, collections, datetime, json, re, subprocess, time
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from mutation_guard import atomic_json, exclusive_run, stable_sha
@@ -31,6 +31,35 @@ def snapshot(target):
     if registered_target(target,catalogue())!=record:
         raise ValueError('ASSET_REGISTRATION_CHANGED')
     return dict(bind_snapshot(target,record,x),scope=target)
+class InitialSourceUnavailable(Exception):
+    # Raised only by the initial snapshot, before any browser admission.
+    def __init__(self,scope,reason,exit_code=None):
+        super().__init__(reason)
+        self.scope=scope
+        self.reason=reason
+        self.exit_code=exit_code
+
+def initial_snapshot(target):
+    try:
+        return snapshot(target)
+    except subprocess.TimeoutExpired:
+        raise InitialSourceUnavailable(target,'INITIAL_SOURCE_TIMEOUT') from None
+    except RuntimeError as exc:
+        prefix='WPCLI_CENSUS_FAILED:'
+        if not str(exc).startswith(prefix):raise
+        try:row=json.loads(str(exc)[len(prefix):])
+        except ValueError:raise exc
+        if (not isinstance(row,dict) or row.get('target')!=target
+                or row.get('transport') not in ('ssh','docker')
+                or type(row.get('exit_code')) is not int
+                or not 1<=row['exit_code']<=255
+                or not isinstance(row.get('stderr_tail'),str)
+                or row.get('stdout_tail')!=''):
+            raise exc
+        # A nonzero read is not evidence of authorization or retryability.
+        # Preserve only the bound exit code and hold this scope for review.
+        raise InitialSourceUnavailable(target,'INITIAL_SOURCE_READ_FAILED',row['exit_code']) from None
+
 def plan(s,now=None):
     now=time.time() if now is None else now
     native=s['breakpoints']
@@ -91,7 +120,7 @@ def run(target,directory,limit,review_only=False):
     from playwright.sync_api import sync_playwright
     root=checkpoint_directory(directory,target);root.mkdir(parents=True,exist_ok=True,mode=0o700)
     with exclusive_run(root,'asset-observation'):
-        s=snapshot(target);contexts,unresolved=plan(s);rows=[]
+        s=initial_snapshot(target);contexts,unresolved=plan(s);rows=[]
         # Existing evidence is only reusable under identical context key and this observer contract.
         pending=[]
         for c in contexts:
