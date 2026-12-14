@@ -36080,6 +36080,28 @@
       "review_rationale": "Extend the explicit shared DFSB source compatibility set to 0.4.24, retaining 0.4.23 and 0.4.19. Existing mutation certification and policy gates remain intact. Source regression exercises exact versions and rejects 0.4.25; current runtime fixture uses native slot storage with mocked configuration/inventory. No live qualification or package authorization is inferred.",
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission.",
       "execution_note": "37 provider transition tests passed; shared version and native slot fixtures passed on all three exact version inputs, future version denied; marked SSR heading regression uses actual WordPress HTML parser in isolated fixture."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-elementor-adapter.php",
+      "source_blob_sha": "b571a43426e7c84be390b4b8ef941e1e4422ecf1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-control-discovery-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/elementor-native-jetengine-listing-policy-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no new execution grant or production authorization is asserted.",
+      "review_rationale": "Read-only native control planning uses native element and widget registries and responsive evidence; structural containers, sections and columns are allowed only in planner identity lookup. Existing write policy, exact provider certification, protected dynamic binding, parity and layer preflight remain unchanged. Native FAQ nested accordion fixtures and duplicate/unknown structural identity rejection exercised; no live document write.",
+      "execution_note": "Isolated control discovery and heading policy fixtures, parity source contract and native FAQ lifecycle/stylesheet transition tests passed; actual saved template edits and final CI pending.",
+      "prior_source_blob_sha": "0f8294ca46ab3612336e5fd23ed22dbbbc6dfebb"
     }
   ],
   "code_change_rules": {
