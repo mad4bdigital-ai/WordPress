@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Native Elementor Widget CSS Integrity
  * Description: Detects Elementor CSS generated without JetEngine/JetTabs widget selectors, repairs natively only in complete frontend context.
- * Version: 1.2.3
+ * Version: 1.2.4
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Elementor_Widget_CSS_Integrity_V1', false)) {
@@ -49,56 +49,28 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         $stored=get_option(self::OPTION,[]);
         $ids=is_array($stored)?array_values(array_unique(array_filter(array_map('absint',$stored)))):[];
         $filtered=apply_filters('mad4b/native_elementor_css_templates',$ids);
-        return is_array($filtered)?array_slice(array_values(array_unique(array_filter(array_map('absint',$filtered)))),0,48):$ids;
+        return is_array($filtered)?array_values(array_unique(array_filter(array_map('absint',$filtered)))):$ids;
     }
     /**
-     * Discover previously imported / direct-CAS Elementor Tour templates.
-     * The native route widget is the semantic discovery anchor; its other
-     * Jet widgets are checked against their saved CSS using actual settings.
+     * Discover published native Elementor and JetEngine template documents.
+     * Eligibility derives from authored element settings, not route names.
      * Executed only on approved editor admin visits or explicit CLI release,
      * never on a public guest render or AJAX price/booking operation.
      */
     public static function reconcile_route_templates(bool $write=false):array {
         global $wpdb;
-        $like=$wpdb->esc_like('mad4b-itinerary-route');
+        // Discover every published native template from its actual source.
+        // No semantic route-name, widget-name, file-size or catalog ceilings.
         $sql=$wpdb->prepare(
             "SELECT DISTINCT p.ID
              FROM {$wpdb->posts} p
              INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
-             WHERE p.post_type=%s AND p.post_status=%s AND pm.meta_key=%s
-                AND pm.meta_value LIKE %s
-             ORDER BY p.ID ASC LIMIT %d",
-            'elementor_library','publish','_elementor_data','%'.$like.'%',64
+             WHERE p.post_type IN (%s,%s) AND p.post_status=%s
+                AND pm.meta_key=%s AND pm.meta_value NOT IN ('','[]')
+             ORDER BY p.ID ASC",
+            'elementor_library','jet-engine','publish','_elementor_data'
         );
         $candidateIds=array_map('absint',(array)$wpdb->get_col($sql));
-        // Reuse the same observed-template catalog for native Tour Rate
-        // containers with Elementor border styling. Do not hardcode template
-        // IDs, and do not enumerate unrelated Elementor documents.
-        $rateSql=$wpdb->prepare(
-            "SELECT DISTINCT p.ID
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID
-             WHERE p.post_type=%s AND p.post_status=%s AND pm.meta_key=%s
-               AND pm.meta_value LIKE %s
-               AND pm.meta_value LIKE %s
-               AND (pm.meta_value LIKE %s OR pm.meta_value LIKE %s)
-             ORDER BY p.ID ASC LIMIT %d",
-            'elementor_library','publish','_elementor_data',
-            '%'.$wpdb->esc_like('"tour_rates"').'%',
-            '%'.$wpdb->esc_like('"jet-smart-filters-select"').'%',
-            '%'.$wpdb->esc_like('"border_border"').'%',
-            '%'.$wpdb->esc_like('"_border_border"').'%',64
-        );
-        $rateIds=array_map('absint',(array)$wpdb->get_col($rateSql));
-        // Uncompiled rate templates must be fixed by their original editor/
-        // publish lifecycle, not rebuilt speculatively on unrelated guest
-        // Tour requests. Enroll only already-produced native CSS documents.
-        $rateIds=array_values(array_filter($rateIds,static function($id){
-            return is_file(WP_CONTENT_DIR.'/uploads/elementor/css/post-'.
-                absint($id).'.css');
-        }));
-        $candidateIds=array_slice(array_values(array_unique(
-            array_merge($candidateIds,$rateIds))),0,64);
         $eligible=[];
         foreach($candidateIds as $id) {
             if(count(self::expected_selectors($id)))$eligible[]=$id;
@@ -107,13 +79,6 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         $toAdd=array_values(array_diff($eligible,$current));
         $next=array_values(array_unique(array_merge($current,$toAdd)));
         sort($next,SORT_NUMERIC);
-        if(count($next)>48)return [
-            'state'=>'catalog_capacity_hold',
-            'existing'=>count($current),
-            'eligible_route_templates'=>$eligible,
-            'would_add'=>$toAdd,
-            'candidate_count'=>count($candidateIds)
-        ];
         $state='already_complete';
         if($write && $next!==$current){
             if(!update_option(self::OPTION,$next,false))return [
@@ -166,7 +131,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         unset(self::$auditMemo[$post_id]);
     }
     private static function cache_key(int $id):string {
-        return 'mad4b_widget_css_audit_'.$id;
+        return 'mad4b_widget_css_audit_v124_'.$id;
     }
     public static function missing_selectors($css,array $expected):array {
         $missing=[];
@@ -204,6 +169,13 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                    &&in_array($border,['solid','dotted','dashed','double','groove','ridge'],true)){
                     $out[]='container-border:elementor-element-'.
                         (string)$node['id'].':'.$border;
+                }
+                // Explicit layout controls are authored on the native container,
+                // independently of Jet widgets or its visibility.
+                if(($node['elType']??'')==='container'&&!empty($node['id'])){
+                    if(($s['container_type']??'')==='grid'
+                        || in_array($s['flex_direction']??'',['row','row-reverse','column-reverse'],true))
+                        $out[]='elementor-element-'.(string)$node['id'];
                 }
                 $expect=false;
                 // Ask only for selectors belonging to a native, styled
@@ -261,12 +233,10 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
     public static function audit(int $id):array {
         $id=absint($id);
         if(isset(self::$auditMemo[$id]))return self::$auditMemo[$id];
-        if(!in_array($id,self::template_ids(),true))
-            return ['template'=>$id,'status'=>'outside_catalog'];
         $css=WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css';
         $expected=self::expected_selectors($id);
         if(!$expected)return self::$auditMemo[$id]=['template'=>$id,'status'=>'not_applicable','expected'=>0];
-        $raw=is_file($css)&&@filesize($css)<=2097152?@file_get_contents($css):false;
+        $raw=is_file($css)?@file_get_contents($css):false;
         $missing=self::missing_selectors($raw,$expected);
         return self::$auditMemo[$id]=['template'=>$id,
           'status'=>$missing?'incomplete':'complete',
@@ -363,10 +333,11 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         } finally {@unlink($tmp);}
     }
 
-    public static function verify_and_repair():void {
+    public static function verify_and_repair($documentCss):void {
         if((defined('WP_CLI')&&WP_CLI)||is_admin()||wp_doing_ajax()
            ||(defined('REST_REQUEST')&&REST_REQUEST)
-           ||(!is_singular('tours-and-activities')&&!is_preview()))
+           ||!$documentCss instanceof \Elementor\Core\Files\CSS\Post
+           ||$documentCss->get_name()!=='post')
             return;
         if(!class_exists('\Elementor\Core\Files\CSS\Post')
           ||!class_exists('\Elementor\Plugin'))return;
@@ -374,7 +345,9 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         if(!is_object($manager)
           ||!$manager->get_widget_types('jet-accordion')
           ||!$manager->get_widget_types('jet-listing-dynamic-field'))return;
-        foreach(self::template_ids() as $id){
+        $id=(int)$documentCss->get_post_id();
+        if(!is_file(WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css'))return;
+        foreach([$id] as $id){
             $audit=self::fast_audit($id);
             if(($audit['status']??'')!=='incomplete')continue;
             // A failed native rebuild must never loop on every uncached
@@ -391,7 +364,15 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                 if((self::audit($id)['status']??'')!=='incomplete')continue;
                 $css=\Elementor\Core\Files\CSS\Post::create($id);
                 if(!is_object($css)||!method_exists($css,'update'))continue;
-                $css->update(); // Native Elementor, full frontend widgets.
+                $expected=self::expected_selectors($id);
+                $preview=$css->get_content();
+                if(!$expected || self::missing_selectors($preview,$expected)){
+                    set_transient('mad4b_css_repair_cooldown_'.$id,1,180);
+                    continue;
+                }
+                // Fresh native writer: do not append into the preview's stylesheet.
+                $writer=\Elementor\Core\Files\CSS\Post::create($id);
+                $writer->update();
                 unset(self::$auditMemo[$id]);
                 $after=self::audit($id);
                 if(($after['status']??'')!=='complete') {
@@ -414,7 +395,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
 add_action('elementor/element/before_parse_css',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'prepare_native_css_children'],-1000,2);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_before'],8);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_after'],12);
-add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'verify_and_repair'],25);
+add_action('elementor/css-file/before_enqueue',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'verify_and_repair'],10,1);
 add_action('added_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('updated_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('deleted_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
