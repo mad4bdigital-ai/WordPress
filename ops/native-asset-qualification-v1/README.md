@@ -37,3 +37,36 @@ legacy asset-staging coordinator remain untouched by this source candidate.
 A separate release integration is needed for the original Critical CSS
 capture/verify adapter, scope-specific evidence readers and coordinator
 binding before replacement of the combined live worker.
+
+
+## Ordered Renderer handoff
+
+`asset_renderer_handoff.py --scope <registered-scope> --path <public-path>`
+is a read-only proposal from a fresh native asset snapshot and the exact
+scope checkpoint directory. It only accepts an observation whose context
+still matches the current native plan, source-before/source-after matches,
+public diagnostic network contract, and a completed first-party stylesheet
+response in the final document generation. It retains observation problems.
+The browser observer redacts URL query strings; these observations are route
+hints, never a CSS byte or revision proof.
+
+The proposed route goes to the existing ordered Renderer capture/assembly/
+verification pipeline, not the old LiteSpeed-only capture tool. The same
+selection rules apply to all four environment types. Selection of the remote
+adapter requires a registered external root; the existing source transport
+must independently verify UUID, canonical origin, environment, root and SSH
+binding before explicit admission. Central/local Docker without that
+capability remains a distinct local source adapter requirement.
+
+With explicit `--admit`, the command reuses the existing Renderer scheduler
+queue contract, lock, validator and atomic writer. It adds only the selected
+scope/path, leaves existing entries and scheduler state unchanged, and
+does not start a worker. Duplicate entries are not reset or replayed.
+The scheduled Renderer independently binds the native route catalog,
+rendered object and stylesheet bytes before diagnostics. Neither a proposal
+nor a queue admission constitutes publication or performance certification.
+
+No live queue enrollment or service replacement is performed by this source
+change. The legacy combined scheduler remains active until its replacement
+and the local source adapter are separately qualified. The existing
+browser-qa-environment-parity CI job automatically discovers the handoff tests.
