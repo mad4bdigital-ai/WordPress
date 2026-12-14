@@ -16,6 +16,8 @@ on:
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.*'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
+      - 'tests/dynamic-tour-rate-presentation-binding-hermetic.php'
+      - 'packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/presentation-context-v1.php'
       - 'tests/mad4b-tour-layout-field-ownership-hermetic.php'
       - 'tests/mad4b-native-tour-layout-loader-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php'
@@ -107,6 +109,8 @@ jobs:
             done
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php
             php -l tests/mad4b-company-runtime-capability-hermetic.php
+            php tests/dynamic-tour-rate-presentation-binding-hermetic.php
+            php tests/dynamic-tour-rate-presentation-binding-hermetic.php package
             php -l wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php
             php -l tests/mad4b-tour-layout-field-ownership-hermetic.php
             php tests/mad4b-tour-layout-field-ownership-hermetic.php

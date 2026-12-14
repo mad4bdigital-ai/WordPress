@@ -1,6 +1,6 @@
 {
   "name": "mad4b-shared-product-core",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "status": "source-only-candidate",
   "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
   "php_test_matrix": [
@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "d10b23dfeaed5b8433456bee0b7cd5af3c3f9af1eebcda3283da8d49afea7eeb",
+  "source_manifest_sha256": "d86f9c0de18fb6520a6a4ecdd7784605b84e5b361f42eeea2ad9aa2ba66d8f81",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -23,21 +23,19 @@
     "reason": "cart_quote_preview_uses_raw_validated_shape"
   },
   "source_snapshot_lineage": {
-    "prior_version": "0.1.4",
-    "prior_manifest_path": "docs/snapshots/0.1.4/release-manifest.json",
-    "prior_source_hash_path": "docs/snapshots/0.1.4/source-files.sha256",
-    "prior_source_manifest_sha256": "b204f78d2b01f54bb4ef27984db8cf51b9ab543197b7034c7c00518460e9dc0b",
+    "prior_version": "0.1.5",
+    "prior_manifest_path": "docs/snapshots/0.1.5/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.5/source-files.sha256",
+    "prior_source_manifest_sha256": "d10b23dfeaed5b8433456bee0b7cd5af3c3f9af1eebcda3283da8d49afea7eeb",
     "state": "source_only_not_deployment"
   },
   "integration_candidate": {
-    "source_base": "e2521025320b5ce4283f2edcc8d9f72ba52c1950",
+    "source_base": "d28aeb317e55a299fe940cc498947e20da197b90",
     "changed_source_paths": [
-      "shared-product-core/assets/presentation-fluent-quote-v1.js"
+      "shared-product-core/adapters/presentation-context-v1.php"
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "native_commerce_asset_parity_verified": true,
-    "native_commerce_asset_sha256": "e23108728854f9787cb27140b79cd5e9fc34e18cd0e9542e5bb80c9fdd2ecc9f",
-    "review_note": "Exact asset byte parity and isolated native surface tests; no live browser or release certification."
+    "review_note": "Dynamic native rate presentation binding; isolated PHP checks only, no live deployment certification."
   }
 }
