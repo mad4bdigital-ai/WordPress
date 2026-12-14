@@ -94,7 +94,7 @@ def bind(record,live):
             'root':root,'transport':record.transport,'provider':'local-wpcli'}
 
 def identity(record,census):
-    live=census(record.target,IDENTITY+"echo PHP_EOL+'x';".replace("echo PHP_EOL+'x';","echo PHP_EOL.'"+MARKER."'.wp_json_encode($live).PHP_EOL;"),MARKER)
+    live=census(record.target,IDENTITY+"echo PHP_EOL.'"+MARKER+"'.wp_json_encode($live).PHP_EOL;",MARKER)
     return {'binding':bind(record,live),'identity_verified':True,
             'wordpress_root_verified':True,'mutation_performed':False}
 
@@ -104,7 +104,7 @@ def read_batch(record,binding,paths,census):
             and len(set(paths))==len(paths),'LOCAL_SOURCE_PATHS_INVALID')
     expected=dict(binding,host=urlsplit(binding['origin']).hostname)
     php=IDENTITY+'$expected='+literal(expected)+';'+CHECK+'$paths='+literal(paths)+';'+READ
-    live=census(record.target,php+"echo PHP_EOL.'"+MARKER."'.wp_json_encode($live).PHP_EOL;",MARKER)
+    live=census(record.target,php+"echo PHP_EOL.'"+MARKER+"'.wp_json_encode($live).PHP_EOL;",MARKER)
     require(bind(record,live)==binding,'LOCAL_SOURCE_BINDING_CHANGED')
     rows=live.get('rows')
     require(isinstance(rows,dict) and set(rows)==set(paths),'LOCAL_SOURCE_BATCH_INCOMPLETE')
