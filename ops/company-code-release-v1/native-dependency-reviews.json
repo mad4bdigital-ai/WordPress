@@ -1341,6 +1341,22 @@
       "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
+  "09c313c5c485f3ecdb081afa9b3959db6cebdd57ffade1bd835f762521bbc8c7": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "8afe8445b74a19276b78b070c34f639dbb271793564ec89b9bfe993ea4da69c6": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
   "bfb351a6ecb61b56fab7616402b0053b9b96970bed6ec4f6e698ae8ad6df0a30": {
     "reason": "DFSB 0.4.24 changes only the plugin version and asset-version constants in the existing bootstrap. Existing native hook registration and boot authority remain unchanged. Existing isolated boot and binding fixtures verify fail-closed behavior and exact release identity. No live or installation authorization.",
     "scope": "shared_runtime",

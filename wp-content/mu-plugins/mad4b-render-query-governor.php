@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Renderer Query Governor
  * Description: Capability-aware, versioned JetEngine data-query caching, independent of tenant IDs and domains.
- * Version: 1.4.5
+ * Version: 1.4.6
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -122,17 +122,41 @@ function mad4b_render_query_market_partition_ready(): bool {
     if (!mad4b_render_query_wcml_runtime_ready())return false;
     if (!(function_exists('wcml_is_multi_currency_on') && wcml_is_multi_currency_on()))return true;
     $mode=(string)get_option('mad4b_render_query_market_partition_mode','hold');
-    if ($mode==='active')return true;
-    return $mode==='canary' && wp_get_environment_type()==='staging'
-        && (string)($_SERVER['HTTP_X_MAD4B_QUERY_MARKET_QA']??'')==='canary-v1';
+    // Canary is an inspection only, never permission to share cached data.
+    return $mode==='active';
+}
+
+/** Trusted local inspection only; no HTTP header grants this context. */
+function mad4b_render_query_market_canary_context(): bool {
+    return PHP_SAPI==='cli' && defined('WP_CLI') && WP_CLI===true
+        && defined('MAD4B_RENDER_QUERY_QA') && MAD4B_RENDER_QUERY_QA===true
+        && wp_get_environment_type()==='staging'
+        && get_option('mad4b_render_query_market_partition_mode','hold')==='canary'
+        && mad4b_render_query_wcml_runtime_ready()
+        && function_exists('wcml_is_multi_currency_on') && wcml_is_multi_currency_on()
+        && !mad4b_render_query_private_context();
 }
 
 function mad4b_render_query_policy( $query ) {
+    return mad4b_render_query_policy_candidate($query,false);
+}
+
+/** Read-only decision preview. Never an admission or write receipt. */
+function mad4b_render_query_market_canary_inspect($query): array {
+    if (!mad4b_render_query_market_canary_context())
+        return ['cache'=>false,'would_cache'=>false,'ttl'=>0,'reason'=>'local_canary_context_required'];
+    $decision=mad4b_render_query_policy_candidate($query,true);
+    return ['cache'=>false,'would_cache'=>$decision['cache'],'ttl'=>0,
+        'candidate_ttl'=>$decision['ttl'],'reason'=>$decision['reason']];
+}
+
+/** Internal classification; callers must use the policy or inspection entrypoint. */
+function mad4b_render_query_policy_candidate($query,bool $inspect=false): array {
     if ( ! is_object( $query ) || empty( $query->id ) || ! isset( $query->query_type ) ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'unidentified' ]; }
     if ( ! wp_using_ext_object_cache() ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'no_persistent_backend' ]; }
     if ( 'off' === get_option( 'mad4b_render_query_governor', 'safe' ) ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'policy_off' ]; }
     if ( mad4b_render_query_private_context() ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'private_context' ]; }
-    if ( !mad4b_render_query_market_partition_ready() ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'market_partition_hold' ]; }
+    if ( !mad4b_render_query_market_partition_ready() && !($inspect && mad4b_render_query_market_canary_context()) ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'market_partition_hold' ]; }
     if ( mad4b_render_query_sensitive_semantics($query) ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'sensitive_semantic_query' ]; }
     if ( !mad4b_render_query_market_identity() ) { return [ 'cache' => false, 'ttl' => 0, 'reason' => 'unverified_market_identity' ]; }
     $type = (string) $query->query_type;
