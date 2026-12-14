@@ -23,3 +23,16 @@ six viewport samples; the seventh (1440px) was not certified. No incomplete
 proof has been installed.
 
 This worker is scoped to Tours.dev Staging. Wayfatours Production is unchanged.
+
+### Runtime owner migration
+
+Discovery and admission now independently observe the loaded Lazy and Render
+Query Governor functions using WordPress ReflectionFunction. They require the
+registered Central container's exact mount, origin and environment, and compare
+all observed owner paths and hashes with both the reviewed source tree and live
+mount. A migrated Platform module does not require the retired MU copy. A
+missing reviewed source or Governor digest drift remains HOLD; no certificate
+is issued by this read-only check. The browser cohort runner loads its browser
+script from the same qualified source directory, not a historical worktree.
+The source bundle must include the approved native owner and current Governor
+bytes before activation. Existing signed certificate and resource gates remain.

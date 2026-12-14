@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 if [ "$#" -ne 2 ];then echo 'Usage: run-cohort-qa.sh <private probe dir> <result>' >&2;exit 2;fi
 PROBE="$1"; RESULT="$2"
-SCRIPT=/opt/mad4b-company-provisioning/worktrees/pr814-converged-local-20261115/ops/native-lazy-auto-coverage-20261116/browser-prove-new-cohort.cjs
+SCRIPT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/browser-prove-new-cohort.cjs"
 S=/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy
 F="$S/wp-content/mu-plugins/998-mad4b-auto-coverage-qa.php"
 C=php-wkgtkzta35wkkgouwt6ruljc

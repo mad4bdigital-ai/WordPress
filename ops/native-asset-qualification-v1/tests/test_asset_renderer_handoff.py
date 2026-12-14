@@ -88,6 +88,18 @@ class Handoff(unittest.TestCase):
         for path in ('/checkout/','/wp-admin/','/xmlrpc.php','/public/?x=1','/a/../b','//foreign.test/'):
             with self.assertRaises(ValueError):h.validate_route(record.origin,path)
 
+    def test_dynamic_route_inventory_preserves_explicit_admission(self):
+        scope,path,record,c,e=self.fixture()
+        other=dict(c,path='/other/',key='b'*64)
+        private=dict(c,path='/checkout/',key='c'*64)
+        r=h.propose_routes(scope,record,[c,other,private],lambda x:e if x==c else None)
+        self.assertEqual([x['path'] for x in r['routes']],['/other/','/public/'])
+        self.assertEqual(r['eligible_routes'],1)
+        self.assertEqual(r['excluded_contexts'],1)
+        self.assertFalse(r['queue_modified'])
+        self.assertFalse(r['publication_authorized'])
+        with self.assertRaises(ValueError):h.propose_routes(scope,record,[dict(c,scope='other:staging')],lambda x:e)
+
     def test_existing_scheduler_queue_admission_is_idempotent_and_preserves_state(self):
         row=self.proposal()
         with tempfile.TemporaryDirectory() as tmp:

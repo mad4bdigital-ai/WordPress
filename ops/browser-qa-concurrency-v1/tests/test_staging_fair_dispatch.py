@@ -80,6 +80,37 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(self.state['jobs'][unit]['last_attempt'],0)
         self.assertEqual(self.state['jobs'][unit]['due'],100+m.RECHECK_SECONDS)
         self.assertNotEqual(self.tick(now=101)['unit'],unit)
+    def test_exact_replacement_binding_and_legacy_compatibility(self):
+        self.assertTrue(m.bound_asset_service(self.p[m.ASSET]))
+        command='{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -B '+m.ASSET_CANDIDATE+' --dispatch ; ignore_errors=no }'
+        self.p[m.ASSET]['ExecStart']=command
+        self.assertTrue(m.bound_asset_service(self.p[m.ASSET]))
+        self.assertEqual(self.tick(pending=False)['unit'],m.ASSET)
+        self.assertFalse(m.bound_asset_service(dict(self.p[m.ASSET],ExecStart=command.replace(' --dispatch',' --dispatch --extra'))))
+        self.assertFalse(m.bound_asset_service(dict(self.p[m.ASSET],NeedDaemonReload='yes')))
+
+    def test_verified_worker_deferral_retains_fairness_and_cooldown(self):
+        r=self.tick(ok=m.WORKER_DEFERRED,pending=False)
+        self.assertEqual(r['state'],m.WORKER_DEFERRED)
+        self.assertTrue(r['dispatch_attempted'])
+        self.assertFalse(r['execution_performed'])
+        self.assertEqual(self.state['jobs'][m.ASSET]['last_attempt'],0)
+        self.assertEqual(self.state['jobs'][m.ASSET]['due'],130)
+        self.assertIsNone(self.state['inflight'])
+        self.assertEqual(self.tick(now=101)['unit'],m.RENDERER)
+
+    def test_asset_deferral_requires_bound_exact_worker_marker(self):
+        rows=[dict(r,UNIT=m.ASSET) for r in self.journal_pair()]
+        marker={'_PID':'42','_UID':'0','_SYSTEMD_UNIT':m.ASSET,
+                '_SYSTEMD_INVOCATION_ID':'a'*32,'_BOOT_ID':'b'*32,
+                '__MONOTONIC_TIMESTAMP':'150','MESSAGE':'MAD4B_BROWSER_QA_DEFERRED_CPU job=asset-staging'}
+        self.assertTrue(m.asset_journal_deferred(rows+[marker],90,210))
+        self.assertFalse(m.asset_journal_deferred(rows,90,210))
+        self.assertFalse(m.asset_journal_deferred(rows+[marker,marker],90,210))
+        self.assertFalse(m.asset_journal_deferred(rows+[marker,dict(marker,MESSAGE='MAD4B_BROWSER_QA_ADMITTED job=asset-staging')],90,210))
+        for key,value in [('_UID','1'),('_BOOT_ID','c'*32),('_SYSTEMD_INVOCATION_ID','d'*32),('__MONOTONIC_TIMESTAMP','201'),('MESSAGE','raw output')]:
+            self.assertFalse(m.asset_journal_deferred(rows+[dict(marker,**{key:value})],90,210))
+
     def test_confirmed_failure_isolated_and_persisted(self):
         failed=self.tick(ok=m.WORKER_FAILED)
         unit=failed['unit']

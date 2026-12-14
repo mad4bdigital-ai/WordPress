@@ -1,0 +1,4 @@
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 -B /opt/mad4b-company-transport/renderer-release/ops/native-asset-qualification-v1/asset_observation_service.py --dispatch
+Environment=PYTHONPATH=/opt/mad4b-company-transport/reconciliation-runtime-v1
