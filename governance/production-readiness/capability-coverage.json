@@ -35847,6 +35847,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
       "review_rationale": "Numeric-only successor 0.4.170 to 0.4.171; bootstrap behavior unchanged."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "0086305638eea7146ed3b1c6d2fd06ea5a99d612",
+      "prior_source_blob_sha": "cdbff2d9e58cee9a22b165f6ae1a293099a3323d",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
+      "review_rationale": "Exact numeric-only successor 0.4.171 to 0.4.172; complete byte comparison verifies only version fields changed. Historical manifests unchanged. Technical CI-only review; no production authorization. Final-head CI and live qualification remain required."
     }
   ],
   "code_change_rules": {
