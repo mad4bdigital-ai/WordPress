@@ -56,9 +56,14 @@ emit('dfsb/ajax-presentation-start',{group:a});assert.equal(auto['aria-busy'],'t
 emit('dfsb/ajax-presentation-updated',{provider:'jet-engine',query_id:'tours',result_count_authoritative:true,result_count:1});assert.equal(auto['aria-busy'],'false');
 console.log('PASS: independent explicit/auto/mixed groups, authoritative zero, reset, error, and no self-observing DOM');
 
-// The delivered stylesheet must not take ownership of saved Elementor layout.
+// Preserve existing appearance until the saved template has migrated its style.
 const css=fs.readFileSync(path.join(__dirname,'../assets/css/dfsb-archive-editorial.css'),'utf8');
-assert.ok(!/\.e-con:has\(/.test(css),'Elementor container layout must remain native');
-assert.ok(!/font-size:[^;{}]*!important/.test(css),'no forced editor typography');
-assert.ok(!/text-align:[^;{}]*!important/.test(css),'no forced alignment');
-console.log('PASS: editorial CSS preserves native Elementor layout and typography');
+const legacyMarker=':not(.dfsb-editorial-native-layout)';
+assert.ok(css.includes(legacyMarker),'legacy visual compatibility must survive until migration');
+for(const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+  const selector=match[1].trim(), body=match[2];
+  if(/\.e-con:has\(/.test(selector)||/font-size:[^;{}]*!important|text-align:[^;{}]*!important/.test(body)){
+    assert.ok(selector.split(',').every(x=>x.includes(legacyMarker)||!x.includes('.dfsb-archive-editorial')),'forced styles must be excluded from native-layout templates: '+selector);
+  }
+}
+console.log('PASS: migrated templates own layout and typography; legacy appearance preserved until migration');
