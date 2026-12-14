@@ -1,6 +1,6 @@
 <?php
 /** Isolated WordPress boundary fixture. Real providers, in-memory storage, no live credentials or approvals. */
-define('ABSPATH',__DIR__);
+define('ABSPATH',__DIR__);define('WP_PLUGIN_DIR',dirname(__DIR__,2));
 class WP_Error{function __construct(public string $code,...$args){}function get_error_code(){return $this->code;}}
 class WP_Term{function __construct(public int $term_id,public string $slug){}}
 class FixtureDenied extends RuntimeException{}

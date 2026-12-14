@@ -87,7 +87,7 @@ final class MAD4B_Company_Package_Levels_V1 {
                 'fields'=>'ids','posts_per_page'=>-1,'suppress_filters'=>true,
                 'tax_query'=>[[
                     'taxonomy'=>'tour-types','field'=>'slug',
-                    'terms'=>['packages'],'operator'=>'IN'
+                    'terms'=>['packages'],'operator'=>'IN','include_children'=>false
                 ]]
             ]);
             $c=self::catalog();$allowedIds=array_column($c,'id');
@@ -187,6 +187,7 @@ final class MAD4B_Company_Package_Levels_V1 {
         return $tier>0&&in_array($tier,$resolved['effective_tier_ids'],true);
     }
 }
-add_action('muplugins_loaded',[MAD4B_Company_Package_Levels_V1::class,'register'],30);
+// Native loader runs after muplugins_loaded and registers with the selected registry.
+if(class_exists('MAD4B_Company_Policy_Registry_V2',false)) MAD4B_Company_Package_Levels_V1::register();
 }
 

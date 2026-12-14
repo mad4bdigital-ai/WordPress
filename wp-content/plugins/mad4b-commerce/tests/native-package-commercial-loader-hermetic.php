@@ -1,5 +1,5 @@
 <?php
-define('ABSPATH',__DIR__);
+define('ABSPATH',__DIR__);define('WP_PLUGIN_DIR',dirname(__DIR__,2));
 class WP_Error{function __construct(public string $code,...$args){}function get_error_code(){return $this->code;}}
 class WP_Term{}
 class WP_Post{}
@@ -31,7 +31,7 @@ if(($argv[1]??'')==='existing'){
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php';
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/mad4b-package-cost-receipt-gate-v1.php';
 }
-$r=$c::boot();ck(count($r)===28&&!array_diff($r,['loaded','existing_owner']),'twenty-eight native owners available');
+$r=$c::boot();ck(count($r)===30&&!array_diff($r,['loaded','existing_owner']),'thirty native owners available');
 if(($argv[1]??'')==='existing')ck($r['MAD4B_Pricing_Page_Context_V1']==='existing_owner'&&$r['MAD4B_Package_Cost_Receipt_Gate_V1']==='existing_owner','early legacy symbols retained');
 $before=count($hooks);ck(array_unique(array_values($c::boot()))===['existing_owner']&&count($hooks)===$before,'repeat boot no duplicate registration');
 ck(count(array_filter($hooks,fn($a)=>($a[0]??'')==='mad4b/pricing_registry/quote_handlers'))===1,'layered quote hook registered once');

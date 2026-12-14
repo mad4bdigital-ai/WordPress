@@ -2,6 +2,34 @@
 /** Original commercial owners. Preserve the selected mode and explicit authority. */
 defined('ABSPATH') || exit;
 final class MAD4B_Native_Package_Commercial_Loader_V1 {
+    /** Policy owners must be available before the existing projection at priority 9. */
+    public static function bootPolicy(): array {
+        if(MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode()!=='commerce')return ['state'=>'commerce_not_selected'];
+        if(did_action('init')||did_action('rest_api_init'))return ['state'=>'registration_already_completed'];
+        $results=[];
+        $registry='MAD4B_Company_Policy_Registry_V2';
+        if(class_exists($registry,false))$results[$registry]='existing_owner';
+        elseif(function_exists('mad4b_policy_register_provider')||function_exists('mad4b_policy_resolve'))$results[$registry]='partial_provider_conflict';
+        elseif(is_readable(__DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php')){
+            require_once __DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php';
+            $results[$registry]=class_exists($registry,false)?'loaded':'provider_unavailable';
+        }else $results[$registry]='provider_missing';
+        $adaptive='MAD4B_Company_Adaptive_Controls';
+        if(class_exists($adaptive,false))$results[$adaptive]='existing_owner';
+        elseif(class_exists($registry,false)&&defined('WP_PLUGIN_DIR')&&is_readable(WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/company-adaptive-policy-v1.php')){
+            require_once WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/company-adaptive-policy-v1.php';
+            $results[$adaptive]=class_exists($adaptive,false)?'loaded':'provider_unavailable';
+        }else $results[$adaptive]='provider_missing';
+        $levels='MAD4B_Company_Package_Levels_V1';
+        if(class_exists($levels,false))$results[$levels]='existing_owner';
+        elseif(is_readable(__DIR__.'/native-package-commercial/mad4b-company-package-levels-v1.php')){
+            require_once __DIR__.'/native-package-commercial/mad4b-company-package-levels-v1.php';
+            $results[$levels]=class_exists($levels,false)?'loaded':'provider_unavailable';
+        }else $results[$levels]='provider_missing';
+        if(class_exists($registry,false)&&class_exists($levels,false)&&
+            !isset($registry::providers()[$levels::PROVIDER]))$levels::register();
+        return $results;
+    }
     public static function boot(): array {
         if(MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode()!=='commerce')return ['state'=>'commerce_not_selected'];
         if(did_action('init')||did_action('rest_api_init'))return ['state'=>'registration_already_completed'];
@@ -126,11 +154,6 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/../../legacy-mu-tree/shared-product-core/pricing/rate-planner.php';
                 return true;
             },
-            'MAD4B_Company_Policy_Registry_V2'=>static function():bool {
-                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php'))return false;
-                require_once __DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php';
-                return true;
-            },
             'MAD4B_Hotel_Nightly_Cost_Basis_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php';
@@ -147,11 +170,10 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 return true;
             },
         ];
-        $results=[];
+        $results=self::bootPolicy();
         foreach($plan as $owner=>$load){
             if(class_exists($owner,false)){$results[$owner]='existing_owner';continue;}
             if($owner==='MAD4B_Stay_Layered_Pricing_V1' && function_exists('mad4b_stay_layered_price_preview_v1')){$results[$owner]='partial_provider_conflict';continue;}
-            if($owner==='MAD4B_Company_Policy_Registry_V2'&&(function_exists('mad4b_policy_register_provider')||function_exists('mad4b_policy_resolve'))){$results[$owner]='partial_provider_conflict';continue;}
             if(!$load()){$results[$owner]='provider_missing';continue;}
             $results[$owner]=class_exists($owner,false)?'loaded':'provider_unavailable';
         }
