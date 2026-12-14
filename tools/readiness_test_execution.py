@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Exact offline readiness fixture: no WP bootstrap, credentials or live grants.
+    "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php",
     # Isolated native option schema, dependency and visibility assertions; no live WP.
     'tests/mad4b-native-option-field-type-hermetic.php',
     # Reviewed isolated WordPress stubs; no live grants or provider execution.
@@ -703,6 +705,8 @@ STANDALONE_JS_REGRESSIONS = frozenset((
 # Genuine disposable WordPress tests, not bare PHP or forged PHPUnit results.
 # These exact fixtures read source-registered Abilities and fail if assertions fail.
 WORDPRESS_RUNTIME_REGRESSIONS = frozenset((
+    # Native connection diagnostics require real disposable WordPress and MCP init.
+    "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php",
     # Full admin-page rendering requires the disposable WP installation and
     # an authenticated CI administrator; it must never run as standalone PHP.
     "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
@@ -735,6 +739,8 @@ WP_SANDBOX = "/tmp/mad4b-readiness-wordpress"
 
 
 def trusted_wordpress_readback(test, stdout):
+    if test == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php":
+        return isinstance(stdout, str) and stdout.strip() == "mad4b.site-control-plane.runtime-connection-readiness.v7: PASS"
     # This one authenticated smoke has a review-bound PASS envelope, not bare JSON.
     # Evaluate it before the generic JSON decoder; preserve every field/denial gate.
     if test == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php":
@@ -814,6 +820,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php": ("OAuth subject readiness continuity: 57 cases PASS",),
     'wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php': ('NATIVE_UPDATE_ROUTING_PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php': ('acceptance target runtime smoke: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/context-write-mount-runtime.php': ('mad4b.site-control-plane.context-write-mount.runtime.v6: PASS',),
@@ -973,8 +980,12 @@ def command_for(test):
     if path.suffix == ".php":
         if test in WORDPRESS_RUNTIME_REGRESSIONS:
             ensure(not path.is_symlink(), "WordPress runtime test symlink denied")
-            return ["php", WP_CLI_PHAR, "eval-file", str(path),
-                    "--path=" + WP_SANDBOX, "--user=mad4b-ci-admin"]
+            command = ["php", WP_CLI_PHAR, "eval-file", str(path),
+                       "--path=" + WP_SANDBOX, "--user=mad4b-ci-admin"]
+            if test == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php":
+                # Same disposable runtime invocation as Connection Governance.
+                command.append('--exec=define("MAD4B_SCP_MCP_CLI_REQUEST", true);')
+            return command
         if test == "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-search-provider-enrollment-runtime.php":
             ensure(not path.is_symlink(), "Adaptive Search isolated test symlink denied")
             return ["php", str(path), "--readiness-pass"]
@@ -1223,9 +1234,12 @@ def self_test():
         exact = "wp-content/plugins/mad4b-site-control-plane/tests/" + name
         assert exact not in STANDALONE_PHP_REGRESSIONS
     for test in WORDPRESS_RUNTIME_REGRESSIONS:
-        assert command_for(test) == ["php", WP_CLI_PHAR, "eval-file",
-                                      str((ROOT / test).resolve()),
-                                      "--path=" + WP_SANDBOX, "--user=mad4b-ci-admin"]
+        expected = ["php", WP_CLI_PHAR, "eval-file",
+                    str((ROOT / test).resolve()),
+                    "--path=" + WP_SANDBOX, "--user=mad4b-ci-admin"]
+        if test == "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php":
+            expected.append('--exec=define("MAD4B_SCP_MCP_CLI_REQUEST", true);')
+        assert command_for(test) == expected
         assert not trusted_wordpress_readback(test, "PASS: just a line")
         assert not trusted_wordpress_readback(test, "{}")
     assert trusted_wordpress_readback(
@@ -1236,6 +1250,17 @@ def self_test():
         "tests/test_brand_integrity_runtime.php",
         json.dumps({"contract": "mad4b.brand-integrity.runtime-test.v1",
                     "total": 29, "passed": 28, "failures": [{}]}))
+    readiness_path = "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php"
+    standalone_path = "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php"
+    assert readiness_path not in STANDALONE_PHP_REGRESSIONS
+    assert standalone_path not in WORDPRESS_RUNTIME_REGRESSIONS
+    assert command_for(standalone_path) == ["php", str((ROOT / standalone_path).resolve())]
+    assert has_assertion_pass("OAuth subject readiness continuity: 57 cases PASS\n", standalone_path)
+    assert not has_assertion_pass("OAuth subject readiness continuity: 56 cases PASS\n", standalone_path)
+    assert not has_assertion_pass("PASS: arbitrary\n", standalone_path)
+    assert trusted_wordpress_readback(readiness_path, "mad4b.site-control-plane.runtime-connection-readiness.v7: PASS\n")
+    assert not trusted_wordpress_readback(readiness_path, "FAIL\nmad4b.site-control-plane.runtime-connection-readiness.v7: PASS")
+    assert not trusted_wordpress_readback(readiness_path, "PASS")
     oauth_path = "wp-content/plugins/mad4b-site-control-plane/tests/runtime-local-oauth-chatgpt-http-smoke.php"
     oauth_evidence = {
         "session_established": True,
