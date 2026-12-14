@@ -1289,5 +1289,26 @@
     "tests": [
       "tests/cache-pricing-inheritance-owner-hermetic.php"
     ]
+  },
+  "ee08eb9d5d46a4ee145af63c597ddd8b1c8aaf03ed915d15e4ab5ff262c8e7fa": {
+    "scope": "shared_runtime",
+    "reason": "Byte-exact master governor relocates the original hooks and provider logic with its original profile dependency. Fixture compares exact bytes, verifies single owner, denied group quarantine and original invalidation callback. No fragment activation or live provider certification inferred.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "ba111479e49ebf33711cbdd6f4d65efb89df06d5cd666331ff13c49010d8b89f": {
+    "scope": "shared_runtime",
+    "reason": "Original global invalidation respects scoped admission and retains the safety and fragment generation fallback for unknown origin. Fixture checks both paths and temporary origin cleanup. No new live mutation authority.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
+    "scope": "shared_runtime",
+    "reason": "Original scope epoch uses validated scope identifiers and exact storage readback. Fixture verifies invalid scope rejection, confirmed write and failed persistence. No live storage claim.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
   }
 }
