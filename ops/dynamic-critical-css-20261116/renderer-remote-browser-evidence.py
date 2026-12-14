@@ -64,6 +64,15 @@ STEPS=[
     ('verify-native-ordered-critical.js',880,'ordered-native-critical-qa.json'),
 ]
 
+def guest_isolation_valid(data):
+    return (isinstance(data,dict) and set(data)=={'contract','mode','fixture_responses','fixture_origin_requests','live_negotiation_verified','publication_authorized'}
+        and data['contract']=='mad4b.guest-negotiation-isolation.v1'
+        and data['mode']=='local_fixture_only'
+        and type(data['fixture_responses']) is int and 0<=data['fixture_responses']<=100
+        and type(data['fixture_origin_requests']) is int and data['fixture_origin_requests']==0
+        and data['live_negotiation_verified'] is False
+        and data['publication_authorized'] is False)
+
 def artifact_row(directory,report,script,artifact,exit_code):
     row={'script':script,'exit_code':exit_code}
     p=directory/artifact
@@ -103,7 +112,9 @@ def artifact_row(directory,report,script,artifact,exit_code):
                    and candidate.is_file() and not candidate.is_symlink()
                    and data.get('critical_candidate_sha256')==ordered.sha(candidate.read_bytes())
                    and data.get('performance_policy_sha256')==ordered.sha((HERE/'tools/performance-policy.json').read_bytes()))
-        row['artifact_contract_valid']=bool(valid and
+        guest=data.get('guest_negotiation')
+        if guest_isolation_valid(guest):row['guest_negotiation']=guest
+        row['artifact_contract_valid']=bool(valid and guest_isolation_valid(guest) and
             data.get('host')==report['origin'].removeprefix('https://') and
             data.get('path',data.get('pathname'))==report['route']['path'])
     return row
@@ -211,6 +222,12 @@ def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=
         if observation is not None:
             receipt['capture_observation']=observation
             receipt['codes']=list(dict.fromkeys(codes+observation['codes']))
+    prefix=b'MAD4B_GUEST_NEGOTIATION_ISOLATION '
+    lines=[line[len(prefix):] for line in err.splitlines() if line.startswith(prefix)]
+    if len(lines)==1 and len(lines[0])<=1024:
+        try:guest=json.loads(lines[0])
+        except (ValueError,UnicodeError):guest=None
+        if guest_isolation_valid(guest):receipt['guest_negotiation']=guest
     # Atomic private, content-addressed record; no raw browser log persists.
     payload=ordered.canonical(receipt)+b'\n'
     name='failure-'+ordered.sha(payload)+'.json'
@@ -249,6 +266,7 @@ def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
                   '-e','NODE_PATH=/usr/src/app/node_modules',
                   '-e','MAD4B_WIDTHS=320,390,414,767,768',
                   '-e','MAD4B_DIAGNOSTIC_PUBLIC_ONLY=1',
+                  '-e','MAD4B_FROZEN_SOURCE_GUEST_FIXTURE=1',
                   '-e','MAD4B_SOURCE_SITE='+report['origin'],
                   '-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
                   'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/'+script]
