@@ -1282,5 +1282,12 @@
     "tests": [
       "tests/cache-published-scope-owner-hermetic.php"
     ]
+  },
+  "3f81fe60945521f09c7b06a6eecd958d76652709dfce9f2d7bee8a83f578ab1f": {
+    "scope": "web_only",
+    "reason": "Existing native pricing cache settings admin handler retains manage_options, nonce and validated local scope checks. A changed configuration must persist and match readback before success redirect. Hermetic fixture exercises the failure path and definition-only caching; the forward contract separately executes failed, mismatched and successful storage modes. No quote cache or live write authority inferred.",
+    "tests": [
+      "tests/cache-pricing-inheritance-owner-hermetic.php"
+    ]
   }
 }
