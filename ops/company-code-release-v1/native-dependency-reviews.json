@@ -1050,5 +1050,12 @@
     "tests": [
       "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
     ]
+  },
+  "ec255e7db69968963d48bff602d3281699bf6553a6b245fb25f29da7dac5812d": {
+    "reason": "Technical source review of exact migrated Property Cruise Runs applySchema scope. Original manage_options check, exact preimage digest, private backup, native JetEngine schema anchor, advisory lock, CAS update and independent readback retained. Fixture tests denial, stale preimage, backup path, lock contention, CAS failure, readback mismatch, exact schema insertion and duplicate denial. No automatic schema mutation, live authorization or runtime certification inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
+    ]
   }
 }

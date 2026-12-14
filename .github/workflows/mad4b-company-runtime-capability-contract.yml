@@ -6,6 +6,7 @@ on:
       - 'wp-content/plugins/mad4b-commerce/mad4b-commerce.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-cruise-property-owner-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-property-cruise-runs-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php'
       - 'wp-content/mu-plugins/004-mad4b-rate-authoring.php'
       - 'ops/local-source-mcp-reconciliation-20261124/native-rate-authoring-recovery/test-loader-readiness.php'
       - 'wp-content/plugins/mad4b-commerce/modules/presentation/**'
@@ -98,6 +99,7 @@ jobs:
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-owner-v1.php
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-loader-v1.php
             php wp-content/plugins/mad4b-commerce/tests/native-cruise-property-owner-hermetic.php
+            php wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-v1.php
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-loader-v1.php
             for mode in commerce presentation existing; do
