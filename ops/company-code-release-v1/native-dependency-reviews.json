@@ -1325,6 +1325,22 @@
       "tests/native-listing-media-owner-hermetic.php"
     ]
   },
+  "037df83c25f5408827fface6a4fd653b16735807231b4798ef8963b4b4fd98ac": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "315a38d03e7c44500ff611f7e3413d167836d3e1a574ee990916a3fb6e435cc0": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
   "bfb351a6ecb61b56fab7616402b0053b9b96970bed6ec4f6e698ae8ad6df0a30": {
     "reason": "DFSB 0.4.24 changes only the plugin version and asset-version constants in the existing bootstrap. Existing native hook registration and boot authority remain unchanged. Existing isolated boot and binding fixtures verify fail-closed behavior and exact release identity. No live or installation authorization.",
     "scope": "shared_runtime",

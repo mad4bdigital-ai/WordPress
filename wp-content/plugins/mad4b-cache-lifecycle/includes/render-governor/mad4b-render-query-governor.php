@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Renderer Query Governor
  * Description: Capability-aware, versioned JetEngine data-query caching, independent of tenant IDs and domains.
- * Version: 1.4.4
+ * Version: 1.4.5
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
@@ -64,7 +64,19 @@ function mad4b_render_query_private_context() {
  * client headers or a locale-to-currency lookup table. Unknown identity
  * fails closed to native query execution; never write it to shared Redis.
  */
+function mad4b_render_query_wcml_runtime_ready(): bool {
+    // WCML can expose its functions before its dependency check has created
+    // the runtime object. A false multi-currency result in that state is
+    // not proof of an intentional single-currency configuration.
+    if (!function_exists('wcml_is_multi_currency_on'))return !defined('WCML_VERSION');
+    global $woocommerce_wpml;
+    return is_object($woocommerce_wpml) && isset($woocommerce_wpml->settings)
+        && is_array($woocommerce_wpml->settings)
+        && array_key_exists('enable_multi_currency',$woocommerce_wpml->settings);
+}
+
 function mad4b_render_query_market_identity(): array {
+    if (!mad4b_render_query_wcml_runtime_ready())return [];
     $base=(string)get_option('woocommerce_currency','');
     $currency=function_exists('get_woocommerce_currency')
         ?(string)get_woocommerce_currency():$base;
@@ -107,6 +119,7 @@ function mad4b_render_query_sensitive_semantics($query): bool {
 }
 
 function mad4b_render_query_market_partition_ready(): bool {
+    if (!mad4b_render_query_wcml_runtime_ready())return false;
     if (!(function_exists('wcml_is_multi_currency_on') && wcml_is_multi_currency_on()))return true;
     $mode=(string)get_option('mad4b_render_query_market_partition_mode','hold');
     if ($mode==='active')return true;

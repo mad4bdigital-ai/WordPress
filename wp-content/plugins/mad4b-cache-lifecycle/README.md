@@ -167,3 +167,7 @@ The original browser HTML policy is available from Cache Lifecycle when no legac
 Published content scoped-cache provider 1.1.2 requires the original query governor before enabling scoped generations. Without that runtime, the provider is discoverable but does not suppress global invalidation. Scope queue entries are not silently dropped; a failed epoch write retains native global fallback.
 
 Pricing Cache Inheritance 1.1.1 reuses the original reviewed definition-only memoization owner, never quote amounts or eligibility. Settings save requires confirmed local storage. Existing MU installations keep their owner. The original host invalidation signal is not proof of delivery on a new host.
+
+## 1.0.31 native public cookie contract
+
+Preserves the byte-exact original Central cookie contract (SHA-256 `adc7c270971c7065b0c4e20c756c8ec9bfe0f93aedc0752d018cfb65c467aad5`). Existing MU ownership is preserved. Site-local policy remains required for nonempty cookies; no policy file is created, copied, or activated. This does not certify shared cache admission, market isolation, or host edge caching. The isolated native and legacy fixtures verify original allow/deny semantics.
