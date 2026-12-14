@@ -35,7 +35,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  if(get_post_type($tour_id)!=='tours-and-activities'||get_post_status($tour_id)!=='publish')
   return ['status'=>'unavailable','reason'=>'invalid_tour'];
  $day=$day?:current_time('Y-m-d');
- $dt=DateTimeImmutable::createFromFormat('!Y-m-d',$day);
+ $dt=DateTimeImmutable::createFromFormat('!Y-m-d',$day,new DateTimeZone('UTC'));
  if(!$dt||$dt->format('Y-m-d')!==$day)return ['status'=>'unavailable','reason'=>'date_invalid'];
  if(function_exists('pricing_scope_resolve')){
   $scope=pricing_scope_resolve($tour_id,0,[]);
@@ -97,20 +97,34 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  }
  $today=$dt->getTimestamp();$eligible=[];
  $native_ids=null;
- if($day===current_time('Y-m-d')&&function_exists('shared_product_eligible_tour_rate_ids')){
-  $parent=$tour_id;
-  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false))
-   $parent=(int)(MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour_id)['query_tour_id']??0);
+ $native_day_provider=function_exists('shared_product_eligible_tour_rate_ids_for_day');
+ $is_today=$day===current_time('Y-m-d');
+ $parent=$tour_id;
+ if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false))
+  $parent=(int)(MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour_id)['query_tour_id']??0);
+ if($native_day_provider)
+  $native_ids=$parent>0?array_map('intval',shared_product_eligible_tour_rate_ids_for_day($parent,$day)):[];
+ elseif($is_today&&function_exists('shared_product_eligible_tour_rate_ids'))
   $native_ids=$parent>0?array_map('intval',shared_product_eligible_tour_rate_ids($parent)):[];
- }
+ elseif(!$is_today)
+  return ['status'=>'unavailable','reason'=>'rate_date_eligibility_provider_missing'];
+ $upcoming_native_ids=[];
  foreach($rate_ids as $rid){
-  if($native_ids!==null&&!in_array($rid,$native_ids,true))continue;
   if(get_post_type($rid)!=='tour-rates'||get_post_status($rid)!=='publish')continue;
   if(in_array(strtolower((string)get_post_meta($rid,'stop_sale',true)),['1','true','yes'],true)||
     (string)get_post_meta($rid,'avilabile_status',true)==='0')continue;
   $start=(int)get_post_meta($rid,'tour_rate_start_date',true);
   $end=(int)get_post_meta($rid,'tour_rate_end_date',true);
   if(!$start||!$end||$start>$end||$end<$today)continue;
+  if($native_ids!==null&&!in_array($rid,$native_ids,true)){
+   // Preserve the explicit-date nearest-upcoming policy, but qualify every
+   // candidate at its own start day through the SAME native eligibility owner.
+   if(!$native_day_provider||$is_today||$parent<1||$start<=$today)continue;
+   $start_day=gmdate('Y-m-d',$start);
+   if(!array_key_exists($start_day,$upcoming_native_ids))
+    $upcoming_native_ids[$start_day]=array_map('intval',shared_product_eligible_tour_rate_ids_for_day($parent,$start_day));
+   if(!in_array($rid,$upcoming_native_ids[$start_day],true))continue;
+  }
   $terms=wp_get_object_terms($rid,'season',['fields'=>'ids']);
   if(is_wp_error($terms)||count($terms)!==1)continue;
   if(!class_exists('Travel_Season_Calendar')&&!class_exists('ETG_Season_Calendar'))continue;

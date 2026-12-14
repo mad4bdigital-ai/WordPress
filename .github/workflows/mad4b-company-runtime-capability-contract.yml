@@ -29,6 +29,7 @@ on:
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
       - 'tests/dynamic-tour-rate-presentation-binding-hermetic.php'
       - 'tests/mad4b-public-price-owner-parity-hermetic.php'
+      - 'tests/mad4b-date-aware-rate-eligibility-hermetic.php'
       - 'tests/fixtures/public-price-predecessor/**'
       - 'tests/mad4b-form6-complete-rate-census-hermetic.php'
       - 'tests/mad4b-rate-widget-semantic-lifecycle-hermetic.js'
@@ -146,6 +147,7 @@ jobs:
             php tests/dynamic-tour-rate-presentation-binding-hermetic.php
             php tests/dynamic-tour-rate-presentation-binding-hermetic.php package
             php tests/mad4b-public-price-owner-parity-hermetic.php
+            php tests/mad4b-date-aware-rate-eligibility-hermetic.php
             php tests/mad4b-form6-complete-rate-census-hermetic.php
             php tests/mad4b-form6-complete-rate-census-hermetic.php package
             php -l wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php
