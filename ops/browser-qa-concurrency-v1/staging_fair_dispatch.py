@@ -12,6 +12,15 @@ from scheduling_observation import coordinator_job
 from slot_observation import observe as observe_slot
 
 ASSET='mad4b-native-asset-qualification.service'
+ASSET_CANDIDATE='/opt/mad4b-company-transport/renderer-release/ops/native-asset-qualification-v1/asset_observation_service.py'
+
+def bound_asset_service(properties):
+    if coordinator_job(properties)=='asset-staging':return True
+    expected=r'\{ path=/usr/bin/python3 ; argv\[\]=/usr/bin/python3 -B '+re.escape(ASSET_CANDIDATE)+r' --dispatch ; [^{}]* \}'
+    return (properties.get('LoadState')=='loaded'
+            and properties.get('NeedDaemonReload')=='no'
+            and re.fullmatch(expected,properties.get('ExecStart','')) is not None)
+
 INTERVALS={ASSET:90,RENDERER:120}
 RECHECK_SECONDS=30
 PREFLIGHT_DEFERRED='preflight_deferred'
@@ -31,7 +40,7 @@ def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
     if state.get('inflight') is not None:return None,'hold_uncertain_dispatch'
     if not resource_ok:return None,'deferred_resource_budget'
     if slot_busy is not False:return None,'deferred_shared_slot'
-    if not bound_service(properties.get(RENDERER,{})) or coordinator_job(properties.get(ASSET,{}))!='asset-staging':
+    if not bound_service(properties.get(RENDERER,{})) or not bound_asset_service(properties.get(ASSET,{})):
         return None,'hold_worker_identity'
     # A running worker blocks concurrent dispatch. A conclusively failed,
     # inactive worker does not prevent the other worker from making progress.
@@ -213,7 +222,7 @@ def execute(unit):
     if unit not in INTERVALS:return False
     if not retired() or not resource_ok() or observe_slot()['slot_busy'] is not False:return PREFLIGHT_DEFERRED
     current=workers()
-    if (not bound_service(current[RENDERER]) or coordinator_job(current[ASSET])!='asset-staging'
+    if (not bound_service(current[RENDERER]) or not bound_asset_service(current[ASSET])
         or any(p['ActiveState'] not in ('inactive','failed') or p['Type']!='oneshot' for p in current.values())
         or current[unit]['ActiveState']!='inactive' or current[unit]['Result']!='success'):return PREFLIGHT_DEFERRED
     before=props(unit,'ExecMainStartTimestampMonotonic').get('ExecMainStartTimestampMonotonic')

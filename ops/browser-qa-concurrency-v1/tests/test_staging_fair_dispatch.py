@@ -80,6 +80,15 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(self.state['jobs'][unit]['last_attempt'],0)
         self.assertEqual(self.state['jobs'][unit]['due'],100+m.RECHECK_SECONDS)
         self.assertNotEqual(self.tick(now=101)['unit'],unit)
+    def test_exact_replacement_binding_and_legacy_compatibility(self):
+        self.assertTrue(m.bound_asset_service(self.p[m.ASSET]))
+        command='{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -B '+m.ASSET_CANDIDATE+' --dispatch ; ignore_errors=no }'
+        self.p[m.ASSET]['ExecStart']=command
+        self.assertTrue(m.bound_asset_service(self.p[m.ASSET]))
+        self.assertEqual(self.tick(pending=False)['unit'],m.ASSET)
+        self.assertFalse(m.bound_asset_service(dict(self.p[m.ASSET],ExecStart=command.replace(' --dispatch',' --dispatch --extra'))))
+        self.assertFalse(m.bound_asset_service(dict(self.p[m.ASSET],NeedDaemonReload='yes')))
+
     def test_verified_worker_deferral_retains_fairness_and_cooldown(self):
         r=self.tick(ok=m.WORKER_DEFERRED,pending=False)
         self.assertEqual(r['state'],m.WORKER_DEFERRED)
