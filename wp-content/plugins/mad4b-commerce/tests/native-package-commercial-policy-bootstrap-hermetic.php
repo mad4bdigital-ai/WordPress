@@ -2,6 +2,9 @@
 define('ABSPATH',__DIR__);define('WP_PLUGIN_DIR',dirname(__DIR__,2));
 class WP_Error{function __construct(public string $code){}}
 class WP_Term{function __construct(public int $term_id,public string $slug){}}
+class WP_Post{function __construct(public int $ID){}}
+function jet_engine(){return $GLOBALS['jet']??null;}
+function get_queried_object_id(){return $GLOBALS['main_id']??0;}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action($h,$cb,$p=10,$a=1){$GLOBALS['hooks'][]=[$h,$cb,$p];}
 function add_filter($h,$cb,$p=10,$a=1){add_action($h,$cb,$p,$a);}
@@ -36,4 +39,12 @@ $options[$p::OPTION]=['schema'=>2,'revision'=>1,'rules'=>['fixture-levels'=>['id
 $r=$c::resolve(12);ck($r['effective_tier_ids']===[801,802]&&$r['source']==='company_default_inherited'&&!$r['checkout_authorized'],'explicit stored company policy only fills unassigned tour');
 ck($c::resolve(11)['effective_tier_ids']===[803]&&$c::resolve(13)['effective_tier_ids']===[],'explicit known and unknown operator assignments override defaults');
 $r=$c::operationalAssignments();ck($query['posts_per_page']===-1&&$query['tax_query'][0]['include_children']===false&&$r['published_package_tours']===3&&$lang==='fr','complete exact package census restores language');
+$main_id=11;$jet=null;
+ck(!$a::parent_object_context_required(),'absent JetEngine has no nested context');
+$jet=(object)['listings'=>(object)['data'=>new class{public $current;function get_current_object(){return $this->current;}}]];
+$jet->listings->data->current=new WP_Post(11);ck(!$a::parent_object_context_required(),'main queried post retains native rendering');
+$jet->listings->data->current=new WP_Post(12);ck($a::parent_object_context_required(),'nested post context preserved for legacy consumer');
+$jet->listings->data->current=new WP_Term(801,'fixture');ck($a::parent_object_context_required(),'nested term context preserved');
+$jet->listings->data->current=null;ck(!$a::parent_object_context_required(),'missing current object does not invent context');
+ck(count($hooks)===$before,'compatibility predicate installs no rendering hooks');
 echo "PASS $n assertions\n";

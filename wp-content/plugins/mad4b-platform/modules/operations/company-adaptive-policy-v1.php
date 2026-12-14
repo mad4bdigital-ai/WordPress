@@ -2,14 +2,14 @@
 /**
  * MAD4B Platform module: Company Adaptive Policy
  * Description: Tenant policy and existing administrative controls; rendering and pricing are owned by their native runtimes.
- * Version: 1.2.1
+ * Version: 1.2.2
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Company_Adaptive_Controls',false)) {
 final class MAD4B_Company_Adaptive_Controls {
     public const OWNER = 'mad4b-platform';
-    public const VERSION = '1.2.1';
+    public const VERSION = '1.2.2';
     public const OPTION = 'mad4b_company_adaptive_controls_v1';
     public const LISTING_META = '_mad4b_adaptive_listing_mode';
     public const PRICE_META = '_mad4b_company_pricing_mode';
@@ -36,6 +36,19 @@ final class MAD4B_Company_Adaptive_Controls {
         if(isset($raw['pricing_default'])&&in_array($raw['pricing_default'],array_slice(self::MODES,1),true))$out['pricing_default']=$raw['pricing_default'];
         $out['pricing_season_source']='season';$out['pricing_source_authority']='existing_rate_records';
         return $out;
+    }
+    /** Read-only compatibility for remaining callers of the original nested-grid context contract.
+     * Rendering itself stays with the native presentation runtime; no legacy hooks are restored. */
+    public static function parent_object_context_required(): bool {
+        if (!function_exists('jet_engine')) return false;
+        $jet=jet_engine();
+        $data=is_object($jet) && isset($jet->listings->data) ? $jet->listings->data : null;
+        if (!is_object($data) || !is_callable([$data,'get_current_object'])) return false;
+        $current=$data->get_current_object();
+        $main_id=(int)get_queried_object_id();
+        if ($current instanceof \WP_Post) return (int)$current->ID>0 && (int)$current->ID!==$main_id;
+        if ($current instanceof \WP_Term) return (int)$current->term_id>0 && (int)$current->term_id!==$main_id;
+        return false;
     }
     public static function entity_types(): array {return ['tours-and-activities','tour-rates','properties','property-rates'];}
     /** Compatibility only; pricing decision is exclusively owned by V2. */

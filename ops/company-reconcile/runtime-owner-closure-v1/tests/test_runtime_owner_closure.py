@@ -217,6 +217,8 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-daily-cost-components-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-guide-service-composition-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-transport-start-price-roles-v1.php',
+            # Original transport owner with dated itinerary coverage; native and legacy cases tested below.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-transport-needs-v2.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/005-mad4b-hotel-meal-base-policy.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php',
@@ -283,7 +285,9 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             with self.subTest(mode=mode):
                 result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,capture_output=True,text=True,timeout=20)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-                self.assertIn('PASS 13 assertions' if mode=='existing' else 'PASS 12 assertions',result.stdout)
+                self.assertIn('PASS 15 assertions' if mode=='existing' else 'PASS 14 assertions',result.stdout)
+                self.assertIn('missing transport evidence never proves commercial coverage',result.stdout)
+                self.assertIn('old transport owner retained without fatal or zero-cost inference' if mode=='existing' else 'native original transport coverage available',result.stdout)
 
     def test_native_cruise_commercial_dependencies(self):
         fixture=COM/'tests/native-cruise-commercial-dependencies-hermetic.php'
