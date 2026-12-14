@@ -334,5 +334,5 @@ function layout(a,b){
      smoke_only:smoke!==null,
      public_certificate_issued:false,fastcgi_purged:false};
  fs.writeFileSync(path.join(OUT,smoke?'ordered-native-critical-smoke.json':'ordered-native-critical-qa.json'),JSON.stringify(report,null,2));
- if(!report.pass && !smoke)process.exitCode=2;
-})().catch(e=>{console.error('HOLD_NATIVE_ORDERED_CRITICAL',String(e).slice(0,280));process.exitCode=4});
+ if(!report.pass && !smoke){console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));process.exitCode=2;}
+})().catch(e=>{console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));console.error('HOLD_NATIVE_ORDERED_CRITICAL',String(e).slice(0,280));process.exitCode=4});
