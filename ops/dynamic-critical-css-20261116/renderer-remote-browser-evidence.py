@@ -114,7 +114,7 @@ def checkpoint_identity(report):
     source['qa_tool_sha256']={name:ordered.sha((HERE/'tools'/name).read_bytes()) for name in
         ('capture-ordered-critical.js','verify-ordered-css.js','verify-native-ordered-critical.js',
          'assemble.js','lcp-observation-window.js','performance-policy.js','performance-policy.json',
-         'diagnostic-network-policy.js')}
+         'diagnostic-network-policy.js','capture-failure-observation.js')}
     source['checkpoint_contract']='mad4b.renderer.remote-diagnostic-checkpoint.v1'
     return ordered.sha(ordered.canonical(source))
 
