@@ -58,3 +58,34 @@ ck($v['automatic_grants']===false&&$v['financial_grants']===false&&$v['write_aut
 ck($before===serialize($GLOBALS['review_roles']),'role review preserves role data');
 unset($GLOBALS['review_roles']['master_admin']);
 $v=$c::editorialInheritanceReview();ck($v['roles']['master_admin']===['exists'=>false,'capabilities'=>[]],'missing master admin not created');
+
+ // Reconciliation is a review and native URE handoff, never an alternate grant API.
+ class URE_Core {public static function get_plugin_file(){return 'user-role-editor.php';}}
+ function is_network_admin(){return $GLOBALS['network_admin']??false;}
+ $GLOBALS['caps']=['manage_options'];
+ ck($c::roleReconciliationReview()['state']==='permission_denied','URE editor permission required');
+ $GLOBALS['caps']=['ure_edit_roles'];
+ ck($c::roleReconciliationReview()['state']==='permission_denied','site administrator permission required');
+ $GLOBALS['caps']=['manage_options','ure_edit_roles'];
+ $GLOBALS['network_admin']=true;
+ ck($c::roleReconciliationReview()['state']==='permission_denied','network admin not site-local review');
+ $GLOBALS['network_admin']=false;
+ $GLOBALS['review_roles']['master_admin']=(object)['capabilities'=>['edit_posts'=>true,'commerce_manage_pricing'=>false]];
+ $before=serialize($GLOBALS['review_roles']);
+ $r=$c::roleReconciliationReview();
+ ck($r['state']==='review_only'&&$r['write_authorized']===false,'explicit review only');
+ $domain=[];foreach($c::definitions() as [$label,$definitionCaps])foreach($definitionCaps as $cap)$domain[$cap]=true;
+ ck(count($r['roles']['administrator']['capabilities'])===count($domain),'all domain capabilities derived from definitions');
+ ck($r['roles']['administrator']['capabilities']['commerce_manage_pricing']['action']==='explicit_financial_review','missing financial grant explicit review');
+ ck($r['roles']['master_admin']['capabilities']['commerce_manage_pricing']['action']==='preserve_denial','financial denial preserved');
+ ck($r['roles']['administrator']['capabilities']['edit_commerce_templates']['action']==='keep','existing grant preserved');
+ ck($r['roles']['administrator']['capabilities']['edit_others_commerce_rates']['action']==='preserve_denial','editorial denial preserved');
+ ck($r['explicit_denial_count']===2,'exact explicit denial count');
+ ck($before===serialize($GLOBALS['review_roles']),'review never changes roles');
+ $GLOBALS['review_roles']['administrator']->capabilities['commerce_manage_pricing']=true;
+ $after=$c::roleReconciliationReview();
+ ck($after['state']==='review_only','actor retains URE review permissions after fixture enumeration');
+ ck($after['roles']['administrator']['capabilities']['commerce_manage_pricing']['state']==='granted','fresh readback observes exact grant');
+ ck($after['missing_count']===$r['missing_count']-1,'fresh readback reflects external URE grant');
+ unset($GLOBALS['review_roles']['master_admin']);
+ ck($c::roleReconciliationReview()['roles']['master_admin']===['exists'=>false,'capabilities'=>[]],'missing role remains missing');

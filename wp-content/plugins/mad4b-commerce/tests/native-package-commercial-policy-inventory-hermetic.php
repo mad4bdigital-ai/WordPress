@@ -5,7 +5,7 @@ function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){}function add_filter(...$a){}
 function current_user_can($c,...$a){return $GLOBALS['actor']&&$c==='manage_options';}
 function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
-function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v;$GLOBALS['writes']++;return true;}
+function update_option($k,$v,...$a){if($GLOBALS['write_mode']==='fail')return false;if($GLOBALS['write_mode']==='mismatch')return true;$GLOBALS['options'][$k]=$v;$GLOBALS['writes']++;return true;}
 function get_post_type($id){return $id===11?'local_properties':false;}
 function get_post_meta($id,$key,$single=true){return $GLOBALS['meta'][$id][$key]??'';}
 function home_url($p=''){return 'https://fixture.invalid'.$p;}
@@ -15,9 +15,9 @@ function sanitize_text_field($v){return trim($v);}
 function absint($v){return abs((int)$v);}
 function wp_json_encode($v,$f=0){return json_encode($v,$f);}
 function get_current_user_id(){return 7;}
-function do_action(...$a){}
+function do_action(...$a){$GLOBALS['events'][]=$a;}
 class FixtureDB{public $prefix='local_';public $posts='local_posts';public $postmeta='local_postmeta';public $queries=[];function prepare($s,...$args){return [$s,$args];}function get_results($q,$format){$this->queries[]=$q;return [['property_id'=>11,'rate_id'=>101],['property_id'=>11,'rate_id'=>102],['property_id'=>11,'rate_id'=>103]];}function get_var($q){$this->queries[]=$q;if($GLOBALS['dbfail'])return null;return str_contains($q[0],'DISTINCT')?3:9;}}
-$wpdb=new FixtureDB();$map=['property_post_type'=>'local_properties','unit_post_type'=>'local_units','rate_post_type'=>'local_rates','relation_id'=>871,'relation_table_suffix'=>'jet_rel_local'];$actor=false;$writes=0;$options=[];$dbfail=false;$n=0;
+$wpdb=new FixtureDB();$map=['property_post_type'=>'local_properties','unit_post_type'=>'local_units','rate_post_type'=>'local_rates','relation_id'=>871,'relation_table_suffix'=>'jet_rel_local'];$actor=false;$writes=0;$options=[];$write_mode='normal';$events=[];$dbfail=false;$n=0;
 function ck($v,$s){if(!$v)throw new RuntimeException($s);$GLOBALS['n']++;echo "PASS $s\n";}
 $p=dirname(__DIR__).'/modules/commerce/';
 require $p.'370-mad4b-pricing-workbench.php';
@@ -38,6 +38,12 @@ require $p.'native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php';
 ck(!MAD4B_Hotel_Nightly_Cost_Basis_V1::effective(11),'missing original nightly evidence cannot qualify');
 $rule=['id'=>'fixture-native','provider_id'=>'native-rate-arbitration','scope'=>'company','state'=>'draft','values'=>['mode'=>'unambiguous_only']];
 $r=$c::save($rule);ck(is_array($r)&&$r['registry_revision']===1&&$c::state()['rules']['fixture-native']['state']==='draft'&&$writes===1,'authorized native policy draft stored only');
+$saved=$c::state();$event_count=count($events);
+$write_mode='fail';$r=$c::save($rule);ck(is_wp_error($r)&&$r->get_error_code()==='policy_write_failed'&&$c::state()===$saved&&count($events)===$event_count,'storage failure emits no success or invalidation');
+$write_mode='mismatch';$r=$c::save($rule);ck(is_wp_error($r)&&$r->get_error_code()==='policy_write_readback_mismatch'&&$c::state()===$saved&&count($events)===$event_count,'unconfirmed write emits no success or invalidation');
+$write_mode='normal';$r=$c::save($rule);ck(is_array($r)&&$r['registry_revision']===2&&$c::state()['revision']===2&&count($events)===$event_count+2,'verified update emits revision and invalidation once');
+$write_mode='fail';$saved=$c::state();$event_count=count($events);$r=$c::rollback('fixture-native',2);ck(is_wp_error($r)&&$r->get_error_code()==='policy_write_failed'&&$c::state()===$saved&&count($events)===$event_count,'failed rollback emits no success or invalidation');
+$write_mode='normal';
 require $p.'native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php';
 $meta=[101=>['base_amount'=>'100','mad4b_rate_price_kind_v1'=>'cost'],102=>['base_amount'=>'110','mad4b_rate_price_kind_v1'=>'sell'],103=>['base_amount'=>'120','mad4b_rate_price_kind_v1'=>'cost','_qa_disallow_public_checkout'=>true]];
 $m=new ReflectionMethod(MAD4B_Package_Pricing_Lab_Readiness_V1::class,'publishedRateIndex');

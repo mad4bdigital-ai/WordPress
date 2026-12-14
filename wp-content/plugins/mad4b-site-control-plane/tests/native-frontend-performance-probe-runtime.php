@@ -5,6 +5,9 @@
  */
 if ( ! defined( 'ABSPATH' ) ) define( 'ABSPATH', __DIR__ . '/' );
 define( 'REST_REQUEST', false );
+define( 'SAVEQUERIES', true );
+function sanitize_key($v){return preg_replace('/[^a-z0-9_\-]/','',strtolower($v));}
+function sanitize_text_field($v){return strip_tags($v);}
 $GLOBALS['frontend_probe_is_admin'] = false;
 $GLOBALS['frontend_probe_env'] = 'staging';
 $GLOBALS['frontend_probe_valid'] = true;
@@ -70,10 +73,24 @@ $GLOBALS['frontend_probe_is_admin'] = false;
 $GLOBALS['frontend_probe_valid'] = false;
 assert_native( $c::maybe_capture_native_wpdb_queries() === false, 'missing signed acceptance denied' );
 $GLOBALS['frontend_probe_valid'] = true;
-assert_native( $c::maybe_capture_native_wpdb_queries() === true && $wpdb->save_queries === true
-    && isset( $GLOBALS['frontend_probe_filters']['query'] ), 'valid Staging browser probe enables native query logging' );
-$wpdb->queries = array_fill( 0, 400, array( 'SELECT 1', 0.000001, 'wp_core_stub' ) );
-$sql = $c::limit_native_wpdb_query_capture( 'SELECT 2' );
-assert_native( $sql === 'SELECT 2' && $wpdb->save_queries === false
-    && !isset( $GLOBALS['frontend_probe_filters']['query'] ), 'bounded 400 row sample disables logging without query mutation' );
+// Real WordPress 7.x uses the constant and has no mutable save_queries property.
+$wpdb = new class { public $queries = array(); };
+assert_native( $c::maybe_capture_native_wpdb_queries() === true
+    && !property_exists($wpdb,'save_queries')
+    && !isset($GLOBALS['frontend_probe_filters']['query']), 'native constant-backed capture requires no invented wpdb property or query mutation' );
+// Model QM_DB clearing raw query rows while native WordPress still logs.
+assert_native( isset($GLOBALS['frontend_probe_filters']['log_query_custom_data']), 'signed probe registers native query hook' );
+$wpdb->queries = array();
+$original = array('provider_data'=>'untouched');
+for($i=0;$i<405;++$i) {
+    $returned=$c::capture_native_probe_query($original, 'SELECT private_marker FROM example', 0.001, 'Provider::load');
+    assert_native($returned===$original,'native query log metadata unchanged');
+}
+$m=new ReflectionMethod($c,'query_performance_profile');
+if(PHP_VERSION_ID<80100)$m->setAccessible(true);
+$profile=$m->invoke(null);
+assert_native($profile['available']===true && $profile['query_rows_observed']===400 && $profile['duplicate_query_count']===399,'bounded native evidence survives QM raw row clearing');
+assert_native($profile['collection_coverage']['state']==='partial_request_observation' && $profile['collection_coverage']['request_effect_absence_proven']===false,'partial observation not presented as whole request');
+assert_native(strpos(json_encode($profile),'private_marker')===false && $profile['raw_sql_returned']===false,'no raw SQL retained in profile');
+assert_native(!isset($GLOBALS['frontend_probe_filters']['log_query_custom_data']),'native logging hook removed at cap');
 echo "NATIVE_FRONTEND_PERFORMANCE_PROBE_PASS\n";

@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Company Dynamic Policy Registry v2
  * Description: Tenant-local, versioned provider policies and deterministic context decisions; native engines retain amount and rendering authority.
- * Version: 2.2.2
+ * Version: 2.2.3
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_Company_Policy_Registry_V2 {
-    public const VERSION = '2.2.2';
+    public const VERSION = '2.2.3';
     public const OPTION = 'mad4b_company_policy_registry_v2';
     private static array $providers = [];
     private static array $last = [];
@@ -328,7 +328,8 @@ final class MAD4B_Company_Policy_Registry_V2 {
                               'after'=>$validated,'actor'=>get_current_user_id(),'at'=>gmdate('c')];
         if(count($store['history'])>60)$store['history']=array_slice($store['history'],-60);
         self::epoch_touch($store,$validated);
-        update_option(self::OPTION,$store,false);
+        if(!update_option(self::OPTION,$store,false))return new WP_Error('policy_write_failed');
+        if(get_option(self::OPTION,null)!==$store)return new WP_Error('policy_write_readback_mismatch');
         do_action('mad4b/policy/invalidate',$validated['policy_id'],$validated['scope'],
                   $validated['scope_id'],$store['revision']);
         do_action('mad4b/policy/revision_saved',$validated,$old,$store['revision']);

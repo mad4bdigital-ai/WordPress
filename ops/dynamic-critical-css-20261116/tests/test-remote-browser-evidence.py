@@ -49,6 +49,16 @@ class Evidence(unittest.TestCase):
         self.assertNotIn('private-secret',json.dumps(r))
         self.assertFalse(r['chromium_executed'])
 
+    def test_source_timeout_telemetry_propagates(self):
+        from types import SimpleNamespace
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        exc=m.remote.SourcePhaseTimeout('https_html',25001)
+        r=m.preparation_failure(args,'source',exc)
+        self.assertEqual(r['qa_state'],'deferred_source_timeout')
+        self.assertEqual(r['source_timeout_phase'],'https_html')
+        self.assertEqual(r['source_timeout_elapsed_ms'],25001)
+        self.assertFalse(r['chromium_executed'])
+        self.assertFalse(r['mutation_performed'])
     def test_source_timeout_is_retryable_before_browser(self):
         from types import SimpleNamespace
         from unittest.mock import patch

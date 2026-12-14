@@ -22,6 +22,10 @@ CONTRACT='mad4b.renderer.remote-qa-queue.v1'
 DEFER={'deferred_resource_budget','deferred_browser_busy','deferred_source_busy'}
 DONE='diagnostic_stages_completed_not_certified'
 SOURCE_TIMEOUT_BACKOFF=(120,240,480)
+SOURCE_TIMEOUT_PHASES=frozenset({
+    'identity_initial','catalog_initial','https_html','css_batch_first',
+    'css_batch_second','catalog_recheck','identity_recheck','snapshot_prepare',
+})
 
 def private_directory(path):
     st=path.stat()
@@ -147,7 +151,7 @@ def tick(queue,state,save,guard,execute,now):
     # Only accept a fixed vocabulary of pre-Chromium diagnostic reasons.
     # Never copy source stderr, and never label a possibly launched browser
     # as a safely retryable preparation failure.
-    for field in ('preparation_phase','preparation_reason'):
+    for field in ('preparation_phase','preparation_reason','source_timeout_phase','source_timeout_elapsed_ms'):
         record.pop(field,None)
     phase=result.get('preparation_phase');reason=result.get('preparation_reason')
     if (record['status'] in ('deferred','hold_diagnostic') and
@@ -159,6 +163,13 @@ def tick(queue,state,save,guard,execute,now):
         summary.update(preparation_phase=phase,preparation_reason=reason)
         record.update(summary)
     if outcome=='deferred_source_timeout' and record['status'] in ('deferred','hold_diagnostic'):
+        timeout_phase=result.get('source_timeout_phase')
+        elapsed=result.get('source_timeout_elapsed_ms')
+        if (isinstance(timeout_phase,str) and timeout_phase in SOURCE_TIMEOUT_PHASES
+                and type(elapsed) is int and 0<=elapsed<=1_100_000):
+            telemetry={'source_timeout_phase':timeout_phase,'source_timeout_elapsed_ms':elapsed}
+            summary.update(telemetry)
+            record.update(telemetry)
         summary['source_timeout_streak']=record['source_timeout_streak']
         if record['status']=='hold_diagnostic':
             summary['reason']='source_timeout_retry_exhausted'
