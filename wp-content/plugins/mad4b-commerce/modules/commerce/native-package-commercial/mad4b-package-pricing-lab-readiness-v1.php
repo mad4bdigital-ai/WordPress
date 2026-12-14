@@ -5,7 +5,7 @@
  * Description: Conditional read-only per-Package/tier hotel, unit and supplier cost gap inventory alongside existing Pricing Lab strategy simulator.
  */
 defined('ABSPATH') || exit;
-require_once __DIR__.'/mad4b-package-stage-sourcing-v1.php';
+if (!class_exists('MAD4B_Package_Stage_Sourcing_V1',false)) require_once __DIR__.'/mad4b-package-stage-sourcing-v1.php';
 if(!class_exists('MAD4B_Package_Pricing_Lab_Readiness_V1',false)){
 final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
     const AJAX='mad4b_package_pricing_lab_read_v1';
@@ -32,7 +32,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
     public static function packages():array {
         $ids=get_posts(['post_type'=>'tours-and-activities',
             'post_status'=>['publish','draft','pending'],
-            'posts_per_page'=>160,'fields'=>'ids','suppress_filters'=>true,
+            'posts_per_page'=>-1,'no_found_rows'=>true,'fields'=>'ids','suppress_filters'=>true,
             'meta_key'=>self::SOURCE,'meta_compare'=>'EXISTS',
             'orderby'=>'ID','order'=>'ASC']);
         $out=[];
@@ -630,7 +630,7 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
         }
         $nativeRates=get_posts(['post_type'=>'tour-rates','fields'=>'ids',
             'post_status'=>['publish','draft','pending'],
-            'posts_per_page'=>80,'suppress_filters'=>true,
+            'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,
             'meta_key'=>'related_tour_id','meta_value'=>(string)$tour]);
         $statuses=[];foreach($nativeRates as $r){$s=(string)get_post_status($r);$statuses[$s]=($statuses[$s]??0)+1;}
         $context=class_exists('MAD4B_Package_Components_Editor_Context_V1',false)
@@ -700,17 +700,14 @@ final class MAD4B_Package_Pricing_Lab_Readiness_V1 {
     public static function assets():void {
         if(!is_admin()||sanitize_key((string)($_GET['page']??''))!=='mad4b-pricing-lab'||
             !self::allowed())return;
-        $assetRoot='plugins/mad4b-platform/legacy-mu-tree/assets/';
-        if(!is_readable(WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.js'))
-            $assetRoot='mu-plugins/assets/';
-        $file=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.js';
-        $style=WP_CONTENT_DIR.'/'.$assetRoot.'mad4b-package-pricing-lab-readiness-v1.css';
+        $file=__DIR__.'/assets/mad4b-package-pricing-lab-readiness-v1.js';
+        $style=__DIR__.'/assets/mad4b-package-pricing-lab-readiness-v1.css';
         if(!is_readable($file)||!is_readable($style))return;
         wp_enqueue_style('mad4b-package-pricing-lab-readiness-v1',
-            content_url($assetRoot.'mad4b-package-pricing-lab-readiness-v1.css'),
+            plugins_url('assets/mad4b-package-pricing-lab-readiness-v1.css',__FILE__),
             [],(string)filemtime($style));
         wp_enqueue_script('mad4b-package-pricing-lab-readiness-v1',
-            content_url($assetRoot.'mad4b-package-pricing-lab-readiness-v1.js'),
+            plugins_url('assets/mad4b-package-pricing-lab-readiness-v1.js',__FILE__),
             [],(string)filemtime($file),true);
         wp_add_inline_script('mad4b-package-pricing-lab-readiness-v1',
             'window.MAD4BPackageCostLab='.wp_json_encode([

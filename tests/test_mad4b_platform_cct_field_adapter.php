@@ -71,7 +71,7 @@ namespace {
     class FixtureRelationManager {public function get_active_relations(){return [44=>new FixtureRelation()];}}
     class FixtureJetEngine {public $relations;public function __construct(){$this->relations=new FixtureRelationManager();}}
     function jet_engine(){return new FixtureJetEngine();}
-    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-package-company-self-supplier-v1.php';
+    require dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-company-self-supplier-v1.php';
     function add_action($hook,$callback,$priority=10,$args=1){return true;}
     function add_filter($hook,$callback,$priority=10,$args=1){return true;}
     require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-field-mapping-discovery-v1.php';
@@ -86,8 +86,8 @@ namespace {
     $child=MAD4B_Field_Mapping_Discovery_V1::field($schema,'cost_schedule.day');
     if(!$child||$child['kind']!=='number'||$child['storage']!=='jetengine_cct_nested'||$child['selectable']||$child['independent_storage'])throw new RuntimeException('CCT_NESTED_FIELD_SCOPE_INVALID');
     if($schema['read_only']!==true||$schema['values_read']!==false||$schema['mutations_performed']!==false)throw new RuntimeException('CCT_DISCOVERY_NOT_READ_ONLY');
-    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-component-rules-v1.php';
-    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-cost-source-registry-v1.php';
+    require dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-cost-component-rules-v1.php';
+    require dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-cost-source-registry-v1.php';
     require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/includes/class-mad4b-cost-source-qualification-v1.php';
     $privateRoot=sys_get_temp_dir().'/mad4b-test-private-evidence-'.bin2hex(random_bytes(5));
     mkdir($privateRoot,0700);
@@ -206,7 +206,7 @@ namespace {
     if(MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($tamperedReceipt,$commercialBinding['context']))throw new RuntimeException('GENERIC_COST_RECEIPT_DOCUMENT_TAMPER_NOT_REJECTED');
     $tamperedContext=$commercialBinding['context'];$tamperedContext['generic_cost_source_evidence']['evidence_binding_sha256']=str_repeat('0',64);
     if(MAD4B_Cost_Source_Qualification_V1::verifyCommercialReceiptBinding($commercialReceipt,$tamperedContext))throw new RuntimeException('GENERIC_COST_RECEIPT_CONTEXT_TAMPER_NOT_REJECTED');
-    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-package-cost-receipt-gate-v1.php';
+    require dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-cost-receipt-gate-v1.php';
     $signingKeys=sodium_crypto_sign_keypair();$signingPublic=sodium_crypto_sign_publickey($signingKeys);$signingSecret=sodium_crypto_sign_secretkey($signingKeys);
     define('MAD4B_COMMERCIAL_RECEIPT_TRUST_V1',['contract'=>'mad4b.commercial-receipt-trust.v1','tenant'=>home_url('/'),'key_id'=>'fixture-commercial-key','public_key_b64'=>base64_encode($signingPublic)]);
     $signingReceipt=$commercialBinding['receipt'];$signingReceipt['availability']=['expires_at'=>gmdate('c',time()+3600)];
@@ -251,7 +251,7 @@ namespace {
     if(count($missingRows)!==1||($missingRows[0]['status']??'')!=='missing'||($missingRows[0]['value']['issue']??'')!=='cct_row_unavailable')
       throw new RuntimeException('CCT_UNREADABLE_LINKED_ROW_WAS_SILENTLY_OMITTED');
     $factory->db::$rows=[(object)['_ID'=>14,'supplier_amount'=>'125.50','supplier_currency'=>'USD']];
-    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-daily-cost-components-v1.php';
+    require dirname(__DIR__).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-daily-cost-components-v1.php';
     $component=MAD4B_Daily_Cost_Components_V1::normalize([
       'day_key'=>'day-1','component_key'=>'guide-source','component_type'=>'registry:'.MAD4B_Cost_Source_Registry_V1::mappingKey($mapping),
       'label'=>'Guide supplier cost','source_ref'=>14,'source_type'=>'native','quantity_source'=>'basis'

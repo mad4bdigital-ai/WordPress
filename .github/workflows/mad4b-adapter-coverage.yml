@@ -477,6 +477,7 @@ jobs:
           php tests/group-plugins/integration/native-package-supplier.php
           php -l tests/test_mad4b_platform_cct_field_adapter.php
           php tests/test_mad4b_platform_cct_field_adapter.php
+          php tests/test_mad4b_platform_cct_field_adapter.php native
 
   isolated-wordpress-browser-acceptance:
     name: Disposable WordPress + MariaDB + Playwright

@@ -314,6 +314,7 @@ final class MAD4B_Company_Policy_Registry_V2 {
         if(count($store['epochs'])>150)$store['epochs']=array_slice($store['epochs'],-150,null,true);
     }
     public static function save(array $input) {
+        if(!current_user_can('manage_options'))return new WP_Error('policy_write_forbidden');
         $store=self::state();
         $id=sanitize_key((string)($input['id']??''));
         $old=$id&&isset($store['rules'][$id])?$store['rules'][$id]:null;
@@ -334,6 +335,7 @@ final class MAD4B_Company_Policy_Registry_V2 {
         return ['rule_id'=>$id,'revision'=>$validated['revision'],'registry_revision'=>$store['revision']];
     }
     public static function rollback(string $id,int $change_id) {
+        if(!current_user_can('manage_options'))return new WP_Error('policy_write_forbidden');
         $store=self::state();$snapshot=null;
         if(!isset($store['rules'][$id]))return new WP_Error('policy_rule_missing');
         foreach(array_reverse($store['history']) as $event)

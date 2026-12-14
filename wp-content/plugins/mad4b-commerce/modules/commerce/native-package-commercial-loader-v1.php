@@ -126,11 +126,32 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/../../legacy-mu-tree/shared-product-core/pricing/rate-planner.php';
                 return true;
             },
+            'MAD4B_Company_Policy_Registry_V2'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-company-policy-registry-v2.php';
+                return true;
+            },
+            'MAD4B_Hotel_Nightly_Cost_Basis_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php';
+                return true;
+            },
+            'MAD4B_Package_Pricing_Lab_Readiness_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php';
+                return true;
+            },
+            'MAD4B_Pricing_Workbench'=>static function():bool {
+                if(!is_readable(__DIR__.'/370-mad4b-pricing-workbench.php'))return false;
+                require_once __DIR__.'/370-mad4b-pricing-workbench.php';
+                return true;
+            },
         ];
         $results=[];
         foreach($plan as $owner=>$load){
             if(class_exists($owner,false)){$results[$owner]='existing_owner';continue;}
             if($owner==='MAD4B_Stay_Layered_Pricing_V1' && function_exists('mad4b_stay_layered_price_preview_v1')){$results[$owner]='partial_provider_conflict';continue;}
+            if($owner==='MAD4B_Company_Policy_Registry_V2'&&(function_exists('mad4b_policy_register_provider')||function_exists('mad4b_policy_resolve'))){$results[$owner]='partial_provider_conflict';continue;}
             if(!$load()){$results[$owner]='provider_missing';continue;}
             $results[$owner]=class_exists($owner,false)?'loaded':'provider_unavailable';
         }

@@ -1,0 +1,39 @@
+<?php
+define('ABSPATH',__DIR__);
+class WP_Error{function __construct(public string $code){}function get_error_code(){return $this->code;}}
+function is_wp_error($v){return $v instanceof WP_Error;}
+function add_action(...$a){}function add_filter(...$a){}
+function current_user_can($c,...$a){return $GLOBALS['actor']&&$c==='manage_options';}
+function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
+function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v;$GLOBALS['writes']++;return true;}
+function get_post_type($id){return $id===11?'local_properties':false;}
+function get_post_meta(...$a){return '';}
+function home_url($p=''){return 'https://fixture.invalid'.$p;}
+function apply_filters($h,$v,...$a){return $h==='abk_entity_map'?$GLOBALS['map']:$v;}
+function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
+function sanitize_text_field($v){return trim($v);}
+function absint($v){return abs((int)$v);}
+function wp_json_encode($v,$f=0){return json_encode($v,$f);}
+function get_current_user_id(){return 7;}
+function do_action(...$a){}
+class FixtureDB{public $prefix='local_';public $posts='local_posts';public $queries=[];function prepare($s,...$args){return [$s,$args];}function get_var($q){$this->queries[]=$q;if($GLOBALS['dbfail'])return null;return str_contains($q[0],'DISTINCT')?3:9;}}
+$wpdb=new FixtureDB();$map=['property_post_type'=>'local_properties','unit_post_type'=>'local_units','rate_post_type'=>'local_rates','relation_id'=>871,'relation_table_suffix'=>'jet_rel_local'];$actor=false;$writes=0;$options=[];$dbfail=false;$n=0;
+function ck($v,$s){if(!$v)throw new RuntimeException($s);$GLOBALS['n']++;echo "PASS $s\n";}
+$p=dirname(__DIR__).'/modules/commerce/';
+require $p.'370-mad4b-pricing-workbench.php';
+$w=MAD4B_Pricing_Workbench::class;
+ck($w::accommodationInventory(11)===['linked_published_units'=>null,'published_site_rates'=>null]&&!$wpdb->queries,'missing map is unknown, not zero inventory');
+require dirname(__DIR__,2).'/accommodation-booking-core/includes/099-entity-map.php';
+$r=$w::accommodationInventory(11);ck($r===['linked_published_units'=>3,'published_site_rates'=>9],'site-specific mapped counts');
+ck(str_contains($wpdb->queries[1][0],'local_jet_rel_local')&&$wpdb->queries[1][1]===[871,11,'local_units']&&$wpdb->queries[0][1]===['local_rates'],'local relation and mapped post types used exactly');
+$before=count($wpdb->queries);ck($w::accommodationInventory(99)['linked_published_units']===null&&count($wpdb->queries)===$before,'wrong property type rejected before SQL');
+$valid=$map;$map['relation_table_suffix']='bad;table';ck($w::accommodationInventory(11)['published_site_rates']===null&&count($wpdb->queries)===$before,'invalid relation map rejected before SQL');
+$map=$valid;$dbfail=true;ck($w::accommodationInventory(11)===['linked_published_units'=>null,'published_site_rates'=>null],'query failure remains unknown');
+require $p.'native-package-commercial/mad4b-company-policy-registry-v2.php';
+$c=MAD4B_Company_Policy_Registry_V2::class;
+ck($c::save([])->get_error_code()==='policy_write_forbidden'&&$c::rollback('fixture',1)->get_error_code()==='policy_write_forbidden'&&!$writes,'direct policy writers deny actor');
+$actor=true;ck($c::save([])->get_error_code()==='policy_provider_unknown'&&!$writes,'authorized caller still requires valid native provider');
+ck($c::rollback('fixture',1)->get_error_code()==='policy_rule_missing'&&!$writes,'rollback requires existing native rule');
+require $p.'native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php';
+ck(!MAD4B_Hotel_Nightly_Cost_Basis_V1::effective(11),'missing original nightly evidence cannot qualify');
+echo "PASS $n assertions\n";
