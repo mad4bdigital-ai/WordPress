@@ -1268,5 +1268,61 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
     ]
+  },
+  "ed441f4e13ba0d74f5f6b211fb3c0e0d7fb7cdabe2093467a199185106b568e3": {
+    "scope": "shared_runtime",
+    "reason": "Native published scope cache retains original governor dependency, local option epochs and scope update hook; failed persistence triggers the original global invalidation fallback without a scope success receipt. Fixture checks missing governor, 64 distinct scopes and failed writes. No new live cache eligibility or authority.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
+    "scope": "shared_runtime",
+    "reason": "Original published itinerary repeater generation update remains scoped to native published itinerary metadata batches, requires enabled governor and clears its temporary origin marker. Fixture verifies unrelated metadata inert, one callback per batch and one generation update. No live cache acceptance inferred.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "3f81fe60945521f09c7b06a6eecd958d76652709dfce9f2d7bee8a83f578ab1f": {
+    "scope": "web_only",
+    "reason": "Existing native pricing cache settings admin handler retains manage_options, nonce and validated local scope checks. A changed configuration must persist and match readback before success redirect. Hermetic fixture exercises the failure path and definition-only caching; the forward contract separately executes failed, mismatched and successful storage modes. No quote cache or live write authority inferred.",
+    "tests": [
+      "tests/cache-pricing-inheritance-owner-hermetic.php"
+    ]
+  },
+  "ee08eb9d5d46a4ee145af63c597ddd8b1c8aaf03ed915d15e4ab5ff262c8e7fa": {
+    "scope": "shared_runtime",
+    "reason": "Byte-exact master governor relocates the original hooks and provider logic with its original profile dependency. Fixture compares exact bytes, verifies single owner, denied group quarantine and original invalidation callback. No fragment activation or live provider certification inferred.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "ba111479e49ebf33711cbdd6f4d65efb89df06d5cd666331ff13c49010d8b89f": {
+    "scope": "shared_runtime",
+    "reason": "Original global invalidation respects scoped admission and retains the safety and fragment generation fallback for unknown origin. Fixture checks both paths and temporary origin cleanup. No new live mutation authority.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
+    "scope": "shared_runtime",
+    "reason": "Original scope epoch uses validated scope identifiers and exact storage readback. Fixture verifies invalid scope rejection, confirmed write and failed persistence. No live storage claim.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "48d0d2bfca9f710a5162acbe20a98b515e4e38b4b3b49891ccb3df237c37e6d4": {
+    "scope": "web_only",
+    "reason": "Original bounded same-origin observation intake checks body size, external cache quota, published local listing, and independently verifies missing attachment before recording deduplicated local metadata. Fixture covers foreign and oversized observations, no backend, unknown widget, verified missing attachment and quota denial. No live browser certification.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
+    ]
+  },
+  "e957661663b85c06929230d4ccce7ec50f267cf302154d15026fbdadce96770b": {
+    "scope": "shared_runtime",
+    "reason": "Native listing media does not consume the historical Central-specific browser readback. Receipt reconciliation remains inert without qualified evidence; fixture verifies absence of any option write. No transferred receipt or live acceptance inferred.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
+    ]
   }
 }

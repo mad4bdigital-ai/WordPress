@@ -132,6 +132,11 @@ require_once __DIR__.'/includes/class-mad4b-native-tour-navigation-loader.php';
 if (class_exists('MAD4B_Native_Tour_Navigation_Loader_V1', false))
     add_action('plugins_loaded', [MAD4B_Native_Tour_Navigation_Loader_V1::class, 'boot'], 8);
 
+// Retain any existing media owner; native provider uses local Elementor data.
+if (!class_exists('MAD4B_Adaptive_Listing_Media',false) && !class_exists('MAD4B_Listing_Media_Diagnostics',false)) {
+    require_once __DIR__.'/modules/presentation/listing-media/module.php';
+}
+
 // Media integrity is a shared service, not a gallery rendering dependency.
 add_action('plugins_loaded',static function():void{
     $loader=__DIR__.'/modules/services/media-integrity/class-mad4b-local-media-integrity-loader.php';
