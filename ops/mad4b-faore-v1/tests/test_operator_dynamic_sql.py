@@ -53,6 +53,12 @@ class NativeOperatorIntegrationTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_untrusted_owner_rejected_without_sql_execution(self):
+        with fixture_owner([self.command],uid=1000),patch.object(OP,"scoped_sql_runtime",return_value=self.target),patch.object(OP,"sql_exec") as execute:
+            with self.assertRaisesRegex(RuntimeError,"UNSAFE_COMMAND_FILE"):
+                OP.preflight(self.args,self.policy)
+            execute.assert_not_called()
+
     def test_no_hardcoded_target_map(self):
         self.assertFalse(hasattr(OP,"TARGETS"))
 

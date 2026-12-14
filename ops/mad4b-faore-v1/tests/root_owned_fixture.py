@@ -13,8 +13,11 @@ class FixtureStat:
 
 def fixture_owner(paths, uid=0):
     expected={Path(path) for path in paths}
-    real_stat=Path.stat
-    def read(path,*args,**kwargs):
-        actual=real_stat(path,*args,**kwargs)
-        return FixtureStat(actual,uid) if path in expected else actual
-    return patch.object(Path,'stat',read)
+    # pathlib implementations differ: lstat may call stat or os.lstat
+    # independently. Cover both while retaining the actual symlink metadata.
+    def wrap(original):
+        def read(path,*args,**kwargs):
+            actual=original(path,*args,**kwargs)
+            return FixtureStat(actual,uid) if path in expected else actual
+        return read
+    return patch.multiple(Path,stat=wrap(Path.stat),lstat=wrap(Path.lstat))
