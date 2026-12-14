@@ -189,6 +189,9 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-package-context-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-rate-language-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-extra-display-loader-v1.php',
+            # Native Cruise Property owner, independently qualified below.
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-loader-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-owner-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
@@ -235,6 +238,14 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_cruise_property_owner_behavior(self):
+        fixture=COM/'tests/native-cruise-property-owner-hermetic.php'
+        self.assertTrue(fixture.is_file())
+        result=subprocess.run(['php',str(fixture)],cwd=ROOT,
+                              capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('PASS 18 assertions',result.stdout)
 
     def test_native_extra_display_owner_behavior(self):
         fixture=ROOT/'tests/mad4b-native-extra-display-loader-hermetic.php'
