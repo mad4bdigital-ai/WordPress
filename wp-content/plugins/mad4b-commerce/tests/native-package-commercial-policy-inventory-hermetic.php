@@ -1,5 +1,5 @@
 <?php
-define('ABSPATH',__DIR__);
+define('ABSPATH',__DIR__);define('ARRAY_A','ARRAY_A');
 class WP_Error{function __construct(public string $code){}function get_error_code(){return $this->code;}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function add_action(...$a){}function add_filter(...$a){}
@@ -7,7 +7,7 @@ function current_user_can($c,...$a){return $GLOBALS['actor']&&$c==='manage_optio
 function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
 function update_option($k,$v,...$a){$GLOBALS['options'][$k]=$v;$GLOBALS['writes']++;return true;}
 function get_post_type($id){return $id===11?'local_properties':false;}
-function get_post_meta(...$a){return '';}
+function get_post_meta($id,$key,$single=true){return $GLOBALS['meta'][$id][$key]??'';}
 function home_url($p=''){return 'https://fixture.invalid'.$p;}
 function apply_filters($h,$v,...$a){return $h==='abk_entity_map'?$GLOBALS['map']:$v;}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
@@ -16,7 +16,7 @@ function absint($v){return abs((int)$v);}
 function wp_json_encode($v,$f=0){return json_encode($v,$f);}
 function get_current_user_id(){return 7;}
 function do_action(...$a){}
-class FixtureDB{public $prefix='local_';public $posts='local_posts';public $queries=[];function prepare($s,...$args){return [$s,$args];}function get_var($q){$this->queries[]=$q;if($GLOBALS['dbfail'])return null;return str_contains($q[0],'DISTINCT')?3:9;}}
+class FixtureDB{public $prefix='local_';public $posts='local_posts';public $postmeta='local_postmeta';public $queries=[];function prepare($s,...$args){return [$s,$args];}function get_results($q,$format){$this->queries[]=$q;return [['property_id'=>11,'rate_id'=>101],['property_id'=>11,'rate_id'=>102],['property_id'=>11,'rate_id'=>103]];}function get_var($q){$this->queries[]=$q;if($GLOBALS['dbfail'])return null;return str_contains($q[0],'DISTINCT')?3:9;}}
 $wpdb=new FixtureDB();$map=['property_post_type'=>'local_properties','unit_post_type'=>'local_units','rate_post_type'=>'local_rates','relation_id'=>871,'relation_table_suffix'=>'jet_rel_local'];$actor=false;$writes=0;$options=[];$dbfail=false;$n=0;
 function ck($v,$s){if(!$v)throw new RuntimeException($s);$GLOBALS['n']++;echo "PASS $s\n";}
 $p=dirname(__DIR__).'/modules/commerce/';
@@ -36,4 +36,11 @@ $actor=true;ck($c::save([])->get_error_code()==='policy_provider_unknown'&&!$wri
 ck($c::rollback('fixture',1)->get_error_code()==='policy_rule_missing'&&!$writes,'rollback requires existing native rule');
 require $p.'native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php';
 ck(!MAD4B_Hotel_Nightly_Cost_Basis_V1::effective(11),'missing original nightly evidence cannot qualify');
+$rule=['id'=>'fixture-native','provider_id'=>'native-rate-arbitration','scope'=>'company','state'=>'draft','values'=>['mode'=>'unambiguous_only']];
+$r=$c::save($rule);ck(is_array($r)&&$r['registry_revision']===1&&$c::state()['rules']['fixture-native']['state']==='draft'&&$writes===1,'authorized native policy draft stored only');
+require $p.'native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php';
+$meta=[101=>['base_amount'=>'100','mad4b_rate_price_kind_v1'=>'cost'],102=>['base_amount'=>'110','mad4b_rate_price_kind_v1'=>'sell'],103=>['base_amount'=>'120','mad4b_rate_price_kind_v1'=>'cost','_qa_disallow_public_checkout'=>true]];
+$m=new ReflectionMethod(MAD4B_Package_Pricing_Lab_Readiness_V1::class,'publishedRateIndex');
+$r=$m->invoke(null,[11=>true],$map);ck($r===[11=>['published'=>2,'cost_entries'=>1]],'lab counts only eligible published non-QA rates and separates cost entries');
+$q=end($wpdb->queries);ck($q[1]===[['local_rates',11]]&&str_contains($q[0],'p.post_type=%s'),'lab inventory queries mapped native rate type');
 echo "PASS $n assertions\n";

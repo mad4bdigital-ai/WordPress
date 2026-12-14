@@ -1232,5 +1232,19 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
+  },
+  "8e2974222b5c747951a315f6fec5f2e8670a8e50cf1d9d8cbbe36d125ebb7ea4": {
+    "scope": "shared_runtime",
+    "reason": "Original company policy registry writer now independently enforces manage_options before native provider validation, revision/history storage and invalidation hooks. Fixture denies unauthorized direct save and rollback, invalid provider and missing rollback target, then stores an explicit authorized draft with exact revision. No pricing publication or live approval inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
+  },
+  "31e5d84a4dca99ef1532fcfa9b3eb2302cfbf281c1b3f95e2daaa7f0e74f026a": {
+    "scope": "shared_runtime",
+    "reason": "Original read-only package lab published rate index uses mapped post type and property IDs and excludes QA references from both inventory and positive cost reference counts. Fixture executes exact mapped SQL and checks published retail versus cost and QA separation. No supplier approval inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
   }
 }
