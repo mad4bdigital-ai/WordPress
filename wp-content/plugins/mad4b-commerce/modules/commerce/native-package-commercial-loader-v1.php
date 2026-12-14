@@ -41,6 +41,36 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/native-package-commercial/mad4b-package-stage-sourcing-v1.php';
                 return true;
             },
+            'MAD4B_Cost_Source_Registry_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-cost-source-registry-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-cost-source-registry-v1.php';
+                return true;
+            },
+            'MAD4B_Entrance_Source_Rates_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-entrance-source-rates-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-entrance-source-rates-v1.php';
+                return true;
+            },
+            'MAD4B_Generic_Cost_Composition_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-generic-cost-composition-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-generic-cost-composition-v1.php';
+                return true;
+            },
+            'MAD4B_Daily_Cost_Components_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-daily-cost-components-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-daily-cost-components-v1.php';
+                return true;
+            },
+            'MAD4B_Guide_Service_Composition_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-guide-service-composition-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-guide-service-composition-v1.php';
+                return true;
+            },
+            'MAD4B_Transport_Start_Price_Roles_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-transport-start-price-roles-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-transport-start-price-roles-v1.php';
+                return true;
+            },
             'MAD4B_Package_Commercial_Cost_Preflight_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php';
@@ -49,6 +79,51 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
             'MAD4B_Package_Supplier_Admission_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-package-supplier-admission-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-package-supplier-admission-v1.php';
+                return true;
+            },
+            'MAD4B_Company_Cost_Source_Admission_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-company-cost-source-admission-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-company-cost-source-admission-v1.php';
+                return true;
+            },
+            'MAD4B_Company_Global_Profit_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-company-global-profit-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-company-global-profit-v1.php';
+                return true;
+            },
+            'MAD4B_Cost_Component_Rules_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-cost-component-rules-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-cost-component-rules-v1.php';
+                return true;
+            },
+            'MAD4B_Entrance_Tariff_Catalog_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-entrance-tariff-catalog-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-entrance-tariff-catalog-v1.php';
+                return true;
+            },
+            'MAD4B_Guide_Taxonomy_Pricing_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-guide-taxonomy-pricing-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-guide-taxonomy-pricing-v1.php';
+                return true;
+            },
+            'MAD4B_Package_Components_Editor_Context_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-package-components-editor-context-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-package-components-editor-context-v1.php';
+                return true;
+            },
+            'MAD4B_Product_Cost_Review_Ledger_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-product-cost-review-ledger-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-product-cost-review-ledger-v1.php';
+                return true;
+            },
+            'MAD4B_Dynamic_Cost_Alerts_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php';
+                return true;
+            },
+            'MAD4B_Rate_Planner'=>static function():bool {
+                if(!is_readable(__DIR__.'/../../legacy-mu-tree/shared-product-core/pricing/rate-planner.php'))return false;
+                require_once __DIR__.'/../../legacy-mu-tree/shared-product-core/pricing/rate-planner.php';
                 return true;
             },
         ];

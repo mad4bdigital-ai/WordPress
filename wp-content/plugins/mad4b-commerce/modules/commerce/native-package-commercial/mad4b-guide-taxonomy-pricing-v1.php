@@ -5,7 +5,7 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
-require_once __DIR__.'/000-mad4b-pricing-page-context.php';
+if (!class_exists('MAD4B_Pricing_Page_Context_V1',false)) require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 
 final class MAD4B_Guide_Taxonomy_Pricing_V1 {
     public const META_BOX='mad4b-guide-language-cost-v1';
@@ -387,10 +387,10 @@ final class MAD4B_Guide_Taxonomy_Pricing_V1 {
         if(!self::permitted())return;
         $page=sanitize_key((string)($_GET['page']??''));
         if(!MAD4B_Pricing_Page_Context_V1::matches($page))return;
-        $file=WPMU_PLUGIN_DIR.'/assets/mad4b-guide-taxonomy-pricing-v1.js';
+        $file=__DIR__.'/assets/mad4b-guide-taxonomy-pricing-v1.js';
         if(!is_readable($file))return;
         wp_enqueue_script('mad4b-guide-taxonomy-pricing-v1',
-            content_url('mu-plugins/assets/mad4b-guide-taxonomy-pricing-v1.js'),[],
+            plugins_url('assets/mad4b-guide-taxonomy-pricing-v1.js',__FILE__),[],
             (string)filemtime($file),true);
         wp_add_inline_script('mad4b-guide-taxonomy-pricing-v1',
             'window.MAD4BGuideTaxPricing='.wp_json_encode([

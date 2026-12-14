@@ -3,7 +3,7 @@
  * Tenant-scoped reference mappings. No receipt signing or commercial price authority.
  */
 defined('ABSPATH') || exit;
-require_once __DIR__.'/000-mad4b-pricing-page-context.php';
+if (!class_exists('MAD4B_Pricing_Page_Context_V1',false)) require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 final class MAD4B_Cost_Source_Registry_V1 {
  const OPTION='mad4b_cost_source_registry_v1';
  const PAGE='mad4b-cost-source-registry';

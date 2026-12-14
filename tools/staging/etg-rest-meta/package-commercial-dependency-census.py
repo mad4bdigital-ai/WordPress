@@ -28,7 +28,7 @@ def main():
         sources[name]=(declared,set(symbol.findall(data))-declared)
         for cls in declared:owners[cls].add(name)
     prefix='wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/'
-    seeds=sorted(name for name in sources if name.startswith(prefix))
+    seeds=sorted(name for name in sources if name.startswith(prefix) or name=='wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php')
     if not seeds:raise SystemExit('NO_SEED_OWNERS')
     queue=collections.deque(seeds)
     visited=set()

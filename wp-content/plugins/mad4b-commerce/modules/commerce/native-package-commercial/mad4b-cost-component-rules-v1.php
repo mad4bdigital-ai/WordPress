@@ -3,7 +3,7 @@
  * Read-only relationship/repeater adapters and draft selection policy. No commercial admission.
  */
 defined('ABSPATH') || exit;
-require_once __DIR__.'/000-mad4b-pricing-page-context.php';
+if (!class_exists('MAD4B_Pricing_Page_Context_V1',false)) require_once __DIR__.'/000-mad4b-pricing-page-context.php';
 final class MAD4B_Cost_Component_Rules_V1 {
  const MODES=['all_required','cheapest_eligible','priority','manual'];
  const ROLES=['required','optional','conditional'];
