@@ -40,8 +40,9 @@ final class ContentSlotTag extends \Elementor\Core\DynamicTags\Tag {
         if ('url' === $type || 'image' === $type) { echo esc_html((string) $value); return; }
         $display=$this->etgValueOrFallback($value);
         if(!$this->etgLiveEnabled()){echo 'html'===$type?wp_kses_post($display):esc_html($display);return;}
-        $open = '<span class="etg-dfsb-live-slot"' . $this->etgBindingAttributes('slot',$id,(string)$this->get_settings('fallback')) . '>';
-        if ('html' === $type) { echo $open . wp_kses_post($display) . '</span>'; }
-        else { echo $open . esc_html($display) . '</span>'; }
+        $tag = 'html' === $type ? 'div' : 'span';
+        $open = '<' . $tag . ' class="etg-dfsb-live-slot"' . $this->etgBindingAttributes('slot',$id,(string)$this->get_settings('fallback')) . '>';
+        if ('html' === $type) { echo $open . wp_kses_post($display) . '</' . $tag . '>'; }
+        else { echo $open . esc_html($display) . '</' . $tag . '>'; }
     }
 }

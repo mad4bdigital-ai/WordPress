@@ -34,7 +34,8 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
         raise ValueError("expected shared neutral compatibility contract missing: write adapter version")
     legacy_write_version = legacy_read_version
     previous_version = matched(r"const\s+PREVIOUS_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "previous read adapter version")
-    if "array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION )" not in read_source:
+    historical_version = matched(r"const\s+HISTORICAL_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "historical read adapter version")
+    if "array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION, self::HISTORICAL_SUPPORTED_VERSION )" not in read_source:
         raise ValueError("expected explicit shared neutral compatibility set missing")
     canonical_version = matched(
         r"define\s*\(\s*'DFSB_VERSION'\s*,\s*'([^']+)'",
@@ -89,8 +90,8 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
         "legacy_option_mirror_present": legacy_shadow,
         "legacy_read_abilities": read_abilities,
         "legacy_write_abilities": write_abilities,
-        "legacy_read_version_compatible": bool(aliases and canonical_version in (legacy_read_version, previous_version)),
-        "legacy_write_version_compatible": bool(aliases and canonical_version in (legacy_write_version, previous_version)),
+        "legacy_read_version_compatible": bool(aliases and canonical_version in (legacy_read_version, previous_version, historical_version)),
+        "legacy_write_version_compatible": bool(aliases and canonical_version in (legacy_write_version, previous_version, historical_version)),
         "safe_to_cutover": False,
         "new_write_authority": False,
         "source_only_audit": True,

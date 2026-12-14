@@ -26,7 +26,7 @@ namespace DynamicFilterSEOBridge\Diagnostics {
 namespace {
     require_once dirname(__DIR__, 2).'/dynamic-filter-seo-bridge/includes/Runtime/OptionMutationGate.php';
     define('ABSPATH',__DIR__);
-    define('DFSB_VERSION',$argv[1]??'0.4.23');
+    define('DFSB_VERSION',$argv[1]??'0.4.24');
     require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Runtime/LegacyOptionMirror.php';
     require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Presentation/ContentSlotRegistry.php';
     $GLOBALS['etg_test_env']='staging';
@@ -95,10 +95,10 @@ namespace {
     });
     $reader=new MAD4B_SCP_DFSB_Adapter();
     $writer=new MAD4B_SCP_DFSB_Write_Adapter();
-    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.23'),'current exact release supported');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'current exact release supported');
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.19'),'previous supported release retained');
-    assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'unknown release denied');
-    if(!in_array(DFSB_VERSION,array('0.4.19','0.4.23'),true)){
+    assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.25'),'unknown release denied');
+    if(!in_array(DFSB_VERSION,array('0.4.19','0.4.23','0.4.24'),true)){
         assert_etg(!$writer->is_available(),'unreviewed writer unavailable');
         assert_etg(!$reader->is_available(),'unreviewed reader unavailable');
         assert_etg(error_etg($reader->slot_plan(array()),'mad4b_etg_dfsb_version_drift'),'unknown read denied before provider access');

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.24 — Archive presentation latency and Elementor ownership
+
+- Render explicitly marked archive headings from validated native context; no hardcoded query or template identity.
+- Preserve identical-state content on transient refresh failure, not on rejected or changed filter states.
+- Avoid inventory catalog construction for native token types, retain custom catalog validation.
+- Leave Elementor container layout and typography under native theme/template ownership; use valid block wrappers for HTML dynamic slots.
+
 ## 0.4.23 — Post metadata publication invalidation lifecycle
 
 - Coalesce metadata-driven publication invalidations by affected post type at WordPress request shutdown, preserving conservative global fallback and the existing Rank Math route/cache keys.

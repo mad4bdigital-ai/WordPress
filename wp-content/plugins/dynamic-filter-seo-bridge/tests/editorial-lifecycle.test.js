@@ -55,3 +55,10 @@ emit('dfsb/ajax-presentation-reset',{group:a,editorial_auto_group:''});
 emit('dfsb/ajax-presentation-start',{group:a});assert.equal(auto['aria-busy'],'true');
 emit('dfsb/ajax-presentation-updated',{provider:'jet-engine',query_id:'tours',result_count_authoritative:true,result_count:1});assert.equal(auto['aria-busy'],'false');
 console.log('PASS: independent explicit/auto/mixed groups, authoritative zero, reset, error, and no self-observing DOM');
+
+// The delivered stylesheet must not take ownership of saved Elementor layout.
+const css=fs.readFileSync(path.join(__dirname,'../assets/css/dfsb-archive-editorial.css'),'utf8');
+assert.ok(!/\.e-con:has\(/.test(css),'Elementor container layout must remain native');
+assert.ok(!/font-size:[^;{}]*!important/.test(css),'no forced editor typography');
+assert.ok(!/text-align:[^;{}]*!important/.test(css),'no forced alignment');
+console.log('PASS: editorial CSS preserves native Elementor layout and typography');

@@ -185,7 +185,7 @@ final class Bootstrap {
         if($needsElementor||$previewElementor){
             $shortcodes=new Shortcodes($provider,$content,$gallery,$evidenceProvider,$this->presentation);add_action('init',array($shortcodes,'register'),20);
             (new DynamicTagRegistrar($this->presentation,$slots,$catalogProvider,$previewContextProvider))->registerHooks();
-            (new ArchiveHeroPreset())->register();
+            (new ArchiveHeroPreset($this->presentation))->register();
             (new ContainerDynamicBackground($this->presentation,$slots))->register();
         }
         if($needsJetEngine||$previewJetEngine){(new ListingIntegration($this->presentation))->register();}

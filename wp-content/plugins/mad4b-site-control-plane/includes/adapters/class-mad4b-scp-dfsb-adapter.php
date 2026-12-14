@@ -16,12 +16,13 @@ if ( ! class_exists( 'MAD4B_SCP_Object_Cache_Diagnostics' ) ) {
 
 final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	const CONTRACT = 'mad4b.etg-dfsb-read-adapter.v1';
-	const SUPPORTED_VERSION = '0.4.23';
-	const PREVIOUS_SUPPORTED_VERSION = '0.4.19';
+	const SUPPORTED_VERSION = '0.4.24';
+	const PREVIOUS_SUPPORTED_VERSION = '0.4.23';
+	const HISTORICAL_SUPPORTED_VERSION = '0.4.19';
 
 	/** Exact reviewed source compatibility; not provider or deployment certification. */
 	public static function supports_neutral_version( $version ) {
-		return in_array( (string) $version, array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION ), true );
+		return in_array( (string) $version, array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION, self::HISTORICAL_SUPPORTED_VERSION ), true );
 	}
 
     const LEGACY_VERSION = '0.4.0-alpha.13';
@@ -121,7 +122,7 @@ final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 		$status['contract'] = self::CONTRACT;
 		$status['supported_bridge_version'] = $this->service_namespace() === '\\ETG\\DynamicFilterSEOBridge\\' ? self::LEGACY_VERSION : self::SUPPORTED_VERSION;
 		$status['supported_etg_version'] = self::LEGACY_VERSION;
-		$status['supported_neutral_versions'] = array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION );
+		$status['supported_neutral_versions'] = array( self::SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION, self::HISTORICAL_SUPPORTED_VERSION );
 		$status['version_compatible'] = $this->is_available();
 		$status['authority_mode'] = 'read_only_non_authorizing';
 		$status['mounted_surface'] = 'mad4b-read';
