@@ -336,6 +336,14 @@ $is_https_target = 'https' === strtolower( (string) wp_parse_url( home_url( '/' 
 $check( isset( $status['portable_readonly_ready'] ) && (bool) $status['portable_readonly_ready'] === (bool) $portable_ready, 'Portable read-only connection truth did not project into connection readiness.' );
 $check( $is_https_target ? ! in_array( 'https_required_for_remote_mcp', $status['remote_preflight_blockers'], true ) : in_array( 'https_required_for_remote_mcp', $status['remote_preflight_blockers'], true ), 'HTTPS remote blocker did not match the disposable target scheme.' );
 $check( isset( $status['oauth_resource_server'] ) && is_array( $status['oauth_resource_server'] ), 'OAuth resource-server truth missing from connection status.' );
+$native_bridge = MAD4B_SCP_OAuth_Resource_Bridge::runtime_identity_status();
+$dynamic_policy = MAD4B_SCP_OAuth_Resource_Bridge::dynamic_local_subject_policy( $native_bridge['issuer'] );
+$check( ( $native_bridge['dynamic_primary_subject_policy'] ?? null ) === $dynamic_policy, 'Bridge dynamic subject policy observation must match the native policy.' );
+$check( ( $status['oauth_resource_server']['dynamic_primary_subject_policy'] ?? null ) === $dynamic_policy, 'Connection readiness must project the native subject policy.' );
+if ( $dynamic_policy && ! empty( $native_bridge['authority_registry_valid'] ) && ! empty( $native_bridge['subject_policy_ready'] ) && ! empty( $native_bridge['wp_user_capable'] ) ) {
+    $check( ! in_array( 'oauth_wp_subject_unconfigured', $status['remote_preflight_blockers'], true ), 'Native dynamic subject mapping must not require a fixed user.' );
+    $check( $status['oauth_resource_server']['wp_user_id'] === (int) $native_bridge['wp_user_id'], 'Diagnostics must not substitute the configured owner for the fixed mapping.' );
+}
 if ( $portable_ready && $is_https_target ) {
     $check( ! empty( $status['remote_endpoint_preflight_ready'] ), 'Portable read-only connection did not make the HTTPS remote endpoint preflight-ready.' );
     foreach ( array( 'oauth_resource_bridge_not_configured', 'oauth_issuer_unconfigured', 'oauth_wp_subject_unconfigured', 'oauth_environment_not_allowed' ) as $blocker ) {

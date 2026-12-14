@@ -35721,6 +35721,70 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Reuse existing controls for exact reviewed source blobs; no execution privilege or deployment authorization established.",
       "review_rationale": "Exact numeric-only successor 0.4.168 to 0.4.169; executable bootstrap unchanged."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-oauth-resource-bridge.php",
+      "source_blob_sha": "ff51d7b3581094cd1fe7e08b9f8e0b13d924cbeb",
+      "prior_source_blob_sha": "7de52a976dd31b9f1344d805601fe60d6ce71c82",
+      "control_ids": [
+        "MCP-01",
+        "OAUTH-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, connection and runtime controls cover this source change; no execution privilege or deployment authorization.",
+      "review_rationale": "Expose and consume the existing native dynamic subject policy for read-only readiness; static mapping and issuer, policy, HTTPS, environment and external evidence checks remain. No authenticated identity or permission callback changed. Final-head CI and live evidence remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-connection-status.php",
+      "source_blob_sha": "2adee7c195b53e59a89af885ed2a63d02740ffa3",
+      "prior_source_blob_sha": "ecf0207feed03681b4ef0c733983c92a40671f43",
+      "control_ids": [
+        "MCP-01",
+        "OAUTH-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-connection-readiness-smoke.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, connection and runtime controls cover this source change; no execution privilege or deployment authorization.",
+      "review_rationale": "Expose and consume the existing native dynamic subject policy for read-only readiness; static mapping and issuer, policy, HTTPS, environment and external evidence checks remain. No authenticated identity or permission callback changed. Final-head CI and live evidence remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "905e233e587bf3fdad85c203d807e0bc8453b28b",
+      "prior_source_blob_sha": "da0a28627384c8f8cca42ab42ee29bc409abaed3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing OAuth, connection and runtime controls cover this source change; no execution privilege or deployment authorization.",
+      "review_rationale": "Numeric-only version successor 0.4.169 to 0.4.170."
     }
   ],
   "code_change_rules": {
