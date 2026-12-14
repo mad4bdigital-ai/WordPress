@@ -36058,6 +36058,28 @@
       "review_rationale": "Writer consumes same exact read adapter version contract; missing adapter or unsupported version remains unavailable. Existing certification, journal, authorization, configuration OFF, revision/fingerprint and undo guards unchanged. Actual native slot storage in isolated fixture, mocked configuration/inventory, tested save/readback/rollback and unjournaled production denial. Source compatibility is not new write authority or provider certification.",
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission.",
       "execution_note": "Direct mapped local regression tests passed. Independent final-head CI and live qualification pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "123aacfcecc54e1ba10d5e3339515310300424ad",
+      "prior_source_blob_sha": "8be314cea22fb879e243da6da4ff1e8d1221b83b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Extend the explicit shared DFSB source compatibility set to 0.4.24, retaining 0.4.23 and 0.4.19. Existing mutation certification and policy gates remain intact. Source regression exercises exact versions and rejects 0.4.25; current runtime fixture uses native slot storage with mocked configuration/inventory. No live qualification or package authorization is inferred.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission.",
+      "execution_note": "37 provider transition tests passed; shared version and native slot fixtures passed on all three exact version inputs, future version denied; marked SSR heading regression uses actual WordPress HTML parser in isolated fixture."
     }
   ],
   "code_change_rules": {
