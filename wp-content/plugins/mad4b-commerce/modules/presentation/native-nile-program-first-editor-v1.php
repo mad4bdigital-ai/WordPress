@@ -48,7 +48,7 @@ final class MAD4B_Nile_Program_First_Editor_V1 {
   $root=get_terms(['taxonomy'=>self::PROGRAM_TAX,'slug'=>self::ROOT_SLUG,'hide_empty'=>false,'parent'=>0,'number'=>2]);
   $rootid=!is_wp_error($root)&&count($root)===1?(int)$root[0]->term_id:0;
   $nile=[];$other=[];
-  $terms=get_terms(['taxonomy'=>self::PROGRAM_TAX,'hide_empty'=>false,'number'=>150]);
+  $terms=get_terms(['taxonomy'=>self::PROGRAM_TAX,'hide_empty'=>false,'number'=>0]);
   if(is_wp_error($terms))return [];
   foreach($terms as $term){
    $id=(int)$term->term_id;
@@ -133,12 +133,16 @@ final class MAD4B_Nile_Program_First_Editor_V1 {
   $id=absint(get_post_meta($tour,'tour_cruise_property_id',true));
   $raw=get_post_meta($tour,'related_program_terms',true);
   if(!is_array($raw))$raw=$raw!==''?[$raw]:[];
+  // Taxonomy links are authoritative; retain valid saved legacy references.
+  $native=wp_get_object_terms($tour,self::PROGRAM_TAX,['fields'=>'ids']);
+  $ids=array_merge(is_wp_error($native)?[]:(array)$native,$raw);
   $programs=[];
-  foreach($raw as $v){$term=get_term(absint($v),self::PROGRAM_TAX);if($term instanceof WP_Term)$programs[]=$term->term_id;}
+  foreach($ids as $v){$term=get_term(absint($v),self::PROGRAM_TAX);if($term instanceof WP_Term)$programs[]=(int)$term->term_id;}
+  $programs=array_values(array_unique($programs));
   $property=class_exists('MAD4B_Tour_Cruise_Property_Field_V1',false)
       ?MAD4B_Tour_Cruise_Property_Field_V1::context($tour):[];
   $rates=get_posts(['post_type'=>'tour-rates','post_status'=>['publish','draft','pending'],
-      'fields'=>'ids','posts_per_page'=>50,'no_found_rows'=>true,'suppress_filters'=>true,
+      'fields'=>'ids','posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true,
       'meta_query'=>[['key'=>'related_tour_id','value'=>(string)$tour,'compare'=>'=']]]);
   return ['tour_id'=>$tour,'is_cruise'=>$mode==='cruise_tour',
    'programs'=>$programs,'property_id'=>$id,'effective_amenities'=>count($property['effective_amenity_ids']??[]),

@@ -43,9 +43,9 @@ final class MAD4B_Cruise_Price_Source_Fallback_V1{
  private static function rateIndex():array{
    if(self::$rateIndex!==null)return self::$rateIndex;
    $ids=get_posts(['post_type'=>'property-rates','post_status'=>'publish','fields'=>'ids',
-     'posts_per_page'=>500,'no_found_rows'=>true,'suppress_filters'=>true]);
+     'posts_per_page'=>-1,'no_found_rows'=>true,'suppress_filters'=>true]);
    self::$rateIndex=[];
-   if(count($ids)>=500)return self::$rateIndex=['__LIMIT__'=>true];
+   if($ids)update_meta_cache('post',$ids);
    foreach($ids as $id){
      $id=(int)$id;$property=(int)get_post_meta($id,'prop_related_property_id',true);
      if($property>0)self::$rateIndex[$property][]=$id;
@@ -200,8 +200,6 @@ final class MAD4B_Cruise_Price_Source_Fallback_V1{
    $end=(new DateTimeImmutable($date,new DateTimeZone('Africa/Cairo')))
       ->modify('+'.$nights.' days')->format('Y-m-d');
    $index=self::rateIndex();
-   $rateIndexIncomplete=isset($index['__LIMIT__']);
-   if($rateIndexIncomplete)$index=[]; // direct fallback must still work
    foreach((array)($index[$property]??[]) as $id){
      $r=self::rate((int)$id,$property,$unit,$date,$end,$persons);
      if($r)$sources[$r['source']][]=$r;
@@ -213,7 +211,6 @@ final class MAD4B_Cruise_Price_Source_Fallback_V1{
    $r=self::direct($property,'property_direct');
    if($r)$sources['property_direct'][]=$r;
    $selection=self::choose($sources);
-   if($rateIndexIncomplete)$selection['warnings'][]='rate_index_limit_direct_fallback_used';
    return self::$cache[$hash]=array_merge($empty,$selection,[
      'date_end_exclusive'=>$end,'source_counts'=>array_map('count',$sources),
      'quote_scope'=>'indicative_only','cost_scope'=>'company_supplier_reference_not_receipt']);
