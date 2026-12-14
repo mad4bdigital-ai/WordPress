@@ -396,13 +396,6 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
     ]
   },
-  "69cb5898668c047332035f4f09154c795e846ff89077ae8d8af4df98141bb731": {
-    "reason": "Existing native Elementor template catalog reconciliation discovers all published Elementor Library and JetEngine documents with saved Elementor source; selector eligibility is derived from authored settings. Preserves existing admin manage_options and non-AJAX entry guard, preview-only path, native option ownership and per-template cache invalidation. Fixture proves uncapped discovery and persistence beyond 48/64, non-mutating preview and exact readback. No new principal, release authority or runtime certification.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/native-elementor-template-css-visibility-hermetic.php"
-    ]
-  },
   "6af53781a7058940cb3fada0ee3396e9e02c7443fb4120e32202ff4cc79e055d": {
     "reason": "Native activation retains existing version and legacy audit option writes; delegates completion to shared schema lifecycle and stops subsequent host binding/Skill phases on error. Fixture runs real activation, tests successful scheduling, fallback and four completion failure cases. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -870,6 +863,13 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
+  "d1aebd8c81cc09fae88b39fda204532bdfacc2d70253ffb38125bf2c30b8f53f": {
+    "reason": "Existing native post-meta save hook invalidates only derived element HTML cache, registers authored style documents across post types excluding revisions, and retains prior short-lived CSS receipt to detect source change before reuse. Fixture checks native cache invalidation and changed-source comparison. No new endpoint or principal.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
     "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
     "scope": "shared_runtime",
@@ -1049,6 +1049,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
+  "fc5f49ca96f5ad7254618fa5959c0c754840d281e58d70f70b9c8651c846f984": {
+    "reason": "Native catalog discovers published documents with actual nonempty Elementor source across post types. Existing admin manage_options and non-AJAX entry guard, preview-only path, native option ownership and targeted cache invalidation preserved. Fixture checks uncapped discovery including a page, nonmutating preview and persisted readback; no new authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "fd49f4e7785b9290b2595866565c34c0e95d238a57e10b49827c0d5fc507137d": {
