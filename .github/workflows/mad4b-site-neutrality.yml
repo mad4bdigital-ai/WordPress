@@ -81,3 +81,15 @@ jobs:
           node ops/dynamic-critical-css-20261116/tests/test-ordered-assembly-import.js
       - name: Native asset scope, transport and browser admission parity
         run: python3 -B -m unittest discover -s ops/native-asset-qualification-v1/tests -p 'test_*.py' -v
+
+  faore-stdio-diagnostics:
+    name: FAORE STDIO transport and scope regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: STDIO diagnostic and read-only contracts
+        run: python3 -B -m unittest discover -s ops/mad4b-faore-v1/tests -p 'test_stdio*.py' -v
