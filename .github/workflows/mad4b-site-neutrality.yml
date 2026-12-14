@@ -85,6 +85,15 @@ jobs:
           python3 -B -m unittest test_optional_wpcli_scheduler test_child_scheduler test_observation_scheduler test_shared_order test_native_priority test_scheduler_adaptive_fairness test_execution_dependency_review test_publish_execution_dependency_review
       - name: Native asset scope, transport and browser admission parity
         run: python3 -B -m unittest discover -s ops/native-asset-qualification-v1/tests -p 'test_*.py' -v
+      - name: Native Lazy loaded runtime owner and source binding
+        run: |
+          python3 -B ops/native-lazy-auto-coverage-20261116/tests/test-runtime-owner-review.py
+          python3 -B ops/native-lazy-auto-coverage-20261116/tests/test-auto-admission-source.py ops/native-lazy-auto-coverage-20261116
+          python3 -B ops/native-lazy-auto-coverage-20261116/tests/test-auto-coverage-contract.py ops/native-lazy-auto-coverage-20261116
+          bash -n ops/native-lazy-auto-coverage-20261116/verify-runtime-owners.sh
+          bash -n ops/native-lazy-auto-coverage-20261116/run-auto-coverage-discovery.sh
+          bash -n ops/native-lazy-auto-coverage-20261116/run-auto-coverage-admission.sh
+          bash -n ops/native-lazy-auto-coverage-20261116/run-cohort-qa.sh
 
   faore-stdio-diagnostics:
     name: FAORE STDIO transport and scope regression

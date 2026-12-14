@@ -1,0 +1,24 @@
+// WP-CLI eval source: read-only, no certificate, no deployment.
+$groups = [
+ 'lazy' => ['mad4b_secondary_grid_lazy_ajax_parity_proven','mad4b_secondary_grid_lazy_parent_condition_proven'],
+ 'governor' => ['mad4b_render_query_generation_for_id','mad4b_render_query_market_identity','mad4b_render_query_sensitive_semantics'],
+];
+$root = realpath(ABSPATH);
+$owners = [];
+foreach ($groups as $group => $functions) {
+ foreach ($functions as $name) {
+  if (!function_exists($name)) { WP_CLI::error('RUNTIME_OWNER_FUNCTION_UNAVAILABLE'); }
+  $ref = new ReflectionFunction($name);
+  $file = $ref->getFileName();
+  $real = is_string($file) ? realpath($file) : false;
+  if (!$root || !$real || $real !== $file || strpos($real,$root.'/') !== 0) {
+   WP_CLI::error('RUNTIME_OWNER_PATH_UNVERIFIED');
+  }
+  $digest = hash_file('sha256',$real);
+  if (!$digest) { WP_CLI::error('RUNTIME_OWNER_DIGEST_UNAVAILABLE'); }
+  $owners[$group][$name] = ['path'=>substr($real,strlen($root)+1),'sha256'=>$digest];
+ }
+}
+echo wp_json_encode(['contract'=>'mad4b.native-lazy.runtime-owner-observation.v1',
+ 'root'=>$root,'origin'=>rtrim(home_url('/'),'/'),'environment'=>wp_get_environment_type(),
+ 'owners'=>$owners,'publication_authorized'=>false,'mutation_performed'=>false]),"\n";

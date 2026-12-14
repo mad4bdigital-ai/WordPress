@@ -22,11 +22,7 @@ if awk -v l="$load" 'BEGIN{exit !(l>=5.6)}'; then
  echo 'SKIP: browser QA resource ceiling reached';exit 0
 fi
 test -e "$REPORT/latest"
-for file in mad4b-secondary-listing-lazy.php mad4b-render-query-governor.php;do
- a=$(sha256sum "$SRC/wp-content/mu-plugins/$file"|cut -d' ' -f1)
- b=$(sha256sum "$LIVE/wp-content/mu-plugins/$file"|cut -d' ' -f1)
- test "$a" = "$b" || { echo "HOLD source/live mismatch $file";exit 8; }
-done
+bash "$APP/verify-runtime-owners.sh" "$SRC" "$LIVE" "$PHP" "https://tours.dev.mad4b.com" staging
 for name in prepare-cohort-probe.py browser-prove-new-cohort.cjs issue-browser-certified-cohort.php run-cohort-qa.sh discover-public-listings.php css-epoch-quiescence.py;do
  test -r "$APP/$name"
 done
