@@ -524,6 +524,10 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             return;
         }
         if (is_file($path))return; // Actual vendor CSS always wins.
+        // The receipt is optional. Restricted hosts may disable link().
+        // Without atomic no-clobber publication, leave Elementor's native
+        // lifecycle untouched rather than create a partial or overwrite CSS.
+        if (!function_exists('link'))return;
         $klass='Elementor\Modules\DesignSystemSync\Classes\Stylesheet_Manager';
         if (!class_exists($klass))return;
         $sheet=new $klass();
