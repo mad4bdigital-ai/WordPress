@@ -1375,13 +1375,14 @@ final class MAD4B_SCP_Self_Update {
         }
         if ( ! $allow_network || ! function_exists( 'wp_safe_remote_get' ) ) return 'unknown';
 
-        // Do not use caller-provided URLs, a mutable branch, or an unbounded
-        // GitHub response. Even HTTP 200 with invalid/truncated JSON is UNKNOWN.
+        // Compare immutable commits in the fixed repository. per_page limits
+        // commit details per response, not ancestry depth. Do not truncate valid
+        // JSON by byte count: the first page can include large file metadata.
+        // Invalid or incomplete JSON remains UNKNOWN.
         $url = 'https://api.github.com/repos/mad4bdigital-ai/WordPress/compare/'
             . $installed . '...' . $offered . '?per_page=1';
         $response = wp_safe_remote_get( $url, array(
             'timeout' => 7, 'redirection' => 0, 'sslverify' => true,
-            'limit_response_size' => 262145,
             'headers' => array(
                 'Accept' => 'application/vnd.github+json',
                 'User-Agent' => 'MAD4B-Exact-Native-Release-Lineage',
@@ -1397,7 +1398,6 @@ final class MAD4B_SCP_Self_Update {
             $probe_url = 'https://api.github.com/repos/mad4bdigital-ai/WordPress/commits/' . $installed;
             $probe = wp_safe_remote_get( $probe_url, array(
                 'timeout' => 7, 'redirection' => 0, 'sslverify' => true,
-                'limit_response_size' => 2049,
                 'headers' => array(
                     'Accept' => 'application/vnd.github+json',
                     'User-Agent' => 'MAD4B-Exact-Native-Release-Lineage',
@@ -1410,7 +1410,7 @@ final class MAD4B_SCP_Self_Update {
         }
         if ( 200 !== $http_code ) return 'unknown';
         $body = wp_remote_retrieve_body( $response );
-        if ( ! is_string( $body ) || strlen( $body ) < 10 || strlen( $body ) > 262144 )
+        if ( ! is_string( $body ) || '' === trim( $body ) )
             return 'unknown';
         $data = json_decode( $body, true );
         if ( ! is_array( $data ) || ! isset( $data['status'], $data['ahead_by'], $data['behind_by'] )
