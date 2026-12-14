@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import subprocess
 
 root = Path(__file__).resolve().parents[1]
 server = (root / 'includes' / 'class-mad4b-scp-local-oauth-server.php').read_text(encoding='utf-8')
@@ -190,6 +191,10 @@ if refresh_normalize not in refresh_body:
     raise SystemExit('refresh-token exchange lost exact client-bound scope normalization')
 if refresh_body.index(refresh_normalize) > refresh_body.index(refresh_rotate):
     raise SystemExit('refresh-token scope normalization must fail closed before token rotation')
+assert refresh_body.index('Refresh token binding does not match.') < refresh_body.index('Refresh token replay detected;')
+assert refresh_body.index('$prepared_access = self::mint_access_token') < refresh_body.index(refresh_rotate)
+assert refresh_body.index('is_wp_error( $prepared_access )') < refresh_body.index(refresh_rotate)
+assert 'false, $replacement, $prepared_access' in refresh_body
 
 for forbidden in [
     'registration_endpoint',
@@ -489,3 +494,9 @@ if "self::status()" in effective_for_protocol:
 # Consent can POST same-origin and follow 302 only to a client-registered callback.
 assert 'consent_form_action_sources( $validated )' in server, 'OAuth consent CSP not derived from verified redirect'
 assert 'self::redirect_uri_allowed( $client, $uri )' in server, 'Unregistered redirect may enter CSP'
+
+# Execute original exchange logic against an isolated ledger and unavailable signing key.
+result = subprocess.run(["php", str(root / "tests/oauth-refresh-retry-continuity-hermetic.php")], capture_output=True, text=True, check=True)
+if result.stdout.strip() != "OAuth refresh retry continuity: 10 cases PASS":
+    raise SystemExit("OAuth refresh retry behavioral receipt missing")
+print(result.stdout.strip())

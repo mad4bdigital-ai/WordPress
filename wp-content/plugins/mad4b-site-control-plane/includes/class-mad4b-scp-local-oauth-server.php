@@ -1037,12 +1037,13 @@ final class MAD4B_SCP_Local_OAuth_Server {
 		if ( '' === $token || '' === $client_id || '' === $resource ) self::send_oauth_error( 'invalid_request', 'Refresh-token exchange is incomplete.', 400 );
 		$row = MAD4B_SCP_Local_OAuth_Store::get_refresh_token( hash( 'sha256', $token ) );
 		if ( ! is_array( $row ) ) self::send_oauth_error( 'invalid_grant', 'Refresh token is invalid.', 400 );
+		// Validate the exact client and resource before allowing replay handling to revoke a family.
+		if ( ! hash_equals( (string) $row['client_id'], $client_id ) || ! hash_equals( (string) $row['resource'], $resource ) || ! self::resource_allowed( $resource ) ) self::send_oauth_error( 'invalid_grant', 'Refresh token binding does not match.', 400 );
 		if ( ! empty( $row['used_at'] ) ) {
 			MAD4B_SCP_Local_OAuth_Store::revoke_family( (string) $row['family_id'], gmdate( 'Y-m-d H:i:s' ) );
 			self::send_oauth_error( 'invalid_grant', 'Refresh token replay detected; token family revoked.', 400 );
 		}
 		if ( ! empty( $row['revoked_at'] ) || strtotime( (string) $row['expires_at'] . ' UTC' ) < time() ) self::send_oauth_error( 'invalid_grant', 'Refresh token is expired or revoked.', 400 );
-		if ( ! hash_equals( (string) $row['client_id'], $client_id ) || ! hash_equals( (string) $row['resource'], $resource ) || ! self::resource_allowed( $resource ) ) self::send_oauth_error( 'invalid_grant', 'Refresh token binding does not match.', 400 );
 		if ( ! self::stored_site_identity_matches( $row ) ) {
 			MAD4B_SCP_Local_OAuth_Store::revoke_family( (string) $row['family_id'], gmdate( 'Y-m-d H:i:s' ) );
 			self::send_oauth_error( 'invalid_grant', 'Refresh token belongs to a previous Site Profile identity.', 400 );
@@ -1050,6 +1051,10 @@ final class MAD4B_SCP_Local_OAuth_Server {
 		if ( ! self::user_authorized( (int) $row['wp_user_id'] ) ) self::send_oauth_error( 'access_denied', 'WordPress subject is no longer authorized.', 403 );
 		$scopes = self::normalize_scopes( (string) $row['scope'], $resource, $client_id );
 		if ( is_wp_error( $scopes ) ) self::send_oauth_error( 'invalid_scope', 'Stored scope binding is invalid.', 500 );
+		// Prepare the signed access token before consuming the existing refresh token.
+		// A transient signing failure must not invalidate an otherwise valid grant.
+		$prepared_access = self::mint_access_token( $client_id, (int) $row['wp_user_id'], $resource, $scopes );
+		if ( is_wp_error( $prepared_access ) ) self::send_oauth_error( 'server_error', 'Unable to sign access token.', 500 );
 		$replacement = self::random_token( 48 );
 		if ( is_wp_error( $replacement ) ) self::send_oauth_error( 'server_error', 'Unable to rotate refresh token.', 500 );
 		$replacement_hash = hash( 'sha256', $replacement );
@@ -1074,11 +1079,11 @@ final class MAD4B_SCP_Local_OAuth_Server {
 			MAD4B_SCP_Local_OAuth_Store::revoke_family( (string) $row['family_id'], gmdate( 'Y-m-d H:i:s' ) );
 			self::send_oauth_error( 'server_error', 'Unable to persist rotated refresh token.', 500 );
 		}
-		self::issue_token_response( $client_id, (int) $row['wp_user_id'], $resource, $scopes, false, $replacement );
+		self::issue_token_response( $client_id, (int) $row['wp_user_id'], $resource, $scopes, false, $replacement, $prepared_access );
 	}
 
-	private static function issue_token_response( $client_id, $wp_user_id, $resource, array $scopes, $allow_new_refresh, $rotated_refresh = '' ) {
-		$access = self::mint_access_token( $client_id, $wp_user_id, $resource, $scopes );
+	private static function issue_token_response( $client_id, $wp_user_id, $resource, array $scopes, $allow_new_refresh, $rotated_refresh = '', $prepared_access = null ) {
+		$access = null === $prepared_access ? self::mint_access_token( $client_id, $wp_user_id, $resource, $scopes ) : $prepared_access;
 		if ( is_wp_error( $access ) ) self::send_oauth_error( 'server_error', 'Unable to sign access token.', 500 );
 		$response = array(
 			'access_token' => $access,
