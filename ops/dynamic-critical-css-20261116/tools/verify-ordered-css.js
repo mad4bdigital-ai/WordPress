@@ -118,7 +118,7 @@ if(require.main===module){
                 widths,pass:results.every(x=>x.pass),results,
                 css_certificate_issued:false,html_delivery_activated:false};
   fs.writeFileSync(path.join(OUT,'browser-parity.json'),JSON.stringify(report,null,2));
-  if(!report.pass)process.exitCode=2;
-})().catch(e=>{console.error('ORDERED_CSS_QA_HOLD',String(e).slice(0,300));process.exitCode=4});
+  if(!report.pass){console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));process.exitCode=2;}
+})().catch(e=>{console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));console.error('ORDERED_CSS_QA_HOLD',String(e).slice(0,300));process.exitCode=4});
 
 }
