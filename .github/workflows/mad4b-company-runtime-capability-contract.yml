@@ -9,6 +9,8 @@ on:
       - 'wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-cruise-commercial-dependencies-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php'
+      - 'wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php'
+      - 'tests/native-package-commercial-relocation-hermetic.php'
       - 'tests/group-plugins/integration/native-package-supplier.php'
       - 'tests/package-cost-source-reconciliation-hermetic.php'
       - 'wp-content/mu-plugins/004-mad4b-rate-authoring.php'
@@ -110,6 +112,7 @@ jobs:
             php wp-content/plugins/mad4b-commerce/tests/property-accommodation-type-contract.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php existing
+            php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php
             php tests/group-plugins/integration/native-package-supplier.php native
             php tests/package-cost-source-reconciliation-hermetic.php native
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/native-property-cruise-runs-v1.php

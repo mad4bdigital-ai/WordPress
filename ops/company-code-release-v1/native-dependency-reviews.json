@@ -1057,5 +1057,40 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
     ]
+  },
+  "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
+    "scope": "web_only",
+    "reason": "Exact migrated meal save preserves mapped post identity, edit_post, object-bound nonce, supported board validation and explicit override storage. Fixture tests denied actor, bad nonce, foreign object, invalid board and authorized one-field update. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
+  "13eb75c14afca3f196bbe07e1e88c6e9db3080edfc863e76fc0ca27179eaac02": {
+    "scope": "shared_runtime",
+    "reason": "Exact relocated hotel discovery remains read-only with native map table and relation identity, exact destination taxonomy and object-scoped editor links. Removing catalog caps changes completeness, not authority. Original integration fixture runs on relocated owner and checks mapped relation, draft discovery and denied/permitted editor links. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "tests/native-package-commercial-relocation-hermetic.php"
+    ]
+  },
+  "e2df057428390b5e1af4323cd236414580defebc7fa47f3b114f2172a6f2dca8": {
+    "scope": "shared_runtime",
+    "reason": "Exact original entrance intake retains actor and exact digest checks, native daily-cost lock, fresh source review, receipt authority and slot CAS/readback. Boundary fixture tests denied actor, partial capability, invalid digest, busy lock and missing native provider with no field writes; lock released. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
+  "3afd3cb8ab91dd285e5850d6258fe7b7616f2074698bea82db4fef08a106f3dd": {
+    "scope": "shared_runtime",
+    "reason": "Exact original accommodation receipt intake retains commerce and per-tour capability, published scope, original lock, fresh preview and exact previous binding, guarded update and readback. Boundary fixture denies unauthorized/partial actor, malformed digest, busy lock and missing guard, with no writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
+  "2af74ac22744aff1648e72f0364aece98d10b78fcc2f552fe224d7391f124883": {
+    "scope": "shared_runtime",
+    "reason": "Exact original road receipt intake retains tour and rate edit checks, original transportation assignment lock, native route/source review, authority, exact slot preview and readback. Boundary fixture tests actor, partial capability, digest, lock and missing native scope denial without writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
   }
 }
