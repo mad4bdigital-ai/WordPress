@@ -11,11 +11,11 @@ $GLOBALS['responses'] = [];
 $GLOBALS['calls'] = [];
 function wp_safe_remote_get($url,$options) {
   $prefix='https://api.github.com/repos/mad4bdigital-ai/WordPress/';
-  if (strpos($url,$prefix)!==0 || !isset($options['sslverify']) || $options['sslverify']!==true || $options['redirection']!==0 || !in_array($options['limit_response_size'],[262145,2049],true))
+  if (strpos($url,$prefix)!==0 || !isset($options['sslverify']) || $options['sslverify']!==true || $options['redirection']!==0 || ($options['timeout']??null)!==7 || array_key_exists('limit_response_size',$options))
     throw new RuntimeException('Untrusted repository or network options');
   if (strpos($url,$prefix.'compare/')!==0 && strpos($url,$prefix.'commits/')!==0)
     throw new RuntimeException('Unexpected GitHub endpoint');
-  $GLOBALS['calls'][]=['url'=>$url,'limit'=>$options['limit_response_size']];
+  $GLOBALS['calls'][]=['url'=>$url,'options'=>$options];
   if (!count($GLOBALS['responses'])) throw new RuntimeException('Unexpected network request');
   return array_shift($GLOBALS['responses']);
 }
@@ -30,7 +30,8 @@ $GLOBALS['responses']=[['code'=>404,'body'=>'Not Found'],['code'=>422,'body'=>'N
 valid($class::native_source_relationship($current,$target)==='installed_source_unresolvable','404+422 must classify orphaned installed SHA');
 valid(count($GLOBALS['calls'])===2,'Only bounded read-only immutable GitHub checks are permitted');
 valid(strpos($GLOBALS['calls'][1]['url'],'/commits/'.str_repeat('a',40))!==false,'Installed SHA must be immutable probe target');
-valid($GLOBALS['calls'][1]['limit']===2049,'Probe must remain response-size bounded');
+valid(!array_key_exists('limit_response_size',$GLOBALS['calls'][1]['options']),'Immutable probe must not truncate valid response');
+valid($GLOBALS['calls'][1]['options']['timeout']===7,'Immutable probe must remain time bounded');
 $fixture=sys_get_temp_dir().'/etg-orphan-readonly-'.bin2hex(random_bytes(8)).'/';
 mkdir($fixture,0700);
 define('MAD4B_SCP_DIR',$fixture);
@@ -49,7 +50,10 @@ $GLOBALS['responses']=[['code'=>404,'body'=>'Not Found'],['code'=>422,'body'=>'N
 valid(is_wp_error($admit->invoke(null,$target,'wordpress_admin_plugin_update')),'Native upgrade must fail closed on orphaned installed SHA');
 $GLOBALS['responses']=[['code'=>404,'body'=>'Not Found'],['code'=>404,'body'=>'Not Found']];
 valid($class::native_source_relationship($current,$target)==='unknown','Opaque 404 must not claim known missing SHA');
-$GLOBALS['responses']=[['code'=>200,'body'=>json_encode(['status'=>'ahead','ahead_by'=>2,'behind_by'=>0])]];
+$full=json_encode(['status'=>'ahead','ahead_by'=>288,'behind_by'=>0,'files'=>[['patch'=>str_repeat('x',1259653)]]]);
+$GLOBALS['responses']=[['code'=>200,'body'=>substr($full,0,262145)]];
+valid($class::native_source_relationship($current,$target)==='unknown','Truncated compare must remain unknown');
+$GLOBALS['responses']=[['code'=>200,'body'=>$full]];
 valid($class::native_source_relationship($current,$target)==='target_ahead','Verified ancestry still accepted');
 $GLOBALS['responses']=[['code'=>429,'body'=>'Rate limit']];
 $other=$target;$other['source_commit_sha']=str_repeat('c',40);
