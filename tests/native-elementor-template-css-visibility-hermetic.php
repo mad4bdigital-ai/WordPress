@@ -1,5 +1,6 @@
 <?php
 namespace Elementor {
+    class Plugin {}
     class Element_Base {
         public int $calls=0;
         public bool $throw=false;
@@ -45,8 +46,31 @@ namespace {
     function metadata_exists($type,$id,$key){return isset($GLOBALS['meta'][$id][$key]);}
     function delete_post_meta($id,$key){unset($GLOBALS['meta'][$id][$key]);return true;}
     function get_post_meta($id,$key,$single){if(isset($GLOBALS['meta'][$id][$key]))return $GLOBALS['meta'][$id][$key];if($key!=='_elementor_data')return '';return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
-    function home_url($path=''){return 'https://fixture.invalid'.$path;}
+    function home_url($path=''){return ($GLOBALS['fixture_origin']??'https://fixture.invalid').$path;}
     function wp_style_is($handle,$status){return ($GLOBALS['printed_styles'][$handle]??false)&&$status==='done';}
+    function wp_get_environment_type(){return 'staging';}
+    function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
+    function wp_cache_delete(...$args){return true;}
+    function update_post_meta($id,$key,$value){$GLOBALS['meta'][$id][$key]=$value;return true;}
+    function get_post($id){return (object)['ID'=>$id,'post_type'=>get_post_type($id),'post_status'=>'publish'];}
+    function add_option($key,$value,...$args){if(isset($GLOBALS['options'][$key]))return false;return update_option($key,$value);}
+    function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+    function is_preview(){return false;}
+    function is_singular($type){return $type==='tours-and-activities';}
+    function esc_attr($value){return htmlspecialchars($value,ENT_QUOTES);}
+    function wp_next_scheduled($hook){return false;}
+    function wp_schedule_single_event(...$args){return true;}
+    class WP_Error {
+        public function __construct(public string $code,public string $message=''){}
+        public function get_error_code(){return $this->code;}
+    }
+    class WP_CLI {
+        public static function add_command(...$args){}
+        public static function error($message){throw new RuntimeException($message);}
+        public static function line($message){$GLOBALS['cli_report']=json_decode($message,true);}
+    }
+    class MAD4B_SCP_Policy {public static function can_mutate(){return true;}}
+
     function is_admin(){return $GLOBALS['is_admin']??false;}
     function current_user_can($cap){return $cap==='manage_options'&&($GLOBALS['manage_options']??false);}
     function wp_doing_ajax(){return $GLOBALS['is_ajax']??false;}
@@ -272,6 +296,39 @@ namespace {
     }
     check($valid&&$reads>0,'concurrent atomic writers and reader never expose partial bytes');
     check(count(glob($dir.'/.mad4b-native-css-*'))===0,'concurrent temporary files removed');
+    // Exercise the two actual compatibility callers with the shared publisher.
+    $GLOBALS['fixture_origin']='https://tours.dev.mad4b.com';
+    $GLOBALS['is_admin']=false;
+    $GLOBALS['options']['elementor_css_print_method']='external';
+    require WP_PLUGIN_DIR.'/mad4b-commerce/modules/commerce/312-mad4b-rate-css-resilience.php';
+    $rate=MAD4B_Rate_CSS_Resilience_V1::class;
+    $target=$rate::TARGET;
+    $GLOBALS['options']['mad4b_scp_brand_context_profile_v1']=['site_uuid'=>$rate::UUID];
+    $rateFile=$dir.'/post-'.$target.'.css';
+    $rateCss=str_repeat('.elementor-56197 .elementor-element-2d192ba .jet-toggle__label-text{color:blue}',80);
+    file_put_contents($rateFile,$rateCss);
+    $GLOBALS['meta'][$target]['_elementor_css']=['status'=>'file'];
+    check($rate::canonical_css()===$rateCss,'legacy rate owner resolves native external CSS');
+    $GLOBALS['printed_styles']['elementor-post-'.$target]=true;
+    ob_start();$rate::render();$html=ob_get_clean();
+    check($html==='','legacy shadow not duplicated when native CSS already delivered');
+    $GLOBALS['printed_styles']['elementor-post-'.$target]=false;
+    ob_start();$rate::render();$html=ob_get_clean();
+    check(str_contains($html,'mad4b-rate-css-shadow'),'legacy fallback retained when native delivery not observed');
+    $GLOBALS['native_content']=$rateCss;
+    $result=$rate::refresh();
+    check(is_array($result)&&$result['ok']&&$result['sha256']===hash('sha256',$rateCss),'legacy refresh calls shared native publication and verifies readback');
+    unlink($rateFile);
+    define('WP_CLI',true);
+    require WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/380-mad4b-elementor-css-native-reconcile.php';
+    $cli=new MAD4B_Elementor_CSS_Native_Reconcile_CLI();
+    $GLOBALS['native_content']=str_repeat('.elementor-element-child{display:grid}',10);
+    $GLOBALS['meta'][1]['_elementor_css']=['status'=>'file'];
+    $cli->reconcile([],['origin'=>home_url('/'),'ids'=>'1','only-ids'=>true,'apply'=>true,'expected-kit-css-sha256'=>hash('sha256','')]);
+    check($GLOBALS['cli_report']['applied_ids']===[1]&&$GLOBALS['cli_report']['readback_verified'],'existing CLI reconciliation uses shared writer and verifies exact readback');
+    file_put_contents($file,'stale');
+    $result=MAD4B_Elementor_CSS_Native_Reconcile_CLI::after_wpml_publication(1);
+    check(is_array($result)&&$result['regenerated']&&$result['independent_native_readback'],'WPML post-publication uses shared writer and verifies readback');
     unlink($file);rmdir($dir);
 
 

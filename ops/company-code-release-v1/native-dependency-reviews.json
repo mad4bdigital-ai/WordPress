@@ -6,6 +6,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "035008e2d082f3b0b6eb5c16b506415c9c9282f2f02bd3597c21b6ffabe798ea": {
+    "reason": "Existing CLI reconciliation uses shared native publisher with preview source revision, existing origin and explicit apply/source checks preserved. Actual caller fixture exercises one-document apply and exact readback.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
     "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
     "scope": "shared_runtime",
@@ -440,6 +447,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php"
     ]
   },
+  "73ca6e7bb1cd9077e0d3ab326e37378a3caba15585aaa5999e9f15b4b3a6c349": {
+    "reason": "Existing source lifecycle additionally observes native Elementor page settings changes, with targeted derived element cache invalidation and prior receipt retained. Fixture checks parent dependency revision, Kit revision and editor cache invalidation.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
   "7679a6782ca3d494b9dadc9e526daee48d5d25ce29adf5e55f6c059d61556166": {
     "reason": "Activation delegates to existing native schema owner under manage_options; fixture tests unauthorized context, installer failure, successful activation and idempotence without certifying live installation.",
     "scope": "shared_runtime",
@@ -534,6 +548,13 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "933ac4866c9a5b7c8a45e686b02b3b24f4d89a96e21c8acc6eeff14f35220d99": {
+    "reason": "Existing bound rate CSS refresh uses the shared native compiler, source revision and atomic publisher. Existing site binding and scheduled entry retained; real caller fixture exercises native external readback and fallback suppression only when native delivery observed.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
@@ -667,13 +688,6 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/presentation-recheck-native-events-hermetic.php"
-    ]
-  },
-  "a437bb499e53912b2840600da99d183884fad6a8ccbcc16adee3e87f141d132c": {
-    "reason": "Existing source metadata lifecycle moved to Platform with duplicate hook registration prevented. Derived per-document element cache invalidation and source-bound receipt comparison preserved. Fixture verifies cache invalidation, changed source and single owner.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "a48b996c9de3f5ba865bbca5e6104e546563091e2d00c25dbb4020ccc2500207": {
@@ -935,6 +949,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
+    ]
+  },
+  "e0c947490b4e8750d9084a94c88970f42984833d1ab9a06711c718e4a3d0ea13": {
+    "reason": "Existing WPML post-publication native CSS operation uses the shared locked publisher and source revision. Existing CLI, origin, policy and actor guards retained. Actual caller fixture exercises regeneration and independent readback; no new principal.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
   "e1137946f67749a6fb2cacd5f307bd00c867d3ec856cce2ca3a9738e65826a05": {
