@@ -52,11 +52,14 @@ hints, never a CSS byte or revision proof.
 
 The proposed route goes to the existing ordered Renderer capture/assembly/
 verification pipeline, not the old LiteSpeed-only capture tool. The same
-selection rules apply to all four environment types. Selection of the remote
-adapter requires a registered external root; the existing source transport
-must independently verify UUID, canonical origin, environment, root and SSH
-binding before explicit admission. Central/local Docker without that
-capability remains a distinct local source adapter requirement.
+selection rules apply to all four environment types. The registered source
+capability selects external SSH or local WP-CLI, not a cache provider or an
+environment label. Both independently verify UUID, canonical origin,
+environment and WordPress root before explicit admission. The local adapter
+uses the existing census transport and checks identity, canonical file paths,
+read stability and CSS digests for each batch. Unknown or unenrolled
+transports remain in review; the existing registry determines which scopes
+can actually execute.
 
 With explicit `--admit`, the command reuses the existing Renderer scheduler
 queue contract, lock, validator and atomic writer. It adds only the selected
@@ -68,5 +71,5 @@ nor a queue admission constitutes publication or performance certification.
 
 No live queue enrollment or service replacement is performed by this source
 change. The legacy combined scheduler remains active until its replacement
-and the local source adapter are separately qualified. The existing
+is separately qualified and activated. The existing
 browser-qa-environment-parity CI job automatically discovers the handoff tests.

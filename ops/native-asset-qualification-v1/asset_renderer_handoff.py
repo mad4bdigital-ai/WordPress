@@ -21,12 +21,12 @@ def validate_route(site,path):
         raise ValueError('ASSET_HANDOFF_PUBLIC_ROUTE_REQUIRED')
 
 def adapter_for(record):
-    # Capability, not environment or brand. The existing remote reader
-    # requires a registered external root; central/local Docker needs its own
-    # source adapter. Do not silently fall back to legacy LiteSpeed.
-    if record.root and record.transport!='central_execution_adapter':
+    # Select the registered capability; never substitute another site's root.
+    if record.transport=='central_execution_adapter':
+        return 'ordered-local-renderer'
+    if record.root and record.transport:
         return 'ordered-remote-renderer'
-    return 'local-source-adapter-required'
+    return 'source-adapter-required'
 
 def private_observation(root,context):
     if not re.fullmatch('[0-9a-f]{64}',context['key']):
@@ -108,7 +108,7 @@ def propose(scope,path,record,contexts,read):
              first_party_stylesheet_count=len(urls),source_bytes_verified=False)
     if not selected:return dict(out,state='no_current_native_route')
     if not observed:return dict(out,state='no_current_scoped_asset_evidence')
-    if out['adapter']!='ordered-remote-renderer':return dict(out,state='local_source_adapter_required')
+    if out['adapter'] not in ('ordered-local-renderer','ordered-remote-renderer'):return dict(out,state='source_adapter_required')
     # Evidence selects a diagnostic route, not a candidate CSS file or quality
     # verdict. Renderer independently verifies route, catalog and CSS bytes.
     return dict(out,state='ready_for_explicit_queue_admission',queue_job={'scope':scope,'path':path})
@@ -116,7 +116,7 @@ def propose(scope,path,record,contexts,read):
 def admit(proposal,scheduler,root):
     if (proposal.get('contract')!=CONTRACT
         or proposal.get('state')!='ready_for_explicit_queue_admission'
-        or proposal.get('adapter')!='ordered-remote-renderer'
+        or proposal.get('adapter') not in ('ordered-local-renderer','ordered-remote-renderer')
         or proposal.get('publication_authorized') is not False
         or proposal.get('queue_modified') is not False
         or proposal.get('queue_job')!={'scope':proposal.get('scope'),'path':proposal.get('path')}):
@@ -162,18 +162,20 @@ def main():
     if a.admit:
         if proposal['state']!='ready_for_explicit_queue_admission':
             raise ValueError(proposal['state'])
-        # Independently confirm exact external source transport before adding
+        # Independently confirm exact registered source transport before adding
         # queue intent. The scheduled renderer revalidates again at execution.
-        from release_runtime_compatibility import run
-        identity=run(a.scope)
+        spec=importlib.util.spec_from_file_location('handoff_renderer_source',RENDERER.with_name('renderer-remote-source.py'))
+        source=importlib.util.module_from_spec(spec);spec.loader.exec_module(source)
+        identity=source.registered_identity(a.scope)
         binding=identity.get('binding',{})
         if (identity.get('identity_verified') is not True
             or identity.get('wordpress_root_verified') is not True
             or identity.get('mutation_performed') is not False
             or binding.get('scope')!=a.scope or binding.get('environment')!=record.environment
-            or binding.get('site_uuid')!=record.site_uuid or binding.get('provider')!='external-ssh'
+            or binding.get('site_uuid')!=record.site_uuid
+            or binding.get('provider')!=('local-wpcli' if proposal['adapter']=='ordered-local-renderer' else 'external-ssh')
             or binding.get('origin','').rstrip('/')!=record.origin.rstrip('/')
-            or binding.get('root')!=record.root or binding.get('transport')!=record.transport
+            or (record.root and binding.get('root')!=record.root) or binding.get('transport')!=record.transport
             or registered_target(a.scope,catalogue())!=record):
             raise ValueError('ASSET_HANDOFF_RENDERER_TRANSPORT_MISMATCH')
         scheduler=load_scheduler()
