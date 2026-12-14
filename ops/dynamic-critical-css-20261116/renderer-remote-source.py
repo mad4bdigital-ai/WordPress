@@ -1,4 +1,4 @@
-"""Read-only CSS source observation over the existing enrolled SSH transport.
+"""Read-only ordered CSS source observation over enrolled SSH or local WP-CLI.
 
 No live publication, provider purge, certificate, local WordPress alias or
 scheduler activation. The caller supplies the independently observed public
@@ -105,6 +105,30 @@ def decode_batch(raw):
     return {key:base64.b64decode(value,validate=True) for key,value in doc.items()}
 
 
+def load_local_adapter():
+    spec=importlib.util.spec_from_file_location('renderer_local_source',HERE/'renderer-local-source.py')
+    mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+    return mod
+
+def registered_identity(scope):
+    from environment_target import catalogue
+    from wpml_census import census
+    record=catalogue().get(scope)
+    require(record is not None and record.transport_ready and record.target==scope
+            and scope_matches(scope,record.environment),'REMOTE_REGISTERED_SCOPE_REQUIRED')
+    if record.transport=='central_execution_adapter':
+        result=load_local_adapter().identity(record,census)
+    else:
+        from release_runtime_compatibility import run
+        result=run(scope)
+    binding=result.get('binding',{})
+    require(binding.get('scope')==scope and binding.get('environment')==record.environment
+            and binding.get('site_uuid')==record.site_uuid and binding.get('origin')==record.origin
+            and binding.get('transport')==record.transport
+            and (not record.root or binding.get('root')==record.root)
+            and catalogue().get(scope)==record,'REGISTERED_SOURCE_BINDING_CHANGED')
+    return result
+
 def observe_registered_scope(scope,path,*,snapshot=None):
     """Use the existing independent identity + read-only SSH/WP-CLI lanes."""
     require(isinstance(path,str) and re.fullmatch(r'/[A-Za-z0-9/_%.-]{0,345}',path)
@@ -114,9 +138,10 @@ def observe_registered_scope(scope,path,*,snapshot=None):
     runtime=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1')
     require(runtime.is_dir() and runtime.resolve()==runtime,'REMOTE_RUNTIME_UNAVAILABLE')
     if str(runtime) not in sys.path:sys.path.insert(0,str(runtime))
-    from release_runtime_compatibility import run as identity_read
+    from environment_target import catalogue
     from wpml_census import ROOT,load,census
-    identity=identity_read(scope);binding=identity['binding']
+    record=catalogue().get(scope)
+    identity=registered_identity(scope);binding=identity['binding']
     require(identity.get('identity_verified') is True and identity.get('wordpress_root_verified') is True
             and binding.get('scope')==scope and scope_matches(scope,binding.get('environment'))
             and identity.get('mutation_performed') is False,
@@ -152,20 +177,30 @@ echo 'P:'.wp_json_encode(['site'=>home_url('/'),'root'=>realpath(ABSPATH),
     spec=importlib.util.spec_from_file_location('remote_route_identity',HERE/'public-route-certificate.py')
     publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publisher)
     publisher.verify_queried_object(route,html)
-    remote=load(ROOT/'registry-remote-v1/registry_remote.py')
-    base,ssh_host,_,_=remote.ssh_base(binding['transport'])
     captured={}
+    if binding.get('provider')=='local-wpcli':
+        local=load_local_adapter()
+        def read(paths):
+            return local.read_batch(record,binding,paths,census)
+    else:
+        require(binding.get('provider')=='external-ssh','ORDERED_SOURCE_PROVIDER_UNKNOWN')
+        remote=load(ROOT/'registry-remote-v1/registry_remote.py')
+        base,ssh_host,_,_=remote.ssh_base(binding['transport'])
+        def read(paths):
+            proc=subprocess.run(base+[ssh_host,shlex.join(['python3','-c',REMOTE_READ,binding['root']])],
+                input=json.dumps(paths).encode(),capture_output=True,timeout=45,check=True)
+            return decode_batch(proc.stdout)
     def fetch(paths):
-        proc=subprocess.run(base+[ssh_host,shlex.join(['python3','-c',REMOTE_READ,binding['root']])],
-            input=json.dumps(paths).encode(),capture_output=True,timeout=45,check=True)
-        rows=decode_batch(proc.stdout)
+        rows=read(paths)
         captured.clear();captured.update(rows)
         return rows
     result=observe(identity,cat,route,html,fetch,origin_status=origin_status)
     require(read_catalog()==cat,'REMOTE_CATALOG_CHANGED')
-    again=identity_read(scope)
+    again=registered_identity(scope)
     require(again.get('binding')==binding and again.get('identity_verified') is True
             and again.get('wordpress_root_verified') is True,'REMOTE_IDENTITY_CHANGED')
+    require(catalogue().get(scope)==record,'REGISTERED_SOURCE_BINDING_CHANGED')
+    result['source_provider']=binding['provider']
     result['catalog_stable']=True
     result['rendered_object_verified']=True
     if snapshot is not None:snapshot(result,html,captured)
