@@ -29,6 +29,22 @@ function wp_is_mobile(){return false;}
 function determine_locale(){return 'en';}
 function plugins_url($p,$f){return home_url().'/wp-content/plugins/mad4b-platform/'.$p;}
 function wp_enqueue_script(...$a){$GLOBALS['enqueued'][]=$a;}
+class WP_Error {function __construct(public string $code,public string $message='',public array $data=[]){}}
+class WP_REST_Response {function __construct(public $body,public int $status){}}
+class FixtureRequest {function __construct(public array $rows,public string $body='[]'){}function get_body(){return $this->body;}function get_json_params(){return $this->rows;}}
+$origin=home_url();$external=true;$quota=0;$writes=[];$options=[];
+function get_http_origin(){return $GLOBALS['origin'];}
+function untrailingslashit($v){return rtrim($v,'/');}
+function wp_using_ext_object_cache(){return $GLOBALS['external'];}
+function wp_cache_add(...$a){return true;}
+function wp_cache_incr(...$a){return ++$GLOBALS['quota'];}
+function absint($v){return abs((int)$v);}
+function get_post_type($id){return $id===10?'jet-engine':($id===42?'attachment':'post');}
+function get_post_status($id){return $id===42?'trash':'publish';}
+function get_post_meta($id,$key,$single=false){if($key==='_elementor_data')return json_encode([['id'=>'localwidget','settings'=>['image'=>['id'=>42]]]]);if($key==='_mad4b_media_verified_widgets')return $GLOBALS['writes'];return '';}
+function add_post_meta($id,$key,$value){$GLOBALS['writes'][]=$value;return true;}
+function get_option($k,$v=false){return $GLOBALS['options'][$k]??$v;}
+function update_option($k,$v,...$args){$GLOBALS['options'][$k]=$v;return true;}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);$GLOBALS['n']++;echo "PASS $s\n";}
 class FixtureElement {public array $attrs=[];function __construct(public array $s){}function get_data($k){return $this->s;}function add_render_attribute($k,$a,$v){$this->attrs[$a]=$v;}}
 $root=dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/presentation/listing-media';require $root.'/module.php';$c=MAD4B_Adaptive_Listing_Media::class;$c::register();$count=count($hooks);$c::register();ck(count($hooks)===$count&&isset($providers['listing-media']),'one site-neutral provider registration');
@@ -46,4 +62,13 @@ $mode='adaptive';$c::enqueue();ck(count($enqueued)===2&&str_contains($c::tag('<s
 $mode='unknown';$c::enqueue();ck(str_contains($c::tag('<script src="fixture">','mad4b-adaptive-media'),'data-media-mode="observe"'),'unknown policy falls back to observation');
 $d=MAD4B_Listing_Media_Diagnostics::class;ck($d::browser_readback()===null&&$d::verification_evidence()['state']==='no_current_readback','historical foreign browser receipt never inherited');
 $js=file_get_contents($root.'/runtime.js');ck(!str_contains($js,'95d1c9c')&&str_contains($js,'data-mad4b-media-critical'),'browser runtime honors semantic protection without fixed widget IDs');
+$row=['template'=>10,'widget'=>'localwidget','code'=>'media_asset_failed'];
+$origin='https://foreign.invalid';ck($d::receive(new FixtureRequest([$row])) instanceof WP_Error&&!$writes,'foreign observation rejected');
+$origin=home_url();ck($d::receive(new FixtureRequest([$row],str_repeat('x',2049))) instanceof WP_Error&&!$writes,'oversized observation rejected');
+$external=false;ck($d::receive(new FixtureRequest([$row]))->status===204&&!$writes,'no persistent backend means no observation write');$external=true;
+$invalid=$row;$invalid['widget']='unknown';ck($d::receive(new FixtureRequest([$invalid]))->status===204&&!$writes,'unverified widget never writes evidence');
+ck($d::receive(new FixtureRequest([$row]))->status===204&&$writes===['localwidget'],'only locally verified missing attachment records evidence');
+$d::receive(new FixtureRequest([$row]));ck(count($writes)===1,'verified observation deduplicated');
+$quota=24;ck($d::receive(new FixtureRequest([$row]))->status===429&&count($writes)===1,'bounded observation intake retained');
+ck($d::reconcile_verification_readback()===false&&!$options,'no qualified local browser readback means no receipt write');
 echo "PASS $n assertions\n";

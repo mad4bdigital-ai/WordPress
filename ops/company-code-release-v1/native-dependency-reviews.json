@@ -1310,5 +1310,19 @@
     "tests": [
       "tests/cache-render-governor-owner-hermetic.php"
     ]
+  },
+  "48d0d2bfca9f710a5162acbe20a98b515e4e38b4b3b49891ccb3df237c37e6d4": {
+    "scope": "web_only",
+    "reason": "Original bounded same-origin observation intake checks body size, external cache quota, published local listing, and independently verifies missing attachment before recording deduplicated local metadata. Fixture covers foreign and oversized observations, no backend, unknown widget, verified missing attachment and quota denial. No live browser certification.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
+    ]
+  },
+  "e957661663b85c06929230d4ccce7ec50f267cf302154d15026fbdadce96770b": {
+    "scope": "shared_runtime",
+    "reason": "Native listing media does not consume the historical Central-specific browser readback. Receipt reconciliation remains inert without qualified evidence; fixture verifies absence of any option write. No transferred receipt or live acceptance inferred.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
+    ]
   }
 }
