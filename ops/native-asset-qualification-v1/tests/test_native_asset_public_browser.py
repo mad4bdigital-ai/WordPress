@@ -1,4 +1,4 @@
-import sys,unittest
+import sys,unittest,json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -38,6 +38,74 @@ class Network(unittest.TestCase):
             websocket=Mock();ctx.route_web_socket.call_args.args[1](websocket)
             websocket.close.assert_called_once()
         ctx.close.assert_called_once()
+
+    def test_error_coordinates_and_dependency_hint_are_bounded_and_redacted(self):
+        error=SimpleNamespace(name='ReferenceError',message='jQuery is not defined',
+            stack='ReferenceError: secret-message\n'
+                  '    at privateFunction (https://fixture.test/wp-content/plugins/example/assets/main.min.js?token=secret-query:17:29)\n'
+                  '    at https://fixture.test/ar/?customer=secret-query:42:2\n'
+                  '    at https://private.example/personal-script.js:3:4\n'
+                  '    at https://fixture.test/wp-content/uploads/private.js:6:9')
+        row=m.error_detail(error,'https://fixture.test','/ar/',2)
+        self.assertEqual(row['name'],'ReferenceError')
+        self.assertEqual(row['category'],'UNDEFINED_REFERENCE')
+        self.assertEqual(row['dependency_hint'],'jQuery')
+        self.assertEqual(row['document_generation'],2)
+        self.assertEqual(row['frames'],[
+            {'kind':'first_party_script','script_path':'/wp-content/plugins/example/assets/main.min.js','line':17,'column':29},
+            {'kind':'document_inline','script_path':None,'line':42,'column':2},
+            {'kind':'external_frame','script_path':None,'line':3,'column':4},
+            {'kind':'unresolved_first_party_frame','script_path':None,'line':6,'column':9}])
+        for private in ('secret','privateFunction','private.example','personal-script','uploads'):
+            self.assertNotIn(private,json.dumps(row))
+
+    def test_arbitrary_names_and_unsafe_frames_are_not_retained(self):
+        err=SimpleNamespace(name='private-name',message='customerToken is not defined',
+            stack='at https://user:pass@fixture.test/wp-content/plugins/example/a.js:1:2\n'
+                  'at https://fixture.test/wp-content/plugins/example/../private.js:1:2\n'
+                  'at https://fixture.test/wp-content/plugins/example/%73ecret.js:1:2')
+        row=m.error_detail(err,'https://fixture.test','/ar/',1)
+        self.assertEqual(row['name'],'UnknownError')
+        self.assertIsNone(row['dependency_hint'])
+        self.assertTrue(all(x['script_path'] is None for x in row['frames']))
+        self.assertNotIn('customerToken',json.dumps(row))
+        self.assertNotIn('private-name',json.dumps(row))
+
+    def test_listener_captures_generation_and_preserves_total_beyond_cap(self):
+        browser=Mock();ctx=browser.new_context.return_value
+        with m.public_browser(browser,'https://fixture.test','/ar/') as guard:
+            page=guard.new_page()
+            callbacks={call.args[0]:call.args[1] for call in page.on.call_args_list}
+            callbacks['framenavigated'](object())
+            callbacks['framenavigated'](page.main_frame)
+            err=SimpleNamespace(name='TypeError',message='Failed to fetch',stack='')
+            for i in range(m.MAX_ERROR_DETAILS+3):callbacks['pageerror'](err)
+            evidence=guard.page_error_evidence()
+            self.assertEqual(evidence['count'],m.MAX_ERROR_DETAILS+3)
+            self.assertEqual(evidence['omitted_count'],3)
+            self.assertEqual(evidence['detail_failures'],0)
+            self.assertEqual(len(evidence['details']),m.MAX_ERROR_DETAILS)
+            self.assertEqual(evidence['details'][0]['document_generation'],1)
+            self.assertEqual(evidence['details'][0]['category'],'NETWORK_OR_FETCH_ERROR')
+            denied=Mock()
+            denied.request=SimpleNamespace(url='https://fixture.test/api/',method='GET',resource_type='fetch',is_navigation_request=lambda:False)
+            ctx.route.call_args.args[1](denied)
+            self.assertEqual(guard.page_error_evidence()['blocked_request_types'],{'fetch':1})
+            self.assertEqual(guard.evidence()['blocked_requests'],1)
+            self.assertFalse(guard.evidence()['ajax_parity_verified'])
+
+    def test_malformed_detail_cannot_suppress_error_count(self):
+        class BrokenError:
+            @property
+            def name(self):raise ValueError('private detail')
+        browser=Mock()
+        with m.public_browser(browser,'https://fixture.test','/') as guard:
+            page=guard.new_page()
+            callbacks={call.args[0]:call.args[1] for call in page.on.call_args_list}
+            callbacks['pageerror'](BrokenError())
+            self.assertEqual(guard.page_error_evidence()['count'],1)
+            self.assertEqual(guard.page_error_evidence()['detail_failures'],1)
+            self.assertEqual(guard.page_error_evidence()['details'],[])
 
     def test_missing_websocket_guard_fails_closed(self):
         browser=Mock();ctx=browser.new_context.return_value

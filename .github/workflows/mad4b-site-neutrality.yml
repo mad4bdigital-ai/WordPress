@@ -85,6 +85,11 @@ jobs:
           python3 -B ops/dynamic-critical-css-20261116/tests/test-remote-browser-evidence.py
           node ops/dynamic-critical-css-20261116/tests/test-diagnostic-network-policy.js
           node ops/dynamic-critical-css-20261116/tests/test-ordered-assembly-import.js
+      - name: Shared legacy home and public route CPU admission
+        run: |
+          bash -n ops/dynamic-critical-css-20261116/run-site.sh
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-public-route-cpu-guard.py ops/dynamic-critical-css-20261116
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-performance-continuity-v2.py ops/dynamic-critical-css-20261116
       - name: Optional scheduler fairness, completion and dependency regression
         run: |
           cd ops/central-execution-coordinator

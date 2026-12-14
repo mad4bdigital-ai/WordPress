@@ -45,4 +45,28 @@ test('twice as many source certification slots with no missing hours',
 test('company timer phases staggered to avoid collision',
     len(b)==8 and len(set(b))==8 and not set(a)&set(b)
     and all(min(abs(x-y),60-abs(x-y))>=3 for x in a for y in b))
+home=(D/'run-site.sh').read_text()
+test('legacy home uses the existing guard and no independent permissive load formula',
+    'python3 "$TOOLS/public-route-cpu-guard.py"' in home and 'cpus*1.75' not in home)
+test('home admission precedes expensive source probe',
+    home.index('require_browser_budget CSS_IDLE_ADMISSION')<home.index('stamp=$(date -u'))
+test('each probe and browser stage rechecks shared budget',
+    home.index('require_browser_budget "probe-$DIRECTORY"')<home.index('timeout 425 docker run')
+    and home.index('require_browser_budget "$file"')<home.index('timeout 1300 docker run')
+    and home.index('require_browser_budget safe-cap-verify')<home.index('timeout 1800 docker run'))
+test('publication rechecks guard and post-publish readback preserves pending state',
+    home.index('require_browser_budget publish-commit')<home.index('publish_step 0 >')
+    and 'reason=post_publish_public_readback_pending' in home)
+# Exercise the exact shell function in isolation with fixture guard results.
+import subprocess
+fn=home[home.index('require_browser_budget(){'):home.index('require_browser_budget CSS_IDLE_ADMISSION')]
+with tempfile.TemporaryDirectory() as folder:
+    for exit_code in (0,75,1):
+        guard=pathlib.Path(folder)/'public-route-cpu-guard.py'
+        guard.write_text('raise SystemExit('+str(exit_code)+')')
+        script='set -eu\nSITE=fixture\nTOOLS="$1"\nGATE_STATUS=hold\nGATE_REASON=initial\ntrap \'echo "STATE:$GATE_STATUS:$GATE_REASON"\' EXIT\n'+fn+'\nrequire_browser_budget verify post_publish_public_readback_pending\necho CHILD_ADMITTED\n'
+        cp=subprocess.run(['bash','-c',script,'fixture',folder],capture_output=True,text=True,check=True)
+        test('shell guard exit '+str(exit_code)+' preserves correct child admission',
+            ('CHILD_ADMITTED' in cp.stdout)==(exit_code==0)
+            and ('STATE:pending:post_publish_public_readback_pending' in cp.stdout)==(exit_code!=0))
 print(f'PASS {count}/{count} optional browser CPU admission invariants')

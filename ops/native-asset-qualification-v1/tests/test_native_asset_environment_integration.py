@@ -88,6 +88,21 @@ class Integration(unittest.TestCase):
         self.assertEqual(worker.source_change_reasons(c,before,{(c['path'],c['width']):c}),
             ['UNCLASSIFIED_CONTEXT_CHANGE'])
 
+    def test_diagnostic_listener_never_weakens_javascript_rejection(self):
+        c={'path':'/public/'}
+        good={'http':200,'same_origin_final':True,'final_url':'https://fixture.test/public/',
+              'page_error_count':0,'after':{'language':'en','viewport_width':390,
+                'scroll_width':390,'fonts_status':'loaded','font_errors':0,'grids':[]}}
+        with patch.object(worker.observer,'classify_asset_request_failures',return_value={'unresolved':[]},create=True):
+            self.assertEqual(worker.assess(c,good),[])
+            self.assertEqual(worker.assess(c,dict(good,page_error_diagnostics={'count':0})),[])
+            for bad in (dict(good,page_error_count=1,page_error_diagnostics={'count':0}),
+                        dict(good,page_error_diagnostics={'count':1}),
+                        dict(good,page_error_diagnostics={'count':False}),
+                        dict(good,page_error_diagnostics={}),
+                        dict(good,page_error_diagnostics='unknown')):
+                self.assertIn('JS_ERROR_OR_UNKNOWN',worker.assess(c,bad))
+
     def test_initial_read_failure_is_bound_and_redacted(self):
         scope,_,_=self.fixture('staging')
         raw={'target':scope,'transport':'ssh','exit_code':255,
