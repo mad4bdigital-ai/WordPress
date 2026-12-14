@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
+BROWSER_LOCK='/run/lock/mad4b-native-lazy-browser-global.lock'
 spec=importlib.util.spec_from_file_location('remote_source',HERE/'renderer-remote-source.py')
 remote=importlib.util.module_from_spec(spec);spec.loader.exec_module(remote)
 ordered=remote.ordered
@@ -242,69 +243,68 @@ def failure_receipt(directory,report,script,exit_code,stdout,stderr,*,timed_out=
     return dict(receipt,receipt_file=name)
 
 def chromium_diagnostics(directory,report,*,resume=False,max_stages=3):
-    """Preserve only validated diagnostic stages across resource deferrals."""
-    result={'chromium_executed':False,'browser_performance_certified':False,'stages':[]}
-    with open('/run/lock/mad4b-native-lazy-browser-global.lock','a+') as lock:
+    """Standalone diagnostic entry point, owning the shared slot."""
+    with open(BROWSER_LOCK,'a+') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
-            return dict(result,qa_state='deferred_browser_busy')
-        completed=checkpoint_read(directory,report) if resume else []
-        result['stages']=list(completed)
-        executed=0
-        for script,limit,artifact in STEPS[len(completed):]:
-            if executed>=max_stages:return dict(result,qa_state='checkpoint_ready')
-            guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],
-                capture_output=True,text=True,timeout=6)
-            if guard.returncode:
-                return dict(result,qa_state='deferred_resource_budget',reason=guard.stdout.strip()[:180])
-            p=directory/artifact
-            if p.exists() or p.is_symlink():p.unlink()
-            args=['docker','run','--rm','--pull','never','--user','0:0','--cap-drop','ALL',
-                  '--security-opt=no-new-privileges','--pids-limit=250',
-                  '--memory=1024m','--cpus=1.3',
-                  '-v',str(HERE/'tools')+':/tools:ro','-v',str(directory)+':/out',
-                  '-e','NODE_PATH=/usr/src/app/node_modules',
-                  '-e','MAD4B_WIDTHS=320,390,414,767,768',
-                  '-e','MAD4B_DIAGNOSTIC_PUBLIC_ONLY=1',
-                  '-e','MAD4B_FROZEN_SOURCE_GUEST_FIXTURE=1',
-                  '-e','MAD4B_SOURCE_SITE='+report['origin'],
-                  '-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
-                  'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/'+script]
-            result['chromium_executed']=True
-            try:
-                proc=subprocess.run(args,capture_output=True,text=True,timeout=limit)
-            except subprocess.TimeoutExpired as exc:
-                failure=failure_receipt(directory,report,script,None,exc.stdout,exc.stderr,timed_out=True)
-                return dict(result,qa_state='hold_browser_timeout',stage=script,failure=failure)
-            try:row=artifact_row(directory,report,script,artifact,proc.returncode)
-            except (ValueError,TypeError,KeyError,OSError):
-                row={'script':script,'exit_code':proc.returncode,'artifact_contract_valid':False}
-            if proc.returncode or not row.get('manifest_match') or not row.get('artifact_contract_valid'):
-                failure=failure_receipt(directory,report,script,proc.returncode,proc.stdout,proc.stderr)
-                return dict(result,qa_state='hold_browser_stage',stage=script,failed_stage=row,failure=failure)
-            result['stages'].append(row);executed+=1
-            if resume:checkpoint_write(directory,report,result['stages'])
+            return dict(chromium_executed=False,browser_performance_certified=False,
+                        stages=[],qa_state='deferred_browser_busy')
+        return _chromium_diagnostics_reserved(directory,report,resume=resume,max_stages=max_stages)
+
+def _chromium_diagnostics_reserved(directory,report,*,resume=False,max_stages=3):
+    """Execute only under the caller's continuous browser reservation."""
+    result={'chromium_executed':False,'browser_performance_certified':False,'stages':[]}
+    completed=checkpoint_read(directory,report) if resume else []
+    result['stages']=list(completed)
+    executed=0
+    for script,limit,artifact in STEPS[len(completed):]:
+        if executed>=max_stages:return dict(result,qa_state='checkpoint_ready')
+        guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],
+            capture_output=True,text=True,timeout=6)
+        if guard.returncode:
+            return dict(result,qa_state='deferred_resource_budget',reason=guard.stdout.strip()[:180])
+        p=directory/artifact
+        if p.exists() or p.is_symlink():p.unlink()
+        args=['docker','run','--rm','--pull','never','--user','0:0','--cap-drop','ALL',
+              '--security-opt=no-new-privileges','--pids-limit=250',
+              '--memory=1024m','--cpus=1.3',
+              '-v',str(HERE/'tools')+':/tools:ro','-v',str(directory)+':/out',
+              '-e','NODE_PATH=/usr/src/app/node_modules',
+              '-e','MAD4B_WIDTHS=320,390,414,767,768',
+              '-e','MAD4B_DIAGNOSTIC_PUBLIC_ONLY=1',
+              '-e','MAD4B_FROZEN_SOURCE_GUEST_FIXTURE=1',
+              '-e','MAD4B_SOURCE_SITE='+report['origin'],
+              '-e','MAD4B_PUBLIC_CSS_ROUTE='+report['route']['path'],
+              'mad4b-firecrawl-playwright:20261107-lifecycle-v3','node','/tools/'+script]
+        result['chromium_executed']=True
+        try:
+            proc=subprocess.run(args,capture_output=True,text=True,timeout=limit)
+        except subprocess.TimeoutExpired as exc:
+            failure=failure_receipt(directory,report,script,None,exc.stdout,exc.stderr,timed_out=True)
+            return dict(result,qa_state='hold_browser_timeout',stage=script,failure=failure)
+        try:row=artifact_row(directory,report,script,artifact,proc.returncode)
+        except (ValueError,TypeError,KeyError,OSError):
+            row={'script':script,'exit_code':proc.returncode,'artifact_contract_valid':False}
+        if proc.returncode or not row.get('manifest_match') or not row.get('artifact_contract_valid'):
+            failure=failure_receipt(directory,report,script,proc.returncode,proc.stdout,proc.stderr)
+            return dict(result,qa_state='hold_browser_stage',stage=script,failed_stage=row,failure=failure)
+        result['stages'].append(row);executed+=1
+        if resume:checkpoint_write(directory,report,result['stages'])
     return dict(result,qa_state='diagnostic_stages_completed_not_certified')
 
 
-def browser_slot_available():
-    """A cheap advisory probe, not a reservation or admission grant."""
-    with open('/run/lock/mad4b-native-lazy-browser-global.lock','a+') as lock:
-        try:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:
-            return False
-        return True
-
-def qa_preflight(scope,path):
+def run_reserved_qa(scope,path,work):
+    """Admit once, retain the slot across preparation and capture, close on all exits."""
     guard=subprocess.run(['python3',str(HERE/'public-route-cpu-guard.py')],
                          capture_output=True,text=True,timeout=6)
     base={'scope':scope,'path':path,'chromium_executed':False,'publication_authorized':False}
     if guard.returncode:
         return dict(base,qa_state='deferred_resource_budget',reason=guard.stdout.strip()[:180])
-    if not browser_slot_available():
-        return dict(base,qa_state='deferred_browser_busy',reason='shared_browser_slot_busy_before_source')
-    return None
+    with open(BROWSER_LOCK,'a+') as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return dict(base,qa_state='deferred_browser_busy',reason='shared_browser_slot_busy_before_source')
+        return work()
 
 
 def main():
@@ -320,9 +320,12 @@ def main():
     if root.resolve()!=root or root.stat().st_uid!=os.getuid() or stat.S_IMODE(root.stat().st_mode)!=0o700:
         raise ValueError('PRIVATE_DIAGNOSTIC_ROOT_REQUIRED')
     if args.qa:
-        deferred=qa_preflight(args.scope,args.path)
-        if deferred is not None:
-            print(json.dumps(deferred,sort_keys=True));return
+        report=run_reserved_qa(args.scope,args.path,lambda: _run_evidence(args,root))
+    else:
+        report=_run_evidence(args,root)
+    print(json.dumps(report,sort_keys=True))
+
+def _run_evidence(args,root):
     with tempfile.TemporaryDirectory(prefix='prepare-',dir=root) as tmp:
         directory=Path(tmp);report={}
         def snapshot(result,html,files):report.update(prepare(result,html,files,directory))
@@ -360,8 +363,8 @@ def main():
                     else:
                         fd=os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
                         with os.fdopen(fd,'wb') as f:f.write(src.read_bytes())
-                report.update(chromium_diagnostics(job,report,resume=True,max_stages=args.max_stages))
+                report.update(_chromium_diagnostics_reserved(job,report,resume=True,max_stages=args.max_stages))
                 report['checkpoint_id']=key
-        print(json.dumps(report,sort_keys=True))
+        return report
 
 if __name__=='__main__':main()
