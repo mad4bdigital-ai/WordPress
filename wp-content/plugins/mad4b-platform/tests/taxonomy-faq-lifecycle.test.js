@@ -44,3 +44,11 @@ function ck(v,label){assert.ok(v,label);n++;console.log('PASS '+label)}
  go('/unrelated/');go(origin);ck(!target.hidden&&target.innerHTML==='ORIGIN','return to same origin after unsupported route restores visibility');
  console.log('FAQ_LIFECYCLE: PASS '+n);
 })().catch(e=>{console.error(e.stack);process.exitCode=1});
+
+// Native template layout marker disables only the term skin. Home FAQ remains unchanged.
+const css=fs.readFileSync(path.join(__dirname,'../legacy-mu-tree/assets/mad4b-faq-brand-kit.css'),'utf8');
+const marker=':where(:not(.mad4b-term-faq-native-layout))';
+assert.ok(css.includes('.mad4b-term-faq-section'+marker));
+assert.ok(!/\.mad4b-term-faq-section(?!:where\()/.test(css),'every term skin selector must honor native template ownership');
+assert.ok(css.includes('.mad4b-home-faq-section'));
+console.log('FAQ_NATIVE_TEMPLATE_STYLE_TRANSITION: PASS');

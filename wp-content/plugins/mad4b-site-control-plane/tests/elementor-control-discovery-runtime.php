@@ -57,3 +57,24 @@ ck($structural['kind']==='structural_element'&&isset($structural['controls']['al
 Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class {function get_widget_types(){return ['broken'=>new class {function get_controls(){throw new RuntimeException('fixture unavailable');}}];}}];
 ck($listing::widget_schema(['widget_type'=>'broken']) instanceof WP_Error,'control definition exception returns explicit error');
 Fixture_Elementor_Plugin::$instance=$original;
+
+// Exercise real adapter planner, including structural native controls. No write stub exists.
+class MAD4B_SCP_Adapter_Base {}
+// Existing fixture capability callback accepts only manage_options. Its edit_post
+// denial is retained; validate native identity/definition extraction directly.
+require dirname(__DIR__).'/includes/adapters/class-mad4b-scp-elementor-adapter.php';
+$adapter=new MAD4B_SCP_Elementor_Adapter();
+$target=new ReflectionMethod($adapter,'widget_target');
+$nodes=[['id'=>'outer','elType'=>'container','settings'=>['padding'=>['unit'=>'px','top'=>'16']],'elements'=>[['id'=>'faq','elType'=>'widget','widgetType'=>'nested-accordion','settings'=>['__dynamic__'=>['title'=>'source']],'elements'=>[]]]]];
+ck($target->invoke($adapter,$nodes,'outer') instanceof WP_Error,'structural target remains denied on existing write path');
+$struct=$target->invoke($adapter,$nodes,'outer',true);
+ck($struct['widget_type']===''&&$struct['el_type']==='container','native container is discoverable for read plan');
+ck($target->invoke($adapter,array_merge($nodes,$nodes),'outer',true) instanceof WP_Error,'duplicate structural target denied');
+$nested=$target->invoke($adapter,$nodes,'faq',true);
+ck($nested['widget_type']==='nested-accordion'&&isset($nested['settings']['__dynamic__']['title']),'FAQ native dynamic binding remains intact');
+$native=new ReflectionMethod($adapter,'native_control_definitions');
+Fixture_Elementor_Plugin::$instance=(object)['widgets_manager'=>new class($provider){private $p;function __construct($p){$this->p=$p;}function get_widget_types($name){return $name==='nested-accordion'?$this->p:null;}},'elements_manager'=>new class($provider){private $p;function __construct($p){$this->p=$p;}function get_element_types($name){return $name==='container'?$this->p:null;}}];
+ck(isset($native->invoke($adapter,'','container')['align']),'container native style controls discovered');
+ck(isset($native->invoke($adapter,'nested-accordion','widget')['color']),'FAQ native accordion style controls discovered');
+ck($native->invoke($adapter,'','unknown')===[],'unknown element controls denied');
+Fixture_Elementor_Plugin::$instance=$original;

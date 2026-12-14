@@ -834,21 +834,23 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		if ( ! is_string( $input['widget_id'] ?? null ) || ! is_string( $input['expected_sha256'] ?? null ) || ! is_array( $input['settings'] ?? null ) ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Exact widget and settings required.' );
 		$id = absint( $input['post_id'] );
 		$document = $this->document_with_expected_sha( $id, $input['expected_sha256'] ); if ( is_wp_error( $document ) ) return $document;
-		$target = $this->widget_target( $document['elements'], $input['widget_id'] ); if ( is_wp_error( $target ) ) return $target;
+		$target = $this->widget_target( $document['elements'], $input['widget_id'], true ); if ( is_wp_error( $target ) ) return $target;
 		$settings = $input['settings'];
 		if ( ! class_exists( '\\Elementor\\Plugin', false ) ) return new WP_Error( 'mad4b_elementor_plan_widget_unregistered', 'Native registry unavailable.' );
 		$remove = $input['remove_settings'] ?? array();
 		if ( ! is_array( $remove ) || array_values( $remove ) !== $remove || count( $remove ) > 20 ) return new WP_Error( 'mad4b_elementor_plan_invalid', 'Removal list required.' );
-		$manager = \Elementor\Plugin::$instance->widgets_manager ?? null;
-		$widget = $manager ? $manager->get_widget_types( $target['widget_type'] ) : null;
-		if ( ! is_object( $widget ) || ! is_callable( array( $widget, 'get_controls' ) ) ) return new WP_Error( 'mad4b_elementor_plan_widget_unregistered', 'Registered native widget required.' );
+		// The read planner uses the same complete native registry as reconciliation.
+		// Structural controls and responsive storage evidence do not open a write lane.
+		$definitions = $this->native_control_definitions( $target['widget_type'], $target['el_type'] );
+		if ( ! $definitions ) return new WP_Error( 'mad4b_elementor_plan_widget_unregistered', 'Registered native element controls required.' );
+		$definitions = MAD4B_SCP_Elementor_Control_Discovery::with_observed_storage( $definitions, array_merge( array_keys( $settings ), $remove ) );
 		$observations = array();
 		foreach ( array_merge( array_keys( $settings ), $remove ) as $key ) {
 			if ( ! is_string( $key ) || ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $key ) || in_array( $key, array( '__dynamic__', '__globals__' ), true ) || preg_match( '/password|secret|token|credential|api.key|private.key|nonce|authorization/i', $key ) ) return new WP_Error( 'mad4b_elementor_plan_control_invalid', 'Exact non-sensitive control required.' );
-			$control = $widget->get_controls( $key );
-			if ( ! is_array( $control ) ) return new WP_Error( 'mad4b_elementor_plan_control_unregistered', 'Control not registered by native widget.' );
+			$control = $definitions[$key] ?? null;
+			if ( ! is_array( $control ) ) return new WP_Error( 'mad4b_elementor_plan_control_unregistered', 'Control not registered by native element.' );
 			if ( array_key_exists( $key, $settings ) && ( in_array( $key, $remove, true ) || ! $this->safe_setting_value( $settings[$key] ) ) ) return new WP_Error( 'mad4b_elementor_plan_value_invalid', 'Conflicting or unsupported control value.' );
-			$observations[$key] = array( 'type' => $control['type'] ?? '', 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
+			$observations[$key] = array( 'type' => $control['type'] ?? '', 'observed_responsive_storage' => isset( $control['mad4b_observed_storage_base'] ), 'conditional' => isset( $control['condition'] ) || isset( $control['conditions'] ), 'responsive' => MAD4B_SCP_Elementor_Control_Discovery::responsive($control), 'dynamic_bound' => isset( $target['settings']['__dynamic__'][$key] ), 'global_bound' => isset( $target['settings']['__globals__'][$key] ) );
 		}
 		$payload = wp_json_encode( array( 'settings' => $settings, 'remove_settings' => $remove ) );
 		if ( false === $payload || strlen( $payload ) > 65536 ) return new WP_Error( 'mad4b_elementor_plan_payload', 'Patch exceeds bounded settings contract.' );
@@ -859,8 +861,8 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
         $layer_preflight=$this->layer_stack_write_preflight($id,$input,$document['elements'],$elements);
         if(is_wp_error($layer_preflight))return $layer_preflight;
 		$encoded = wp_json_encode( $elements ); if ( false === $encoded || strlen( $encoded ) > 4194304 ) return new WP_Error( 'mad4b_elementor_plan_encode', 'Candidate exceeds document contract.' );
-		$policy = $this->validate_settings_policy( $target['widget_type'], $settings, $remove );
-		$plan = array( 'post_id' => $id, 'widget_id' => $input['widget_id'], 'widget_type' => $target['widget_type'], 'definition_sha256' => $document['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'changed' => $elements !== $document['elements'], 'controls' => $observations, 'bounded_policy_allows' => true === $policy, 'policy_blocker' => is_wp_error( $policy ) ? $policy->get_error_code() : null, 'provider_certified' => $this->exact_provider_certified(), 'layer_stack_preflight'=>$layer_preflight, 'write_qualified' => false, 'native_execution_performed' => false );
+		$policy = $target['widget_type'] === '' ? new WP_Error( 'mad4b_elementor_structural_plan_read_only', 'Container and structural element plans require native editor-owned persistence.' ) : $this->validate_settings_policy( $target['widget_type'], $settings, $remove );
+		$plan = array( 'post_id' => $id, 'widget_id' => $input['widget_id'], 'widget_type' => $target['widget_type'], 'el_type' => $target['el_type'], 'definition_sha256' => $document['sha256'], 'candidate_sha256' => hash( 'sha256', $encoded ), 'changed' => $elements !== $document['elements'], 'controls' => $observations, 'bounded_policy_allows' => true === $policy, 'policy_blocker' => is_wp_error( $policy ) ? $policy->get_error_code() : null, 'provider_certified' => $this->exact_provider_certified(), 'layer_stack_preflight'=>$layer_preflight, 'write_qualified' => false, 'native_execution_performed' => false );
 		$plan['plan_sha256'] = hash( 'sha256', wp_json_encode( $plan ) );
 		return $plan;
 	}
@@ -1778,19 +1780,20 @@ final class MAD4B_SCP_Elementor_Adapter extends MAD4B_SCP_Adapter_Base {
 		return is_null( $value ) || is_scalar( $value );
 	}
 
-	private function widget_target( array $elements, $widget_id ) {
+	private function widget_target( array $elements, $widget_id, bool $allow_structural_plan = false ) {
 		if ( '' === $widget_id || strlen( $widget_id ) > 100 ) return new WP_Error( 'mad4b_elementor_widget_id_invalid', 'Widget ID is invalid.' );
 		$matches = array();
 		$this->walk_elements( $elements, function ( $element ) use ( &$matches, $widget_id ) {
 			if ( isset( $element['id'] ) && (string) $element['id'] === $widget_id ) {
 				$matches[] = array(
 					'widget_type' => isset( $element['widgetType'] ) ? (string) $element['widgetType'] : '',
+                    'el_type' => isset( $element['elType'] ) ? (string) $element['elType'] : '',
 					'settings' => isset( $element['settings'] ) && is_array( $element['settings'] ) ? $element['settings'] : array(),
 				);
 			}
 		} );
 		if ( 1 !== count( $matches ) ) return new WP_Error( 0 === count( $matches ) ? 'mad4b_elementor_widget_missing' : 'mad4b_elementor_widget_not_unique', 'Target widget must exist exactly once within the bounded element tree.' );
-		if ( '' === $matches[0]['widget_type'] ) return new WP_Error( 'mad4b_elementor_widget_type_missing', 'Target element is not a typed Elementor widget.' );
+		if ( '' === $matches[0]['widget_type'] && ( !$allow_structural_plan || !in_array($matches[0]['el_type'], array('container','section','column'), true) ) ) return new WP_Error( 'mad4b_elementor_widget_type_missing', 'Target element is not a typed Elementor widget.' );
 		return $matches[0];
 	}
 
