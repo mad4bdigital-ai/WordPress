@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from root_owned_fixture import fixture_owner
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from native_operator_target import target, CONTRACT
 
@@ -24,6 +25,7 @@ class NativeOperatorTargetTests(unittest.TestCase):
             }}}
         self.file.write_text(json.dumps(self.data))
         self.file.chmod(0o600)
+        owner=fixture_owner([self.file]);owner.start();self.addCleanup(owner.stop)
         self.runtime=lambda *a,**kw:{
             "state":"TARGET_OBSERVED",
             "profile_verified":True,
@@ -70,6 +72,11 @@ class NativeOperatorTargetTests(unittest.TestCase):
         self.database=lambda *a,**kw:{"database_state":"BLOCKED"}
         with self.assertRaises(ValueError):
             self.invoke()
+
+    def test_nonroot_owner_rejected(self):
+        with fixture_owner([self.file],uid=1000):
+            with self.assertRaisesRegex(ValueError,"HOST_REGISTRY_PERMISSIONS_INVALID"):
+                self.invoke()
 
     def test_root_owned_file_and_permissions(self):
         self.file.chmod(0o644)

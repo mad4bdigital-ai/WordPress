@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from root_owned_fixture import fixture_owner
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -28,6 +29,7 @@ class Original313DynamicResolverTests(unittest.TestCase):
             "site_uuid":UUID,"canonical_origin":ORIGIN}},
         }))
         self.file.chmod(0o600)
+        owner=fixture_owner([self.file]);owner.start();self.addCleanup(owner.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -38,6 +40,11 @@ class Original313DynamicResolverTests(unittest.TestCase):
                              ("wayfatours","production"))
             with self.assertRaises(RuntimeError):
                 MOD.original_scope("https://foreign.example",UUID)
+
+    def test_nonroot_registry_rejected(self):
+        with fixture_owner([self.file],uid=1000),patch.object(MOD,"REGISTRY",self.file):
+            with self.assertRaisesRegex(RuntimeError,"ORIGINAL_HOST_TARGET_REGISTRY_UNTRUSTED"):
+                MOD.original_scope(ORIGIN,UUID)
 
     def test_ambiguous_enrollment_denied(self):
         data=json.loads(self.file.read_text())

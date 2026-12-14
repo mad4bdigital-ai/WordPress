@@ -5,6 +5,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from root_owned_fixture import fixture_owner
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -24,6 +25,7 @@ class NativeOperatorIntegrationTests(unittest.TestCase):
         self.readback.write_bytes(b"SELECT 1;\n")
         self.command.chmod(0o600)
         self.readback.chmod(0o600)
+        owner=fixture_owner([self.command,self.readback]);owner.start();self.addCleanup(owner.stop)
         self.args=types.SimpleNamespace(
             kind="sql",intent="read",company="wayfatours",
             environment="production",

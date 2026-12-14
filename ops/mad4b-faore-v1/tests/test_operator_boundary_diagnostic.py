@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from root_owned_fixture import fixture_owner
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from operator_boundary_diagnostic import classify
@@ -27,6 +28,7 @@ class BoundaryTests(unittest.TestCase):
             p.write_bytes(b"safe-immutable-evidence")
             p.chmod(0o600)
             manifest["digests"][name] = hashlib.sha256(p.read_bytes()).hexdigest()
+        owner=fixture_owner([self.case/name for name in manifest["digests"]]);owner.start();self.addCleanup(owner.stop)
         (self.case / "manifest.json").write_text(json.dumps(manifest))
         (self.case / "operator-requirements.json").write_text(json.dumps({
             "operator": {"correlation_id": self.id},
