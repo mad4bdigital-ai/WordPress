@@ -38,11 +38,7 @@ fi
 test -r "$SCRIPT/discover-public-listings.php"
 test -r "$SCRIPT/browser-ssr-inventory.cjs"
 test -r "$SCRIPT/classify-coverage.py"
-for name in mad4b-secondary-listing-lazy.php mad4b-render-query-governor.php;do
- a=$(sha256sum "$SRC/wp-content/mu-plugins/$name"|cut -d' ' -f1)
- b=$(sha256sum "$LIVE/wp-content/mu-plugins/$name"|cut -d' ' -f1)
- test "$a" = "$b" || { echo "HOLD: source/live code divergence in $name";exit 8; }
-done
+bash "$SCRIPT/verify-runtime-owners.sh" "$SRC" "$LIVE" "$P" "https://tours.dev.mad4b.com" staging
 docker inspect "$P" "$B" >/dev/null
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 dest="$OUT/$stamp"

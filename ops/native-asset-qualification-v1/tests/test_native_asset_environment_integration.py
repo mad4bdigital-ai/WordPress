@@ -13,6 +13,7 @@ deps={'mutation_guard':SimpleNamespace(atomic_json=Mock(),exclusive_run=Mock(),
 with patch.dict(sys.modules,deps):
     import native_asset_qualification_worker as worker
     import asset_observation_dispatch as dispatcher
+    import asset_observation_service as service
 from registered_asset_scope import checkpoint_directory
 
 class Integration(unittest.TestCase):
@@ -56,6 +57,29 @@ class Integration(unittest.TestCase):
         other=copy.copy(rec);other.site_uuid='changed'
         with patch.object(worker,'catalogue',side_effect=[{scope:rec},{scope:other}]),patch.object(worker,'census',return_value=live):
             with self.assertRaisesRegex(ValueError,'REGISTRATION_CHANGED'):worker.snapshot(scope)
+
+    def test_service_config_is_explicit_environment_neutral_and_bounded(self):
+        scopes=['fixture:'+e for e in ('staging','production','development','local')]
+        config={'contract':service.CONTRACT,'scopes':scopes,'limit':2}
+        self.assertEqual(service.parse_config(config),(scopes,2))
+        for bad in (dict(config,scopes=[]),dict(config,scopes=['fixture:staging']*2),
+                    dict(config,scopes=['fixture:unknown']),dict(config,limit=True),dict(config,limit=5)):
+            with self.assertRaises(ValueError):service.parse_config(bad)
+        with patch.object(service,'catalogue',return_value={}),patch.object(service,'read_state',return_value={}),patch.object(service,'review',return_value={'state':'ready'}) as preview,patch.object(service,'dispatch') as run:
+            self.assertEqual(service.execute((scopes,2)),{'state':'ready'})
+            preview.assert_called_once()
+            run.assert_not_called()
+            service.execute((scopes,2),apply=True)
+            run.assert_called_once_with(scopes,2,service_cycle=True)
+
+    def test_route_inventory_uses_current_scope_and_no_admission(self):
+        scope,rec,live=self.fixture('staging');records={scope:rec}
+        with patch.object(dispatcher,'snapshot',return_value=dict(live,scope=scope)),patch.object(dispatcher,'catalogue',return_value=records),patch.object(dispatcher,'private_observation',return_value=None):
+            result=dispatcher.route_inventory(scope,records)
+        self.assertEqual(result['scope'],scope)
+        self.assertFalse(result['queue_modified'])
+        self.assertEqual(result['eligible_routes'],0)
+        self.assertEqual([r['path'] for r in result['routes']],['/public/'])
 
     def test_explicit_preview_is_inert_and_uncertainty_holds(self):
         scopes=[];records={}
