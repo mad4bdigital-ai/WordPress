@@ -1,4 +1,4 @@
-import base64,copy,hashlib,importlib.util,json,subprocess,tempfile,unittest
+import base64,copy,hashlib,importlib.util,json,os,subprocess,tempfile,unittest
 from pathlib import Path
 from types import SimpleNamespace
 spec=importlib.util.spec_from_file_location('local_source',Path(__file__).resolve().parents[1]/'renderer-local-source.py')
@@ -39,13 +39,17 @@ class LocalSource(unittest.TestCase):
         for paths in ([path,path],['/wp-content/../a.css'],['/wp-config.php'],['https://fixture.invalid/a.css']):
             with self.assertRaises(ValueError):m.read_batch(r,b,paths,lambda *a:self.fail('reader called'))
     def test_real_php_reader(self):
-        with tempfile.TemporaryDirectory() as temp:
-            r,x=self.fixture(root=temp);binding=m.bind(r,x)
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
+            # The VPS PHP CLI is a read-only container with CWD at /source.
+            # CI uses a native PHP binary; the fixture mapping is explicit.
+            mapped=os.environ.get('MAD4B_TEST_PHP_CWD')
+            php_root=str(Path(mapped)/Path(temp).name) if mapped else temp
+            r,x=self.fixture(root=php_root);binding=m.bind(r,x)
             root=Path(temp);(root/'wp-content').mkdir();(root/'wp-includes').mkdir()
             (root/'wp-content/a.css').write_bytes(b'a{color:red}')
             (root/'wp-includes/b.css').write_bytes(b'b{color:blue}')
             (root/'outside.css').write_bytes(b'outside')
-            (root/'wp-content/escape.css').symlink_to(root/'outside.css')
+            (root/'wp-content/escape.css').symlink_to('../outside.css')
             def census(target,code,marker):
                 program='<?php\n$fixture='+m.literal(x)+';\n'+r'''
 function home_url($p){global $fixture;return $fixture['site'];}
