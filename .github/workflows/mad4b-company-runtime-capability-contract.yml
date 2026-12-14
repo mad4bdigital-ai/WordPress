@@ -112,6 +112,8 @@ jobs:
         run: node tests/mad4b-visitor-state-fetch-hermetic.js
       - name: Semantic Rate widget lifecycle
         run: node tests/mad4b-rate-widget-semantic-lifecycle-hermetic.js
+      - name: Native transport role browser contract
+        run: node tests/native-transport-price-role-client-hermetic.mjs
       - name: PHP syntax and policy isolation
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src php:${{ matrix.php }}-cli sh -euc '
@@ -130,7 +132,6 @@ jobs:
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php
             php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php
-            node tests/native-transport-price-role-client-hermetic.mjs
             php tests/cost-source-registry-mapping-contract.php native
             php wp-content/plugins/mad4b-commerce/tests/rate-planner-cost-coverage-contract.php
             php tests/group-plugins/integration/native-package-supplier.php native
