@@ -42,8 +42,24 @@ class DetachedRuntimeReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             for f in row['files']:
                 name=Path(f['source']).name
-                raw=(ROOT/name).read_bytes()
+                # Historical evidence binds the immutable candidate commit,
+                # not today's moving checkout. Never rewrite its digest.
+                raw=subprocess.check_output(
+                    ['git','show',row['source_commit']+':'+f['source']],
+                    cwd=ROOT,timeout=10)
                 self.assertEqual(sha(raw),f['sha256'])
+                compile(raw,name,'exec')
+                (Path(temp)/name).write_bytes(raw)
+            subprocess.run([sys.executable,'-B','-c',
+                'import stdio_probe_auto, broker_313_readiness, stdio_read_probe'],
+                cwd=temp,check=True,timeout=10)
+
+    def test_current_runtime_import_closure_separate_from_historical_proof(self):
+        row=json.loads(MANIFEST.read_text())
+        with tempfile.TemporaryDirectory() as temp:
+            for f in row['files']:
+                name=Path(f['source']).name
+                raw=(ROOT/name).read_bytes()
                 compile(raw,name,'exec')
                 (Path(temp)/name).write_bytes(raw)
             subprocess.run([sys.executable,'-B','-c',

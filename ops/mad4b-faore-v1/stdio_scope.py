@@ -19,7 +19,7 @@ def run(argv: list[str], *, payload: str | None = None, timeout: int = 25) -> st
     p = subprocess.run(argv, input=payload, text=True, capture_output=True,
                        check=False, timeout=timeout)
     if p.returncode:
-        if "STAGING_WPCLI_BUSY" in ((p.stderr or "") + (p.stdout or "")):
+        if "WPCLI_BUSY" in ((p.stderr or "") + (p.stdout or "")):
             raise RuntimeError("CENTRAL_WORDPRESS_BUSY")
         raise RuntimeError("EXACT_HOST_READBACK_UNAVAILABLE")
     if len(p.stdout) > 1_000_000:

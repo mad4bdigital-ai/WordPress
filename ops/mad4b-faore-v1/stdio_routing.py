@@ -37,7 +37,7 @@ def command_stage(argv, payload=None):
 def command_failure(result):
     """Classify known signals without logging provider output or credentials."""
     output=((result.stderr or "")+"\n"+(result.stdout or "")).lower()
-    if "staging_wpcli_busy" in output:return "READ_SLOT_BUSY"
+    if "wpcli_busy" in output:return "READ_SLOT_BUSY"
     if "not a registered wp command" in output:return "WPCLI_COMMAND_UNAVAILABLE"
     if "invalid user" in output or "invalid user id" in output:return "ACTOR_REJECTED"
     if "php fatal error" in output or "fatal error:" in output:return "PHP_FATAL"

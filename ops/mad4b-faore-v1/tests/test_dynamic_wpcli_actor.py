@@ -113,6 +113,33 @@ class ActorTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'ROOT_OWNERSHIP'):
                 actor.root_scope(policy)
 
+    def test_busy_guard_variants_retry_then_success(self):
+        for marker in ('WPCLI_BUSY','STAGING_WPCLI_BUSY'):
+            with self.subTest(marker=marker):
+                busy=SimpleNamespace(returncode=75,stdout='',stderr=marker)
+                with patch.object(actor.time,'sleep') as sleep:
+                    runner=unittest.mock.Mock(side_effect=[busy,result()])
+                    self.assertEqual(actor.resolve_actor(runner=runner,target_resolver=lambda:TARGET),17)
+                self.assertEqual(runner.call_count,2)
+                sleep.assert_called_once_with(1)
+
+    def test_exhausted_capacity_is_not_authorization_failure(self):
+        busy=SimpleNamespace(returncode=75,stdout='',stderr='WPCLI_BUSY')
+        runner=unittest.mock.Mock(return_value=busy)
+        with patch.object(actor.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'^WPCLI_DYNAMIC_ACTOR_BUSY$'):
+                actor.resolve_actor(runner=runner,target_resolver=lambda:TARGET)
+        self.assertEqual(runner.call_count,4)
+        self.assertEqual(sleep.call_count,3)
+
+    def test_nonbusy_denial_not_retried(self):
+        runner=unittest.mock.Mock(return_value=SimpleNamespace(returncode=1,stdout='',stderr='denied'))
+        with patch.object(actor.time,'sleep') as sleep:
+            with self.assertRaisesRegex(RuntimeError,'^WPCLI_DYNAMIC_ACTOR_READBACK_DENIED$'):
+                actor.resolve_actor(runner=runner,target_resolver=lambda:TARGET)
+        self.assertEqual(runner.call_count,1)
+        sleep.assert_not_called()
+
     def test_no_marker_keeps_other_argv_unchanged(self):
         runner,calls=self.fake()
         cmd=['docker','ps']

@@ -52,15 +52,31 @@ def _reject_scope():
     raise RuntimeError('CENTRAL_SCOPE_CHANGED')
 
 
-if __name__ == '__main__':
+# Keep capacity exhaustion separate from an actual probe failure.
+# The deployed service already accepts exit 75 as a deferred slot outcome;
+# the scheduler must still treat it as incomplete, never as a fresh proof.
+BUSY_REASONS = frozenset({
+    "CENTRAL_WORDPRESS_BUSY", "MCP_STDIO_READ_SLOT_BUSY", "WPCLI_DYNAMIC_ACTOR_BUSY",
+})
+
+
+def main(execute=None):
+    execute = run_dynamic if execute is None else execute
     try:
-        print(json.dumps(run_dynamic(), sort_keys=True))
+        print(json.dumps(execute(), sort_keys=True))
+        return 0
     except Exception as exc:
+        reason = str(exc)
+        busy = isinstance(exc, RuntimeError) and reason in BUSY_REASONS
         print(json.dumps({
-            'state': 'READ_PROBE_UNAVAILABLE',
-            'reason': str(exc)[:110],
+            'state': 'READ_PROBE_DEFERRED' if busy else 'READ_PROBE_UNAVAILABLE',
+            'reason': reason[:110],
             'authorization_granted': False,
             'mutation_performed': False,
             'original_313_verified': False,
         }, sort_keys=True))
-        sys.exit(2)
+        return 75 if busy else 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

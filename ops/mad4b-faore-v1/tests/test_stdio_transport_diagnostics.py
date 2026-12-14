@@ -1,4 +1,6 @@
 import json
+import io
+from contextlib import redirect_stdout
 import subprocess
 import sys
 import unittest
@@ -7,6 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import stdio_routing as routing
+import stdio_probe_auto as auto
+import stdio_scope as scope
 
 class DiagnosticTests(unittest.TestCase):
     def failure(self, argv, expected, stderr='', stdout='', rc=1, payload=None):
@@ -31,6 +35,29 @@ class DiagnosticTests(unittest.TestCase):
 
     def test_busy_compatibility(self):
         self.failure(['wp','mcp-adapter','serve'],'MCP_STDIO_READ_SLOT_BUSY',stdout='STAGING_WPCLI_BUSY')
+
+    def test_generic_busy_marker_in_both_readers(self):
+        self.failure(['wp','mcp-adapter','serve'],'MCP_STDIO_READ_SLOT_BUSY',stderr='WPCLI_BUSY')
+        failure=SimpleNamespace(returncode=75,stdout='',stderr='WPCLI_BUSY')
+        with patch.object(scope.subprocess,'run',return_value=failure):
+            with self.assertRaisesRegex(RuntimeError,'^CENTRAL_WORDPRESS_BUSY$'):
+                scope.run(['docker','ps'])
+
+    def test_busy_completion_is_deferred_not_verified(self):
+        for reason in sorted(auto.BUSY_REASONS):
+            def execute():raise RuntimeError(reason)
+            with redirect_stdout(io.StringIO()) as buf:
+                self.assertEqual(auto.main(execute),75)
+            result=json.loads(buf.getvalue())
+            self.assertEqual(result['state'],'READ_PROBE_DEFERRED')
+            self.assertFalse(result['original_313_verified'])
+            self.assertFalse(result['authorization_granted'])
+
+    def test_nonbusy_completion_is_failure(self):
+        def execute():raise RuntimeError('WPCLI_DYNAMIC_ACTOR_READBACK_DENIED')
+        with redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(auto.main(execute),2)
+        self.assertEqual(json.loads(buf.getvalue())['state'],'READ_PROBE_UNAVAILABLE')
 
     def test_timeout_and_launch_failure_redacted(self):
         for error,kind in [(subprocess.TimeoutExpired(['SECRET_FIXTURE'],35),'TIMEOUT'),(OSError('SECRET_FIXTURE'),'PROCESS_START_FAILED')]:
