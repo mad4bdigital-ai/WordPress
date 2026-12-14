@@ -186,7 +186,7 @@ add_action('wp_head',static function(){
 // Native widget lifecycle: one shared, versioned script on source and company.
 add_action('wp_enqueue_scripts', static function(): void {
     if (!is_singular('tours-and-activities')) return;
-    $filename = 'mad4b-rate-widget-lifecycle-2.4.0-20261111.js';
+    $filename = 'mad4b-rate-widget-lifecycle-2.5.0-20261214.js';
     // Resolve the original asset and its URL together. Platform owns the
     // relocated file; do not copy it into Commerce or alter widget behavior.
     $path = WPMU_PLUGIN_DIR . '/assets/' . $filename;

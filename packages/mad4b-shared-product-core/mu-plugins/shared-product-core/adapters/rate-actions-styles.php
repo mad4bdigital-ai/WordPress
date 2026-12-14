@@ -177,9 +177,12 @@ add_action('wp_footer',static function(){
  };
  const arrange=()=>{
   document.querySelectorAll(':where(#tour_rates,#tour_rates_accordion) .tour-native-package-tier').forEach(card=>{
-   const dateRow=card.querySelector('.tour-rate-period-row');
-   const widget=card.querySelector('.tour-rate-native-actions');
-   if(!dateRow||!widget||!dateRow.parentElement)return;
+   const owned=selector=>Array.from(card.querySelectorAll(selector))
+    .filter(node=>node.closest('.tour-native-package-tier')===card);
+   const dates=owned('.tour-rate-period-row'),actions=owned('.tour-rate-native-actions');
+   if(dates.length!==1||actions.length!==1)return;
+   const dateRow=dates[0],widget=actions[0];
+   if(!dateRow.parentElement||dateRow.contains(widget)||widget.contains(dateRow))return;
    if(widget.previousElementSibling!==dateRow){
     dateRow.insertAdjacentElement('afterend',widget);
    }
