@@ -163,6 +163,50 @@
         "staging"
       ],
       "production_promotion_attestation": ""
+    },
+    {
+      "id": "mad4b-platform",
+      "label": "MAD4B Platform",
+      "repository": "mad4bdigital-ai/WordPress",
+      "plugin_subdirectory": "wp-content/plugins/mad4b-platform",
+      "plugin_file": "mad4b-platform/mad4b-platform.php",
+      "provider_id": "mad4b-platform",
+      "review_state": "source_reviewed_artifact_pending",
+      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
+      "candidate_artifact_version": "0.2.62",
+      "build_contract": "wordpress-source-zip.v1",
+      "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
+      "source_commit_sha": "",
+      "artifact_sha256": "",
+      "artifact_version": "",
+      "package_certification": "pending",
+      "environments": [
+        "staging",
+        "production"
+      ],
+      "production_promotion_attestation": ""
+    },
+    {
+      "id": "mad4b-commerce",
+      "label": "MAD4B Commerce",
+      "repository": "mad4bdigital-ai/WordPress",
+      "plugin_subdirectory": "wp-content/plugins/mad4b-commerce",
+      "plugin_file": "mad4b-commerce/mad4b-commerce.php",
+      "provider_id": "mad4b-commerce",
+      "review_state": "source_reviewed_artifact_pending",
+      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
+      "candidate_artifact_version": "0.1.35",
+      "build_contract": "wordpress-source-zip.v1",
+      "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
+      "source_commit_sha": "",
+      "artifact_sha256": "",
+      "artifact_version": "",
+      "package_certification": "pending",
+      "environments": [
+        "staging",
+        "production"
+      ],
+      "production_promotion_attestation": ""
     }
   ]
 }

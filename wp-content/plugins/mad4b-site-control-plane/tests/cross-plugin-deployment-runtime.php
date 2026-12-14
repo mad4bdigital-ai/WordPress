@@ -55,6 +55,18 @@ check($registered['etg-dynamic-filter-seo-bridge']['plugin_file']
     !==$registered['dynamic-filter-seo-bridge']['plugin_file'],
     'legacy and neutral plugin files must remain distinct');
 $sha=str_repeat('a',40);
+foreach (array('mad4b-platform','mad4b-commerce') as $native_id) {
+    check(isset($registered[$native_id]),'native source missing: '.$native_id);
+    check($registered[$native_id]['package_certification']==='pending' && $registered[$native_id]['review_state']==='source_reviewed_artifact_pending','native candidate promoted unexpectedly');
+    foreach (array('staging','production') as $env) {
+        $GLOBALS['environment']=$env; $GLOBALS['wp_environment']=$env;
+        $p=$cls::plan(array('source_id'=>$native_id,'ref_type'=>'commit','reference'=>$sha));
+        check(is_array($p) && !$p['eligible'] && empty($p['native_executor']) && !$p['mutation_performed'],'native candidate escaped review boundary: '.$env);
+        check(in_array('exact_zip_artifact_not_certified',$p['blockers'],true) && in_array('exact_source_commit_not_certified',$p['blockers'],true),'native candidate lacks certificate gates');
+    }
+}
+$GLOBALS['environment']='staging'; $GLOBALS['wp_environment']='staging';
+
 $input=array('source_id'=>'etg-dynamic-filter-seo-bridge','ref_type'=>'commit','reference'=>$sha);
 check(is_wp_error($cls::selection(array('source_id'=>'unknown','ref_type'=>'commit','reference'=>$sha))),'unknown repository admitted');
 check(is_wp_error($cls::selection(array_merge($input,array('reference'=>'HEAD')))),'mutable non-sha commit admitted');

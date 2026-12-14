@@ -157,3 +157,24 @@ with tempfile.TemporaryDirectory() as td:
     receipt_path.write_text(json.dumps(receipt))
     print('CROSS_PLUGIN_NATIVE_CONTRACT_AND_NEGATIVE_GATES: PASS')
 print('CROSS_PLUGIN_MULTI_PROVIDER_MATRIX: PASS')
+
+# Verify real source registration, not merely synthetic candidate fixtures.
+manifest=root/'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+registered=json.loads(manifest.read_text())
+assert registered['default_execution']=='deny_until_exact_artifact_certified'
+actual={x['id']:x for x in registered['sources']}
+for slug in ('mad4b-platform','mad4b-commerce'):
+    row=actual[slug]
+    assert row['repository']=='mad4bdigital-ai/WordPress'
+    assert row['plugin_subdirectory']=='wp-content/plugins/'+slug
+    assert row['plugin_file']==slug+'/'+slug+'.php' and row['provider_id']==slug
+    assert row['review_state']=='source_reviewed_artifact_pending'
+    assert row['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
+    assert row['package_certification']=='pending' and row['build_contract']=='wordpress-source-zip.v1'
+    assert all(not row[field] for field in ('source_commit_sha','artifact_sha256','artifact_version','production_promotion_attestation'))
+    assert row['environments']==['staging','production']
+    assert len(row['candidate_source_commit_sha'])==40
+    assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
+    matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',slug]).stdout)
+    assert matrix['include']==[{'source_id':slug,'repository':row['repository'],'source_commit_sha':row['candidate_source_commit_sha']}]
+print('MAD4B_NATIVE_COMPONENT_CANDIDATE_REGISTRATION: PASS')
