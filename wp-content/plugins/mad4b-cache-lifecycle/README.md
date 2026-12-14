@@ -165,3 +165,5 @@ The renderer persists its proposed revision and predecessor before calling the n
 The original browser HTML policy is available from Cache Lifecycle when no legacy owner is loaded. Its existing site, market, cookie, canonical route and public response eligibility checks remain unchanged. Provider availability alone never authorizes a public cache response.
 
 Published content scoped-cache provider 1.1.2 requires the original query governor before enabling scoped generations. Without that runtime, the provider is discoverable but does not suppress global invalidation. Scope queue entries are not silently dropped; a failed epoch write retains native global fallback.
+
+Pricing Cache Inheritance 1.1.1 reuses the original reviewed definition-only memoization owner, never quote amounts or eligibility. Settings save requires confirmed local storage. Existing MU installations keep their owner. The original host invalidation signal is not proof of delivery on a new host.

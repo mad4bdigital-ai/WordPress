@@ -122,6 +122,9 @@ class CacheForwardParity(unittest.TestCase):
                 self.assertEqual(raw,prior_runtime.replace(b"const VERSION='1.0.29';",new_version.group(0),1))
                 result=subprocess.run(['php',str(ROOT/'tests/cache-published-scope-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                for mode in ('fail','mismatch','success'):
+                    result=subprocess.run(['php',str(ROOT/'tests/cache-pricing-inheritance-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                 for mode in ('native','legacy'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)

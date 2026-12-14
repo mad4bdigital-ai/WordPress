@@ -18,6 +18,9 @@ if(!class_exists('MAD4B_Company_Browser_HTML_Policy',false)){
 if(!class_exists('MAD4B_Published_Content_Scope_Cache',false)){
     require_once __DIR__.'/includes/published-content-scope-cache.php';
 }
+if(!class_exists('MAD4B_Pricing_Cache_Inheritance_V1',false)){
+    require_once __DIR__.'/includes/pricing-cache-inheritance.php';
+}
 require_once __DIR__.'/includes/query-definition-observer.php';
 require_once __DIR__.'/includes/query-definition-epochs.php';
 require_once __DIR__.'/includes/query-definition-delivery.php';
