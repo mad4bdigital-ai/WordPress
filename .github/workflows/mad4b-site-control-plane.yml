@@ -17,6 +17,8 @@ on:
     branches:
       - master
     paths:
+      # An unrelated master push can carry an unpublished runtime release.
+      - '**'
       - 'wp-content/plugins/*.zip'
       - 'plugins/mad4b-wordpress/**'
       - 'tools/capture-functional-gap-contract-evidence.py'
