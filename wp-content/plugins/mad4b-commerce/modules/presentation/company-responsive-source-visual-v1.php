@@ -124,15 +124,15 @@ add_action('wp_head', static function () {
     min-height: 40px;
   }
 }
-/* The Accordion embeds the canonical 46193 rate card; do not fork pricing data or its actions. */
-.elementor-57381 .tour-native-package-tier,
-.elementor-57381 .tour-native-package-tier .rate-positioned-by-date {
+/* The native Accordion owns its rate card; scope layout to the authored provider. */
+:where(#tour_rates_accordion) .tour-native-package-tier,
+:where(#tour_rates_accordion) .tour-native-package-tier .rate-positioned-by-date {
   width: 100% !important;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
-.elementor-57381 .tour-native-package-tier .rate-positioned-by-date .rate-select-actions {
+:where(#tour_rates_accordion) .tour-native-package-tier .rate-positioned-by-date .rate-select-actions {
   display: flex !important;
   width: 100% !important;
   min-height: 44px;
@@ -140,23 +140,23 @@ add_action('wp_head', static function () {
   margin: 8px 0 10px !important;
   padding: 0 !important;
 }
-.elementor-57381 .tour-native-package-tier .rate-positioned-by-date .rate-select-actions button {
+:where(#tour_rates_accordion) .tour-native-package-tier .rate-positioned-by-date .rate-select-actions button {
   width: 100% !important;
   min-width: 0;
   min-height: 44px;
   border-radius: 10px;
   font-size: clamp(13px,1.15vw,16px);
 }
-.elementor-57381 .rate-select-actions .rate-native-selected-label { display: inline; }
-.elementor-57381 .rate-select-actions button[hidden] { display: none !important; }
+:where(#tour_rates_accordion) .rate-select-actions .rate-native-selected-label { display: inline; }
+:where(#tour_rates_accordion) .rate-select-actions button[hidden] { display: none !important; }
 @media (max-width: 600px) {
-  .elementor-57381 .tour-native-package-tier,
-  .elementor-57381 .tour-native-package-tier .e-con,
-  .elementor-57381 .tour-native-package-tier .elementor-widget-wrap {
+  :where(#tour_rates_accordion) .tour-native-package-tier,
+  :where(#tour_rates_accordion) .tour-native-package-tier .e-con,
+  :where(#tour_rates_accordion) .tour-native-package-tier .elementor-widget-wrap {
     min-width: 0;
     max-width: 100%;
   }
-  .elementor-57381 .tour-native-package-tier .rate-positioned-by-date .rate-select-actions button {
+  :where(#tour_rates_accordion) .tour-native-package-tier .rate-positioned-by-date .rate-select-actions button {
     min-height: 42px;
     padding: 8px 10px !important;
     font-size: 13px;

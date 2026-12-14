@@ -21,6 +21,9 @@ add_filter('jet-engine/query-builder/types/posts-query/args',static function($ar
  if(empty($verified['ok']))return $args;
  if($provider!=='jet-engine/'.$verified['provider_id'])return $args;
  if((int)($settings['lisitng_id']??0)!==(int)$verified['listing_id'])return $args;
+ if((int)($settings['custom_query_id']??0)!==(int)$verified['query_id']
+    ||($settings['_element_id']??'')!==$verified['provider_id'])return $args;
+ if(($query->query_id??'')==='tour_rates'&&(int)($query->id??0)!==(int)$verified['query_id'])return $args;
  // Emit once per request even when JetEngine repeats its Query Builder pass.
  // The event is observational; query authority stays in this signed handler.
  static $emitted=[];

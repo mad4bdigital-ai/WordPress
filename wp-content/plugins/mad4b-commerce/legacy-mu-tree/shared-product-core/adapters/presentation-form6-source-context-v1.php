@@ -26,10 +26,22 @@ function shared_form6_source_context_v1(int $tour,string $date) {
   if($candidate&&get_post_type($candidate)==='tours-and-activities'&&
       get_post_status($candidate)==='publish')$sourceTour=$candidate;
  }
- $ids=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
-   'posts_per_page'=>101,'fields'=>'ids','suppress_filters'=>true,
+ // Complete the parent-scoped census in bounded pages. A page size is
+ // not an eligibility ceiling. Reject a malformed/non-progressing result.
+ $ids=[];$last=0;$page=1;$pageSize=100;
+ do{
+  $batch=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
+   'posts_per_page'=>$pageSize,'paged'=>$page,'orderby'=>'ID','order'=>'ASC',
+   'fields'=>'ids','suppress_filters'=>true,
    'meta_key'=>'related_tour_id','meta_value'=>(string)$sourceTour]);
- if(count($ids)>100)return new WP_Error('form6_source_discovery_limit');
+  if(!is_array($batch)||count($batch)>$pageSize)return new WP_Error('form6_source_discovery_invalid');
+  foreach($batch as $value){
+   $rid=absint($value);
+   if(!$rid||$rid<=$last)return new WP_Error('form6_source_discovery_nonprogress');
+   $ids[]=$rid;$last=$rid;
+  }
+  $page++;
+ }while(count($batch)===$pageSize);
  $eligible=[];
  foreach($ids as $rid){
   $rid=absint($rid);
