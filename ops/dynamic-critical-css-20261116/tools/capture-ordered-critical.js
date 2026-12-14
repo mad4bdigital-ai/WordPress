@@ -121,4 +121,4 @@ async function capture(browser,width){
    source_css_unmodified:true};
  fs.writeFileSync(path.join(OUT,'ordered-critical-candidate.json'),JSON.stringify(report,null,2));
  console.log('MULTI_CSS_CRITICAL_CANDIDATE',JSON.stringify({slots:candidates.length,bytes:total,sha:sha(JSON.stringify(candidates))}));
-})().catch(e=>{console.error('HOLD_MULTI_CSS_CRITICAL_CAPTURE',String(e).slice(0,250));process.exitCode=4});
+})().catch(e=>{console.error('MAD4B_GUEST_NEGOTIATION_ISOLATION '+JSON.stringify(guestIsolation.evidence()));console.error('HOLD_MULTI_CSS_CRITICAL_CAPTURE',String(e).slice(0,250));process.exitCode=4});
