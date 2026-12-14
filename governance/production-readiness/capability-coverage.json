@@ -35953,6 +35953,9 @@
       "source_blob_sha": "2312e9d021a467ca9a1a214cabc53a4da2affa98",
       "prior_source_blob_sha": "82d27c26fbfeb902f6ba443c08b621038ff17937",
       "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
         "PLATFORM-01",
         "SECURITY-01"
       ],
