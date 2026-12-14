@@ -13,6 +13,8 @@ on:
     branches:
       - master
     paths:
+      # An unrelated master push can carry an unpublished runtime release.
+      - '**'
       - '.github/workflows/mad4b-local-oauth-standalone.yml'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - 'wp-content/plugins/mcp-adapter.zip'
