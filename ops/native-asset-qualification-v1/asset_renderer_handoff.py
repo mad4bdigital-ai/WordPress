@@ -113,6 +113,31 @@ def propose(scope,path,record,contexts,read):
     # verdict. Renderer independently verifies route, catalog and CSS bytes.
     return dict(out,state='ready_for_explicit_queue_admission',queue_job={'scope':scope,'path':path})
 
+def propose_routes(scope,record,contexts,read):
+    # Discover current public routes from the native plan, not a hard-coded
+    # homepage or cache provider filename. Inventory never admits work.
+    if record.target!=scope or registered_target(scope,{scope:record})!=record:
+        raise ValueError('ASSET_HANDOFF_SCOPE_MISMATCH')
+    grouped={}
+    excluded=0
+    for c in contexts:
+        if (c.get('scope')!=scope or c.get('uuid')!=record.site_uuid
+                or canonical_origin(c.get('site',''))!=canonical_origin(record.origin)
+                or c.get('network_policy')!=POLICY):
+            raise ValueError('ASSET_HANDOFF_CONTEXT_IDENTITY_MISMATCH')
+        path=c.get('path')
+        try:validate_route(record.origin,path)
+        except ValueError:
+            excluded+=1;continue
+        grouped.setdefault(path,[]).append(c)
+    rows=[propose(scope,path,record,grouped[path],read) for path in sorted(grouped)]
+    return {'contract':'mad4b.asset-ordered-renderer-route-inventory.v1',
+            'scope':scope,'state':'routes_observed','routes':rows,
+            'eligible_routes':sum(r['state']=='ready_for_explicit_queue_admission' for r in rows),
+            'excluded_contexts':excluded,'queue_modified':False,
+            'browser_execution_performed':False,'publication_authorized':False,
+            'certificate_verified':False}
+
 def admit(proposal,scheduler,root):
     if (proposal.get('contract')!=CONTRACT
         or proposal.get('state')!='ready_for_explicit_queue_admission'
@@ -148,17 +173,19 @@ def main():
     from native_asset_qualification_worker import snapshot,plan
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--scope',required=True)
-    p.add_argument('--path',required=True)
+    p.add_argument('--path')
     p.add_argument('--admit',action='store_true')
     a=p.parse_args()
+    if a.admit and not a.path:p.error('--admit requires an exact --path')
     record=registered_target(a.scope,catalogue())
-    validate_route(record.origin,a.path)
+    if a.path:validate_route(record.origin,a.path)
     current=snapshot(a.scope)
     if registered_target(a.scope,catalogue())!=record:
         raise ValueError('ASSET_HANDOFF_REGISTRATION_CHANGED')
     contexts,_=plan(current)
     root=checkpoint_directory(ASSET_ROOT,a.scope)
-    proposal=propose(a.scope,a.path,record,contexts,lambda c:private_observation(root,c))
+    read=lambda c:private_observation(root,c)
+    proposal=propose(a.scope,a.path,record,contexts,read) if a.path else propose_routes(a.scope,record,contexts,read)
     if a.admit:
         if proposal['state']!='ready_for_explicit_queue_admission':
             raise ValueError(proposal['state'])
