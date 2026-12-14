@@ -13,12 +13,35 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('ordered_source',HERE/'public-css-dependency-manifest.py')
 ordered=importlib.util.module_from_spec(spec);spec.loader.exec_module(ordered)
+
+# Fixed stage labels, no commands, provider output, URLs or credentials.
+SOURCE_PHASES=frozenset({
+    'identity_initial','catalog_initial','https_html','css_batch_first',
+    'css_batch_second','catalog_recheck','identity_recheck','snapshot_prepare',
+})
+
+class SourcePhaseTimeout(TimeoutError):
+    def __init__(self,phase,elapsed_ms):
+        if phase not in SOURCE_PHASES or type(elapsed_ms) is not int or not 0<=elapsed_ms<=1_100_000:
+            raise ValueError('SOURCE_PHASE_TELEMETRY_INVALID')
+        super().__init__('SOURCE_PHASE_TIMEOUT')
+        self.phase=phase
+        self.elapsed_ms=elapsed_ms
+
+def source_phase(phase,fn,*args,**kwargs):
+    if phase not in SOURCE_PHASES:raise ValueError('SOURCE_PHASE_TELEMETRY_INVALID')
+    started=time.monotonic_ns()
+    try:return fn(*args,**kwargs)
+    except (TimeoutError,subprocess.TimeoutExpired):
+        elapsed=min(1_100_000,max(0,(time.monotonic_ns()-started)//1_000_000))
+        raise SourcePhaseTimeout(phase,elapsed) from None
 
 def require(condition,reason):
     if not condition:raise ValueError(reason)
@@ -141,7 +164,7 @@ def observe_registered_scope(scope,path,*,snapshot=None):
     from environment_target import catalogue
     from wpml_census import ROOT,load,census
     record=catalogue().get(scope)
-    identity=registered_identity(scope);binding=identity['binding']
+    identity=source_phase('identity_initial',registered_identity,scope);binding=identity['binding']
     require(identity.get('identity_verified') is True and identity.get('wordpress_root_verified') is True
             and binding.get('scope')==scope and scope_matches(scope,binding.get('environment'))
             and identity.get('mutation_performed') is False,
@@ -159,20 +182,22 @@ echo 'P:'.wp_json_encode(['site'=>home_url('/'),'root'=>realpath(ABSPATH),
         require(data['root']==binding['root'] and data['content_root']==binding['root']+'/wp-content'
                 and len(cat.get('routes',[]))==1,'REMOTE_ROUTE_OR_ROOT_NOT_UNIQUE')
         return cat
-    cat=read_catalog();route=cat['routes'][0]
-    conn=http.client.HTTPSConnection(host,timeout=25)
-    try:
-        conn.request('GET',path,headers={'User-Agent':'MAD4B-Renderer-Readback/1.0',
-                   'Accept':'text/html','Accept-Encoding':'identity'})
-        response=conn.getresponse()
-        require(response.status==200 and response.getheader('Content-Type','').lower().startswith('text/html'),
-                'REMOTE_PUBLIC_HTML_UNAVAILABLE')
-        raw=response.read(ordered.MAX_HTML+1)
-        require(0<len(raw)<=ordered.MAX_HTML,'REMOTE_HTML_SIZE_INVALID')
-        origin_status={'status':response.status,'cache':response.getheader('X-LiteSpeed-Cache'),
-                       'cache_control':response.getheader('Cache-Control')}
-    finally:conn.close()
-    html=raw.decode('utf-8')
+    cat=source_phase('catalog_initial',read_catalog);route=cat['routes'][0]
+    def read_html():
+        conn=http.client.HTTPSConnection(host,timeout=25)
+        try:
+            conn.request('GET',path,headers={'User-Agent':'MAD4B-Renderer-Readback/1.0',
+                       'Accept':'text/html','Accept-Encoding':'identity'})
+            response=conn.getresponse()
+            require(response.status==200 and response.getheader('Content-Type','').lower().startswith('text/html'),
+                    'REMOTE_PUBLIC_HTML_UNAVAILABLE')
+            raw=response.read(ordered.MAX_HTML+1)
+            require(0<len(raw)<=ordered.MAX_HTML,'REMOTE_HTML_SIZE_INVALID')
+            origin_status={'status':response.status,'cache':response.getheader('X-LiteSpeed-Cache'),
+                           'cache_control':response.getheader('Cache-Control')}
+        finally:conn.close()
+        return raw.decode('utf-8'),origin_status
+    html,origin_status=source_phase('https_html',read_html)
     # Actual rendered object identity, independent of URL and catalog identity.
     spec=importlib.util.spec_from_file_location('remote_route_identity',HERE/'public-route-certificate.py')
     publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publisher)
@@ -190,20 +215,24 @@ echo 'P:'.wp_json_encode(['site'=>home_url('/'),'root'=>realpath(ABSPATH),
             proc=subprocess.run(base+[ssh_host,shlex.join(['python3','-c',REMOTE_READ,binding['root']])],
                 input=json.dumps(paths).encode(),capture_output=True,timeout=45,check=True)
             return decode_batch(proc.stdout)
+    batch_count=0
     def fetch(paths):
-        rows=read(paths)
+        nonlocal batch_count
+        batch_count+=1
+        require(batch_count<=2,'REMOTE_CSS_BATCH_COUNT_INVALID')
+        rows=source_phase('css_batch_first' if batch_count==1 else 'css_batch_second',read,paths)
         captured.clear();captured.update(rows)
         return rows
     result=observe(identity,cat,route,html,fetch,origin_status=origin_status)
-    require(read_catalog()==cat,'REMOTE_CATALOG_CHANGED')
-    again=registered_identity(scope)
+    require(source_phase('catalog_recheck',read_catalog)==cat,'REMOTE_CATALOG_CHANGED')
+    again=source_phase('identity_recheck',registered_identity,scope)
     require(again.get('binding')==binding and again.get('identity_verified') is True
             and again.get('wordpress_root_verified') is True,'REMOTE_IDENTITY_CHANGED')
     require(catalogue().get(scope)==record,'REGISTERED_SOURCE_BINDING_CHANGED')
     result['source_provider']=binding['provider']
     result['catalog_stable']=True
     result['rendered_object_verified']=True
-    if snapshot is not None:snapshot(result,html,captured)
+    if snapshot is not None:source_phase('snapshot_prepare',snapshot,result,html,captured)
     return result
 
 def main():

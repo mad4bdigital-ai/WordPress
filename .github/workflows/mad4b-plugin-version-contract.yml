@@ -5,6 +5,7 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-*/**'
       - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - 'tests/lifecycle-editorial-financial-capability-hermetic.php'
       - '.github/workflows/mad4b-plugin-version-contract.yml'
   workflow_dispatch:
 
@@ -33,5 +34,7 @@ jobs:
               php wp-content/plugins/mad4b-platform/tests/brand-schema-registration-hermetic.php "$commerce" "$wpml"
             done
           done
+      - name: Validate lifecycle role reconciliation and financial authority
+        run: php tests/lifecycle-editorial-financial-capability-hermetic.php
       - name: Validate Experience schema idempotence
         run: php wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php

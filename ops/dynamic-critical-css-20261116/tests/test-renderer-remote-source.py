@@ -13,6 +13,22 @@ class RemoteSource(unittest.TestCase):
         self.files={'/wp-content/css/a.css':b'a{color:red}','/wp-includes/css/b.css':b'b{color:blue}'}
     def observe(self,reader=None):
         return m.observe(self.binding,self.catalog,self.route,self.html,reader or (lambda paths:{p:self.files[p] for p in paths}),origin_status={'cache':'HIT'})
+    def test_phase_timeout_is_typed_redacted_and_bounded(self):
+        from unittest.mock import patch
+        def timeout():raise subprocess.TimeoutExpired('private-command',45,output='private-output')
+        with patch.object(m.time,'monotonic_ns',side_effect=[1_000_000,45_001_000_000]):
+            with self.assertRaises(m.SourcePhaseTimeout) as raised:
+                m.source_phase('css_batch_second',timeout)
+        self.assertEqual(raised.exception.phase,'css_batch_second')
+        self.assertEqual(raised.exception.elapsed_ms,45000)
+        self.assertEqual(str(raised.exception),'SOURCE_PHASE_TIMEOUT')
+        self.assertTrue(raised.exception.__suppress_context__)
+    def test_phase_preserves_non_timeout_errors_and_success(self):
+        self.assertEqual(m.source_phase('https_html',lambda:42),42)
+        with self.assertRaisesRegex(ValueError,'original'):
+            m.source_phase('catalog_initial',lambda:(_ for _ in ()).throw(ValueError('original')))
+        with self.assertRaisesRegex(ValueError,'TELEMETRY_INVALID'):
+            m.source_phase('unknown',lambda:42)
     def test_exact_local_parity(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)

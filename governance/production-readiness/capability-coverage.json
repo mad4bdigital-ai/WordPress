@@ -35887,6 +35887,46 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
       "review_rationale": "Exact numeric-only successor 0.4.172 to 0.4.173; byte-equivalent bootstrap apart from version fields. Test fixture and CI coverage only. Non-authorizing technical review; live qualification remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "61150376da6e98f346d5041be2643e03f7070861",
+      "prior_source_blob_sha": "8cbbebee5eb0ad877966be7dd1e0d1622362406e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
+      "review_rationale": "Exact numeric-only successor 0.4.173 to 0.4.174; only version fields change. Non-authorizing CI review; live qualification remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-query-monitor-evidence-bridge.php",
+      "source_blob_sha": "a1ad149dafaa3b9ee16349f24b1879c6f7aef765",
+      "control_ids": [
+        "DATABASE-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/native-frontend-performance-probe-runtime.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Existing exact signed Staging frontend diagnostic only: native WordPress log_query_custom_data records bounded sanitized fingerprints and timing before provider raw-row disposal. No vendor lifecycle, permissions, query metadata or production instrumentation changes. Regression covers propertyless wpdb, unsigned/production denial, 400-row cap, partial coverage and raw SQL exclusion. CI-only source review; real-site performance remains unverified.",
+      "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
+      "execution_note": "Mapped current-head regression passed in the isolated test run.",
+      "prior_source_blob_sha": "c06e9951a58f71510c119a61fe250e80be29558f"
     }
   ],
   "code_change_rules": {

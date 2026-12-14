@@ -43,6 +43,24 @@ class Scheduler(unittest.TestCase):
         self.assertEqual(r['state'],'hold_diagnostic')
         self.assertEqual(r['preparation_reason'],'REMOTE_CATALOG_CHANGED')
 
+    def test_timeout_telemetry_allowlist_and_no_stale_diagnostics(self):
+        self.queue['jobs']=self.queue['jobs'][:1]
+        def run(phase,elapsed,now):
+            def execute(job):
+                return dict(job,qa_state='deferred_source_timeout',publication_authorized=False,
+                    chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                    preparation_reason='PREPARATION_TIMEOUT',source_timeout_phase=phase,
+                    source_timeout_elapsed_ms=elapsed)
+            return m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,now)
+        r=run('css_batch_second',45000,100)
+        self.assertEqual(r['source_timeout_elapsed_ms'],45000)
+        row=next(iter(self.state['jobs'].values()))
+        self.assertEqual(row['source_timeout_phase'],'css_batch_second')
+        r=run('raw private data',-1,220)
+        self.assertEqual(r['state'],'deferred')
+        self.assertNotIn('source_timeout_phase',r)
+        self.assertNotIn('source_timeout_phase',row)
+        self.assertNotIn('source_timeout_elapsed_ms',row)
     def test_source_timeout_bounded_retries_and_capacity_does_not_reset(self):
         self.queue['jobs']=self.queue['jobs'][:1]
         def timeout(job):

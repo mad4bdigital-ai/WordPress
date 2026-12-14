@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Exact signed frontend probe fixture: isolated WP stubs, no live credentials.
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-frontend-performance-probe-runtime.php',
     # Exact offline readiness fixture: no WP bootstrap, credentials or live grants.
     "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php",
     # Isolated native option schema, dependency and visibility assertions; no live WP.
@@ -820,6 +822,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'wp-content/plugins/mad4b-site-control-plane/tests/native-frontend-performance-probe-runtime.php': ('NATIVE_FRONTEND_PERFORMANCE_PROBE_PASS',),
     "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php": ("OAuth subject readiness continuity: 57 cases PASS",),
     'wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php': ('NATIVE_UPDATE_ROUTING_PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php': ('acceptance target runtime smoke: PASS',),

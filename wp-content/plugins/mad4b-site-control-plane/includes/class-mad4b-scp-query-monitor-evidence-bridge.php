@@ -27,6 +27,8 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 	private static $last_capture_class = '';
 	private static $request_build_fingerprint = '';
 	private static $request_package_identity_token = '';
+	private static $native_probe_query_rows = array();
+	private static $native_probe_query_capture = false;
 
 	public static function boot_early() {
 		if ( self::$booted ) return;
@@ -77,13 +79,42 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
             || ! class_exists( 'MAD4B_SCP_Live_Acceptance_Observer', false )
             || ! MAD4B_SCP_Live_Acceptance_Observer::staging_capture_allowed()
             || '' === self::request_frontend_probe_hash()
-            || ! is_object( $wpdb ) || ! property_exists( $wpdb, 'save_queries' ) ) return false;
+            || ! is_object( $wpdb ) ) return false;
+        // WordPress uses SAVEQUERIES on supported builds. QM_DB can discard its
+        // raw rows after qm/cease; observe native log_query_custom_data before
+        // that happens, without re-enabling QM, its output or its collectors.
+        if ( defined( 'SAVEQUERIES' ) && SAVEQUERIES ) {
+            self::$native_probe_query_capture = true;
+            add_filter( 'log_query_custom_data', array( __CLASS__, 'capture_native_probe_query' ), PHP_INT_MAX, 4 );
+            return true;
+        }
+        if ( ! property_exists( $wpdb, 'save_queries' ) ) return false;
         if ( ! empty( $wpdb->save_queries ) ) return true;
         $wpdb->save_queries = true;
+        // Compatibility with providers exposing a mutable save_queries flag.
         // Bounded sample: stop collecting after at most 400 DB requests to
         // avoid turning a slow page into an unbounded memory diagnostic.
         add_filter( 'query', array( __CLASS__, 'limit_native_wpdb_query_capture' ), PHP_INT_MAX, 1 );
         return true;
+    }
+
+    /** Retain only a fingerprint, elapsed time and sanitized caller in memory. */
+    public static function capture_native_probe_query( $data, $sql, $elapsed, $callstack ) {
+        if ( ! self::$native_probe_query_capture ) return $data;
+        if ( is_string( $sql ) && is_numeric( $elapsed ) && is_string( $callstack ) ) {
+            $parts = array_values( array_filter( array_map( 'trim', explode( ',', $callstack ) ) ) );
+            $caller = $parts ? self::safe_identifier( self::strip_call_syntax( (string) end( $parts ) ) ) : '';
+            self::$native_probe_query_rows[] = array(
+                'query_fingerprint' => hash( 'sha256', trim( $sql ) ),
+                'elapsed' => max( 0.0, (float) $elapsed ),
+                'debug' => $caller,
+            );
+        }
+        if ( count( self::$native_probe_query_rows ) >= 400 ) {
+            self::$native_probe_query_capture = false;
+            remove_filter( 'log_query_custom_data', array( __CLASS__, __FUNCTION__ ), PHP_INT_MAX );
+        }
+        return $data;
     }
 
     public static function limit_native_wpdb_query_capture( $sql ) {
@@ -636,10 +667,16 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 
 	private static function query_performance_profile() {
 		global $wpdb;
-		if ( ! is_object( $wpdb ) || ! isset( $wpdb->queries ) || ! is_array( $wpdb->queries ) || empty( $wpdb->queries ) ) {
-			return self::empty_query_performance_profile();
+		$rows = is_object( $wpdb ) && isset( $wpdb->queries ) && is_array( $wpdb->queries ) ? $wpdb->queries : array();
+		if ( count( self::$native_probe_query_rows ) > count( $rows ) ) {
+			$profile = self::query_performance_profile_from_rows( self::$native_probe_query_rows );
+			$profile['collection_coverage']['scope'] = 'bounded_native_signed_probe_rows';
+			$profile['collection_coverage']['state'] = 'partial_request_observation';
+			$profile['collection_coverage']['source_row_count'] = null;
+			$profile['collection_coverage']['unprocessed_row_count'] = null;
+			return $profile;
 		}
-		return self::query_performance_profile_from_rows( $wpdb->queries );
+		return self::query_performance_profile_from_rows( $rows );
 	}
 
 	private static function processed_query_performance_profile() {
@@ -692,10 +729,16 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 
 		foreach ( $queries as $query ) {
 			$sql = '';
+			$prehashed = '';
 			$seconds = 0.0;
 			$stack = '';
 			$trace = null;
-			if ( is_array( $query ) && isset( $query[0], $query[1], $query[2] ) ) {
+			if ( is_array( $query ) && isset( $query['query_fingerprint'], $query['elapsed'], $query['debug'] )
+                && is_string( $query['query_fingerprint'] ) && preg_match( '/^[a-f0-9]{64}$/D', $query['query_fingerprint'] ) ) {
+                $prehashed = $query['query_fingerprint'];
+                $seconds = max( 0.0, (float) $query['elapsed'] );
+                $stack = (string) $query['debug'];
+            } elseif ( is_array( $query ) && isset( $query[0], $query[1], $query[2] ) ) {
 				$sql = (string) $query[0];
 				$seconds = is_numeric( $query[1] ) ? max( 0.0, (float) $query[1] ) : 0.0;
 				$stack = (string) $query[2];
@@ -716,7 +759,7 @@ final class MAD4B_SCP_Query_Monitor_Evidence_Bridge {
 			}
 			++$observed;
 			$total_time += $seconds;
-			$fingerprint = hash( 'sha256', trim( $sql ) );
+			$fingerprint = '' !== $prehashed ? $prehashed : hash( 'sha256', trim( $sql ) );
 			if ( ! isset( $fingerprints[ $fingerprint ] ) ) $fingerprints[ $fingerprint ] = array( 'count' => 0, 'time_ms' => 0.0 );
 			$fingerprints[ $fingerprint ]['count']++;
 			$fingerprints[ $fingerprint ]['time_ms'] += $seconds * 1000.0;
