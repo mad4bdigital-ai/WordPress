@@ -3,14 +3,37 @@
 if (!defined('ABSPATH') || !defined('SHARED_PRODUCT_LAB_ONLY') || !SHARED_PRODUCT_LAB_ONLY) return;
 /** Buttons are rendered inside both original listing-item Elementor layouts. */
 function shared_product_rate_selection_actions_markup(){
- global $wp_the_query; $rate=get_the_ID(); $tour_page=$wp_the_query instanceof WP_Query && $wp_the_query->is_singular('tours-and-activities') && get_post_type($wp_the_query->get_queried_object_id())==='tours-and-activities'; if (!$tour_page && wp_doing_ajax() && ($_REQUEST['action']??'')==='jet_smart_filters' && ($_REQUEST['provider']??'')==='jet-engine/tour_rates' && function_exists('jet_smart_filters')) {
-  $request=jet_smart_filters()->data->get_request(); $settings=$request['settings']??[];
-  if (is_array($settings) && !empty($settings['jsf_signature'])) {
-   $signature=(string)$settings['jsf_signature']; unset($settings['jsf_signature']);
-   $render=jet_smart_filters()->render;
-   $expected=$render->create_signature($render->prepare_provider_settings_for_signature($settings,'jet-engine'));
-   $tour_id=absint($settings['queried_id']??0); $ref=wp_get_referer();
-   $tour_page=hash_equals($expected,$signature) && get_post_type($tour_id)==='tours-and-activities' && get_post_status($tour_id)==='publish' && $ref && (int)url_to_postid($ref)===$tour_id;
+ global $wp_the_query;
+ $rate=(int)get_the_ID();
+ $tour_page=$wp_the_query instanceof WP_Query && $wp_the_query->is_singular('tours-and-activities') && get_post_type($wp_the_query->get_queried_object_id())==='tours-and-activities';
+ if (wp_doing_ajax()) {
+  $tour_page=false;
+  if(($_REQUEST['action']??'')==='jet_smart_filters' && function_exists('jet_smart_filters')
+      && class_exists('Shared_Product_Presentation_Context_v1',false)){
+   $request=jet_smart_filters()->data->get_request();
+   $provider=$request['provider']??'';
+   $settings=$request['settings']??null;
+   if(in_array($provider,['jet-engine/tour_rates','jet-engine/tour_rates_accordion'],true)
+       && is_array($settings) && is_string($settings['jsf_signature']??null) && $settings['jsf_signature']!==''){
+    $signature=$settings['jsf_signature'];unset($settings['jsf_signature']);
+    $render=jet_smart_filters()->render;
+    $expected=$render->create_signature($render->prepare_provider_settings_for_signature($settings,'jet-engine'));
+    $tour_id=absint($settings['queried_id']??0);
+    if(hash_equals($expected,$signature) && get_post_status($tour_id)==='publish'){
+     $binding=Shared_Product_Presentation_Context_v1::resolve_referer($tour_id,(string)wp_get_referer(),(string)($_SERVER['HTTP_HOST']??''));
+     if(!empty($binding['ok']) && $provider==='jet-engine/'.$binding['provider_id']
+         && (int)($settings['custom_query_id']??0)===(int)$binding['query_id']
+         && (int)($settings['lisitng_id']??0)===(int)$binding['listing_id']
+         && ($settings['_element_id']??'')===$binding['provider_id']){
+      $parent=function_exists('shared_form6_verified_rate_parent_v1')
+       ?shared_form6_verified_rate_parent_v1($tour_id,$rate)
+       :((int)get_post_meta($rate,'related_tour_id',true)===$tour_id?$tour_id:0);
+      $tour_page=$parent>0 && get_post_status($rate)==='publish'
+       && function_exists('shared_product_eligible_tour_rate_ids')
+       && in_array($rate,shared_product_eligible_tour_rate_ids($parent),true);
+     }
+    }
+   }
   }
  }
  if (!$tour_page || get_post_type($rate)!=='tour-rates') return '';
