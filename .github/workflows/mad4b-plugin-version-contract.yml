@@ -34,6 +34,12 @@ jobs:
               php wp-content/plugins/mad4b-platform/tests/brand-schema-registration-hermetic.php "$commerce" "$wpml"
             done
           done
+      - name: Validate native taxonomy FAQ source reconciliation
+        run: |
+          set -euo pipefail
+          php wp-content/plugins/mad4b-platform/tests/taxonomy-faq-reconciliation-hermetic.php native
+          php wp-content/plugins/mad4b-platform/tests/taxonomy-faq-reconciliation-hermetic.php mu
+          node wp-content/plugins/mad4b-platform/tests/taxonomy-faq-lifecycle.test.js
       - name: Validate lifecycle role reconciliation and financial authority
         run: php tests/lifecycle-editorial-financial-capability-hermetic.php
       - name: Validate Experience schema idempotence

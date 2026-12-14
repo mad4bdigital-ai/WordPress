@@ -172,6 +172,47 @@ final class MAD4B_Taxonomy_FAQ_Source {
         }
         return array_slice($selected,0,4);
     }
+    /** Prepare existing native JetEngine rows for editorial reconciliation.
+     * Never publish, persist or promote an unreviewed legacy row here.
+     * A canonical field, even an intentionally empty one, remains authoritative.
+     */
+    public static function legacy_reconciliation_plan(WP_Term $term):array {
+        $result=['state'=>'unsupported_term','source_key'=>'faq','target_key'=>self::META,
+            'source_count'=>0,'candidate_count'=>0,'rows'=>[],'source_sha256'=>null,
+            'authorizing'=>false,'mutation_performed'=>false];
+        if ($term->term_id<=0 || !in_array($term->taxonomy,self::enabled_taxonomies(),true)) return $result;
+        if (metadata_exists('term',$term->term_id,self::META)) {
+            $result['state']='canonical_field_exists'; return $result;
+        }
+        $raw=get_term_meta($term->term_id,'faq',true);
+        $result['state']='legacy_source_missing';
+        if (!is_array($raw)||!$raw) return $result;
+        $result['source_count']=count($raw);
+        $result['source_sha256']=hash('sha256',wp_json_encode($raw));
+        // No silent truncation: oversized sources need an explicit editorial plan.
+        if (count($raw)>30) { $result['state']='legacy_source_exceeds_review_scope'; return $result; }
+        $seen=[];
+        foreach ($raw as $row) {
+            if (!is_array($row)||!is_string($row['faq_title']??null)||!is_string($row['faq_answer']??null)) continue;
+            $q=trim(wp_strip_all_tags($row['faq_title']));
+            $a=trim(wp_kses_post($row['faq_answer']));
+            if ($q===''||trim(wp_strip_all_tags($a))===''||mb_strlen($q)>300) continue;
+            $normalized=mb_strtolower(preg_replace('/\s+/u',' ',$q),'UTF-8');
+            // Conflicting answers must not be discarded as duplicates.
+            if (isset($seen[$normalized])) {
+                if ($seen[$normalized]!==$a) { $result['state']='legacy_question_conflict'; $result['rows']=[]; return $result; }
+                continue;
+            }
+            $seen[$normalized]=$a;
+            $result['rows'][]=['faq_question'=>$q,'faq_answer'=>$a,
+                'faq_uid'=>'legacy-'.substr(hash('sha256',$term->taxonomy.'|'.$normalized),0,24),
+                'faq_priority'=>10+count($result['rows']),'faq_review'=>'draft','faq_enabled'=>'0'];
+        }
+        $result['candidate_count']=count($result['rows']);
+        $result['state']=$result['candidate_count']?'legacy_review_required':'legacy_no_valid_rows';
+        return $result;
+    }
+
     private static function row_items($raw,WP_Term $term):array {
         if (!is_array($raw)) return array();
         $rows=array();

@@ -39,9 +39,16 @@ final class MAD4B_Taxonomy_FAQ_Readiness {
     if(!$term instanceof WP_Term || (int)$term->count<1)continue;
     $seen=[];if(self::covered($term,$seen))continue;
     $code='faq_term_missing_'.$taxonomy.'_'.$term->term_id;
+    $plan=MAD4B_Taxonomy_FAQ_Source::legacy_reconciliation_plan($term);
+    $action=($plan['state']==='legacy_review_required')
+        ? 'Review and reconcile '.$plan['candidate_count'].' existing JetEngine FAQ rows for '
+        : (str_starts_with($plan['state'],'legacy_') && $plan['source_count']>0
+            ? 'Resolve existing JetEngine FAQ source ('.$plan['state'].') for '
+            : 'Add or review taxonomy FAQs for ');
+
     $issues[]=['id'=>hash('sha256',get_current_blog_id().'|site|0|'.$code),
      'post_type'=>'site','object_id'=>0,'code'=>$code,'severity'=>'medium',
-     'label'=>mb_substr('ContentJob candidate: add reviewed taxonomy FAQs for '. $taxonomy .' / '. $term->name .' (#'. $term->term_id .')',0,235),
+     'label'=>mb_substr('ContentJob candidate: '.$action.$taxonomy .' / '. $term->name .' (#'. $term->term_id .')',0,235),
      'source'=>self::SOURCE];
     if(count($issues)>=self::MAX_TOTAL)return $issues;
    }
