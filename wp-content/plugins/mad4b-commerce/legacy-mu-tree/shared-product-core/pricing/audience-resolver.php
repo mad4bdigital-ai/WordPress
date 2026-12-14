@@ -2,6 +2,11 @@
 /** runtime-authorized unified quote resolver. Audience and source currency are distinct from display currency. */
 if (!defined('ABSPATH')) return;
 function pricing_audience_quote($rate_id,$audience,$occupancy){
+ return pricing_audience_quote_for_day($rate_id,$audience,$occupancy,gmdate('Y-m-d',current_time('timestamp',true)));
+}
+/** Explicit calendar-day quote; does not mutate the site clock or stored prices. */
+function pricing_audience_quote_for_day($rate_id,$audience,$occupancy,string $day){
+ if(!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$day)||!checkdate((int)substr($day,5,2),(int)substr($day,8,2),(int)substr($day,0,4)))return ['status'=>'invalid_request','reason'=>'date_invalid'];
  $rate_id=absint($rate_id);
  if(!in_array($audience,['general','egyptians'],true)||!in_array($occupancy,['single','double','triple'],true))return ['status'=>'invalid_request'];
  $p=get_post($rate_id);
@@ -9,9 +14,8 @@ function pricing_audience_quote($rate_id,$audience,$occupancy){
  $locale=shared_product_rate_locale_decision($rate_id);
  if(!$locale['allowed'])return ['status'=>'unavailable','reason'=>$locale['reason']];
  if((string)get_post_meta($rate_id,'stop_sale',true)==='1'||(string)get_post_meta($rate_id,'avilabile_status',true)==='0')return ['status'=>'unavailable','reason'=>'stopped'];
- $today=gmdate('Y-m-d',current_time('timestamp',true));
  if(!function_exists('shared_product_booking_v2_rate_covers_date')||
-   !shared_product_booking_v2_rate_covers_date($rate_id,$today))
+   !shared_product_booking_v2_rate_covers_date($rate_id,$day))
   return ['status'=>'unavailable','reason'=>'outside_effective_period'];
  if($audience==='egyptians'&&(string)get_post_meta($rate_id,'has_egyptians_price',true)!=='1')return ['status'=>'unavailable','reason'=>'audience_disabled'];
  $prefix=$audience==='egyptians'?'egyptians_':'';

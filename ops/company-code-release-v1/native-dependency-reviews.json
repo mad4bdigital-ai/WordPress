@@ -1253,5 +1253,13 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
     ]
+  },
+  "f31316853cb4653df93477f198bcc5e2d312405977c997c62aa4f0db858c14da": {
+    "scope": "shared_runtime",
+    "reason": "Exact-head CI dependency profile identifies the existing prepared parent-scoped SELECT DISTINCT post_id read as SQL_EFFECT_UNRESOLVED; it is unchanged and has no mutation. Explicit date now intersects native parent, language, package destination, cruise, status, and FX eligibility; future starts use the same owner. Existing season, source fallback and stop-sale conditions remain. Hermetic fixtures exercise the prepared read, missing parent/season, current/future intersection, invalid dates and rejected upcoming candidates. Source review and isolated test evidence only; no live or release authorization.",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php",
+      "tests/mad4b-date-aware-rate-eligibility-hermetic.php"
+    ]
   }
 }
