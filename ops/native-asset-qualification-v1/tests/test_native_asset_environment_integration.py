@@ -1,4 +1,5 @@
-import copy,hashlib,json,sys,unittest
+import copy,hashlib,json,sys,unittest,subprocess,tempfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock,patch
@@ -70,6 +71,75 @@ class Integration(unittest.TestCase):
         c=worker.plan(before,now=1)[0][0]
         self.assertEqual(worker.source_change_reasons(c,before,{(c['path'],c['width']):c}),
             ['UNCLASSIFIED_CONTEXT_CHANGE'])
+
+    def test_initial_read_failure_is_bound_and_redacted(self):
+        scope,_,_=self.fixture('staging')
+        raw={'target':scope,'transport':'ssh','exit_code':255,
+             'stderr_tail':'private diagnostic','stdout_tail':''}
+        with patch.object(worker,'snapshot',side_effect=RuntimeError('WPCLI_CENSUS_FAILED:'+json.dumps(raw))):
+            with self.assertRaises(worker.InitialSourceUnavailable) as err:worker.initial_snapshot(scope)
+        exc=err.exception
+        receipt=dispatcher.initial_failure_receipt({'target':scope,'certificate_issued':False,'publication_authorized':False},
+            {'target':scope,'started_at':123},exc)
+        self.assertEqual(receipt['state'],'source_review_required')
+        self.assertFalse(receipt['browser_execution_performed'])
+        self.assertEqual(receipt['source_failure']['exit_code'],255)
+        self.assertNotIn('private diagnostic',json.dumps(receipt))
+        for bad in (dict(raw,target='other:staging'),dict(raw,stdout_tail='partial'),dict(raw,exit_code=True)):
+            with patch.object(worker,'snapshot',side_effect=RuntimeError('WPCLI_CENSUS_FAILED:'+json.dumps(bad))):
+                with self.assertRaises(RuntimeError):worker.initial_snapshot(scope)
+
+    def test_initial_timeout_no_browser_and_no_permanent_scope_hold(self):
+        scope,_,_=self.fixture('staging')
+        with patch.object(worker,'snapshot',side_effect=subprocess.TimeoutExpired('private command',65)):
+            with self.assertRaises(worker.InitialSourceUnavailable) as err:worker.initial_snapshot(scope)
+        receipt=dispatcher.initial_failure_receipt({'target':scope},{'target':scope,'started_at':123},err.exception)
+        self.assertEqual(receipt['state'],'deferred_source_timeout')
+        self.assertFalse(receipt['execution_performed'])
+        self.assertNotIn('private command',json.dumps(receipt))
+
+    def test_scope_hold_preserves_other_registered_work_and_uncertainty(self):
+        a,ra,_=self.fixture('staging');b,rb,_=self.fixture('production')
+        records={a:ra,b:rb};holds={a:{'started_at':123,'reason':'INITIAL_SOURCE_READ_FAILED','exit_code':255}}
+        state=dispatcher.finish_state({},a,holds)
+        self.assertEqual(dispatcher.review(records,[a,b],state)['target'],b)
+        self.assertEqual(dispatcher.review(records,[a],state)['state'],'hold_source_review')
+        self.assertEqual(dispatcher.finish_state(state,b,holds)['source_holds'],holds)
+        state['inflight']={'target':b,'started_at':124}
+        self.assertEqual(dispatcher.review(records,[a,b],state)['state'],'hold_uncertain_dispatch')
+
+    def test_dispatch_persists_bound_receipt_before_releasing_intent(self):
+        scope,record,_=self.fixture('staging')
+        initial={'contract':dispatcher.CONTRACT,'last_scope':None,'inflight':None}
+        writes=[]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append((p.name,copy.deepcopy(v)))),patch.object(dispatcher,'run',side_effect=worker.InitialSourceUnavailable(scope,'INITIAL_SOURCE_READ_FAILED',255)),patch.object(dispatcher,'route_inventory') as inventory:
+                result=dispatcher.dispatch([scope],2)
+            self.assertEqual(result['state'],'source_review_required')
+            self.assertFalse(result['browser_execution_performed'])
+            self.assertEqual([n for n,_ in writes],['state.json',str(result['started_at'])+'.json','state.json'])
+            self.assertEqual(writes[0][1]['inflight']['target'],scope)
+            self.assertIsNone(writes[-1][1]['inflight'])
+            self.assertEqual(writes[-1][1]['source_holds'][scope]['exit_code'],255)
+            inventory.assert_not_called()
+
+    def test_untyped_post_admission_failure_keeps_intent(self):
+        scope,record,_=self.fixture('staging')
+        initial={'contract':dispatcher.CONTRACT,'last_scope':None,'inflight':None}
+        writes=[]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',root/'browser.lock'),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append(copy.deepcopy(v))),patch.object(dispatcher,'run',side_effect=RuntimeError('post-browser snapshot unavailable')):
+                with self.assertRaisesRegex(RuntimeError,'post-browser'):dispatcher.dispatch([scope],2)
+            self.assertEqual(len(writes),1)
+            self.assertEqual(writes[0]['inflight']['target'],scope)
+
+    def test_failure_receipt_rejects_cross_scope(self):
+        a,_,_=self.fixture('staging')
+        with self.assertRaisesRegex(ValueError,'UNBOUND'):
+            dispatcher.initial_failure_receipt({'target':a},{'target':a,'started_at':123},
+                worker.InitialSourceUnavailable('other:staging','INITIAL_SOURCE_READ_FAILED',255))
 
     def test_wrong_registry_or_identity_never_observed(self):
         scope,rec,live=self.fixture('production')
