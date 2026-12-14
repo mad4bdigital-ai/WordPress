@@ -144,4 +144,20 @@ class Evidence(unittest.TestCase):
         self.assertEqual(f['codes'],['legacy_capture_index_missing'])
         self.assertFalse(f['publication_authorized'])
         self.assertNotIn('/out/capture-index.json',(self.root/f['receipt_file']).read_text())
+    def test_structured_capture_failure_receipt(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        doc={'contract':'mad4b.capture.failure-observation.v1','width':390,'status':200,
+             'css_policy_blocked':0,'css_transport_failed':0,'css_http_failed':0,'page_js_errors':1,
+             'blocked_types':dict.fromkeys(('document','stylesheet','script','image','font','media','xhr','fetch','other'),0),
+             'error_names':dict.fromkeys(('TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError','Error','other'),0),
+             'codes':['CAPTURE_PAGE_JS_ERROR']}
+        doc['blocked_types']['xhr']=2;doc['error_names']['TypeError']=1
+        line='MAD4B_CAPTURE_FAILURE_OBSERVATION '+json.dumps(doc)
+        f=m.failure_receipt(self.root,r,m.STEPS[0][0],4,'',line+'\nPUBLIC_CSS_CAPTURE_BROWSER_FAILED')
+        self.assertEqual(f['capture_observation'],doc)
+        self.assertEqual(f['codes'],['PUBLIC_CSS_CAPTURE_BROWSER_FAILED','CAPTURE_PAGE_JS_ERROR'])
+        self.assertFalse(f['publication_authorized'])
+        for bad in (dict(doc,secret='private'),dict(doc,page_js_errors=2),dict(doc,codes=['private']),dict(doc,width=999)):
+            self.assertIsNone(m.capture_failure_observation(('MAD4B_CAPTURE_FAILURE_OBSERVATION '+json.dumps(bad)).encode()))
+        self.assertIsNone(m.capture_failure_observation((line+'\n'+line).encode()))
 if __name__=='__main__':unittest.main()
