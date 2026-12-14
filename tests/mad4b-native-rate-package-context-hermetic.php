@@ -50,6 +50,11 @@ function run($key,$id,$expected,$name,$context=null,$lang='en'){
  check($q->final_query['include']===$expected&&!isset($q->final_query['object_ids'])&&count($q->parsed_macros)===1,$name);
 }
 run($tour,10,[1,2],'tour unique');
+run($tour,10,[11,12],'tour terms resolved in local language',null,'fr');
+run($tour,10,[0],'tour terms without translations fail closed',null,'ar');
+run($tour,10,[1,2],'WPML unavailable retains native local terms',null,'');
+run($rate,20,[1],'WPML unavailable retains native rate term',null,'');
+
 run($rate,10,[0],'rate query on tour');
 run($tour,20,[1],'rate in tour visibility');
 run($rate,20,[1],'rate query');

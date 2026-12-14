@@ -53,7 +53,8 @@ function shared_presentation_tour_rate_date_meta_v1(array $clauses,array $window
 }
 add_filter('jet-engine/query-builder/types/posts-query/args',static function($args,$query){
     if(function_exists('shared_product_is_rate_facet_query') && shared_product_is_rate_facet_query($query))return $args;
-    if(!is_array($args)||(int)($query->id??0)!==310||($query->query_id??'')!=='tour_rates')return $args;
+    if(!is_array($args)||!class_exists('Shared_Tour_Rate_Presentation_Binding_v1',false)
+        ||!Shared_Tour_Rate_Presentation_Binding_v1::matches_listing_query($query,(string)apply_filters('wpml_current_language',null)))return $args;
     $providers=['jet-engine/tour_rates','jet-engine/tour_rates_accordion'];
     if(wp_doing_ajax()){
         if(($_POST['action']??'')!=='jet_smart_filters'||!in_array($_POST['provider']??'',$providers,true))return $args;

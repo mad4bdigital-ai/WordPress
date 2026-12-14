@@ -21,7 +21,7 @@ final class Shared_Product_Verified_Tour_Render_Context_v1 {
         if(get_post_type($tour)!=='tours-and-activities'||get_post_status($tour)!=='publish')return null;
         $context=Shared_Product_Presentation_Context_v1::resolve_referer($tour,$referer,$host);
         if(empty($context['ok'])||$provider!=='jet-engine/'.($context['provider_id']??'')
-            ||(int)($settings['custom_query_id']??0)!==310
+            ||empty($context['query_id'])||(int)($settings['custom_query_id']??0)!==(int)$context['query_id']
             ||(int)($settings['lisitng_id']??0)!==(int)($context['listing_id']??0)
             ||($settings['_element_id']??'')!==$context['provider_id'])return null;
         return $context+['provider'=>$provider];

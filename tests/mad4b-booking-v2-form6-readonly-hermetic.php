@@ -146,7 +146,7 @@ if(str_starts_with($mode,'rate-asset-')){
  if(!mkdir($fixture,0700))throw new RuntimeException('fixture root');
  define('WPMU_PLUGIN_DIR',$fixture);
  define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
- $name='mad4b-rate-widget-lifecycle-2.4.0-20261111.js';
+ $name='mad4b-rate-widget-lifecycle-2.5.0-20261214.js';
  $relative='mad4b-platform/legacy-mu-tree/assets/'.$name;
  if($mode==='rate-asset-legacy'){
   mkdir($fixture.'/assets',0700);
