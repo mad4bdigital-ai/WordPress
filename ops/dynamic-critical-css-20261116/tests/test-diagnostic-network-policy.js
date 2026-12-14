@@ -15,6 +15,46 @@ for(const host of ['https://staging.fixture.invalid','https://fixture.invalid','
   assert(!m.safeDiagnosticRequest(request(host+path+'?foo=1','GET','document',true),host,path));
   assert(!m.safeDiagnosticRequest(request(host+'/public-api','GET','fetch'),host,path));
 }
+async function testGuestIsolation(){
+  const endpoint='/wp-content/plugins/litespeed-cache/guest.vary.php';
+  const fixture=(site,changes={})=>{
+    const frame={url:()=>site+path,parentFrame:()=>null};
+    return {...request(site+endpoint,'POST','fetch'),postData:()=>null,redirectedFrom:()=>null,
+      frame:()=>frame,...changes};
+  };
+  const never=()=>{throw Error('ORIGIN_REQUEST_FORBIDDEN')};
+  let response;
+  const route=req=>({request:()=>req,continue:never,fetch:never,fulfill:async options=>{response=options;}});
+  assert.equal(await m.createGuestIsolation(origin,path).respond(route(fixture(origin))),false);
+  process.env.MAD4B_FROZEN_SOURCE_GUEST_FIXTURE='1';
+  for(const site of ['https://staging.fixture.invalid','https://fixture.invalid','https://development.fixture.invalid','https://local.fixture.invalid']){
+    const isolated=m.createGuestIsolation(site,path),req=fixture(site);
+    assert(m.blocked(req,site,path));
+    assert(!m.safeDiagnosticRequest(request(site+endpoint,'GET','script'),site,path));
+    for(const changes of [
+      {url:()=>site+endpoint+'?x=1'}, {url:()=>site+endpoint+'/'}, {url:()=>site+'/checkout/'},
+      {url:()=>origin+'/other'}, {url:()=>site.replace('https:','http:')+endpoint},
+      {method:()=>'GET'},{resourceType:()=>'xhr'},{postData:()=>'{}'},
+      {redirectedFrom:()=>({})},{isNavigationRequest:()=>true},
+      {frame:()=>({url:()=>site+'/other/',parentFrame:()=>null})},
+      {frame:()=>({url:()=>site+path,parentFrame:()=>({})})}]){
+      response=undefined;assert.equal(await isolated.respond(route(fixture(site,changes))),false);
+      assert.equal(response,undefined);
+    }
+    assert.equal(await isolated.respond(route(req)),true);
+    assert.deepEqual(JSON.parse(response.body),{reload:'no'});
+    assert(!Object.keys(response.headers).some(k=>k.toLowerCase()==='set-cookie'));
+    assert.equal(await isolated.respond(route(req)),false);
+    assert.deepEqual(isolated.evidence(),{contract:'mad4b.guest-negotiation-isolation.v1',
+      mode:'local_fixture_only',fixture_responses:1,fixture_origin_requests:0,
+      live_negotiation_verified:false,publication_authorized:false});
+    // Reproduce the observed promise-chain behavior without a browser or network.
+    await assert.rejects(Promise.reject(new TypeError('fixture network blocked')).then(r=>r.json()).then(r=>r.reload),TypeError);
+    assert.equal(await Promise.resolve({json:async()=>JSON.parse(response.body)}).then(r=>r.json()).then(r=>r.reload),'no');
+  }
+  delete process.env.MAD4B_FROZEN_SOURCE_GUEST_FIXTURE;
+  console.log('PASS frozen guest fixture isolation, zero outgoing POSTs, strict route identity and promise-chain regression');
+}
 async function main(){
   process.env.MAD4B_DIAGNOSTIC_PUBLIC_ONLY='1';
   assert.deepEqual(m.diagnosticOptions(),{serviceWorkers:'block'});
@@ -23,6 +63,7 @@ async function main(){
   let closed=false;
   await m.guardSockets({routeWebSocket:async (glob,callback)=>{assert.equal(glob,'**/*');callback({close:()=>{closed=true}})}});
   assert(closed);
+  await testGuestIsolation();
   delete process.env.MAD4B_DIAGNOSTIC_PUBLIC_ONLY;
   assert.deepEqual(m.diagnosticOptions(),{});
   assert(!m.blocked(request(origin+path,'POST'),origin,path));
