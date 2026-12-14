@@ -1,9 +1,9 @@
 <?php
-define('ABSPATH',__DIR__);class WP_Error{function __construct(public $code,public $message="",public $data=null){}function get_error_code(){return $this->code;}function get_error_data(){return $this->data;}}class WP_Term{function __construct(public $term_id,public $slug,public $parent=0,public $name=""){}}function is_wp_error($v){return $v instanceof WP_Error;}function absint($v){return abs((int)$v);}function sanitize_key($v){return $v;}function get_post_type($id){if(isset($GLOBALS['fixtureGeneratedPosts'][$id]))return $GLOBALS['fixtureGeneratedPosts'][$id]['post_type'];if(in_array($id,[44,45,46,47],true))return 'property-rates';if($id===65)return 'units';if($id===52||$id===53)return 'train_line';if($id===42||$id===43)return 'transport-rates';if($id===11)return 'transportations';if($id===63)return 'stations';if($id===64)return 'properties';if($id===84||$id===85)return 'operational-services';if($id===80||$id===83)return 'attractions';if($id===70||$id===71)return 'tours-and-activities';return $id===10?'transportations':($id===20?'tour-rates':(in_array($id,[40,41],true)?'transport-rates':(in_array($id,[50,51],true)?'shared-vehicle-lines':(in_array($id,[60,61],true)?'properties':($id===62?'stations':false)))));}function get_post_status($id){return $GLOBALS['statuses'][$id]??'publish';}function get_term_meta($id,$field,$single){return $GLOBALS['termMeta'][$id][$field]??'30,31';}function get_post_meta($id,$key,$single){$m=$GLOBALS['meta'][$id]??[];return $single?($m[$key]??''):(array_key_exists($key,$m)?[$m[$key]]:[]);}function wp_get_object_terms($id,$tax,$a){if(($GLOBALS['fixtureGeneratorPlan']??false)&&$tax==='season')return [];if(($GLOBALS['fixtureScopedGeneration']??false)&&$id===60&&$tax==='property-types')return ['hotel'];if(($GLOBALS['fixtureScopedGeneration']??false)&&$id===60&&$tax==='stars')return [];if($tax==='tour-types'&&($GLOBALS['intakePackageFixture']??false)&&$id===70)return ['packages'];if($id===11&&$tax==='transportation-types'&&($a['fields']??null)==='slugs')return ['train','sleeping'];if($tax==='property-types'&&$id===64)return ['cruise'];if($tax==='destinations'&&($a['fields']??null)==='slugs'&&in_array($id,[62,63],true))return [$id===62?'cairo-city':'aswan-city'];if($tax==='package_levels')return [90];return $tax==='transportation-types'?[81,82]:($tax==='destinations'?($id===62?[1]:[2]):$GLOBALS['vehicles']);}function get_term($id,$tax){return $GLOBALS['terms'][$tax][$id]??null;}function apply_filters($h,$v,...$a){if($h==='mad4b_scp_remote_operation_catalog'&&isset($GLOBALS['fixtureRatePlanCatalogFilter']))return ($GLOBALS['fixtureRatePlanCatalogFilter'])($v);if($h==='mad4b/package-cost-receipt/verify-authority'&&($GLOBALS['captureCommercialContext']??false))$GLOBALS['commercialContext']=$a[1];if($h==='mad4b/package-cost-receipt/verify-authority'&&isset($GLOBALS['commercialVerifier']))return ($GLOBALS['commercialVerifier'])($v,...$a);if($h==='mad4b/package-cost-receipt/verify-authority'&&isset($GLOBALS['fixtureReceiptAuthority'])){[$r,$ctx]=$a;return hash('sha256',wp_json_encode($r))===$GLOBALS['fixtureReceiptAuthority']&&($ctx['tour_id']??null)===70&&($ctx['stage_key']??null)==='hotel-1'&&($ctx['rate_id']??null)===44&&($ctx['service_date']??null)==='2026-12-14'&&($ctx['adults']??null)===2;}if($h==='mad4b/age_occupancy/policy_level')return MAD4B_Age_Aware_Stay::source($v,...$a);if($h==='wpml_active_languages')return ['en'=>[]];if($h==='wpml_post_language_details')return ['language_code'=>'en'];return $v;}function add_action(...$a){}function sanitize_textarea_field($s){return $s;}function get_posts($a){if($GLOBALS['fixtureGeneratorEnabled']??false){if($a['post_type']==='properties')return $GLOBALS['fixtureGeneratorProperties'];if($a['post_type']==='tour-rates'){if(in_array($a['meta_key']??null,['_shared_generated_rate_key','_mad4b_package_scoped_rate_identity_v1'],true))return array_values(array_filter(array_keys($GLOBALS['fixtureGeneratedPosts']??[]),static fn($id)=>get_post_meta($id,$a['meta_key'],true)===$a['meta_value']));return [];}}if($a['post_type']==='tour-rates'&&isset($GLOBALS['fixtureAutoRateIds']))return $GLOBALS['fixtureAutoRateIds'];if($a['post_type']==='property-rates'&&isset($GLOBALS['datedStayRates']))return $GLOBALS['datedStayRates'];if($a['post_type']==='transportations'&&isset($GLOBALS['trainFixture'])&&isset($a['tax_query'])&&!isset($a['meta_query']))return [11];return $a['post_type']==='transport-rates'?($GLOBALS['rate_ids']??[]):(isset($a['meta_query'])?[10]:[]);}function get_edit_post_link($id,$s){return '/edit/'.$id;}function get_the_title($id){return 'Native transfer';}function current_user_can(...$a){return !in_array($a[0],$GLOBALS['fixtureDeniedCaps']??[],true)&&!in_array($a[1]??0,$GLOBALS['fixtureDeniedObjects']??[],true);}function wp_json_encode($v){return json_encode($v);}function home_url(){return 'https://fixture.invalid';}function ck($v,$s){if(!$v)throw new RuntimeException($s);echo "PASS $s\n";}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-geographic-route-registry-v1.php';
+define('ABSPATH',__DIR__);class WP_Error{function __construct(public $code,public $message="",public $data=null){}function get_error_code(){return $this->code;}function get_error_data(){return $this->data;}}class WP_Term{function __construct(public $term_id,public $slug,public $parent=0,public $name=""){}}function is_wp_error($v){return $v instanceof WP_Error;}function absint($v){return abs((int)$v);}function sanitize_key($v){return $v;}function get_post_type($id){if(isset($GLOBALS['fixtureGeneratedPosts'][$id]))return $GLOBALS['fixtureGeneratedPosts'][$id]['post_type'];if(in_array($id,[44,45,46,47],true))return 'property-rates';if($id===65)return 'units';if($id===52||$id===53)return 'train_line';if($id===42||$id===43)return 'transport-rates';if($id===11)return 'transportations';if($id===63)return 'stations';if($id===64)return 'properties';if($id===84||$id===85)return 'operational-services';if($id===80||$id===83)return 'attractions';if($id===70||$id===71)return 'tours-and-activities';return $id===10?'transportations':($id===20?'tour-rates':(in_array($id,[40,41],true)?'transport-rates':(in_array($id,[50,51],true)?'shared-vehicle-lines':(in_array($id,[60,61],true)?'properties':($id===62?'stations':false)))));}function get_post_status($id){return $GLOBALS['statuses'][$id]??'publish';}function get_term_meta($id,$field,$single){return $GLOBALS['termMeta'][$id][$field]??'30,31';}function get_post_meta($id,$key,$single){$m=$GLOBALS['meta'][$id]??[];return $single?($m[$key]??''):(array_key_exists($key,$m)?[$m[$key]]:[]);}function wp_get_object_terms($id,$tax,$a){if(($GLOBALS['fixtureGeneratorPlan']??false)&&$tax==='season')return [];if(($GLOBALS['fixtureScopedGeneration']??false)&&$id===60&&$tax==='property-types')return match($a['fields']??'all'){'slugs'=>['hotel'],'ids'=>[96],default=>[$GLOBALS['terms']['property-types'][96]]};if(($GLOBALS['fixtureScopedGeneration']??false)&&$id===60&&$tax==='stars')return [];if($tax==='tour-types'&&($GLOBALS['intakePackageFixture']??false)&&$id===70)return ['packages'];if($id===11&&$tax==='transportation-types'&&($a['fields']??null)==='slugs')return ['train','sleeping'];if($tax==='property-types'&&$id===64)return ['cruise'];if($tax==='destinations'&&($a['fields']??null)==='slugs'&&in_array($id,[62,63],true))return [$id===62?'cairo-city':'aswan-city'];if($tax==='package_levels')return [90];return $tax==='transportation-types'?[81,82]:($tax==='destinations'?($id===62?[1]:[2]):$GLOBALS['vehicles']);}function get_term($id,$tax){return $GLOBALS['terms'][$tax][$id]??null;}function apply_filters($h,$v,...$a){if(isset($GLOBALS['dailyEvidenceFilters'][$h]))return ($GLOBALS['dailyEvidenceFilters'][$h])($v,...$a);if($h==='mad4b_scp_remote_operation_catalog'&&isset($GLOBALS['fixtureRatePlanCatalogFilter']))return ($GLOBALS['fixtureRatePlanCatalogFilter'])($v);if($h==='mad4b/package-cost-receipt/verify-authority'&&($GLOBALS['captureCommercialContext']??false))$GLOBALS['commercialContext']=$a[1];if($h==='mad4b/package-cost-receipt/verify-authority'&&isset($GLOBALS['commercialVerifier']))return ($GLOBALS['commercialVerifier'])($v,...$a);if($h==='mad4b/package-cost-receipt/verify-authority'&&isset($GLOBALS['fixtureReceiptAuthority'])){[$r,$ctx]=$a;return hash('sha256',wp_json_encode($r))===$GLOBALS['fixtureReceiptAuthority']&&($ctx['tour_id']??null)===70&&($ctx['stage_key']??null)==='hotel-1'&&($ctx['rate_id']??null)===44&&($ctx['service_date']??null)==='2026-12-14'&&($ctx['adults']??null)===2;}if($h==='mad4b/age_occupancy/policy_level')return MAD4B_Age_Aware_Stay::source($v,...$a);if($h==='wpml_active_languages')return ['en'=>[]];if($h==='wpml_post_language_details')return ['language_code'=>'en'];return $v;}function add_action(...$a){}function sanitize_textarea_field($s){return $s;}function get_posts($a){if($GLOBALS['fixtureGeneratorEnabled']??false){if($a['post_type']==='properties')return $GLOBALS['fixtureGeneratorProperties'];if($a['post_type']==='tour-rates'){if(in_array($a['meta_key']??null,['_shared_generated_rate_key','_mad4b_package_scoped_rate_identity_v1'],true))return array_values(array_filter(array_keys($GLOBALS['fixtureGeneratedPosts']??[]),static fn($id)=>get_post_meta($id,$a['meta_key'],true)===$a['meta_value']));return [];}}if($a['post_type']==='tour-rates'&&isset($GLOBALS['fixtureAutoRateIds']))return $GLOBALS['fixtureAutoRateIds'];if($a['post_type']==='property-rates'&&isset($GLOBALS['datedStayRates']))return $GLOBALS['datedStayRates'];if($a['post_type']==='transportations'&&isset($GLOBALS['trainFixture'])&&isset($a['tax_query'])&&!isset($a['meta_query']))return [11];return $a['post_type']==='transport-rates'?($GLOBALS['rate_ids']??[]):(isset($a['meta_query'])?[10]:[]);}function get_edit_post_link($id,$s){return '/edit/'.$id;}function get_the_title($id){return 'Native transfer';}function current_user_can(...$a){return !in_array($a[0],$GLOBALS['fixtureDeniedCaps']??[],true)&&!in_array($a[1]??0,$GLOBALS['fixtureDeniedObjects']??[],true);}function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}function home_url(){return 'https://fixture.invalid';}function ck($v,$s){if(!$v)throw new RuntimeException($s);echo "PASS $s\n";}
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-geographic-route-registry-v1.php';
 $base=dirname(__DIR__,3).'/wp-content/plugins/mad4b-pricing-registry/includes/';
 class MAD4B_Transport_Self_Pricing_Controls_V1{static function current(){return [];}static function source(){return [];}static function permitted(){return $GLOBALS['allowed'];}}
-function get_option($key,$default=null){if(array_key_exists($key,$GLOBALS['intakeLocks']??[]))return $GLOBALS['intakeLocks'][$key];if(array_key_exists($key,$GLOBALS['fixtureWooSettings']??[]))return $GLOBALS['fixtureWooSettings'][$key];if($key==='mad4b_age_occupancy_policy_global_v1')return $GLOBALS['agePolicy']??[];return $key===MAD4B_Transport_Distance_Time_V1::OPTION?$GLOBALS['policy']:$default;}
+function get_option($key,$default=null){if($key==='mad4b_supplier_document_signing_trust_v1')return $GLOBALS['dailyEvidenceOptions'][$key]??$default;if(array_key_exists($key,$GLOBALS['intakeLocks']??[]))return $GLOBALS['intakeLocks'][$key];if(array_key_exists($key,$GLOBALS['fixtureWooSettings']??[]))return $GLOBALS['fixtureWooSettings'][$key];if($key==='mad4b_age_occupancy_policy_global_v1')return $GLOBALS['agePolicy']??[];return $key===MAD4B_Transport_Distance_Time_V1::OPTION?$GLOBALS['policy']:$default;}
 function sanitize_text_field($v){return $v;}
 function wp_safe_remote_post($url,$args){$GLOBALS['calls']++;$GLOBALS['payload']=json_decode($args['body'],true);return ['code'=>$GLOBALS['http'],'body'=>json_encode(['routes'=>[['distanceMeters'=>12300,'duration'=>'1800s']]])];}
 function wp_remote_retrieve_response_code($r){return $r['code'];}function wp_remote_retrieve_body($r){return $r['body'];}
@@ -86,7 +86,7 @@ $request_acl=false;ck($c::evaluate($verifiedRequest)->get_error_code()==='transp
 $request_tour=71;ck($c::evaluate($verifiedRequest)->get_error_code()==='transport_request_tour_mismatch','request from another tour rejected');$request_tour=70;
 ck($c::evaluate($verifiedRequest+['party_scenario'=>$party])->get_error_code()==='transport_bridge_party_source_ambiguous','two party sources cannot be combined');
 function metadata_exists($type,$id,$key){return array_key_exists($key,$GLOBALS['meta'][$id]??[]);}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-commercial-cost-preflight-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-commercial-cost-preflight-v1.php';
 $pre=MAD4B_Package_Commercial_Cost_Preflight_V1::class;
 $hotel=['start_date'=>'2026-12-12','adults'=>5,'children'=>1,'infants'=>1];
 $r=$pre::transportReference(70,90,20,$hotel,11);ck($r['cost_egp']===2550.0&&$r['lines'][0]['quantity_vehicles']===3&&$r['saved_selection_coverage_verified']&&!$r['whole_itinerary_covered'],'saved transport preview uses same hotel occupancy, not historic retail');
@@ -99,7 +99,7 @@ $meta[20]['transport_selection_mode']='stages';$meta[20]['_mad4b_transport_stage
 ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_coverage_incomplete','incomplete saved stage selections rejected');
 $meta[20]['transport_selection_mode']='simple';unset($meta[20]['_mad4b_transport_stages_v1']);$meta[20]['_mad4b_transport_component_cost_inputs_v1']=[];
 ck($pre::transportReference(70,90,20,$hotel,11)['status']==='transport_package_saved_cost_inputs_required','no saved cost inputs remain unknown');
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-generic-cost-composition-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-generic-cost-composition-v1.php';
 $generic=MAD4B_Generic_Cost_Composition_V1::class;
 $meta[20]['_mad4b_transport_component_cost_inputs_v1']=[$savedLine];
 $tr=$pre::transportReference(70,90,20,$hotel,11);
@@ -118,8 +118,8 @@ $v=$generic::native($ledger,array_replace($ctx,['guide_language_id'=>null]),$fx,
 function get_current_user_id(){return 1;}function get_current_blog_id(){return 1;}function get_user_meta(...$a){return '';}function admin_url($v){return '/wp-admin/'.$v;}function term_exists($id,$tax){return $id;}
 class MAD4B_Package_Components_Editor_Context_V1{static function canonical($id){return $id;}}
 class MAD4B_Cost_Source_Registry_V1{static function types(array $native):array{return $native;}static function mappings(){return $GLOBALS['registryMappings']??[];}static function rows(...$a){return $GLOBALS['registryRows']??[];}}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-entrance-source-rates-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-daily-cost-components-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-entrance-source-rates-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-daily-cost-components-v1.php';
 $dailyClass=MAD4B_Daily_Cost_Components_V1::class;
 $baseFee=['fee_key'=>'adult','amount'=>'10','currency'=>'USD','basis'=>'per_person','visitor_category'=>'adult','market_scope'=>'foreign','valid_from'=>'2026-12-13','valid_to'=>'2026-12-13','review_status'=>'reviewed_reference','evidence_ref'=>'fixture:admission','coverage'=>'admission_only'];
 $meta[80]['_mad4b_entrance_source_rates_v1']=['source_id'=>80,'kind'=>'attraction','rows'=>[$baseFee,array_replace($baseFee,['fee_key'=>'child','visitor_category'=>'child','amount'=>'5']),array_replace($baseFee,['fee_key'=>'infant','visitor_category'=>'infant','amount'=>'0'])]];
@@ -173,8 +173,8 @@ ck(!$needs::coverage($none,$tr)['declared_requirements_covered'],'unrequested sa
 
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-property-cruise-runs-v1.php';
 require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-cruise-price-source-fallback-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-stage-sourcing-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-transport-start-price-roles-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-stage-sourcing-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-transport-start-price-roles-v1.php';
 function wp_strip_all_tags($s){return strip_tags($s);}function get_page_by_path(...$a){return null;}define('OBJECT','OBJECT');
 function shared_product_price_source_policy($kind){return ['direct'=>50,'rate'=>100];}
 function shared_product_resolve_price_sources($candidates,$kind){if(!$candidates)return new WP_Error('native_price_source_missing');$key=array_key_first($candidates);return ['source'=>$key,'policy'=>['direct'=>50,'rate'=>100]]+$candidates[$key];}
@@ -299,8 +299,8 @@ $allocation=$generic::mixedStayAllocation(64,65,0,$mixed,1,3,'2026-12-13',$ageSc
 ck(is_wp_error($generic::supplierAgeCost($meta[65]['_mad4b_direct_cost_v1'],$mixed,$allocation,$wrongScenario,3,'2026-12-13')),'weighted cost bound to exact validated age allocation');
 
 // Original global profit arithmetic and Woo tax API boundary, no pricing approval.
-class MAD4B_Company_Policy_Registry_V2 {static function state(){return ['revision'=>1,'rules'=>$GLOBALS['profitRules']];}static function pricing(...$a){return [];}static function resolve(...$a){return ['values'=>['mode'=>'unambiguous_only'],'receipt'=>null];}}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-company-global-profit-v1.php';
+class MAD4B_Company_Policy_Registry_V2 {private static array $providers=[];static function register_provider($id,$definition){self::$providers[$id]=$definition;return true;}static function providers(){return self::$providers;}static function state(){return ['revision'=>1,'rules'=>$GLOBALS['profitRules']];}static function pricing(...$a){return [];}static function resolve(...$a){return ['values'=>['mode'=>'unambiguous_only'],'receipt'=>null];}}
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-company-global-profit-v1.php';
 $profitRules=[['policy_id'=>'pricing.company.profit','scope'=>'company','scope_id'=>0,'state'=>'active','id'=>'fixture','revision'=>1,'values'=>['method'=>'target_margin_percent','percent'=>25]]];
 function wc_tax_enabled(){return $GLOBALS['taxEnabled'];}function wc_get_price_decimals(){return 2;}
 class WC_Tax {static function get_base_tax_rates($class){return $GLOBALS['taxRates'];}static function calc_tax($net,$rates,$inclusive){if($inclusive)throw new RuntimeException('tax basis wrong');$out=[];foreach($rates as $id=>$rate)$out[$id]=$net*(float)$rate['rate']/100;return $out;}}
@@ -340,9 +340,9 @@ $bad=$receipt;$bad['cost_receipts_verified']='true';ck(is_wp_error($rp::approved
 
 // Readback of native stage receipts, exact source geometry and occupancy.
 function has_filter($tag){return false;}function wp_parse_url($url,$part){return parse_url($url,$part);}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-cost-receipt-gate-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-company-self-supplier-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-supplier-admission-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-cost-receipt-gate-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-company-self-supplier-v1.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-supplier-admission-v1.php';
 $admission=MAD4B_Package_Supplier_Admission_V1::class;
 $plan=['tour_days'=>3,'tour_nights'=>2,'stages'=>[['stage_key'=>'hotel-1','lodging_kind'=>'hotel','source_day_start'=>1,'nights'=>2]]];
 $binding=$plan['stages'][0]+['selected_property_id'=>64,'bookable_unit_ids'=>[65],'supplier_cost_receipt'=>['occupancy'=>['adults'=>2,'children'=>0,'infants'=>0]]];
@@ -384,7 +384,7 @@ $cabinRelation=0;$v=$guard::nonHotelAssignmentReview(70,90,$cruiseStage,$cruiseB
 
 function get_post($id){return get_post_type($id)?(object)['ID'=>$id,'post_type'=>get_post_type($id),'post_status'=>get_post_status($id),'post_password'=>'']:null;}
 function _prime_post_caches($ids,$terms,$meta){}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/006-mad4b-accommodation-layered-pricing.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'006-mad4b-accommodation-layered-pricing.php';
 $hotelWindow=['valid'=>true,'start'=>'2026-12-01','end'=>'2026-12-31'];$terms['board-type'][96]=new WP_Term(96,'bb');
 $meta[44]=['valid_from'=>'2026-12-01','valid_to'=>'2026-12-31','prop_related_property_id'=>60,'mad4b_rate_scope_v1'=>'property','currency'=>'USD','prop_price_unit'=>'per_person_night','prop_board_type'=>96,'stop_sale'=>'0','mad4b_rate_price_kind_v1'=>'cost','base_amount'=>'50.00'];
 $hotelStage=['stage_key'=>'hotel-1','lodging_kind'=>'hotel','source_day_start'=>1,'nights'=>2];$hotelBinding=$hotelStage+['selected_property_id'=>60];
@@ -491,7 +491,7 @@ ck($admission::receiptApprovalRequest(70,90,'2026-12-14','hotel-1',$signedReques
 // Actual original Cost Review Ledger request and rendered form with isolated WP boundaries.
 function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES);}function esc_attr($s){return esc_html($s);}function esc_textarea($s){return esc_html($s);}function esc_url($s){return esc_html($s);}function selected($a,$b,$echo=true){$v=(string)$a===(string)$b?' selected="selected"':'';if($echo)echo $v;return $v;}
 function wp_verify_nonce($n,$a){return $n==='fixture:'.$a;}function wp_nonce_field($a,$name){echo '<input type="hidden" name="'.esc_attr($name).'" value="'.esc_attr('fixture:'.$a).'">';}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-product-cost-review-ledger-v1.php';$ledger=MAD4B_Product_Cost_Review_Ledger_V1::class;
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-product-cost-review-ledger-v1.php';$ledger=MAD4B_Product_Cost_Review_Ledger_V1::class;
 $meta[70][$guard::BINDINGS]=$intakeLinks;$count=$intakeWrites;$form=['receipt_operation'=>'prepare_request','receipt_review_nonce'=>'fixture:mad4b_receipt_review_70','receipt_tier_id'=>'90','receipt_departure'=>'2026-12-14','receipt_stage_key'=>'hotel-1','receipt_json'=>wp_json_encode($d2)];
 $v=$ledger::receiptReviewRequest(70,$form);ck(is_array($v)&&$v['requires_signer_review']&&!$v['saved']&&$intakeWrites===$count,'original ledger delegates unsigned request without writing');
 $bad=$form;$bad['receipt_review_nonce']='wrong';ck($ledger::receiptReviewRequest(70,$bad)->get_error_code()==='cost_receipt_review_nonce_invalid','ledger receipt action requires tour-bound nonce');
@@ -539,7 +539,7 @@ $terms['board-type'][96]=new WP_Term(96,'bed-breakfast');$wrong=$d2;$wrong['meal
 // Real original layered rate provider and meal policy, with fixture WP term and rate storage.
 function get_term_by($field,$value,$taxonomy){foreach($GLOBALS['terms'][$taxonomy]??[] as $t)if($t->slug===$value)return $t;return false;}
 function wp_get_post_terms($id,$tax,$args){return $tax==='property-types'&&$id===64?[97]:[];}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/005-mad4b-hotel-meal-base-policy.php';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'005-mad4b-hotel-meal-base-policy.php';
 $terms['property-types'][97]=new WP_Term(97,'cruise');$terms['board-type'][98]=new WP_Term(98,'full-board');$terms['board-type'][99]=new WP_Term(99,'half-board');
 $meta[64][$rc::RUNS]=[$run];unset($meta[64][$rc::EXCEPTIONS]);$cabinRelation=1;$meta[65]['unit_max_occupancy']='3';
 $cruiseRate=['prop_related_property_id'=>64,'prop_related_unit_id'=>65,'mad4b_rate_scope_v1'=>'unit','mad4b_rate_price_kind_v1'=>'cost','currency'=>'USD','prop_price_unit'=>'per_person_night','base_amount'=>'80.00','prop_board_type'=>98,'valid_from'=>'2026-12-01','valid_to'=>'2026-12-31','stop_sale'=>'0'];
@@ -757,6 +757,19 @@ $registryMappings=['service'=>$mapping];$registryRows=[['source'=>'registry:serv
 $daily=$dailyClass::inspect(70,['date'=>'2026-12-12','tier_id'=>90,'currency'=>'EGP','adults'=>2,'children'=>0,'infants'=>0,'nationality'=>'US'],['snapshot'=>null]);$ref=$daily['rows'][1]['registry_reference'];
 $svc=array_replace($entry,['kind'=>'daily_service','stage_key'=>'meet','currency'=>'EGP','basis'=>'per_item','cost_minor'=>20000,'source_id'=>84,'source_kind'=>'post_type','source_type'=>'operational-services','source_identity'=>$ref['identity'],'mapping_key'=>'service','day_key'=>'first','quantity'=>2,'service_date'=>'2026-12-12','availability'=>array_replace($entry['availability'],['service_date'=>'2026-12-12','quantity_unit'=>'item','available_quantity'=>2])]);
 unset($svc['fee_key'],$svc['visitor_category'],$svc['market_scope']);
+$before=$meta;$count=$intakeWrites;
+$missingEvidence=$admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true);
+ck(is_wp_error($missingEvidence)&&$missingEvidence->get_error_code()==='daily_service_cost_supplier_evidence_missing'&&$meta===$before,'missing supplier document blocks signing request without writes');
+require __DIR__.'/daily-service-signed-evidence-fixture.php';
+$fixture=fixtureDailySignedEvidence($mapping);
+$mapping=$fixture['mapping'];$registryMappings=['service'=>$mapping];
+$registryRows[0]['value']['mapping']=$mapping;
+$registryRows[0]['value']['evidence']=$fixture['evidence'];
+$registryRows[0]['value']['cost_role_raw']='supplier_actual';
+$svc['source_document_ref']=$fixture['document_ref'];
+$svc['source_document_sha256']=$fixture['document_sha256'];
+$daily=$dailyClass::inspect(70,['date'=>'2026-12-12','tier_id'=>90,'currency'=>'EGP','adults'=>2,'children'=>0,'infants'=>0,'nationality'=>'US'],['snapshot'=>null]);
+$svc['source_identity']=$daily['rows'][1]['registry_reference']['identity'];
 $before=$meta;$count=$intakeWrites;
 $req=$admission::dailyServiceReceiptReview(70,90,'2026-12-12',2,'US',$svc,true);
 if(is_wp_error($req))echo 'SERVICE ERROR '.$req->get_error_code().' '.json_encode($req->get_error_data()).PHP_EOL;
@@ -1075,15 +1088,16 @@ $fixtureWooSettings['booking_experience_market_price_rules_v1']=[array_replace($
 ck(is_wp_error($generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','EG','USD','us-en')),'stored approval never inherited by different nationality');
 
 $fixtureScopedGeneration=true;
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-company-package-levels-v1.php';
+$terms['property-types'][96]=new WP_Term(96,'hotel');$termMeta[96]['mad4b_is_accommodation_v1']='1';
+$termMeta[90]['stars_tier']='';$termMeta[2]['destination_type']='city';$termMeta[101]['destination_type']='country';
+$meta[60]['prop_use_in_tour_rate_generation']='1';
+require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-company-package-levels-v1.php';
 
-ck($guard::review(70,90,'2026-12-12','2026-12-12')['ready'],'real stage guard admits exact itinerary destination and hotel source');
+$guardReview=$guard::review(70,90,'2026-12-12','2026-12-12');ck($guardReview['ready'],'real stage guard admits exact itinerary destination and hotel source: '.wp_json_encode([$guardReview['blockers'],$guardReview['stages']]));
 class MAD4B_Lifecycle_Access {static function can($cap){return current_user_can($cap);}}
 class FixtureScopedCommercePolicy {static function resolve($tour,$rate=null,$market='',$channel='web'){return ['policy_revision'=>1,'provenance'=>[],'status'=>'active','site_uuid'=>'fixture-site','effective'=>['pricing_source'=>'rate_engine','tax_mode'=>$GLOBALS['fixtureGeneratorTaxMode']??'woocommerce'],'policy_digest'=>str_repeat('a',64)];}}
 class_alias(FixtureScopedCommercePolicy::class,'Commerce\Composition\CompanyCommercePolicy');
 $fixtureWooSettings['mad4b_rate_authoring_enabled']=true;
-$termMeta[90]['stars_tier']='';$termMeta[2]['destination_type']='city';$termMeta[101]['destination_type']='country';
-$meta[60]['prop_use_in_tour_rate_generation']='1';
 require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-generation.php';
 $native=Shared_Product_Rate_Generation::class;
 $r=$generic::verifiedPackageScopedPriceReadback(70,90,'2026-12-12','US','USD','us-en');
@@ -1220,6 +1234,10 @@ unset($fixtureItineraryHash,$guideCostFixture,$fixtureWooSettings,$fixtureMarket
 
 // Booking v2 actual validation and preview path with isolated native quote/schedule boundaries.
 define('MAD4B_BOOKING_V2_READONLY_ENABLED',true);
+define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
+function shared_product_mode_policies(){return ['tour'=>['strategy'=>'rate_occupancy','enabled'=>true,'minimum_travelers'=>1,'maximum_travelers'=>3]];}
+$meta[70]['tour_mode']='tour';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/strategy-registry.php';
 require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/booking-configuration-v2.php';
 class MAD4B_SCP_Market_Context {static function current(){return $GLOBALS['fixtureMarketContext']??[];}}
 class Shared_Product_Nationality_Source {
@@ -1232,7 +1250,7 @@ function shared_product_rate_locale_decision($rate,$tour){return ['allowed'=>tru
 function shared_product_booking_modes_from_taxonomy($id){return ['modes'=>['private','group']];}
 function shared_product_taxonomy_season_context($id,$rate,$date,$term){return ['term_id'=>null];}
 class Shared_Product_Scheduling_Eligibility {static function decide(...$a){return ['booking_eligibility'=>['status'=>'eligible','reason_code'=>'fixture']];}}
-function shared_product_booking_configuration_quote($rate,$aud,$occupancy,$selection){$v=$GLOBALS['fixtureScopedNet'][$occupancy]*$selection['quantities']['persons']/100;return ['currency'=>$GLOBALS['fixtureScopedCurrency']??'USD','total'=>$v,'base_extended_amount'=>$v];}
+function shared_product_booking_configuration_quote($rate,$aud,$occupancy,$selection){$v=$GLOBALS['fixtureScopedNet'][$occupancy]*$selection['quantities']['persons']/100;return ['currency'=>$GLOBALS['fixtureScopedCurrency']??'USD','total'=>$v,'base_extended_amount'=>$v,'unit'=>'person','unit_quantity'=>$selection['quantities']['persons']];}
 function shared_product_last_minute_quote_adjust_v1($q,$c){$delta=$GLOBALS['fixtureLateDelta']??0;$q['total']+=$delta;$q['lines'][0]['amount']+=$delta;return $q;}
 $fixtureMarkets=['us-en'=>['profile_id'=>'us-en','authority_status'=>'site_approved','site_uuid'=>'fixture-site','revision'=>1,'country'=>'US','language'=>'en']];
 $fixtureMarketContext=['selected_source'=>'explicit_woocommerce_session','selected_market'=>$fixtureMarkets['us-en'],'language'=>'en'];
@@ -1278,7 +1296,7 @@ function get_woocommerce_currencies(){return ['USD'=>'Dollar','EGP'=>'Pound','EU
 function shared_product_unit_glossary($type,$field){return ['values'=>['per_person'=>'Per person']];}
 function __($s,$domain=''){return $s;}
 function get_post_field($name,$id){return '';}
-function get_post_type_object($type){return (object)['cap'=>(object)['create_posts'=>'edit_posts']];}
+function get_post_type_object($type){return (object)['cap'=>(object)['create_posts'=>'edit_posts'],'show_ui'=>true,'labels'=>(object)['singular_name'=>$type]];}
 function wp_generate_uuid4(){return 'fixture-generator-lock';}
 function wp_insert_post($p,$err=false){$id=1000+count($GLOBALS['fixtureGeneratedPosts']??[]);$GLOBALS['fixtureGeneratedPosts'][$id]=$p;$GLOBALS['statuses'][$id]=$p['post_status'];$GLOBALS['meta'][$id]=$p['meta_input'];return $id;}
 function wp_delete_post($id,$force=false){unset($GLOBALS['fixtureGeneratedPosts'][$id],$GLOBALS['statuses'][$id],$GLOBALS['meta'][$id]);return true;}
