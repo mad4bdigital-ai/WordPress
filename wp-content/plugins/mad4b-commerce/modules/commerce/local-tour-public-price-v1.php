@@ -45,7 +45,12 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return ['status'=>'unavailable','reason'=>'retail_source_unavailable'];
  $rateDisplay=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class);
  $authority=$rateDisplay::resolve($tour_id,$day);
- if(is_wp_error($authority)&&in_array($authority->get_error_code(),['etg_price_unavailable','etg_no_valid_tour_rate'],true)){
+ // An explicit strict-source rejection is never a license for a direct price.
+ // A currency-only recovery is permissible only under the existing fallback policy.
+ if(is_wp_error($authority)&&$authority->get_error_code()==='etg_price_unavailable'
+     &&function_exists('shared_product_price_source_policy')
+     &&!is_wp_error($policy=shared_product_price_source_policy((string)get_post_meta($tour_id,'tour_mode',true)))
+     &&($policy['fallback']??'strict')==='next_valid'){
   $amount=get_post_meta($tour_id,'start_price',true);
   if(is_numeric($amount)&&(float)$amount>0){
    $own=strtoupper((string)get_post_meta($tour_id,'tour_base_currency',true));
@@ -91,7 +96,15 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
   $rate_ids=array_map('intval',$wpdb->get_col($wpdb->prepare($sql,...array_map('strval',$ids))));
  }
  $today=$dt->getTimestamp();$eligible=[];
+ $native_ids=null;
+ if($day===current_time('Y-m-d')&&function_exists('shared_product_eligible_tour_rate_ids')){
+  $parent=$tour_id;
+  if(class_exists('MAD4B_Tour_Rate_Language_Policy_V1',false))
+   $parent=(int)(MAD4B_Tour_Rate_Language_Policy_V1::resolve_context($tour_id)['query_tour_id']??0);
+  $native_ids=$parent>0?array_map('intval',shared_product_eligible_tour_rate_ids($parent)):[];
+ }
  foreach($rate_ids as $rid){
+  if($native_ids!==null&&!in_array($rid,$native_ids,true))continue;
   if(get_post_type($rid)!=='tour-rates'||get_post_status($rid)!=='publish')continue;
   if(in_array(strtolower((string)get_post_meta($rid,'stop_sale',true)),['1','true','yes'],true)||
     (string)get_post_meta($rid,'avilabile_status',true)==='0')continue;
@@ -153,6 +166,21 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  return ['status'=>'available','source'=>'tour-rates','period'=>$period,
    'currency'=>$target,'best'=>$compare[0],'rate_count'=>count($compare)];
 }
+// Native migration: adopt only the verified predecessor, not arbitrary custom
+// shortcode owners. The historical MU file remains untouched on disk.
+function mad4b_public_price_known_predecessor_v1($callback):bool {
+ if(is_array($callback)&&count($callback)===2&&($callback[1]??null)==='shortcode'){
+  $owner=is_object($callback[0])?get_class($callback[0]):$callback[0];
+  return in_array($owner,['Travel_Tour_Rate_Display','ETG_Tour_Rate_Display'],true);
+ }
+ if(!($callback instanceof Closure)||!defined('WPMU_PLUGIN_DIR'))return false;
+ $reflection=new ReflectionFunction($callback);
+ $path=realpath(WPMU_PLUGIN_DIR.'/mad4b-eligible-tour-price-display-staging.php');
+ $file=$reflection->getFileName();
+ return $path!==false&&is_string($file)&&realpath($file)===$path
+  &&$reflection->getStartLine()===9&&$reflection->getEndLine()===40
+  &&hash_file('sha256',$path)==='0e3489fa717cb10f58659e1e6ab8da0794d9707553676fc071791f0ac868ba0c';
+}
 // A separate display owner must not prevent loading the read-only resolver.
 $mad4b_public_price_renderer=null;
 $mad4b_public_price_owns_shortcode=static function() use (&$mad4b_public_price_renderer): bool {
@@ -176,8 +204,12 @@ add_action('init',static function() use (&$mad4b_public_price_renderer){
    .'<span class="etg-price-code">'.esc_html($r['currency']).'</span></span>';
  };
  $mad4b_public_price_renderer=$render;
+ global $shortcode_tags;
+ $native_ready=(class_exists('Travel_Tour_Rate_Display',false)||class_exists('ETG_Tour_Rate_Display',false))
+   &&function_exists('pricing_currency_convert');
  foreach(['travel_dynamic_tour_price','etg_dynamic_tour_price'] as $tag){
-  if(!shortcode_exists($tag))add_shortcode($tag,$render);
+  if(!shortcode_exists($tag)||($native_ready&&mad4b_public_price_known_predecessor_v1($shortcode_tags[$tag]??null)))
+   add_shortcode($tag,$render);
  }
 },$mad4b_public_price_commerce?PHP_INT_MAX:70);
 add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){

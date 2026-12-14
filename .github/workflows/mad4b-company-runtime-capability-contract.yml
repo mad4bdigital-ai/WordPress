@@ -25,6 +25,13 @@ on:
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-shared-social-rail.*'
       - 'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/**'
       - 'tests/mad4b-company-runtime-capability-hermetic.php'
+      - 'tests/dynamic-tour-rate-presentation-binding-hermetic.php'
+      - 'tests/mad4b-public-price-owner-parity-hermetic.php'
+      - 'tests/fixtures/public-price-predecessor/**'
+      - 'tests/mad4b-form6-complete-rate-census-hermetic.php'
+      - 'tests/mad4b-rate-widget-semantic-lifecycle-hermetic.js'
+      - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-rate-widget-lifecycle-2.5.0-20261214.js'
+      - 'packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/presentation-context-v1.php'
       - 'tests/mad4b-tour-layout-field-ownership-hermetic.php'
       - 'tests/mad4b-native-tour-layout-loader-hermetic.php'
       - 'wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php'
@@ -101,6 +108,8 @@ jobs:
         run: python3 tests/test_company_core_parity.py -v
       - name: Visitor state browser contract
         run: node tests/mad4b-visitor-state-fetch-hermetic.js
+      - name: Semantic Rate widget lifecycle
+        run: node tests/mad4b-rate-widget-semantic-lifecycle-hermetic.js
       - name: PHP syntax and policy isolation
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src php:${{ matrix.php }}-cli sh -euc '
@@ -129,6 +138,11 @@ jobs:
             done
             php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-runtime-capability-contract-v1.php
             php -l tests/mad4b-company-runtime-capability-hermetic.php
+            php tests/dynamic-tour-rate-presentation-binding-hermetic.php
+            php tests/dynamic-tour-rate-presentation-binding-hermetic.php package
+            php tests/mad4b-public-price-owner-parity-hermetic.php
+            php tests/mad4b-form6-complete-rate-census-hermetic.php
+            php tests/mad4b-form6-complete-rate-census-hermetic.php package
             php -l wp-content/plugins/mad4b-commerce/modules/compat/tour-content-layout-control.php
             php -l tests/mad4b-tour-layout-field-ownership-hermetic.php
             php tests/mad4b-tour-layout-field-ownership-hermetic.php

@@ -4,11 +4,18 @@ if(!defined('ABSPATH'))exit;
 /** Explicit locale overrides win; only absent meta inherits canonical source. */
 if (!function_exists('mad4b_shared_extra_locale_value_v1')) {
  function mad4b_shared_extra_locale_value_v1(int $id,string $key):string {
-  if($id<1 || get_post_type($id)!=='tours-and-activities')return '';
-  if(metadata_exists('post',$id,$key))return (string)get_post_meta($id,$key,true);
+  if($id<1 || get_post_type($id)!=='tours-and-activities'||get_post_status($id)!=='publish')return '';
+  if(metadata_exists('post',$id,$key)){
+   $value=get_post_meta($id,$key,true);
+   return is_scalar($value)?(string)$value:'';
+  }
   $default=(string)apply_filters('wpml_default_language','');
   $source=$default!==''?(int)apply_filters('wpml_object_id',$id,'tours-and-activities',false,$default):0;
-  if($source>0 && $source!==$id && get_post_type($source)==='tours-and-activities' && metadata_exists('post',$source,$key))return (string)get_post_meta($source,$key,true);
+  if($source>0 && $source!==$id && get_post_type($source)==='tours-and-activities'
+     && get_post_status($source)==='publish' && metadata_exists('post',$source,$key)){
+   $value=get_post_meta($source,$key,true);
+   return is_scalar($value)?(string)$value:'';
+  }
   return '';
  }
 }
@@ -21,6 +28,13 @@ if (!function_exists('mad4b_shared_extra_locale_value_v1')) {
 require_once __DIR__.'/tour-content-layout-control.php';
 if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
 require_once __DIR__.'/tour-rate-language-policy.php';
+if(!function_exists('mad4b_shared_extra_tour_v1')){
+ function mad4b_shared_extra_tour_v1():?WP_Post {
+  $tour=function_exists('shared_presentation_primary_tour_post_v1')?shared_presentation_primary_tour_post_v1():null;
+  return $tour instanceof WP_Post && $tour->post_type==='tours-and-activities'
+    && $tour->post_status==='publish' && (int)$tour->ID>0?$tour:null;
+ }
+}
 add_action('init',static function(){
  foreach([
   'Explore more experiences',
@@ -31,7 +45,7 @@ add_action('init',static function(){
  }
 },65);
 add_filter('body_class',static function($classes){
- $tour_post=function_exists('shared_presentation_primary_tour_post_v1') ? shared_presentation_primary_tour_post_v1() : null;
+ $tour_post=mad4b_shared_extra_tour_v1();
  if(!($tour_post instanceof WP_Post))return $classes;
  $tour=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($tour,'extra_options_display_mode');
  $classes[]=$mode==='carousel'?'shared-extras-mode-carousel':'shared-extras-mode-listing';
@@ -44,7 +58,7 @@ add_shortcode('extra_options_field',static function($atts){
  $a=shortcode_atts(['field'=>'title'],$atts);
  $map=['title'=>'extra_options_feature_title','description'=>'extra_options_feature_description','link_label'=>'extra_options_feature_link_label'];
  if(!isset($map[$a['field']]))return '';
- $tour_post=function_exists('shared_presentation_primary_tour_post_v1') ? shared_presentation_primary_tour_post_v1() : null;
+ $tour_post=mad4b_shared_extra_tour_v1();
  if(!($tour_post instanceof WP_Post))return '';
  $id=(int)$tour_post->ID;
  $key=$map[$a['field']];
@@ -73,7 +87,7 @@ add_filter('elementor/frontend/container/should_render',static function($render,
  $listing=in_array('shared-extra-standard-listing',$classes,true);
  $carousel=in_array('shared-extra-feature-carousel',$classes,true);
  if(!$listing&&!$carousel)return $render;
- $tour_post=function_exists('shared_presentation_primary_tour_post_v1') ? shared_presentation_primary_tour_post_v1() : null;
+ $tour_post=mad4b_shared_extra_tour_v1();
  if(!($tour_post instanceof WP_Post))return $render;
  $id=(int)$tour_post->ID;$mode=mad4b_shared_extra_locale_value_v1($id,'extra_options_display_mode');
  $selected=$mode==='carousel'?'carousel':'listing';

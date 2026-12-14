@@ -66,6 +66,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
     ]
   },
+  "0ded522f7508509ce3104f502c0a27a3406e589238a2b5b445737a6065767fbf": {
+    "reason": "Read-only indicative Tour price resolution preserves the native seasonal, stop-sale and currency gates; strict source rejection is not converted to direct pricing. Current-day native eligibility is intersected with the parent-scoped prepared SELECT or equivalent request-local map; unresolved language parent and empty eligibility fail closed. The hermetic fixture exercises both read paths, missing Season, explicit stop, strict fallback, permitted next_valid fallback and exact predecessor owner migration. Source review only; no live parity, financial execution or deployment authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "0ee8f5f63e4d669c8d7cd29b20e636a956b9094309a9a0eb4942b0c1093749c0": {
     "reason": "Signed executor CAS binds the before and after image, durable cache intent evidence and local precommit evidence to the transaction. Offline regression verifies replay fencing, stale before-image rejection, cache intent persistence and uncertain commit reconciliation without claiming Original313 authority or touching a real site.",
     "scope": "shared_runtime",

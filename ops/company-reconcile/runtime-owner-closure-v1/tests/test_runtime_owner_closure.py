@@ -338,7 +338,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         result=subprocess.run(['php',str(fixture)],cwd=ROOT,
                               capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertIn('PACKAGE_CONTEXT_PASS 26',result.stdout)
+        self.assertEqual(result.stdout.strip(),'PACKAGE_CONTEXT_PASS 30')
 
     def test_native_tour_origin_owner_behavior(self):
         # Preserve historical tree verification and independently exercise the

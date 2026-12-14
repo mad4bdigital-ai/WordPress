@@ -12,7 +12,16 @@ const manifest=JSON.parse(fs.readFileSync(new URL('packages/mad4b-shared-product
 assert.equal(manifest.status,'source-only-candidate');
 assert.equal(manifest.deploy_automatically,false);
 const hash=value=>createHash('sha256').update(value).digest('hex');
-assert.equal(hash(source),manifest.integration_candidate.native_commerce_asset_sha256,'Frozen 0.1.5 historical asset identity');
+const historical=manifest.version==='0.1.5'?manifest:JSON.parse(fs.readFileSync(new URL('packages/mad4b-shared-product-core/docs/snapshots/0.1.5/release-manifest.json',root),'utf8'));
+assert.equal(historical.version,'0.1.5');
+assert.equal(historical.status,'source-only-candidate');
+assert.equal(historical.deploy_automatically,false);
+assert.equal(hash(source),historical.integration_candidate.native_commerce_asset_sha256,'Frozen 0.1.5 historical asset identity');
+const sourceManifest=fs.readFileSync(new URL('packages/mad4b-shared-product-core/source-files.sha256',root),'utf8');
+assert.equal(hash(sourceManifest),manifest.source_manifest_sha256,'Current source manifest identity');
+const row=sourceManifest.split('\n').filter(line=>line.endsWith('  shared-product-core/assets/presentation-fluent-quote-v1.js'));
+assert.equal(row.length,1);
+assert.equal(row[0].split('  ')[0],hash(source),'Current Form 6 asset identity');
 function verifySurface(source,owner){
 console.log('FORM6_OWNER='+owner);
 // Exercise the actual source functions with isolated DOM and broker doubles.

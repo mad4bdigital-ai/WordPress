@@ -14,7 +14,10 @@ function check($ok,$reason){if(!$ok)throw new RuntimeException($reason);}
 function update_option(...$args){throw new RuntimeException('unexpected option mutation');}
 function delete_option(...$args){throw new RuntimeException('unexpected option mutation');}
 function add_option(...$args){throw new RuntimeException('unexpected option mutation');}
-function get_post_type($id){return in_array($id,[1,2,3],true)?'tours-and-activities':'post';}
+class WP_Post {public function __construct(public int $ID,public string $post_type='tours-and-activities',public string $post_status='publish'){}}
+function shared_presentation_primary_tour_post_v1(){return $GLOBALS['primary_tour']??null;}
+function get_post_type($id){return in_array($id,[1,2,3,5],true)?'tours-and-activities':'post';}
+function get_post_status($id){return in_array($id,$GLOBALS['draft_ids']??[5],true)?'draft':'publish';}
 function metadata_exists($type,$id,$key){return array_key_exists($key,$GLOBALS['meta'][$id]??[]);}
 function get_post_meta($id,$key,$single){return $GLOBALS['meta'][$id][$key]??'';}
 function apply_filters($tag,$v,...$args){return $tag==='wpml_default_language'?'en':($tag==='wpml_object_id'?1:$v);}
@@ -45,6 +48,20 @@ if(in_array($case,['commerce','router','existing'],true)){
  check(mad4b_shared_extra_locale_value_v1(2,'mode')==='','explicit empty preserved');
  check(mad4b_shared_extra_locale_value_v1(3,'mode')==='carousel','missing value inherits default');
  check(mad4b_shared_extra_locale_value_v1(4,'mode')==='','non tour rejected');
+ check(mad4b_shared_extra_locale_value_v1(5,'mode')==='','draft tour rejected');
+ $GLOBALS['draft_ids']=[1,5];
+ check(mad4b_shared_extra_locale_value_v1(3,'mode')==='','draft canonical source rejected');
+ unset($GLOBALS['draft_ids']);
+ $GLOBALS['meta'][2]['mode']=['malformed'];
+ check(mad4b_shared_extra_locale_value_v1(2,'mode')==='','malformed explicit override does not inherit');
+ $GLOBALS['meta'][2]['mode']='';
+ $GLOBALS['primary_tour']=new WP_Post(1);
+ check(mad4b_shared_extra_tour_v1()->ID===1,'published primary tour');
+ $GLOBALS['primary_tour']=new WP_Post(5,'tours-and-activities','draft');
+ check(mad4b_shared_extra_tour_v1()===null,'draft primary tour rejected');
+ $GLOBALS['primary_tour']=new WP_Post(4,'post');
+ check(mad4b_shared_extra_tour_v1()===null,'foreign post context rejected');
+
  $before=$GLOBALS['hooks'];$shortcodes=$GLOBALS['shortcodes'];
  MAD4B_Native_Extra_Display_Loader_V1::boot();
  check(MAD4B_Native_Extra_Display_Loader_V1::status()==='existing_owner','idempotence');

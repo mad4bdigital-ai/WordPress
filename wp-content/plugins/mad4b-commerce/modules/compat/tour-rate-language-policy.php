@@ -90,7 +90,18 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
    'query_tour_id'=>$use_default?$source:$tour];
  }
  static function restrict_query($args,$query) {
-  if(!is_array($args)||!is_object($query)||!in_array((int)($query->id??0),[310,313],true))return $args;
+  if(!is_array($args)||!is_object($query)||!class_exists('Shared_Tour_Rate_Presentation_Binding_v1',false))return $args;
+  $locale=(string)apply_filters('wpml_current_language','');
+  $native=Shared_Tour_Rate_Presentation_Binding_v1::matches_listing_query($query,$locale);
+  if(!$native&&($query->query_id??'')==='tour_rate_single_tour'
+      &&($query->query_type??'')==='posts'&&class_exists('Jet_Engine\Query_Builder\Manager')){
+   $visibility=\Jet_Engine\Query_Builder\Manager::instance()->get_query_by_id('tour_rate_single_tour');
+   $native=is_object($visibility)&&($visibility->query_id??'')==='tour_rate_single_tour'
+     &&($visibility->query_type??'')==='posts'&&(int)($visibility->id??0)>0
+     &&(int)($visibility->id??0)===(int)($query->id??0)
+     &&array_values((array)($visibility->query['post_type']??[]))===['tour-rates'];
+  }
+  if(!$native)return $args;
   if(!in_array('tour-rates',(array)($args['post_type']??[]),true))return $args;
   $tour=function_exists('shared_product_verified_presentation_tour_id')
    ?(int)shared_product_verified_presentation_tour_id():0;
@@ -126,9 +137,9 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
   // document can be altered. Check its WPML document identity FIRST, before
   // querying the Tour's financial-catalog policy. In a nested Tour page,
   // most documents do not carry this widget and need no rate-policy reads.
-  $lang=(string)apply_filters('wpml_current_language','');
-  $translated=absint(apply_filters('wpml_object_id',48317,'elementor_library',false,$lang));
-  if(!in_array((int)$template_id,array_filter([48317,$translated]),true))return $nodes;
+  if(!class_exists('Shared_Tour_Rate_Presentation_Binding_v1',false))return $nodes;
+  $binding=Shared_Tour_Rate_Presentation_Binding_v1::template((int)$template_id);
+  if(!$binding)return $nodes;
   $tour=absint(get_queried_object_id());
   if(!$tour || get_post_type($tour)!=='tours-and-activities')return $nodes;
   $ctx=self::resolve_context($tour);
@@ -139,14 +150,30 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
   if(!$is_fallback && !self::catalog_exists($tour))return $nodes;
   $mode=(string)get_post_meta($tour,'tour_rates_display_style',true);
   if(!in_array($mode,['Accordion','Grid Listing'],true))return $nodes;
-  $changed=false;
-  $walk=function($items)use(&$walk,$mode,&$changed,$is_fallback){
+  $expected=$binding['bindings'][$mode==='Accordion'?'accordion':'grid']??null;
+  if(!$expected)return $nodes;
+  $matches=static function($item)use($expected):bool {
+   $settings=$item['settings']??[];
+   return ($item['widgetType']??'')==='jet-listing-grid'
+    &&($settings['_element_id']??'')===$expected['provider_id']
+    &&(int)($settings['lisitng_id']??0)===$expected['listing_id']
+    &&(int)($settings['custom_query_id']??0)===$expected['query_id']
+    &&($settings['custom_query']??'')==='yes';
+  };
+  $count=0;
+  $scan=function($items)use(&$scan,&$count,$matches){
+   foreach($items as $item){
+    if(!is_array($item))continue;
+    if($matches($item))$count++;
+    if(is_array($item['elements']??null))$scan($item['elements']);
+   }
+  };
+  $scan($nodes);
+  if($count!==1)return $nodes;
+  $walk=function($items)use(&$walk,$matches,$is_fallback){
    foreach($items as &$item){
     if(!is_array($item))continue;
-    $id=(string)($item['id']??'');
-    if($id==='854289f'||$id==='eb639ca'){
-     $wanted=($mode==='Accordion'?'854289f':'eb639ca');
-     if($id===$wanted && (int)($item['settings']['custom_query_id']??0)===310){
+    if($matches($item)){
       // WPML Structural Sync prunes pending locale widgets at priority 9000.
       // For an explicitly resolved Rates fallback, this source-backed Rate
       // Listing has no local commercial copy to translate: preserve its wrapper
@@ -157,8 +184,6 @@ final class MAD4B_Tour_Rate_Language_Policy_V1 {
        $item['settings']['jedv_enabled']='';
        $item['settings']['jedv_conditions']=[];
       }
-      $changed=true;
-     }
     }
     if(!empty($item['elements'])&&is_array($item['elements']))$item['elements']=$walk($item['elements']);
    }
