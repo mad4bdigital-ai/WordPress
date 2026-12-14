@@ -21,6 +21,7 @@ on:
       - 'tools/browser-acceptance/**'
       - 'tests/presentation-*-hermetic.php'
       - 'tests/native-elementor-template-css-visibility-hermetic.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/mobile-css-integrity/test-empty-design-sync.php'
       - 'wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'
       - 'tests/browser-context-coverage-hermetic.php'
@@ -66,6 +67,7 @@ on:
       - 'tools/browser-acceptance/**'
       - 'tests/presentation-*-hermetic.php'
       - 'tests/native-elementor-template-css-visibility-hermetic.php'
+      - 'ops/local-source-mcp-reconciliation-20261124/mobile-css-integrity/test-empty-design-sync.php'
       - 'wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'
       - 'tests/browser-context-coverage-hermetic.php'
@@ -179,6 +181,8 @@ jobs:
           set -euo pipefail
           php tests/presentation-integrity-jetengine-source-hermetic.php
           php tests/native-elementor-template-css-visibility-hermetic.php
+          php ops/local-source-mcp-reconciliation-20261124/mobile-css-integrity/test-empty-design-sync.php wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php
+          php -d disable_functions=link ops/local-source-mcp-reconciliation-20261124/mobile-css-integrity/test-empty-design-sync.php wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php
           php tests/presentation-browser-evidence-local-import-hermetic.php
           php tests/presentation-runtime-behavior-hermetic.php
           php tests/presentation-runtime-context-hermetic.php
