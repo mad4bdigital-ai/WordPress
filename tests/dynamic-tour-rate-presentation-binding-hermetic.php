@@ -12,7 +12,7 @@ namespace {
 define('ABSPATH',__DIR__.'/');
 define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
 define('SHARED_PRODUCT_LAB_ONLY',true);
-class WP_Post {public $ID=19;}
+class WP_Post {public $ID=19,$post_status='publish',$post_type='tours-and-activities';}
 function wp_get_environment_type(){return 'local';}
 function add_filter($name,$fn,$priority=10,$args=1){$GLOBALS['hooks'][$name][$priority]=$fn;}
 function add_action(...$args){}
@@ -47,7 +47,9 @@ function get_posts($args){return ($args['post_type']??'')==='tour-rates'?[99]:ar
 function apply_filters($name,$value,...$args){return $name==='wpml_post_language_details'?['language_code'=>$GLOBALS['languages'][$args[0]]??'en']:($name==='wpml_current_language'?'en':$value);}
 function get_woocommerce_currency(){return 'USD';}
 function sanitize_text_field($s){return $s;}
-function get_option($name,$default=[]){return $GLOBALS['options']??$default;}
+function get_option($name,$default=[]){return $GLOBALS['named_options'][$name]??($GLOBALS['options']??$default);}
+function mad4b_is_main_tour_singular(){return true;}
+function add_submenu_page(...$args){}
 function is_admin(){return $GLOBALS['admin']??false;}
 function shared_presentation_primary_tour_post_v1(){return new WP_Post;}
 function shared_lab_tour_price_resolve($id){return ['status'=>'available','source'=>$GLOBALS['source']??'tour-rates'];}
@@ -157,5 +159,30 @@ require $base.'/tour-rate-season-url-context.php';
 $season=$GLOBALS['hooks']['jet-engine/query-builder/types/posts-query/args'][25];
 check(($season([],$q)['tax_query'][0]['terms']??null)===[77],'season URL uses native local query');
 check($season([],(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===[],'season URL rejects foreign query');
+if(($argv[1]??'')!=='package'){
+ require $root.'/wp-content/plugins/mad4b-commerce/modules/compat/tour-rate-language-policy.php';
+ $policy='MAD4B_Tour_Rate_Language_Policy_V1';
+ $GLOBALS['named_options']=['icl_sitepress_settings'=>['custom_posts_sync_option'=>['tour-rates'=>0]]];
+ $GLOBALS['visibility']=(object)['id'=>913,'query_id'=>'tour_rate_single_tour','query_type'=>'posts','query'=>['post_type'=>['tour-rates']]];
+ $args=['post_type'=>'tour-rates','meta_query'=>[['key'=>'related_tour_id','value'=>'0']],'post__in'=>[99]];
+ check($policy::restrict_query($args,$q)['meta_query'][0]['value']==='19','language policy uses local query');
+ check($policy::restrict_query($args,(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===$args,'language policy ignores foreign query');
+ check($policy::restrict_query($args,$GLOBALS['visibility'])['meta_query'][0]['value']==='19','language policy recognizes independent local availability query');
+ check($policy::restrict_query($args,(object)['id'=>313,'query_id'=>'tour_rate_single_tour','query_type'=>'posts'])===$args,'language policy rejects foreign availability query');
+ $marked=$raw;
+ foreach($marked[0]['elements'][0]['elements'] as &$widget){
+  $widget['settings']['_css_classes']='keep mad4b-wpml-needs-translation';
+  $widget['settings']['jedv_enabled']='yes';
+  $widget['settings']['jedv_conditions']=[['example'=>'original']];
+ }unset($widget);
+ $visible=$policy::rate_archive_visibility($marked,43610);
+ $acc=$visible[0]['elements'][0]['elements'][0];
+ check($acc['settings']['_css_classes']==='keep'&&$acc['settings']['jedv_enabled']==='','language fallback recognizes local accordion widget');
+ check($visible[0]['elements'][0]['elements'][1]===$marked[0]['elements'][0]['elements'][1],'language policy preserves non-selected grid');
+ check($policy::rate_archive_visibility($marked,783)===$marked,'language policy preserves unrelated template');
+ $dup=$marked;$dup[0]['elements'][0]['elements'][]=$dup[0]['elements'][0]['elements'][0];
+ check($policy::rate_archive_visibility($dup,43610)===$dup,'language policy rejects duplicate rendered consumer');
+ check($GLOBALS['trees'][43610]===$raw,'language policy leaves authored data unchanged');
+}
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }
