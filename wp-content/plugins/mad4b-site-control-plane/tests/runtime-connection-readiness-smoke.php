@@ -333,6 +333,10 @@ $check(
 );
 $portable_ready = class_exists( 'MAD4B_SCP_Portable_Readonly_Connection' ) && MAD4B_SCP_Portable_Readonly_Connection::effective();
 $is_https_target = 'https' === strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_SCHEME ) );
+// The mapped readiness runner enrolls an explicit OAuth-only Site Profile;
+// the Connection Governance runner also exercises the portable bootstrap.
+$profile_enrolled = class_exists( 'MAD4B_SCP_Site_Profile' ) && MAD4B_SCP_Site_Profile::origin_enrolled();
+$profile_oauth = $profile_enrolled && MAD4B_SCP_Site_Profile::oauth_enabled();
 $check( isset( $status['portable_readonly_ready'] ) && (bool) $status['portable_readonly_ready'] === (bool) $portable_ready, 'Portable read-only connection truth did not project into connection readiness.' );
 $check( $is_https_target ? ! in_array( 'https_required_for_remote_mcp', $status['remote_preflight_blockers'], true ) : in_array( 'https_required_for_remote_mcp', $status['remote_preflight_blockers'], true ), 'HTTPS remote blocker did not match the disposable target scheme.' );
 $check( isset( $status['oauth_resource_server'] ) && is_array( $status['oauth_resource_server'] ), 'OAuth resource-server truth missing from connection status.' );
@@ -353,8 +357,14 @@ if ( $portable_ready && $is_https_target ) {
     $check( ! empty( $status['oauth_resource_server']['effective'] ), 'Portable connection did not make the OAuth resource bridge effective.' );
     $check( ! empty( $status['oauth_resource_server']['preflight_ready'] ), 'Portable connection did not make OAuth preflight ready.' );
     $check( empty( $status['oauth_resource_server']['write_surfaces_enabled'] ), 'Portable connection must not enable write surfaces.' );
+} elseif ( $profile_oauth && $is_https_target ) {
+    $check( ! empty( $native_bridge['configured'] ) && ! empty( $native_bridge['effective'] ), 'Explicit OAuth-only profile did not configure an effective native bridge.' );
+    $check( ! empty( $status['oauth_resource_server']['configured'] ) && ! empty( $status['oauth_resource_server']['effective'] ), 'Enrolled native OAuth bridge status was not projected.' );
+    $check( ! empty( $status['oauth_resource_server']['preflight_ready'] ), 'Enrolled OAuth profile preflight blocked: ' . wp_json_encode( $status['oauth_resource_server']['blockers'] ) );
+    $check( ! empty( $status['remote_endpoint_preflight_ready'] ), 'Enrolled OAuth HTTPS endpoint preflight blocked: ' . wp_json_encode( $status['remote_preflight_blockers'] ) );
+    $check( empty( $status['oauth_resource_server']['write_surfaces_enabled'] ), 'OAuth bridge must not independently enable write surfaces.' );
 } else {
-    $check( empty( $status['remote_endpoint_preflight_ready'] ), 'Non-portable or non-HTTPS runtime must not claim remote endpoint preflight readiness.' );
+    $check( empty( $status['remote_endpoint_preflight_ready'] ), 'Runtime without an eligible HTTPS OAuth route must not claim remote endpoint preflight readiness.' );
 }
 $check( empty( $status['connection_certified'] ), 'Repository/local inspection must never self-certify the external connection.' );
 $check( empty( $status['external_handshake']['verified'] ), 'External handshake was incorrectly marked verified.' );
@@ -367,14 +377,17 @@ $provider_isolation_runtime = class_exists( 'MAD4B_SCP_MCP_Provider_Isolation' )
 $check( is_array( $provider_isolation_runtime ) && ! empty( $provider_isolation_runtime['contract'] ), 'Provider MCP isolation runtime evidence is unavailable.' );
 $check( (bool) $status['provider_mcp_isolation']['configured'] === (bool) $provider_isolation_runtime['configured'], 'Connection projection drifted from Provider MCP isolation configured truth.' );
 $check( (bool) $status['provider_mcp_isolation']['effective'] === (bool) $provider_isolation_runtime['effective'], 'Connection projection drifted from Provider MCP isolation effective truth.' );
-if ( $portable_ready && $is_https_target ) {
+if ( $portable_ready && $is_https_target && ! $profile_enrolled ) {
     $check( ! empty( $status['provider_mcp_isolation']['configured'] ), 'Portable Staging bootstrap did not configure deny-only Provider MCP isolation.' );
     $check( ! empty( $status['provider_mcp_isolation']['effective'] ), 'Portable Staging bootstrap did not make deny-only Provider MCP isolation effective.' );
     $check( ! empty( $provider_isolation_runtime['runtime_suppression_approved'] ), 'Portable Staging isolation did not synthesize the bounded runtime-suppression gate.' );
     $check( ! empty( $provider_isolation_runtime['staging_zero_touch_autoconfig_applied'] ), 'Portable Staging isolation did not report zero-touch autoconfiguration.' );
     $check( 'portable_readonly_bootstrap' === (string) $provider_isolation_runtime['staging_zero_touch_autoconfig_source'], 'Portable Staging isolation reported the wrong autoconfiguration source.' );
+} elseif ( $profile_enrolled && MAD4B_SCP_Site_Profile::provider_isolation_enabled() ) {
+    $check( ! empty( $status['provider_mcp_isolation']['configured'] ) && ! empty( $status['provider_mcp_isolation']['effective'] ), 'Explicit fixture isolation policy was not effective.' );
+    $check( 'site_profile' === (string) $provider_isolation_runtime['staging_zero_touch_autoconfig_source'], 'Explicit isolation source was not the enrolled profile.' );
 } else {
-    $check( empty( $status['provider_mcp_isolation']['configured'] ), 'Provider MCP isolation unexpectedly configured without an eligible portable Staging bootstrap.' );
+    $check( empty( $status['provider_mcp_isolation']['configured'] ), 'Provider MCP isolation unexpectedly configured without an eligible portable or explicit isolation policy.' );
     $check( empty( $status['provider_mcp_isolation']['effective'] ), 'Provider MCP isolation unexpectedly became effective without an eligible portable Staging bootstrap.' );
 }
 $check( ! empty( $status['provider_mcp_isolation']['unknown_routes_fail_closed'] ), 'Provider isolation did not report unknown-route fail-closed semantics.' );
@@ -425,8 +438,8 @@ $check( false !== strpos( $readiness_html, 'Stage 1' ), 'Connection readiness ta
 $check( false !== strpos( $readiness_html, 'Next step' ), 'Connection readiness tab omitted next-step guidance.' );
 $check( false !== strpos( $oauth_html, 'WordPress local OAuth authority' ), 'OAuth tab omitted the standalone WordPress authority.' );
 $check( false !== strpos( $oauth_html, 'External / federated OAuth resource bridge' ), 'OAuth tab omitted the external federated authority.' );
-if ( $portable_ready && $is_https_target ) {
-    $check( false === strpos( $oauth_html, 'oauth_resource_bridge_not_configured' ), 'OAuth tab retained an obsolete not-configured blocker in portable mode.' );
+if ( ( $portable_ready || $profile_oauth ) && $is_https_target ) {
+    $check( false === strpos( $oauth_html, 'oauth_resource_bridge_not_configured' ), 'OAuth tab retained an obsolete not-configured blocker for an eligible OAuth connection.' );
 } else {
     $check( false !== strpos( $oauth_html, 'oauth_resource_bridge_not_configured' ), 'OAuth tab omitted OAuth blocker truth.' );
 }
