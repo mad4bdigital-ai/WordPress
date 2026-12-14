@@ -48,7 +48,9 @@
       "id": "mad4b-platform",
       "match": [
         "mad4b-site-control-plane/",
-        "mcp-adapter/"
+        "mcp-adapter/",
+        "mad4b-platform/",
+        "mad4b-commerce/"
       ],
       "adapter_id": "mad4b-platform",
       "strategy": "platform",

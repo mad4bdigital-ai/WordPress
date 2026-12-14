@@ -73,4 +73,19 @@ assert wpl.get('functional_safe_now') == ['plugin_status_read']
 assert 'credential_read' in wpl.get('functional_prohibited_until_certified', [])
 assert 'external_write' in wpl.get('functional_prohibited_until_certified', [])
 
+# Native source components are discovered through the existing inventory-only
+# family adapter. Generated release packages are not static repository artifacts.
+platform = families['mad4b-platform']
+assert platform['match'] == ['mad4b-site-control-plane/', 'mcp-adapter/', 'mad4b-platform/', 'mad4b-commerce/']
+assert platform['adapter_id'] == 'mad4b-platform' and platform['strategy'] == 'platform'
+assert platform['functional_mode'] == 'platform_core'
+assert platform['requested_contracts'] == ['platform_inventory']
+assert manifest['mad4b-platform']['mutation_scope'] == 'none'
+assert manifest['mad4b-platform']['artifacts'] == ['mad4b-site-control-plane', 'mcp-adapter.zip']
+for slug in ('mad4b-platform', 'mad4b-commerce'):
+    assert (ROOT.parent / slug / (slug + '.php')).is_file()
+    assert any((slug + '/' + slug + '.php').startswith(prefix) for prefix in platform['match'])
+    assert not any((slug + '-unrelated/' + slug + '.php').startswith(prefix) for prefix in platform['match'])
+assert artifacts['authority'] == 'inventory_only' and artifacts['runtime_write_default'] == 'deny'
+print('Native MAD4B component inventory parity: PASS')
 print('mad4b.provider-family-decomposition.contract.v1: PASS')

@@ -35927,6 +35927,45 @@
       "coverage_reuse_rationale": "Existing mapped controls remain authoritative; this source review creates no Production or remote-site authority.",
       "execution_note": "Mapped current-head regression passed in the isolated test run.",
       "prior_source_blob_sha": "c06e9951a58f71510c119a61fe250e80be29558f"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "515c5ec3594d300dee8fde8195b269e4d4f81fa3",
+      "prior_source_blob_sha": "61150376da6e98f346d5041be2643e03f7070861",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
+      "review_rationale": "Exact version-only successor 0.4.174 to 0.4.175. Non-authorizing CI review; no live qualification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/adapter-support-catalog.json",
+      "source_blob_sha": "2312e9d021a467ca9a1a214cabc53a4da2affa98",
+      "prior_source_blob_sha": "82d27c26fbfeb902f6ba443c08b621038ff17937",
+      "control_ids": [
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-family-decomposition-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact additive native component inventory matching for Platform and Commerce. No package authority, write scope, provider certification or artifact inventory expansion. Existing adapter remains read-only; regression checks source presence, exact family and negative unrelated slug, and unchanged authority.",
+      "coverage_reuse_rationale": "Existing platform inventory and security controls; no new authority or live claims."
     }
   ],
   "code_change_rules": {
