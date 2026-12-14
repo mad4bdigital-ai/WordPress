@@ -22,6 +22,27 @@ class Scheduler(unittest.TestCase):
         self.tick(outcome='deferred_browser_busy')
         record=next(r for r in self.state['jobs'].values() if r['status']=='deferred')
         self.assertEqual(record['due'],160);self.assertEqual(record['deferrals'],1)
+    def test_bound_source_busy_defers(self):
+        def execute(job):
+            return dict(job,qa_state='deferred_source_busy',publication_authorized=False,
+                chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                preparation_reason='WPCLI_SOURCE_BUSY')
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100)
+        self.assertEqual(r['state'],'deferred')
+        self.assertEqual(r['preparation_reason'],'WPCLI_SOURCE_BUSY')
+
+    def test_unproven_source_busy_is_not_retried(self):
+        self.assertEqual(self.tick(outcome='deferred_source_busy')['state'],'hold_receipt_identity')
+
+    def test_source_hold_preserves_diagnostic(self):
+        def execute(job):
+            return dict(job,qa_state='hold_source_preparation',publication_authorized=False,
+                chromium_executed=False,mutation_performed=False,preparation_phase='source',
+                preparation_reason='REMOTE_CATALOG_CHANGED')
+        r=m.tick(self.queue,self.state,lambda _:None,lambda:(True,''),execute,100)
+        self.assertEqual(r['state'],'hold_diagnostic')
+        self.assertEqual(r['preparation_reason'],'REMOTE_CATALOG_CHANGED')
+
     def test_done_not_repeated(self):
         self.tick(outcome=m.DONE);self.tick(now=101,outcome=m.DONE);self.assertEqual(self.tick(now=999)['state'],'idle')
     def test_hold_not_repeated(self):

@@ -12,6 +12,43 @@ class Evidence(unittest.TestCase):
                      'source_bytes_stable':True,'catalog_stable':True,'rendered_object_verified':True,
                      'publication_authorized':False,'mutation_performed':False,'manifest':self.manifest}
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.root=Path(tmp.name)
+    def test_source_busy_is_structured_before_browser(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        exc=RuntimeError('WPCLI_CENSUS_FAILED:'+json.dumps(
+            {'exit_code':75,'stderr_tail':'STAGING_WPCLI_BUSY private-value'}))
+        with patch.object(m.remote,'observe_registered_scope',side_effect=exc),patch.object(m.subprocess,'run') as run:
+            r=m._run_evidence(args,self.root)
+        run.assert_not_called()
+        self.assertEqual(r['qa_state'],'deferred_source_busy')
+        self.assertEqual(r['preparation_reason'],'WPCLI_SOURCE_BUSY')
+        self.assertNotIn('private-value',json.dumps(r))
+        self.assertFalse(r['chromium_executed'])
+
+    def test_source_failure_is_not_uncertain_or_retried(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        with patch.object(m.remote,'observe_registered_scope',side_effect=ValueError('REMOTE_CATALOG_CHANGED')):
+            r=m._run_evidence(args,self.root)
+        self.assertEqual(r['qa_state'],'hold_source_preparation')
+        self.assertEqual(r['preparation_reason'],'REMOTE_CATALOG_CHANGED')
+        self.assertFalse(r['publication_authorized'])
+
+    def test_input_validation_failure_redacts_stderr(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import subprocess
+        args=SimpleNamespace(scope='fixture:staging',path='/about/',qa=True)
+        def observe(scope,path,snapshot):snapshot(self.result,self.html,self.files)
+        with patch.object(m.remote,'observe_registered_scope',side_effect=observe),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1,stdout='',stderr='private-secret')):
+            r=m._run_evidence(args,self.root)
+        self.assertEqual(r['qa_state'],'hold_input_validation')
+        self.assertEqual(r['preparation_reason'],'BROWSER_INPUT_VALIDATION_FAILED')
+        self.assertNotIn('private-secret',json.dumps(r))
+        self.assertFalse(r['chromium_executed'])
+
     def test_exact_bundle(self):
         r=m.prepare(self.result,self.html,self.files,self.root)
         self.assertEqual(r['cascade_slots'],2);self.assertFalse(r['publication_authorized'])

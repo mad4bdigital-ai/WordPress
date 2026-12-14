@@ -19,7 +19,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 ROOT=Path('/opt/mad4b-company-transport/reconciliation-runtime-v1/runs/renderer-remote-qa-scheduler')
 CONTRACT='mad4b.renderer.remote-qa-queue.v1'
-DEFER={'deferred_resource_budget','deferred_browser_busy'}
+DEFER={'deferred_resource_budget','deferred_browser_busy','deferred_source_busy'}
 DONE='diagnostic_stages_completed_not_certified'
 
 def private_directory(path):
@@ -92,6 +92,10 @@ def tick(queue,state,save,guard,execute,now):
     outcome=result.get('qa_state')
     if result.get('publication_authorized') is not False or result.get('scope')!=job['scope'] or result.get('path',result.get('route',{}).get('path'))!=job['path']:
         record.update(status='hold_receipt_identity')
+    elif outcome=='deferred_source_busy' and not (
+        result.get('chromium_executed') is False and result.get('mutation_performed') is False
+        and result.get('preparation_phase')=='source' and result.get('preparation_reason')=='WPCLI_SOURCE_BUSY'):
+        record.update(status='hold_receipt_identity')
     elif outcome in DEFER:
         count=record['deferrals']+1
         record.update(status='deferred',deferrals=count,due=now+min(900,60*2**min(count-1,4)))
@@ -117,6 +121,20 @@ def tick(queue,state,save,guard,execute,now):
             and (failure.get('exit_code') is None or type(failure.get('exit_code')) is int)):
             summary={'failure_receipt':filename,'failure_codes':codes,'failure_exit_code':failure.get('exit_code')}
             record.update(summary)
+    # Only accept a fixed vocabulary of pre-Chromium diagnostic reasons.
+    # Never copy source stderr, and never label a possibly launched browser
+    # as a safely retryable preparation failure.
+    for field in ('preparation_phase','preparation_reason'):
+        record.pop(field,None)
+    phase=result.get('preparation_phase');reason=result.get('preparation_reason')
+    if (record['status'] in ('deferred','hold_diagnostic') and
+        outcome in ('deferred_source_busy','hold_source_preparation','hold_input_validation')
+        and result.get('chromium_executed') is False
+        and result.get('mutation_performed') is False
+        and phase in ('source','input_validation') and isinstance(reason,str)
+        and re.fullmatch('[A-Z][A-Z0-9_]{1,79}',reason)):
+        summary.update(preparation_phase=phase,preparation_reason=reason)
+        record.update(summary)
     save(state)
     return {'state':record['status'],'job':job,'outcome':outcome,'publication_authorized':False,**summary}
 
