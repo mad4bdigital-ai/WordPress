@@ -15,6 +15,8 @@ on:
     branches:
       - master
     paths:
+      # An unrelated master push can carry an unpublished runtime release.
+      - '**'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - 'wp-content/plugins/mcp-adapter.zip'
       - 'wp-content/plugins/*.zip'

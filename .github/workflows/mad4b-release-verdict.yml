@@ -802,6 +802,8 @@ jobs:
               '.github/workflows/feature-007-critical-kernel.yml',
               '.github/workflows/mad4b-feature-boundary-root.yml',
               'tools/test_verify_feature_boundary.py',
+              'tools/control_plane_release_continuity.py',
+              'tools/test_control_plane_release_continuity.py',
           }
           runtime_patterns = set(full_runtime_trigger_paths)
 
@@ -842,6 +844,23 @@ jobs:
               changed.extend(line.strip() for line in raw.splitlines() if line.strip())
 
           changed = sorted(set(changed))
+          import unittest
+          from tools.control_plane_release_continuity import observe
+          continuity_suite = unittest.defaultTestLoader.loadTestsFromName('tools.test_control_plane_release_continuity')
+          if not unittest.TextTestRunner(verbosity=2).run(continuity_suite).wasSuccessful():
+              raise SystemExit('Control Plane release continuity regression failed')
+          publication = {'published_source': None, 'paths': [], 'force_full': False}
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push':
+              publication = observe(os.environ['GITHUB_REPOSITORY'], os.environ['SOURCE_SHA'])
+          pending_release_paths = [
+              path for path in publication['paths']
+              if path in release_evidence_paths or any(
+                  fnmatch.fnmatch(path, pattern) for pattern in runtime_patterns
+              )
+          ]
+          force_full = publication['force_full']
+          carry_forward = force_full or bool(pending_release_paths)
+          release_changed = sorted(set(changed) | set(pending_release_paths))
           bootstrap_root_branch = 'chore/bootstrap-feature-boundary-policy-20260925'
           bootstrap_exception = (
               os.environ.get('GITHUB_EVENT_NAME') == 'pull_request'
@@ -887,15 +906,15 @@ jobs:
                   'governance-apply repair bootstrap changed-file set drift: '
                   f'expected={sorted(governance_apply_repair_expected_paths)} actual={changed}'
               )
-          context_authority_affecting = ('.github/workflows/mad4b-context-authority.yml' in changed or any(
+          context_authority_affecting = (force_full or '.github/workflows/mad4b-context-authority.yml' in release_changed or any(
               fnmatch.fnmatch(path, pattern)
-              for path in changed
+              for path in release_changed
               for pattern in context_authority_trigger_patterns
           ))
-          narrow = bool(changed) and set(changed).issubset(release_evidence_paths)
+          narrow = not force_full and bool(release_changed) and set(release_changed).issubset(release_evidence_paths)
           release_evidence_affecting = any(
               path in release_evidence_paths
-              for path in changed
+              for path in release_changed
           )
           content_hub_source_paths = (
               'ops/mad4b-governed-task-context-v1/',
@@ -914,9 +933,9 @@ jobs:
               path for path in changed
               if path in critical_workflow_guard_jobs
           )
-          runtime_affecting = any(
+          runtime_affecting = force_full or any(
               fnmatch.fnmatch(path, pattern)
-              for path in changed
+              for path in release_changed
               for pattern in runtime_patterns
           )
 
@@ -957,7 +976,7 @@ jobs:
               'tools/test_verify_feature_boundary.py',
               '.github/workflows/mad4b-release-verdict.yml',
           }
-          if changed and set(changed).issubset(boundary_governance_paths):
+          if not carry_forward and changed and set(changed).issubset(boundary_governance_paths):
               required = list(non_runtime)
               mode = 'boundary_governance_only'
               artifact_required = False
@@ -1021,6 +1040,7 @@ jobs:
                   'contract': 'mad4b.release-verdict-scope.v2',
                   'mode': mode,
                   'artifact_required': artifact_required,
+                  'publication_continuity': {'published_source': publication['published_source'], 'force_full': force_full, 'pending_paths': pending_release_paths},
                   'content_hub_artifact_required': content_hub_required,
                   'dfsb_check_required': dfsb_required,
                   'plugin_slugs': plugin_slugs,
@@ -1517,6 +1537,7 @@ jobs:
                   'affects_release_authority':False,
               },
               'scope_contract':scope.get('contract'),
+              'publication_continuity':scope.get('publication_continuity'),
               'source_commit_sha':os.environ['SOURCE_SHA'],
               'critical_checks':critical,
               'critical_check_count':len(critical),
@@ -1926,6 +1947,8 @@ jobs:
 
           publish_immutable_asset "$exact_asset"
           publish_immutable_asset "$exact_manifest"
+          # Recheck master before updating the stable channel.
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" = "$SOURCE_SHA"
           gh release upload "$UPDATE_TAG" "$pointer" --repo "$GITHUB_REPOSITORY" --clobber
           gh release upload "$UPDATE_TAG" "$legacy_manifest" --repo "$GITHUB_REPOSITORY" --clobber
 
