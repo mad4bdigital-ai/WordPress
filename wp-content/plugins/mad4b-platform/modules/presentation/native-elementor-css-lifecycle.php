@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Native Elementor Widget CSS Integrity
  * Description: Detects Elementor CSS generated without JetEngine/JetTabs widget selectors, repairs natively only in complete frontend context.
- * Version: 1.2.6
+ * Version: 1.2.7
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Elementor_Widget_CSS_Integrity_V1', false)) {
@@ -107,7 +107,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             set_transient('mad4b_css_route_discovery_v1',1,43200);
     }
     public static function track_elementor_source($meta_id,$post_id,$meta_key,$meta_value):void {
-        if($meta_key!=='_elementor_data')return;
+        if(!in_array($meta_key,['_elementor_data','_elementor_page_settings'],true))return;
         $post_id=absint($post_id);
         if(!$post_id||!get_post_type($post_id))return;
         // Elementor stores derived HTML independently of _elementor_data.
@@ -132,7 +132,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         unset(self::$auditMemo[$post_id]);
     }
     private static function cache_key(int $id):string {
-        return 'mad4b_widget_css_audit_v125_'.$id;
+        return 'mad4b_widget_css_audit_v127_'.$id;
     }
     public static function missing_selectors($css,array $expected):array {
         $missing=[];
@@ -212,17 +212,84 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
      * Derived asset identity, not a second source of design. The native
      * document and active Kit settings remain authoritative.
      */
+    /**
+     * Saved positive document references. The existing adaptive discovery is
+     * reused when present, but Platform remains independent of its runtime.
+     * Dynamic providers and translated runtime targets are not guessed.
+     */
+    public static function document_references(array $nodes):array {
+        $refs=[];$unresolved=[];
+        if(is_callable(['MAD4B_SCP_Adaptive_Presentation_Discovery','document_asset_inputs'])){
+            $existing=\MAD4B_SCP_Adaptive_Presentation_Discovery::document_asset_inputs($nodes);
+            foreach($existing['references']??[] as $ref){
+                if(preg_match('/^(template|global|listing):([1-9][0-9]*)$/D',$ref,$m))
+                    $refs[$ref]=['kind'=>$m[1],'id'=>(int)$m[2]];
+            }
+        }
+        $add=static function(string $kind,$value,bool $dynamic=false)use(&$refs,&$unresolved):void{
+            if($dynamic||(!empty($value)&&(!is_scalar($value)||!ctype_digit((string)$value)))){
+                if($dynamic&&is_scalar($value))unset($refs[$kind.':'.(int)$value]);
+                $unresolved[$kind]=true;return;
+            }
+            if(is_scalar($value)&&ctype_digit((string)$value)&&(int)$value>0)
+                $refs[$kind.':'.(int)$value]=['kind'=>$kind,'id'=>(int)$value];
+        };
+        $pending=[$nodes];
+        while($pending){
+            foreach(array_pop($pending) as $node){
+                if(!is_array($node))continue;
+                $type=$node['widgetType']??'';
+                $settings=is_array($node['settings']??null)?$node['settings']:[];
+                $dynamic=(array)($settings['__dynamic__']??[]);
+                if($type==='template')$add('template',$settings['template_id']??null,!empty($dynamic['template_id']));
+                if($type==='global')$add('global',$node['templateID']??null);
+                if($type==='jet-listing-grid')$add('listing',$settings['lisitng_id']??null,!empty($dynamic['lisitng_id']));
+                if(in_array($type,['jet-accordion','jet-tabs'],true)){
+                    $key=$type==='jet-accordion'?'toggles':'tabs';
+                    if(!empty($dynamic[$key]))$unresolved[$type]=true;
+                    foreach((array)($settings[$key]??[]) as $item){
+                        if(!is_array($item)||($item['content_type']??'template')!=='template')continue;
+                        $add('template',$item['item_template_id']??null,!empty($item['__dynamic__']['item_template_id']));
+                    }
+                }
+                if(is_array($node['elements']??null)&&$node['elements'])$pending[]=$node['elements'];
+            }
+        }
+        ksort($refs,SORT_STRING);
+        return ['references'=>array_values($refs),'unresolved'=>array_keys($unresolved)];
+    }
+    public static function dependency_snapshot(int $id):array {
+        $source=[];$edges=[];$unresolved=[];$cycles=[];$active=[];$seen=[];
+        $stack=[[$id,false]];
+        while($stack){
+            [$document,$exit]=array_pop($stack);
+            if($exit){unset($active[$document]);continue;}
+            if(isset($active[$document])){$cycles[$document]=true;continue;}
+            if(isset($seen[$document]))continue;
+            $seen[$document]=true;$active[$document]=true;$stack[]=[$document,true];
+            $raw=get_post_meta($document,'_elementor_data',true);
+            $settings=get_post_meta($document,'_elementor_page_settings',true);
+            $source[$document]=hash('sha256',serialize([$raw,$settings]));
+            $nodes=is_array($raw)?$raw:json_decode((string)$raw,true);
+            if(!is_array($nodes)){
+                if($document!==$id)$unresolved[$document]=['missing_source'];
+                $edges[$document]=[];continue;
+            }
+            $direct=self::document_references($nodes);
+            $edges[$document]=$direct['references'];
+            if($direct['unresolved'])$unresolved[$document]=$direct['unresolved'];
+            foreach(array_reverse($direct['references']) as $ref)$stack[]=[$ref['id'],false];
+        }
+        ksort($source,SORT_NUMERIC);ksort($edges,SORT_NUMERIC);ksort($unresolved,SORT_NUMERIC);
+        $cycleIds=array_keys($cycles);sort($cycleIds,SORT_NUMERIC);
+        return ['sources'=>$source,'edges'=>$edges,'unresolved'=>$unresolved,
+            'cycles'=>$cycleIds,'scope'=>'stored_positive_document_dependencies'];
+    }
     public static function source_revision(int $id):string {
         $kit=(int)get_option('elementor_active_kit',0);
-        $source=[];
-        foreach(array_unique([$id,$kit]) as $document){
-            if($document<=0)continue;
-            $source[$document]=[
-                get_post_meta($document,'_elementor_data',true),
-                get_post_meta($document,'_elementor_page_settings',true)
-            ];
-        }
-        return hash('sha256',serialize([$id,$kit,$source,
+        $kitSource=$kit>0?[get_post_meta($kit,'_elementor_data',true),
+            get_post_meta($kit,'_elementor_page_settings',true)]:[];
+        return hash('sha256',serialize([$id,$kit,$kitSource,self::dependency_snapshot($id),
             get_option('elementor_css_print_method','external'),
             defined('ELEMENTOR_VERSION')?ELEMENTOR_VERSION:null,
             defined('ELEMENTOR_PRO_VERSION')?ELEMENTOR_PRO_VERSION:null]));
@@ -262,6 +329,50 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         }
         return $groups;
     }
+    /**
+     * Management-only plan. Identical duplicate rows are harmless to collapse.
+     * A conflicting typography ID is eligible only when the native last row
+     * agrees with every explicitly observed effective font and all other
+     * authored controls are identical. Never invent a locale design policy.
+     */
+    public static function plan_typography_reconciliation(array $settings,array $effective):array {
+        $rows=$settings['custom_typography']??[];
+        if(!is_array($rows))return ['settings'=>$settings,'removed'=>0,'held'=>[],'resolved'=>[]];
+        $groups=[];$system=[];
+        foreach((array)($settings['system_typography']??[]) as $row){
+            if(is_array($row)&&is_string($row['_id']??null))$system[$row['_id']]=true;
+        }
+        foreach($rows as $i=>$row){
+            if(is_array($row)&&is_string($row['_id']??null)&&$row['_id']!=='')$groups[$row['_id']][$i]=$row;
+        }
+        $remove=[];$held=[];$resolved=[];
+        foreach($groups as $id=>$variants){
+            if(count($variants)<2)continue;
+            if(isset($system[$id])){$held[$id]='cross_group_identity';continue;}
+            $lastKey=array_key_last($variants);$last=$variants[$lastKey];
+            $canonical=$last;ksort($canonical,SORT_STRING);
+            $base=$canonical;unset($base['typography_font_family']);
+            $identical=true;$fontOnly=true;
+            foreach($variants as $row){
+                ksort($row,SORT_STRING);
+                if($row!==$canonical)$identical=false;
+                unset($row['typography_font_family']);
+                if($row!==$base)$fontOnly=false;
+            }
+            if(!$identical){
+                $font=$last['typography_font_family']??null;
+                $observations=$effective[$id]??[];
+                if(!$fontOnly||!is_string($font)||$font===''||!is_array($observations)
+                    ||!$observations||array_unique(array_values($observations))!==[$font]){
+                    $held[$id]='effective_context_or_non_font_conflict';continue;
+                }
+            }
+            foreach(array_keys($variants) as $key)if($key!==$lastKey)$remove[$key]=true;
+            $resolved[$id]=count($variants)-1;
+        }
+        $settings['custom_typography']=array_values(array_diff_key($rows,$remove));
+        return ['settings'=>$settings,'removed'=>count($remove),'held'=>$held,'resolved'=>$resolved];
+    }
     public static function native_comparison(int $id):array {
         $revision=self::source_revision($id);
         $compiler=new \Elementor\Core\Files\CSS\Post($id);
@@ -295,6 +406,14 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         }
         if($mode==='empty')return ['mode'=>'empty','raw'=>''];
         return ['mode'=>'file','raw'=>is_file($path)?@file_get_contents($path):false];
+    }
+    /** The original WordPress stylesheet must already have been printed.
+     * Matching a file on disk alone does not establish frontend delivery. */
+    public static function native_style_already_delivered(int $id,string $digest):bool {
+        $artifact=self::native_artifact($id);
+        if(!is_string($artifact['raw'])||!hash_equals($digest,hash('sha256',$artifact['raw'])))return false;
+        if($artifact['mode']!=='file'||!function_exists('wp_style_is'))return false;
+        return wp_style_is('elementor-post-'.$id,'done');
     }
     public static function artifact_revision(array $artifact):array {
         return [$artifact['mode'],is_string($artifact['raw'])
@@ -448,7 +567,22 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             if(is_file($tmp))unlink($tmp);
         }
     }
+    private static function lock_path(int $id):string {
+        $path=(new \Elementor\Core\Files\CSS\Post($id))->get_path();
+        $dir=realpath(dirname($path))?:dirname($path);
+        return sys_get_temp_dir().'/mad4b-native-elementor-css-'.hash('sha256',$dir.'/'.basename($path)).'.lock';
+    }
     public static function publish_native_repair(int $id,string $revision,string $digest):void {
+        $lock=@fopen(self::lock_path($id),'c');
+        if(!$lock)throw new \RuntimeException('native_css_lock_unavailable');
+        try{
+            if(!@flock($lock,LOCK_EX|LOCK_NB))throw new \RuntimeException('native_css_lock_busy');
+            self::publish_native_repair_locked($id,$revision,$digest);
+        }finally{
+            @flock($lock,LOCK_UN);@fclose($lock);
+        }
+    }
+    private static function publish_native_repair_locked(int $id,string $revision,string $digest):void {
         // Keep native CSS compilation, metadata and inline mode. Override
         // only the final file write for this explicitly checked repair.
         $writer=new class($id,$revision,$digest) extends \Elementor\Core\Files\CSS\Post {
@@ -490,7 +624,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             // A failed native rebuild must never loop on every uncached
             // frontend request; try again after the bounded cooldown.
             if(get_transient('mad4b_css_repair_cooldown_'.$id))continue;
-            $lockPath=sys_get_temp_dir().'/mad4b-native-elementor-css-'.substr(hash('sha256',home_url('/')),0,10).'-'.$id.'.lock';
+            $lockPath=self::lock_path($id);
             $lock=@fopen($lockPath,'c');
             if(!$lock)continue;
             if(!@flock($lock,LOCK_EX|LOCK_NB)){@fclose($lock);continue;}
@@ -519,8 +653,15 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                     set_transient(self::cache_key($id),$locked,self::CACHE_TTL);
                     continue;
                 }
+                if(($locked['status']??'')==='revision_changed'){
+                    // A valid selector set may differ because the active Kit or
+                    // provider context differs. Do not start a guest-triggered
+                    // rewrite loop until native equivalence is established.
+                    set_transient('mad4b_css_repair_cooldown_'.$id,1,180);
+                    continue;
+                }
                 // Fresh native writer: do not append into the preview's stylesheet.
-                self::publish_native_repair($id,$revision,hash('sha256',$preview));
+                self::publish_native_repair_locked($id,$revision,hash('sha256',$preview));
                 unset(self::$auditMemo[$id]);
                 $after=self::audit($id);
                 $published=self::native_artifact($id);

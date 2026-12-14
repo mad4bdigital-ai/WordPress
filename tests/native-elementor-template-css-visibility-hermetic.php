@@ -45,6 +45,8 @@ namespace {
     function metadata_exists($type,$id,$key){return isset($GLOBALS['meta'][$id][$key]);}
     function delete_post_meta($id,$key){unset($GLOBALS['meta'][$id][$key]);return true;}
     function get_post_meta($id,$key,$single){if(isset($GLOBALS['meta'][$id][$key]))return $GLOBALS['meta'][$id][$key];if($key!=='_elementor_data')return '';return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
+    function home_url($path=''){return 'https://fixture.invalid'.$path;}
+    function wp_style_is($handle,$status){return ($GLOBALS['printed_styles'][$handle]??false)&&$status==='done';}
     function is_admin(){return $GLOBALS['is_admin']??false;}
     function current_user_can($cap){return $cap==='manage_options'&&($GLOBALS['manage_options']??false);}
     function wp_doing_ajax(){return $GLOBALS['is_ajax']??false;}
@@ -131,6 +133,26 @@ namespace {
     mkdir($dir);
     $GLOBALS['fixture_dir']=$dir;
     $GLOBALS['options']['elementor_active_kit']=900;
+    $GLOBALS['meta'][501]['_elementor_data']=json_encode([
+        ['widgetType'=>'template','settings'=>['template_id'=>502]],
+        ['widgetType'=>'jet-accordion','settings'=>['toggles'=>[
+            ['content_type'=>'template','item_template_id'=>503],
+            ['content_type'=>'editor','item_template_id'=>999]
+        ]]],
+        ['widgetType'=>'jet-listing-grid','settings'=>['__dynamic__'=>['lisitng_id'=>'dynamic']]]
+    ]);
+    $GLOBALS['meta'][502]['_elementor_data']=json_encode([['widgetType'=>'template','settings'=>['template_id'=>501]]]);
+    $GLOBALS['meta'][503]['_elementor_data']='[]';
+    $graph=$class::dependency_snapshot(501);
+    check(array_keys($graph['sources'])===[501,502,503],'native nested and accordion template dependencies resolved');
+    check($graph['cycles']===[501],'cyclic dependencies terminate without arbitrary limits');
+    check($graph['unresolved'][501]===['listing'],'dynamic provider dependency reported without guessing');
+    $rev=$class::source_revision(501);
+    $GLOBALS['meta'][503]['_elementor_page_settings']=['changed'=>true];
+    check($class::source_revision(501)!==$rev,'nested template edit invalidates parent source identity');
+    $GLOBALS['meta'][503]['_elementor_data']='';
+    check($class::dependency_snapshot(501)['unresolved'][503]===['missing_source'],'missing referenced source reported');
+
     $GLOBALS['meta'][900]['_elementor_page_settings']=['primary'=>'#123456'];
     $GLOBALS['meta'][1]['_elementor_css']=['status'=>'file'];
     $file=$dir.'/post-1.css';
@@ -166,6 +188,21 @@ namespace {
     check($tokens['typography']['conflicting_ids']===['shared'=>2],'conflicting global token identities detected across native groups');
     check($tokens['typography']['duplicate_ids']===['shared'=>2,'same'=>2],'identical duplicate tokens distinguished from conflicting tokens');
     check($tokens['colors']['conflicting_ids']===['primary'=>2]&&$tokens['colors']['invalid_rows']===1,'native color conflicts and invalid identities reported');
+    $settings=['custom_typography'=>[
+        ['_id'=>'font','typography_font_family'=>'Cairo','weight'=>700],
+        ['_id'=>'font','typography_font_family'=>'Nunito','weight'=>700],
+        ['_id'=>'font','typography_font_family'=>'Nunito','weight'=>700],
+        ['_id'=>'hold','typography_font_family'=>'A','weight'=>400],
+        ['_id'=>'hold','typography_font_family'=>'B','weight'=>700]
+    ]];
+    $plan=$class::plan_typography_reconciliation($settings,['font'=>['en'=>'Nunito','ar'=>'Nunito'],'hold'=>['en'=>'B']]);
+    check($plan['removed']===2&&$plan['resolved']===['font'=>2],'observed effective native font retained while duplicates collapse');
+    check($plan['held']===['hold'=>'effective_context_or_non_font_conflict'],'different authored controls never silently removed');
+    $plan=$class::plan_typography_reconciliation($settings,['font'=>['en'=>'Nunito','ar'=>'Cairo']]);
+    check($plan['removed']===0,'different locale font observations prevent collapse');
+    $plan=$class::plan_typography_reconciliation($settings,[]);
+    check($plan['removed']===0,'missing context evidence prevents conflicting token rewrite');
+
     $GLOBALS['native_content']=$original;
     $GLOBALS['meta'][1]['_elementor_css']=['status'=>'file'];
     check($class::native_comparison(1)['state']==='exact_native_match','full native artifact comparison distinct from coverage');
@@ -178,6 +215,18 @@ namespace {
     $digest=hash('sha256',$original);
     $class::publish_native_repair(1,$revision,$digest);
     check(file_get_contents($file)===$original,'atomic native external repair publishes exact bytes');
+    check(!$class::native_style_already_delivered(1,$digest),'matching file without delivery cannot suppress fallback');
+    $GLOBALS['printed_styles']['elementor-post-1']=true;
+    check($class::native_style_already_delivered(1,$digest),'matching native printed style can suppress duplicate fallback');
+    check(!$class::native_style_already_delivered(1,hash('sha256','other')),'different native CSS cannot suppress fallback');
+
+    $lockPath=sys_get_temp_dir().'/mad4b-native-elementor-css-'.hash('sha256',realpath(dirname($file)).'/'.basename($file)).'.lock';
+    $held=fopen($lockPath,'c');
+    flock($held,LOCK_EX);
+    try{$class::publish_native_repair(1,$revision,$digest);throw new RuntimeException('expected lock rejection');}
+    catch(RuntimeException $e){check($e->getMessage()==='native_css_lock_busy','all managed writers respect the same document lock');}
+    finally{flock($held,LOCK_UN);fclose($held);}
+
     $GLOBALS['native_content']='partial';
     try{$class::publish_native_repair(1,$revision,$digest);throw new RuntimeException('expected divergence');}
     catch(RuntimeException $e){check($e->getMessage()==='native_css_publish_revision_changed','divergent compiler output rejected before write');}

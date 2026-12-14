@@ -26,6 +26,10 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
     public static function canonical_css(){
         $meta=get_post_meta(self::TARGET,'_elementor_css',true);
         $css=is_array($meta)?($meta['css']??null):null;
+        if(($meta['status']??'')==='file'&&class_exists('Elementor\\Core\\Files\\CSS\\Post')){
+            $path=(new \Elementor\Core\Files\CSS\Post(self::TARGET))->get_path();
+            $css=is_file($path)?file_get_contents($path):null;
+        }
         return self::valid_css($css)?$css:null;
     }
     public static function shadow(){
@@ -42,6 +46,9 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
             ||!is_singular('tours-and-activities'))return;
         $chosen=self::shadow();
         if(!$chosen){self::schedule();return;}
+        $native='MAD4B_Elementor_Widget_CSS_Integrity_V1';
+        if(is_callable([$native,'native_style_already_delivered'])
+            &&$native::native_style_already_delivered(self::TARGET,$chosen['sha256']))return;
         if($chosen['source']==='verified_last_known_good')self::schedule();
         // Keep the original template's global token references and entire CSS. It
         // appears before Elementor's regular inline CSS, so fresh Elementor wins.
@@ -68,8 +75,13 @@ final class MAD4B_Rate_CSS_Resilience_V1 {
             $before=self::shadow();
             $meta_before=get_post_meta(self::TARGET,'_elementor_css',true);
             if(!class_exists('Elementor\\Core\\Files\\CSS\\Post'))return new WP_Error('elementor_css_class_unavailable');
-            $css=\Elementor\Core\Files\CSS\Post::create(self::TARGET);
-            $css->update();
+            $owner='MAD4B_Elementor_Widget_CSS_Integrity_V1';
+            if(!is_callable([$owner,'publish_native_repair']))return new WP_Error('native_css_lifecycle_unavailable');
+            $revision=$owner::source_revision(self::TARGET);
+            $preview=(new \Elementor\Core\Files\CSS\Post(self::TARGET))->get_content();
+            if(!self::valid_css($preview))return new WP_Error('rate_css_native_preview_invalid');
+            try{$owner::publish_native_repair(self::TARGET,$revision,hash('sha256',$preview));}
+            catch(\Throwable $e){return new WP_Error('rate_css_native_publication_failed',$e->getMessage());}
             wp_cache_delete(self::TARGET,'post_meta');
             $new=self::canonical_css();
             if(!self::valid_css($new)){
