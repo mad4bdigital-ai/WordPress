@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Native Elementor Widget CSS Integrity
  * Description: Detects Elementor CSS generated without JetEngine/JetTabs widget selectors, repairs natively only in complete frontend context.
- * Version: 1.2.4
+ * Version: 1.2.5
  */
 defined('ABSPATH') || exit;
 if(!class_exists('MAD4B_Elementor_Widget_CSS_Integrity_V1', false)) {
@@ -127,11 +127,12 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         if($hasSettings)$next[]=$post_id;
         sort($next,SORT_NUMERIC);
         if($next!==$catalog)update_option(self::OPTION,$next,false);
-        delete_transient(self::cache_key($post_id));
+        // Keep the prior short-lived receipt so changed source with unchanged
+        // CSS is detected. Native source revision is checked before reuse.
         unset(self::$auditMemo[$post_id]);
     }
     private static function cache_key(int $id):string {
-        return 'mad4b_widget_css_audit_v124_'.$id;
+        return 'mad4b_widget_css_audit_v125_'.$id;
     }
     public static function missing_selectors($css,array $expected):array {
         $missing=[];
@@ -208,38 +209,75 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
         return array_values(array_unique($out));
     }
     /**
-     * Fast path: trust a short-lived, CSS-file-state-bound receipt, not
-     * a heavy template JSON parse plus file read on every guest request.
-     * File size/mtime change instantly invalidates that receipt.
+     * Derived asset identity, not a second source of design. The native
+     * document and active Kit settings remain authoritative.
      */
+    public static function source_revision(int $id):string {
+        $kit=(int)get_option('elementor_active_kit',0);
+        $source=[];
+        foreach(array_unique([$id,$kit]) as $document){
+            if($document<=0)continue;
+            $source[$document]=[
+                get_post_meta($document,'_elementor_data',true),
+                get_post_meta($document,'_elementor_page_settings',true)
+            ];
+        }
+        return hash('sha256',serialize([$id,$kit,$source,
+            get_option('elementor_css_print_method','external'),
+            defined('ELEMENTOR_VERSION')?ELEMENTOR_VERSION:null,
+            defined('ELEMENTOR_PRO_VERSION')?ELEMENTOR_PRO_VERSION:null]));
+    }
+    private static function native_artifact(int $id):array {
+        $meta=get_post_meta($id,'_elementor_css',true);
+        $mode=is_array($meta)?($meta['status']??''):'';
+        $path=class_exists('\Elementor\Core\Files\CSS\Post')
+            ?(new \Elementor\Core\Files\CSS\Post($id))->get_path()
+            :WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css';
+        clearstatcache(true,$path);
+        if($mode==='inline'){
+            $raw=$meta['css']??null;
+            return ['mode'=>'inline','raw'=>is_string($raw)?$raw:false];
+        }
+        if($mode==='empty')return ['mode'=>'empty','raw'=>''];
+        return ['mode'=>'file','raw'=>is_file($path)?@file_get_contents($path):false];
+    }
+    public static function artifact_revision(array $artifact):array {
+        return [$artifact['mode'],is_string($artifact['raw'])
+            ?hash('sha256',$artifact['raw']):null];
+    }
     public static function fast_audit(int $id):array {
         $id=absint($id);
-        $path=WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css';
-        $state=is_file($path)?
-          [(int)@filesize($path),(int)@filemtime($path)]:[0,0];
+        $artifact=self::native_artifact($id);
+        $state=self::artifact_revision($artifact);
+        $source=self::source_revision($id);
         $receipt=get_transient(self::cache_key($id));
-        if(is_array($receipt)&&($receipt['state']??null)===$state &&
-           ($receipt['status']??'')==='complete')
-            return $receipt;
-        // A CSS file can be regenerated during the current request.
-        // Never reuse the prior in-process audit when file metadata changes.
+        if(is_array($receipt)&&($receipt['state']??null)===$state
+            &&($receipt['source_revision']??null)===$source
+            &&($receipt['status']??'')==='complete')return $receipt;
+        // File length and mtime cannot distinguish same-size rewrites.
         unset(self::$auditMemo[$id]);
-        $out=self::audit($id);
+        $out=self::audit($id,$artifact);
         $out['state']=$state;
-        if(($out['status']??'')==='complete')
+        $out['source_revision']=$source;
+        if(($receipt['status']??'')==='complete'
+            &&(($receipt['state']??null)!==$state
+                ||($receipt['source_revision']??null)!==$source)
+            &&$out['status']==='complete')$out['status']='revision_changed';
+        if($out['status']==='complete')
             set_transient(self::cache_key($id),$out,self::CACHE_TTL);
         return $out;
     }
-    public static function audit(int $id):array {
+    public static function audit(int $id,?array $artifact=null):array {
         $id=absint($id);
         if(isset(self::$auditMemo[$id]))return self::$auditMemo[$id];
-        $css=WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css';
         $expected=self::expected_selectors($id);
         if(!$expected)return self::$auditMemo[$id]=['template'=>$id,'status'=>'not_applicable','expected'=>0];
-        $raw=is_file($css)?@file_get_contents($css):false;
+        $artifact=$artifact??self::native_artifact($id);
+        $raw=$artifact['raw'];
         $missing=self::missing_selectors($raw,$expected);
         return self::$auditMemo[$id]=['template'=>$id,
           'status'=>$missing?'incomplete':'complete',
+          'mode'=>$artifact['mode'],
           'file_bytes'=>is_string($raw)?strlen($raw):0,
           'expected'=>count($expected),'missing'=>$missing];
     }
@@ -346,10 +384,11 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
           ||!$manager->get_widget_types('jet-accordion')
           ||!$manager->get_widget_types('jet-listing-dynamic-field'))return;
         $id=(int)$documentCss->get_post_id();
-        if(!is_file(WP_CONTENT_DIR.'/uploads/elementor/css/post-'.$id.'.css'))return;
+        $artifact=self::native_artifact($id);
+        if(!is_string($artifact['raw'])||$artifact['mode']==='empty')return;
         foreach([$id] as $id){
             $audit=self::fast_audit($id);
-            if(($audit['status']??'')!=='incomplete')continue;
+            if(!in_array($audit['status']??'',['incomplete','revision_changed'],true))continue;
             // A failed native rebuild must never loop on every uncached
             // frontend request; try again after the bounded cooldown.
             if(get_transient('mad4b_css_repair_cooldown_'.$id))continue;
@@ -361,26 +400,43 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                 // Revalidate under the mutex; another request might have
                 // already healed the file while this one was waiting.
                 unset(self::$auditMemo[$id]);
-                if((self::audit($id)['status']??'')!=='incomplete')continue;
-                $css=\Elementor\Core\Files\CSS\Post::create($id);
+                $locked=self::fast_audit($id);
+                if(!in_array($locked['status']??'',['incomplete','revision_changed'],true))continue;
+                $revision=self::source_revision($id);
+                $css=new \Elementor\Core\Files\CSS\Post($id);
                 if(!is_object($css)||!method_exists($css,'update'))continue;
                 $expected=self::expected_selectors($id);
                 $preview=$css->get_content();
-                if(!$expected || self::missing_selectors($preview,$expected)){
+                if(!$expected || self::missing_selectors($preview,$expected)
+                    ||self::source_revision($id)!==$revision){
                     set_transient('mad4b_css_repair_cooldown_'.$id,1,180);
                     continue;
                 }
+                $current=self::native_artifact($id);
+                if(is_string($current['raw'])&&hash('sha256',$current['raw'])===hash('sha256',$preview)){
+                    $locked['status']='complete';
+                    $locked['state']=self::artifact_revision($current);
+                    $locked['source_revision']=$revision;
+                    set_transient(self::cache_key($id),$locked,self::CACHE_TTL);
+                    continue;
+                }
                 // Fresh native writer: do not append into the preview's stylesheet.
-                $writer=\Elementor\Core\Files\CSS\Post::create($id);
+                $writer=new \Elementor\Core\Files\CSS\Post($id);
                 $writer->update();
                 unset(self::$auditMemo[$id]);
                 $after=self::audit($id);
-                if(($after['status']??'')!=='complete') {
+                $published=self::native_artifact($id);
+                if(($after['status']??'')!=='complete'
+                    ||self::source_revision($id)!==$revision
+                    ||!is_string($published['raw'])
+                    ||hash('sha256',$published['raw'])!==hash('sha256',$preview)) {
                     set_transient('mad4b_css_repair_cooldown_'.$id,1,180);
                     error_log('MAD4B_ELEMENTOR_WIDGET_CSS_REPAIR_HOLD template='.$id);
                 } else {
                     delete_transient('mad4b_css_repair_cooldown_'.$id);
-                    delete_transient(self::cache_key($id));
+                    $after['state']=self::artifact_revision($published);
+                    $after['source_revision']=$revision;
+                    set_transient(self::cache_key($id),$after,self::CACHE_TTL);
                 }
             } catch(\Throwable $e) {
                 set_transient('mad4b_css_repair_cooldown_'.$id,1,180);

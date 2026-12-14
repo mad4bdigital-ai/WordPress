@@ -16,7 +16,7 @@ namespace Elementor {
     }
 }
 namespace Elementor\Core\Files\CSS {
-    class Post { public function get_name(){return 'post';} }
+    class Post { public function __construct(public int $id=0){} public function get_name(){return 'post';} public function get_path(){return $GLOBALS['fixture_dir'].'/post-'.$this->id.'.css';} }
     class Dynamic extends Post {public function get_name(){return 'dynamic';}}
 }
 namespace {
@@ -28,8 +28,10 @@ namespace {
     function update_option($key,$value,$autoload=false){$GLOBALS['options'][$key]=$value;return true;}
     function apply_filters($hook,$value){return $value;}
     function get_post_type($id){return $id%2?'jet-engine':'elementor_library';}
-    function get_post_meta($id,$key,$single){return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
-    function delete_transient($key){}
+    function get_post_meta($id,$key,$single){if(isset($GLOBALS['meta'][$id][$key]))return $GLOBALS['meta'][$id][$key];if($key!=='_elementor_data')return '';return json_encode([['id'=>'root','elType'=>'container','settings'=>[],'elements'=>[['id'=>'child','elType'=>'container','settings'=>['container_type'=>'grid'],'elements'=>[]]]]]);}
+    function delete_transient($key){unset($GLOBALS['transients'][$key]);}
+    function get_transient($key){return $GLOBALS['transients'][$key]??false;}
+    function set_transient($key,$value,$ttl){$GLOBALS['transients'][$key]=$value;return true;}
     class FixtureDB {
         public $posts='posts';
         public $postmeta='postmeta';
@@ -78,5 +80,32 @@ namespace {
     check(count($class::template_ids())===48,'preview does not persist catalog');
     $applied=$class::reconcile_route_templates(true);
     check($applied['state']==='written_verified' && count($class::template_ids())===120,'uncapped catalog roundtrip');
+    $dir=sys_get_temp_dir().'/mad4b-css-fixture-'.bin2hex(random_bytes(6));
+    mkdir($dir);
+    $GLOBALS['fixture_dir']=$dir;
+    $GLOBALS['options']['elementor_active_kit']=900;
+    $GLOBALS['meta'][900]['_elementor_page_settings']=['primary'=>'#123456'];
+    $GLOBALS['meta'][1]['_elementor_css']=['status'=>'file'];
+    $file=$dir.'/post-1.css';
+    $original='.elementor-element-child{--display:grid}';
+    file_put_contents($file,$original);
+    $first=$class::fast_audit(1);
+    check($first['status']==='complete','native external CSS audit');
+    $time=filemtime($file);
+    file_put_contents($file,str_replace('child','xxxxx',$original));touch($file,$time);
+    check($class::fast_audit(1)['status']==='incomplete','same-length same-mtime corruption invalidates receipt');
+    file_put_contents($file,$original);
+    check($class::fast_audit(1)['status']==='complete','valid external CSS recertified');
+    file_put_contents($file,str_replace('grid','flex',$original));touch($file,$time);
+    check($class::fast_audit(1)['status']==='revision_changed','same-selector declaration change requires native comparison');
+    file_put_contents($file,$original);
+    $GLOBALS['meta'][900]['_elementor_page_settings']=['primary'=>'#abcdef'];
+    check($class::fast_audit(1)['status']==='revision_changed','global kit revision cannot reuse old receipt');
+    $GLOBALS['meta'][1]['_elementor_css']=['status'=>'inline','css'=>$original];
+    check($class::fast_audit(1)['status']==='revision_changed','native inline CSS mode change requires native comparison');
+    $GLOBALS['meta'][1]['_elementor_css']['css']=str_replace('child','xxxxx',$original);
+    check($class::fast_audit(1)['status']==='incomplete','inline content change invalidates receipt');
+    unlink($file);rmdir($dir);
+
 
 }
