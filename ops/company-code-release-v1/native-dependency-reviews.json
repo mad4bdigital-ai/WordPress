@@ -1324,5 +1324,21 @@
     "tests": [
       "tests/native-listing-media-owner-hermetic.php"
     ]
+  },
+  "037df83c25f5408827fface6a4fd653b16735807231b4798ef8963b4b4fd98ac": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "315a38d03e7c44500ff611f7e3413d167836d3e1a574ee990916a3fb6e435cc0": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
   }
 }
