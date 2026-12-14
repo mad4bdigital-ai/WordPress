@@ -42,6 +42,10 @@ final class Shared_Tour_Rate_Presentation_Binding_v1 {
  public static function for_tour(int $tour,string $mode):?array {
   $language=apply_filters('wpml_post_language_details',null,$tour);
   $locale=is_array($language)?($language['language_code']??''):'';
+  return self::for_language((string)$locale,$mode);
+ }
+ public static function for_language(string $locale,string $mode):?array {
+  if(!in_array($mode,['grid','accordion'],true))return null;
   $ids=get_posts(['post_type'=>'elementor_library','post_status'=>'publish','fields'=>'ids','posts_per_page'=>-1,'suppress_filters'=>true,'meta_query'=>[['key'=>'_elementor_data','value'=>'tour_rates_accordion','compare'=>'LIKE']]]);
   $matches=[];
   foreach(array_unique(array_map('intval',$ids)) as $id){
@@ -51,6 +55,16 @@ final class Shared_Tour_Rate_Presentation_Binding_v1 {
    if($binding!==null&&isset($binding['bindings'][$mode]))$matches[]=$binding['bindings'][$mode];
   }
   return count($matches)===1?$matches[0]:null;
+ }
+ public static function matches_listing_query($query,string $locale):bool {
+  if(!is_object($query)||($query->query_id??'')!=='tour_rates'||($query->query_type??'')!=='posts')return false;
+  $id=self::positive_id($query->id??null);
+  if(!$id)return false;
+  foreach(['grid','accordion'] as $mode){
+   $binding=self::for_language($locale,$mode);
+   if($binding&&$binding['query_id']===$id)return true;
+  }
+  return false;
  }
 }
 }

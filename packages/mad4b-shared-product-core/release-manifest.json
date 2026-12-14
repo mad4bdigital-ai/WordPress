@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "d86f9c0de18fb6520a6a4ecdd7784605b84e5b361f42eeea2ad9aa2ba66d8f81",
+  "source_manifest_sha256": "80a972dc7a1e8aac25717dadf32e7838f41285799bc4e2302bb8652997e9b3ee",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -32,10 +32,12 @@
   "integration_candidate": {
     "source_base": "d28aeb317e55a299fe940cc498947e20da197b90",
     "changed_source_paths": [
-      "shared-product-core/adapters/presentation-context-v1.php"
+      "shared-product-core/adapters/presentation-context-v1.php",
+      "shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
+      "shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php"
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Dynamic native rate presentation binding; isolated PHP checks only, no live deployment certification."
+    "review_note": "Dynamic native Rate binding, query registry and date facet; isolated PHP checks only; no live deployment certification."
   }
 }

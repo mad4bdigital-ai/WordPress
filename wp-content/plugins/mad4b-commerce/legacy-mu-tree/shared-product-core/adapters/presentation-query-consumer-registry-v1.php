@@ -11,8 +11,8 @@ add_filter('shared_presentation_registry_v2', static function(array $providers):
         'tours.rates.options' => [
             'slot' => 'tour.single.rates',
             'provider' => 'jet-engine/tour_rates',
-            'query_id' => 310,
-            'listing_id' => 46193,
+            'query_id' => null,
+            'listing_id' => null,
             'entity_type' => 'tour-rates',
             'parent_type' => 'tours-and-activities',
             'eligibility_source' => 'shared_product_eligible_tour_rate_ids',
@@ -22,8 +22,8 @@ add_filter('shared_presentation_registry_v2', static function(array $providers):
         'tours.rates.accordion' => [
             'slot' => 'tour.single.rates.accordion',
             'provider' => 'jet-engine/tour_rates_accordion',
-            'query_id' => 310,
-            'listing_id' => 0,
+            'query_id' => null,
+            'listing_id' => null,
             'entity_type' => 'tour-rates',
             'parent_type' => 'tours-and-activities',
             'eligibility_source' => 'shared_product_eligible_tour_rate_ids',
@@ -33,8 +33,8 @@ add_filter('shared_presentation_registry_v2', static function(array $providers):
         'tours.rates.availability' => [
             'slot' => 'tour.single.rate_visibility',
             'provider' => 'jet-engine/tour_rate_single_tour',
-            'query_id' => 313,
-            'listing_id' => 0,
+            'query_id' => null,
+            'listing_id' => null,
             'entity_type' => 'tour-rates',
             'parent_type' => 'tours-and-activities',
             'eligibility_source' => 'shared_product_eligible_tour_rate_ids',
@@ -107,6 +107,28 @@ add_filter('shared_presentation_registry_v2', static function(array $providers):
             'runtime_mutation' => false,
         ],
     ];
+    // The Rate slots must describe the current tenant's authored bindings.
+    $locale=(string)apply_filters('wpml_current_language',null);
+    foreach(['tours.rates.options'=>'grid','tours.rates.accordion'=>'accordion'] as $key=>$mode){
+        $binding=class_exists('Shared_Tour_Rate_Presentation_Binding_v1',false)
+            ?Shared_Tour_Rate_Presentation_Binding_v1::for_language($locale,$mode):null;
+        if(!$binding){unset($slots[$key]);continue;}
+        $slots[$key]['query_id']=$binding['query_id'];
+        $slots[$key]['listing_id']=$binding['listing_id'];
+        $slots[$key]['template_id']=$binding['template_id'];
+    }
+    // The separate existence query is intentionally unfiltered. Resolve its
+    // registered semantic name, never the listing query or a foreign ID.
+    $visibility=class_exists('Jet_Engine\Query_Builder\Manager')
+        ?\Jet_Engine\Query_Builder\Manager::instance()->get_query_by_id('tour_rate_single_tour'):null;
+    if(!is_object($visibility)||($visibility->query_id??'')!=='tour_rate_single_tour'
+        ||($visibility->query_type??'')!=='posts'||(int)($visibility->id??0)<=0
+        ||array_values((array)($visibility->query['post_type']??[]))!==['tour-rates']){
+        unset($slots['tours.rates.availability']);
+    }else{
+        $slots['tours.rates.availability']['query_id']=(int)$visibility->id;
+        $slots['tours.rates.availability']['listing_id']=0;
+    }
     // Deliberately fail closed on name collisions; do not silently override a
     // registry descriptor created by another tenant/module.
     foreach ($slots as $key => $value) {

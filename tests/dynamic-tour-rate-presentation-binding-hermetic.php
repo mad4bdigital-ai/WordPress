@@ -2,7 +2,10 @@
 namespace Jet_Engine\Query_Builder {
  class Manager {
   static function instance(){return new self();}
-  function get_query_by_id($id){return in_array((int)$id,[310,311,912],true)?(object)['id'=>$id]:null;}
+  function get_query_by_id($id){
+   if($id==='tour_rate_single_tour')return $GLOBALS['visibility']??null;
+   return in_array((int)$id,[310,311,912],true)?(object)['id'=>(int)$id,'query_id'=>'tour_rates','query_type'=>'posts']:null;
+  }
  }
 }
 namespace {
@@ -16,7 +19,15 @@ function add_action(...$args){}
 function add_shortcode(...$args){}
 function get_post_type($id){return $GLOBALS['types'][$id]??false;}
 function get_post_status($id){return $GLOBALS['statuses'][$id]??'publish';}
-function get_post_meta($id,$key,$single){return $key==='_elementor_data'?json_encode($GLOBALS['trees'][$id]??[]):'Accordion';}
+function get_post_meta($id,$key,$single){
+ if(isset($GLOBALS['rate_meta'][$id][$key]))return $GLOBALS['rate_meta'][$id][$key];
+ return $key==='_elementor_data'?json_encode($GLOBALS['trees'][$id]??[]):'Accordion';
+}
+define('DAY_IN_SECONDS',86400);
+function wp_doing_ajax(){return true;}
+function wp_unslash($v){return $v;}
+function absint($v){return abs((int)$v);}
+function shared_product_verified_presentation_tour_id(){return 19;}
 function get_posts($args){return array_keys($GLOBALS['trees']);}
 function apply_filters($name,$value,...$args){return $name==='wpml_post_language_details'?['language_code'=>$GLOBALS['languages'][$args[0]]??'en']:($name==='wpml_current_language'?'en':$value);}
 function get_woocommerce_currency(){return 'USD';}
@@ -69,5 +80,33 @@ $GLOBALS['options']=['shared_tour_presentation_mode'=>'native'];
 check($hook($raw,43610)===$raw,'native mode untouched');
 unset($GLOBALS['options']);$GLOBALS['admin']=true;
 check($hook($raw,43610)===$raw,'admin mode untouched');
+unset($GLOBALS['admin']);
+require $base.'/presentation-query-consumer-registry-v1.php';
+$registry=$GLOBALS['hooks']['shared_presentation_registry_v2'][20];
+$GLOBALS['visibility']=(object)['id'=>913,'query_id'=>'tour_rate_single_tour','query_type'=>'posts','query'=>['post_type'=>['tour-rates']]];
+$r=$registry([]);
+check($r['tours.rates.options']['query_id']===311&&$r['tours.rates.options']['listing_id']===43582,'registry uses native grid binding');
+check($r['tours.rates.accordion']['listing_id']===43976&&$r['tours.rates.accordion']['query_id']===311,'registry uses native accordion binding');
+check($r['tours.rates.availability']['query_id']===913,'availability retains independent query');
+check($registry(['tours.rates.options'=>['owned'=>true]])['tours.rates.options']===['owned'=>true],'registry retains existing owner');
+$GLOBALS['visibility']->query=['post_type'=>['post']];
+check(!isset($registry([])['tours.rates.availability']),'foreign visibility query rejected');
+check($c::matches_listing_query((object)['id'=>311,'query_id'=>'tour_rates','query_type'=>'posts'],'en'),'date facet accepts local query');
+check(!$c::matches_listing_query((object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'],'en'),'date facet rejects foreign ID');
+check(!$c::matches_listing_query((object)['id'=>311,'query_id'=>'other','query_type'=>'posts'],'en'),'date facet rejects foreign query slug');
+$GLOBALS['trees'][43610][0]['elements'][0]['elements'][0]['settings']['_element_id']='tour_rates';
+check(!isset($registry([])['tours.rates.options'])&&!$c::matches_listing_query((object)['id'=>311,'query_id'=>'tour_rates','query_type'=>'posts'],'en'),'duplicate provider cannot advertise or qualify query');
+$GLOBALS['trees'][43610]=$raw;
+$GLOBALS['types'][99]='tour-rates';$GLOBALS['types'][100]='tour-rates';
+$GLOBALS['rate_meta']=[
+ 99=>['related_tour_id'=>19,'tour_rate_start_date'=>strtotime('2026-10-01 UTC'),'tour_rate_end_date'=>strtotime('2027-04-30 UTC')],
+ 100=>['related_tour_id'=>19,'tour_rate_start_date'=>strtotime('2026-05-01 UTC'),'tour_rate_end_date'=>strtotime('2026-09-30 UTC')]
+];
+require $base.'/presentation-tour-rate-date-facet-v1.php';
+$date_hook=$GLOBALS['hooks']['jet-engine/query-builder/types/posts-query/args'][55];
+$_POST=['action'=>'jet_smart_filters','provider'=>'jet-engine/tour_rates_accordion','query'=>['_meta_query_advanced_date__any__tour_rate_start_date__tour_rate_end_date|date'=>'2026.12.14-2026.12.15']];
+$args=['post__in'=>[99,100]];
+check($date_hook($args,(object)['id'=>311,'query_id'=>'tour_rates','query_type'=>'posts'])['post__in']===[99],'date hook intersects eligible local Rates');
+check($date_hook($args,(object)['id'=>310,'query_id'=>'tour_rates','query_type'=>'posts'])===$args,'date hook leaves foreign query unchanged');
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }
