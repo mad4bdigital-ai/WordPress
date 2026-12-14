@@ -50,6 +50,10 @@ class Evidence(unittest.TestCase):
             r=m.chromium_diagnostics(self.root,{})
         self.assertEqual(r['qa_state'],'deferred_browser_busy')
         run.assert_not_called()
+    def guest_fixture(self):
+        return {'contract':'mad4b.guest-negotiation-isolation.v1','mode':'local_fixture_only',
+                'fixture_responses':1,'fixture_origin_requests':0,
+                'live_negotiation_verified':False,'publication_authorized':False}
     def checkpoint_fixture(self):
         r=m.prepare(self.result,self.html,self.files,self.root)
         raw=b'a{color:red}';digest=m.ordered.sha(raw)
@@ -58,7 +62,7 @@ class Evidence(unittest.TestCase):
         candidate={'contract':'mad4b.public-css.ordered-critical-candidate.v1',
                    'manifest_sha256':r['manifest_sha256'],'host':'fixture.invalid','path':'/about/',
                    'observation_count':5,'viewports':[320,390,414,767,768],
-                   'public_route_certificate_issued':False,
+                   'public_route_certificate_issued':False,'guest_negotiation':self.guest_fixture(),
                    'critical_slots':[{'critical_bytes':len(raw),'critical_sha256':digest,'critical_file':digest+'.css'}]}
         artifact.write_text(json.dumps(candidate))
         row=m.artifact_row(self.root,r,m.STEPS[0][0],m.STEPS[0][2],0)
@@ -160,4 +164,23 @@ class Evidence(unittest.TestCase):
         for bad in (dict(doc,secret='private'),dict(doc,page_js_errors=2),dict(doc,codes=['private']),dict(doc,width=999)):
             self.assertIsNone(m.capture_failure_observation(('MAD4B_CAPTURE_FAILURE_OBSERVATION '+json.dumps(bad)).encode()))
         self.assertIsNone(m.capture_failure_observation((line+'\n'+line).encode()))
+    def test_guest_fixture_evidence_required(self):
+        r,row,_=self.checkpoint_fixture()
+        self.assertEqual(row['guest_negotiation'],self.guest_fixture())
+        artifact=self.root/'ordered-critical-candidate.json'
+        doc=json.loads(artifact.read_text())
+        for invalid in (None,dict(self.guest_fixture(),fixture_origin_requests=1),
+                        dict(self.guest_fixture(),live_negotiation_verified=True),
+                        dict(self.guest_fixture(),publication_authorized=True),
+                        dict(self.guest_fixture(),mode='disabled')):
+            doc['guest_negotiation']=invalid;artifact.write_text(json.dumps(doc))
+            self.assertFalse(m.artifact_row(self.root,r,m.STEPS[0][0],m.STEPS[0][2],0)['artifact_contract_valid'])
+    def test_guest_fixture_failure_receipt(self):
+        r=m.prepare(self.result,self.html,self.files,self.root)
+        line='MAD4B_GUEST_NEGOTIATION_ISOLATION '+json.dumps(self.guest_fixture())
+        f=m.failure_receipt(self.root,r,m.STEPS[0][0],4,'',line+'\nPUBLIC_CSS_CAPTURE_BROWSER_FAILED')
+        self.assertEqual(f['guest_negotiation'],self.guest_fixture())
+        self.assertFalse(f['publication_authorized'])
+        f=m.failure_receipt(self.root,r,m.STEPS[0][0],4,'',line+'\n'+line)
+        self.assertNotIn('guest_negotiation',f)
 if __name__=='__main__':unittest.main()
