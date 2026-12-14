@@ -367,10 +367,13 @@ def preparation_failure(args,phase,exc):
         reason=str(exc)
     elif isinstance(exc,OSError):
         reason='PREPARATION_IO_ERROR'
-    return {'scope':args.scope,'path':args.path,'qa_state':state,
+    receipt={'scope':args.scope,'path':args.path,'qa_state':state,
             'preparation_phase':phase,'preparation_reason':reason,
             'chromium_executed':False,'publication_authorized':False,
             'mutation_performed':False,'browser_performance_certified':False}
+    if phase=='source' and isinstance(exc,remote.SourcePhaseTimeout):
+        receipt.update(source_timeout_phase=exc.phase,source_timeout_elapsed_ms=exc.elapsed_ms)
+    return receipt
 
 def _run_evidence(args,root):
     with tempfile.TemporaryDirectory(prefix='prepare-',dir=root) as tmp:
