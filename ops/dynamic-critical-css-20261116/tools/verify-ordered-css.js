@@ -13,6 +13,7 @@ const target=process.env.MAD4B_SOURCE_SITE||'https://'+manifest.host;
 const pathname=process.env.MAD4B_PUBLIC_CSS_ROUTE||'/';
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 const origin=new URL(target).origin;
+const guestIsolation=networkPolicy.createGuestIsolation(origin,pathname);
 function rewrite(document) {
   const end=document.toLowerCase().indexOf('</head>');
   if(end<0)throw Error('HTML_WITHOUT_HEAD');
@@ -50,6 +51,7 @@ async function view(browser,width,compiled) {
     userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36'});
   await networkPolicy.guardSockets(context);
  await context.route('**/*',async route=>{
+  if(await guestIsolation.respond(route))return;
   if(networkPolicy.blocked(route.request(),origin,pathname))return route.abort('blockedbyclient');
     const u=new URL(route.request().url());
     if(u.origin===origin&&styleUrls.has(u.pathname)){
@@ -111,7 +113,7 @@ if(require.main===module){
       console.log('ORDERED_CSS_PARITY',JSON.stringify({width,pass:proof.pass,checked:proof.checked||0,failures:proof.violations?.length,errors:proof.errors?.length}));
     }
   }finally{await browser.close()}
-  const report={contract:'mad4b.ordered-css.browser-parity.qa.v1',host:manifest.host,pathname,
+  const report={guest_negotiation:guestIsolation.evidence(),contract:'mad4b.ordered-css.browser-parity.qa.v1',host:manifest.host,pathname,
                 manifest_sha256:manifest.manifest_sha256,
                 widths,pass:results.every(x=>x.pass),results,
                 css_certificate_issued:false,html_delivery_activated:false};
