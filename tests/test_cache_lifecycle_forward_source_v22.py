@@ -117,6 +117,10 @@ class CacheForwardParity(unittest.TestCase):
                 # The Browser HTML provider is a separate module; the existing
                 # cache runtime must remain byte-identical except its version.
                 if new_version.group(1)==b'1.0.31':
+                    for owner in ('native','legacy'):
+                        for case in ('wcml','absent','partial'):
+                            result=subprocess.run(['php',str(ROOT/'tests/cache-wcml-runtime-readiness-hermetic.php'),owner,case],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                            self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                     for mode in ('native','legacy'):
                         result=subprocess.run(['php',str(ROOT/'tests/cache-public-cookie-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                         self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)

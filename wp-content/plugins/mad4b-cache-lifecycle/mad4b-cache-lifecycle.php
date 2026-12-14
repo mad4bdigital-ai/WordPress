@@ -30,6 +30,7 @@ add_action('plugins_loaded',static function():void{
     foreach ([
         'mad4b_render_query_has_untrusted_market_header',
         'mad4b_render_query_private_context',
+        'mad4b_render_query_wcml_runtime_ready',
         'mad4b_render_query_market_identity',
         'mad4b_render_query_sensitive_semantics',
         'mad4b_render_query_market_partition_ready',
