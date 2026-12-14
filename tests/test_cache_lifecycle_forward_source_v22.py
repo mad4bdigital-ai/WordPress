@@ -113,6 +113,26 @@ class CacheForwardParity(unittest.TestCase):
                 result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-ledger-transaction.php')],
                                       cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+            elif new_version.group(1)==b'1.0.30':
+                # The Browser HTML provider is a separate module; the existing
+                # cache runtime must remain byte-identical except its version.
+                prior_ref='ff112d31d34b89419e0a1b40b4c906682a3bd4bb:'+str(REL)
+                self.assertEqual(subprocess.check_output(['git','rev-parse',prior_ref],cwd=ROOT,text=True).strip(),'0aba5d49e13e32388d63ad293376f0e05ad79545')
+                prior_runtime=subprocess.check_output(['git','show',prior_ref],cwd=ROOT)
+                self.assertEqual(raw,prior_runtime.replace(b"const VERSION='1.0.29';",new_version.group(0),1))
+                result=subprocess.run(['php',str(ROOT/'tests/cache-published-scope-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                for mode in ('fail','mismatch','success'):
+                    result=subprocess.run(['php',str(ROOT/'tests/cache-pricing-inheritance-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                result=subprocess.run(['php',str(ROOT/'tests/native-listing-media-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                for mode in ('native','legacy','partial'):
+                    result=subprocess.run(['php',str(ROOT/'tests/cache-render-governor-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                for mode in ('native','legacy'):
+                    result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
             else:
                 self.assertEqual(raw,current_review.replace(previous_version,new_version.group(0),1))
             for fixture in ('page-dependency-home-impact-hermetic.php','page-dependency-presentation-metadata-hermetic.php'):
