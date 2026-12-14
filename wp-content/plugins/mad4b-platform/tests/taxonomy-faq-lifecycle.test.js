@@ -51,4 +51,5 @@ const marker=':where(:not(.mad4b-term-faq-native-layout))';
 assert.ok(css.includes('.mad4b-term-faq-section'+marker));
 assert.ok(!/\.mad4b-term-faq-section(?!:where\()/.test(css),'every term skin selector must honor native template ownership');
 assert.ok(css.includes('.mad4b-home-faq-section'));
+assert.ok(!/\.elementor-\d+\b/.test(css),'FAQ skin must not depend on local document IDs');
 console.log('FAQ_NATIVE_TEMPLATE_STYLE_TRANSITION: PASS');

@@ -7,7 +7,7 @@
  * Elementor FAQ template after its accordion/listing styles are migrated.
  * Home FAQ and non-migrated term FAQ surfaces retain their existing skin.
  */
-:is(.mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)),.mad4b-home-faq-section,.elementor-24970,.elementor-40183) {
+:is(.mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)),.mad4b-home-faq-section) {
   --mad4b-faq-primary: var(--e-global-color-primary, currentColor);
   --mad4b-faq-secondary: var(--e-global-color-secondary, var(--mad4b-faq-primary));
   --mad4b-faq-text: var(--e-global-color-text, var(--mad4b-faq-primary));
@@ -93,14 +93,14 @@
   text-align: start;
 }
 /* JetElements accordion (Home and older shared global FAQ templates). */
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-accordion__item {
+:is(.mad4b-home-faq-section) .jet-accordion__item {
   margin-block: 0 .7rem;
   border: 1px solid var(--mad4b-faq-line);
   border-radius: .75rem;
   background: var(--mad4b-faq-surface);
   overflow: clip;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control {
+:is(.mad4b-home-faq-section) .jet-toggle__control {
   display: flex;
   align-items: center;
   gap: .75rem;
@@ -112,7 +112,7 @@
   color: var(--mad4b-faq-primary) !important;
   transition: background-color .18s ease, color .18s ease;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__label-text {
+:is(.mad4b-home-faq-section) .jet-toggle__label-text {
   color: inherit !important;
   font-family: var(--e-global-typography-text-font-family, inherit);
   font-size: clamp(.97rem, 1vw + .76rem, 1.08rem);
@@ -120,38 +120,38 @@
   line-height: 1.45;
   margin: 0;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__label-icon {
+:is(.mad4b-home-faq-section) .jet-toggle__label-icon {
   flex-shrink: 0;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__icon,
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__icon svg {
+:is(.mad4b-home-faq-section) .jet-toggle__icon,
+:is(.mad4b-home-faq-section) .jet-toggle__icon svg {
   color: var(--mad4b-faq-accent) !important;
   fill: currentColor;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control:hover,
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control[aria-expanded="true"] {
+:is(.mad4b-home-faq-section) .jet-toggle__control:hover,
+:is(.mad4b-home-faq-section) .jet-toggle__control[aria-expanded="true"] {
   background: var(--mad4b-faq-hover) !important;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control[aria-expanded="true"] {
+:is(.mad4b-home-faq-section) .jet-toggle__control[aria-expanded="true"] {
   border-bottom: 1px solid var(--mad4b-faq-line);
   border-radius: .75rem .75rem 0 0;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control:focus-visible {
+:is(.mad4b-home-faq-section) .jet-toggle__control:focus-visible {
   outline: 2px solid var(--mad4b-faq-focus);
   outline-offset: -3px;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__content,
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__content-inner {
+:is(.mad4b-home-faq-section) .jet-toggle__content,
+:is(.mad4b-home-faq-section) .jet-toggle__content-inner {
   color: var(--mad4b-faq-text) !important;
   background: var(--mad4b-faq-surface) !important;
   font-family: var(--e-global-typography-text-font-family, inherit);
   line-height: 1.7;
 }
-:is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__content-inner {
+:is(.mad4b-home-faq-section) .jet-toggle__content-inner {
   padding: .95rem 1.1rem 1.05rem;
 }
 /* Respect kit changes and RTL without separate translated CSS copies. */
-:dir(rtl) :is(.mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)),.mad4b-home-faq-section,.elementor-24970,.elementor-40183)
+:dir(rtl) :is(.mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)),.mad4b-home-faq-section)
   :is(.e-n-accordion-item-title,.jet-toggle__control,.jet-toggle__content-inner) {
   text-align: start;
   direction: rtl;
@@ -161,17 +161,17 @@
     --mad4b-faq-mobile-pad: .8rem;
   }
   .mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)) .e-n-accordion-item-title,
-  :is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control {
+  :is(.mad4b-home-faq-section) .jet-toggle__control {
     padding: .8rem .9rem;
   }
   .mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)) .e-n-accordion-item > .e-con,
-  :is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__content-inner {
+  :is(.mad4b-home-faq-section) .jet-toggle__content-inner {
     padding: .8rem .9rem .9rem;
   }
 }
 @media (prefers-reduced-motion:reduce) {
   .mad4b-term-faq-section:where(:not(.mad4b-term-faq-native-layout)) .e-n-accordion-item-title,
-  :is(.mad4b-home-faq-section,.elementor-24970,.elementor-40183) .jet-toggle__control {
+  :is(.mad4b-home-faq-section) .jet-toggle__control {
     transition: none;
   }
 }
