@@ -35969,6 +35969,28 @@
       "needs_new_control": false,
       "review_rationale": "Exact additive native component inventory matching for Platform and Commerce. No package authority, write scope, provider certification or artifact inventory expansion. Existing adapter remains read-only; regression checks source presence, exact family and negative unrelated slug, and unchanged authority.",
       "coverage_reuse_rationale": "Existing platform inventory and security controls; no new authority or live claims."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "c65d11a2d90d433bb003e916529666f23534f085",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical source reviewer — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing source identity, provider isolation, release and recovery controls cover this review-only candidate pin; no additional execution authority or control is introduced.",
+      "review_rationale": "Add two review-only native source candidates pinned to exact published master ff112d31d34b89419e0a1b40b4c906682a3bd4bb with Git-derived Platform 0.2.62 and Commerce 0.1.35 versions. Existing registry records unchanged; pending certification, empty final commit/digest/version and promotion evidence. Tests validate actual candidate registration and existing matrix contract. Runtime checks reject deployment on both environments. No certificate or installation authority granted.",
+      "execution_note": "Candidate matrix, deployment runtime, dynamic workflow, deterministic builder and lifecycle tests passed locally; exact candidate artifact CI and live qualification remain pending.",
+      "prior_source_blob_sha": "4eb5afe82e0575a192b76d0ead8c908657ab5824"
     }
   ],
   "code_change_rules": {
