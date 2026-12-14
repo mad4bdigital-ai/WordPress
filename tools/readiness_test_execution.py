@@ -837,7 +837,7 @@ EXACT_STANDALONE_RECEIPTS = {
         'PASS both original grant inventories: bulk parity, fresh observation, fallback and fail-closed checks',
     ),
     'wp-content/plugins/mad4b-site-control-plane/tests/connector-resilience-runtime.php': ('mad4b.connector-resilience.runtime.v1: PASS',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)', 'POST_UPDATE_DEFERRED_CONTINUITY: PASS (4 cases)'),
+    'wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php': ('POST_UPDATE_APPROVED_GRANT_RECOVERY_RUNTIME: PASS (production, baseline, cron)', 'POST_UPDATE_RECOVERY_RECEIPT: PASS (16 cases)', 'POST_UPDATE_RECOVERY_NO_OP: PASS (3 cases)', 'POST_UPDATE_RECOVERY_EARLY_NO_OP: PASS (12 cases)', 'POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)', 'POST_UPDATE_RECOVERY_RETAINED_PERMIT: PASS (14 cases)', 'POST_UPDATE_RECOVERY_MIXED_DRIFT: PASS (8 cases)', 'POST_UPDATE_DEFERRED_CONTINUITY: PASS (4 cases)'),
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
@@ -1312,7 +1312,7 @@ def self_test():
     assert not has_assertion_pass("\n".join(grant_receipt) + "\nUNEXPECTED_OUTPUT\n", grant_fixture)
     recovery_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
     recovery_receipt = EXACT_STANDALONE_RECEIPTS[recovery_fixture]
-    assert len(recovery_receipt) == 7
+    assert len(recovery_receipt) == 8
     for i in range(len(recovery_receipt)):
         incomplete = recovery_receipt[:i] + recovery_receipt[i+1:]
         assert not has_assertion_pass("\n".join(incomplete) + "\n", recovery_fixture)

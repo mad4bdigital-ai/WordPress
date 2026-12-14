@@ -35806,6 +35806,47 @@
       "needs_new_control": false,
       "review_rationale": "Bound client and resource before replay revocation; prepare the signed access token before consuming a refresh token. Original replay denial, current user and site checks, scope normalization and rotation CAS remain. New isolated behavioral test executes the source exchange; CI and live results pending.",
       "coverage_reuse_rationale": "Existing OAuth and security controls cover the bounded source change. No new grant, owner approval or release authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
+      "source_blob_sha": "14ed14f7535ea474c031afddef60464ef1824669",
+      "prior_source_blob_sha": "6624fe3f9b568f88e789fd916d275cdd4369a3a8",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-approved-grant-recovery-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
+      "review_rationale": "Healthy read-admitted authority can report NO_OP independently of historical permit presence. Real repair retains sealed baseline, exact write authorization and fresh plan; drift and revocation remain blocked. The 14 additional hermetic cases are pending CI execution."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "cdbff2d9e58cee9a22b165f6ae1a293099a3323d",
+      "prior_source_blob_sha": "905e233e587bf3fdad85c203d807e0bc8453b28b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Reuse existing controls for bounded source changes; no new authority, release authorization or live certification.",
+      "review_rationale": "Numeric-only successor 0.4.170 to 0.4.171; bootstrap behavior unchanged."
     }
   ],
   "code_change_rules": {

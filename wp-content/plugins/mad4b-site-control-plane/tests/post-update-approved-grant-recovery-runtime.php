@@ -143,6 +143,41 @@ $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
 if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls ) throw new RuntimeException( 'Read permission denied' );
 echo "POST_UPDATE_RECOVERY_NO_PERMIT_OBSERVATION: PASS (11 cases)\n";
 
+// A retained historical permit must not force write step-up for a healthy
+// read-only observation. Drift must still require the real write path.
+MAD4B_SCP_Post_Update_Continuation::$baseline = array( 'seal_verified'=>true );
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = true;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+MAD4B_SCP_Staging_Write_Authority::$live = $live;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'NO_OP' !== $r['state'] || 'existing_authority_verified_without_reconciliation' !== $r['reason']
+    || false !== $r['mutation_performed'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'Retained permit must not require write step-up for healthy read' );
+foreach ( array( 'candidate_binding_match'=>false, 'expected_missing_abilities'=>array('mad4b/new'),
+    'expected_missing_transport_abilities'=>array('mad4b/dispatch'), 'expected_stale_grant_ids'=>array(42),
+    'breakglass_included'=>true, 'production_mutation'=>true, 'environment'=>'production', 'eligible'=>false ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = array_replace( $healthy, array( $field=>$value ) );
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'DEFER' !== $r['state'] || 'verified_oauth_step_up_required' !== $r['reason']
+        || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+        throw new RuntimeException( 'Retained permit must not authorize drift: ' . $field );
+}
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$override = $healthy;
+foreach ( array( 'ready'=>false, 'candidate_binding_match'=>false, 'current_grant_snapshot_ready'=>false,
+    'blockers'=>array('revoked') ) as $field=>$value ) {
+    MAD4B_SCP_Staging_Write_Authority::$live = array_replace( $live, array( $field=>$value ) );
+    $r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+    if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+        throw new RuntimeException( 'Retained permit must not mask live authority drift: ' . $field );
+}
+MAD4B_SCP_Staging_Write_Authority::$live = $live;
+MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::$read_authorized = false;
+$r = MAD4B_SCP_Post_Update_Approved_Grant_Recovery::attempt();
+if ( 'DEFER' !== $r['state'] || $calls !== MAD4B_SCP_Staging_Write_Grant_Reconciliation::$calls )
+    throw new RuntimeException( 'Retained permit must not bypass read admission' );
+echo "POST_UPDATE_RECOVERY_RETAINED_PERMIT: PASS (14 cases)\n";
+
+
 // Mixed inventory drift must survive the recovery coordinator as diagnostic
 // work, without turning a blocked plan into an executable sub-plan.
 MAD4B_SCP_Post_Update_Continuation::$baseline = array( 'seal_verified' => true );
