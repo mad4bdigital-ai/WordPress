@@ -1134,5 +1134,103 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
     ]
+  },
+  "b803706f068e21b37fc86bea256e2d2f9c7e3aecc6ffbb0769f700d7924f5257": {
+    "scope": "web_only",
+    "reason": "Original registry save checks both management capabilities, nonce, mapping validation, cooperating lock and option readback. Fixture executes actor and nonce rejection before mapping or mutation. Native registry mapping contract additionally verifies schema fingerprints and supported independent fields. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "921dceea4aeb8f09300d99fd2fa0e7e82a479b3b0dac8ffb93587578dc9df13b": {
+    "scope": "shared_runtime",
+    "reason": "Original daily writer requires canonical authorized itinerary, exact source hash, valid rows, lock and revision/readback. Fixture covers denied actor, stale itinerary and revision, busy lock, and an exact noncommercial reference write. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "6127daa92c8b1309a2530d238b5c1d0842d3add03d532ead78e553271ac33fb2": {
+    "scope": "shared_runtime",
+    "reason": "Original alerts batch requires a pricing actor and uses canonical WPML identity, native readiness ledger and bounded cursor. Fixture executes anonymous hold without writes; operational batch completeness still requires live qualification. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "d40e283b8c1e36537a51f85c1d053ccd93a65df22de7f3a3170767e1818bcccb": {
+    "scope": "shared_runtime",
+    "reason": "Original alert reconcile checks per-object actor, source ledger and cooperating lock; readback precedes independently permissioned Boards sync. Fixture exercises permission denial and lock contention without writes; positive live Boards integration is not certified. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "5424c193d1720d58a231e3b3b48dbf8440b6b6227bdfe3039a0ec43fb898da66": {
+    "scope": "shared_runtime",
+    "reason": "Original entrance save uses actor, canonical scope, normalized draft/reference rows and lock/revision/readback. Fixture covers denial, lock, stale revision and exact noncommercial draft tariff write. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "368f72ee2676b028e51987fec3a11ec6f3cd5bfb8b70ee3e609198306b1040c4": {
+    "scope": "web_only",
+    "reason": "Original tariff import requires native attraction creation rights, active actor, nonce, cooperating lock, no overwrite and draft-only creation. Fixture verifies denied actor, bad nonce and date-bounded draft observations. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "289dc15d7b8fd7097fc14536cc43adbeb7ca71c13e096e7fc8b8e9b18aa4af85": {
+    "scope": "shared_runtime",
+    "reason": "Original family room reference reads private cost only after actor, published property/unit identity and exactly one native relation. Fixture rejects unauthorized, unrelated and ambiguous unit references before private cost access. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "3073443f4e57c6279889a0f65fab55276610e56cad991ce2d1a2c8509d76e657": {
+    "scope": "shared_runtime",
+    "reason": "Original package coverage intake requires actor, exact digest and cooperating lock; fresh native evidence, signed statement, CAS and independent readback remain required. Fixture tests denied actor, malformed digest and lock denial without mutation; positive signed intake not certified. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "963049331f405851c0eef809e6949bab84011a4c2d77c574553f4af8c00b53fc": {
+    "scope": "web_only",
+    "reason": "Original guide Rate save checks pricing and edit scope, nonce and explicitly selected status/evidence. Fixture denies actor and invalid nonce and executes the explicit unknown-state reset only. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "cca73a0da85b0488faa8d8f5bad6d5ddc002526f29cda4f118385ba1b631402d": {
+    "scope": "web_only",
+    "reason": "Original private guide day store is reachable through actor and canonical object checked save handlers; nonce, exact itinerary hash and complete explicit day decisions required. Fixture covers denied caller, invalid nonce, changed source and exact native day review. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "343c1ecc2075a33fd306a147a2d89cf32874f1c2b09ee4103639f1d315c7ffc6": {
+    "scope": "shared_runtime",
+    "reason": "Original guide taxonomy save retains pricing and per-term permission, canonical identity, exact hash and revision. Fixture exercises denied actor and denied object edit; positive taxonomy certification remains pending. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "bb9668ea269afead9893e6158e8e2a7e7cedf09d5327e4212228de32957ba3d1": {
+    "scope": "shared_runtime",
+    "reason": "Direct global guide save now independently enforces original pricing capabilities, preserving expected hash, serialized lock, exact readback and audit. Fixture rejects direct unauthorized actor and stale hash; authorized isolated cost-only update does not change retail price or checkout. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "c9ae1de96963fc4ddb63b611af080d2c02638b71945ed3c47ec47650475640d0": {
+    "scope": "shared_runtime",
+    "reason": "Original cost review ledger record requires per-object actor, source fingerprint review and cooperating lock. Fixture executes unauthorized writer denial without field mutation; positive native ledger integration remains pending. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "b7077aabd2a216d1f23fb0730241be011983eeb3884da24ce2d1c854dbeee13a": {
+    "scope": "shared_runtime",
+    "reason": "Original transport role save requires per-object edit and both pricing capabilities, valid mode, stored amount/currency/unit for cost role, lock and revision/readback. Fixture rejects denied actor, busy lock and stale revision; no commercial grant inferred. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
   }
 }
