@@ -49,6 +49,13 @@ function get_woocommerce_currency(){return 'USD';}
 function sanitize_text_field($s){return $s;}
 function get_option($name,$default=[]){return $GLOBALS['named_options'][$name]??($GLOBALS['options']??$default);}
 function mad4b_is_main_tour_singular(){return true;}
+function get_the_ID(){return $GLOBALS['current_rate']??99;}
+function shared_product_eligible_tour_rate_ids($parent){return $parent===19?($GLOBALS['eligible_ids']??[99]):[];}
+function esc_attr($v){return htmlspecialchars((string)$v,ENT_QUOTES);}
+function esc_html($v){return htmlspecialchars((string)$v,ENT_QUOTES);}
+function get_term($id,$tax){return null;}
+function sanitize_title($v){return strtolower($v);}
+
 function add_submenu_page(...$args){}
 function is_admin(){return $GLOBALS['admin']??false;}
 function shared_presentation_primary_tour_post_v1(){return new WP_Post;}
@@ -184,5 +191,24 @@ if(($argv[1]??'')!=='package'){
  check($policy::rate_archive_visibility($dup,43610)===$dup,'language policy rejects duplicate rendered consumer');
  check($GLOBALS['trees'][43610]===$raw,'language policy leaves authored data unchanged');
 }
+$GLOBALS['ajax']=true;
+$_REQUEST=['action'=>'jet_smart_filters'];
+$GLOBALS['signed_request']=$make_request($signed);
+require $base.'/rate-selection-actions.php';
+check(str_contains(shared_product_rate_selection_actions_markup(),'data-rate-booking-rate-id="99"'),'local signed accordion rate renders selection');
+$GLOBALS['signed_request']=$make_request(array_replace($signed,['custom_query_id'=>310]));
+check(shared_product_rate_selection_actions_markup()==='','selection rejects foreign signed query');
+$GLOBALS['signed_request']=$make_request($signed);
+$GLOBALS['eligible_ids']=[];
+check(shared_product_rate_selection_actions_markup()==='','selection rejects ineligible rate');
+$GLOBALS['eligible_ids']=[99];
+$GLOBALS['rate_meta'][99]['related_tour_id']=71;
+check(shared_product_rate_selection_actions_markup()==='','selection rejects foreign parent');
+$GLOBALS['rate_meta'][99]['related_tour_id']=19;
+$GLOBALS['signed_request']['settings']['jsf_signature']='invalid';
+check(shared_product_rate_selection_actions_markup()==='','selection rejects invalid signature');
+$css=file_get_contents($base.'/rate-actions-styles.php');
+check(!preg_match('/\.elementor-(?:46193|57381)\b|\.elementor-element-f4afb2e\b/',$css),'rate CSS has no reference listing or date element IDs');
+check(str_contains($css,':where(#tour_rates,#tour_rates_accordion)')&&str_contains($css,'.tour-rate-period-row'),'rate CSS uses authored provider and date identities');
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }

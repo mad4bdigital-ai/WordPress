@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "2bde35879e38665bdfeb85e25f1a19d7eb51e53aca4318caad235c5691c849d1",
+  "source_manifest_sha256": "5b4baf47550cab63c871e78250b7448ab799e4138d1d44867c0c42de24615c0b",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -35,12 +35,14 @@
       "shared-product-core/adapters/presentation-context-v1.php",
       "shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
       "shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
+      "shared-product-core/adapters/rate-actions-styles.php",
+      "shared-product-core/adapters/rate-selection-actions.php",
       "shared-product-core/adapters/tour-rate-ajax-context.php",
       "shared-product-core/adapters/tour-rate-filter-url-context.php",
       "shared-product-core/adapters/tour-rate-season-url-context.php"
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Dynamic native Rate binding, registry, date facet, signed AJAX and URL filters; isolated PHP checks only; no live deployment certification."
+    "review_note": "Dynamic native Rate binding, registry, filters, signed AJAX, rate actions and semantic fallback CSS; local isolated checks only; no live deployment certification."
   }
 }
