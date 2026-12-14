@@ -51,6 +51,67 @@ final class MAD4B_Lifecycle_Access {
    'editor'=>'User Role Editor','automatic_grants'=>false,'financial_grants'=>false,
    'write_authorized'=>false,'wordpress_role_grants_modified'=>false];
  }
+ // Explicit, site-local reconciliation review; only URE owns persisted grants.
+ public static function roleReviewAllowed():bool {
+  return current_user_can('manage_options')&&current_user_can('ure_edit_roles')&&
+   class_exists('URE_Core')&&is_callable(['URE_Core','get_plugin_file'])&&
+   !is_network_admin();
+ }
+ public static function roleReconciliationReview():array {
+  $result=['contract'=>'mad4b.lifecycle-role-reconciliation-review.v1',
+   'state'=>'permission_denied','roles'=>[],'missing_count'=>0,'explicit_denial_count'=>0,
+   'editor'=>'User Role Editor','write_authorized'=>false,'wordpress_role_grants_modified'=>false];
+  if(!self::roleReviewAllowed())return $result;
+  $domain=[];
+  foreach(self::definitions() as [$label,$caps])foreach($caps as $cap)$domain[$cap]=true;
+  ksort($domain,SORT_STRING);
+  $financial=['commerce_manage_pricing','commerce_manage_policies','commerce_publish_rates','commerce_manage_advances','commerce_manage_accounting'];
+  $editorial=self::editorialInheritanceReview()['roles'];
+  $result['state']='review_only';
+  foreach(['administrator','master_admin'] as $name){
+   $role=get_role($name);$rows=[];
+   if($role)foreach(array_keys($domain) as $cap){
+    $has=array_key_exists($cap,$role->capabilities);
+    $state=$has?($role->capabilities[$cap]?'granted':'explicitly_denied'):'missing';
+    $is_financial=in_array($cap,$financial,true);
+    if($state==='missing')++$result['missing_count'];
+    if($state==='explicitly_denied')++$result['explicit_denial_count'];
+    $rows[$cap]=['state'=>$state,'financial'=>$is_financial,
+      'editorial_review'=>$editorial[$name]['capabilities'][$cap]['state']??null,
+      'action'=>$state==='explicitly_denied'?'preserve_denial':($state==='granted'?'keep':($is_financial?'explicit_financial_review':'review_in_ure'))];
+   }
+   $result['roles'][$name]=['exists'=>(bool)$role,'capabilities'=>$rows];
+  }
+  return $result;
+ }
+ public static function roleReviewMenu():void {
+  if(!self::roleReviewAllowed())return;
+  add_submenu_page('users.php','MAD4B Lifecycle Role Review','Lifecycle Role Review',
+   'ure_edit_roles','mad4b-lifecycle-role-review',[self::class,'renderRoleReview']);
+ }
+ public static function roleReviewLink():void {
+  if(!self::roleReviewAllowed())return;
+  echo '<p><a class="button" href="'.esc_url(admin_url('users.php?page=mad4b-lifecycle-role-review')).'">MAD4B Lifecycle Role Review</a></p>';
+ }
+ public static function renderRoleReview():void {
+  $report=self::roleReconciliationReview();
+  if($report['state']!=='review_only'){wp_die('Permission denied');return;}
+  echo '<div class="wrap"><h1>MAD4B Lifecycle Role Review</h1>';
+  echo '<p>Live, site-local comparison with the registered lifecycle capabilities. This page changes no grants. Use the original User Role Editor to review and save each intended change; then return here to verify the resulting state.</p>';
+  echo '<p><strong>'.esc_html((string)$report['missing_count']).' missing</strong> · '.esc_html((string)$report['explicit_denial_count']).' explicit denials. Do not restore explicit denials. Financial permissions require an explicit administrative decision.</p>';
+  foreach($report['roles'] as $name=>$role){
+   echo '<h2>'.esc_html($name).'</h2>';
+   if(!$role['exists']){echo '<p>Role not present. No role will be created.</p>';continue;}
+   $url=add_query_arg(['page'=>'users-'.URE_Core::get_plugin_file(),'user_role'=>$name],admin_url('users.php'));
+   echo '<p><a class="button" href="'.esc_url($url).'">Review this role in User Role Editor</a></p>';
+   echo '<table class="widefat striped"><thead><tr><th>Capability</th><th>Current grant</th><th>Review action</th></tr></thead><tbody>';
+   foreach($role['capabilities'] as $cap=>$row){
+    echo '<tr><td><code>'.esc_html($cap).'</code></td><td>'.esc_html($row['state']).'</td><td>'.esc_html($row['action']).'</td></tr>';
+   }
+   echo '</tbody></table>';
+  }
+  echo '</div>';
+ }
  public static function roleSchemaStatus():array {
   return [
    'contract'=>'mad4b.lifecycle-roles.manual-seed.v1',
@@ -104,6 +165,8 @@ final class MAD4B_Lifecycle_Access {
   }
  }
  public static function boot():void {
+  add_action('admin_menu',[self::class,'roleReviewMenu'],30);
+  add_action('ure_role_edit_toolbar_service',[self::class,'roleReviewLink']);
   add_filter('ure_capabilities_groups_tree',static function($groups){$groups['mad4b_lifecycle']=['caption'=>'MAD4B Lifecycle','parent'=>'custom','level'=>2];return $groups;});
   add_filter('ure_custom_capability_groups',static function($groups,$cap){if(str_starts_with($cap,'commerce_')||str_contains($cap,'_commerce_rates')||str_contains($cap,'_commerce_templates'))$groups[]='mad4b_lifecycle';return $groups;},10,2);
   add_filter('register_post_type_args',[self::class,'cpt'],100,2);
