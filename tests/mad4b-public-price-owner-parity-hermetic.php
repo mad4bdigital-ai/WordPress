@@ -36,7 +36,18 @@ function get_woocommerce_currencies(){return ['USD'=>'Dollar'];}
 function get_woocommerce_currency(){return 'USD';}
 function pricing_currency_convert($value,$source,$target){return $source===$target&&is_numeric($value)?(float)$value:null;}
 function pricing_audience_quote(...$args){return ['status'=>'unavailable'];}
-function shared_product_eligible_tour_rate_ids($tour){return $GLOBALS['eligible'];}
+class MAD4B_Tour_Rate_Language_Policy_V1{
+ static function resolve_context($tour){return ['query_tour_id'=>$GLOBALS['query_parent']??$tour];}
+}
+class ReadonlyPriceSQL{
+ public string $postmeta='wp_postmeta';
+ function prepare($query,...$args){
+  if($query!=="SELECT DISTINCT post_id FROM wp_postmeta WHERE meta_key='related_tour_id' AND meta_value IN (%s)"||$args!==['19'])throw new RuntimeException('Unexpected SQL or parent scope');
+  return $query;
+ }
+ function get_col($query){return [99,100];}
+}
+function shared_product_eligible_tour_rate_ids($tour){return $tour===19?$GLOBALS['eligible']:[];}
 function shared_product_price_source_policy($mode){return ['fallback'=>$GLOBALS['fallback']??'next_valid'];}
 function wp_get_object_terms($id,$tax,$args){return $GLOBALS['seasons'][$id]??[];}
 function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
@@ -64,6 +75,16 @@ foreach(['etg_dynamic_tour_price','travel_dynamic_tour_price'] as $tag){
  $cb=$GLOBALS['shortcode_tags'][$tag];
  check($cb!==$legacy&&str_contains($cb(['tour_id'=>19]),'data-rate-id="99"'),'native renderer owns '.$tag);
 }
+$map=$GLOBALS['mad4b_catalog_rate_lookup_v1'];unset($GLOBALS['mad4b_catalog_rate_lookup_v1']);
+$GLOBALS['wpdb']=new ReadonlyPriceSQL();
+check(shared_lab_tour_price_resolve_uncached(19)===$r,'prepared parent-scoped read equals catalog map');
+$GLOBALS['mad4b_catalog_rate_lookup_v1']=$map;
+$GLOBALS['query_parent']=0;
+check(shared_lab_tour_price_resolve_uncached(19)['reason']==='rate_unavailable','unresolved language parent does not admit rates');
+unset($GLOBALS['query_parent']);
+$GLOBALS['eligible']=[];
+check(shared_lab_tour_price_resolve_uncached(19)['reason']==='rate_unavailable','empty native eligibility remains unavailable');
+$GLOBALS['eligible']=[99];
 $GLOBALS['seasons'][99]=[];
 check(shared_lab_tour_price_resolve_uncached(19)['reason']==='rate_unavailable','missing season does not become eligible');
 $GLOBALS['authority']=new WP_Error('etg_no_valid_tour_rate');
