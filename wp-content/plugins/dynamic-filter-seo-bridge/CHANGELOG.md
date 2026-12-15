@@ -4,6 +4,9 @@
 
 - Discover active WPML archive language prefixes lazily through the existing language resolver, preserving external providers and exact route constraints.
 - Add regression coverage for active, unknown, removed and nested language prefixes.
+- Resolve translated terms inside the target WPML context, verify term and taxonomy identity, and restore the caller language.
+- Preserve comma-separated native JSF direct-route term sets and AND/IN operators for presentation; reject malformed lists. Multi-term direct routes do not inherit legacy single-term count, combination or indexing authority.
+- Exercise live-source multilingual term identity and direct-route parsing, with isolated regression coverage for SSR/AJAX presentation and publication separation.
 
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
