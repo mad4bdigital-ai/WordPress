@@ -671,6 +671,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/local-source-cached-status-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/official-release-default-route-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-self-update-route-runtime.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/self-update-pointer-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/self-update-source-plan-policy-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/skill-capability-diagnostic-projection-runtime.php",
@@ -828,6 +829,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php": ("FIRST_PARTY_PACKAGE_ONLY_REGISTRY: PASS",),
     "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php": ("CROSS_PLUGIN_DEPLOYMENT: PASS",),
     'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved", "PASS batch read catalog", "PASS private nonauthorizing registration", "PASS dynamic strict input schema", "PASS registered callback digest only", "PASS dynamic batch exceeds former cap", "PASS one schema discovery with final readback", "PASS batch readback drift rejected", "PASS registered callback denies nonadmin"),
     'tests/native-wcml-preference-actor-hermetic.php': (
