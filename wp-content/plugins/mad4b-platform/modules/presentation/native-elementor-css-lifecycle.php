@@ -252,7 +252,14 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
                 }
                 if(in_array($type,['template','jet-dropbar'],true))$add('template',$settings['template_id']??null,!empty($dynamic['template_id']));
                 if($type==='global')$add('global',$node['templateID']??null);
-                if($type==='jet-listing-grid')$add('listing',$settings['lisitng_id']??null,!empty($dynamic['lisitng_id']));
+                if($type==='jet-listing-grid'){
+                    $add('listing',$settings['lisitng_id']??null,!empty($dynamic['lisitng_id']));
+                    if(!empty($dynamic['injection_items']))$unresolved['injection_items']=true;
+                    else foreach((array)($settings['injection_items']??[]) as $injection){
+                        if(!is_array($injection))continue;
+                        $add('listing',$injection['item']??null,!empty($injection['__dynamic__']['item']));
+                    }
+                }
                 if(in_array($type,['jet-accordion','jet-tabs'],true)){
                     $key=$type==='jet-accordion'?'toggles':'tabs';
                     if(!empty($dynamic[$key]))$unresolved[$type]=true;

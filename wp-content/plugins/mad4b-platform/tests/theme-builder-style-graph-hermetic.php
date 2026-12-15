@@ -50,3 +50,13 @@ $refs=MAD4B_Elementor_Widget_CSS_Integrity_V1::document_references([
 if(array_column($refs['references'],'id')!==[12,13,15]||$refs['unresolved']!==['shortcode'])throw new Exception('shortcode and dropbar');
 echo "PASS shortcode and dropbar dependencies\n";
 }
+namespace {
+$grid=['widgetType'=>'jet-listing-grid','settings'=>['lisitng_id'=>21,'injection_items'=>[
+ ['item'=>'22'],['item'=>'22'],['item'=>'23','__dynamic__'=>['item'=>'tag']],['item'=>''],null]]];
+$refs=MAD4B_Elementor_Widget_CSS_Integrity_V1::document_references([$grid]);
+if(array_column($refs['references'],'id')!==[21,22]||$refs['unresolved']!==['listing'])throw new Exception('grid injections');
+$grid['settings']['__dynamic__']=['injection_items'=>'tag'];
+$refs=MAD4B_Elementor_Widget_CSS_Integrity_V1::document_references([$grid]);
+if(array_column($refs['references'],'id')!==[21]||$refs['unresolved']!==['injection_items'])throw new Exception('dynamic injections');
+echo "PASS injected listings, duplicates and dynamic references\n";
+}
