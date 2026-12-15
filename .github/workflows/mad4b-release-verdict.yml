@@ -2144,6 +2144,125 @@ jobs:
             cmp "$out/$name" "$readback/$name"
           done
 
+  attest-historical-master-components:
+    name: Bind original historical Master components to current Master
+    needs: verdict
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    outputs:
+      count: ${{ steps.export.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retrieve and verify original historical package and verdict bytes
+        id: export
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = mad4bdigital-ai/WordPress
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+          out="$RUNNER_TEMP/historical-master-components"
+          mkdir -p "$out"
+          python3 -m tools.master_component_certification_intake \
+            --historical-intake --historical-export-dir "$out/components" \
+            --master "$SOURCE_SHA" > "$out/intake.json"
+          count="$(jq -er '.components | length' "$out/intake.json")"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Attest verified historical original bytes and source receipts
+        if: steps.export.outputs.count != '0'
+        id: attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/historical-master-components/components/*/*.zip
+            ${{ runner.temp }}/historical-master-components/components/*/MAD4B-RELEASE-VERDICT.json
+            ${{ runner.temp }}/historical-master-components/components/*/historical-receipt.json
+      - name: Preserve canonical attestation bundle
+        if: steps.export.outputs.count != '0'
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" "$RUNNER_TEMP/historical-master-components/attestation-bundle.json"
+      - uses: actions/upload-artifact@v4
+        if: steps.export.outputs.count != '0'
+        with:
+          name: mad4b-historical-master-components-${{ github.sha }}
+          path: ${{ runner.temp }}/historical-master-components/
+          retention-days: 30
+          if-no-files-found: error
+
+  publish-historical-master-components:
+    name: Publish original historical components and signed source evidence
+    needs: attest-historical-master-components
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.attest-historical-master-components.result == 'success' &&
+      needs.attest-historical-master-components.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    env:
+      UPDATE_TAG: mad4b-site-control-plane-update-channel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mad4b-historical-master-components-${{ github.sha }}
+          path: ${{ runner.temp }}/historical-master-input
+      - name: Verify signed historical originals and publish immutable assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = mad4bdigital-ai/WordPress
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+          input="$(python3 tools/dfsb-neutral/resolve_artifact_root.py "$RUNNER_TEMP/historical-master-input" intake.json attestation-bundle.json)"
+          out="$RUNNER_TEMP/historical-master-distribution"
+          manifest="$RUNNER_TEMP/historical-master-distribution.json"
+          python3 -m tools.master_component_certification_intake \
+            --historical-distribution-input "$input/components" \
+            --attestation-bundle "$input/attestation-bundle.json" \
+            --distribution-dir "$out" --master "$SOURCE_SHA" > "$manifest"
+          # Publish original packages first, then historical evidence. Never
+          # change the stable pointer or overwrite existing release assets.
+          mapfile -t names < <(jq -r '.assets | keys[]' "$manifest" | grep -v '^mad4b-component-history-')
+          mapfile -t evidence < <(jq -r '.assets | keys[]' "$manifest" | grep '^mad4b-component-history-')
+          names+=("${evidence[@]}")
+          readback="$(mktemp -d)"
+          for name in "${names[@]}"; do
+            [[ "$name" =~ ^mad4b-component-[a-z0-9-]+-[a-f0-9]{40}-[a-f0-9]{64}\.zip$ ]]
+            digest="$(jq -er --arg name "$name" '.assets[$name]' "$manifest")"
+            test "$(sha256sum "$out/$name" | cut -d' ' -f1)" = "$digest"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+            assets="$(gh release view "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+            if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<<"$assets" >/dev/null; then
+              gh release upload "$UPDATE_TAG" "$out/$name" --repo "$GITHUB_REPOSITORY"
+            fi
+            gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$readback"
+            cmp "$out/$name" "$readback/$name"
+          done
+
   attest-first-party-dfsb:
     name: Bind DFSB review package to master release verdict
     needs: verdict
