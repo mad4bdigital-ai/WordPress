@@ -16,9 +16,10 @@ function apply_filters($name,$value,...$args){
  return $value;
 }
 function get_option($key,$default=[]){
- if($key==='mad4b_tour_menu_elementor_documents')return [14,14,0,23];
+ if($key==='mad4b_tour_menu_elementor_documents')return $GLOBALS['menu_index']??[14,14,0,23];
  return $default;
 }
+function update_option($key,$value,$autoload=false){if($key!=='mad4b_tour_menu_elementor_documents')throw new RuntimeException('unrelated_option');$GLOBALS['menu_index']=$value;$GLOBALS['menu_writes']=($GLOBALS['menu_writes']??0)+1;return true;}
 function wp_cache_delete($key,$group){$GLOBALS['deleted_cache'][]=[$key,$group];}
 function delete_post_meta($id,$key){$GLOBALS['deleted_meta'][]=[$id,$key];}
 function do_action($hook,...$args){$GLOBALS['purges'][]=[$hook,...$args];}
@@ -35,3 +36,8 @@ foreach($GLOBALS['deleted_cache'] as $row)if($row[1]!=='mad4b_public_tour_mega_t
 if($GLOBALS['deleted_meta']!==[[14,'_elementor_element_cache'],[14,'_elementor_element_cache'],[23,'_elementor_element_cache']])throw new RuntimeException('document_cache_scope_drift');
 if($GLOBALS['purges']!==[['mad4b/public_html/safe_purge_all','341_mad4b_tour_query_mega_tree']])throw new RuntimeException('purge_hook_drift');
 echo "TOUR_MEGA_TREE_CACHE_PROJECTION:PASS\n";
+
+$target=[['widgetType'=>'mega-menu','settings'=>['_css_classes'=>'product-native-navigation','menu_items'=>[['product_navigation_key'=>'tours']]],'elements'=>[['elements'=>[]]]]];
+$c::project($target,42);$c::project($target,42);
+if(($GLOBALS['menu_index']??[])!==[14,14,23,42]||($GLOBALS['menu_writes']??0)!==1)throw new RuntimeException('target_registration_or_deduplication');
+echo "TOUR_MEGA_TREE_TARGET_INDEX:PASS\n";

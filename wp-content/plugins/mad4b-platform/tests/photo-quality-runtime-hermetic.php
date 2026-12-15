@@ -8,7 +8,11 @@ function wp_get_schedule($h){return $GLOBALS['schedule'];}
 function wp_next_scheduled($h,$args=[]){return in_array([$h,$args],$GLOBALS['events'],true);}
 function wp_schedule_single_event($t,$h,$args=[]){$GLOBALS['events'][]=[$h,$args];}
 function get_post_type($id){return 'tours-and-activities';}
+class WP_Post {public function __construct(public int $ID,public string $post_type='tours-and-activities'){}}
+function get_option($k,$d=false){return $GLOBALS['options'][$k]??$d;}
+function update_option($k,$v,$a=false){$GLOBALS['options'][$k]=$v;$GLOBALS['option_writes'][]=$k;return true;}
 class MAD4B_Tour_Photo_Quality_V1 {
+ const OPTION='mad4b_tour_photo_quality_alerts_v1';
  public static function ensure_scan_schedule(){++$GLOBALS['ensures'];}
  public static function issues(){}
  public static function scheduled(){}
@@ -27,3 +31,11 @@ $GLOBALS['schedule']=false;$GLOBALS['optin']=true;$admin();
 ck($GLOBALS['ensures']===2,'explicit_site_optin');
 $GLOBALS['optin']=false;$GLOBALS['schedule']='mad4b_photo_quality_hourly';$admin();$meta(1,13,'gallery',[]);
 ck($GLOBALS['ensures']===2&&count($GLOBALS['events'])===1,'explicit_optout_no_new_events');
+
+$GLOBALS['options']=[MAD4B_Tour_Photo_Quality_V1::OPTION=>['tours'=>[12=>['a'],13=>['b']],'marker'=>1]];
+$GLOBALS['option_writes']=[];
+$transition=$GLOBALS['hooks']['transition_post_status'][0];
+$transition('draft','publish',new WP_Post(13,'page'));
+ck(!$GLOBALS['option_writes'],'unrelated_post_no_alert_write');
+$transition('draft','publish',new WP_Post(12));
+ck($GLOBALS['options'][MAD4B_Tour_Photo_Quality_V1::OPTION]===['tours'=>[13=>['b']],'marker'=>1]&&$GLOBALS['option_writes']===[MAD4B_Tour_Photo_Quality_V1::OPTION],'retired_tour_only_alert_removed');
