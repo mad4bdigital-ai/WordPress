@@ -6,6 +6,8 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - '.github/workflows/mad4b-wpml-external-diagnostic.yml'
       - 'tools/wpml_external_deployment_drift.py'
+      - 'tools/hotpath_performance_history.py'
+      - 'tests/test_hotpath_performance_history.py'
       - 'tests/test_wpml_external_deployment_drift.py'
   push:
     branches:
@@ -14,11 +16,14 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - '.github/workflows/mad4b-wpml-external-diagnostic.yml'
       - 'tools/wpml_external_deployment_drift.py'
+      - 'tools/hotpath_performance_history.py'
+      - 'tests/test_hotpath_performance_history.py'
       - 'tests/test_wpml_external_deployment_drift.py'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mad4b-wpml-external-diagnostic-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
@@ -41,7 +46,9 @@ jobs:
           ref: ${{ env.SOURCE_SHA }}
 
       - name: Verify old-release drift classification stays nonauthorizing
-        run: python3 -m unittest discover -s tests -p 'test_wpml_external_deployment_drift.py' -v
+        run: |
+          python3 -m unittest discover -s tests -p 'test_wpml_external_deployment_drift.py' -v
+          python3 -m unittest discover -s tests -p 'test_hotpath_performance_history.py' -v
 
       - name: Setup PHP 8.3
         uses: shivammathur/setup-php@v2
@@ -728,6 +735,15 @@ jobs:
             echo "MCP/OAuth capture mode: $(python3 -c 'import json; print(json.load(open("/tmp/mad4b-wpml-external/mcp-hotpath/diagnostic.json")).get("capture_mode","raw_http"))')"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Read previous successful Master diagnostic artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m tools.hotpath_performance_history \
+            --repo "${GITHUB_REPOSITORY}" \
+            --workflow mad4b-wpml-external-diagnostic.yml \
+            --source "$SOURCE_SHA" --out /tmp/mad4b-hotpath-history.json
+
       - name: Classify MCP and OAuth hotpath evidence
         shell: bash
         run: |
@@ -833,7 +849,14 @@ jobs:
           )
           deployment_drift = not runtime_identity_match
 
+          from tools.hotpath_performance_history import compare
+          history_path = Path('/tmp/mad4b-hotpath-history.json')
+          history = json.loads(history_path.read_text()) if history_path.is_file() else {'observations': []}
+          historical = compare(evidence, history['observations'])
           performance = relative_hotpath_performance(targets)
+          performance['historical_performance'] = historical
+          for endpoint in historical['regressions']:
+              failures.append(endpoint + ':historical_relative_latency_regression')
           if not performance['performance_baseline_available'] and not performance['rest_stack_degraded']:
               failures.append('rest-controls:relative_performance_baseline_unavailable')
           if performance['mcp_specific_suspected']:

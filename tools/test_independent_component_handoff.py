@@ -9,7 +9,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare
+from tools.master_component_certification_intake import prepare, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -100,6 +100,24 @@ class IndependentHandoffTests(unittest.TestCase):
         selected = subprocess.run(cmd + ['--source-id', self.slug], capture_output=True, text=True)
         self.assertNotEqual(selected.returncode, 0)
         self.assertIn('rebuilding is prohibited', selected.stderr)
+
+    def test_receipt_alone_cannot_verify_official_master(self):
+        result = self.intake()
+        receipt = self.repo / 'candidate.json'
+        receipt.write_text(json.dumps(result['candidate_receipt']))
+        with self.assertRaisesRegex(ValueError, 'independently retrieved'):
+            review.verify(self.repo / 'registry.json', self.slug, self.package, receipt)
+
+    def test_forged_master_receipt_rejected_even_with_real_package(self):
+        result = self.intake()
+        receipt = self.repo / 'candidate.json'
+        row = result['candidate_receipt']
+        row['package_workflow_run_id'] += 1
+        receipt.write_text(json.dumps(row))
+        with self.assertRaisesRegex(ValueError, 'independently verified evidence'):
+            review.verify(self.repo / 'registry.json', self.slug, self.package, receipt,
+                          official_context={'repo':self.repo,'verdict':self.verdict,
+                              'master':self.master,'verdict_digest':hashlib.sha256(self.verdict.read_bytes()).hexdigest()})
 
     def test_registry_cannot_claim_certification(self):
         with self.assertRaisesRegex(ValueError, 'registry identity'):

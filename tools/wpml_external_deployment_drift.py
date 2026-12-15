@@ -8,12 +8,8 @@ remain a hard CI failure.
 """
 
 
-import math
 from statistics import median
-
-
-def valid_duration(value):
-    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+from tools.hotpath_performance_history import valid_duration
 
 
 def relative_hotpath_performance(targets):

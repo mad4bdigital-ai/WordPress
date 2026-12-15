@@ -21,7 +21,7 @@ MAX_UNCOMPRESSED = 512 * 1024 * 1024
 MAX_COMPRESSED = 64 * 1024 * 1024
 
 
-def verify(registry_path, source_id, archive_path, receipt_path):
+def verify(registry_path, source_id, archive_path, receipt_path, *, official_context=None):
     registry = json.loads(Path(registry_path).read_text(encoding="utf8"))
     if registry.get("contract") != "mad4b.cross-plugin-sources.v1":
         raise ValueError("unreviewed registry")
@@ -58,7 +58,10 @@ def verify(registry_path, source_id, archive_path, receipt_path):
     expected_archive = source.get("candidate_archive_sha256")
     if (build_contract in ("dfsb-release-review.v1", "github-master-package.v1") and not expected_archive) or (expected_archive and digest != expected_archive):
         raise ValueError("archive differs from reviewed digest")
+    handoff = None
     if build_contract == "github-master-package.v1":
+        if official_context is None:
+            raise ValueError("official Master review requires independently retrieved verdict and Git context")
         if (source.get("repository") != "mad4bdigital-ai/WordPress"
                 or receipt.get("artifact_origin") != "github_master_package_intake"
                 or not HEX64.fullmatch(str(receipt.get("repository_verdict_sha256", "")))
@@ -66,6 +69,18 @@ def verify(registry_path, source_id, archive_path, receipt_path):
                 or type(receipt.get("package_workflow_run_id")) is not int
                 or receipt["package_workflow_run_id"] <= 0):
             raise ValueError("official Master review receipt binding missing")
+        from tools.independent_component_handoff import bind
+        # Context is supplied separately from the candidate receipt; no
+        # receipt field is treated as independently retrieved provenance.
+        handoff = bind(official_context['repo'], archive, official_context['verdict'],
+                       slug=source_id, source=sha, version=version,
+                       master=official_context['master'],
+                       verdict_digest=official_context['verdict_digest'])
+        for key in ('repository_verdict_sha256', 'observed_master_sha', 'package_workflow_run_id', 'archive_sha256'):
+            if receipt.get(key) != handoff[key]:
+                raise ValueError("official Master receipt differs from independently verified evidence")
+        if receipt.get('archive_file_count') != handoff['verified_files']:
+            raise ValueError("official Master receipt file count mismatch")
     slug = PurePosixPath(source["plugin_subdirectory"]).name
     files = []
     seen = set()
@@ -116,7 +131,7 @@ def verify(registry_path, source_id, archive_path, receipt_path):
         files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if manifest_sha != receipt.get("archive_manifest_sha256"):
         raise ValueError("internal file manifest does not match receipt")
-    return {"contract": "mad4b.cross-plugin-certification-evidence.v1",
+    result = {"contract": "mad4b.cross-plugin-certification-evidence.v1",
             "phase": "certification", "state": "VERIFIED_CANDIDATE_NEEDS_INDEPENDENT_REVIEW",
             "source_id": source_id, "repository": source["repository"], "source_commit_sha": sha,
             "version": version, "archive_sha256": digest, "archive_bytes": size,
@@ -127,6 +142,9 @@ def verify(registry_path, source_id, archive_path, receipt_path):
             "staging_apply_authorized": False,
             "production_promotion_authorized": False,
             "mutation_performed": False}
+    if handoff is not None:
+        result["verified_master_handoff"] = handoff
+    return result
 
 
 def main():
