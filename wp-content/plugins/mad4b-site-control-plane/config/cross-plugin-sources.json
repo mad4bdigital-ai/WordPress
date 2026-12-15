@@ -89,20 +89,21 @@
       "plugin_subdirectory": "wp-content/plugins/mad4b-age-occupancy-registry",
       "plugin_file": "mad4b-age-occupancy-registry/mad4b-age-occupancy-registry.php",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "c4634250e0570aa8f98ab0c7424d2df47e6525ef",
-      "candidate_artifact_version": "0.2.1",
+      "candidate_source_commit_sha": "be305a97f7e70fe2d8bba7c8084faf56990b1240",
+      "candidate_artifact_version": "0.2.2",
       "package_certification": "pending",
       "label": "Mad4B Age Occupancy Registry",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
-      "candidate_archive_sha256": "d9064aebe692489912c665053063c391a759498552f47e7394216789b9c378a2",
-      "candidate_archive_manifest_sha256": "d5cfa9d16673fad24c2b68c64a28644bcced96f49d8c10baffae4cf8cedddbb4",
+      "candidate_archive_sha256": "50cad19b9c44d2697e8d282a0b25ba23ef5c775adf8323cb4fcb08e84b7d8de1",
+      "candidate_archive_manifest_sha256": "e12ec8d0189492feec53ef3c94730e0253253c2a08e753745cc21fbb99da4c67",
       "source_commit_sha": "",
       "artifact_sha256": "",
       "artifact_version": "",
       "environments": [
         "staging"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "build_contract": "github-master-package.v1"
     },
     {
       "id": "commerce-composition",
@@ -178,9 +179,9 @@
       "plugin_file": "mad4b-platform/mad4b-platform.php",
       "provider_id": "mad4b-platform",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
-      "candidate_artifact_version": "0.2.62",
-      "build_contract": "wordpress-source-zip.v1",
+      "candidate_source_commit_sha": "a971f92a1a04e5dcbe4979c465e333c4dbee6f6d",
+      "candidate_artifact_version": "0.2.66",
+      "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
@@ -190,7 +191,9 @@
         "staging",
         "production"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "candidate_archive_sha256": "c3d9f5162fc90b63f94482a028a1e1d931e10b6cd482bb8d3593a3bf79d20594",
+      "candidate_archive_manifest_sha256": "06ab65ab7d3f1ee957ae83c202935d8fb2c099ab8022136035d34e1a251be82c"
     },
     {
       "id": "mad4b-commerce",
@@ -200,9 +203,9 @@
       "plugin_file": "mad4b-commerce/mad4b-commerce.php",
       "provider_id": "mad4b-commerce",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
-      "candidate_artifact_version": "0.1.35",
-      "build_contract": "wordpress-source-zip.v1",
+      "candidate_source_commit_sha": "cb0310cbf8389d465ad038b55b813a5a1975aa07",
+      "candidate_artifact_version": "0.1.38",
+      "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
@@ -212,7 +215,9 @@
         "staging",
         "production"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "candidate_archive_sha256": "0139a77a3f1a83a0c9db5261835a28aa0c267e044093f8ce8b9d8325fb69530a",
+      "candidate_archive_manifest_sha256": "607bcb53cd397d2c1c1e4100d75068aaee63374b0a550bd6eade47c4962166ad"
     },
     {
       "id": "mad4b-cache-lifecycle",
