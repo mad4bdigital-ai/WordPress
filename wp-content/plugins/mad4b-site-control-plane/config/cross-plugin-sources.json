@@ -178,9 +178,9 @@
       "plugin_file": "mad4b-platform/mad4b-platform.php",
       "provider_id": "mad4b-platform",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
-      "candidate_artifact_version": "0.2.62",
-      "build_contract": "wordpress-source-zip.v1",
+      "candidate_source_commit_sha": "a971f92a1a04e5dcbe4979c465e333c4dbee6f6d",
+      "candidate_artifact_version": "0.2.66",
+      "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
@@ -190,7 +190,9 @@
         "staging",
         "production"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "candidate_archive_sha256": "c3d9f5162fc90b63f94482a028a1e1d931e10b6cd482bb8d3593a3bf79d20594",
+      "candidate_archive_manifest_sha256": "06ab65ab7d3f1ee957ae83c202935d8fb2c099ab8022136035d34e1a251be82c"
     },
     {
       "id": "mad4b-commerce",
@@ -200,9 +202,9 @@
       "plugin_file": "mad4b-commerce/mad4b-commerce.php",
       "provider_id": "mad4b-commerce",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "ff112d31d34b89419e0a1b40b4c906682a3bd4bb",
-      "candidate_artifact_version": "0.1.35",
-      "build_contract": "wordpress-source-zip.v1",
+      "candidate_source_commit_sha": "cb0310cbf8389d465ad038b55b813a5a1975aa07",
+      "candidate_artifact_version": "0.1.38",
+      "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
@@ -212,7 +214,9 @@
         "staging",
         "production"
       ],
-      "production_promotion_attestation": ""
+      "production_promotion_attestation": "",
+      "candidate_archive_sha256": "0139a77a3f1a83a0c9db5261835a28aa0c267e044093f8ce8b9d8325fb69530a",
+      "candidate_archive_manifest_sha256": "607bcb53cd397d2c1c1e4100d75068aaee63374b0a550bd6eade47c4962166ad"
     },
     {
       "id": "mad4b-cache-lifecycle",

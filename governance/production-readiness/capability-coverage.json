@@ -36353,6 +36353,49 @@
       "review_rationale": "Add lazy installed plugin, MU plugin, module and canonical provider observations. Distinguish unknown from absent, preserve prior read authorization, and do not infer execution or retirement authority. Exact fixture exercises selected-source observation, dependencies and independent failure handling.",
       "coverage_reuse_rationale": "Existing governance, platform, provider and security controls remain binding; no release or execution authority granted.",
       "execution_note": "Exact source comparison and fixture review; independent final-head regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "3b9bf5ab481977f6cfe1df708444f1ab239d4c2f",
+      "prior_source_blob_sha": "4db3fcc95e4dfce82fa3ba3a2877d50dd99aad58",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact official Master intake for Commerce 0.1.38 (411 files) and Platform 0.2.66 (734 files) via original independent handoff against current master on VPS. Only two pending candidate pins and archive identities change. No certificate, install grant or production promotion. All other records preserved byte-for-byte.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
+      "execution_note": "Original package intake passed on VPS; final-head CI and independent release authority review remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
+      "prior_source_blob_sha": "2546f1f31af77c564923fc5090c1f7d760d46645",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric version-only Control Plane bootstrap successor 0.4.179 to 0.4.180.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
+      "execution_note": "Original package intake passed on VPS; final-head CI and independent release authority review remain required."
     }
   ],
   "code_change_rules": {
