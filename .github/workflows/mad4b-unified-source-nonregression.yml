@@ -132,6 +132,11 @@ jobs:
           php tests/destination-demand-ranking/native-index-hermetic.php
           php wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php
           php wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php
+          php tests/test_mad4b_company_policy_native_rate_v2.php
+          MAD4B_TEST_POLICY_SELECTOR="$PWD/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php" php tests/test_mad4b_company_policy_native_rate_v2.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php existing
           php -l ops/elementor/native-rate-controls.php
           node wp-content/plugins/mad4b-commerce/tests/unified-date-semantic-binding.test.js
           php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-top-cities-eligibility.php
