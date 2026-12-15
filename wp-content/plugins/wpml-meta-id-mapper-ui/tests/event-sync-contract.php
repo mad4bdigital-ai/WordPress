@@ -23,6 +23,16 @@ function do_action($h,...$args) {
     foreach ($GLOBALS['hooks'][$h]??[] as $cb) { $cb(...$args); }
 }
 function home_url($path='/') { return ($GLOBALS['site_origin']??'https://test.invalid').$path; }
+function get_option($key,$default=false) {
+    if ($key==='icl_sitepress_settings') return ['translation-management'=>[
+        'custom_fields_translation'=>$GLOBALS['post_copy_preferences']??['price'=>1]
+    ]];
+    return $default;
+}
+function has_action($hook) {
+    return !empty($GLOBALS['hooks'][$hook]);
+}
+
 function wp_next_scheduled($hook,$args) {
     return $GLOBALS['scheduled_events'][serialize([$hook,$args])]??false;
 }
@@ -264,3 +274,68 @@ if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
 $GLOBALS['scheduler_failure']=false;
 echo "PASS scheduler failure emits unresolved recovery evidence\n";
 echo "27 total event contract cases passed\n";
+
+
+// The same native scheduler contract protects post Copy fields.
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$GLOBALS['scheduled_events']=[];
+$GLOBALS['post_copy_preferences']=['price'=>1,'title'=>2,'once'=>3];
+$sync=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$sync;
+$sync->boot();
+$hook='wpml_meta_id_mapper_post_copy_recheck_v1';
+$args=['https://test.invalid/','post_tour',1,10,'price'];
+$sync->post_meta(1,1,'price','old');
+$sync->post_meta(2,1,'price','new');
+$sync->post_meta([1],1,'price');
+$sync->post_meta(1,2,'price');
+$sync->post_meta(1,1,'title');
+$sync->post_meta(1,1,'once');
+$sync->post_meta(1,9,'price');
+if (array_keys($GLOBALS['scheduled_events'])!==[serialize([$hook,$args])] ||
+    count($GLOBALS['hooks'][$hook]??[])!==1) exit(1);
+echo "PASS post recovery schedules only source Copy scope once\n";
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$recovery=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$recovery;
+$recovery->boot();
+add_action('wpml_sync_custom_field',function($id,$key)use($recovery){
+    $recovery->post_meta(1,$id,$key,'provider-write');
+});
+$before=$GLOBALS['scheduled_events'];
+($GLOBALS['hooks'][$hook][0])(...$args);
+$recovery->flush();
+if ($GLOBALS['calls']!==[['wpml_sync_custom_field',1,'price']] ||
+    $GLOBALS['scheduled_events']!==$before) exit(1);
+echo "PASS post recovery delegates native field Copy without recursive scheduling\n";
+$GLOBALS['calls']=[];
+$recovery->recover_post_copy('https://other.invalid/','post_tour',1,10,'price');
+$recovery->recover_post_copy('https://test.invalid/','post_tour',1,11,'price');
+$recovery->recover_post_copy('https://test.invalid/','post_tour',2,10,'price');
+$recovery->recover_post_copy('https://test.invalid/','post_tour',1,10,'title');
+$GLOBALS['post_copy_preferences']['price']=3;
+$recovery->recover_post_copy(...$args);
+$GLOBALS['post_copy_preferences']['price']=1;
+$GLOBALS['family_duplicate']=true;
+$recovery->recover_post_copy(...$args);
+$GLOBALS['family_duplicate']=false;
+if ($GLOBALS['calls']) exit(1);
+echo "PASS post recovery rejects identity and policy drift\n";
+unset($GLOBALS['hooks']['wpml_sync_custom_field']);
+$recovery->recover_post_copy(...$args);
+if (count($GLOBALS['calls'])!==1 ||
+    $GLOBALS['calls'][0][0]!=='wpml_meta_id_mapper_post_recovery_required' ||
+    $GLOBALS['calls'][0][1]['state']!=='native_copy_action_unavailable') exit(1);
+echo "PASS missing native post action emits unresolved evidence\n";
+$GLOBALS['calls']=[];
+$GLOBALS['scheduled_events']=[];
+$GLOBALS['scheduler_failure']=true;
+$recovery->post_meta(1,1,'price');
+if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
+    $GLOBALS['calls'][0][0]!=='wpml_meta_id_mapper_post_recovery_required' ||
+    $GLOBALS['calls'][0][1]['state']!=='schedule_unconfirmed') exit(1);
+$GLOBALS['scheduler_failure']=false;
+echo "PASS post scheduler failure emits unresolved evidence\n";
+echo "32 total event contract cases passed\n";
