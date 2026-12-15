@@ -282,13 +282,15 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $index = $event['type'] . ':' . $family['trid'];
                 if (!isset($jobs[$index])) {
                     $jobs[$index] = ['type' => $event['type'], 'root' => $family['root'],
-                        'all' => false, 'keys' => [], 'new' => []];
+                        'all' => false, 'keys' => [], 'new' => [], 'sync_existing' => false];
                 }
                 $job = &$jobs[$index];
                 $job['all'] = $job['all'] || $event['all'];
                 $job['keys'] += $event['keys'];
                 if ($term && $event['created'] && $event['id'] !== $family['root']) {
                     $job['new'][$event['id']] = true;
+                } elseif ($term) {
+                    $job['sync_existing'] = true;
                 }
                 unset($job);
             }
@@ -314,14 +316,18 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     if ($native_root && (int) $native_root !== $job['root']) {
                         continue;
                     }
+                    // Creation and a source update may occur in the same
+                    // import/request. Copy must reach existing translations;
+                    // Copy Once remains limited to the newly created members.
+                    if ($job['sync_existing']) {
+                        (new WPML_Sync_Term_Meta_Action($sitepress, $job['root'], false))->run();
+                    }
                     if ($job['new']) {
                         foreach (array_keys($job['new']) as $target) {
                             if ((int) $sitepress->term_translations()->get_original_element($target) === $job['root']) {
                                 (new WPML_Sync_Term_Meta_Action($sitepress, $target, true))->run();
                             }
                         }
-                    } else {
-                        (new WPML_Sync_Term_Meta_Action($sitepress, $job['root'], false))->run();
                     }
                 }
             }
