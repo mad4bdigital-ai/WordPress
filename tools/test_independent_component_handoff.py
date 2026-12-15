@@ -9,7 +9,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, review
+from tools.master_component_certification_intake import prepare, prepare_all, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -130,6 +130,68 @@ class IndependentHandoffTests(unittest.TestCase):
     def test_foreign_registry_refused(self):
         with self.assertRaisesRegex(ValueError, 'registry identity'):
             self.intake({'repository': 'other/repo'})
+
+
+    def automatic(self, **changes):
+        raw = json.dumps(self.v).encode()
+        self.verdict.write_bytes(raw)
+        args = dict(master=self.master, verdict_digest=hashlib.sha256(raw).hexdigest())
+        args.update(changes)
+        return prepare_all(self.repo, self.repo, self.verdict, **args)
+
+    def test_automatic_intake_reuses_verdict_without_manual_registry_pin(self):
+        result = self.automatic()
+        self.assertEqual(set(result['components']), {self.slug})
+        self.assertEqual(result['components'][self.slug]['archive_sha256'],
+                         hashlib.sha256(self.package.read_bytes()).hexdigest())
+        self.assertFalse(result['manual_evidence_review_required'])
+        self.assertFalse(result['deployment_authorized'])
+        self.assertFalse(result['production_authorized'])
+        self.assertFalse(result['mutation_performed'])
+        self.assertFalse((self.repo / 'registry.json').exists())
+
+    def test_automatic_intake_rejects_missing_or_tampered_package(self):
+        self.package.write_bytes(b'wrong')
+        with self.assertRaises((ValueError, zipfile.BadZipFile)):
+            self.automatic()
+        self.package.unlink()
+        with self.assertRaisesRegex(ValueError, 'exact official package missing'):
+            self.automatic()
+
+    def test_automatic_intake_rejects_failed_component_evidence(self):
+        self.v['component_release_errors'] = {self.slug: 'failed'}
+        with self.assertRaisesRegex(ValueError, 'unresolved component'):
+            self.automatic()
+
+    def test_automatic_intake_rejects_untrusted_or_stale_verdict(self):
+        with self.assertRaisesRegex(ValueError, 'verdict digest'):
+            self.automatic(verdict_digest='0'*64)
+        self.advance(self.repo / 'other.txt', b'unrelated')
+        with self.assertRaisesRegex(ValueError, 'stale Master'):
+            self.automatic(master=self.source)
+        self.v['critical_checks'][PACKAGE_CHECK]['conclusion'] = 'failure'
+        with self.assertRaisesRegex(ValueError, 'critical check'):
+            self.automatic()
+
+    def test_automatic_intake_reports_specialized_lanes_without_admitting(self):
+        self.v['component_release_evidence']['mad4b-site-control-plane'] = {}
+        self.v['component_release_evidence']['dynamic-filter-seo-bridge'] = {}
+        result = self.automatic()
+        self.assertEqual(result['specialized_lanes'],
+                         ['dynamic-filter-seo-bridge', 'mad4b-site-control-plane'])
+        self.assertEqual(set(result['components']), {self.slug})
+        self.assertFalse(result['deployment_authorized'])
+
+    def test_automatic_intake_rejects_invalid_component_identity(self):
+        self.v['component_release_evidence']['../outside'] = self.v['component_release_evidence'][self.slug]
+        with self.assertRaisesRegex(ValueError, 'invalid component identity'):
+            self.automatic()
+
+    def test_automatic_empty_inventory_still_checks_verdict(self):
+        self.v['component_release_evidence'] = {}
+        self.v['critical_checks'][PACKAGE_CHECK]['status'] = 'in_progress'
+        with self.assertRaisesRegex(ValueError, 'critical check'):
+            self.automatic()
 
     def test_exact_review_never_authorizes(self):
         r = self.observe()
