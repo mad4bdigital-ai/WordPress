@@ -60,6 +60,10 @@
 
     var timers = {}, sequences = {}, controllers = {}, activeKeys = {}, eventSeenKeys = {}, initialSemanticKeys = {};
     var nativePending = Object.create(null), prepared = Object.create(null);
+    // Only exact presentation payloads may retain their last valid values.
+    var acceptedPayloads = Object.create(null), requestPayloads = Object.create(null);
+    var initialArchivePath = window.location.pathname || '/';
+
     var initialized = false, runtimeBlockedSignature = '';
     var userFilterGesture = false;
     // JSF can dispatch filter/apply and start-loading while hydrating a direct
@@ -281,6 +285,7 @@
     }
 
     function restoreInitial(reason, key) {
+        delete acceptedPayloads[key];
         if (!initialValues) { return; }
         Array.prototype.forEach.call(document.querySelectorAll(allBindingSelector()), function (el) {
             var bound = boundGroups ? boundGroups.get(el) : '';
@@ -327,6 +332,7 @@
     }
 
     function clearTransient(reason, key) {
+        delete acceptedPayloads[key];
         Array.prototype.forEach.call(document.querySelectorAll(allBindingSelector()), function (el) {
             var bound = boundGroups ? boundGroups.get(el) : '';
             if (bound === key || (!bound && elementsFor(allBindingSelector(), key).indexOf(el) !== -1)) { clearElement(el, key); }
@@ -364,7 +370,17 @@
     }
 
     function blockFailClosed(reason, key, detail) {
-        clearTransient(reason, key);
+        var transient = reason === 'timeout' || reason === 'transport_error' ||
+            (reason === 'http_error' && detail && (detail.http_status === 502 || detail.http_status === 504));
+        var sameState = transient && !!acceptedPayloads[key] && acceptedPayloads[key] === requestPayloads[key] &&
+            (!nativePending[key] || (nativePending[key].updated && !nativePending[key].ambiguous));
+        if (sameState) {
+            var group = window.JetSmartFilters && window.JetSmartFilters.filterGroups[key];
+            var parts = key.split('/');
+            sameState = !!group && presentationPayload(parts[0], parts.slice(1).join('/'), effectiveCurrentQuery(key, group), bindings(key)) === acceptedPayloads[key];
+        }
+        if (!sameState) clearTransient(reason, key);
+        else detail = Object.assign({}, detail || {}, { retained_same_state: true });
         detail = detail || {}; detail.reason = reason; detail.group = key;
         emitDFSBEvent('dfsb/ajax-presentation-blocked', detail);
     }
@@ -378,6 +394,7 @@
         elementsFor('[data-etg-dfsb-token]', key).forEach(function (el) { remember(el); var token = (el.getAttribute('data-etg-dfsb-token') || '').trim(); if (Object.prototype.hasOwnProperty.call(tokenValues, token)) { applyValue(el, tokenValues[token]); if (boundGroups) { boundGroups.set(el, key); } } });
         elementsFor('[data-etg-dfsb-slot]', key).forEach(function (el) { remember(el); var slot = (el.getAttribute('data-etg-dfsb-slot') || '').trim().toLowerCase(); if (Object.prototype.hasOwnProperty.call(slotValues, slot)) { applyValue(el, slotValues[slot]); if (boundGroups) { boundGroups.set(el, key); } } });
         elementsFor('[data-etg-dfsb-media-slot]', key).forEach(function (el) { remember(el); var slot = (el.getAttribute('data-etg-dfsb-media-slot') || '').trim().toLowerCase(); if (Object.prototype.hasOwnProperty.call(slotValues, slot)) { applyMedia(el, slotValues[slot], slot, key); } });
+        if (requestPayloads[key]) acceptedPayloads[key] = requestPayloads[key];
         emitDFSBEvent('dfsb/ajax-presentation-updated', data);
     }
 
@@ -474,6 +491,16 @@
         var b = bindings(key); if (!b.tokens.length && !b.slots.length) { invalidatePresentationRequest(key); emitAutoGroupStatus(); return; }
         sequences[key] = (sequences[key] || 0) + 1; var requestId = sequences[key]; if (controllers[key]) { controllers[key].abort(); } controllers[key] = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var body = presentationPayload(provider, queryId, currentQuery, b);
+        requestPayloads[key] = body;
+        // A direct URL's initial server-rendered content belongs only to that
+        // exact complete URL state, never to a new user-driven filter state.
+        if (!state && !userFilterGesture && !eventSeenKeys[key] && initialSemanticKeys[key] &&
+            window.location.pathname === initialArchivePath) {
+            var direct = prettyPathState();
+            if (direct.valid && direct.group === key && JSON.stringify(direct.query) === JSON.stringify(currentQuery)) {
+                acceptedPayloads[key] = body;
+            }
+        }
         if (state && !state.updated) prepared[key] = { requestId: requestId, body: body, committed: false, result: null };
         else delete prepared[key];
         var options = { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body };

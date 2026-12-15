@@ -27,12 +27,18 @@ assert legacy["candidate_artifact_version"]=="0.4.0-alpha.13"
 assert legacy["provider_id"]=="etg-dynamic-filter-seo-bridge"
 assert neutral["provider_id"]=="dynamic-filter-seo-bridge"
 assert neutral["plugin_file"]=="dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php"
-assert neutral["candidate_source_commit_sha"]=="1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b"
-assert neutral["candidate_artifact_version"]=="0.4.19"
+assert neutral["candidate_source_commit_sha"]=="ff112d31d34b89419e0a1b40b4c906682a3bd4bb"
+assert neutral["candidate_artifact_version"]=="0.4.23"
 assert neutral["build_contract"]=="dfsb-release-review.v1"
-assert neutral["candidate_archive_sha256"]=="b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea"
-assert neutral["candidate_review_run_id"]==48247905808
-assert neutral["candidate_review_artifact_id"]==16257556548
+assert neutral["candidate_archive_sha256"]=="f303276f80eab19478cbd3cf420dd59d1448d98be6b666c5124dfe2e7e70ce67"
+# New candidate is locally reproducible, not independently signed. Preserve
+# old signed review provenance without attaching it to the new source.
+assert "candidate_review_run_id" not in neutral and "candidate_review_artifact_id" not in neutral
+assert neutral["previous_signed_review"]=={
+    "candidate_review_run_id":48247905808,"candidate_review_artifact_id":16257556548,
+    "source_commit_sha":"1b1c09526b2ecc5bf0ba599df39e36bab90d0b8b",
+    "version":"0.4.19","archive_sha256":"b4c085589c39ac9ee3e8c4030c80831be156391e53a9cf3dafb9d9eb960bb0ea",
+    "review_only":True}
 assert neutral["candidate_state"]=="REVIEW_ONLY_SOURCE_PINNED"
 assert neutral["review_state"]=="source_reviewed_artifact_pending"
 assert neutral["package_certification"]=="pending"

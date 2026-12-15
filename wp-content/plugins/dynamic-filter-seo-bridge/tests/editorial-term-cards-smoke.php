@@ -20,6 +20,9 @@ $single=$c;$single['term_sets']['place']=[$one];check(str_contains($r->value('ed
 $bad=$c;$bad['in_scope']=false;check($r->value('editorial_cards',$bad)==='','out of scope');$bad=$c;$bad['state_transport']='ajax';check($r->value('editorial_cards',$bad)==='','unverified AJAX');$bad['provider_observation_matches_state']=true;$bad['presentation_state_complete']=true;check($r->value('editorial_cards',$bad)===$html,'verified AJAX parity');
 $catalog=(new InventoryContentCatalog())->build([],[$c['profile']]);foreach(['editorial_cards','terms:place:sections'] as $token)check($catalog['tokens'][$token]['type']==='html','catalog HTML type');
 $ref=new ReflectionClass(AjaxPresentationEndpoint::class);$endpoint=$ref->newInstanceWithoutConstructor();$allowed=$ref->getMethod('tokenAllowed');check($allowed->invoke($endpoint,'editorial_cards',$c)&&$allowed->invoke($endpoint,'terms:place:sections',$c)&&!$allowed->invoke($endpoint,'terms:foreign:sections',$c),'endpoint scope');
+$calls=0;$prop=$ref->getProperty('catalogProvider');$prop->setValue($endpoint,function()use(&$calls){$calls++;return ['tokens'=>['termmeta:place:custom'=>['type'=>'html']]];});
+$type=$ref->getMethod('tokenType');foreach(['title'=>'text','intro'=>'html','result_summary'=>'text','image_url'=>'url','image_id'=>'image'] as $token=>$expected)check($type->invoke($endpoint,$token)===$expected,'native token type');
+check($calls===0,'native tokens must not construct topology catalog');check($type->invoke($endpoint,'termmeta:place:custom')==='html'&&$calls===1,'custom token retains catalog');
 $slot=$slots->get('editorial_cards');check($slot['origin']==='built_in'&&$slot['enabled']&&$slot['type']==='html','built-in selectable slot');
 check($r->slot('editorial_cards',$c)===$html,'original slot renderer parity');check($r->slot('editorial_cards',$bad)===$html,'verified AJAX slot parity');
 require $root.'/includes/Elementor/DynamicTags/DynamicTagRuntime.php';

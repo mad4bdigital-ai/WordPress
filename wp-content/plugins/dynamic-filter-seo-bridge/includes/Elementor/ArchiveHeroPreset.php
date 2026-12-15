@@ -14,7 +14,33 @@ final class ArchiveHeroPreset {
     const MARKER_CLASS = 'etg-dfsb-archive-hero';
     const DISABLE_CLASS = 'etg-dfsb-background-off';
 
+    private $presentation;
+    public function __construct(?\DynamicFilterSEOBridge\Presentation\PresentationResolver $presentation = null) {
+        $this->presentation = $presentation;
+    }
+
+    /** Hydrate only an explicitly marked existing heading, using validated native context. */
+    public function renderArchiveTitle(string $html, $widget): string {
+        if (!$this->presentation || strpos($html, 'dfsb-archive-title') === false
+            || !is_object($widget) || !method_exists($widget, 'get_name') || 'heading' !== $widget->get_name()
+            || !class_exists('WP_HTML_Tag_Processor')) { return $html; }
+        return preg_replace_callback('/<span\b[^<>]*>[^<>]*<\/span>/i', function($match) {
+            $tag = new \WP_HTML_Tag_Processor($match[0]);
+            if (!$tag->next_tag('SPAN') || !$tag->has_class('dfsb-archive-title')) { return $match[0]; }
+            $token = $tag->get_attribute('data-etg-dfsb-token') ?? $tag->get_attribute('data-dfsb-token');
+            if ('title' !== $token) { return $match[0]; }
+            $group = $tag->get_attribute('data-etg-dfsb-group') ?? $tag->get_attribute('data-dfsb-group') ?? 'auto';
+            $context = $this->presentation->context();
+            $key = (string)($context['provider'] ?? '') . '/' . (string)($context['query_id'] ?? '');
+            if ($key === '/' || ('auto' !== $group && $group !== $key)) { return $match[0]; }
+            $title = $this->presentation->value('title', $context);
+            if (!is_string($title) || trim($title) === '') { return $match[0]; }
+            return substr($match[0], 0, strpos($match[0], '>') + 1) . esc_html($title) . '</span>';
+        }, $html) ?? $html;
+    }
+
     public function register(): void {
+        if ($this->presentation) { add_filter('elementor/widget/render_content', array($this, 'renderArchiveTitle'), 20, 2); }
         add_action('elementor/frontend/container/before_render', array($this, 'beforeRender'), 5, 1);
         // Elementor can pre-warm parsed_active_settings before before_render.
         // Invalidate that cache only for DFSB archive marker/kill-switch Containers

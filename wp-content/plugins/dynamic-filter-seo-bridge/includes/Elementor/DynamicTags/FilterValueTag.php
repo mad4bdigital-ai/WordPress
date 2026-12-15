@@ -51,8 +51,9 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
             // AJAX updates and reset cannot leave a stale count attribute behind.
             $attrs .= ' data-etg-dfsb-result-count=""';
         }
-        $open = '<span class="etg-dfsb-live-value"' . $attrs . '>';
-        if ('intro' === $token) { echo $open . wp_kses_post($display) . '</span>'; }
-        else { echo $open . esc_html($display) . '</span>'; }
+        $tag = 'intro' === $token ? 'div' : 'span';
+        $open = '<' . $tag . ' class="etg-dfsb-live-value"' . $attrs . '>';
+        if ('intro' === $token) { echo $open . wp_kses_post($display) . '</' . $tag . '>'; }
+        else { echo $open . esc_html($display) . '</' . $tag . '>'; }
     }
 }

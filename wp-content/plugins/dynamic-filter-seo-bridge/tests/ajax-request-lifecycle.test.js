@@ -11,7 +11,7 @@ async function main() {
     class Controller { constructor(){this.signal={aborted:false};} abort(){this.signal.aborted=true;} }
     const key='jet-engine/tours';
     const window={location:{pathname:'/tours/'},JetSmartFilters:{filterGroups:{[key]:{}}},setTimeout(fn){timers.set(++nextTimer,fn);return nextTimer;},clearTimeout(id){timers.delete(id);}};
-    const c={window,AbortController:Controller,controllers:{},sequences:{},initialSemanticKeys:{},nativePending:{},prepared:{},timers:{},eventSeenKeys:{},userFilterGesture:true,cfg:{endpoint:'/dfsb'},requestTimeoutMs:8000,
+    const c={window,AbortController:Controller,controllers:{},sequences:{},initialSemanticKeys:{},nativePending:{},prepared:{},requestPayloads:{},acceptedPayloads:{},timers:{},eventSeenKeys:{},userFilterGesture:true,cfg:{endpoint:'/dfsb'},requestTimeoutMs:8000,
         jsfRuntimeContract:()=>({ready:true}),groupKey:(p,q)=>p+'/'+q,effectiveCurrentQuery:()=>semantic?{s:'Cairo'}:{},queryHasSemanticFilters:q=>!!q.s,
         bindings:()=>({tokens:['title'],slots:[]}),baseArchivePath:p=>p,syncAutoBindings:()=>key,
         emitDFSBEvent:(name,detail)=>events.push({name,detail}),restoreInitial:()=>events.push({name:'reset'}),clearTransient:()=>events.push({name:'reset'}),
@@ -44,6 +44,21 @@ async function main() {
     c.nativeStart('jet-engine','tours');await drain();req=requests.at(-1);count=requests.length;c.nativeStart('jet-engine','tours');c.nativeUpdated('jet-engine','tours');c.nativeEnd('jet-engine','tours');c.nativeUpdated('jet-engine','tours');c.nativeEnd('jet-engine','tours');await drain();assert.equal(requests.length,count+1,'overlap falls back after native settlement');req.resolve({ok:true,data:{value:'overlap stale'}});await drain();assert.equal(events.filter(e=>e.name==='updated').length,before);
     requests.at(-1).resolve({ok:true,data:{value:'overlap settled'}});await drain();before++;
     c.nativeStart('jet-engine','tours');await drain();req=requests.at(-1);const nativeDeadline=timers.get(c.nativePending[key].deadline);nativeDeadline();await drain();req.resolve({ok:true,data:{value:'late native'}});await drain();assert.equal(events.filter(e=>e.name==='updated').length,before);assert.equal(c.nativePending[key],undefined);assert.equal(events.at(-1).detail.reason,'native_jsf_lifecycle_timeout');
+    // Directly exercise the actual fail-closed retention policy. Exact payload
+    // equality is required, and policy/HTTP rejection always clears content.
+    const block = source.slice(source.indexOf('    function blockFailClosed('),source.indexOf('    function applyResponse('));
+    const retained=[], cleared=[];
+    const rc={acceptedPayloads:{[key]:'exact'},requestPayloads:{[key]:'exact'},nativePending:{},window,
+        presentationPayload:()=> 'exact',effectiveCurrentQuery:()=>({s:'Cairo'}),bindings:()=>({tokens:['title'],slots:[]}),
+        clearTransient:(reason,k)=>{cleared.push(reason);delete rc.acceptedPayloads[k];},emitDFSBEvent:(name,detail)=>retained.push(detail)};
+    vm.createContext(rc);vm.runInContext(block,rc);
+    rc.blockFailClosed('timeout',key);assert.equal(cleared.length,0);assert.equal(retained.at(-1).retained_same_state,true);
+    rc.blockFailClosed('transport_error',key);assert.equal(cleared.length,0);
+    rc.blockFailClosed('http_error',key,{http_status:403});assert.equal(cleared.length,1,'authorization error never retains');
+    rc.acceptedPayloads[key]='old';rc.blockFailClosed('timeout',key);assert.equal(cleared.length,2,'changed payload clears');
+    rc.acceptedPayloads[key]='exact';rc.presentationPayload=()=> 'different';rc.blockFailClosed('timeout',key);assert.equal(cleared.length,3,'current group state must still match');
+    rc.presentationPayload=()=> 'exact';rc.acceptedPayloads[key]='exact';rc.nativePending[key]={updated:false};rc.blockFailClosed('timeout',key);assert.equal(cleared.length,4,'uncommitted native state clears');
+    console.log('PASS: same-state transient retention, changed-state clearing and authorization denial');
     console.log('PASS: request start, cancellation, exact prepared reuse, in-flight reuse, changed path, native failure, overlap and bounded native lifecycle');
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});

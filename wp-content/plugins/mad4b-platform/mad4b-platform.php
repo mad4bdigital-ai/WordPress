@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.63
+ * Version: 0.2.64
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.63';
+ public const VERSION='0.2.64';
  public static function installed():bool {return true;}
 }
 
@@ -298,6 +298,9 @@ if (!class_exists('MAD4B_Universal_Reviews_Visibility_V2', false)) require_once 
 
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Taxonomy_FAQ_Source', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-source.php';
+// Native runtime owns the FAQ shortcode, REST route and cache opt-out only
+// when the existing MU owner is absent. Never register a second renderer.
+if (!class_exists('MAD4B_Taxonomy_FAQ_Runtime', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-taxonomy-faq-runtime.php';
 
 // Native listing and tour-viewpoint owners, preserving legacy MU compatibility.
 if (!class_exists('MAD4B_Elementor_Copy_Coverage', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-elementor-copy-coverage.php';
