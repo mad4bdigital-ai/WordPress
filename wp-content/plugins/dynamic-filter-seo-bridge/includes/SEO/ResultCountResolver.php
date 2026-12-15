@@ -12,6 +12,12 @@ final class ResultCountResolver {
     public function resolveFilteredQuery( array $context, array $filteredQuery ): array { return $this->resolveInternal( $context, $filteredQuery ); }
 
     private function resolveInternal( array $context, ?array $filteredQuery ): array {
+        // Legacy first-term count hooks cannot attest a full multi-term URL.
+        if ( null === $filteredQuery && ! empty( $context['multi_value_filters'] ) ) {
+            return $this->config->get( 'enable_jet_engine_result_count_adapter', true )
+                ? $this->adapter->resolve( $context )
+                : array( 'count'=>null, 'source'=>'unavailable', 'authoritative'=>false, 'detail'=>'multi_value_native_adapter_disabled' );
+        }
         $authority = apply_filters( 'etg_filter_seo_result_count_authority', null, $context );
         $normalized = $this->normalizeStructured( $authority, 'authority_filter' );
         if ( null !== $normalized['count'] && $normalized['authoritative'] ) { return $normalized; }
