@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 
 final class WPML_Meta_ID_Mapper_Event_Sync {
     private const TERM_RECHECK = 'wpml_meta_id_mapper_term_copy_recheck_v1';
+    private const POST_RECHECK = 'wpml_meta_id_mapper_post_copy_recheck_v1';
     private $pending = [];
     private $relation_pending = [];
     private $busy = false;
@@ -26,6 +27,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         add_action('jet-engine/relation/delete/after', [$this, 'relation_deleted'], 999, 4);
         add_action('jet-engine/relation/update-all-meta/after', [$this, 'relation_meta_updated'], 999, 4);
         add_action(self::TERM_RECHECK, [$this, 'recover_term_copy'], 10, 5);
+        add_action(self::POST_RECHECK, [$this, 'recover_post_copy'], 10, 5);
         add_action('shutdown', [$this, 'flush'], 1000);
     }
 
@@ -216,8 +218,61 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         }
     }
 
+    // The native Copy action still evaluates its own effective field policy.
+    // The persisted preference is only a conservative recovery precondition.
+    private function configured_post_copy($key) {
+        if (!defined('WPML_COPY_CUSTOM_FIELD') || !is_string($key) || $key === '') return false;
+        $settings = get_option('icl_sitepress_settings', []);
+        $value = $settings['translation-management']['custom_fields_translation'][$key] ?? null;
+        return (is_int($value) || is_string($value))
+            && (string) $value === (string) WPML_COPY_CUSTOM_FIELD;
+    }
+
+    private function schedule_post_copy_recheck($type, $id, $key) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || !$this->configured_post_copy($key)
+            || !function_exists('wp_next_scheduled') || !function_exists('wp_schedule_single_event')) return;
+        $family = $this->family($type, $id);
+        if (!$family || $family['root'] !== $id) return;
+        $args = [home_url('/'), $type, $id, $family['trid'], $key];
+        if (wp_next_scheduled(self::POST_RECHECK, $args) !== false) return;
+        if (wp_schedule_single_event(time() + 60, self::POST_RECHECK, $args) !== true
+            && wp_next_scheduled(self::POST_RECHECK, $args) === false) {
+            do_action('wpml_meta_id_mapper_post_recovery_required', [
+                'state' => 'schedule_unconfirmed', 'element_type' => $type,
+                'source_element_id' => $id, 'trid' => $family['trid'],
+                'meta_key' => $key, 'write_qualified' => false,
+            ]);
+        }
+    }
+
+    public function recover_post_copy($site, $type, $id, $trid, $key) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || $site !== home_url('/')
+            || !is_string($type) || !preg_match('/^post_[a-zA-Z0-9_-]+$/D', $type)
+            || !is_int($id) || $id <= 0 || !is_int($trid) || $trid <= 0
+            || !$this->configured_post_copy($key)) return;
+        $family = $this->family($type, $id);
+        if (!$family || $family['root'] !== $id || $family['trid'] !== $trid) return;
+        if (!has_action('wpml_sync_custom_field')) {
+            do_action('wpml_meta_id_mapper_post_recovery_required', [
+                'state' => 'native_copy_action_unavailable', 'element_type' => $type,
+                'source_element_id' => $id, 'trid' => $trid,
+                'meta_key' => $key, 'write_qualified' => false,
+            ]);
+            return;
+        }
+        $this->busy = true;
+        try {
+            do_action('wpml_sync_custom_field', $id, $key);
+        } finally {
+            $this->busy = false;
+        }
+    }
+
     public function post_meta($meta_ids, $post_id, $key, $value = null) {
-        $this->enqueue($this->post_type_for((int) $post_id), (int) $post_id, $key);
+        $id = (int) $post_id;
+        $type = $this->post_type_for($id);
+        $this->enqueue($type, $id, $key);
+        if ($type !== '') $this->schedule_post_copy_recheck($type, $id, $key);
     }
 
     public function term_meta($meta_ids, $term_id, $key, $value = null) {
