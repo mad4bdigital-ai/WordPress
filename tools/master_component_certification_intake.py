@@ -555,9 +555,56 @@ def fetch_historical_artifact(run_id, name, root):
     if (len(matches) != 1 or matches[0].get('expired') is not False
             or not re.fullmatch(r'sha256:[a-f0-9]{64}', matches[0].get('digest') or '')):
         raise ValueError('historical artifact missing, ambiguous or expired')
-    subprocess.run(['gh', 'run', 'download', str(run_id), '--repo', 'mad4bdigital-ai/WordPress',
-                    '-n', name, '-D', str(root)], check=True, timeout=180)
-    return {'artifact_id': matches[0]['id'], 'name': name, 'github_digest': matches[0]['digest']}
+    artifact = matches[0]
+    artifact_id = artifact.get('id')
+    if type(artifact_id) is not int or artifact_id < 1:
+        raise ValueError('invalid historical artifact ID')
+    root = Path(root)
+    if root.is_symlink() or not root.is_dir() or any(root.iterdir()):
+        raise ValueError('historical artifact requires empty private destination')
+    # Download the exact identified archive, rather than selecting again by
+    # name. Verify the GitHub-reported digest before reading any member.
+    with tempfile.TemporaryDirectory(prefix='historical-artifact-bytes-') as tmp:
+        outer = Path(tmp) / 'artifact.zip'
+        with outer.open('xb') as output:
+            subprocess.run(['gh', 'api', f'repos/mad4bdigital-ai/WordPress/actions/artifacts/{artifact_id}/zip'],
+                           stdout=output, check=True, timeout=180)
+        digest = hashlib.sha256()
+        with outer.open('rb') as data:
+            for chunk in iter(lambda: data.read(1024 * 1024), b''):
+                digest.update(chunk)
+        if 'sha256:' + digest.hexdigest() != artifact['digest']:
+            raise ValueError('historical outer artifact digest mismatch')
+        with zipfile.ZipFile(outer) as archive:
+            import stat
+            seen = set()
+            for member in archive.infolist():
+                path = member.filename.rstrip('/')
+                parts = path.split('/')
+                mode = stat.S_IFMT(member.external_attr >> 16)
+                if (not path or '\\' in path or any(p in ('', '.', '..') for p in parts)
+                        or ':' in parts[0] or path.casefold() in seen
+                        or mode not in (0, stat.S_IFREG, stat.S_IFDIR)
+                        or (member.is_dir() and mode == stat.S_IFREG)
+                        or (not member.is_dir() and mode == stat.S_IFDIR)):
+                    raise ValueError('unsafe historical artifact member')
+                seen.add(path.casefold())
+            # Only the files consumed by the existing verifier are needed.
+            # Retain nested names for unambiguous member resolution.
+            for member in archive.infolist():
+                if member.is_dir():
+                    continue
+                filename = Path(member.filename).name
+                if filename != 'MAD4B-RELEASE-VERDICT.json' and not filename.endswith('.zip'):
+                    continue
+                if not 0 < member.file_size <= review.MAX_COMPRESSED:
+                    raise ValueError('invalid historical inner artifact size')
+                target = root / member.filename
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member) as data, target.open('xb') as output:
+                    shutil.copyfileobj(data, output)
+    return {'artifact_id': artifact_id, 'name': name, 'github_digest': artifact['digest'],
+            'outer_digest_verified': True}
 
 
 def historical_intake(repo, *, master):
