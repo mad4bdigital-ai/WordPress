@@ -37,7 +37,53 @@ final class JetEngineResultCountAdapter {
         }
         $filtered = $jsf->query->get_query_from_request();
         if ( ! is_array( $filtered ) || empty( $filtered ) ) { return $this->unavailable( 'filtered_request_unavailable' ); }
+        if ( ! empty( $context['multi_value_filters'] ) && ! $this->matchesNativeMultiTermRequest( $context, $filtered ) ) {
+            return $this->unavailable( 'multi_value_url_native_state_mismatch' );
+        }
         return $this->resolveFilteredQuery( $context, $filtered );
+    }
+
+    /** Only a complete observed native request may supply a direct multi-term count. */
+    private function matchesNativeMultiTermRequest( array $context, array $filtered ): bool {
+        if ( empty( $context['provider_server_observed'] ) || empty( $context['provider_observation_matches_url'] )
+            || empty( $context['scope_valid'] ) || empty( $context['runtime_ready'] )
+            || ! empty( $context['malformed'] ) || ! empty( $context['unknown_filters'] )
+            || ! empty( $context['missing_terms'] ) || ! empty( $context['translation_fallback'] )
+            || ! empty( $context['unsupported_query_params'] ) ) { return false; }
+        // Do not silently omit unsupported date, meta, search or other query clauses.
+        if ( array_diff( array_keys( $filtered ), array( 'jet_smart_filters', 'suppress_filters', 'tax_query' ) ) ) { return false; }
+        if ( ( $filtered['jet_smart_filters'] ?? '' ) !== ( $context['provider'] ?? '' ) . '/' . ( $context['query_id'] ?? '' ) ) { return false; }
+        $clauses = $filtered['tax_query'] ?? array();
+        if ( ! is_array( $clauses ) || strtoupper( (string) ( $clauses['relation'] ?? 'AND' ) ) !== 'AND' ) { return false; }
+        unset( $clauses['relation'] );
+        $expected = (array) ( $context['filter_values'] ?? array() );
+        if ( ! $expected || count( $clauses ) !== count( $expected ) ) { return false; }
+        $seen = array();
+        foreach ( $clauses as $clause ) {
+            if ( ! is_array( $clause ) || array_diff( array_keys( $clause ), array( 'taxonomy', 'field', 'terms', 'operator', 'include_children' ) ) ) { return false; }
+            $tax = (string) ( $clause['taxonomy'] ?? '' );
+            if ( isset( $seen[$tax] ) || ! isset( $expected[$tax] ) || 'term_id' !== ( $clause['field'] ?? '' ) ) { return false; }
+            $operator = (string) ( $context['filter_operators'][$tax] ?? 'IN' );
+            if ( ! in_array( $operator, array( 'AND', 'IN' ), true ) || $operator !== strtoupper( (string) ( $clause['operator'] ?? 'IN' ) )
+                || ( 'AND' !== $operator ) !== (bool) ( $clause['include_children'] ?? true ) ) { return false; }
+            $role = (string) ( $context['taxonomy_roles'][$tax] ?? '' );
+            $terms = (array) ( $context['term_sets'][$role] ?? array() );
+            $ids = array(); $slugs = array();
+            foreach ( $terms as $term ) {
+                if ( ( $term['taxonomy'] ?? '' ) !== $tax || empty( $term['term_id'] ) || empty( $term['slug'] ) ) { return false; }
+                $ids[] = (int) $term['term_id']; $slugs[] = (string) $term['slug'];
+            }
+            $wanted = array_values( (array) $expected[$tax] );
+            sort( $wanted, SORT_STRING ); sort( $slugs, SORT_STRING );
+            if ( $wanted !== $slugs ) { return false; }
+            $nativeIds = (array) ( $clause['terms'] ?? array() );
+            foreach ( $nativeIds as $id ) { if ( ! is_scalar( $id ) || ! ctype_digit( (string) $id ) || (int) $id < 1 ) { return false; } }
+            $nativeIds = array_map( 'intval', $nativeIds );
+            sort( $ids, SORT_NUMERIC ); sort( $nativeIds, SORT_NUMERIC );
+            if ( ! $ids || $ids !== $nativeIds ) { return false; }
+            $seen[$tax] = true;
+        }
+        return count( $seen ) === count( $expected );
     }
 
     public function resolveFilteredQuery( array $context, array $filtered ): array {
