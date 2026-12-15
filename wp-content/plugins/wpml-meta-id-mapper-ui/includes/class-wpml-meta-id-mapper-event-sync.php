@@ -191,12 +191,16 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     }
                     // Reuse WPML's Copy/Copy Once implementation; never infer
                     // policies from field names or copy arbitrary metadata.
-                    if ((int) $sitepress->term_translations()->get_original_element($job['root']) !== $job['root']) {
+                    $native_root = $sitepress->term_translations()->get_original_element($job['root']);
+                    // WPML returns null for an original term, not its own ID.
+                    if ($native_root && (int) $native_root !== $job['root']) {
                         continue;
                     }
                     if ($job['new']) {
                         foreach (array_keys($job['new']) as $target) {
-                            (new WPML_Sync_Term_Meta_Action($sitepress, $target, true))->run();
+                            if ((int) $sitepress->term_translations()->get_original_element($target) === $job['root']) {
+                                (new WPML_Sync_Term_Meta_Action($sitepress, $target, true))->run();
+                            }
                         }
                     } else {
                         (new WPML_Sync_Term_Meta_Action($sitepress, $job['root'], false))->run();
