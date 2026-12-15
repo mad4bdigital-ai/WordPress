@@ -101,3 +101,66 @@ $GLOBALS['family_duplicate']=false;
 $GLOBALS['roots'][102]=103;
 check('provider root disagreement fails closed',[],fn($s)=>$s->term_created(12,102,'destinations'));
 echo "12 contract cases passed\n";
+
+
+
+// The actual native hooks were verified on installed JetEngine relation.php.
+// Stub the provider only; verify the deferred event adapter's real callbacks.
+class RelationEventFixture {
+    public function get_id() { return 41; }
+}
+class RelationEventManagerFixture {
+    public $instance;
+    public function get_active_relations($id) { return $id === 41 ? $this->instance : null; }
+}
+function jet_engine() { return (object)['relations'=>$GLOBALS['relation_event_manager']]; }
+class WPML_Meta_ID_Mapper_Provider_Schema {
+    public static function relations() {
+        return ['relations'=>[['relation_id'=>41, 'runtime_registered'=>true,
+            'definition_sha256'=>str_repeat('a',64),'state'=>'translation_policy_review_required']]];
+    }
+}
+$manager = new RelationEventManagerFixture();
+$instance = new RelationEventFixture();
+$manager->instance = $instance;
+$GLOBALS['relation_event_manager'] = $manager;
+function relation_observation($parent,$child,$events) {
+    return ['wpml_meta_id_mapper_relation_review_required',[
+        'relation_id'=>41,'parent_id'=>$parent,'child_id'=>$child,'events'=>$events,
+        'definition_sha256'=>str_repeat('a',64),'definition_state'=>'translation_policy_review_required',
+        'contract'=>'wpml.mapper.relation-event-observation.v1',
+        'scope'=>($parent===false||$child===false)?'bulk':'exact_edge',
+        'state'=>'RECONCILIATION_REVIEW_REQUIRED','mutation_performed'=>false,
+        'write_qualified'=>false,'edge_readback_verified'=>false,
+    ]];
+}
+check('defer and coalesce native edge and metadata events',
+    [relation_observation(1,2,['edge_update','metadata_update'])],
+    function($s)use($instance){
+        foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after','jet-engine/relation/update-all-meta/after'] as $hook) {
+            if (count($GLOBALS['hooks'][$hook]??[])!==1) exit(1);
+        }
+        ($GLOBALS['hooks']['jet-engine/relation/update/after'][0])(1,2,false,$instance);
+        $s->relation_updated('1','2',999,$instance);
+        $s->relation_meta_updated(1,2,['secret'=>'not included'],$instance);
+        if ($GLOBALS['calls']) exit(1);
+    });
+check('bulk delete is review scope, not enumerated edge writes',
+    [relation_observation(false,2,['edge_delete']),relation_observation(false,false,['edge_delete'])],
+    function($s)use($instance){
+        $s->relation_deleted(false,2,true,$instance);
+        $s->relation_deleted(false,false,true,$instance);
+    });
+check('invalid IDs and foreign relation instances rejected',[],
+    function($s)use($instance){
+        $s->relation_updated('1oops',2,1,$instance);
+        $s->relation_updated(false,2,1,$instance);
+        $s->relation_updated(1,2,1,new RelationEventFixture());
+        $s->relation_deleted(0,2,true,$instance);
+    });
+check('relation runtime replacement before flush held',[],
+    function($s)use($instance,$manager){
+        $s->relation_updated(1,2,1,$instance);
+        $manager->instance=new RelationEventFixture();
+    });
+echo "16 total event contract cases passed\n";
