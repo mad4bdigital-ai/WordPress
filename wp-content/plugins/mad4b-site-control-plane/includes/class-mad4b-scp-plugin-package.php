@@ -385,6 +385,7 @@ final class MAD4B_SCP_Plugin_Package {
 			'archive_sha256' => $sha,
 			'critical_files' => $critical,
 			'repository_artifact_path' => $repository_artifact_path,
+			'certification_authority' => $certification_authority,
 			'package_url' => isset( $authority['package_url'] ) ? trim( (string) $authority['package_url'] ) : '',
 			'archive_bytes' => isset( $authority['archive_bytes'] ) ? (int) $authority['archive_bytes'] : 0,
 		);
@@ -429,7 +430,7 @@ final class MAD4B_SCP_Plugin_Package {
 	private static function certified_upstream_release_state( array $authority ) {
 		$url = isset( $authority['package_url'] ) ? trim( (string) $authority['package_url'] ) : '';
 		$bytes = isset( $authority['archive_bytes'] ) ? (int) $authority['archive_bytes'] : 0;
-		$valid = self::certified_upstream_url_allowed( $url )
+		$valid = self::certified_upstream_url_allowed( $url, $authority )
 			&& 1 === preg_match( '/^[a-f0-9]{64}$/', isset( $authority['archive_sha256'] ) ? (string) $authority['archive_sha256'] : '' )
 			&& $bytes > 0;
 		return array(
@@ -444,12 +445,30 @@ final class MAD4B_SCP_Plugin_Package {
 		);
 	}
 
-	private static function certified_upstream_url_allowed( $url ) {
+	private static function certified_upstream_url_allowed( $url, array $authority ) {
 		$url = trim( (string) $url );
 		if ( '' === $url || 'https' !== strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) ) ) return false;
 		if ( 'github.com' !== strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) ) return false;
 		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
-		if ( 1 !== preg_match( '#^/WordPress/mcp-adapter/releases/download/v[0-9A-Za-z._-]+/mcp-adapter\\.zip$#', $path ) ) return false;
+		// The existing MCP Adapter lane is unchanged. First-party release
+		// transport is available only to an already certified provider row.
+		// Published evidence, a caller URL, or a candidate pin is not authority.
+		if ( 1 !== preg_match( '#^/WordPress/mcp-adapter/releases/download/v[0-9A-Za-z._-]+/mcp-adapter\.zip$#', $path ) ) {
+			$provider = (string) ( $authority['provider_id'] ?? '' );
+			$plugin = (string) ( $authority['plugin_file'] ?? '' );
+			$sha = (string) ( $authority['archive_sha256'] ?? '' );
+			$certificate = (string) ( $authority['certification_authority'] ?? '' );
+			if ( 1 !== preg_match( '/^[a-z0-9][a-z0-9-]*$/D', $provider )
+				|| in_array( $provider, array( 'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge' ), true )
+				|| '' !== (string) ( $authority['component'] ?? '' )
+				|| 1 !== preg_match( '#^' . preg_quote( $provider, '#' ) . '/[A-Za-z0-9._-]+[.]php$#D', $plugin )
+				|| 1 !== preg_match( '/^first_party_master_release:([a-f0-9]{40})$/D', $certificate, $source )
+				|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $sha ) ) return false;
+			$asset = 'mad4b-component-' . $provider . '-' . $source[1] . '-' . $sha . '.zip';
+			if ( $asset !== (string) ( $authority['archive'] ?? '' ) ) return false;
+			$expected = 'https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/' . $asset;
+			if ( ! hash_equals( $expected, $url ) ) return false;
+		}
 		return function_exists( 'wp_http_validate_url' ) ? (bool) wp_http_validate_url( $url ) : true;
 	}
 
@@ -527,16 +546,16 @@ final class MAD4B_SCP_Plugin_Package {
 	private static function materialize_package( $source, $plugin_file, array $authority ) {
 		if ( 'certified_upstream_release' === $source ) {
 			$url = isset( $authority['package_url'] ) ? trim( (string) $authority['package_url'] ) : '';
-			if ( ! self::certified_upstream_url_allowed( $url ) ) return new WP_Error( 'mad4b_certified_upstream_release_url_invalid', 'Certified upstream package URL is unavailable or outside the exact MCP Adapter release authority.' );
+			if ( ! self::certified_upstream_url_allowed( $url, $authority ) ) return new WP_Error( 'mad4b_certified_upstream_release_url_invalid', 'Certified upstream package URL is unavailable or outside the exact certified upstream release authority.' );
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 			$tmp = download_url( $url, 300 );
-			if ( is_wp_error( $tmp ) ) return new WP_Error( 'mad4b_certified_upstream_release_download_failed', 'Exact certified upstream MCP Adapter package download failed.' );
+			if ( is_wp_error( $tmp ) ) return new WP_Error( 'mad4b_certified_upstream_release_download_failed', 'Exact certified upstream package download failed.' );
 			$bytes = is_file( $tmp ) ? (int) filesize( $tmp ) : 0;
 			$expected_bytes = isset( $authority['archive_bytes'] ) ? (int) $authority['archive_bytes'] : 0;
 			$sha = is_file( $tmp ) ? strtolower( (string) hash_file( 'sha256', $tmp ) ) : '';
 			if ( $expected_bytes < 1 || $bytes !== $expected_bytes || '' === $sha || ! hash_equals( $authority['archive_sha256'], $sha ) ) {
 				@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-				return new WP_Error( 'mad4b_certified_upstream_release_identity_mismatch', 'Downloaded upstream MCP Adapter package does not match the exact certified size and SHA-256.' );
+				return new WP_Error( 'mad4b_certified_upstream_release_identity_mismatch', 'Downloaded upstream package does not match the exact certified size and SHA-256.' );
 			}
 			return array( 'path' => $tmp, 'sha256' => $sha, 'temporary' => true, 'resolved_source' => $source );
 		}

@@ -10657,6 +10657,49 @@
   "reviewed_changes": [
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
+      "prior_source_blob_sha": "ff0e0886cfca0880a4be74058b414fb6ac265a00",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact version-only bootstrap successor 0.4.184 to 0.4.185: complete byte comparison against the immutable PR base confirms only the two numeric release markers changed. Historical delivery evidence is preserved.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
+      "execution_note": "Exact byte comparison and regression fixture; final-head CI and live verification remain required. No independent owner approval inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "source_blob_sha": "08abed9f7ef5f82d6aa07c6d9abb6cf2adf8114f",
+      "prior_source_blob_sha": "20d048aea5e8a0c67cbe1680d1f2d5af34cfac24",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-self-update-route-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — CI-only, nonauthorizing",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing certified provider selection, exact package integrity, native authorization, rollback and rollout controls remain binding. No new provider certificate or deployment permission.",
+      "review_rationale": "Exact source delta introduces a fixed content-addressed first-party GitHub package URL only after certified provider authority lookup. Source, plugin entry, archive name, SHA-256 and size remain bound; caller schema and plan/apply permissions unchanged. Hermetic tests exercise exact identities, alternate bootstrap, mismatched source/digest/provider, URL variants, missing size, existing MCP Adapter and dedicated self-update routing.",
+      "execution_note": "Exact branch fixtures passed on VPS and the candidate regression passed in GitHub Actions run 49553896147. This is technical CI coverage, not independent owner approval, live installation qualification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
       "source_blob_sha": "2933d94e5ad08e7ce3607e4528dbe8d5b82da4d5",
       "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
       "control_ids": [
@@ -36836,8 +36879,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
-      "prior_source_blob_sha": "ff0e0886cfca0880a4be74058b414fb6ac265a00",
+      "source_blob_sha": "56d6d7f19c26b7045beb51bbf1d653f3dab2daee",
+      "prior_source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -36847,7 +36890,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/native_runtime_diagnostics_contract.py"
       ],
-      "review_rationale": "Exact 0.4.184 to 0.4.185 release-marker-only successor; full byte comparison and version regression verified. Original archives unchanged; no production authorization.",
+      "review_rationale": "Exact version-marker-only successor 0.4.185 to 0.4.186 after master sync. Full byte comparison and version regression; immutable archives preserved.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
