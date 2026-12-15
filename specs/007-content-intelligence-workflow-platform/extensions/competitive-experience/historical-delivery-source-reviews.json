@@ -1719,28 +1719,49 @@
       "review_rationale": "Exact version-marker-only successor 0.4.185 to 0.4.186; original historical manifests preserved. Technical CI-only review."
     },
     {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "85f9502819394aac0c2873dce3c19e0e437ae43f",
-      "prior_source_blob_sha": "b4c9ec61f10e3d31eac049c81efb9ddd91c303c8",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "review_rationale": "Exact version marker successor 0.4.186 to 0.4.187; unchanged historical source manifests. Technical CI-only review."
-    },
-    {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
       "source_blob_sha": "ce5ebcc061d6d8ede2f6e4bb3bcd2ff434539f22",
       "prior_source_blob_sha": "81e36d44f91c33e43b3424e1c9cfc40802a05f52",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.186 to 0.4.187 after master synchronization. Full byte comparison; immutable archives preserved.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "85f9502819394aac0c2873dce3c19e0e437ae43f",
+      "prior_source_blob_sha": "b4c9ec61f10e3d31eac049c81efb9ddd91c303c8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.186 to 0.4.187 after master synchronization. Full byte comparison; immutable archives preserved.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "ba243c4af1d182801d5ebfc6d878d92787416cbb",
+      "prior_source_blob_sha": "85f9502819394aac0c2873dce3c19e0e437ae43f",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -1754,7 +1775,26 @@
         "tests/test_mad4b_plugin_numeric_versions.py",
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
-      "review_rationale": "Exact version marker successor 0.4.186 to 0.4.187; unchanged historical source manifests. Technical CI-only review."
+      "review_rationale": "Exact version marker successor 0.4.187 to 0.4.188; unchanged historical manifests. Technical CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "185d27e33c2cf3963d64cd0b5b6fd6ff7f11d2c8",
+      "prior_source_blob_sha": "ce5ebcc061d6d8ede2f6e4bb3bcd2ff434539f22",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version marker successor 0.4.187 to 0.4.188; unchanged historical manifests. Technical CI-only review."
     }
   ]
 }

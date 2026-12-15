@@ -10631,6 +10631,25 @@
       "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
       "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-phase-diagnostics.php"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governed read, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "12 local PHP behavioral harnesses passed; actual final-head CI and live runtime evidence remain required.",
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-callback-ownership.php",
+      "review_rationale": "Explicit opt-in reflection of already-loaded callback definitions and included-file counts. Tests cover unknown/internal, no autoload, no invocation, preserved hook identity, sanitized output, no causal timing or authority."
     }
   ],
   "lifecycle": [],
@@ -36917,9 +36936,69 @@
       "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
     },
     {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governed read, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "12 local PHP behavioral harnesses passed; actual final-head CI and live runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-runtime-diagnostics.php",
+      "source_blob_sha": "e89c664a15c2a1e4feb9ce7d09bf02c4ce935f52",
+      "review_rationale": "Existing governed private read retains permission boundary; strict boolean opt-in loads passive inventory, default is lazy. Existing diagnostic and recovery tests preserved.",
+      "prior_source_blob_sha": "6b40ebe7f6735f50e2ba41a3a574791b36077249"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governed read, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "12 local PHP behavioral harnesses passed; actual final-head CI and live runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-callback-ownership.php",
+      "source_blob_sha": "f0c159f885d2f5246292c49c9af30888f5161382",
+      "review_rationale": "Read-only callback definition and included-file ownership inventory; all registrations in the existing phase set, no invocation, autoload, raw path or timing claim."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
       "source_blob_sha": "4475a8eb055a111a29dfcc5a76908efd9d1ed401",
       "prior_source_blob_sha": "56d6d7f19c26b7045beb51bbf1d653f3dab2daee",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.186 to 0.4.187 after master synchronization. Full byte comparison; immutable archives preserved.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f29c3311795210172d6ef8461f643f42b6244509",
+      "prior_source_blob_sha": "4475a8eb055a111a29dfcc5a76908efd9d1ed401",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -36933,7 +37012,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "review_rationale": "Exact numeric bootstrap version successor 0.4.186 to 0.4.187; only two version markers changed.",
+      "review_rationale": "Exact numeric bootstrap successor 0.4.187 to 0.4.188; only two version markers changed.",
       "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
       "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
     },

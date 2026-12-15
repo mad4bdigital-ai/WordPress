@@ -15,3 +15,23 @@ The existing read-only diagnostics projection compares the latest sample with pr
 ## Optional plugin dependency diagnostics
 
 The existing governed `mad4b/native-runtime-diagnostics` ability accepts `include_plugin_dependencies: true` to project active missing/inactive declared dependencies from the original Plugin Capability Graph. Default reads do not invoke discovery. Partial coverage remains explicit; the graph does not prove a performance cause or authorize changes.
+
+
+## Optional callback and included-file ownership inventory
+
+The existing private `mad4b/native-runtime-diagnostics` read ability accepts
+`include_callback_ownership: true`. Without an explicit boolean true, the
+reflection module is not loaded and the result is `NOT_REQUESTED`.
+
+For the native phase hook set, report registered callback counts by definition
+owner (plugin, MU plugin, theme, core or unresolved), and included file counts
+by the same ownership categories. Resolve only already-loaded definitions; never
+autoload a class, invoke a callback, change hook priority or replace a callback.
+Paths outside known real roots and internal functions remain unknown. No raw
+paths, callback names, arguments, SQL, URLs or user identifiers are returned.
+
+Inventory describes the current request context, including WP-CLI when relevant.
+Registered callbacks are not a trace of executed callbacks. File counts are not
+load times. Do not distribute phase timings across owners by count, infer
+causality, or authorize any remediation from this inventory. The existing
+governed read permission and native timing spans remain unchanged.
