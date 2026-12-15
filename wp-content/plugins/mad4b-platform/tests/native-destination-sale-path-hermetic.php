@@ -61,3 +61,12 @@ foreach([[null,true,true],[null,false,false],['',true,false],['0',true,false]] a
  if(native_destinations_sale_term_enabled(40,'en')!==$expected)throw new RuntimeException('Incorrect fallback for '.json_encode([$legacy,$modern]));
  echo "PASS city publication precedence ".json_encode([$legacy,$modern])."\n";
 }
+fixture('distinct country coverage');
+foreach ([100,101] as $productId) {
+    $GLOBALS['rows'][]=(object)['product_id'=>$productId,'post_type'=>'tours-and-activities','term_id'=>20];
+}
+$scores=native_destinations_sale_term_index('en');
+if (($scores[20]??0)!==2 || ($scores[40]??0)!==1) {
+    throw new RuntimeException('Duplicate direct and descendant product coverage');
+}
+echo "PASS distinct country coverage\n";

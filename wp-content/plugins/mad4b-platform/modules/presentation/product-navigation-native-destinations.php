@@ -131,20 +131,40 @@ function native_destination_configured(string $language): array {
 }
 /**
  * Selling countries for Elementor Header; configurable activation alone is
- * not sufficient. A displayed country must have at least one genuinely
- * sellable standalone-service child destination.
+ * not sufficient. Direct and descendant sale associations both count.
  */
+function native_destination_country_public(array $country):bool {
+ foreach(array_unique([$country['id'],$country['translated_id']]) as $id){
+  foreach(['destination_public_status','is_public','is_featured'] as $key){
+   if(metadata_exists('term',$id,$key)&&!in_array((string)get_term_meta($id,$key,true),['1','true'],true))return false;
+  }
+ }
+ return true;
+}
 function native_destination_approved(string $language): array {
 	static $memo=[];
 	if(array_key_exists($language,$memo))return $memo[$language];
 	$out=[];
 	foreach(native_destination_configured($language) as $country){
-		if(native_destinations_eligible_children((int)$country['translated_id'],$language))
+		if(isset(native_destinations_sale_term_index($language)[(int)$country['id']]) && native_destination_country_public($country))
 			$out[]=$country;
 	}
-	return $memo[$language]=$out;
+	$scores=native_destinations_sale_term_index($language);
+ usort($out,static fn($a,$b)=>$scores[$b['id']]<=>$scores[$a['id']]);
+ return $memo[$language]=$out;
 }
 
+// Match the native home grid by semantic key, prior to pagination.
+add_action('jet-engine/query-builder/query/after-query-setup',static function($q){
+ if(($q->query_type??'')!=='terms'||($q->query_id??'')!=='mad4b_home_active_countries'
+    ||array_values((array)($q->final_query['taxonomy']??[]))!==['destinations'])return;
+ $ids=array_column(native_destination_approved(native_destination_language()),'translated_id');
+ $args=&$q->final_query;
+ $prior=$args['include']??[];
+ if($prior!==[]&&$prior!==''&&$prior!==null&&$prior!==false)$ids=array_intersect($ids,wp_parse_id_list($prior));
+ $args['include']=array_values(array_diff($ids,wp_parse_id_list($args['exclude']??[])))?:[0];
+ $args['orderby']='include';$args['order']='ASC';
+},1100);
 function native_destination_detail(int $country_id,string $field): string {
 	if($field==='label')return native_destination_title($country_id,native_destination_language());
 	if($field==='url'){
@@ -349,7 +369,9 @@ function native_destination_country_id_from_panel(array $panel): int {
 }
 function native_destination_country_content(array $panel,array $country,string $lang): array {
  $root=$panel;
- $walk=function(&$elements)use(&$walk,$country) {
+ $hasChildren=(bool)native_destinations_eligible_children((int)$country['translated_id'],$lang);
+ $walk=function(&$elements)use(&$walk,$country,$hasChildren) {
+  if(!$hasChildren)$elements=array_values(array_filter($elements,static fn($e)=>($e['widgetType']??'')!=='jet-listing-grid'));
   foreach($elements as &$elem) {
    $type=$elem['widgetType']??'';
    if($type==='jet-listing-grid'){
@@ -636,9 +658,14 @@ function native_destinations_sale_term_index(string $language):array {
      $term_id=$termStatus['parent'];
    }
    if($term_id!==0 || !$seen)continue;
-   foreach(array_keys($seen) as $id)$index[(int)$id]=true;
+   // One sellable product counts once across translations and descendant paths.
+   if(!isset($productKeys[$product])){
+     $original=defined('ICL_SITEPRESS_VERSION')?(int)apply_filters('wpml_object_id',$product,$row->post_type,false,native_destination_source_language()):0;
+     $productKeys[$product]=$original?:$product;
+   }
+   foreach(array_keys($seen) as $id)$index[(int)$id][$productKeys[$product]]=true;
  }
- return $cache[$key]=$index;
+ return $cache[$key]=array_map('count',$index);
 }
 /** Visible term must be enabled in activation and sale-qualified. */
 function native_destinations_sale_term_enabled(int $term_id,string $language):bool {
