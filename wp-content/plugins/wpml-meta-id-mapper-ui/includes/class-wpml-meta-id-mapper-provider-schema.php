@@ -59,6 +59,89 @@ final class WPML_Meta_ID_Mapper_Provider_Schema {
         return $out;
     }
 
+    /**
+     * Native relation definitions are not translation instructions.
+     * Inventory every definition; unknown/inherited/structured contracts
+     * remain reviewable and cannot admit edge writes.
+     */
+    public static function relations() {
+        $report = ['state' => 'provider_unavailable', 'relations' => [],
+            'mutation_performed' => false, 'write_qualified' => false];
+        if (!function_exists('jet_engine')) return $report;
+        $manager = jet_engine()->relations ?? null;
+        $data = is_object($manager) ? ($manager->data ?? null) : null;
+        if (!is_object($data) || !is_callable([$data, 'get_raw'])
+            || !is_callable([$manager, 'get_active_relations'])) return $report;
+        $rows = $data->get_raw();
+        if (!is_array($rows)) return $report;
+        $report['state'] = 'definition_inventory_observed';
+        $groups = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !is_scalar($row['id'] ?? null)
+                || !ctype_digit((string) $row['id']) || (int) $row['id'] < 1) {
+                $report['state'] = 'definition_inventory_incomplete';
+                continue;
+            }
+            $groups[(string) (int) $row['id']][] = $row;
+        }
+        foreach ($groups as $id => $matches) {
+            $row = ['relation_id' => (int) $id, 'state' => 'definition_ambiguous',
+                'event_contract_verified' => false, 'write_qualified' => false];
+            if (count($matches) !== 1) {
+                $report['relations'][] = $row;
+                continue;
+            }
+            $raw = $matches[0];
+            $args = self::decode_definition($raw['args'] ?? null);
+            $fields = self::decode_definition($raw['meta_fields'] ?? []);
+            if ($args === null || $fields === null || array_values($fields) !== $fields) {
+                $row['state'] = 'definition_encoding_unresolved';
+                $report['relations'][] = $row;
+                continue;
+            }
+            $row['definition_sha256'] = hash('sha256', serialize($raw));
+            $row['parent'] = self::relation_endpoint($args['parent_object'] ?? null);
+            $row['child'] = self::relation_endpoint($args['child_object'] ?? null);
+            $row['cardinality'] = is_string($args['type'] ?? null) ? $args['type'] : null;
+            $row['storage_mode'] = empty($args['db_table']) ? 'shared' : 'dedicated';
+            $row['relation_meta_field_count'] = count($fields);
+            $row['inherited'] = !empty($args['parent_rel']);
+            $row['runtime_registered'] = is_object($manager->get_active_relations((int) $id));
+            $known = !in_array('unresolved', [$row['parent']['scope'], $row['child']['scope']], true);
+            $row['state'] = !$row['runtime_registered'] ? 'runtime_relation_unavailable' :
+                (!$known ? 'endpoint_scope_unresolved' :
+                ($row['inherited'] || $fields ? 'dependency_or_metadata_review_required' :
+                'translation_policy_review_required'));
+            $report['relations'][] = $row;
+        }
+        return $report;
+    }
+
+    private static function decode_definition($value) {
+        if (is_string($value)) {
+            $value = is_serialized($value)
+                ? unserialize($value, ['allowed_classes' => false])
+                : json_decode($value, true);
+        }
+        return is_array($value) ? $value : null;
+    }
+
+    private static function relation_endpoint($token) {
+        $row = ['scope' => 'unresolved'];
+        if (!is_string($token) || !preg_match('/^(posts|terms)::([a-zA-Z0-9_-]+)$/D', $token, $parts)) return $row;
+        $type = $parts[2];
+        if ($parts[1] === 'posts') {
+            if (!post_type_exists($type)) return $row;
+            $translated = apply_filters('wpml_is_translated_post_type', null, $type);
+        } else {
+            if (!taxonomy_exists($type)) return $row;
+            $translated = apply_filters('wpml_is_translated_taxonomy', null, $type);
+        }
+        return ['kind' => $parts[1], 'object_type' => $type,
+            'scope' => $translated === true ? 'translated' :
+                ($translated === false ? 'shared' : 'unresolved')];
+    }
+
     public static function configured_copy_candidate($post_type, $key) {
         $rows = self::fields($post_type);
         $row = $rows[$key] ?? [];
