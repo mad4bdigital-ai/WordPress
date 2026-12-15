@@ -33,13 +33,16 @@ namespace {
  $GLOBALS['admin']=false;check($c::plan_batch($input)->code==='query_access_denied','permission preserved');
 
  // Exercise the actual adapter registration, not a parallel schema fixture.
+ // Capture WordPress bootstrap registrations without running unrelated hooks.
+ function add_filter($hook,$callback,$priority=10,$accepted_args=1){$GLOBALS['fixture_hooks'][$hook][]=[$callback,$priority,$accepted_args];return true;}
+ function add_action($hook,$callback,$priority=10,$accepted_args=1){return add_filter($hook,$callback,$priority,$accepted_args);}
  function wp_register_ability($name,$args){$GLOBALS['abilities'][$name]=$args;}
  require_once __DIR__.'/../wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php';
  require_once __DIR__.'/../wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
  $adapter=new MAD4B_SCP_JetEngine_Adapter;
  $adapter->register_abilities();
  $name='jetengine/query-batch-plan';$ability=$GLOBALS['abilities'][$name];
- check(in_array($name,$adapter->ability_names()['read'],true)&&!in_array($name,$adapter->ability_names()['admin'],true),'batch read catalog');
+ check(!empty($GLOBALS['fixture_hooks']['wp_abilities_api_init'])&&!empty($GLOBALS['fixture_hooks']['mad4b_scp_register_adapters'])&&in_array($name,$adapter->ability_names()['read'],true)&&!in_array($name,$adapter->ability_names()['admin'],true),'batch read catalog');
  check($ability['meta']['annotations']['readonly']===true&&$ability['meta']['annotations']['destructive']===false&&$ability['meta']['mcp']['surface']==='read'&&!$ability['meta']['public']&&!$ability['meta']['show_in_rest']&&!isset($ability['meta']['mcp']['mad4b_reversible_contract']),'private nonauthorizing registration');
  $schema=$ability['input_schema'];$patches=$schema['properties']['patches'];
  check($schema['additionalProperties']===false&&$patches['minItems']===1&&$patches['maxItems']===32&&$patches['items']['additionalProperties']===false&&$patches['items']['required']===['path','value'],'bounded strict input schema');
