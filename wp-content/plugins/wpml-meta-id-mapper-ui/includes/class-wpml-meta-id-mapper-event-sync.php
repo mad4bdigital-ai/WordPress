@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 final class WPML_Meta_ID_Mapper_Event_Sync {
     private const TERM_RECHECK = 'wpml_meta_id_mapper_term_copy_recheck_v1';
     private const POST_RECHECK = 'wpml_meta_id_mapper_post_copy_recheck_v1';
+    private const RELATION_RECHECK = 'wpml_meta_id_mapper_relation_recheck_v1';
     private $pending = [];
     private $relation_pending = [];
     private $busy = false;
@@ -28,6 +29,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         add_action('jet-engine/relation/update-all-meta/after', [$this, 'relation_meta_updated'], 999, 4);
         add_action(self::TERM_RECHECK, [$this, 'recover_term_copy'], 10, 5);
         add_action(self::POST_RECHECK, [$this, 'recover_post_copy'], 10, 5);
+        add_action(self::RELATION_RECHECK, [$this, 'recover_relation_observation'], 10, 5);
         add_action('shutdown', [$this, 'flush'], 1000);
     }
 
@@ -68,6 +70,64 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 'child_id' => $child, 'events' => [], 'instance' => $relation];
         }
         $this->relation_pending[$key]['events'][$event] = true;
+        $this->schedule_relation_recheck($id, $parent, $child, $relation);
+    }
+
+    private function schedule_relation_recheck($id, $parent, $child, $relation) {
+        if (!function_exists('wp_next_scheduled') || !function_exists('wp_schedule_single_event')
+            || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return;
+        $report = WPML_Meta_ID_Mapper_Provider_Schema::relations();
+        $rows = array_column($report['relations'], null, 'relation_id');
+        $row = $rows[$id] ?? [];
+        $digest = $row['definition_sha256'] ?? null;
+        // Never persist a PHP object, raw metadata or a provider write intent.
+        if (empty($row['runtime_registered']) || !is_string($digest)
+            || !preg_match('/^[a-f0-9]{64}$/D', $digest)) return;
+        $args = [home_url('/'), $id, $parent, $child, $digest];
+        if (wp_next_scheduled(self::RELATION_RECHECK, $args) !== false) return;
+        if (wp_schedule_single_event(time() + 60, self::RELATION_RECHECK, $args) !== true
+            && wp_next_scheduled(self::RELATION_RECHECK, $args) === false) {
+            do_action('wpml_meta_id_mapper_relation_recovery_required', [
+                'state' => 'schedule_unconfirmed', 'relation_id' => $id,
+                'parent_id' => $parent, 'child_id' => $child,
+                'definition_sha256' => $digest, 'write_qualified' => false,
+            ]);
+        }
+    }
+
+    public function recover_relation_observation($site, $id, $parent, $child, $digest) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || $site !== home_url('/')
+            || $this->relation_id($id) === null || $this->relation_id($parent, true) === null
+            || $this->relation_id($child, true) === null || !is_string($digest)
+            || !preg_match('/^[a-f0-9]{64}$/D', $digest)
+            || !function_exists('jet_engine') || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return;
+        $id = (int) $id;
+        $parent = $this->relation_id($parent, true);
+        $child = $this->relation_id($child, true);
+        $report = WPML_Meta_ID_Mapper_Provider_Schema::relations();
+        $rows = array_column($report['relations'], null, 'relation_id');
+        $row = $rows[$id] ?? [];
+        $manager = jet_engine()->relations ?? null;
+        $relation = is_object($manager) && is_callable([$manager, 'get_active_relations'])
+            ? $manager->get_active_relations($id) : null;
+        if (!is_object($relation) || empty($row['runtime_registered'])
+            || ($row['definition_sha256'] ?? null) !== $digest) {
+            do_action('wpml_meta_id_mapper_relation_recovery_required', [
+                'state' => 'definition_or_provider_changed', 'relation_id' => $id,
+                'parent_id' => $parent, 'child_id' => $child,
+                'definition_sha256' => $digest, 'write_qualified' => false,
+            ]);
+            return;
+        }
+        $this->busy = true;
+        try {
+            $this->flush_relation_observations([[
+                'relation_id' => $id, 'parent_id' => $parent, 'child_id' => $child,
+                'events' => ['scheduled_recheck' => true], 'instance' => $relation,
+            ]]);
+        } finally {
+            $this->busy = false;
+        }
     }
 
     /**
