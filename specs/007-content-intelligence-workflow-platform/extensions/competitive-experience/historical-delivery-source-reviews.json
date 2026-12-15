@@ -1679,6 +1679,44 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Exact version-marker-only successor 0.4.184 to 0.4.185; complete byte comparison confirms no other changes. Historical manifests preserved; CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "b4c9ec61f10e3d31eac049c81efb9ddd91c303c8",
+      "prior_source_blob_sha": "1783bab1a41e1705c5db0c45ec52c82518736e05",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.185 to 0.4.186; original historical manifests preserved. Technical CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "81e36d44f91c33e43b3424e1c9cfc40802a05f52",
+      "prior_source_blob_sha": "beab0df81513ea06068bfb76cf6295a5b2090d03",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.185 to 0.4.186; original historical manifests preserved. Technical CI-only review."
     }
   ]
 }

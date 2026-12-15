@@ -97,7 +97,7 @@ final class MAD4B_SCP_Plugin_Package {
 		// Resolve route before provider authority. The resolver is pure and
 		// cannot authorize a plan, download a package, or start a mutation.
 		require_once __DIR__ . '/class-mad4b-scp-package-route-resolver.php';
-		$inventory = class_exists( 'MAD4B_SCP_Provider_Contracts' ) ? MAD4B_SCP_Provider_Contracts::all() : array();
+		$inventory = class_exists( 'MAD4B_SCP_Provider_Contracts' ) ? ( method_exists( 'MAD4B_SCP_Provider_Contracts', 'package_inventory' ) ? MAD4B_SCP_Provider_Contracts::package_inventory() : MAD4B_SCP_Provider_Contracts::all() ) : array();
 		// Package planning must use the same exact, deployment-bound Site Profile
 		// as write authority. Hostname and raw WordPress environment alone do
 		// not authorize an update, especially on copied staging sandboxes.
@@ -354,7 +354,7 @@ final class MAD4B_SCP_Plugin_Package {
 			: '';
 		$contract = '' !== $target_version && method_exists( 'MAD4B_SCP_Provider_Contracts', 'get_for_version' )
 			? MAD4B_SCP_Provider_Contracts::get_for_version( $provider, $target_version )
-			: MAD4B_SCP_Provider_Contracts::get( $provider );
+			: ( method_exists( 'MAD4B_SCP_Provider_Contracts', 'package_contract' ) ? MAD4B_SCP_Provider_Contracts::package_contract( $provider ) : MAD4B_SCP_Provider_Contracts::get( $provider ) );
 		if ( ! is_array( $contract ) || empty( $contract ) ) return new WP_Error( 'mad4b_plugin_package_provider_uncertified', 'Provider has no exact repository certification authority for the requested runtime release-set version.', self::package_route_guidance( 'uncertified_provider' ) );
 
 		$authority = $contract;
