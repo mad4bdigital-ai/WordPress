@@ -1,0 +1,102 @@
+<?php
+// Isolated contract test: WordPress/WPML APIs are stubs, no live data writes.
+define('ABSPATH', __DIR__);
+define('ICL_SITEPRESS_VERSION', 'test');
+define('WPML_COPY_CUSTOM_FIELD', 1);
+class WP_Post {
+    public $post_type = 'tour';
+    public $post_status = 'publish';
+}
+class WP_Term {
+    public $taxonomy = 'destinations';
+    public $term_taxonomy_id;
+    public function __construct($id) { $this->term_taxonomy_id = $id; }
+}
+$GLOBALS['hooks'] = [];
+$GLOBALS['calls'] = [];
+$GLOBALS['roots'] = [101=>null, 102=>101, 103=>101];
+$GLOBALS['family_duplicate'] = false;
+function add_action($h,$cb,$p=10,$n=1) { $GLOBALS['hooks'][$h][]=$cb; }
+function do_action($h,...$args) {
+    $GLOBALS['calls'][]=[$h,...$args];
+    foreach ($GLOBALS['hooks'][$h]??[] as $cb) { $cb(...$args); }
+}
+function wp_is_post_revision($id) { return $id===9; }
+function wp_is_post_autosave($id) { return false; }
+function get_post($id) { return in_array($id,[1,2,9],true)?new WP_Post():null; }
+function get_term($id) { return in_array($id,[11,12,13],true)?new WP_Term($id+90):null; }
+function get_term_by($field,$id,$tax) { return in_array($id,[101,102,103],true)?new WP_Term($id):null; }
+function apply_filters($h,$value,...$args) {
+    if ($h==='wpml_default_language') return 'en';
+    if ($h==='wpml_element_trid') return strpos($args[1],'post_')===0?10:20;
+    if ($h==='wpml_get_element_translations') {
+        $post=$args[0]===10;
+        $ids=$post?[1,2]:[101,102,103];
+        $langs=$post?['en','fr']:['en','fr','de'];
+        if ($GLOBALS['family_duplicate']) $langs[1]='en';
+        return array_map(fn($id,$lang)=>(object)['element_id'=>$id,'language_code'=>$lang,
+            'source_language_code'=>$id===$ids[0]?null:'en'],$ids,$langs);
+    }
+    return $value;
+}
+class TestSitePress {
+    public function core_tm(){return $this;}
+    public function settings_factory(){return $this;}
+    public function term_meta_setting($key){return new TestSetting($key);}
+    public function term_translations(){return $this;}
+    public function get_original_element($id){return $GLOBALS['roots'][$id]??null;}
+}
+class TestSetting {
+    private $key;
+    public function __construct($key){$this->key=$key;}
+    public function status(){return $this->key==='featured'?1:2;}
+}
+class WPML_Sync_Term_Meta_Action {
+    private $id;
+    private $new;
+    public function __construct($sitepress,$id,$new){$this->id=$id;$this->new=$new;}
+    public function run() {
+        $GLOBALS['calls'][]=['term_sync',$this->id,$this->new];
+        // Provider writes must not re-enter the queue.
+        if (isset($GLOBALS['sync'])) $GLOBALS['sync']->term_meta(1,11,'featured','1');
+    }
+}
+$GLOBALS['sitepress']=new TestSitePress();
+require dirname(__DIR__).'/includes/class-wpml-meta-id-mapper-event-sync.php';
+function check($name,$expected,$schedule) {
+    $GLOBALS['calls']=[];
+    $GLOBALS['hooks']=[];
+    $s=new WPML_Meta_ID_Mapper_Event_Sync();
+    $GLOBALS['sync']=$s;
+    $s->boot();
+    $schedule($s);
+    $s->flush();
+    $s->flush();
+    if ($GLOBALS['calls']!==$expected) {
+        fwrite(STDERR,$name.': '.json_encode($GLOBALS['calls']).PHP_EOL);
+        exit(1);
+    }
+    echo 'PASS '.$name.PHP_EOL;
+}
+check('source post add/update/delete coalesce',[['wpml_sync_custom_field',1,'price']],
+    function($s){$s->post_meta(1,1,'price');$s->post_meta(2,1,'price');$s->post_meta([2],1,'price');});
+check('translated post cannot reverse sync',[],fn($s)=>$s->post_meta(1,2,'price'));
+check('post save subsumes field events',[['wpml_sync_all_custom_fields',1]],
+    function($s){$s->post_meta(1,1,'price');$s->post_saved(1,new WP_Post(),true);});
+check('late translation link',[['wpml_sync_all_custom_fields',1]],
+    fn($s)=>$s->language_linked(['element_type'=>'post_tour','element_id'=>2]));
+check('post revisions ignored',[],fn($s)=>$s->post_meta(1,9,'price'));
+check('source Copy term event and recursion guard',[['term_sync',101,false]],
+    function($s){$s->term_meta(1,11,'featured');$s->term_meta([1],11,'featured');});
+check('Translate term field not dispatched',[],fn($s)=>$s->term_meta(1,11,'description'));
+check('translated term cannot reverse sync',[],fn($s)=>$s->term_meta(1,12,'featured'));
+check('term creation Copy Once only for new translation',[['term_sync',102,true]],
+    function($s){$s->term_created(12,102,'destinations');$s->term_meta(1,11,'featured');});
+check('existing term link does not repeat Copy Once',[['term_sync',101,false]],
+    fn($s)=>$s->language_linked(['element_type'=>'tax_destinations','element_id'=>102]));
+$GLOBALS['family_duplicate']=true;
+check('ambiguous family fails closed',[],fn($s)=>$s->term_meta(1,11,'featured'));
+$GLOBALS['family_duplicate']=false;
+$GLOBALS['roots'][102]=103;
+check('provider root disagreement fails closed',[],fn($s)=>$s->term_created(12,102,'destinations'));
+echo "12 contract cases passed\n";
