@@ -52,3 +52,10 @@ Before integration, qualify per-unit accounting and workload cost profiles,
 foreground reserve and device capacity, and implement atomic admission with
 existing site locks. Current live admission, timers and signed work are
 unchanged. No service is opted into the adaptive planner automatically.
+
+The accounting review (`python3 -B adaptive_accounting_review.py`) separates
+enabled accounting from retained counters. It proposes accounting-only
+drop-ins for loaded, existing optional oneshot services, without installing
+them. Missing counters on an already enabled service require invocation
+measurement, not another accounting override. Review output is not a release
+receipt or an execution instruction.
