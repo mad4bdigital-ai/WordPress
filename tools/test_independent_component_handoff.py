@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -230,6 +230,61 @@ class IndependentHandoffTests(unittest.TestCase):
         self.assertEqual(components[slug]['provider_identity']['plugin_file'], slug + '/platform.php')
         self.assertNotEqual(components[slug]['provider_identity']['plugin_file'],
                             components[self.slug]['provider_identity']['plugin_file'])
+
+    def native_plan_fixture(self):
+        row = self.automatic()['components'][self.slug]['provider_identity']
+        manifest = {self.slug + '/main.php': hashlib.sha256(self.data).hexdigest()}
+        plan = {'contract': 'mad4b.plugin-remote-update-plan.v1', 'operation': 'remote_update',
+                'authorizing': False, 'mutation_performed': False,
+                'plugin_file': row['plugin_file'], 'target_version': row['version'],
+                'package_sha256': row['archive_sha256'], 'package_bytes': row['archive_bytes'],
+                'archive_manifest_sha256': hashlib.sha256(json.dumps(
+                    manifest, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+                'archive_file_count': 1, 'eligible': True, 'blockers': [],
+                'plan_sha256': 'a'*64, 'source': {'server_resolved_update_offer': True,
+                    'caller_supplied_package_allowed': False, 'archive_identity_verified': True,
+                    'package_sha256_verified': True}}
+        return row, plan
+
+    def test_native_plan_matches_exact_provider_identity_without_granting_authority(self):
+        row, plan = self.native_plan_fixture()
+        result = match_native_update_plan(row, plan)
+        self.assertTrue(result['artifact_matches'])
+        self.assertTrue(result['native_plan_eligible'])
+        self.assertEqual(result['native_plan_sha256'], plan['plan_sha256'])
+        self.assertFalse(result['deployment_authorized'])
+        self.assertFalse(result['authorizing'])
+
+    def test_native_plan_rejects_all_identity_mismatches(self):
+        row, plan = self.native_plan_fixture()
+        for key in ('plugin_file', 'target_version', 'package_sha256', 'package_bytes',
+                    'archive_manifest_sha256', 'archive_file_count'):
+            with self.subTest(key=key):
+                result = match_native_update_plan(row, dict(plan, **{key: 'wrong'}))
+                self.assertFalse(result['artifact_matches'])
+                self.assertIn(key, result['mismatches'])
+                self.assertEqual(result['native_plan_sha256'], '')
+
+    def test_native_plan_blockers_remain_effective(self):
+        row, plan = self.native_plan_fixture()
+        result = match_native_update_plan(row, dict(plan, eligible=False,
+                                         blockers=['update_plugins_capability_required']))
+        self.assertTrue(result['artifact_matches'])
+        self.assertFalse(result['native_plan_eligible'])
+        self.assertEqual(result['native_plan_sha256'], '')
+        self.assertIn('update_plugins_capability_required', result['native_blockers'])
+
+    def test_native_plan_rejects_caller_supplied_source(self):
+        row, plan = self.native_plan_fixture()
+        plan['source']['caller_supplied_package_allowed'] = True
+        self.assertIn('native_source', match_native_update_plan(row, plan)['mismatches'])
+
+    def test_native_plan_rejects_forged_authority(self):
+        row, plan = self.native_plan_fixture()
+        with self.assertRaisesRegex(ValueError, 'invalid evidence or native plan contract'):
+            match_native_update_plan(dict(row, provider_certificate_issued=True), plan)
+        with self.assertRaisesRegex(ValueError, 'invalid evidence or native plan contract'):
+            match_native_update_plan(row, dict(plan, authorizing=True))
 
     def test_original_retrieval_roundtrip(self):
         self.observe()
