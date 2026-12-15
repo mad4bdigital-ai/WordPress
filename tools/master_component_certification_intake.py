@@ -498,12 +498,135 @@ def inspect_distribution(repo, evidence_asset, assets_dir, *, master):
         return checked
 
 
+def historical_candidates(repo, master):
+    """Read pending original-package identities from exact observed Master."""
+    if not re.fullmatch(r'[a-f0-9]{40}', master):
+        raise ValueError('invalid observed Master')
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args])
+    if git('rev-parse', 'refs/remotes/origin/master').decode().strip() != master:
+        raise ValueError('stale observed Master')
+    raw = git('show', master + ':wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json')
+    doc = json.loads(raw)
+    if doc.get('contract') != 'mad4b.cross-plugin-sources.v1':
+        raise ValueError('invalid Master source registry')
+    candidates = {}
+    specialized = {'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge'}
+    for row in doc['sources']:
+        if row.get('build_contract') != 'github-master-package.v1' or row.get('package_certification') != 'pending':
+            continue
+        slug, source = row.get('id'), row.get('candidate_source_commit_sha')
+        version, digest = row.get('candidate_artifact_version'), row.get('candidate_archive_sha256')
+        if not all(isinstance(x, str) for x in (slug, source, version, digest)):
+            raise ValueError('invalid historical candidate identity')
+        if slug in specialized:
+            continue
+        if (not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug) or slug in candidates
+                or not re.fullmatch(r'[a-f0-9]{40}', source)
+                or not re.fullmatch(r'(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)', version)
+                or not re.fullmatch(r'[a-f0-9]{64}', digest)
+                or row.get('repository') != 'mad4bdigital-ai/WordPress'
+                or row.get('provider_id') != slug
+                or row.get('plugin_subdirectory') != 'wp-content/plugins/' + slug):
+            raise ValueError('invalid historical candidate identity')
+        candidates[slug] = {'source': source, 'version': version, 'archive_sha256': digest}
+    return raw, candidates
+
+
+def github_api(path):
+    return json.loads(subprocess.check_output(
+        ['gh', 'api', 'repos/mad4bdigital-ai/WordPress/' + path, '--paginate', '--slurp'],
+        timeout=120))
+
+
+def exact_historical_run(run, source, workflow):
+    if (not isinstance(run, dict) or type(run.get('id')) is not int or run['id'] < 1
+            or run.get('head_sha') != source or run.get('head_branch') != 'master'
+            or run.get('event') != 'push' or run.get('status') != 'completed'
+            or run.get('conclusion') != 'success' or run.get('path') != '.github/workflows/' + workflow
+            or (run.get('head_repository') or {}).get('full_name') != 'mad4bdigital-ai/WordPress'):
+        raise ValueError('historical workflow identity mismatch')
+    return run['id']
+
+
+def fetch_historical_artifact(run_id, name, root):
+    pages = github_api(f'actions/runs/{run_id}/artifacts?per_page=100')
+    matches = [x for page in pages for x in page['artifacts'] if x.get('name') == name]
+    if (len(matches) != 1 or matches[0].get('expired') is not False
+            or not re.fullmatch(r'sha256:[a-f0-9]{64}', matches[0].get('digest') or '')):
+        raise ValueError('historical artifact missing, ambiguous or expired')
+    subprocess.run(['gh', 'run', 'download', str(run_id), '--repo', 'mad4bdigital-ai/WordPress',
+                    '-n', name, '-D', str(root)], check=True, timeout=180)
+    return {'artifact_id': matches[0]['id'], 'name': name, 'github_digest': matches[0]['digest']}
+
+
+def historical_intake(repo, *, master):
+    """Retrieve historical originals for pending Master pins; no signing or deployment."""
+    raw, candidates = historical_candidates(repo, master)
+    results = {}
+    with tempfile.TemporaryDirectory(prefix='master-historical-intake-') as tmp:
+        root = Path(tmp)
+        registry = root / 'registry.json'
+        registry.write_bytes(raw)
+        verdicts = {}
+        packages = {}
+        for slug, candidate in sorted(candidates.items()):
+            source, version = candidate['source'], candidate['version']
+            try:
+                if source not in verdicts:
+                    pages = github_api('actions/workflows/mad4b-release-verdict.yml/runs?head_sha='
+                                       + source + '&event=push&branch=master&status=success&per_page=100')
+                    runs = [r for p in pages for r in p['workflow_runs']]
+                    if len(runs) != 1:
+                        raise ValueError('historical verdict run missing or ambiguous')
+                    run_id = exact_historical_run(runs[0], source, 'mad4b-release-verdict.yml')
+                    target = root / ('verdict-' + source)
+                    target.mkdir()
+                    artifact = fetch_historical_artifact(run_id, 'mad4b-release-verdict-' + source, target)
+                    verdicts[source] = (unique_file(target, 'MAD4B-RELEASE-VERDICT.json'), artifact)
+                verdict, verdict_artifact = verdicts[source]
+                row = json.loads(verdict.read_text())['component_release_evidence'][slug]
+                run_id = row['workflow_run_id']
+                if type(run_id) is not int or run_id < 1:
+                    raise ValueError('invalid historical package run')
+                key = (source, run_id)
+                if key not in packages:
+                    pages = github_api(f'actions/runs/{run_id}')
+                    if len(pages) != 1 or exact_historical_run(
+                            pages[0], source, 'mad4b-plugin-version-packages.yml') != run_id:
+                        raise ValueError('historical package workflow mismatch')
+                    target = root / ('packages-' + source + '-' + str(run_id))
+                    target.mkdir()
+                    artifact = fetch_historical_artifact(run_id, 'mad4b-changed-plugin-packages-' + source, target)
+                    packages[key] = (target, artifact)
+                target, package_artifact = packages[key]
+                package = unique_file(target, f'{slug}-{version}.zip')
+                if hashlib.sha256(package.read_bytes()).hexdigest() != candidate['archive_sha256']:
+                    raise ValueError('historical package differs from Master pin')
+                result = prepare(repo, registry, package, verdict, slug=slug, source=source,
+                                 master=master, version=version,
+                                 verdict_digest=hashlib.sha256(verdict.read_bytes()).hexdigest())
+                results[slug] = {'state': 'ORIGINAL_HISTORICAL_CANDIDATE_VERIFIED',
+                                 'verdict_artifact': verdict_artifact, 'package_artifact': package_artifact,
+                                 'handoff': result['handoff'], 'deployment_authorized': False}
+            except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+                results[slug] = {'state': 'HISTORICAL_INTAKE_REJECTED', 'reason': str(exc),
+                                 'deployment_authorized': False}
+    return {'contract': 'mad4b.historical-master-component-intake.v1',
+            'observed_master_sha': master, 'components': results,
+            'all_candidates_verified': bool(results) and all(
+                x['state'] == 'ORIGINAL_HISTORICAL_CANDIDATE_VERIFIED' for x in results.values()),
+            'publication_performed': False, 'deployment_authorized': False,
+            'authorizing': False, 'wordpress_mutation_performed': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
     for key in ('registry','package','packages-dir'):
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path)
+    p.add_argument('--historical-intake', action='store_true')
     p.add_argument('--published-evidence', type=Path)
     p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
@@ -518,6 +641,11 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.historical_intake:
+        if any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.published_assets_dir)):
+            p.error('historical intake requires only repo and observed Master')
+        print(json.dumps(historical_intake(a.repo, master=a.master), sort_keys=True))
+        return
     if a.published_evidence or a.published_assets_dir:
         if not (a.published_evidence and a.published_assets_dir) or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan)):
             p.error('published inspection requires only published evidence, assets directory and observed Master')
