@@ -4,7 +4,7 @@ require dirname(__DIR__).'/modules/field-edit/module.php';
 class WP_Error { public function __construct(public $code,...$rest){} }
 function is_wp_error($r){return $r instanceof WP_Error;}
 function get_post($id){return (object)['post_type'=>'fixture','ID'=>$id];}
-function current_user_can(...$args){return true;}
+function current_user_can(...$args){return !in_array($args[0],$GLOBALS['denied_caps']??[],true);}
 function get_taxonomy($key){return (object)['show_in_rest'=>true,'rest_namespace'=>'wp/v2','rest_base'=>'destinations','cap'=>(object)['assign_terms'=>'assign']];}
 function is_object_in_taxonomy(...$args){return true;}
 function term_exists($id,$key){return in_array($id,[1,2,3],true);}
@@ -117,3 +117,45 @@ check(is_wp_error($call(array_replace($a,['provider'=>'jetengine/update-existing
 check(is_wp_error($call(array_replace($a,['provider'=>'settings']))));
 check($call(array_replace($a,['input'=>[]]))->code==='stale');
 echo "PASS term meta, resource planner reuse, provider errors, no unqualified config writes\n";
+
+$before=$meta_values;$calls_before=$calls;$ids_before=$ids;
+foreach ([
+ ['manage_options',['post_id'=>5,'field'=>'gallery','mode'=>'set','value'=>[10]]],
+ ['edit_post',['post_id'=>5,'field'=>'gallery','mode'=>'set','value'=>[10]]],
+ ['edit_post_meta',['post_id'=>5,'field'=>'gallery','mode'=>'set','value'=>[10]]],
+ ['edit_term',['term_id'=>17,'field'=>'gallery','mode'=>'set','value'=>[10]]],
+ ['edit_term_meta',['term_id'=>17,'field'=>'gallery','mode'=>'set','value'=>[10]]],
+ ['assign',['post_id'=>5,'field'=>'topics','mode'=>'add','value'=>[2]]],
+ ['assign_term',['post_id'=>5,'field'=>'topics','mode'=>'add','value'=>[2]]],
+ ['manage_options',['mode'=>'configuration_preview','provider'=>'query','input'=>['expected_sha256'=>'fixture']]],
+] as [$cap,$input]){
+ $denied_caps=[$cap];check(is_wp_error($call($input)));
+ check($meta_values===$before&&$calls===$calls_before&&$ids===$ids_before);
+}
+$denied_caps=[];
+echo "PASS actor and field capability denial without provider dispatch or mutation\n";
+function maybe_unserialize($v){return unserialize($v);}
+function maybe_serialize($v){return serialize($v);}
+$wpdb=new class{
+ public $prefix='fixture_';
+ public $fields;
+ public $race=false;
+ function prepare($sql,...$args){return [$sql,$args];}
+ function get_results($q){return [(object)['id'=>44,'meta_fields'=>serialize($this->fields)]];}
+ function query($q){
+  [$next,$id,$previous]=$q[1];
+  if($this->race||$id!==44||serialize($this->fields)!==$previous)return 0;
+  $this->fields=unserialize($next);return 1;
+ }
+};
+$wpdb->fields=[['name'=>'title','type'=>'text','quick_editable'=>false],['name'=>'gallery','type'=>'gallery','quick_editable'=>false]];
+$input=['post_id'=>5,'field'=>'title','mode'=>'quick_editable','value'=>true];
+$before=$wpdb->fields;$preview=$call($input);
+check($preview['changed']&&!$preview['applied']&&$wpdb->fields===$before);
+$wpdb->race=true;check($call($input+['revision'=>$preview['revision']])->code==='field_changed');$wpdb->race=false;
+check($wpdb->fields===$before);
+check($call($input+['revision'=>$preview['revision']])['applied']);
+check($wpdb->fields[0]['quick_editable']===true&&$wpdb->fields[1]===$before[1]);
+check(is_wp_error($call(array_replace($input,['field'=>'gallery']))));
+check($call($input+['revision'=>$preview['revision']])->code==='field_changed');
+echo "PASS Quick Edit exact field, sibling preservation, unsupported type and compare-and-swap conflict\n";
