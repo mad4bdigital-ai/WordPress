@@ -37,6 +37,19 @@ final class AjaxFilterStateParser {
         $unknown = array();
         $malformed = $this->limitReasons;
         $unsupported = $this->unsupportedFilterProps( $query );
+        // The browser sends date URL state for presentation identity only.
+        // Until the Commerce provider attests the full count, never return
+        // a taxonomy-only count for a date-constrained request.
+        $requestUri = (string) ( $payload['request_path'] ?? '' );
+        $dateParams = array();
+        parse_str( (string) parse_url( $requestUri, PHP_URL_QUERY ), $dateParams );
+        foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $dateKey ) {
+            if ( array_key_exists( $dateKey, $dateParams ) ) { $unsupported[] = 'commerce_date_intent_unqualified'; break; }
+        }
+        if ( false !== strpos( $requestPath, '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:' ) ) {
+            $unsupported[] = 'commerce_date_intent_unqualified';
+        }
+        $unsupported = array_values( array_unique( $unsupported ) );
 
         $taxQuery = is_array( $query['tax_query'] ?? null ) ? (array) $query['tax_query'] : array();
         if ( $taxQuery ) { $this->inspectTaxQueryLogic( $taxQuery, $malformed ); }
