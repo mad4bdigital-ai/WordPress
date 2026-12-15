@@ -201,6 +201,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-package-levels-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-policy-registry-v2.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-pricing-native-selection-v2.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/370-mad4b-pricing-workbench.php',
