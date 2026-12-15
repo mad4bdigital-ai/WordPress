@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, prepare_historical_distribution, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, prepare_historical_distribution, inspect_historical_distribution, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -692,6 +692,45 @@ class IndependentHandoffTests(unittest.TestCase):
                 self.assertEqual((out / name).read_bytes(), self.package.read_bytes())
         with self.assertRaisesRegex(ValueError, 'invalid historical distribution paths'):
             prepare_historical_distribution(self.repo, export, bundle, out, master=self.master)
+
+    def test_permanent_historical_evidence_survives_unrelated_master_advance(self):
+        export, result = self.historical_export_fixture()
+        self.assertTrue(result['all_candidates_verified'], result)
+        signer = self.master
+        bundle = self.repo / 'attestation-bundle.json'
+        bundle.write_text('test fixture only')
+        out = self.repo / 'historical-distribution'
+        real_run = subprocess.run
+        calls = []
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                calls.append(args)
+                return subprocess.CompletedProcess(args, 0)
+            return real_run(args, **kwargs)
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            report = prepare_historical_distribution(self.repo, export, bundle, out, master=signer)
+            evidence = next(out / name for name in report['assets'] if name.startswith('mad4b-component-history-'))
+            (self.repo / 'unrelated.txt').write_text('unrelated Master advance')
+            self.git('add', 'unrelated.txt')
+            self.commit()
+            master = self.git('rev-parse', 'HEAD')
+            self.git('update-ref', 'refs/remotes/origin/master', master)
+            inspection = inspect_historical_distribution(self.repo, evidence, out, master=master)
+        self.assertEqual(inspection['signer_master_sha'], signer)
+        self.assertEqual(inspection['observed_master_sha'], master)
+        self.assertEqual(inspection['source_commit_sha'], self.source)
+        self.assertTrue(inspection['signature_verified'])
+        self.assertFalse(inspection['deployment_authorized'])
+        self.assertFalse(inspection['provider_certificate_issued'])
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(calls[-1][calls[-1].index('--signer-digest')+1], signer)
+        package_asset = out / inspection['package_asset']
+        package_asset.write_bytes(b'tampered')
+        with self.assertRaisesRegex(ValueError, 'original historical package digest mismatch'):
+            inspect_historical_distribution(self.repo, evidence, out, master=master)
+        evidence.write_bytes(b'tampered')
+        with self.assertRaisesRegex(ValueError, 'historical evidence asset digest mismatch'):
+            inspect_historical_distribution(self.repo, evidence, out, master=master)
 
     def test_historical_distribution_rejects_forged_receipt_even_with_signature_stub(self):
         export, result = self.historical_export_fixture()
