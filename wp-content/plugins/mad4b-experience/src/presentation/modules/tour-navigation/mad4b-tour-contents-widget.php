@@ -128,7 +128,8 @@ final class MAD4B_Tour_Contents_Widget_Loader {
         $root=(int)apply_filters('wpml_object_id',(int)$menu->term_id,'nav_menu',true,$default);
         $base_root=(int)apply_filters('wpml_object_id',(int)$base->term_id,'nav_menu',true,$default);
         if ($root<1 || $root!==$base_root) return $items;
-        $tour=(int)get_queried_object_id();
+        $tour=function_exists('mad4b_main_tour_post_v1')?(int)(mad4b_main_tour_post_v1()?->ID??0):0;
+        if ($tour<1) return $items;
         foreach ($items as $key=>$item) {
             if (!is_object($item) || ($item->type??'')!=='custom'
                 || (int)($item->menu_item_parent??0)!==0) continue;
