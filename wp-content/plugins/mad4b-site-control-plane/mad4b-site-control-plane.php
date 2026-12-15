@@ -169,6 +169,14 @@ if ( '' !== $mad4b_scp_early_zero_touch_reason ) {
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-profile.php';
 	require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-mcp-request-scope.php';
 	MAD4B_SCP_MCP_Request_Scope::bootstrap();
+	// Native WCML preference continuity without booting management surfaces.
+	if ( 'foreign_admin_ajax' === $mad4b_scp_early_zero_touch_reason
+		&& 'wcml_switch_currency' === $mad4b_scp_early_action ) {
+		require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-profiles.php';
+		require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-context.php';
+		require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-preferences.php';
+		add_action( 'wcml_switch_currency', array( 'MAD4B_SCP_Market_Preferences', 'native_wcml_manual' ), 10, 1 );
+	}
 	unset(
 		$mad4b_scp_early_route,
 		$mad4b_scp_early_uri,
