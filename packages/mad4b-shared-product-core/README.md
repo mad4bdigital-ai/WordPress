@@ -62,3 +62,5 @@ The first live WordPress test exposed a normalized-cart-to-raw-quote mismatch: `
 **2026-12-02 source-only successor (0.1.5):** Converges the Form 6 quote asset with the native Commerce copy and preserves fallback controls unless eligible Rate/tier controls are visible and complete. Exact byte parity and isolated tests do not establish live browser or release certification.
 
 **Frozen 0.1.5 ownership:** the native parity digest records the reviewed source at snapshot creation, not ongoing equality with native Commerce. Later runtime fixes belong to the native owner; the frozen source and manifest remain unchanged. The Form 6 behavioral fixture exercises both source surfaces independently.
+
+**0.1.7 source-only successor:** records the revised WooCommerce booking configuration age-receipt continuity. The complete 0.1.6 manifest and source hashes remain immutable under `docs/snapshots/0.1.6/`. This is not deployment or live certification.

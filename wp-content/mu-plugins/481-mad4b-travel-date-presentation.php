@@ -120,6 +120,12 @@ function mad4b_shared_tours_covering_window_v1(array $window, string $language):
 add_filter('jet-engine/query-builder/types/posts-query/args',static function($args,$query){
     if(!is_array($args)||(int)($query->id??0)!==5||
         (string)($query->query_id??'')!=='tours_query_archive')return $args;
+    // Commerce 0.1.37 owns both canonical and legacy date intent. Check at
+    // execution time because MU plugins load before regular plugins.
+    // Older/disabled Commerce retains this legacy compatibility path.
+    if(function_exists('mad4b_unified_date_legacy_archive_v1')
+        && function_exists('mad4b_unified_date_enabled_v1')
+        && mad4b_unified_date_enabled_v1())return $args;
     $window=mad4b_shared_travel_date_request_v1();
     if(!$window){
         // Invalid explicit date must never turn into an unfiltered result.

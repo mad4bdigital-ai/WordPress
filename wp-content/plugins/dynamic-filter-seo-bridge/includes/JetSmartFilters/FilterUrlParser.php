@@ -34,29 +34,44 @@ final class FilterUrlParser {
 		$queryState = $this->classifyQueryParams( $query );
 		$empty = array_merge( array(
 			'active' => false, 'request_path' => $path, 'archive_path' => '', 'archive' => '', 'provider' => '', 'query_id' => '',
-			'filters' => array(), 'unknown_filters' => array(), 'malformed' => array(), 'duplicates' => array(),
+			'filters' => array(), 'filter_values' => array(), 'filter_operators' => array(), 'native_route_segments' => array(), 'multi_value_filters' => array(), 'unknown_filters' => array(), 'malformed' => array(), 'duplicates' => array(),
 		), $queryState );
 
 		$jsfPos = strpos( $path, '/jsf/' );
-		$taxPos = strpos( $path, '/tax/' );
-		if ( false === $jsfPos || false === $taxPos || $taxPos <= $jsfPos ) { return $empty; }
+		if ( false === $jsfPos ) { return $empty; }
 
 		$archivePath = '/' . trim( substr( $path, 0, $jsfPos ), '/' ) . '/';
 		$archiveBits = array_values( array_filter( explode( '/', trim( $archivePath, '/' ) ), 'strlen' ) );
 		$archive = $archiveBits ? (string) end( $archiveBits ) : '';
-		$providerStart = $jsfPos + strlen( '/jsf/' );
-		$providerRaw = trim( substr( $path, $providerStart, $taxPos - $providerStart ), '/' );
+		$segments = explode( '/', trim( substr( $path, $jsfPos + strlen( '/jsf/' ) ), '/' ) );
+		$providerRaw = (string) array_shift( $segments );
 		$provider = '';
 		$queryId = '';
-		if ( '' !== $providerRaw ) {
+		if ( preg_match( '/^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/D', $providerRaw ) ) {
 			$parts = explode( ':', $providerRaw, 2 );
 			$provider = sanitize_key( $parts[0] );
-			$queryId = isset( $parts[1] ) ? QueryId::normalize( $parts[1] ) : '';
+			$queryId = QueryId::normalize( $parts[1] );
 		}
-
-		$taxString = trim( substr( $path, $taxPos + strlen( '/tax/' ) ), '/' );
+		$filters = array(); $values = array(); $operators = array(); $multi = array(); $unknown = array(); $malformed = array(); $duplicates = array();
+		$nativeSegments = array(); $taxString = ''; $seenSegments = array();
+		// Separate native route segments instead of treating dates or page
+		// numbers as taxonomy slugs. Non-tax state stays non-authorizing.
+		if ( count( $segments ) % 2 || count( $segments ) > 16 ) { $malformed[] = 'native_route_segments_invalid'; }
+		for ( $i = 0; $i + 1 < count( $segments ); $i += 2 ) {
+			$key = $segments[$i]; $value = $segments[$i+1];
+			if ( ! in_array( $key, array( 'tax','meta','date','sort','alphabet','_s','search','pagenum','plain_query' ), true )
+				|| '' === $value || strlen( $value ) > 2000 ) { $malformed[] = 'native_route_segment_invalid'; continue; }
+			if ( 'meta' !== $key && isset( $seenSegments[$key] ) ) { $malformed[] = 'native_route_segment_duplicate:' . $key; continue; }
+			$seenSegments[$key] = true;
+			if ( 'tax' === $key ) { $taxString = $value; continue; }
+			if ( 'pagenum' === $key ) {
+				if ( ! preg_match( '/^[1-9][0-9]{0,3}$/D', $value ) ) { $malformed[] = 'native_page_invalid'; continue; }
+				$queryState['pagination_page'] = max( $queryState['pagination_page'], (int) $value );
+			}
+			$nativeSegments[] = array( 'kind'=>$key, 'value'=>$value );
+			$queryState['unsupported_query_params']['native_' . $key] = 'native_path_state';
+		}
 		$pairs = '' !== $taxString ? explode( ';', $taxString ) : array();
-		$filters = array(); $unknown = array(); $malformed = array(); $duplicates = array();
 		if ( '' === $provider ) { $malformed[] = 'missing_provider'; }
 		if ( '' === $queryId ) { $malformed[] = 'missing_or_invalid_query_id'; }
 		$allowed = $this->allowedTaxonomies();
@@ -66,17 +81,37 @@ final class FilterUrlParser {
 			if ( false === strpos( $pair, ':' ) ) { $malformed[] = sanitize_text_field( $pair ); continue; }
 			list( $taxonomyRaw, $slugRaw ) = explode( ':', $pair, 2 );
 			$taxonomy = sanitize_key( $taxonomyRaw );
-			if ( preg_match( '/[,\+|]/', $slugRaw ) ) {
-				$malformed[] = 'multi_value:' . $taxonomy;
-				continue;
+			// JetSmartFilters uses comma-separated terms, optionally ending
+			// with operator_AND or operator_IN. Never treat a marker as a slug.
+			$items = explode( ',', $slugRaw );
+			$operator = 'IN';
+			$last = end( $items );
+			if ( in_array( $last, array( 'operator_AND', 'operator_IN' ), true ) ) {
+				$operator = substr( array_pop( $items ), strlen( 'operator_' ) );
 			}
-			$slug = sanitize_title( $slugRaw );
-			if ( '' === $taxonomy || '' === $slug ) { $malformed[] = sanitize_text_field( $pair ); continue; }
+			if ( ! $items || count( $items ) > 20 || ( strlen( $slugRaw ) > 500 ) ) {
+				$malformed[] = 'term_list_invalid:' . $taxonomy; continue;
+			}
+			$slugs = array();
+			foreach ( $items as $item ) {
+				if ( '' === trim( $item ) || preg_match( '/[\+|\/:]/', $item ) || 0 === stripos( $item, 'operator_' ) ) {
+					$malformed[] = 'term_list_invalid:' . $taxonomy; continue 2;
+				}
+				$slug = sanitize_title( $item );
+				if ( '' === $slug ) { $malformed[] = 'term_list_invalid:' . $taxonomy; continue 2; }
+				$slugs[] = $slug;
+			}
+			$slugs = array_values( array_unique( $slugs ) );
+			$slug = $slugs[0];
+			if ( '' === $taxonomy ) { $malformed[] = sanitize_text_field( $pair ); continue; }
 			if ( isset( $filters[ $taxonomy ] ) || isset( $unknown[ $taxonomy ] ) ) {
 				$duplicates[ $taxonomy ] = $slug; $malformed[] = 'duplicate:' . $taxonomy; continue;
 			}
 			if ( ! in_array( $taxonomy, $allowed, true ) ) { $unknown[ $taxonomy ] = $slug; continue; }
 			$filters[ $taxonomy ] = $slug;
+			$values[ $taxonomy ] = $slugs;
+			$operators[ $taxonomy ] = $operator;
+			if ( count( $slugs ) > 1 ) { $multi[] = $taxonomy; }
 		}
 
 		return array_merge( array(
@@ -87,6 +122,10 @@ final class FilterUrlParser {
 			'provider' => $provider,
 			'query_id' => $queryId,
 			'filters' => $filters,
+			'filter_values' => $values,
+			'filter_operators' => $operators,
+			'native_route_segments' => $nativeSegments,
+			'multi_value_filters' => $multi,
 			'unknown_filters' => $unknown,
 			'malformed' => array_values( array_unique( $malformed ) ),
 			'duplicates' => $duplicates,

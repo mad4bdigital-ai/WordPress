@@ -295,7 +295,7 @@
       history.replaceState(history.state,'',next.toString());
       group.baseUrlParams=next.search;
       if(context==='rates'){
-        const native=group.filters.find(f=>Number(f.filterId)===46259);
+        const native=group.filters.find(f=>Number(f.filterId)===Number(rateDateControl()?.dataset.filterId));
         if(!native?.$dateRangeInput?.length){fallback();return;}
         const dateValue=isoDate=>isoDate.replaceAll('-','.');
         const encoded=validIntent(candidate)
@@ -557,6 +557,12 @@
       instances.forEach(x=>{if(x.root!==root)x.close();});
       draft=cloneIntent(context==='rates'&&stagedRateIntent?stagedRateIntent:state);
       opened=true;panel.hidden=false;trigger.setAttribute('aria-expanded','true');
+      // The dialog can be portalled outside the Elementor widget.
+      const brandStyle=getComputedStyle(root);
+      for(const key of ['base','ink','over','active','contrast','focus']){
+        const prop='--m4-tour-'+key;
+        panel.style.setProperty(prop,brandStyle.getPropertyValue(prop));
+      }
       panel.setAttribute('aria-modal','true');
       setPortalGeometry();
       if(popupModal)popupModal.style.setProperty('z-index','2147483002','important');
@@ -621,7 +627,7 @@
 
   function home() {
     const popupId=Number(cfg.mobilePopupId)||0;
-    const desktopForms=[...document.querySelectorAll('.elementor-element-7631225e .jet-ajax-search__form')];
+    const desktopForms=[...document.querySelectorAll('[data-mad4b-travel-date-search] .jet-ajax-search__form')];
     const popupForms=popupId>0
       ?[...document.querySelectorAll(
         '#elementor-popup-modal-'+Math.floor(popupId)+' .elementor-widget-jet-ajax-search .jet-ajax-search__form')]
@@ -838,7 +844,7 @@
     });
   }
 
-  // The original JSF #46259 widget remains mounted for query/provider
+  // The original JSF date range widget remains mounted for query/provider
   // compatibility. Only its *visible controls* are replaced; dates are
   // carried in the verified Date Intent URL and filtered server-side.
   const rateDateInitialized=new WeakSet();
@@ -858,12 +864,19 @@
       }
     });
   }
+  function rateDateControl() {
+    const ranges = [...document.querySelectorAll(
+      '.jet-date-range[data-filter-id][data-query-id="tour_rates_accordion"],'+
+      '.jet-date-range[data-filter-id][data-query-id="tour_rates"]'
+    )].filter(field=>!field.closest('[data-mad4b-date-role="native"]'));
+    const explicit = ranges.filter(field=>field.closest('[data-mad4b-date-role="rates"]'));
+    const choices = explicit.length ? explicit : ranges;
+    return choices.find(field=>field.closest('.elementor-widget-jet-smart-filters-date-range')?.getClientRects().length)
+      || (choices.length===1 ? choices[0] : null);
+  }
   function rateDateFields() {
     if(cfg.context!=='single')return;
-    const native=document.querySelector(
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates_accordion"],'+
-      '.jet-date-range[data-filter-id="46259"][data-query-id="tour_rates"]'
-    );
+    const native=rateDateControl();
     if(!native)return;
     const widget=native.closest('.elementor-widget-jet-smart-filters-date-range');
     if(!widget)return;
@@ -906,7 +919,7 @@
     const group=widget.parentElement;
     const selects=group?[...group.children].filter(node=>
       node.matches?.('.elementor-widget-jet-smart-filters-select')):[];
-    if(group&&selects.length>=2&&!group.querySelector('.mad4b-rate-filter-row')){
+    if(group&&!group.querySelector('.mad4b-rate-filter-row')){
       const toolbar=document.createElement('div');
       toolbar.className='mad4b-rate-filter-row';
       toolbar.setAttribute('role','group');
@@ -920,7 +933,8 @@
         applyDateIntent('rates',stagedRateIntent||state);
       });
       group.insertBefore(toolbar,widget);
-      toolbar.append(widget,selects[0],selects[1],apply);
+      toolbar.append(widget,...selects.slice(0,2),apply);
+      toolbar.dataset.mad4bSelectCount=String(Math.min(selects.length,2));
       note.classList.add('mad4b-rate-filter-help');
       group.insertBefore(note,toolbar.nextSibling);
       group.classList.add('mad4b-unified-rate-toolbar-host');

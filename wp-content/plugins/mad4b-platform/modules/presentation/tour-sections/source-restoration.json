@@ -1,0 +1,27 @@
+{
+  "contract": "mad4b.tour-sections.source-restoration.v1",
+  "source": "ARE and ETG staging native presentation owner; Central legacy owners preserved",
+  "files": {
+    "loader.php": "49de643554fe817b63f2b497eb110589fbae8761",
+    "mad4b-nile-program-itinerary-bridge-v1.php": "8aa8d2f8180c603baf73249ce1ad35ea54738447",
+    "mad4b-nile-program-itinerary/conditions.php": "673503b230c7a0155c75bb9d44fe6c8331552426",
+    "mad4b-tour-watermark-guard.php": "3ff8e5408f93636138fec480e4b887a5578f6a71",
+    "mad4b-tour-photo-quality.php": "f0ca156a2dd710c0c0ef7536117cbf10fd6d16bd",
+    "mad4b-tour-story-gallery.php": "2cce1c34e99f11a0c7c4cda2d332d6cd6b82072f",
+    "mad4b-uael-tour-gallery-addon.php": "597a700d95360c87e4838ba5f490e9ccbb03258b",
+    "assets/sections.css": "0cab6b27412a1811950bb0fe55c6c02beb55587e",
+    "mad4b-gallery-itinerary-policy-v1.php": "cd0f8a3b785531c49af6c5b488a53727411bccc7",
+    "mad4b-gallery-cruise-content-coverage-v1.php": "eb0a989ca66dc5174c8d8fa8a911b87cb424c766",
+    "mad4b-tour-photo-quality/weighted-coverage.php": "40144ba19f809f5be0fa183832ad6ffe45b48836",
+    "assets/mad4b-tour-story-gallery.1.2.0-20261111.js": "2acee313800064b537e7b9a80b10f65b73e9fc84",
+    "assets/mad4b-tour-story-gallery.css": "7bdb4c62182f2588b41b64e2b11ebe9a834277b7",
+    "assets/mad4b-uael-tour-addon-v2-6-20261112.css": "24a730cca23274a73316f2810c2df1f5c7bbc813",
+    "assets/mad4b-uael-tour-addon-v2-8-20261112.js": "b544e8200ff7bd6b84c6ce0a283a75913d840d31",
+    "photo-quality-runtime.php": "fb8759163452b1f5da599c3ee4bc4d878cfb60dc"
+  },
+  "photo_quality_schedule": "Native hooks retain existing recurrence; new scheduling uses the site policy filter. Existing MU owner remains authoritative when loaded.",
+  "original_source_blobs": {
+    "loader.php": "ee62ea01574c51a00f62660c4cb023fad04c7fad",
+    "mad4b-uael-tour-gallery-addon.php": "0d2aad7ceb0a2489ca8a768dc3ef7e889d55e176"
+  }
+}

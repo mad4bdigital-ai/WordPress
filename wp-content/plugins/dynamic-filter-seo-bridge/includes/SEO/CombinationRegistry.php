@@ -12,6 +12,7 @@ final class CombinationRegistry {
 
 	public function evaluate( array $context ): array {
 		$filters = (array) ( $context['filters'] ?? array() );
+		if ( ! empty( $context['multi_value_filters'] ) ) { return array('contract'=>'etg.dfsb.combination-authority.v2','canonical_contract'=>'dfsb.combination-authority.v2','required'=>true,'approved'=>false,'signature'=>'','legacy_signature'=>'','taxonomy_set'=>ProfileRegistry::taxonomySetSignature( $filters ),'source'=>'multi_value_state_non_authorizing'); }
 		$profile = (array) ( $context['profile'] ?? array() );
 		$count = count( $filters );
 		$requires = $count > 1 || ( 1 === $count && ! empty( $profile['require_exact_for_single'] ) );

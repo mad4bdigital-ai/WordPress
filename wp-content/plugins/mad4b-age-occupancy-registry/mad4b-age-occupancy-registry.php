@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Age-Aware Occupancy Registry
  * Description: Brand-neutral, read-only age bands and occupancy policy resolution; legacy booking prices remain authoritative.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires PHP: 8.1
  */
 if (!defined('ABSPATH')) exit;

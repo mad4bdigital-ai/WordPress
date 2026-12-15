@@ -11471,6 +11471,159 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1273-archive-dfsb",
+      "semantic_unit": "Native multilingual archive, date/count integration, SEO isolation and regression tests",
+      "revert_boundary": "Revert archive state, parser, provider count and presentation changes with associated PHP/JS regressions; preserve native Commerce eligibility and publication boundaries.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/dynamic-filter-seo-bridge/CHANGELOG.md",
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/js/ajax-filter-state.js",
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/js/dfsb-wpml-filter-switcher.js",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Bootstrap.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/JetSmartFilters/AjaxFilterStateParser.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/JetSmartFilters/FilterUrlParser.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Presentation/PresentationResolver.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/CombinationRegistry.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/IndexingPolicy.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/JetEngineResultCountAdapter.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/PublicationRegistry.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/SEO/ResultCountResolver.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/WPML/LanguageResolver.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/ajax-request-lifecycle.test.js",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/profile-blueprint-smoke.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-language-switch-early.test.js"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-native-query-batch",
+      "semantic_unit": "Native read-only JetEngine query batch preview CI and contract",
+      "revert_boundary": "Revert preview workflow and regression alongside the native query adapter/planner change; retain governed read-only authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/native-query-batch-preview.yml",
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-component-source-intake",
+      "semantic_unit": "Component certification intake, provider transition and source candidate tooling",
+      "revert_boundary": "Revert source intake and transition tooling with its regressions; retain original source pins, independent certification and authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        "ops/provider-source-transition/audit_consumer_readiness.py",
+        "ops/provider-source-transition/test_consumer_readiness.py",
+        "tools/mad4b-cross-plugin-candidates.py",
+        "tools/mad4b-cross-plugin-certification-review.py",
+        "tools/master_component_certification_intake.py",
+        "tools/test_independent_component_handoff.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-shared-booking-core",
+      "semantic_unit": "Shared Product Core booking adapter and predecessor snapshot evidence",
+      "revert_boundary": "Revert booking adapter successor together with its versioned source evidence; preserve predecessor bytes, booking contracts and independent qualification.",
+      "certification": "exact_head",
+      "path_globs": [
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.6/release-manifest.json",
+        "packages/mad4b-shared-product-core/docs/snapshots/0.1.6/source-files.sha256",
+        "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/woocommerce-booking-configuration.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-hotpath-history",
+      "semantic_unit": "Hotpath performance history analysis and tests",
+      "revert_boundary": "Revert performance history tooling and associated regression together; retain measurements and original runtime authorization.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/test_hotpath_performance_history.py",
+        "tools/hotpath_performance_history.py"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-commerce-widget-age-date",
+      "semantic_unit": "Native Commerce widgets, age continuity and date binding regressions",
+      "revert_boundary": "Revert native controls and regression fixtures with the corresponding age/date integration; preserve booking and eligibility policy.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-age-occupancy-registry/tests/native-form-discovery-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/modules/presentation/tour-widget-controls.php",
+        "wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/tour-widget-controls-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/unified-date-semantic-binding.test.js"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-platform-brand-faq",
+      "semantic_unit": "Native brand controls and portable FAQ presentation",
+      "revert_boundary": "Revert brand controls, assets and FAQ owner integration with corresponding tests; retain dynamic brand ownership and original content.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/assets/tour-brand.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-taxonomy-faq-runtime.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-brand-controls.php",
+        "wp-content/plugins/mad4b-platform/tests/tour-brand-controls-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-platform-tour-sections",
+      "semantic_unit": "Native tour gallery, itinerary, cruise and photo quality ownership",
+      "revert_boundary": "Revert tour section source, assets, loader, restoration evidence and tests as a unit; preserve original photo content and scheduler ownership.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/assets/mad4b-tour-story-gallery.1.2.0-20261111.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/assets/mad4b-tour-story-gallery.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/assets/mad4b-uael-tour-addon-v2-6-20261112.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/assets/mad4b-uael-tour-addon-v2-8-20261112.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/assets/sections.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/loader.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-gallery-cruise-content-coverage-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-gallery-itinerary-policy-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-nile-program-itinerary-bridge-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-nile-program-itinerary/conditions.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-photo-quality.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-photo-quality/weighted-coverage.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-story-gallery.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-watermark-guard.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-uael-tour-gallery-addon.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/photo-quality-runtime.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/source-restoration.json",
+        "wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php",
+        "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php",
+        "wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1273-control-plane-dfsb",
+      "semantic_unit": "Control Plane DFSB version transition and runtime regression",
+      "revert_boundary": "Revert exact reviewed version compatibility and matching source/runtime regressions together; retain existing provider and mutation certification.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.25 — Native WPML archive scope matching
+
+- Discover active WPML archive language prefixes lazily through the existing language resolver, preserving external providers and exact route constraints.
+- Add regression coverage for active, unknown, removed and nested language prefixes.
+- Resolve translated terms inside the target WPML context, verify term and taxonomy identity, and restore the caller language.
+- Preserve comma-separated native JSF direct-route term sets and AND/IN operators for presentation; reject malformed lists. Multi-term direct routes do not inherit legacy single-term count, combination or indexing authority.
+- Exercise live-source multilingual term identity and direct-route parsing, with isolated regression coverage for SSR/AJAX presentation and publication separation.
+- Qualify direct multi-term counts only from the observed native provider request, with exact term identities, AND/IN and child-term semantics, rejecting synthetic, stale, incomplete and extra-filter states. Keep multi-term count evidence separate from SEO authorization.
+- Align native AJAX AND child-term behavior and reject duplicate operator markers; count parity checked against real Central Query Builder data in six languages for single- and dual-taxonomy combinations.
+- Separate mixed native route segments from taxonomy terms; keep unqualified date, meta, sort and pagination count states non-authorizing.
+- Preserve public canonical commerce Date Intent query parameters and legacy travel_date across WPML locale transitions, without copying unrelated parameters or stale pagination; provider-side validation remains unchanged.
+- Use the native Commerce date eligibility projection for qualified canonical date counts; intersect exact localized eligible tour IDs with the existing Query Builder. Reject stale, unsupported and synthetic state; keep date counts presentation-only.
+- Extend the same native projection to exact legacy date windows and date-only archive states, validating the observed provider and exact synthetic meta pair. Count-only presentation leaves taxonomy-derived titles and media unchanged; conflicting or additional unqualified state remains unavailable.
+
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
 - Render explicitly marked archive headings from validated native context; no hardcoded query or template identity.

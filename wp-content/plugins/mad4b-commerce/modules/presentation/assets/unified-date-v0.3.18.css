@@ -36,8 +36,8 @@
 .mad4b-ud--archive .mad4b-ud__trigger{min-height:45px}
 /* Fluent Forms keeps its own Flatpickr instance and validation. Theme only. */
 body .fluent_form_6~.flatpickr-calendar .flatpickr-day.selected,
-body .flatpickr-calendar .flatpickr-day.selected{background:#bc9146;border-color:#bc9146}
-body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:#173e4a}
+body .flatpickr-calendar .flatpickr-day.selected{background:var(--e-global-color-accent,Highlight);border-color:var(--e-global-color-accent,Highlight)}
+body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:var(--e-global-color-primary,CanvasText)}
 .mad4b-ud:dir(rtl) .mad4b-ud__trigger{text-align:right}
 @media(max-width:767px){
  .mad4b-ud-search-form{flex-wrap:wrap!important}
@@ -47,20 +47,20 @@ body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:#173e4
 }
 
 /* Wayfa search parity: Travel Dates is a third input, not a primary button. */
-.elementor-element-7631225e form.jet-ajax-search__form.mad4b-ud-search-form .jet-ajax-search__fields-holder{
+[data-mad4b-travel-date-search] form.jet-ajax-search__form.mad4b-ud-search-form .jet-ajax-search__fields-holder{
  display:flex!important;align-items:center!important;gap:10px!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;
 }
-.elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
  flex:1 1 0!important;min-width:0!important;width:auto!important;
 }
-.elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__categories{
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__categories{
  flex:0 1 190px!important;min-width:140px!important;max-width:200px!important;width:auto!important;margin:0!important;
 }
-.elementor-element-7631225e .mad4b-ud-search-form .mad4b-ud--home{
+[data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud--home{
  flex:0 1 210px!important;width:210px!important;min-width:172px!important;max-width:230px!important;
  align-self:center!important;margin:0!important;position:relative;z-index:99;
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger{
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger{
  -webkit-appearance:none!important;appearance:none!important;display:flex!important;
  align-items:center!important;justify-content:space-between!important;
  width:100%!important;height:43px!important;min-height:43px!important;max-height:43px!important;
@@ -72,43 +72,43 @@ body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:#173e4
  text-align:start!important;white-space:nowrap!important;box-shadow:none!important;text-shadow:none!important;
  transform:none!important;cursor:pointer!important;overflow:hidden!important;
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger:hover,
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger[aria-expanded="true"]{
- background:#fff!important;color:#173e4a!important;border-color:var(--ud-gold)!important;
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger:hover,
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger[aria-expanded="true"]{
+ background:#fff!important;color:var(--e-global-color-primary,CanvasText)!important;border-color:var(--ud-gold)!important;
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger:focus-visible{
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home button.mad4b-ud__trigger:focus-visible{
  outline:2px solid var(--ud-gold)!important;outline-offset:2px!important;
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__summary{
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__summary{
  font-size:13px!important;line-height:1.3!important;font-weight:400!important;
  flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__icon{
- width:16px!important;height:16px!important;display:inline-flex;flex:none;color:#173e4a;
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__icon{
+ width:16px!important;height:16px!important;display:inline-flex;flex:none;color:var(--e-global-color-primary,CanvasText);
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__chevron{
- width:13px!important;height:13px!important;display:inline-flex;flex:none;color:#173e4a;
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__chevron{
+ width:13px!important;height:13px!important;display:inline-flex;flex:none;color:var(--e-global-color-primary,CanvasText);
 }
-:is(.elementor-element-7631225e, .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__trigger svg{
+:is([data-mad4b-travel-date-search], .elementor-popup-modal .elementor-widget-jet-ajax-search) .mad4b-ud-search-form .mad4b-ud--home .mad4b-ud__trigger svg{
  display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
 }
 @media(max-width:767px){
- .elementor-element-7631225e form.jet-ajax-search__form.mad4b-ud-search-form .jet-ajax-search__fields-holder{
+ [data-mad4b-travel-date-search] form.jet-ajax-search__form.mad4b-ud-search-form .jet-ajax-search__fields-holder{
   flex-wrap:wrap!important;align-items:stretch!important;gap:8px!important;min-width:0!important;
  }
- .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
+ [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
   flex:1 1 100%!important;max-width:100%!important;
  }
- .elementor-element-7631225e .mad4b-ud-search-form .mad4b-ud--home{
+ [data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud--home{
   flex:1 1 54%!important;width:auto!important;min-width:140px!important;max-width:none!important;margin:0!important;
  }
- .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__categories{
+ [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__categories{
   flex:1 1 40%!important;min-width:115px!important;max-width:none!important;
  }
 }
 @media(max-width:340px){
- .elementor-element-7631225e .mad4b-ud-search-form .mad4b-ud--home,
- .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__categories{
+ [data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud--home,
+ [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__categories{
   flex:1 1 100%!important;width:100%!important;
  }
 }
@@ -123,7 +123,7 @@ body .flatpickr-calendar .flatpickr-day.today:not(.selected){border-color:#173e4
 }
 .mad4b-date-filter-section .mad4b-ud--archive{position:relative;margin:0;width:100%;min-width:0;max-width:100%}
 .mad4b-date-filter-section .mad4b-ud--archive .mad4b-ud__trigger{
- background:#fff!important;color:#173e4a!important;border:1px solid #dce4e7!important;
+ background:#fff!important;color:var(--e-global-color-primary,CanvasText)!important;border:1px solid #dce4e7!important;
  min-height:44px;max-width:100%;font-size:13px!important;font-weight:400!important;
  padding:9px 12px;border-radius:10px!important;box-shadow:none!important;text-transform:none!important;
  display:flex;align-items:center;gap:9px;
@@ -241,7 +241,7 @@ body.mad4b-ud-dialog-open{overflow:hidden!important}
   text-transform:none!important;white-space:nowrap;
 }
 :is(body > .mad4b-ud__panel, .elementor-popup-modal .mad4b-ud__panel) .mad4b-ud__apply{
-  background:var(--ud-gold)!important;color:#fff!important;
+  background:var(--m4-tour-active,var(--ud-gold))!important;color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
   border:1px solid var(--ud-gold)!important;
 }
 :is(body > .mad4b-ud__panel, .elementor-popup-modal .mad4b-ud__panel) .mad4b-ud__close:focus-visible,
@@ -266,7 +266,7 @@ body.mad4b-ud-dialog-open{overflow:hidden!important}
 :is(body > .mad4b-ud__panel, .elementor-popup-modal .mad4b-ud__panel).mad4b-ud__panel--fixed .mad4b-ud__selection{grid-template-columns:minmax(0,1fr)}
 
 /* Tour Prices / Query Builder 310 — Unified Date field facade v0.2.5.
-   Original JSF #46259 stays mounted for provider compatibility, but not duplicated visually. */
+   Original JSF date range stays mounted for provider compatibility, but not duplicated visually. */
 body.single-tours-and-activities .elementor-widget-jet-smart-filters-date-range.mad4b-ud-rate-filter-ready{
   order:-10!important;flex:0 0 100%!important;
   width:100%!important;max-width:100%!important;min-width:0!important;
@@ -296,7 +296,7 @@ body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger{
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger:hover,
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger[aria-expanded="true"]{
   border-color:var(--e-global-color-accent,#bc9146)!important;
-  background:#fff!important;color:#173e4a!important;
+  background:#fff!important;color:var(--e-global-color-primary,CanvasText)!important;
 }
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
   flex:1;min-width:0;font-size:14px!important;line-height:1.4;
@@ -305,7 +305,7 @@ body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__icon,
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__chevron{
   display:flex;align-items:center;justify-content:center;flex:none;
-  width:16px;height:16px;color:#174b56;
+  width:16px;height:16px;color:var(--e-global-color-primary,CanvasText);
 }
 body.single-tours-and-activities .mad4b-ud-rate-select svg{
   display:block;width:100%;height:100%;fill:none;stroke:currentColor;
@@ -334,7 +334,7 @@ body.single-tours-and-activities .mad4b-ud-rate-select button.mad4b-ud__trigger{
   font:400 13px/1.35 inherit!important;font-family:inherit!important;
   font-size:13px!important;font-weight:400!important;
   letter-spacing:normal!important;text-transform:none!important;
-  color:#173e4a!important;box-shadow:none!important;
+  color:var(--e-global-color-primary,CanvasText)!important;box-shadow:none!important;
   border:1px solid #d8e2e5!important;border-radius:10px!important;
   text-align:start!important;white-space:nowrap!important;
 }
@@ -344,7 +344,7 @@ body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
 }
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger:hover,
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger:focus-visible{
-  background:#fff!important;border-color:#bc9146!important;
+  background:#fff!important;border-color:var(--e-global-color-accent,Highlight)!important;
 }
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__trigger svg{
   width:100%!important;height:100%!important;display:block!important;
@@ -405,7 +405,7 @@ body.single-tours-and-activities .mad4b-rate-filter-row .jet-select__control{
   font-family:inherit!important;
   font-size:13px!important;
   font-weight:400!important;
-  color:#173e4a!important;
+  color:var(--e-global-color-primary,CanvasText)!important;
   box-shadow:none!important;
 }
 body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-apply{
@@ -418,10 +418,10 @@ body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-app
   min-height:44px!important;
   margin:0!important;
   padding:0 14px!important;
-  border:1px solid #b88d43!important;
+  border:1px solid var(--e-global-color-accent,Highlight)!important;
   border-radius:10px!important;
-  background:#b88d43!important;
-  color:#fff!important;
+  background:var(--m4-tour-base,var(--e-global-color-primary,CanvasText))!important;
+  color:var(--m4-tour-ink,white)!important;
   font:600 13px/1.3 inherit!important;
   font-family:inherit!important;
   font-size:13px!important;
@@ -432,8 +432,9 @@ body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-app
   cursor:pointer!important;
 }
 body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-apply:hover{
-  background:#a47932!important;
-  border-color:#a47932!important;
+  background:var(--m4-tour-over,var(--e-global-color-accent,Highlight))!important;
+  color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
+  border-color:var(--e-global-color-accent,Highlight)!important;
 }
 body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-apply:disabled{
   opacity:.68!important;
@@ -441,7 +442,7 @@ body.single-tours-and-activities .mad4b-rate-filter-row button.mad4b-ud-rate-app
 }
 body.single-tours-and-activities .mad4b-rate-filter-row button:focus-visible,
 body.single-tours-and-activities .mad4b-rate-filter-row select:focus-visible{
-  outline:2px solid #b88d43!important;
+  outline:2px solid var(--e-global-color-accent,Highlight)!important;
   outline-offset:2px!important;
 }
 body.single-tours-and-activities .mad4b-rate-filter-help{
@@ -494,7 +495,7 @@ body.single-tours-and-activities .mad4b-ud-active-date .mad4b-ud-active-remove:h
   background:rgba(20,56,68,.09);
 }
 body.single-tours-and-activities .mad4b-ud-active-date .mad4b-ud-active-remove:focus-visible{
-  outline:2px solid #b88d43;outline-offset:2px;
+  outline:2px solid var(--e-global-color-accent,Highlight);outline-offset:2px;
 }
 
 
@@ -518,8 +519,8 @@ body.single-tours-and-activities .mad4b-rate-filter-row .mad4b-ud-rate-apply:dis
 }
 body.single-tours-and-activities .mad4b-date-form-review:not([hidden]){
   display:block!important;margin:7px 0 12px;
-  padding:9px 12px;border-left:3px solid #b88d43;
-  border-radius:7px;background:#fff8eb;color:#794a18;
+  padding:9px 12px;border-left:3px solid var(--e-global-color-accent,Highlight);
+  border-radius:7px;background:#fff8eb;color:var(--e-global-color-primary,CanvasText);
   font:500 12px/1.5 inherit;font-family:inherit;font-size:12px;line-height:1.5;
 }
 body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
@@ -530,23 +531,23 @@ body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
 /* Reveal the existing single home hero search on phones; do not clone forms. */
 @media(max-width:767px){
  body.home .elementor-element-72c3a0b.elementor-hidden-mobile{display:block!important}
- body.home .elementor-element-7631225e form.jet-ajax-search__form.mad4b-ud-search-form{
+ body.home [data-mad4b-travel-date-search] form.jet-ajax-search__form.mad4b-ud-search-form{
   display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
   align-items:stretch!important;width:100%!important;max-width:100%!important;gap:9px!important
  }
- body.home .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__fields-holder{
+ body.home [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__fields-holder{
   display:flex!important;flex-wrap:wrap!important;gap:8px!important;width:100%!important;min-width:0!important
  }
- body.home .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
+ body.home [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__field-wrapper{
   flex:1 1 100%!important;min-width:0!important
  }
- body.home .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__categories{
+ body.home [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__categories{
   flex:1 1 140px!important;min-width:0!important;max-width:none!important
  }
- body.home .elementor-element-7631225e .mad4b-ud-search-form .mad4b-ud--home{
+ body.home [data-mad4b-travel-date-search] .mad4b-ud-search-form .mad4b-ud--home{
   flex:1 1 170px!important;min-width:0!important;width:auto!important;max-width:none!important
  }
- body.home .elementor-element-7631225e .mad4b-ud-search-form .jet-ajax-search__submit{
+ body.home [data-mad4b-travel-date-search] .mad4b-ud-search-form .jet-ajax-search__submit{
   width:100%!important
  }
 }
@@ -575,4 +576,15 @@ body .elementor-popup-modal.mad4b-ud-popup-host {
     margin:12px auto 0!important;
     justify-content:center!important;
   }
+}
+
+@media(min-width:768px){
+ body.single-tours-and-activities .mad4b-rate-filter-row[data-mad4b-select-count="0"]{grid-template-columns:minmax(0,1fr) auto!important}
+ body.single-tours-and-activities .mad4b-rate-filter-row[data-mad4b-select-count="1"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important}
+}
+
+body .mad4b-ud__panel .flatpickr-calendar .flatpickr-day.selected,
+body .mad4b-ud__panel .mad4b-ud__modes button.is-active{
+ background:var(--m4-tour-active,var(--e-global-color-accent,Highlight))!important;
+ color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
 }

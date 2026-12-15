@@ -57,6 +57,8 @@ jobs:
           done
           php tests/native-navigation-widget-source-hermetic.php
           php tests/test_mad4b_portable_archive_assets.php
+          php tests/test_mad4b_portable_archive_assets.php mu
+          php tests/test_mad4b_portable_archive_assets.php native-no-helper
       - name: Verify full brand profile ownership and historical adapter
         run: |
           set -eu

@@ -37,6 +37,43 @@ final class AjaxFilterStateParser {
         $unknown = array();
         $malformed = $this->limitReasons;
         $unsupported = $this->unsupportedFilterProps( $query );
+        // The browser sends date URL state for presentation identity only.
+        // Until the Commerce provider attests the full count, never return
+        // a taxonomy-only count for a date-constrained request.
+        $requestUri = (string) ( $payload['request_path'] ?? '' );
+        $dateParams = array();
+        parse_str( (string) parse_url( $requestUri, PHP_URL_QUERY ), $dateParams );
+        foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $dateKey ) {
+            if ( array_key_exists( $dateKey, $dateParams ) ) { $unsupported[] = 'commerce_date_intent_unqualified'; break; }
+        }
+        if ( false !== strpos( $requestPath, '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:' ) ) {
+            $unsupported[] = 'commerce_date_intent_unqualified';
+        }
+        $commerceDateParams = array_intersect_key( $dateParams, array_flip( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) ) );
+        // An explicit clear or conflicting native query is not a qualified date.
+        $dateConflict = array_key_exists( 'mad4b_date_clear', $query );
+        foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $key ) {
+            if ( ! array_key_exists( $key, $query ) ) { continue; }
+            if ( ! isset( $commerceDateParams[$key] ) || $query[$key] !== $commerceDateParams[$key] ) { $dateConflict = true; }
+            else { $unsupported = array_values( array_diff( $unsupported, array( 'unknown_query_prop_' . $key ) ) ); }
+        }
+        $legacyKey = '_meta_query_advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end|date';
+        $legacyMarker = '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
+        $legacyPresent = false !== strpos( $requestPath, $legacyMarker );
+        if ( $legacyPresent || array_key_exists( $legacyKey, $query ) ) {
+            $legacyValue = $query[$legacyKey] ?? null;
+            $pathValue = null;
+            if ( $legacyPresent && 1 === substr_count( $requestPath, $legacyMarker ) ) {
+                $pathValue = explode( '/', explode( $legacyMarker, $requestPath, 2 )[1], 2 )[0];
+            }
+            $otherMeta = array_filter( $query, static function($k)use($legacyKey){return is_string($k)&&0===strpos($k,'_meta_query_')&&$k!==$legacyKey;}, ARRAY_FILTER_USE_KEY );
+            if ( !$dateConflict && !$commerceDateParams && !$otherMeta && is_string($legacyValue) && $legacyValue!=='' && (!$legacyPresent || $pathValue===$legacyValue) ) {
+                $commerceDateParams = array( 'legacy_archive_date'=>$legacyValue );
+                $unsupported = array_values( array_diff( $unsupported, array('native_meta_query') ) );
+                $unsupported[] = 'commerce_date_intent_unqualified';
+            } else { $commerceDateParams = array(); $unsupported[] = 'commerce_date_intent_unqualified'; }
+        } elseif ( $dateConflict ) { $commerceDateParams = array(); $unsupported[] = 'commerce_date_intent_unqualified'; }
+        $unsupported = array_values( array_unique( $unsupported ) );
 
         $taxQuery = is_array( $query['tax_query'] ?? null ) ? (array) $query['tax_query'] : array();
         if ( $taxQuery ) { $this->inspectTaxQueryLogic( $taxQuery, $malformed ); }
@@ -99,6 +136,7 @@ final class AjaxFilterStateParser {
             'unknown_filters' => $unknown,
             'malformed' => $malformed,
             'unsupported_filter_props' => $unsupported,
+            'commerce_date_params' => $commerceDateParams,
             'presentation_state_complete' => $presentationStateComplete,
             'filtered_query_complete' => $filteredQueryComplete,
             'filtered_query' => $filteredQuery,
@@ -132,11 +170,14 @@ final class AjaxFilterStateParser {
                 continue;
             }
             $operator = 'IN';
+            $operatorSeen = false;
             $termItems = array();
             foreach ( (array) $items as $item ) {
                 if ( is_array( $item ) || is_object( $item ) ) { $malformed[] = 'native_tax_value_malformed:' . $taxonomy; continue 2; }
                 $text = trim( (string) $item );
                 if ( 0 === stripos( $text, 'operator_' ) ) {
+                    if ( $operatorSeen ) { $malformed[] = 'duplicate_native_operator:' . $taxonomy; continue 2; }
+                    $operatorSeen = true;
                     $candidate = strtoupper( str_replace( '_', ' ', substr( $text, strlen( 'operator_' ) ) ) );
                     $candidate = preg_replace( '/\s+/', ' ', $candidate );
                     $operator = is_string( $candidate ) ? trim( $candidate ) : '';
@@ -156,7 +197,7 @@ final class AjaxFilterStateParser {
                 'field' => 'slug',
                 'terms' => $terms,
                 'operator' => $operator,
-                'include_children' => true,
+                'include_children' => 'AND' !== $operator,
             );
         }
         return $safe;

@@ -10,10 +10,49 @@ final class MAD4B_Age_Fluent_Forms {
   return filter_var($n,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>50]])!==false?(int)$n:50;
  }
  public static function forms(){
-  $configured=get_option(self::OPTION,[]);
+  // Explicit local settings (including an empty array) always win.
+  $configured=get_option(self::OPTION,null);
+  if($configured===null)$configured=self::discover_forms();
   if(!is_array($configured))$configured=[];
   $result=apply_filters('mad4b/age_occupancy/fluent_forms',$configured);
   return is_array($result)?$result:[];
+ }
+
+ /**
+  * Read-only default for the canonical published tour request field schema.
+  * Never infer generic numeric field meanings, modify a form or save an option.
+  */
+ public static function discover_forms(): array {
+  if(!class_exists('\FluentForm\App\Models\Form'))return [];
+  static $found=null;
+  if($found!==null)return $found;
+  $found=[];
+  try {
+   $rows=\FluentForm\App\Models\Form::where('status','published')->get(['id','form_fields']);
+   $result=[];
+   foreach($rows as $form){
+    $id=absint($form->id??0);
+    if(!$id)continue;
+    $fields=$form->form_fields??null;
+    if(is_string($fields))$fields=json_decode($fields,true);
+    if(!is_array($fields)||!is_array($fields['fields']??null))continue;
+    $names=[];
+    $walk=static function($node)use(&$walk,&$names){
+     if(!is_array($node))return;
+     if(is_string($node['attributes']['name']??null)){
+      $name=$node['attributes']['name'];
+      $names[$name][]=($node['element']??null)==='input_number'&&($node['attributes']['type']??null)==='number';
+     }
+     foreach($node as $v)if(is_array($v))$walk($v);
+    };
+    $walk($fields['fields']);
+    if(($names['no_of_adults']??[])!==[true]||($names['no_of_children']??[])!==[true]||($names['no_of_infants']??[])!==[true])continue;
+    if(isset($names['mad4b_age_contract'])||isset($names['mad4b_child_ages'])||isset($names['mad4b_infant_ages']))continue;
+    $result[$id]=['children'=>'no_of_children','infants'=>'no_of_infants','strict'=>true,'context_mode'=>'adaptive'];
+   }
+   $found=$result;
+  }catch(\Throwable $e){return [];}
+  return $found;
  }
 
  public static function config($form){
