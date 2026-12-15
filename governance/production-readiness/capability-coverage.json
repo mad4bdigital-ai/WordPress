@@ -10575,6 +10575,50 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-lifecycle.php",
+      "source_blob_sha": "e31cd8d7d786f343451d561c01c34358056b439f",
+      "prior_source_blob_sha": "299ae31217535ed7ba60d3ce4f1038eb1bb3e610",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-lifecycle-admission-hermetic.php"
+      ],
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bind the certificate and deployment preview to the exact original reviewed archive SHA256. Official Master requires a canonical pin; mismatch blocks both lifecycle and direct planner. Legacy pinned records must match; legacy records without pins retain original independent checks. Existing provider certificate and operation approval remain required.",
+      "coverage_reuse_rationale": "Existing controls remain binding. No new certificate, release approval or deployment authority.",
+      "execution_note": "Original lifecycle gates, 28 hermetic checks and direct deployment fixture passed on isolated VPS exact source 687d6091902d81a8b0bebc25b73cb7b968df6175; final-head CI remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-deployment.php",
+      "source_blob_sha": "7b4574dca9b9c1b141144fdc0d0eb69a508f9e2a",
+      "prior_source_blob_sha": "77ac774917a6ca6f5623ef9fe41fb690d485a25a",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-regressions.py"
+      ],
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bind the certificate and deployment preview to the exact original reviewed archive SHA256. Official Master requires a canonical pin; mismatch blocks both lifecycle and direct planner. Legacy pinned records must match; legacy records without pins retain original independent checks. Existing provider certificate and operation approval remain required.",
+      "coverage_reuse_rationale": "Existing controls remain binding. No new certificate, release approval or deployment authority.",
+      "execution_note": "Original lifecycle gates, 28 hermetic checks and direct deployment fixture passed on isolated VPS exact source 687d6091902d81a8b0bebc25b73cb7b968df6175; final-head CI remains required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
       "source_blob_sha": "0fcbae6f90196925b18b241de087c68c288b7561",
       "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
