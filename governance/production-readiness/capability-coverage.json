@@ -10575,6 +10575,27 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "2933d94e5ad08e7ce3607e4528dbe8d5b82da4d5",
+      "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact version-only bootstrap successor 0.4.180 to 0.4.183: byte comparison against immutable PR base confirms only two numeric release markers changed. Historic delivery evidence remains immutable.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
+      "execution_note": "Exact byte comparison completed; existing numeric successor regression and G9 historical delivery validation required. No live qualification or owner approval inferred."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-lifecycle.php",
       "source_blob_sha": "e31cd8d7d786f343451d561c01c34358056b439f",
       "prior_source_blob_sha": "299ae31217535ed7ba60d3ce4f1038eb1bb3e610",

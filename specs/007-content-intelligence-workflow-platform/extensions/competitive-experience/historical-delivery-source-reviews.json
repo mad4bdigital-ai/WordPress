@@ -6,6 +6,44 @@
   "description": "Exact repository-source evidence only; never an owner or site authorization.",
   "reviewed_sources": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "36860fd9abd210acba48fc8ed657a7ac0b59e7ee",
+      "prior_source_blob_sha": "4e9798fc2cf6a62e9bad9c7bc64a3b68a958ec2f",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.180 to 0.4.183; full source comparison confirms no other changes. Immutable historical delivery manifests preserved. Non-authorizing CI review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "ff0e2b52029d8fefa085d92b7eb129629981eb55",
+      "prior_source_blob_sha": "4d4ddcb6887f7e7fb6671df8f67c7e52d85e494b",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.180 to 0.4.183; full source comparison confirms no other changes. Immutable historical delivery manifests preserved. Non-authorizing CI review only."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
       "source_blob_sha": "c8184ba0156a7a913b1eb65f48b9f791034cb01f",
       "prior_source_blob_sha": "4d4ddcb6887f7e7fb6671df8f67c7e52d85e494b",
