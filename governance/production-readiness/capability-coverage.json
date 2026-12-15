@@ -36845,8 +36845,7 @@
       ],
       "regression_tests": [
         "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+        "tests/native_runtime_diagnostics_contract.py"
       ],
       "review_rationale": "Exact 0.4.184 to 0.4.185 release-marker-only successor; full byte comparison and version regression verified. Original archives unchanged; no production authorization.",
       "owner_role": "Technical CI-only source review",
