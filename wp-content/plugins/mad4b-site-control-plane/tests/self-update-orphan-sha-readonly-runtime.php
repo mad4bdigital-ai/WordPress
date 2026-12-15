@@ -42,6 +42,11 @@ register_shutdown_function(static function() use($fixture) {unlink($fixture.'plu
 $GLOBALS['responses']=[['code'=>404,'body'=>'Not Found'],['code'=>422,'body'=>'No commit found for SHA']];
 $state=$class::native_release_state($target,true);
 valid($state['state']==='needs_review','Orphaned source must not be treated as available');
+valid($state['lineage_observation']['state']==='installed_source_unresolvable'
+    && $state['lineage_observation']['http_status']===404
+    && $state['lineage_observation']['installed_probe_http_status']===422
+    && $state['lineage_observation']['authorizing']===false,'Orphan observation must retain both response codes without authority');
+
 valid(in_array('native_release_installed_source_unresolvable',$state['blockers'],true),'Specific blocker missing');
 valid($state['recovery_guidance']['automatic_apply_allowed']===false && $state['recovery_guidance']['mutation_performed']===false,'Recovery guidance must never grant authority');
 valid($state['recovery_guidance']['owner_oauth_step_up_required']===true,'Exact owner authentication cannot be bypassed');

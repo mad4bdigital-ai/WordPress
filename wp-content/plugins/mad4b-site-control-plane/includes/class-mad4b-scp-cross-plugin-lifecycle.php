@@ -35,7 +35,46 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
         return array();
     }
 
+    /** Reuse the already reviewed, CI-verified package-only catalog. Never
+     * rewrite the historical source registry or infer behavioral/site authority.
+     * Only the exact pending source pin can consume this independent package row.
+     */
+    public static function package_only_binding( array $row ) {
+        $id = $row['id'] ?? '';
+        if ( ! is_string( $id ) || '' === $id || $id !== ( $row['provider_id'] ?? '' )
+            || 'github-master-package.v1' !== ( $row['build_contract'] ?? '' )
+            || 'source_reviewed_artifact_pending' !== ( $row['review_state'] ?? '' )
+            || 'REVIEW_ONLY_SOURCE_PINNED' !== ( $row['candidate_state'] ?? '' )
+            || 'pending' !== ( $row['package_certification'] ?? '' )
+            || '' !== ( $row['source_commit_sha'] ?? null ) || '' !== ( $row['artifact_sha256'] ?? null )
+            || '' !== ( $row['artifact_version'] ?? null ) || ! empty( $row['production_promotion_attestation'] )
+            || ! class_exists( 'MAD4B_SCP_Provider_Contracts' )
+            || ! is_callable( array( 'MAD4B_SCP_Provider_Contracts', 'package_contract' ) ) ) return array();
+        $contract = MAD4B_SCP_Provider_Contracts::package_contract( $id );
+        if ( ! is_array( $contract ) || 'first_party_package_only' !== ( $contract['contract_mode'] ?? '' )
+            || false !== ( $contract['runtime_capability_certified'] ?? null )
+            || false !== ( $contract['site_write_authorized'] ?? null ) || false !== ( $contract['production_authorized'] ?? null )
+            || 'mad4bdigital-ai/WordPress' !== ( $row['repository'] ?? '' )
+            || 'wp-content/plugins/' . $id !== ( $row['plugin_subdirectory'] ?? '' )
+            || ! is_array( $row['environments'] ?? null ) || ! in_array( 'staging', $row['environments'], true ) ) return array();
+        $source = $contract['source_commit_sha'] ?? '';
+        $archive = $contract['archive_sha256'] ?? '';
+        $version = $contract['version'] ?? '';
+        if ( ! is_string( $source ) || ! preg_match( '/^[a-f0-9]{40}$/D', $source )
+            || ! is_string( $archive ) || ! preg_match( '/^[a-f0-9]{64}$/D', $archive )
+            || ! is_string( $version ) || '' === $version
+            || $source !== ( $row['candidate_source_commit_sha'] ?? '' )
+            || $archive !== ( $row['candidate_archive_sha256'] ?? '' )
+            || $version !== ( $row['candidate_artifact_version'] ?? '' )
+            || ( $contract['plugin_file'] ?? '' ) !== ( $row['plugin_file'] ?? null )
+            || 'first_party_master_release:' . $source !== ( $contract['certification_authority'] ?? '' ) ) return array();
+        return array( 'source_commit_sha' => $source, 'artifact_sha256' => $archive,
+            'artifact_version' => $version, 'certification_basis' => 'bundled_first_party_package_only',
+            'runtime_capability_certified' => false, 'authorizing' => false );
+    }
+
     private static function certificate( array $row ) {
+        if ( self::package_only_binding( $row ) ) return array();
         $blockers = self::candidate_archive_blockers( $row );
         $expected_sha = (string) ( $row['candidate_source_commit_sha'] ?? '' );
         $expected_version = (string) ( $row['candidate_artifact_version'] ?? '' );
@@ -73,6 +112,7 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
         $row = self::row( $input );
         if ( is_wp_error( $row ) ) return $row;
         $blockers = self::certificate( $row );
+        $binding = self::package_only_binding( $row );
         return array(
             'contract' => self::CONTRACT, 'phase' => 'certification',
             'source_id' => $row['id'],
@@ -80,7 +120,8 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
             'candidate_source_commit_sha' => (string) ( $row['candidate_source_commit_sha'] ?? '' ),
             'candidate_artifact_version' => (string) ( $row['candidate_artifact_version'] ?? '' ),
             'candidate_is_certified' => empty( $blockers ),
-            'certified_archive_sha256' => (string) ( $row['artifact_sha256'] ?? '' ),
+            'certified_archive_sha256' => (string) ( $binding['artifact_sha256'] ?? $row['artifact_sha256'] ?? '' ),
+            'package_only_binding' => $binding,
             'blockers' => $blockers,
             'required_evidence' => array(
                 'deterministic_zip_sha256_and_file_manifest', 'independent_source_review',
@@ -90,8 +131,8 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
             'next_phase' => empty( $blockers ) ? 'staging_apply_review' : 'independent_certification_review',
             'ai_review_lifecycle' => class_exists('MAD4B_SCP_AI_Review_Lifecycle',false)
                 ? MAD4B_SCP_AI_Review_Lifecycle::decide('cross_plugin',
-                    array('content_hash'=>(string)($row['artifact_sha256']??''),
-                          'reviewed_content_hash'=>empty($blockers)?(string)($row['artifact_sha256']??''):'',
+                    array('content_hash'=>(string)($binding['artifact_sha256']??$row['artifact_sha256']??''),
+                          'reviewed_content_hash'=>empty($blockers)?(string)($binding['artifact_sha256']??$row['artifact_sha256']??''):'',
                           'review_status'=>empty($blockers)?'approved':'needs_changes'),
                     array('review_mode'=>'ai_only')) : null,
             'authorizing' => false, 'mutation_performed' => false,
@@ -113,11 +154,12 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
         if ( is_wp_error( $row ) ) return $row;
         $blockers = self::certificate( $row );
         if ( 'staging' !== self::environment() ) $blockers[] = 'exact_enrolled_staging_environment_required';
+        $binding = self::package_only_binding( $row );
         $native = array();
         if ( ! $blockers ) {
             $native = MAD4B_SCP_Cross_Plugin_Deployment::plan( array(
                 'source_id' => $row['id'], 'ref_type' => 'commit',
-                'reference' => (string) $row['source_commit_sha'],
+                'reference' => (string) ( $binding['source_commit_sha'] ?? $row['source_commit_sha'] ?? '' ),
                 'reason' => (string) ( $input['reason'] ?? 'Exact certified cross-plugin staging review' ),
             ) );
             if ( is_wp_error( $native ) ) {

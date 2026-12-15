@@ -45,6 +45,9 @@ ck($fixed['release_channel_entrypoint']==='pointer_first' && $fixed['manifest_ur
 
 ck($n['manifest_error']==='mad4b_self_update_local_package_manifest_required','missing verified manifest explicit');
 ck(empty($GLOBALS['cache_reads'])&&!$r['outbound_network_performed'],'no GitHub cache or network');
+ck($n['lineage_observation']['state']==='not_evaluated' && !$n['lineage_observation']['outbound_network_performed'] && !$n['lineage_observation']['authorizing'],'missing manifest lineage not evaluated');
+$cached=MAD4B_SCP_Self_Update::cached_status(['include_lineage_check'=>true]);
+ck(!$cached['native_wordpress_update']['lineage_observation']['outbound_network_performed'],'cached status ignores network opt-in');
 ck($n['source_observation']['source']['local_observation']['package_identity']['source_commit_sha']===str_repeat('a',40),'exact local package identity displayed');
 $GLOBALS['package_head']=str_repeat('f',40);
 $n=MAD4B_SCP_Self_Update::cached_status()['native_wordpress_update'];
