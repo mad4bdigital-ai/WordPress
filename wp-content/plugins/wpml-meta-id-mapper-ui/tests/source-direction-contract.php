@@ -20,6 +20,7 @@ function get_post($id) {
 }
 function get_post_type($id) { $p=get_post($id); return $p ? $p->post_type : false; }
 function get_option($key,$default=false) {
+    if ($key==='wpml_meta_id_mapper_repeater_rules') return $GLOBALS['repeater_rules']??$default;
     if ($key==='icl_sitepress_settings') return ['translation-management'=>['custom_fields_translation'=>['provider_reference'=>($GLOBALS['provider_copy']??1)]]];
     return $key==='wpml_meta_id_mapper_rules' ? [[
         'post_type'=>'tour','meta_key'=>'linked_destination','type'=>'post',
@@ -31,7 +32,21 @@ function sanitize_text_field($v) { return (string)$v; }
 function absint($v) { return abs((int)$v); }
 function maybe_unserialize($v) { return $v; }
 function get_post_meta($id,$key,$single=true) {
+    if (isset($GLOBALS['test_store'])) {
+        $rows=$GLOBALS['test_store'][$id][$key]??[];
+        return $single?($rows[0]??''):$rows;
+    }
     return (int)$id===1 && $key==='linked_destination' ? '10' : '';
+}
+function wp_slash($value) { return $value; }
+function update_post_meta($id,$key,$value,$previous='') {
+    if ($id!==2 || count($GLOBALS['test_store'][$id][$key]??[])!==1 ||
+        $GLOBALS['test_store'][$id][$key][0]!==$previous) {
+        throw new RuntimeException('unexpected write or missing exact old value');
+    }
+    $GLOBALS['test_writes'][]=[$id,$key,$previous,$value];
+    $GLOBALS['test_store'][$id][$key]=[$value];
+    return true;
 }
 function home_url($path='') { return 'https://test.invalid'.$path; }
 function apply_filters($hook,$value,...$args) {
@@ -154,3 +169,39 @@ $GLOBALS['provider_multi_type']=false;
 $GLOBALS['missing_reference']=true;
 if (apply_filters('wpml_sync_custom_field_copied_value',['10'],1,2,'provider_reference',[])!==['10']) exit(1);
 echo "PASS unresolved translation leaves native result unchanged\n";
+
+
+$GLOBALS['missing_reference']=false;
+$GLOBALS['repeater_rules']=[['post_type'=>'tour','repeater_base'=>'itinerary',
+    'sub_fields'=>[['meta_key'=>'itinerary_destination','type'=>'post','object_type'=>'destination']]]];
+$apply=new ReflectionMethod($mapper,'apply_repeater_rules_for_post');
+$apply->setAccessible(true);
+$source=['item-0'=>['destination'=>'10','title'=>'English']];
+$target=['item-0'=>['destination'=>'10','title'=>'Français']];
+$GLOBALS['test_store']=[
+    1=>['itinerary'=>[$source],'itinerary_destination'=>['10']],
+    2=>['itinerary'=>[$target],'itinerary_destination'=>['10']],
+];
+$before=$GLOBALS['test_store'];
+$GLOBALS['test_writes']=[];
+$expected=$target;
+$expected['item-0']['destination']='20';
+if (!$apply->invoke($mapper,2,'fr','en') || count($GLOBALS['test_writes'])!==2 ||
+    $GLOBALS['test_store'][1]!==$before[1] ||
+    $GLOBALS['test_store'][2]!==['itinerary'=>[$expected],'itinerary_destination'=>['20']]) exit(1);
+echo "PASS actual repeater storage writes preserve source and local text with old-value matching\n";
+if ($apply->invoke($mapper,2,'fr','en') || count($GLOBALS['test_writes'])!==2) exit(1);
+echo "PASS repeated storage synchronization is idempotent\n";
+$GLOBALS['test_store']=$before;
+$GLOBALS['test_store'][1]['itinerary_destination']=['10','10'];
+$GLOBALS['test_store'][2]['itinerary_destination']=['10','20'];
+$GLOBALS['test_writes']=[];
+$apply->invoke($mapper,2,'fr','en');
+if (count($GLOBALS['test_writes'])!==1 || $GLOBALS['test_writes'][0][1]!=='itinerary' ||
+    $GLOBALS['test_store'][2]['itinerary_destination']!==['10','20']) exit(1);
+echo "PASS flattened multi-row storage is preserved without row identity\n";
+$GLOBALS['test_store']=$before;
+$GLOBALS['missing_reference']=true;
+$GLOBALS['test_writes']=[];
+if ($apply->invoke($mapper,2,'fr','en') || $GLOBALS['test_writes'] || $GLOBALS['test_store']!==$before) exit(1);
+echo "PASS unresolved reference performs no storage mutation\n";
