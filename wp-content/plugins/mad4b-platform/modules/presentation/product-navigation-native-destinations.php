@@ -655,6 +655,12 @@ function native_destinations_sale_term_enabled(int $term_id,string $language):bo
  $effective_public=$localized_public!==''
    ? $localized_public
    : (string)get_term_meta($canonical,'is_public',true);
+ // A missing legacy flag may use the current destination policy. An
+ // explicit empty, hidden or disabled flag must never become public.
+ if($effective_public==='' && function_exists('mad4b_homepage_destination_is_eligible')
+    && !metadata_exists('term',$term_id,'is_public')
+    && !metadata_exists('term',$canonical,'is_public')
+    && mad4b_homepage_destination_is_eligible($term_id))$effective_public='1';
  if(!in_array((string)get_term_meta($term_id,'is_featured',true),['1','true'],true)
    || $effective_public!=='1'
    || !native_destinations_term_has_featured_image($term))return false;
