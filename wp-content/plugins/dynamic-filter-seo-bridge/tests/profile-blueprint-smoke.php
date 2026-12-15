@@ -143,3 +143,14 @@ foreach([$tax.'/pagenum/0',$tax.'/pagenum/abc',$tax.'/date',$tax.'/tax/tour-type
  expect_same(true,!empty($parser->parse($routeBase.$suffix.'/')['malformed']),'reject malformed native route '.$suffix);
 }
 fwrite(STDOUT,"Native mixed-route date/sort/pagination isolation smoke tests passed.\n");
+
+$basePayload=['provider'=>'jet-engine','query_id'=>'tours_query_archive','archive_path'=>'/tours-and-activities/','current_query'=>['_tax_query_tour-styles'=>['city-tours','historical-tours','operator_AND']]];
+foreach(['/tours-and-activities/?mad4b_date_mode=fixed&mad4b_date_from=2026-12-20','/tours-and-activities/?travel_date=2026.12.20',$routeBase.$tax.'/'.$date.'/'] as $uri){
+ $s=$ajaxParser->parse($basePayload+['request_path'=>$uri]);
+ expect_same(true,$s['presentation_state_complete'],'date preserves selected taxonomy presentation');
+ expect_same(false,$s['filtered_query_complete'],'date without commerce count evidence is incomplete');
+ expect_same(true,in_array('commerce_date_intent_unqualified',$s['unsupported_filter_props'],true),'explicit date count boundary');
+}
+$s=$ajaxParser->parse($basePayload+['request_path'=>'/tours-and-activities/']);
+expect_same(true,$s['filtered_query_complete'],'reset restores qualified taxonomy count state');
+fwrite(STDOUT,"Commerce date state isolation regression passed.\n");
