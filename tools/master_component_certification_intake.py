@@ -775,6 +775,116 @@ def prepare_historical_distribution(repo, export_dir, bundle, destination, *, ma
             'authorizing': False, 'deployment_authorized': False}
 
 
+def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master):
+    """Consume permanent historical evidence without relying on expired Actions artifacts.
+
+    Check the current registry candidate, the original signed receipt and all three
+    attested subjects. A later unrelated Master commit does not invalidate an
+    unchanged component. This returns evidence, not installation authority.
+    """
+    evidence_asset, assets_dir = map(Path, (evidence_asset, assets_dir))
+    if (evidence_asset.is_symlink() or not evidence_asset.is_file()
+            or assets_dir.is_symlink() or not assets_dir.is_dir()):
+        raise ValueError('regular historical evidence and asset directory required')
+    match = re.fullmatch(r'mad4b-component-history-([a-z0-9][a-z0-9-]*)-([a-f0-9]{40})-([a-f0-9]{64})[.]zip',
+                         evidence_asset.name)
+    if not match or not 0 < evidence_asset.stat().st_size <= review.MAX_COMPRESSED:
+        raise ValueError('historical evidence asset identity invalid')
+    slug, source, expected = match.groups()
+    raw = evidence_asset.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError('historical evidence asset digest mismatch')
+    current_registry, candidates = historical_candidates(repo, master)
+    candidate = candidates.get(slug)
+    if not candidate or candidate['source'] != source:
+        raise ValueError('historical source not current reviewed candidate')
+    version, archive_digest = candidate['version'], candidate['archive_sha256']
+    package_asset = assets_dir / f'mad4b-component-{slug}-{source}-{archive_digest}.zip'
+    if package_asset.is_symlink() or not package_asset.is_file() or not 0 < package_asset.stat().st_size <= review.MAX_COMPRESSED:
+        raise ValueError('original historical package asset missing')
+    with tempfile.TemporaryDirectory(prefix='published-historical-evidence-') as tmp:
+        root = Path(tmp)
+        names = {'MAD4B-RELEASE-VERDICT.json', 'historical-receipt.json', 'attestation-bundle.json'}
+        import io
+        import stat
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            entries = z.infolist()
+            if len(entries) != len(names) or {x.filename for x in entries} != names:
+                raise ValueError('historical evidence member inventory mismatch')
+            for item in entries:
+                if (item.is_dir() or stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG)
+                        or not 0 < item.file_size <= review.MAX_COMPRESSED):
+                    raise ValueError('invalid historical evidence member')
+                (root / item.filename).write_bytes(z.read(item))
+        verdict, receipt_path, bundle = (root / name for name in
+            ('MAD4B-RELEASE-VERDICT.json', 'historical-receipt.json', 'attestation-bundle.json'))
+        package = root / f'{slug}-{version}.zip'
+        shutil.copyfile(package_asset, package)
+        if hashlib.sha256(package.read_bytes()).hexdigest() != archive_digest:
+            raise ValueError('original historical package digest mismatch')
+        receipt = json.loads(receipt_path.read_text())
+        signer = receipt.get('signer_master_sha', '')
+        if (not isinstance(signer, str) or not re.fullmatch(r'[a-f0-9]{40}', signer)
+                or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', source, signer],
+                                  capture_output=True).returncode
+                or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', signer, master],
+                                  capture_output=True).returncode):
+            raise ValueError('historical signer not in canonical Master ancestry')
+        for p in (package, verdict, receipt_path):
+            subprocess.run(['gh', 'attestation', 'verify', str(p),
+                            '--repo', 'mad4bdigital-ai/WordPress', '--bundle', str(bundle),
+                            '--signer-workflow', 'mad4bdigital-ai/WordPress/.github/workflows/mad4b-release-verdict.yml',
+                            '--source-ref', 'refs/heads/master', '--signer-digest', signer,
+                            '--deny-self-hosted-runners', '--format', 'json'],
+                           check=True, capture_output=True, timeout=180)
+        registry_path = 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+        signed_registry = subprocess.check_output(['git', '-C', str(repo), 'show', signer + ':' + registry_path])
+        if (receipt.get('contract') != 'mad4b.historical-master-release-binding.v1'
+                or receipt.get('source_commit_sha') != source
+                or receipt.get('registry_sha256') != hashlib.sha256(signed_registry).hexdigest()
+                or receipt.get('historical_original') is not True or receipt.get('rebuilt') is not False
+                or receipt.get('authorizing') is not False or receipt.get('deployment_authorized') is not False):
+            raise ValueError('historical signed receipt identity mismatch')
+        for kind, expected_name in (('verdict', 'mad4b-release-verdict-' + source),
+                                    ('package', 'mad4b-changed-plugin-packages-' + source)):
+            row = receipt.get(kind + '_artifact', {})
+            if (row.get('name') != expected_name or row.get('outer_digest_verified') is not True
+                    or not re.fullmatch(r'sha256:[a-f0-9]{64}', row.get('github_digest') or '')
+                    or type(row.get('artifact_id')) is not int or row['artifact_id'] < 1
+                    or type(row.get('workflow_run_id')) is not int or row['workflow_run_id'] < 1
+                    or receipt.get(kind + '_workflow_run_id') != row['workflow_run_id']):
+                raise ValueError('historical signed artifact binding mismatch')
+        registry = root / 'registry.json'
+        registry.write_bytes(current_registry)
+        checked = prepare(repo, registry, package, verdict, slug=slug, source=source,
+                          master=master, version=version,
+                          verdict_digest=hashlib.sha256(verdict.read_bytes()).hexdigest())
+        # The signed observation is historical; all other fields must match.
+        for key in ('handoff', 'candidate_receipt'):
+            normalized = dict(checked[key], observed_master_sha=signer)
+            if normalized != receipt.get(key):
+                raise ValueError('historical receipt differs from independently verified original')
+        if checked['handoff']['package_workflow_run_id'] != receipt['package_workflow_run_id']:
+            raise ValueError('historical package run mismatch')
+        signed_rows = [r for r in json.loads(signed_registry)['sources'] if r.get('id') == slug]
+        current_rows = [r for r in json.loads(current_registry)['sources'] if r.get('id') == slug]
+        if len(signed_rows) != 1 or signed_rows != current_rows:
+            raise ValueError('historical reviewed candidate registry row changed')
+        return {'contract': 'mad4b.published-historical-component-inspection.v1',
+                'state': 'VERIFIED_PUBLISHED_ORIGINAL', 'provider_id': slug,
+                'plugin_file': checked['candidate_receipt']['plugin_file'],
+                'version': version, 'source_commit_sha': source, 'signer_master_sha': signer,
+                'observed_master_sha': master, 'archive_sha256': archive_digest,
+                'archive_bytes': package.stat().st_size,
+                'archive_file_count': checked['handoff']['verified_files'],
+                'archive_manifest_sha256': checked['candidate_receipt']['archive_manifest_sha256'],
+                'package_asset': package_asset.name, 'evidence_asset': evidence_asset.name,
+                'signature_verified': True, 'verified_subjects': 3,
+                'original_artifact_retrieval_required': False,
+                'provider_certificate_issued': False, 'deployment_authorized': False,
+                'authorizing': False, 'wordpress_mutation_performed': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
@@ -785,6 +895,7 @@ def main():
     p.add_argument('--historical-export-dir', type=Path)
     p.add_argument('--historical-distribution-input', type=Path)
     p.add_argument('--published-evidence', type=Path)
+    p.add_argument('--published-historical-evidence', type=Path)
     p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
     p.add_argument('--attested-evidence', type=Path)
@@ -798,6 +909,12 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.published_historical_evidence:
+        if not a.published_assets_dir or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.historical_intake, a.historical_export_dir, a.historical_distribution_input)):
+            p.error('historical published inspection requires evidence asset, asset directory and observed Master')
+        print(json.dumps(inspect_historical_distribution(a.repo, a.published_historical_evidence,
+            a.published_assets_dir, master=a.master), sort_keys=True))
+        return
     if a.historical_distribution_input:
         if (not a.attestation_bundle or not a.distribution_dir or any(manual)
                 or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.historical_intake, a.historical_export_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.published_assets_dir))):
