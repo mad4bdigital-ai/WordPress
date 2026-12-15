@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -558,6 +558,36 @@ class IndependentHandoffTests(unittest.TestCase):
             self.assertEqual(z.read('MAD4B-RELEASE-VERDICT.json'), self.verdict.read_bytes())
             self.assertEqual(z.read('component-evidence.json'), signed.read_bytes())
             self.assertEqual(z.read('attestation-bundle.json'), bundle.read_bytes())
+
+    def test_published_distribution_roundtrip_and_tamper_rejection(self):
+        signed, bundle = self.attested_fixture()
+        packages = self.repo / 'published-input'
+        packages.mkdir()
+        (packages / self.package.name).write_bytes(self.package.read_bytes())
+        dest = self.repo / 'published-output'
+        real_run = subprocess.run
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                return subprocess.CompletedProcess(args, 0, stdout=b'[]', stderr=b'')
+            return real_run(args, **kwargs)
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            result = prepare_distribution(self.repo, packages, self.verdict, signed, bundle, dest,
+                master=self.master, verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+            evidence = dest / result['evidence_asset']
+            checked = inspect_distribution(self.repo, evidence, dest, master=self.master)
+            self.assertTrue(checked['attestation_observation']['signature_verified'])
+            self.assertEqual(checked['distribution_observation']['verified_original_packages'], 1)
+            self.assertFalse(checked['distribution_observation']['native_offer_registration_performed'])
+            self.assertFalse(checked['deployment_authorized'])
+            package = dest / result['components'][self.slug]['package_asset']
+            original = package.read_bytes()
+            package.write_bytes(original + b'tampered')
+            with self.assertRaisesRegex(ValueError, 'published original package digest mismatch'):
+                inspect_distribution(self.repo, evidence, dest, master=self.master)
+            package.write_bytes(original)
+            evidence.write_bytes(evidence.read_bytes() + b'tampered')
+            with self.assertRaisesRegex(ValueError, 'published evidence digest mismatch'):
+                inspect_distribution(self.repo, evidence, dest, master=self.master)
 
     def test_distribution_never_overwrites_existing_destination(self):
         signed, bundle = self.attested_fixture()
