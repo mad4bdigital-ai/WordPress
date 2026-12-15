@@ -36848,7 +36848,10 @@
         "GOVERNANCE-01",
         "SECURITY-01",
         "RECOVERY-01",
-        "ROLLOUT-01"
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php"
@@ -36872,7 +36875,10 @@
         "GOVERNANCE-01",
         "SECURITY-01",
         "RECOVERY-01",
-        "ROLLOUT-01"
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php"
