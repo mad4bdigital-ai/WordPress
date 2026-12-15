@@ -135,6 +135,7 @@ jobs:
           php tests/mad4b-primary-tour-context-hermetic.php
           php tests/mad4b-primary-tour-context-hermetic.php commerce
           php tests/mad4b-native-tour-navigation-loader-hermetic.php legacy-context
+          php tests/mad4b-rate-property-locale.php
           php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
           php tests/destination-demand-ranking/native-index-hermetic.php
           php wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php
