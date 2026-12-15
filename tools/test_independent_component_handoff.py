@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -635,6 +635,56 @@ class IndependentHandoffTests(unittest.TestCase):
                            ('path', '.github/workflows/other.yml')):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'historical workflow identity'):
                 exact_historical_run(dict(row, **{key: value}), self.source, 'mad4b-release-verdict.yml')
+
+    def test_historical_artifact_verifies_outer_bytes_before_reading_members(self):
+        import io
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w') as z:
+            z.writestr('plugins/' + self.package.name, self.package.read_bytes())
+        raw = archive.getvalue()
+        root = self.repo / 'historical-download'
+        root.mkdir()
+        meta = {'id': 21, 'name': 'exact-artifact', 'expired': False,
+                'digest': 'sha256:' + hashlib.sha256(raw).hexdigest()}
+        def fetch(args, **kwargs):
+            self.assertEqual(args, ['gh', 'api', 'repos/mad4bdigital-ai/WordPress/actions/artifacts/21/zip'])
+            kwargs['stdout'].write(raw)
+            return subprocess.CompletedProcess(args, 0)
+        with patch('tools.master_component_certification_intake.github_api',
+                   return_value=[{'artifacts': [meta]}]), patch(
+                   'tools.master_component_certification_intake.subprocess.run', side_effect=fetch):
+            result = fetch_historical_artifact(1, 'exact-artifact', root)
+        self.assertTrue(result['outer_digest_verified'])
+        self.assertEqual((root / 'plugins' / self.package.name).read_bytes(), self.package.read_bytes())
+        bad = self.repo / 'historical-bad'
+        bad.mkdir()
+        with patch('tools.master_component_certification_intake.github_api',
+                   return_value=[{'artifacts': [dict(meta, digest='sha256:' + '0'*64)]}]), patch(
+                   'tools.master_component_certification_intake.subprocess.run', side_effect=fetch):
+            with self.assertRaisesRegex(ValueError, 'outer artifact digest mismatch'):
+                fetch_historical_artifact(1, 'exact-artifact', bad)
+        self.assertEqual(list(bad.iterdir()), [])
+
+    def test_historical_artifact_rejects_unsafe_member_even_with_matching_digest(self):
+        import io
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, 'w') as z:
+            z.writestr('../outside.zip', b'fixture')
+        raw = archive.getvalue()
+        root = self.repo / 'historical-unsafe'
+        root.mkdir()
+        meta = {'id': 22, 'name': 'exact-artifact', 'expired': False,
+                'digest': 'sha256:' + hashlib.sha256(raw).hexdigest()}
+        def fetch(args, **kwargs):
+            kwargs['stdout'].write(raw)
+            return subprocess.CompletedProcess(args, 0)
+        with patch('tools.master_component_certification_intake.github_api',
+                   return_value=[{'artifacts': [meta]}]), patch(
+                   'tools.master_component_certification_intake.subprocess.run', side_effect=fetch):
+            with self.assertRaisesRegex(ValueError, 'unsafe historical artifact member'):
+                fetch_historical_artifact(1, 'exact-artifact', root)
+        self.assertEqual(list(root.iterdir()), [])
+        self.assertFalse((self.repo / 'outside.zip').exists())
 
     def test_original_retrieval_roundtrip(self):
         self.observe()
