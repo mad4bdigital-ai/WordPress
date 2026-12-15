@@ -177,6 +177,57 @@ class Integration(unittest.TestCase):
                     locked.assert_not_called()
                     run.assert_not_called()
 
+    def test_explicit_source_hold_recovery_preserves_other_holds_and_rotation(self):
+        scope,record,live=self.fixture('staging');other,other_record,_=self.fixture('production')
+        hold={'started_at':123,'reason':'INITIAL_SOURCE_READ_FAILED','exit_code':255}
+        initial={'contract':dispatcher.CONTRACT,'last_scope':other,'inflight':None,'source_holds':{scope:hold,other:dict(hold,started_at=124)}}
+        writes=[]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);lock=root/'browser.lock';lock.touch()
+            with fixture_root_metadata(root),patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',lock),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record,other:other_record}),patch.object(dispatcher,'read_hold_receipt',return_value='a'*64),patch.object(dispatcher.os,'getloadavg',return_value=(1,1,1)),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append((p.name,copy.deepcopy(v)))),patch.object(dispatcher,'snapshot',return_value=dict(live,scope=scope)) as read,patch.object(dispatcher,'run') as browser:
+                result=dispatcher.recover_source_hold(scope,123)
+            read.assert_called_once_with(scope);browser.assert_not_called()
+            self.assertTrue(result['hold_released']);self.assertFalse(result['certificate_issued'])
+            self.assertEqual(writes[0][1]['state'],'source_verified_hold_release_ready')
+            self.assertEqual(writes[1],('state.json',dict(initial,source_holds={other:dict(hold,started_at=124)})))
+            self.assertIn(scope,initial['source_holds'])
+
+    def test_source_hold_recovery_refuses_uncertainty_and_failed_read(self):
+        scope,record,_=self.fixture('staging');hold={'started_at':123,'reason':'INITIAL_SOURCE_READ_FAILED','exit_code':255}
+        initial={'contract':dispatcher.CONTRACT,'last_scope':None,'inflight':None,'source_holds':{scope:hold}}
+        writes=[]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);lock=root/'browser.lock';lock.touch()
+            with fixture_root_metadata(root),patch.object(dispatcher,'ROOT',root),patch.object(dispatcher,'LOCK',lock),patch.object(dispatcher,'exclusive_run',return_value=nullcontext()),patch.object(dispatcher,'read_state',return_value=initial),patch.object(dispatcher,'catalogue',return_value={scope:record}),patch.object(dispatcher,'read_hold_receipt',return_value='a'*64),patch.object(dispatcher.os,'getloadavg',return_value=(1,1,1)),patch.object(dispatcher.subprocess,'run',return_value=SimpleNamespace(returncode=0)),patch.object(dispatcher,'atomic_json',side_effect=lambda p,v,**kw:writes.append((p.name,copy.deepcopy(v)))),patch.object(dispatcher,'snapshot',side_effect=RuntimeError('private source failure')) as read:
+                with self.assertRaisesRegex(ValueError,'EXPECTED_HOLD_CHANGED'):dispatcher.recover_source_hold(scope,124)
+                initial['inflight']={'target':scope,'started_at':125}
+                self.assertEqual(dispatcher.recover_source_hold(scope,123)['state'],'hold_uncertain_dispatch')
+                read.assert_not_called();initial['inflight']=None
+                result=dispatcher.recover_source_hold(scope,123)
+            self.assertEqual(result['state'],'source_review_required');self.assertFalse(result['hold_released'])
+            self.assertEqual(len(writes),1);self.assertNotEqual(writes[0][0],'state.json')
+            self.assertNotIn('private source failure',json.dumps(result));self.assertEqual(initial['source_holds'][scope],hold)
+
+    def test_source_hold_receipt_requires_exact_private_failure_evidence(self):
+        scope,_,_=self.fixture('staging');hold={'started_at':123,'reason':'INITIAL_SOURCE_READ_FAILED','exit_code':255}
+        receipt=dispatcher.initial_failure_receipt({'contract':dispatcher.CONTRACT,'target':scope,'certificate_issued':False,'publication_authorized':False},
+            {'target':scope,'started_at':123},worker.InitialSourceUnavailable(scope,hold['reason'],255))
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);directory=root/'receipts';directory.mkdir(mode=0o700);p=directory/'123.json'
+            original=os.fstat
+            def fixture_fstat(fd):
+                fields=list(original(fd));fields[4]=0;return os.stat_result(fields)
+            with fixture_root_metadata(directory),patch.object(dispatcher.os,'fstat',side_effect=fixture_fstat):
+                for row in (receipt,dict(receipt,target='other:staging'),dict(receipt,browser_execution_performed=True),dict(receipt,source_failure={'phase':'post_snapshot','reason':hold['reason'],'exit_code':255})):
+                    raw=json.dumps(row).encode();p.write_bytes(raw);p.chmod(0o600)
+                    if row==receipt:self.assertEqual(dispatcher.read_hold_receipt(root,scope,hold),hashlib.sha256(raw).hexdigest())
+                    else:
+                        with self.assertRaisesRegex(ValueError,'RECEIPT_UNBOUND'):dispatcher.read_hold_receipt(root,scope,hold)
+                p.chmod(0o644)
+                with self.assertRaisesRegex(ValueError,'NOT_PRIVATE'):dispatcher.read_hold_receipt(root,scope,hold)
+                p.unlink();p.symlink_to(root/'nonexistent')
+                with self.assertRaises(OSError):dispatcher.read_hold_receipt(root,scope,hold)
+
     def test_failure_receipt_rejects_cross_scope(self):
         a,_,_=self.fixture('staging')
         with self.assertRaisesRegex(ValueError,'UNBOUND'):

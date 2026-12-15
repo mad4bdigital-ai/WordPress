@@ -121,3 +121,15 @@ the last main-frame navigation. The snapshot excludes later blocks and prior
 main-frame generations; subframe activity may contribute. No request URL or
 query is retained. Temporal correlation is not proof of causation and never
 removes the existing JavaScript review requirement or changes network policy.
+
+### Explicit held-source recovery
+
+An operator can request one exact held scope and original hold timestamp using
+`asset_observation_dispatch.py --recover-source-hold SCOPE --expected-hold-started-at NS`.
+Recovery requires the bound private original initial-failure receipt, no inflight
+intent, existing scheduler/global locks, and the existing resource guard. It
+performs the normal identity-bound snapshot and plan only; no Chromium, route
+admission, checkpoint reset or certificate. Failure retains the hold. A verified
+source review receipt is persisted before releasing only the specified hold,
+preserving all other holds and rotation. The next normal scheduler cycle handles
+that scope. This command is never called automatically by the timer.

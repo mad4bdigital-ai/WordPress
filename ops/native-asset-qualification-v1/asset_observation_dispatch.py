@@ -1,5 +1,5 @@
 """Explicit-scope native asset observer; no publication, mutation or auto enrollment."""
-import argparse,fcntl,json,os,stat,subprocess,time
+import argparse,fcntl,hashlib,json,os,stat,subprocess,time
 from pathlib import Path
 from environment_target import catalogue
 from mutation_guard import atomic_json,exclusive_run
@@ -133,12 +133,91 @@ def dispatch(scopes,limit,*,service_cycle=False):
             atomic_json(ROOT/'state.json',finish_state(state,target,state.get('source_holds',{})),replace=True)
             return receipt
 
+def read_hold_receipt(root,target,hold):
+    directory=root/'receipts'
+    st=directory.stat()
+    if directory.resolve()!=directory or not stat.S_ISDIR(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022:
+        raise ValueError('ASSET_HOLD_RECEIPT_DIRECTORY_INVALID')
+    fd=os.open(directory/(str(hold['started_at'])+'.json'),os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    with os.fdopen(fd,'rb') as f:
+        st=os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o077 or not 0<st.st_size<=65536:
+            raise ValueError('ASSET_HOLD_RECEIPT_NOT_PRIVATE')
+        raw=f.read(65537);after=os.fstat(f.fileno())
+        if len(raw)!=st.st_size or (st.st_size,st.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+            raise ValueError('ASSET_HOLD_RECEIPT_DRIFT')
+    row=json.loads(raw)
+    if (not isinstance(row,dict) or row.get('contract')!=CONTRACT or row.get('target')!=target
+            or row.get('state')!='source_review_required' or row.get('started_at')!=hold['started_at']
+            or row.get('source_failure')!={'phase':'initial_snapshot','reason':hold['reason'],'exit_code':hold['exit_code']}
+            or any(row.get(k) is not False for k in ('browser_execution_performed','execution_performed',
+                   'queue_acknowledged','mutation_performed','certificate_issued','publication_authorized'))):
+        raise ValueError('ASSET_HOLD_RECEIPT_UNBOUND')
+    return hashlib.sha256(raw).hexdigest()
+
+def recover_source_hold(target,expected_started_at):
+    """Explicit, exact-hold source-only recovery. Never runs a browser."""
+    scope_environment(target)
+    if type(expected_started_at) is not int or expected_started_at<=0:
+        raise ValueError('ASSET_EXPECTED_HOLD_REQUIRED')
+    st=ROOT.stat()
+    if ROOT.resolve()!=ROOT or st.st_uid!=0 or not stat.S_ISDIR(st.st_mode) or stat.S_IMODE(st.st_mode)!=0o700:
+        raise ValueError('PRIVATE_ASSET_SCHEDULER_ROOT_REQUIRED')
+    base={'contract':'mad4b.asset-source-hold-review.v1','target':target,
+          'hold_started_at':expected_started_at,'browser_execution_performed':False,
+          'queue_acknowledged':False,'mutation_performed':False,'certificate_issued':False,
+          'publication_authorized':False,'hold_released':False}
+    with exclusive_run(ROOT,'scheduler'):
+        state=read_state(ROOT);records=catalogue();registered_target(target,records)
+        if state.get('inflight') is not None:return dict(base,state='hold_uncertain_dispatch')
+        hold=state.get('source_holds',{}).get(target)
+        if not hold or hold['started_at']!=expected_started_at:
+            raise ValueError('ASSET_EXPECTED_HOLD_CHANGED')
+        digest=read_hold_receipt(ROOT,target,hold)
+        with os.fdopen(os.open(LOCK,os.O_RDWR|os.O_NOFOLLOW),'a+') as lock:
+            try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:return dict(base,state='deferred_shared_slot')
+            if os.getloadavg()[0]>=5.6 or subprocess.run(['python3',str(GUARD)],capture_output=True,timeout=6).returncode:
+                return dict(base,state='deferred_resource_budget')
+            if catalogue()!=records:return dict(base,state='deferred_registry_changed')
+            started=time.time_ns()
+            try:
+                current=snapshot(target)
+                contexts,unresolved=plan(current)
+                if current.get('scope')!=target or catalogue()!=records:
+                    raise ValueError('ASSET_SOURCE_REVIEW_IDENTITY_CHANGED')
+            except (OSError,ValueError,RuntimeError,subprocess.SubprocessError,TypeError,KeyError):
+                receipt=dict(base,state='source_review_required',review_started_at=started,
+                             original_receipt_sha256=digest,source_read_verified=False)
+                atomic_json(ROOT/'receipts'/('source-review-'+str(started)+'.json'),receipt)
+                return receipt
+            if read_state(ROOT)!=state or read_hold_receipt(ROOT,target,hold)!=digest or catalogue()!=records:
+                raise ValueError('ASSET_SOURCE_REVIEW_EVIDENCE_CHANGED')
+            # Commit proof before releasing only this hold. No reset of history,
+            # last_scope, other holds, route inventory, or renderer state.
+            receipt=dict(base,state='source_verified_hold_release_ready',review_started_at=started,
+                         original_receipt_sha256=digest,source_read_verified=True,
+                         eligible_context_count=len(contexts),unresolved_job_count=len(unresolved))
+            atomic_json(ROOT/'receipts'/('source-review-'+str(started)+'.json'),receipt)
+            next_state=dict(state);holds=dict(state['source_holds']);del holds[target]
+            if holds:next_state['source_holds']=holds
+            else:next_state.pop('source_holds',None)
+            atomic_json(ROOT/'state.json',next_state,replace=True)
+            return dict(receipt,state='source_hold_released',hold_released=True)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--scope',action='append',default=[])
     p.add_argument('--limit',type=int,default=2)
     p.add_argument('--dispatch',action='store_true')
+    p.add_argument('--recover-source-hold')
+    p.add_argument('--expected-hold-started-at',type=int)
     args=p.parse_args()
+    if args.recover_source_hold is not None or args.expected_hold_started_at is not None:
+        if args.dispatch or args.scope or args.recover_source_hold is None or args.expected_hold_started_at is None:
+            p.error('exact recovery scope and hold timestamp required, without dispatch')
+        print(json.dumps(recover_source_hold(args.recover_source_hold,args.expected_hold_started_at),sort_keys=True))
+        return
     if args.dispatch and not args.scope:raise ValueError('EXPLICIT_SCOPE_REQUIRED')
     result=dispatch(args.scope,args.limit) if args.dispatch else review(catalogue(),args.scope,read_state(ROOT))
     print(json.dumps(result,sort_keys=True))
