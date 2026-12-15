@@ -265,4 +265,16 @@ qa_reset();
 $c::scheduled_inspect();
 qa_check($GLOBALS['qa_revoke_count']===0 && $GLOBALS['qa_bind_count']===0,
     'Cron inspection must not mutate grants or host subjects');
+// Real source classification helper, not a second grant policy.
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php';
+class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
+ public static function allowed_ability_providers(){return array('mad4b/reviewed'=>'core','mad4b/conflict'=>'other');}
+}
+$plan=array('exact_grants_existing'=>113,'write_tool_count'=>116,'candidate_binding'=>array('match'=>false),
+'exact_grants_missing'=>array(array('ability'=>'mad4b/reviewed','provider'=>'core'),array('ability'=>'mad4b/new','provider'=>'core'),array('ability'=>'mad4b/conflict','provider'=>'core')),
+'current_readiness_blockers'=>array('exact_write_grants_missing','runtime_authority_candidate_not_reconciled','audit_unavailable'));
+$d=$c::continuity_diagnostics($plan);
+qa_check($d['state']==='observed' && count($d['worklist']['reviewed_missing_pairs'])===1 && count($d['worklist']['unreviewed_missing_pairs'])===1 && count($d['worklist']['provider_conflicts'])===1 && $d['worklist']['other_blockers']===array('audit_unavailable'),'separate review and shared blockers');
+qa_check(!$d['authorizing'] && !$d['automatic_execution_allowed'] && !$d['worklist']['reviewed_pair_is_existing_grant_evidence'],'no grant creation or inherited permission');
+$plan['exact_grants_missing'][]=$plan['exact_grants_missing'][0];qa_check($c::continuity_diagnostics($plan)['state']==='not_observed','duplicate rows fail diagnostic');
 echo "PASS: AUTHORITY_AUTO_RECONCILE_HOST 15 host and error path scenarios\n";

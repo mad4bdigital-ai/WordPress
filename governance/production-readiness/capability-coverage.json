@@ -37109,6 +37109,71 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b903083bb24f580ff7043ce4eccb90848c4af6d5",
+      "prior_source_blob_sha": "a571753bd6fef0b10f019a5a6644e913126912ac",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric bootstrap successor 0.4.189 to 0.4.190; only version markers.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-continuation.php",
+      "source_blob_sha": "df5d20264925a5ac2e718d4424176a50ba83a023",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "GOVERNANCE-02",
+        "SECURITY-01",
+        "UPDATES-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "CROSSPLUGIN-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "review_rationale": "Non-authorizing evidence health and exact live review worklist. Distinguish expired sealed history, tampering, active/consumed permit, source-reviewed missing pairs and unreviewed capabilities. Original grant and candidate-binding admission unchanged.",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "prior_source_blob_sha": "303bcdc979101088e7357a55a5909288b28b2bf9",
+      "coverage_reuse_rationale": "Existing exact policy, sealed baseline and host lifecycle reused. No permission or mutation authorized by diagnostic.",
+      "execution_note": "Actual hermetic local regressions pass; GitHub CI and live qualification required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authority-auto-reconciliation.php",
+      "source_blob_sha": "cbcdd7ea73fc7c04a17bc4b77fca755b56036d59",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/authority-auto-reconcile-host-hermetic.php"
+      ],
+      "owner_role": "Technical source review — automated CI-only source and fixture evidence",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing exact policy, sealed baseline and host lifecycle reused. No permission or mutation authorized by diagnostic.",
+      "review_rationale": "Non-authorizing evidence health and exact live review worklist. Distinguish expired sealed history, tampering, active/consumed permit, source-reviewed missing pairs and unreviewed capabilities. Original grant and candidate-binding admission unchanged.",
+      "execution_note": "Actual hermetic local regressions pass; GitHub CI and live qualification required.",
+      "prior_source_blob_sha": "bb75745abecf12927bf1ea1b2bbab1bb63e395ac"
     }
   ],
   "code_change_rules": {
