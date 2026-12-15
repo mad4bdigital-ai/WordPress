@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.25 — Native WPML archive scope matching
+
+- Discover active WPML archive language prefixes lazily through the existing language resolver, preserving external providers and exact route constraints.
+- Add regression coverage for active, unknown, removed and nested language prefixes.
+
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
 - Render explicitly marked archive headings from validated native context; no hardcoded query or template identity.
