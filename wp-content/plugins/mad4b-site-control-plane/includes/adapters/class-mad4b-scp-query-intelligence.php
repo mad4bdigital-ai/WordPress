@@ -146,4 +146,38 @@ final class MAD4B_SCP_Query_Intelligence {
 		$plan['plan_sha256'] = self::digest( $plan );
 		return $internal ? array( 'plan' => $plan, 'row' => $row, 'candidate' => $candidate ) : $plan;
 	}
+
+	/** Build one inert candidate using the existing single-control validator. */
+	public static function plan_batch( array $input, $internal = false ) {
+		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'query_access_denied', 'Administrator permission required.' );
+		$patches = $input['patches'] ?? null;
+		if ( ! is_array( $patches ) || array_values( $patches ) !== $patches || ! $patches || count( $patches ) > 32 ) return new WP_Error( 'query_batch_invalid', 'Expected one to 32 scalar control patches.' );
+		$row = self::row( $input['query_id'] ?? '' ); if ( is_wp_error( $row ) ) return $row;
+		$sha = self::digest( $row );
+		if ( ! is_string( $input['expected_sha256'] ?? null ) || ! hash_equals( $sha, $input['expected_sha256'] ) ) return new WP_Error( 'query_definition_stale', 'Refresh query definition.' );
+		$args = self::decode( $row['args'] ?? null ); $candidate = $args; $type = $args['query_type'] ?? '';
+		$seen = array(); $plans = array();
+		foreach ( $patches as $patch ) {
+			if ( ! is_array( $patch ) || count( $patch ) !== 2 || ! isset( $patch['path'] ) || ! array_key_exists( 'value', $patch ) ) return new WP_Error( 'query_batch_patch_invalid', 'Exact path and value required.' );
+			$single = self::plan( array( 'query_id' => $input['query_id'], 'expected_sha256' => $sha, 'schema_sha256' => $input['schema_sha256'] ?? null, 'path' => $patch['path'], 'value' => $patch['value'] ), true );
+			if ( is_wp_error( $single ) ) return $single;
+			if ( $single['row'] !== $row ) return new WP_Error( 'query_definition_stale', 'Query changed during batch planning.' );
+			$path = $patch['path']; $scope = array_shift( $path );
+			$root = 'query' === $scope ? $type : '__dynamic_' . $type;
+			$full = array_merge( array( $root ), array_map( 'strval', $path ) );
+			foreach ( $seen as $prior ) {
+				$n = min( count( $prior ), count( $full ) );
+				if ( array_slice( $prior, 0, $n ) === array_slice( $full, 0, $n ) ) return new WP_Error( 'query_batch_overlapping_path', 'Repeated or overlapping control path.' );
+			}
+			$seen[] = $full;
+			if ( ! isset( $candidate[$root] ) ) $candidate[$root] = array();
+			$target =& $candidate[$root];
+			foreach ( array_slice( $path, 0, -1 ) as $part ) $target =& $target[$part];
+			$target[end( $path )] = $patch['value']; unset( $target );
+			$plans[] = $single['plan'];
+		}
+		$plan = array( 'contract' => 'mad4b.query-batch-preview.v1', 'query_id' => $input['query_id'], 'query_type' => $type, 'definition_sha256' => $sha, 'schema_sha256' => $input['schema_sha256'], 'patch_count' => count( $patches ), 'changed' => $candidate !== $args, 'candidate_sha256' => self::digest( $candidate ), 'patch_plan_sha256' => array_column( $plans, 'plan_sha256' ), 'native_execution_performed' => false, 'behavioral_qualification_complete' => false, 'write_qualified' => false );
+		$plan['plan_sha256'] = self::digest( $plan );
+		return $internal ? array( 'plan' => $plan, 'row' => $row, 'candidate' => $candidate ) : $plan;
+	}
 }
