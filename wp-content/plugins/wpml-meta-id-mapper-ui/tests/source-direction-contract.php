@@ -42,13 +42,18 @@ function apply_filters($hook,$value,...$args) {
     if ($hook==='wpml_element_language_details') return (object)['language_code'=>$lang($args[0]['element_id'])];
     if ($hook==='wpml_object_id') {
         if ($args[0]!=='destination') return null;
+        if (!empty($GLOBALS['missing_reference'])) return null;
         return $args[2]==='fr'?20:10;
     }
-    if ($hook==='wpml_element_trid') return 100;
-    if ($hook==='wpml_get_element_translations') return [
-        (object)['element_id'=>1,'language_code'=>'en','source_language_code'=>null],
-        (object)['element_id'=>2,'language_code'=>'fr','source_language_code'=>'en']
-    ];
+    if ($hook==='wpml_element_trid') return $args[1]==='post_destination'?200:100;
+    if ($hook==='wpml_get_element_translations') {
+        $ids=$args[0]===200?[10,20]:[1,2];
+        return [
+            (object)['element_id'=>$ids[0],'language_code'=>'en','source_language_code'=>null],
+            (object)['element_id'=>$ids[1],'language_code'=>'fr','source_language_code'=>'en']
+        ];
+    }
+    if ($hook==='wpml_meta_id_mapper_repeater_identity_key') return $GLOBALS['stable_key']??'';
     if (isset($GLOBALS['test_filters'][$hook])) return ($GLOBALS['test_filters'][$hook])($value,...$args);
     return $value;
 }
@@ -87,3 +92,26 @@ if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==nul
     fwrite(STDERR,"Ambiguous repeater field aliases were accepted\n"); exit(1);
 }
 echo "PASS ambiguous repeater field aliases require review\n";
+
+$reference=new ReflectionMethod($mapper,'project_reference_value');
+$reference->setAccessible(true);
+$got=$reference->invoke($mapper,['10','10|10','10,10'],'post','destination','fr');
+if ($got!==['ok'=>true,'value'=>['20','20|20','20,20']]) exit(1);
+echo "PASS exact typed array and delimited references\n";
+$GLOBALS['missing_reference']=true;
+if ($reference->invoke($mapper,'10','post','destination','fr')['ok']) exit(1);
+echo "PASS missing translated reference is held\n";
+$GLOBALS['missing_reference']=false;
+$source=['item-0'=>['uid'=>'a','destination'=>'10','title'=>'EN A'],'item-1'=>['uid'=>'b','destination'=>'10','title'=>'EN B']];
+$target=['item-0'=>['uid'=>'a','destination'=>'10','title'=>'FR A'],'item-1'=>['uid'=>'b','destination'=>'10','title'=>'FR B']];
+if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==null) exit(1);
+echo "PASS positional multi-row identity is insufficient\n";
+$GLOBALS['stable_key']='uid';
+$expected=$target;
+$expected['item-0']['destination']='20';
+$expected['item-1']['destination']='20';
+if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==$expected) exit(1);
+$target['item-0']['uid']='b';
+$target['item-1']['uid']='a';
+if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==null) exit(1);
+echo "PASS provider stable row keys required and reordered rows held\n";
