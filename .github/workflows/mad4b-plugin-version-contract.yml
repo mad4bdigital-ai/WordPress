@@ -55,5 +55,12 @@ jobs:
           node --check wp-content/plugins/mad4b-commerce/modules/presentation/assets/unified-date-v0.4.8.js
           node wp-content/plugins/mad4b-commerce/tests/unified-date-semantic-binding.test.js
           php wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php
+      - name: Validate portable tour sections source and existing owner continuity
+        run: |
+          set -euo pipefail
+          find wp-content/plugins/mad4b-platform/modules/presentation/tour-sections -name '*.php' -print0 | xargs -0 -n1 php -l
+          find wp-content/plugins/mad4b-platform/modules/presentation/tour-sections -name '*.js' -print0 | xargs -0 -n1 node --check
+          php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php disabled
+          php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php existing
       - name: Validate Experience schema idempotence
         run: php wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php

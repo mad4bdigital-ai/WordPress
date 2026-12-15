@@ -362,3 +362,6 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-rates-native-lazy.php'))
 
 // Native tour presentation controls inherit the tenant's Elementor kit.
 require_once __DIR__.'/modules/presentation/tour-brand-controls.php';
+
+// Preserve the configured portable Gallery and Itinerary presentation owners.
+require_once __DIR__.'/modules/presentation/tour-sections/loader.php';
