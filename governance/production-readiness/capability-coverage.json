@@ -10575,6 +10575,28 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
+      "source_blob_sha": "0650543ad438e95b73480b127dd7fede4b6bcd61",
+      "prior_source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-consent-script-syntax.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Coalesce visibility resume while a passive read is in flight and replay after settlement, cancel when hidden. Existing nonce, same-origin POST, deduplication, backoff and authorization boundaries unchanged. Exact extracted script test exercises successful and failed reads, hiding and re-showing.",
+      "coverage_reuse_rationale": "Existing OAuth and security controls remain binding; no grant or promotion.",
+      "execution_note": "Deterministic fixture added; final-head CI and real browser qualification required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
       "source_blob_sha": "243e476ccedf765c92be1a2ae739a46e6ee4933e",
       "prior_source_blob_sha": "3b9bf5ab481977f6cfe1df708444f1ab239d4c2f",
