@@ -779,6 +779,66 @@ def prepare_historical_distribution(repo, export_dir, bundle, destination, *, ma
             'authorizing': False, 'deployment_authorized': False}
 
 
+def observe_first_party_catalog(repo, master, identity, package):
+    """Compare published identity to the repository baseline, never certify it.
+
+    Version-profile selection and runtime admission remain WordPress owners.
+    This observation is only called after the original signed bytes are verified.
+    """
+    result = {'contract': 'mad4b.first-party-provider-catalog-observation.v1',
+              'provider_id': identity['provider_id'], 'target_version': identity['version'],
+              'baseline_metadata_matches': False, 'critical_file_hashes_match': False,
+              'blockers': [], 'authorizing': False, 'provider_certificate_issued': False,
+              'deployment_authorized': False}
+    path = 'wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json'
+    observed = subprocess.run(['git', '-C', str(repo), 'show', master + ':' + path],
+                              capture_output=True, timeout=30)
+    if observed.returncode:
+        result['blockers'] = ['provider_catalog_unavailable']
+        return result
+    try:
+        catalog = json.loads(observed.stdout)
+    except (ValueError, UnicodeError):
+        result['blockers'] = ['provider_catalog_invalid']
+        return result
+    if (not isinstance(catalog, dict) or catalog.get('contract') != 'mad4b.site-control-plane.certified-providers.v1'
+            or not isinstance(catalog.get('providers'), dict)):
+        result['blockers'] = ['provider_catalog_invalid']
+        return result
+    result['catalog_sha256'] = hashlib.sha256(observed.stdout).hexdigest()
+    row = catalog['providers'].get(identity['provider_id'])
+    if not isinstance(row, dict):
+        result['blockers'] = ['provider_contract_missing']
+        return result
+    result['baseline_version'] = row.get('version', '')
+    if row.get('version') != identity['version']:
+        result['blockers'] = ['exact_version_profile_review_required']
+        return result
+    slug, source, digest = (identity[k] for k in ('provider_id', 'source_commit_sha', 'archive_sha256'))
+    asset = f'mad4b-component-{slug}-{source}-{digest}.zip'
+    expected = {'plugin_file': identity['plugin_file'], 'version': identity['version'],
+                'archive': asset, 'archive_sha256': digest, 'archive_bytes': identity['archive_bytes'],
+                'certification_authority': 'first_party_master_release:' + source,
+                'package_url': 'https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/' + asset}
+    result['blockers'] = ['baseline_' + k + '_mismatch' for k, v in expected.items()
+                          if type(row.get(k)) is not type(v) or row.get(k) != v]
+    result['baseline_metadata_matches'] = not result['blockers']
+    critical = row.get('critical_files')
+    if not isinstance(critical, dict) or not critical:
+        result['blockers'].append('critical_file_inventory_missing')
+        return result
+    with zipfile.ZipFile(package) as z:
+        members = set(z.namelist())
+        bad = [name for name, sha in critical.items()
+               if slug + '/' + name not in members or not isinstance(sha, str)
+               or hashlib.sha256(z.read(slug + '/' + name)).hexdigest() != sha]
+    result['critical_file_hashes_match'] = not bad
+    if bad:
+        result['blockers'].append('critical_file_hash_mismatch')
+    result['critical_files_observed'] = len(critical)
+    return result
+
+
 def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master, native_plan=None):
     """Consume permanent historical evidence without relying on expired Actions artifacts.
 
@@ -888,6 +948,7 @@ def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master,
                 'original_artifact_retrieval_required': False,
                 'provider_certificate_issued': False, 'deployment_authorized': False,
                 'authorizing': False, 'wordpress_mutation_performed': False}
+        result['provider_catalog_observation'] = observe_first_party_catalog(repo, master, identity, package)
         if native_plan is not None:
             result['native_update_plan_comparison'] = match_native_update_plan(identity, native_plan)
         return result

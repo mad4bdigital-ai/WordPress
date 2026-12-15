@@ -38,3 +38,11 @@ must still be satisfied independently. The existing specialized Control
 Plane, MCP Adapter and DFSB release lanes remain unchanged.
 
 Verification: `python3 -m unittest tools.test_component_release_evidence`.
+
+The permanent historical inspection also returns `provider_catalog_observation`.
+It compares the verified original ZIP with the exact observed Master baseline
+provider row, canonical first-party release asset identity and critical-file
+hashes. Missing rows, differing baseline versions, and inconsistent metadata
+are reported as review gaps. Version-profile selection remains the native
+WordPress resolver's responsibility. A matching observation is not a certificate,
+runtime compatibility result, or installation authorization.
