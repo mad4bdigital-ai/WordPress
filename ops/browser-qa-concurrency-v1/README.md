@@ -175,3 +175,7 @@ asset observation outside the existing staging worker requires a registered
 environment-capable asset adapter. Only explicitly enrolled Renderer routes can
 reach the existing identity and resource checks. CI runs the environment-parity,
 dispatch, scope-binding and browser-network regression suite on PRs and master.
+
+### Per-worker CPU admission
+
+The fair dispatcher mirrors the existing asset worker load ceiling (strictly below 5.6) before selection and immediately before service start, in addition to the existing host guard and shared slot check. A temporarily ineligible asset worker keeps its original fairness age. A due Renderer worker remains eligible under its unchanged admission contract. No worker-side guard is removed and no CPU threshold is raised.
