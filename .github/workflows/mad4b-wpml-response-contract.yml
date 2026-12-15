@@ -61,6 +61,9 @@ jobs:
           php -l "$root/includes/class-wpml-meta-id-mapper-event-sync.php"
           php -l "$root/tests/event-sync-contract.php"
           php "$root/tests/event-sync-contract.php"
+          php -l "$root/includes/class-wpml-meta-id-mapper-source-recovery.php"
+          php -l "$root/tests/source-direction-contract.php"
+          php "$root/tests/source-direction-contract.php"
 
       - name: Verify governed wiring and safe persistence
         shell: bash
