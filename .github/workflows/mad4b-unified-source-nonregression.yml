@@ -20,6 +20,8 @@ on:
       - 'tests/mad4b-native-destination-hierarchy-tags-hermetic.php'
       - 'tests/mad4b-native-service-context-tag-hermetic.php'
       - 'tests/mad4b-primary-tour-context-hermetic.php'
+      - 'tests/mad4b-gallery-source-parity-hermetic.php'
+      - 'tests/uael-stage-gallery/test-native-category-labels.php'
       - 'wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/**'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/**'
       - 'wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php'
@@ -134,6 +136,8 @@ jobs:
           php tests/mad4b-native-service-context-tag-hermetic.php no-jetengine
           php tests/mad4b-primary-tour-context-hermetic.php
           php tests/mad4b-primary-tour-context-hermetic.php commerce
+          php tests/uael-stage-gallery/test-native-category-labels.php platform
+          php tests/mad4b-gallery-source-parity-hermetic.php
           php tests/mad4b-native-tour-navigation-loader-hermetic.php legacy-context
           php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
           php tests/destination-demand-ranking/native-index-hermetic.php
