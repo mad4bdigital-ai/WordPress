@@ -50,3 +50,11 @@ assert_index('explicit product policy remains denied',[],fn()=>$GLOBALS['denied_
 assert_index('disabled service remains denied',[],fn()=>$GLOBALS['opts']['service-activation']['active_services']=[]);
 assert_index('translated membership maps to canonical path',[10,20,30,40],function(){$GLOBALS['terms'][41]=new WP_Term(41,30);$GLOBALS['translations'][41]=40;$GLOBALS['rows'][0]->term_id=41;});
 assert_index('unapproved second country cannot borrow approved path',[10,20,30,40],function(){$GLOBALS['terms'][50]=new WP_Term(50,10);$GLOBALS['meta'][50]=['destination_type'=>'country','is_public'=>'1'];$GLOBALS['rows'][]=(object)['product_id'=>101,'post_type'=>'tours-and-activities','term_id'=>50];});
+
+fixture('distinct service counts across paths');
+$GLOBALS['rows'][]=(object)['product_id'=>100,'post_type'=>'tours-and-activities','term_id'=>30];
+$GLOBALS['rows'][]=(object)['product_id'=>101,'post_type'=>'tours-and-activities','term_id'=>40];
+$counts=native_destinations_sale_term_index('en');
+if($counts!==[40=>2,30=>2,20=>2,10=>2])throw new RuntimeException('unique service rank '.json_encode($counts));
+echo "PASS unique service counts across paths
+";
