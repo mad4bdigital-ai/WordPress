@@ -9,6 +9,8 @@
 - Exercise live-source multilingual term identity and direct-route parsing, with isolated regression coverage for SSR/AJAX presentation and publication separation.
 - Qualify direct multi-term counts only from the observed native provider request, with exact term identities, AND/IN and child-term semantics, rejecting synthetic, stale, incomplete and extra-filter states. Keep multi-term count evidence separate from SEO authorization.
 - Align native AJAX AND child-term behavior and reject duplicate operator markers; count parity checked against real Central Query Builder data in six languages for single- and dual-taxonomy combinations.
+- Separate mixed native route segments from taxonomy terms; keep unqualified date, meta, sort and pagination count states non-authorizing.
+- Preserve public canonical commerce Date Intent query parameters and legacy travel_date across WPML locale transitions, without copying unrelated parameters or stale pagination; provider-side validation remains unchanged.
 
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
