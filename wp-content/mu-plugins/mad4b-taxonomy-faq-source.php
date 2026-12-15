@@ -248,13 +248,29 @@ final class MAD4B_Taxonomy_FAQ_Source {
         }
         return $mode==='append'?array_merge($mine,$parent):($mine?:($mode==='override'?array():$parent));
     }
+    private static function question_key(string $text):string {
+        $text=html_entity_decode(wp_strip_all_tags($text),ENT_QUOTES|ENT_HTML5,'UTF-8');
+        return mb_strtolower(trim((string)preg_replace('/\s+/u',' ',$text)),'UTF-8');
+    }
+    private static function tour_questions():array {
+        $id=self::$post_override;
+        if(!$id && self::$route_override===null && is_singular('tours-and-activities'))$id=get_queried_object_id();
+        if(!$id || get_post_type($id)!=='tours-and-activities'||get_post_status($id)!=='publish')return [];
+        $keys=[];
+        foreach((array)get_post_meta($id,'faq_item',true) as $row){
+            if(!is_array($row)||!is_string($row['fag_title']??null)||!is_string($row['faq_answer']??null))continue;
+            $key=self::question_key($row['fag_title']);
+            if($key!=='' && self::question_key($row['faq_answer'])!=='')$keys[$key]=true;
+        }
+        return $keys;
+    }
     public static function items():array {
         $terms=self::verified_terms();
-        $out=array();$seen=array();$source=array();
+        $out=array();$seen=$terms?self::tour_questions():[];$source=array();
         foreach ($terms as $term) {
             $visited=array();
             foreach (self::from_term($term,$visited) as $row) {
-                $dedup=mb_strtolower(preg_replace('/\s+/u',' ',trim($row['faq_question'])),'UTF-8');
+                $dedup=self::question_key($row['faq_question']);
                 if (isset($seen[$dedup])) continue;
                 $seen[$dedup]=true;$out[]=$row;$source[]=$term->taxonomy.':'.$term->term_id;
                 if (count($out)>=self::MAX) break 2;

@@ -131,9 +131,16 @@ function native_destination_configured(string $language): array {
 }
 /**
  * Selling countries for Elementor Header; configurable activation alone is
- * not sufficient. A displayed country must have at least one genuinely
- * sellable standalone-service child destination.
+ * not sufficient. Require at least one eligible child in the selected locale.
  */
+function native_destination_country_public(array $country):bool {
+ foreach(array_unique([$country['id'],$country['translated_id']]) as $id){
+  foreach(['destination_public_status','is_public','is_featured'] as $key){
+   if(metadata_exists('term',$id,$key)&&!in_array((string)get_term_meta($id,$key,true),['1','true'],true))return false;
+  }
+ }
+ return true;
+}
 function native_destination_approved(string $language): array {
  static $memo=[];
  if(array_key_exists($language,$memo))return $memo[$language];
@@ -142,7 +149,8 @@ function native_destination_approved(string $language): array {
  foreach(native_destination_configured($language) as $country){
   $id=(int)$country['translated_id'];
   // Match the authored Home country Terms Query in the requested language.
-  if((string)get_term_meta($id,'destination_public_status',true)!=='1'
+  if(!native_destination_country_public($country)
+     || (string)get_term_meta($id,'destination_public_status',true)!=='1'
      || !in_array((string)get_term_meta($id,'is_featured',true),['1','true'],true)
      || !native_destinations_term_has_featured_image(WP_Term::get_instance($id,'destinations'))
      || !native_destinations_eligible_children($id,$language))continue;
@@ -372,7 +380,9 @@ function native_destination_country_id_from_panel(array $panel): int {
 }
 function native_destination_country_content(array $panel,array $country,string $lang): array {
  $root=$panel;
- $walk=function(&$elements)use(&$walk,$country) {
+ $hasChildren=(bool)native_destinations_eligible_children((int)$country['translated_id'],$lang);
+ $walk=function(&$elements)use(&$walk,$country,$hasChildren) {
+  if(!$hasChildren)$elements=array_values(array_filter($elements,static fn($e)=>($e['widgetType']??'')!=='jet-listing-grid'));
   foreach($elements as &$elem) {
    $type=$elem['widgetType']??'';
    if($type==='jet-listing-grid'){
@@ -683,6 +693,12 @@ function native_destinations_sale_term_enabled(int $term_id,string $language):bo
  $effective_public=$localized_public!==''
    ? $localized_public
    : (string)get_term_meta($canonical,'is_public',true);
+ // A missing legacy flag may use the current destination policy. An
+ // explicit empty, hidden or disabled flag must never become public.
+ if($effective_public==='' && function_exists('mad4b_homepage_destination_is_eligible')
+    && !metadata_exists('term',$term_id,'is_public')
+    && !metadata_exists('term',$canonical,'is_public')
+    && mad4b_homepage_destination_is_eligible($term_id))$effective_public='1';
  if(!in_array((string)get_term_meta($term_id,'is_featured',true),['1','true'],true)
    || $effective_public!=='1'
    || !native_destinations_term_has_featured_image($term))return false;
@@ -889,7 +905,12 @@ add_filter('jet-engine/listing/grid/terms-query-args',static function($args,$gri
 	$parent=(int)($args['parent']??$settings['terms_parent']??0);
 	$ids=native_destinations_eligible_children($parent,$lang);
 	// [0] ensures no results; [] means "unfiltered" in WordPress.
-	$args['include']=$ids?:[0];
+	$prior=$args['include']??[];
+ if($prior!==[]&&$prior!==''&&$prior!==null&&$prior!==false)
+  $ids=array_values(array_intersect($ids,wp_parse_id_list($prior)));
+ // WP_Term_Query ignores exclude when include is set.
+ $ids=array_values(array_diff($ids,wp_parse_id_list($args['exclude']??[])));
+ $args['include']=$ids?:[0];
 	return $args;
 },40,3);
 

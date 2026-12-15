@@ -50,6 +50,27 @@ assert_index('explicit product policy remains denied',[],fn()=>$GLOBALS['denied_
 assert_index('disabled service remains denied',[],fn()=>$GLOBALS['opts']['service-activation']['active_services']=[]);
 assert_index('translated membership maps to canonical path',[10,20,30,40],function(){$GLOBALS['terms'][41]=new WP_Term(41,30);$GLOBALS['translations'][41]=40;$GLOBALS['rows'][0]->term_id=41;});
 assert_index('unapproved second country cannot borrow approved path',[10,20,30,40],function(){$GLOBALS['terms'][50]=new WP_Term(50,10);$GLOBALS['meta'][50]=['destination_type'=>'country','is_public'=>'1'];$GLOBALS['rows'][]=(object)['product_id'=>101,'post_type'=>'tours-and-activities','term_id'=>50];});
+function metadata_exists($type,$id,$key){return array_key_exists($key,$GLOBALS['meta'][$id]??[]);}
+function mad4b_homepage_destination_is_eligible($id){return $GLOBALS['modern_flags'][$id]??false;}
+function wp_get_attachment_url($id){return 'https://example.org/image.jpg';}
+foreach([[null,true,true],[null,false,false],['',true,false],['0',true,false]] as [$legacy,$modern,$expected]){
+ fixture('publication-'.json_encode([$legacy,$modern]));
+ $GLOBALS['meta'][40]=['destination_type'=>'city','is_featured'=>'true','featured_image'=>5];
+ if($legacy!==null)$GLOBALS['meta'][40]['is_public']=$legacy;
+ $GLOBALS['modern_flags'][40]=$modern;
+ if(native_destinations_sale_term_enabled(40,'en')!==$expected)throw new RuntimeException('Incorrect fallback for '.json_encode([$legacy,$modern]));
+ echo "PASS city publication precedence ".json_encode([$legacy,$modern])."\n";
+}
+fixture('distinct country coverage');
+foreach ([100,101] as $productId) {
+    $GLOBALS['rows'][]=(object)['product_id'=>$productId,'post_type'=>'tours-and-activities','term_id'=>20];
+}
+$scores=native_destinations_sale_term_index('en');
+if (($scores[20]??0)!==2 || ($scores[40]??0)!==1) {
+    throw new RuntimeException('Duplicate direct and descendant product coverage');
+}
+echo "PASS distinct country coverage\n";
+
 
 fixture('distinct service counts across paths');
 $GLOBALS['rows'][]=(object)['product_id'=>100,'post_type'=>'tours-and-activities','term_id'=>30];

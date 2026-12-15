@@ -16,6 +16,7 @@ function get_post_type($id){return 'elementor_library';}
 function get_post_status($id){return 'draft';}
 function get_posts($args){return $GLOBALS['candidates'];}
 function get_post_meta($id,$key,$single){return $key==='_elementor_template_type'?'section':json_encode([$GLOBALS['panel']]);}
+function metadata_exists($type,$id,$key){return get_term_meta($id,$key,true)!=='';}
 function get_term_meta($id,$key,$single){if($key==='is_public'&&isset($GLOBALS['visibility'][$id]))return $GLOBALS['visibility'][$id];return ['destination_type'=>in_array($id,[901,998,999],true)?'country':'city','is_public'=>'1','destination_public_status'=>'1','is_featured'=>'1','featured_image'=>'https://example.invalid/img.jpg'][$key]??'';}
 function wp_parse_url($url,$part){return parse_url($url,$part);}
 function esc_url_raw($url){return $url;}
