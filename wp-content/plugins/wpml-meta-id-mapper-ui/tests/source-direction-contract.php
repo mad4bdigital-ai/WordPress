@@ -53,6 +53,7 @@ function apply_filters($hook,$value,...$args) {
     $lang = static function($id) { return in_array((int)$id,[1,10],true) ? 'en' : 'fr'; };
     if ($hook==='wpml_default_language') return 'en';
     if ($hook==='wpml_is_translated_post_type') return $GLOBALS['provider_translated']??true;
+    if ($hook==='wpml_is_translated_taxonomy') return $args[0]==='destinations'?true:null;
     if ($hook==='wpml_post_language_details') {
         $l=$lang($args[0]);
         return ['language_code'=>$l,'source_language_code'=>$l==='en'?null:'en'];
@@ -143,7 +144,12 @@ class NativeSchemaFixture {
         return !empty($GLOBALS['provider_duplicate']) ? [$field,$field] : [$field];
     }
 }
-function jet_engine() { return (object)['meta_boxes'=>new NativeSchemaFixture()]; }
+function jet_engine() {
+    return (object)['meta_boxes'=>new NativeSchemaFixture(),
+        'relations'=>$GLOBALS['relation_manager']??null];
+}
+function taxonomy_exists($type) { return $type==='destinations'; }
+function is_serialized($value) { return is_string($value) && preg_match('/^a:\d+:/D',$value); }
 function post_type_exists($type) { return in_array($type,['tour','destination'],true); }
 
 $native=WPML_Meta_ID_Mapper_Provider_Schema::fields('tour');
@@ -205,3 +211,51 @@ $GLOBALS['missing_reference']=true;
 $GLOBALS['test_writes']=[];
 if ($apply->invoke($mapper,2,'fr','en') || $GLOBALS['test_writes'] || $GLOBALS['test_store']!==$before) exit(1);
 echo "PASS unresolved reference performs no storage mutation\n";
+
+
+class RelationDefinitionFixture {
+    public $rows=[];
+    public function get_raw() { return $this->rows; }
+}
+class RelationManagerFixture {
+    public $data;
+    public function __construct() { $this->data=new RelationDefinitionFixture(); }
+    public function get_active_relations($id) { return $id===7?null:new stdClass(); }
+}
+$manager=new RelationManagerFixture();
+$GLOBALS['relation_manager']=$manager;
+$GLOBALS['provider_translated']=true;
+function relation_row($id,$parent,$child,$extra=[],$fields=[]) {
+    return ['id'=>$id,'args'=>json_encode(array_merge(['parent_object'=>$parent,
+        'child_object'=>$child,'type'=>'one_to_many'],$extra)), 'meta_fields'=>$fields];
+}
+$manager->data->rows=[
+    relation_row(1,'posts::tour','terms::destinations'),
+    relation_row(2,'posts::tour','cct::unknown'),
+    relation_row(3,'posts::tour','posts::destination',['parent_rel'=>1]),
+    relation_row(4,'posts::tour','posts::destination',[],[['name'=>'weight','type'=>'number']]),
+    relation_row(5,'posts::tour','posts::destination'),
+    relation_row(5,'posts::destination','posts::tour'),
+    relation_row(7,'posts::tour','posts::destination'),
+    ['id'=>8,'args'=>'invalid'],
+];
+$report=WPML_Meta_ID_Mapper_Provider_Schema::relations();
+$rows=array_column($report['relations'],null,'relation_id');
+if (count($rows)!==7 || $report['write_qualified'] || $report['mutation_performed'] ||
+    $rows[1]['state']!=='translation_policy_review_required' ||
+    $rows[1]['child']['scope']!=='translated' ||
+    $rows[2]['state']!=='endpoint_scope_unresolved' ||
+    $rows[3]['state']!=='dependency_or_metadata_review_required' ||
+    $rows[4]['state']!=='dependency_or_metadata_review_required' ||
+    $rows[5]['state']!=='definition_ambiguous' ||
+    $rows[7]['state']!=='runtime_relation_unavailable' ||
+    $rows[8]['state']!=='definition_encoding_unresolved') exit(1);
+foreach ($rows as $row) if ($row['event_contract_verified'] || $row['write_qualified']) exit(1);
+echo "PASS native relation inventory distinguishes endpoint, dependency, metadata and runtime gaps\n";
+$GLOBALS['provider_translated']=false;
+$rows=array_column(WPML_Meta_ID_Mapper_Provider_Schema::relations()['relations'],null,'relation_id');
+if ($rows[1]['parent']['scope']!=='shared' || $rows[1]['child']['scope']!=='translated') exit(1);
+echo "PASS shared and translated relation endpoints remain distinct\n";
+unset($GLOBALS['relation_manager']);
+if (WPML_Meta_ID_Mapper_Provider_Schema::relations()['state']!=='provider_unavailable') exit(1);
+echo "PASS absent relation provider is not an empty verified inventory\n";
