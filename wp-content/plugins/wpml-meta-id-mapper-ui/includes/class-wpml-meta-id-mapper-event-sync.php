@@ -909,6 +909,41 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     if ($member !== $family['root'] && (int) $sitepress->term_translations()->get_original_element($member) !== $family['root']) $missing_only = false;
                 }
                 if ($missing_only) $report['repair_candidate'] = 'missing_only_native_copy_review';
+                // Bind the complete observed family, including non-Copy rows.
+                // HMAC avoids publishing guessable hashes of private values.
+                if (function_exists('wp_salt')) {
+                    $salt = wp_salt('auth');
+                    if (is_string($salt) && $salt !== '') {
+                        ksort($policies, SORT_STRING);
+                        ksort($term_ids, SORT_NUMERIC);
+                        $identity = ['site' => home_url('/'), 'type' => $type,
+                            'trid' => $family['trid'], 'source_element_id' => $family['root'],
+                            'term_ids' => $term_ids, 'policies' => $policies];
+                        ksort($snapshots, SORT_NUMERIC);
+                        $fingerprint = static function ($rows) use ($identity, $salt) {
+                            foreach ($rows as &$fields) ksort($fields, SORT_STRING);
+                            unset($fields);
+                            return hash_hmac('sha256', serialize([$identity, $rows]), $salt);
+                        };
+                        $report['observed_state_hmac'] = $fingerprint($snapshots);
+                        if ($missing_only) {
+                            $expected = $snapshots;
+                            foreach ($report['issues'] as $issue) {
+                                $expected[$issue['target_element_id']][$issue['meta_key']] =
+                                    $snapshots[$family['root']][$issue['meta_key']];
+                            }
+                            $report['repair_preview'] = [
+                                'contract' => 'wpml.mapper.term-missing-preview.v1',
+                                'site' => home_url('/'), 'type' => $type,
+                                'source_element_id' => $family['root'], 'trid' => $family['trid'],
+                                'operations' => $report['issues'],
+                                'observed_state_hmac' => $report['observed_state_hmac'],
+                                'expected_state_hmac' => $fingerprint($expected),
+                                'write_qualified' => false, 'mutation_performed' => false,
+                            ];
+                        }
+                    }
+                }
             }
             $report['state'] = !$copy ? 'no_copy_fields_observed' :
                 ($report['issues'] ? 'copy_drift_observed' : 'no_copy_drift_observed');
@@ -917,6 +952,48 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             $report['state'] = 'provider_observation_failed';
             return $report;
         }
+    }
+
+    /**
+     * Compare a previously observed plan against a fresh independent read.
+     * This verifies the expected family state, not who performed a write.
+     */
+    public function verify_term_missing_preview(array $preview) {
+        $result = ['contract' => 'wpml.mapper.term-missing-verification.v1',
+            'state' => 'invalid_preview', 'write_qualified' => false,
+            'mutation_performed' => false, 'execution_verified' => false];
+        if (!current_user_can('manage_options')) {
+            $result['state'] = 'permission_denied';
+            return $result;
+        }
+        if (($preview['contract'] ?? null) !== 'wpml.mapper.term-missing-preview.v1'
+            || ($preview['site'] ?? null) !== home_url('/')
+            || ($preview['write_qualified'] ?? null) !== false
+            || ($preview['mutation_performed'] ?? null) !== false
+            || !is_string($preview['type'] ?? null)
+            || !is_int($preview['source_element_id'] ?? null) || $preview['source_element_id'] <= 0
+            || !is_int($preview['trid'] ?? null) || $preview['trid'] <= 0
+            || !is_array($preview['operations'] ?? null) || !$preview['operations']) return $result;
+        foreach (['observed_state_hmac', 'expected_state_hmac'] as $key) {
+            if (!is_string($preview[$key] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $preview[$key])) return $result;
+        }
+        $audit = $this->audit_term_copy_family($preview['type'], $preview['source_element_id']);
+        if (($audit['source_element_id'] ?? null) !== $preview['source_element_id']
+            || ($audit['trid'] ?? null) !== $preview['trid']
+            || ($audit['storage_readback'] ?? null) !== 'api_and_storage_agree'
+            || !is_string($audit['observed_state_hmac'] ?? null)) {
+            $result['state'] = 'independent_readback_unresolved';
+            return $result;
+        }
+        if (hash_equals($preview['expected_state_hmac'], $audit['observed_state_hmac'])
+            && $audit['state'] === 'no_copy_drift_observed') {
+            $result['state'] = 'expected_family_state_observed';
+        } elseif (hash_equals($preview['observed_state_hmac'], $audit['observed_state_hmac'])) {
+            $result['state'] = 'original_family_state_observed';
+        } else {
+            $result['state'] = 'family_state_changed';
+        }
+        return $result;
     }
 
     private function term_copy_event($event) {
