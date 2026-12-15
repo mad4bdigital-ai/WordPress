@@ -30,9 +30,10 @@ function sanitize_key($value) { return preg_replace('/[^a-z0-9_-]/', '', strtolo
 function jet_smart_filters() { return (object) ['query' => $GLOBALS['dfsb_ambient_fixture']]; }
 class DfsbAmbientFilterFixture {
     public int $reads = 0;
+    public ?array $request = null;
     public function get_query_from_request() {
         $this->reads++;
-        return ['post_type' => 'tours-and-activities', 'tax_query' => []];
+        return $this->request ?? ['post_type' => 'tours-and-activities', 'tax_query' => []];
     }
 }
 class DfsbCountQueryFixture {
@@ -59,3 +60,40 @@ etg_result_count_expect($GLOBALS['dfsb_ambient_fixture']->reads === 1, 'live req
 $ajax = $adapter->resolveFilteredQuery($context + ['ajax_only'=>true,'evidence_origin'=>'live_ajax'], ['tax_query'=>[['taxonomy'=>'destinations','terms'=>[1]]]]);
 etg_result_count_expect($ajax['count'] === 31 && $ajax['authoritative'], 'explicit AJAX query count was lost');
 echo "Ambient request isolation regression passed.\n";
+
+$multi = $context + [
+    'provider_server_observed'=>true,'scope_valid'=>true,'runtime_ready'=>true,
+    'multi_value_filters'=>['destinations'],'filter_values'=>['destinations'=>['cairo','aswan']],
+    'filter_operators'=>['destinations'=>'AND'],'taxonomy_roles'=>['destinations'=>'location'],
+    'term_sets'=>['location'=>[
+        ['term_id'=>1,'taxonomy'=>'destinations','slug'=>'cairo'],
+        ['term_id'=>2,'taxonomy'=>'destinations','slug'=>'aswan'],
+    ]],
+];
+$native=['jet_smart_filters'=>'jet-engine/tours_query_archive','suppress_filters'=>false,'tax_query'=>[
+    'destinations'=>['taxonomy'=>'destinations','field'=>'term_id','terms'=>['2','1'],'operator'=>'AND','include_children'=>false],
+]];
+$GLOBALS['dfsb_ambient_fixture']->request=$native;
+$result=$adapter->resolve($multi);
+etg_result_count_expect($result['count']===31 && $result['authoritative'],'exact multi-term native count');
+foreach(['wrong_terms','wrong_operator','wrong_children','extra_date','wrong_provider','nested_or','missing_clause'] as $case){
+ $query=$native;
+ switch($case){
+  case 'wrong_terms':$query['tax_query']['destinations']['terms']=[1];break;
+  case 'wrong_operator':$query['tax_query']['destinations']['operator']='IN';break;
+  case 'wrong_children':$query['tax_query']['destinations']['include_children']=true;break;
+  case 'extra_date':$query['date_query']=['year'=>2026];break;
+  case 'wrong_provider':$query['jet_smart_filters']='jet-engine/other';break;
+  case 'nested_or':$query['tax_query']['relation']='OR';break;
+  case 'missing_clause':$query['tax_query']=[];break;
+ }
+ $GLOBALS['dfsb_ambient_fixture']->request=$query;
+ $result=$adapter->resolve($multi);
+ etg_result_count_expect($result['count']===null&&!$result['authoritative'],'reject '.$case);
+}
+$GLOBALS['dfsb_ambient_fixture']->request=$native;
+$unobserved=$multi;$unobserved['provider_server_observed']=false;
+etg_result_count_expect(!$adapter->resolve($unobserved)['authoritative'],'no server observation no count');
+$syntheticMulti=$multi+['synthetic'=>true];
+etg_result_count_expect(!$adapter->resolve($syntheticMulti)['authoritative'],'synthetic multi-state cannot borrow ambient count');
+echo "Native multi-term direct count identity regression passed.\n";
