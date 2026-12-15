@@ -54,6 +54,10 @@ $outer=$c::span_begin('mcp_registration');$inner=$c::span_begin('skill_certifica
 expect($c::observe_query($result,'private sql',0.025,'private stack')===$result,'query filter result preserved');
 expect($c::http_begin(false,[],'https://example.test/private')===false,'HTTP filter preserved');
 $c::http_end(null,'response',null,[],'https://example.test/private');
+$c::http_begin(false,[],'https://example.test/duplicate');
+$c::http_begin(false,[],'https://example.test/duplicate');
+$c::http_end(null,'response',null,[],'https://example.test/duplicate');
+$c::http_end(null,'response',null,[],'https://example.test/duplicate');
 $c::span_end($inner);$c::span_end($outer);
 $until=time()+300;$options[$c::WINDOW]=$until;
 foreach(['until'=>$until,'family'=>'rest_core'] as $key=>$value){$prop=new ReflectionProperty($c,$key);if(PHP_VERSION_ID<80100)$prop->setAccessible(true);$prop->setValue(null,$value);}
@@ -61,6 +65,7 @@ $c::finish();$rows=$c::status()['samples']['rest_core'];$last=end($rows);
 expect($last['callback_spans']['mcp_registration']['count']===1&&$last['callback_spans']['skill_certification']['count']===1,'nested explicit spans');
 expect($last['observed_db']['skill_certification']['count']===1&&$last['observed_db']['skill_certification']['ms']===25.0,'native SQL signal attributed');
 expect($last['observed_http']['skill_certification']['count']===1,'paired HTTP attributed');
+expect($last['http_unpaired']===2,'ambiguous same URL group excluded');
 expect(strpos(json_encode($last),'private')===false,'no SQL URL or arguments stored');
 $bad=$c::project(['family'=>'mcp','at'=>time(),'callback_spans'=>['mcp_registration'=>['count'=>1,'ms'=>4,'queries'=>1],'secret'=>['count'=>1,'ms'=>7]]]);
 expect(!isset($bad['callback_spans']['secret']),'unknown span storage ignored');

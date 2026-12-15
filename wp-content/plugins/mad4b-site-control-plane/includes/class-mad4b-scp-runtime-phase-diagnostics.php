@@ -156,12 +156,15 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         // Only request-local correlation keys. No URL, arguments or response data is retained.
         $key = hash( 'sha256', $url );
         if ( isset( self::$http_pending[ $key ] ) ) {
-            ++self::$http_unpaired;
+            // Overlapping or missing completions cannot be paired by URL alone.
+            // Mark the entire group ambiguous; never invent an owner or duration.
+            self::$http_pending[ $key ]['ambiguous'] = true;
+            ++self::$http_pending[ $key ]['outstanding'];
             return $preempt;
         }
         // Do not permit incomplete network observations to grow without bound.
         if ( count( self::$http_pending ) >= 64 ) { ++self::$http_unpaired; return $preempt; }
-        self::$http_pending[ $key ] = array( 'start' => microtime( true ), 'owner' => self::owner() );
+        self::$http_pending[ $key ] = array( 'start' => microtime( true ), 'owner' => self::owner(), 'ambiguous' => false, 'outstanding' => 1 );
         return $preempt;
     }
 
@@ -170,6 +173,11 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         $key = hash( 'sha256', $url );
         if ( ! isset( self::$http_pending[ $key ] ) ) { ++self::$http_unpaired; return; }
         $row = self::$http_pending[ $key ];
+        if ( $row['ambiguous'] ) {
+            ++self::$http_unpaired;
+            if ( --self::$http_pending[ $key ]['outstanding'] <= 0 ) unset( self::$http_pending[ $key ] );
+            return;
+        }
         unset( self::$http_pending[ $key ] );
         self::add_observation( self::$http_totals, $row['owner'], self::ms( microtime( true ), $row['start'] ) );
     }
@@ -255,7 +263,7 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                 'peak_memory_bytes' => memory_get_peak_usage( true ), 'phases_ms' => self::$phases,
                 'rest_authentication_ms' => self::$authentication_ms, 'rest_dispatch_ms' => self::$dispatch_ms,
                 'callback_spans' => self::$span_totals, 'observed_db' => self::$db_observed,
-                'observed_http' => self::$http_totals, 'http_unpaired' => self::$http_unpaired + count( self::$http_pending ) ) );
+                'observed_http' => self::$http_totals, 'http_unpaired' => self::$http_unpaired + array_sum( array_column( self::$http_pending, 'outstanding' ) ) ) );
             if ( $row ) { $rows[] = $row; update_option( self::PREFIX . self::$family, array_slice( $rows, -24 ), false ); }
         } catch ( Throwable $ignored ) {}
     }
