@@ -156,7 +156,7 @@ function jet_engine() { return (object)['relations'=>$GLOBALS['relation_event_ma
 class WPML_Meta_ID_Mapper_Provider_Schema {
     public static function relations() {
         return ['relations'=>[['relation_id'=>41, 'runtime_registered'=>true,
-            'definition_sha256'=>str_repeat('a',64),'state'=>'translation_policy_review_required']]];
+            'definition_sha256'=>($GLOBALS['relation_definition_digest']??str_repeat('a',64)),'state'=>'translation_policy_review_required']]];
     }
 }
 $manager = new RelationEventManagerFixture();
@@ -339,3 +339,63 @@ if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
 $GLOBALS['scheduler_failure']=false;
 echo "PASS post scheduler failure emits unresolved evidence\n";
 echo "32 total event contract cases passed\n";
+
+
+// Persistent relationship scope: a later request observes, never replays writes.
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$GLOBALS['scheduled_events']=[];
+$manager->instance=$instance;
+$instance->children=[2];
+$instance->parents=[1];
+$sync=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$sync;
+$sync->boot();
+$hook='wpml_meta_id_mapper_relation_recheck_v1';
+$args=['https://test.invalid/',41,1,2,str_repeat('a',64)];
+$sync->relation_updated(1,2,7,$instance);
+$sync->relation_meta_updated(1,2,['secret'=>'excluded'],$instance);
+$sync->relation_deleted(1,2,true,$instance);
+if (array_keys($GLOBALS['scheduled_events'])!==[serialize([$hook,$args])] ||
+    count($GLOBALS['hooks'][$hook]??[])!==1) exit(1);
+echo "PASS relation recovery deduplicates scope without persisting metadata or operation payload\n";
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$recovery=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$recovery;
+$recovery->boot();
+$instance->children=[];
+$instance->parents=[];
+($GLOBALS['hooks'][$hook][0])(...$args);
+if ($GLOBALS['calls']!==[relation_observation(1,2,['scheduled_recheck'],['state'=>'provider_directions_agree','present'=>false])]) exit(1);
+echo "PASS scheduled relation recovery reads current state without replaying edge writes\n";
+$GLOBALS['calls']=[];
+$before=$instance->reads;
+$recovery->recover_relation_observation('https://other.invalid/',41,1,2,str_repeat('a',64));
+$recovery->recover_relation_observation('https://test.invalid/',41,'1bad',2,str_repeat('a',64));
+if ($GLOBALS['calls'] || $instance->reads!==$before) exit(1);
+$GLOBALS['relation_definition_digest']=str_repeat('b',64);
+$recovery->recover_relation_observation(...$args);
+if (count($GLOBALS['calls'])!==1 || $GLOBALS['calls'][0][0]!=='wpml_meta_id_mapper_relation_recovery_required' ||
+    $GLOBALS['calls'][0][1]['state']!=='definition_or_provider_changed' || $instance->reads!==$before) exit(1);
+unset($GLOBALS['relation_definition_digest']);
+echo "PASS relation recovery rejects site and definition drift\n";
+$GLOBALS['calls']=[];
+$GLOBALS['scheduled_events']=[];
+$recovery->relation_deleted(false,false,true,$instance);
+$bulk=['https://test.invalid/',41,false,false,str_repeat('a',64)];
+if (array_keys($GLOBALS['scheduled_events'])!==[serialize([$hook,$bulk])]) exit(1);
+$recovery->recover_relation_observation(...$bulk);
+if ($GLOBALS['calls']!==[relation_observation(false,false,['scheduled_recheck'])] ||
+    $instance->reads!==$before) exit(1);
+echo "PASS bulk recovery retains review scope without unbounded provider reads\n";
+$GLOBALS['calls']=[];
+$GLOBALS['scheduled_events']=[];
+$GLOBALS['scheduler_failure']=true;
+$recovery->relation_updated(1,2,7,$instance);
+if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
+    $GLOBALS['calls'][0][0]!=='wpml_meta_id_mapper_relation_recovery_required' ||
+    $GLOBALS['calls'][0][1]['state']!=='schedule_unconfirmed') exit(1);
+$GLOBALS['scheduler_failure']=false;
+echo "PASS relation scheduling failure emits unresolved evidence\n";
+echo "37 total event contract cases passed\n";
