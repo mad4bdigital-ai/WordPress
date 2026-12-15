@@ -29,3 +29,26 @@ These checks do not start Docker, invoke WP-CLI, or change a live site.
 They do not replace the on-host `--selftest`, service unit review or live
 identity readback. The scheduler's existing service-to-site scope mapping
 remains a separate configuration and is not automatically generalized.
+
+## Adaptive resource planning (observation only)
+
+The new adaptive planner computes candidate concurrency from measured CPU
+cores, memory and I/O capacity minus a measured foreground reserve, rather
+than a fixed WP-CLI count. It preserves due dates, retry eligibility, pending
+work, exclusive keys and critical-job priority. Missing or unverified data
+is not treated as available capacity. A plan is never dispatch authority.
+
+Run the read-only observer on an enrolled VPS:
+
+```sh
+python3 -B adaptive_resource_observation.py
+```
+
+It reads the original root-owned optional-service inventory, kernel PSI,
+memory availability and systemd accounting. Completed invocation averages
+are not peak demand bounds. Unavailable counters are null, never zero. The
+observer does not claim available disk throughput or qualified task costs.
+Before integration, qualify per-unit accounting and workload cost profiles,
+foreground reserve and device capacity, and implement atomic admission with
+existing site locks. Current live admission, timers and signed work are
+unchanged. No service is opted into the adaptive planner automatically.
