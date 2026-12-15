@@ -46,7 +46,7 @@ def verify(registry_path, source_id, archive_path, receipt_path):
         or receipt.get("production_promotion_granted") is not False):
         raise ValueError("candidate receipt does not match exact source")
     build_contract = source.get("build_contract", "wordpress-source-zip.v1")
-    if build_contract not in ("wordpress-source-zip.v1", "dfsb-release-review.v1") or receipt.get("build_contract", "wordpress-source-zip.v1") != build_contract:
+    if build_contract not in ("wordpress-source-zip.v1", "dfsb-release-review.v1", "github-master-package.v1") or receipt.get("build_contract", "wordpress-source-zip.v1") != build_contract:
         raise ValueError("candidate build contract mismatch")
     archive = Path(archive_path)
     size = archive.stat().st_size
@@ -56,8 +56,16 @@ def verify(registry_path, source_id, archive_path, receipt_path):
     if not HEX64.fullmatch(str(receipt.get("archive_sha256", ""))) or digest != receipt["archive_sha256"]:
         raise ValueError("ZIP SHA256 changed since builder receipt")
     expected_archive = source.get("candidate_archive_sha256")
-    if (build_contract == "dfsb-release-review.v1" and not expected_archive) or (expected_archive and digest != expected_archive):
+    if (build_contract in ("dfsb-release-review.v1", "github-master-package.v1") and not expected_archive) or (expected_archive and digest != expected_archive):
         raise ValueError("archive differs from reviewed digest")
+    if build_contract == "github-master-package.v1":
+        if (source.get("repository") != "mad4bdigital-ai/WordPress"
+                or receipt.get("artifact_origin") != "github_master_package_intake"
+                or not HEX64.fullmatch(str(receipt.get("repository_verdict_sha256", "")))
+                or not HEX40.fullmatch(str(receipt.get("observed_master_sha", "")))
+                or type(receipt.get("package_workflow_run_id")) is not int
+                or receipt["package_workflow_run_id"] <= 0):
+            raise ValueError("official Master review receipt binding missing")
     slug = PurePosixPath(source["plugin_subdirectory"]).name
     files = []
     seen = set()
@@ -74,7 +82,7 @@ def verify(registry_path, source_id, archive_path, receipt_path):
                 raise ValueError("unsafe/duplicated ZIP entry")
             seen.add(info.filename)
             mode = (info.external_attr >> 16) & 0xffff
-            if mode and not stat.S_ISREG(mode):
+            if mode and not stat.S_ISREG(mode) and not (build_contract == "github-master-package.v1" and stat.S_IFMT(mode) == 0):
                 raise ValueError("ZIP contains non-regular or symbolic-link entry")
             total += info.file_size
             if total > MAX_UNCOMPRESSED:

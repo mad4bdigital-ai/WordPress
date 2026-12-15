@@ -9,6 +9,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
+from tools.master_component_certification_intake import prepare
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -64,6 +65,53 @@ class IndependentHandoffTests(unittest.TestCase):
         self.commit()
         self.master = self.git('rev-parse', 'HEAD')
         self.git('update-ref', 'refs/remotes/origin/master', self.master)
+
+    def intake(self, edit=None):
+        self.observe()
+        row = {'id': self.slug, 'repository': 'mad4bdigital-ai/WordPress',
+               'plugin_subdirectory': 'wp-content/plugins/' + self.slug,
+               'plugin_file': self.slug + '/main.php', 'provider_id': self.slug,
+               'review_state': 'source_reviewed_artifact_pending',
+               'candidate_source_commit_sha': self.source, 'candidate_artifact_version': '1.0.1',
+               'build_contract': 'github-master-package.v1',
+               'candidate_archive_sha256': hashlib.sha256(self.package.read_bytes()).hexdigest(),
+               'package_certification': 'pending', 'source_commit_sha': '',
+               'artifact_sha256': '', 'artifact_version': '', 'production_promotion_attestation': ''}
+        row.update(edit or {})
+        registry = self.repo / 'registry.json'
+        registry.write_text(json.dumps({'contract': 'mad4b.cross-plugin-sources.v1', 'sources': [row]}))
+        return prepare(self.repo, registry, self.package, self.verdict, slug=self.slug,
+                       source=self.source, master=self.master, version='1.0.1',
+                       verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+
+    def test_official_package_uses_existing_certification_review(self):
+        before = self.package.read_bytes()
+        result = self.intake()
+        self.assertEqual(result['certification_review']['state'], 'VERIFIED_CANDIDATE_NEEDS_INDEPENDENT_REVIEW')
+        self.assertFalse(result['certification_review']['staging_apply_authorized'])
+        self.assertFalse(result['deployment_authorized'])
+        self.assertEqual(self.package.read_bytes(), before)
+
+    def test_official_package_not_rebuilt_by_candidate_matrix(self):
+        self.intake()
+        script = Path(__file__).with_name('mad4b-cross-plugin-candidates.py')
+        cmd = ['python3', str(script), '--manifest', str(self.repo / 'registry.json')]
+        self.assertEqual(json.loads(subprocess.check_output(cmd, text=True)), {'include': []})
+        selected = subprocess.run(cmd + ['--source-id', self.slug], capture_output=True, text=True)
+        self.assertNotEqual(selected.returncode, 0)
+        self.assertIn('rebuilding is prohibited', selected.stderr)
+
+    def test_registry_cannot_claim_certification(self):
+        with self.assertRaisesRegex(ValueError, 'registry identity'):
+            self.intake({'package_certification': 'certified'})
+
+    def test_registry_pin_must_match(self):
+        with self.assertRaisesRegex(ValueError, 'registry identity'):
+            self.intake({'candidate_archive_sha256': '0'*64})
+
+    def test_foreign_registry_refused(self):
+        with self.assertRaisesRegex(ValueError, 'registry identity'):
+            self.intake({'repository': 'other/repo'})
 
     def test_exact_review_never_authorizes(self):
         r = self.observe()
