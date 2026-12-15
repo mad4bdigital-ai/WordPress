@@ -1167,7 +1167,26 @@ final class WPML_Meta_ID_Mapper_UI {
 
         $rule = $this->find_rule_for_meta($target_post->post_type, $meta_key);
         if (empty($rule)) {
-            return $copied_value;
+            // The native Copy hook supplies the effective provider operation.
+            // Discover a reference only when the configured policy also says
+            // Copy and the registered provider proves one translated type.
+            $candidate = WPML_Meta_ID_Mapper_Provider_Schema::configured_copy_candidate($target_post->post_type, $meta_key);
+            if (!$candidate || get_post_type($source_post_id) !== $target_post->post_type) return $copied_value;
+            $source_info = $this->get_lang_info($source_post_id);
+            $target_info = $this->get_lang_info($target_post_id);
+            $lang = $target_info['language_code'] ?? null;
+            $default = apply_filters('wpml_default_language', null);
+            if (!$lang || !$default || $lang === $default || ($source_info['language_code'] ?? null) !== $default
+                || !empty($source_info['source_language_code']) || empty($target_info['source_language_code'])) return $copied_value;
+            $type = 'post_' . $target_post->post_type;
+            $trid = (int) apply_filters('wpml_element_trid', null, $source_post_id, $type);
+            if (!$trid || $trid !== (int) apply_filters('wpml_element_trid', null, $target_post_id, $type)) return $copied_value;
+            if ($candidate['multiple'] && (!is_array($copied_value) || array_values($copied_value) !== $copied_value)) return $copied_value;
+            if (!$candidate['multiple'] && is_array($copied_value)) return $copied_value;
+            $mapped = $this->project_reference_value($copied_value, 'post', $candidate['reference_type'], $lang);
+            // A copied-value filter cannot veto a native write. Preserve the
+            // native result when proof is missing; never invent a translation.
+            return $mapped['ok'] ? $mapped['value'] : $copied_value;
         }
 
         $lang_info = $this->get_lang_info($target_post_id);
@@ -2792,6 +2811,7 @@ add_action('plugins_loaded', function () {
     $event_sync->boot();
 }, 20);
 
+require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-provider-schema.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-event-sync.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery-ui.php";
