@@ -57,7 +57,8 @@ class MAD4B_SCP_Remote_Operation_Parity {
 }
 function get_plugins() {
     ++$GLOBALS['plugin_scans'];
-    return array( 'fixture/main.php'=>array('Version'=>'1.2.3'), 'other.php'=>array('Version'=>'4.0') );
+    if ( ! empty( $GLOBALS['plugin_fault'] ) ) throw new RuntimeException('fixture plugin failure');
+    return array( 'fixture/main.php'=>array('Version'=>'1.2.3','RequiresPlugins'=>'woocommerce, elementor, woocommerce','RequiresPHP'=>'8.0'), 'other.php'=>array('Version'=>'4.0') );
 }
 function get_mu_plugins() { return array( 'legacy.php'=>array('Version'=>'0.1') ); }
 function is_plugin_active( $file ) { return 'fixture/main.php' === $file; }
@@ -131,7 +132,9 @@ $assert( 3 === $owner['observed_count'] && 1 === $owner['module_count'] && 1 ===
 $plugin_rows = array_column( $owner['plugins'], null, 'plugin_file' );
 $assert( $plugin_rows['fixture/main.php']['source_ids'] === array('fixture') && $plugin_rows['other.php']['source_ids'] === array()
     && true === $plugin_rows['fixture/main.php']['active'] && null === $plugin_rows['legacy.php']['active']
-    && null === $plugin_rows['fixture/main.php']['runtime_loaded'], 'Activation, source and runtime ownership were conflated' );
+    && null === $plugin_rows['fixture/main.php']['runtime_loaded']
+    && array('elementor','woocommerce') === $plugin_rows['fixture/main.php']['requires_plugins']
+    && '8.0' === $plugin_rows['fixture/main.php']['requires_php'], 'Activation, source, dependencies and runtime ownership were conflated' );
 $decl = array_column( $owner['source_declarations'], null, 'source_id' );
 $assert( false === $decl['absent']['installed_observed'] && '1.2.4' === $decl['fixture']['candidate_version']
     && false === $owner['retirement_authorized'] && false === $owner['complete_runtime_ownership_proven'], 'Declaration cannot certify installation or retirement' );
@@ -143,6 +146,12 @@ $fault = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'plu
 $assert( 'PARTIAL_OR_UNAVAILABLE' === $fault['coverage_state'] && 3 === $fault['observed_count']
     && in_array('cross_plugin_sources',$fault['unavailable_observations'],true), 'Source fault lost independent plugin evidence' );
 $GLOBALS['source_fault'] = false;
+$GLOBALS['plugin_fault'] = true;
+$unobserved = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'plugin_runtime_ownership') )['sources'][0];
+$decl = array_column( $unobserved['source_declarations'], null, 'source_id' );
+$assert( null === $decl['fixture']['installed_observed'] && false === $unobserved['plugin_census_observed']['plugin']
+    && true === $unobserved['plugin_census_observed']['mu_plugin'], 'Unknown plugin census cannot prove installation absence' );
+$GLOBALS['plugin_fault'] = false;
 echo "PASS unified plugin ownership and canonical provider observations; no authorization\n";
 $GLOBALS['binding_reads'] = 0;
 $scans_before = $GLOBALS['adapter_scans'];

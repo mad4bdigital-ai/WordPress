@@ -229,6 +229,8 @@ final class MAD4B_SCP_Capability_Source_Inventory {
     /** Project existing plugin inventories; do not activate or certify any component. */
     private static function plugin_ownership() {
         $plugins = array(); $modules = array(); $declarations = array(); $unknown = array();
+        $observed = array( 'plugin' => false, 'mu_plugin' => false );
+        $loaded = array_fill_keys( get_included_files(), true );
         try {
             if ( ! function_exists( 'get_plugins' ) && is_readable( ABSPATH . 'wp-admin/includes/plugin.php' ) )
                 require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -237,23 +239,37 @@ final class MAD4B_SCP_Capability_Source_Inventory {
                 try {
                     $items = $reader();
                     if ( ! is_array( $items ) ) { $unknown[] = $kind; continue; }
+                    $observed[$kind] = true;
                     foreach ( $items as $file => $header ) {
                         if ( ! is_string( $file ) || ! is_array( $header ) ||
                             ! preg_match( '#^[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*\.php$#D', $file ) ||
                             in_array( '..', explode( '/', $file ), true ) ) {
-                            $unknown[] = $kind . '_invalid_identity'; continue;
+                            $unknown[] = $kind . '_invalid_identity'; $observed[$kind] = false; continue;
                         }
                         $active = null;
                         if ( 'plugin' === $kind && function_exists( 'is_plugin_active' ) )
                             $active = (bool) is_plugin_active( $file );
+                        $dir = 'plugin' === $kind ? 'WP_PLUGIN_DIR' : 'WPMU_PLUGIN_DIR';
+                        $actual = defined( $dir ) ? realpath( rtrim( constant( $dir ), '/\\' ) . '/' . $file ) : false;
+                        $runtime_loaded = false !== $actual ? isset( $loaded[$actual] ) : null;
+                        $requires = array();
+                        if ( is_string( $header['RequiresPlugins'] ?? null ) )
+                            foreach ( explode( ',', $header['RequiresPlugins'] ) as $required ) {
+                                $required = trim( $required );
+                                if ( preg_match( '/^[a-z0-9][a-z0-9_-]*$/D', $required ) ) $requires[] = $required;
+                            }
+                        $requires = array_values( array_unique( $requires ) ); sort( $requires, SORT_STRING );
                         $plugins[$kind . ':' . $file] = array(
                             'plugin_file' => $file, 'kind' => $kind,
                             'version' => is_string( $header['Version'] ?? null ) ? $header['Version'] : null,
-                            'active' => $active, 'runtime_loaded' => null,
+                            'active' => $active, 'runtime_loaded' => $runtime_loaded,
+                            'requires_plugins' => $requires,
+                            'requires_wordpress' => is_string( $header['RequiresWP'] ?? null ) ? $header['RequiresWP'] : null,
+                            'requires_php' => is_string( $header['RequiresPHP'] ?? null ) ? $header['RequiresPHP'] : null,
                             'source_ids' => array(), 'authorizing' => false,
                         );
                     }
-                } catch ( Throwable $error ) { $unknown[] = $kind; }
+                } catch ( Throwable $error ) { $unknown[] = $kind; $observed[$kind] = false; }
             }
         } catch ( Throwable $error ) { $unknown[] = 'wordpress_plugin_inventory'; }
         try {
@@ -276,7 +292,8 @@ final class MAD4B_SCP_Capability_Source_Inventory {
                         'certified_version' => $row['artifact_version'] ?? null,
                         'certified_commit' => $row['source_commit_sha'] ?? null,
                         'package_certification' => $row['package_certification'] ?? null,
-                        'installed_observed' => isset( $plugins[$key] ),
+                        'installed_observed' => isset( $plugins[$key] ) ? true : ( $observed['plugin'] ? false : null ),
+                        'installed_version' => $plugins[$key]['version'] ?? null,
                         'authorizing' => false,
                     );
                     if ( isset( $plugins[$key] ) ) $plugins[$key]['source_ids'][] = $id;
@@ -316,6 +333,9 @@ final class MAD4B_SCP_Capability_Source_Inventory {
         $result['modules'] = $modules;
         $result['unavailable_observations'] = $unknown;
         $result['module_count'] = count( $modules );
+        $result['plugin_census_observed'] = $observed;
+        $result['runtime_loaded_scope'] = 'current_request_entrypoint_only';
+        $result['source_catalog_completeness_proven'] = false;
         $result['complete_runtime_ownership_proven'] = false;
         $result['retirement_authorized'] = false;
         return $result;
