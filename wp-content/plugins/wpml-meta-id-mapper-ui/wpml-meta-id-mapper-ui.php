@@ -1150,6 +1150,55 @@ final class WPML_Meta_ID_Mapper_UI {
         exit;
     }
 
+    /**
+     * Pure mapper projection for audit only. Do not invoke arbitrary
+     * copied-value hooks or legacy fallback resolution during observation.
+     * Returned values stay inside the family comparison, not its report.
+     */
+    public function inspect_post_copy_projection($post_type, $key, array $values, $target_lang, array $schema) {
+        foreach ($this->get_repeater_rules() as $repeater) {
+            if ($repeater['post_type'] !== $post_type) continue;
+            if ($repeater['repeater_base'] === $key || in_array($key, array_column($repeater['sub_fields'], 'meta_key'), true)) {
+                return ['state' => 'structured_policy_review'];
+            }
+        }
+        $rules = array_values(array_filter($this->get_rules(), static function ($rule) use ($post_type, $key) {
+            return $rule['post_type'] === $post_type && $rule['meta_key'] === $key;
+        }));
+        if (count($rules) > 1) return ['state' => 'ambiguous_mapper_rule'];
+        $definition = $schema[$key] ?? [];
+        if (($definition['state'] ?? '') === 'ambiguous_definition' ||
+            ($definition['field_type'] ?? '') === 'repeater') {
+            return ['state' => 'structured_policy_review'];
+        }
+        $reference = null;
+        if ($rules) {
+            $rule = $rules[0];
+            if ($rule['type'] !== 'raw') {
+                if ($rule['storage_mode'] !== 'id') return ['state' => 'reference_storage_review'];
+                $reference = [$rule['type'], $rule['object_type']];
+            }
+        } elseif (($definition['state'] ?? '') === 'typed_reference_candidate') {
+            $reference = ['post', $definition['reference_type']];
+            foreach ($values as $value) {
+                if ($definition['multiple'] ? (!is_array($value) || array_values($value) !== $value) : is_array($value)) {
+                    return ['state' => 'reference_storage_review'];
+                }
+            }
+        } elseif (($definition['field_type'] ?? '') === 'posts' &&
+                  ($definition['state'] ?? '') !== 'shared_reference_preserve') {
+            return ['state' => 'reference_scope_review'];
+        }
+        if (!$reference) return ['state' => 'raw_observation_only', 'values' => $values];
+        $expected = [];
+        foreach ($values as $value) {
+            $mapped = $this->project_reference_value($value, $reference[0], $reference[1], $target_lang);
+            if (!$mapped['ok']) return ['state' => 'reference_unresolved'];
+            $expected[] = $mapped['value'];
+        }
+        return ['state' => 'typed_projection_observed', 'values' => $expected];
+    }
+
     public function filter_wpml_copied_value($copied_value, $source_post_id, $target_post_id, $meta_key) {
         if (!defined('ICL_SITEPRESS_VERSION')) {
             return $copied_value;
@@ -2806,8 +2855,8 @@ add_action('plugins_loaded', function () {
     if (!defined('ICL_SITEPRESS_VERSION')) {
         return;
     }
-    new WPML_Meta_ID_Mapper_UI();
-    $event_sync = new WPML_Meta_ID_Mapper_Event_Sync();
+    $mapper = new WPML_Meta_ID_Mapper_UI();
+    $event_sync = new WPML_Meta_ID_Mapper_Event_Sync($mapper);
     $event_sync->boot();
 }, 20);
 
