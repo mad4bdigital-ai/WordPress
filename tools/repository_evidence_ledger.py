@@ -65,7 +65,7 @@ class Ledger:
         self.db = sqlite3.connect(str(path), timeout=30)
         self.db.execute('PRAGMA foreign_keys=ON')
         version = self.db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0, 1):
+        if version not in (0, 1, 2):
             self.db.close()
             raise ValueError('unsupported evidence ledger schema')
         with self.db:
@@ -78,7 +78,10 @@ class Ledger:
                             'PRIMARY KEY(plan_digest, component))')
             self.db.execute('CREATE INDEX IF NOT EXISTS observation_lookup '
                             'ON observations(component, fingerprint)')
-            self.db.execute('PRAGMA user_version=1')
+            self.db.execute('CREATE TABLE IF NOT EXISTS regression_receipts ('
+                            'digest TEXT PRIMARY KEY, plan_digest TEXT NOT NULL REFERENCES plans(digest), '
+                            'payload TEXT NOT NULL)')
+            self.db.execute('PRAGMA user_version=2')
 
     def close(self):
         self.db.close()
@@ -144,15 +147,85 @@ class Ledger:
                 'deployment_authorized': False, 'authorizing': False}
 
 
+    def record_regressions(self, plan_key, receipt):
+        """Retain original CI receipts as supplied historical evidence only."""
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            plan = self.read(plan_key)
+            if plan is None:
+                raise ValueError('qualification plan not recorded')
+            if (not isinstance(receipt, dict)
+                    or receipt.get('contract') != 'mad4b.readiness-executed-regressions.v1'
+                    or receipt.get('source') != 'CURRENT_CI_SUBPROCESS_EXECUTION'
+                    or receipt.get('exact_head_sha') != plan['head']
+                    or receipt.get('authorizing') is not False
+                    or receipt.get('live_evidence_verified') is not False
+                    or receipt.get('production_authorized') is not False):
+                raise ValueError('regression receipt identity or authority mismatch')
+            tests = receipt.get('tests')
+            if not isinstance(tests, list):
+                raise ValueError('regression result inventory missing')
+            seen = set()
+            passed = 0
+            for row in tests:
+                if not isinstance(row, dict):
+                    raise ValueError('invalid regression result')
+                path = row.get('path')
+                outcome = row.get('result')
+                output = row.get('output_tail_sha256')
+                if (not isinstance(path, str) or not path or path.startswith('/')
+                        or '..' in path.split('/') or path in seen
+                        or outcome not in ('PASS', 'FAIL')
+                        or type(row.get('return_code')) is not int
+                        or (outcome == 'PASS' and row['return_code'] != 0)
+                        or not isinstance(output, str) or not DIGEST.fullmatch(output)):
+                    raise ValueError('invalid or duplicate regression result')
+                seen.add(path)
+                passed += outcome == 'PASS'
+            expected = ('NO_NEW_MAPPED_TESTS' if not tests else
+                        'PASS_ALL_MAPPED_TESTS' if passed == len(tests) else 'FAIL_MAPPED_TESTS')
+            if (type(receipt.get('required_count')) is not int or receipt['required_count'] != len(tests)
+                    or type(receipt.get('passed_count')) is not int or receipt['passed_count'] != passed
+                    or receipt.get('status') != expected):
+                raise ValueError('regression receipt counts or status mismatch')
+            key = digest({'plan_sha256': plan_key, 'receipt': receipt})
+            prior = self.db.execute('SELECT plan_digest, payload FROM regression_receipts WHERE digest=?',
+                                    (key,)).fetchone()
+            if prior is not None and prior != (plan_key, encode(receipt)):
+                raise ValueError('stored regression receipt mismatch')
+            if prior is None:
+                self.db.execute('INSERT INTO regression_receipts VALUES (?, ?, ?)',
+                                (key, plan_key, encode(receipt)))
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return {'contract': 'mad4b.repository-regression-receipt-observation.v1',
+                'receipt_sha256': key, 'plan_sha256': plan_key,
+                'exact_head_sha': plan['head'], 'reported_status': expected,
+                'reported_passed_count': passed, 'reported_required_count': len(tests),
+                'state': 'RECEIPT_ALREADY_RECORDED' if prior is not None else 'RECEIPT_RECORDED',
+                'origin_verified': False, 'current_execution_verified': False,
+                'mandatory_ci_unchanged': True, 'tests_skipped': [],
+                'authorizing': False, 'production_authorized': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--ledger', type=Path, required=True)
     p.add_argument('--plan', type=Path, required=True)
+    p.add_argument('--prior-plan', type=Path, action='append', default=[])
+    p.add_argument('--regression-receipt', type=Path, action='append', default=[])
     args = p.parse_args()
     ledger = Ledger(args.ledger)
     try:
-        print(json.dumps(ledger.record(json.loads(args.plan.read_text(encoding='utf-8'))),
-                         indent=2, sort_keys=True))
+        for prior in args.prior_plan:
+            ledger.record(json.loads(prior.read_text(encoding='utf-8')))
+        result = ledger.record(json.loads(args.plan.read_text(encoding='utf-8')))
+        result['regression_receipt_observations'] = [
+            ledger.record_regressions(result['plan_sha256'], json.loads(path.read_text(encoding='utf-8')))
+            for path in args.regression_receipt]
+        print(json.dumps(result, indent=2, sort_keys=True))
     finally:
         ledger.close()
 

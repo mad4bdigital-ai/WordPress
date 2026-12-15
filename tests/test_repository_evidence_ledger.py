@@ -1,4 +1,3 @@
-import copy
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +65,32 @@ class EvidenceLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'non-authorizing'):
             self.ledger.record(value)
         self.assertEqual(self.ledger.db.execute('SELECT COUNT(*) FROM plans').fetchone()[0], 0)
+
+    def test_exact_regression_receipt_is_preserved_but_not_trusted(self):
+        value = plan()
+        self.ledger.record(value)
+        receipt = {'contract': 'mad4b.readiness-executed-regressions.v1',
+                   'source': 'CURRENT_CI_SUBPROCESS_EXECUTION', 'exact_head_sha': value['head'],
+                   'github_run_id': 'fixture', 'status': 'PASS_ALL_MAPPED_TESTS',
+                   'required_count': 1, 'passed_count': 1, 'tests': [
+                       {'path': 'tests/fixture.php', 'result': 'PASS', 'return_code': 0,
+                        'output_tail_sha256': 'a'*64}],
+                   'authorizing': False, 'live_evidence_verified': False, 'production_authorized': False}
+        first = self.ledger.record_regressions(value['plan_sha256'], receipt)
+        self.assertEqual(first['state'], 'RECEIPT_RECORDED')
+        self.assertFalse(first['origin_verified'])
+        self.assertFalse(first['current_execution_verified'])
+        self.assertEqual(first['reported_passed_count'], 1)
+        self.assertEqual(self.ledger.record_regressions(value['plan_sha256'], receipt)['state'],
+                         'RECEIPT_ALREADY_RECORDED')
+        receipt['exact_head_sha'] = 'e'*40
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            self.ledger.record_regressions(value['plan_sha256'], receipt)
+        receipt['exact_head_sha'] = value['head']
+        receipt['passed_count'] = 0
+        with self.assertRaisesRegex(ValueError, 'counts'):
+            self.ledger.record_regressions(value['plan_sha256'], receipt)
+        self.assertEqual(self.ledger.db.execute('SELECT COUNT(*) FROM regression_receipts').fetchone()[0], 1)
 
     def test_corrupt_observation_rejected_without_partial_insert(self):
         self.ledger.record(plan())
