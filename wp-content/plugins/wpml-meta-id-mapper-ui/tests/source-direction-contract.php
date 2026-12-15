@@ -62,3 +62,28 @@ if (!is_array($plan) || $plan['mapped_id']!==20 || $plan['source_id']!==1 || $pl
     fwrite(STDERR,"Source recovery direction mismatch\n"); exit(1);
 }
 echo "PASS existing source recovery uses native filter argument order\n";
+
+
+$mapper=new WPML_Meta_ID_Mapper_UI();
+$method=new ReflectionMethod($mapper,'project_repeater_references');
+$method->setAccessible(true);
+$fields=[['meta_key'=>'itinerary_destination','type'=>'post','object_type'=>'destination']];
+$source=['item-0'=>['title'=>'English title','destination'=>'10','description'=>'English description']];
+$target=['item-0'=>['title'=>'Titre français','destination'=>'10','description'=>'Texte français']];
+$expected=$target;
+$expected['item-0']['destination']='20';
+if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==$expected) {
+    fwrite(STDERR,"Repeater local content preservation failed\n"); exit(1);
+}
+echo "PASS configured repeater reference projection preserves translated text\n";
+if ($method->invoke($mapper,$source,[],'itinerary',$fields,'fr','en')!==null ||
+    $method->invoke($mapper,$source,['item-1'=>$target['item-0']],'itinerary',$fields,'fr','en')!==null) {
+    fwrite(STDERR,"Repeater structural mismatch was not held\n"); exit(1);
+}
+echo "PASS missing or mismatched repeater rows require review\n";
+$source['item-0']['itinerary_destination']='10';
+$target['item-0']['itinerary_destination']='10';
+if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==null) {
+    fwrite(STDERR,"Ambiguous repeater field aliases were accepted\n"); exit(1);
+}
+echo "PASS ambiguous repeater field aliases require review\n";
