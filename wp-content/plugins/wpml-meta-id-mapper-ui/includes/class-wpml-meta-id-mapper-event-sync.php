@@ -66,6 +66,50 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         $this->relation_pending[$key]['events'][$event] = true;
     }
 
+    /**
+     * Compare both native read directions after the provider's cache cleanup.
+     * Filtered provider reads are evidence, not independent storage proof.
+     * Never expand a wildcard deletion into arbitrary edge operations.
+     */
+    private function observe_relation_edge($relation, $parent, $child) {
+        $result = ['state' => 'provider_read_unavailable', 'present' => null];
+        if ($parent === false || $child === false) {
+            $result['state'] = 'bulk_scope_requires_inventory';
+            return $result;
+        }
+        if (!is_callable([$relation, 'get_children']) || !is_callable([$relation, 'get_parents'])) {
+            return $result;
+        }
+        try {
+            $children = $relation->get_children($parent, 'ids');
+            $parents = $relation->get_parents($child, 'ids');
+            if (!is_array($children) || !is_array($parents)) return $result;
+            $normalized = [];
+            foreach ([$children, $parents] as $list) {
+                $ids = [];
+                foreach ($list as $item) {
+                    $id = $this->relation_id($item);
+                    if ($id === null || isset($ids[$id])) {
+                        $result['state'] = 'provider_read_ambiguous';
+                        return $result;
+                    }
+                    $ids[$id] = true;
+                }
+                $normalized[] = $ids;
+            }
+            $forward = isset($normalized[0][$child]);
+            $reverse = isset($normalized[1][$parent]);
+            if ($forward !== $reverse) {
+                $result['state'] = 'provider_read_direction_conflict';
+                return $result;
+            }
+            return ['state' => 'provider_directions_agree', 'present' => $forward];
+        } catch (Throwable $e) {
+            // Do not expose vendor exception details or claim missing edges.
+            return $result;
+        }
+    }
+
     private function flush_relation_observations($pending) {
         if (!$pending || !function_exists('jet_engine')
             || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return;
@@ -88,6 +132,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             $event['mutation_performed'] = false;
             $event['write_qualified'] = false;
             $event['edge_readback_verified'] = false;
+            $event['provider_edge_observation'] = $this->observe_relation_edge($relation, $event['parent_id'], $event['child_id']);
             // No raw metadata, no expansion of wildcard deletes and no writes.
             // Native storage/policy owners must qualify the final state separately.
             do_action('wpml_meta_id_mapper_relation_review_required', $event);
