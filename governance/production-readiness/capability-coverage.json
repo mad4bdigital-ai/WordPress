@@ -10595,7 +10595,8 @@
         "GOVERNANCE-01",
         "PLATFORM-01",
         "PERFORMANCE-01",
-        "PLATFORM-10"
+        "PLATFORM-10",
+        "LOCALIZATION-01"
       ],
       "regression_tests": [
         "tests/native_runtime_diagnostics_contract.py"
@@ -10605,7 +10606,7 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "review_rationale": "Native advisory historical analysis of sanitized, build-matched timing samples; no fixed latency budget or automatic repair.",
+      "review_rationale": "Native advisory historical analysis of sanitized, build-matched timing samples; no fixed latency budget or automatic repair. Includes WPML REST observation family; localization control covers read-only WPML timing and no translation mutation.",
       "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
       "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-performance-analysis.php"
