@@ -49,6 +49,15 @@ final class AjaxFilterStateParser {
         if ( false !== strpos( $requestPath, '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:' ) ) {
             $unsupported[] = 'commerce_date_intent_unqualified';
         }
+        $commerceDateParams = array_intersect_key( $dateParams, array_flip( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) ) );
+        // An explicit clear or conflicting native query is not a qualified date.
+        $dateConflict = array_key_exists( 'mad4b_date_clear', $query );
+        foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $key ) {
+            if ( ! array_key_exists( $key, $query ) ) { continue; }
+            if ( ! isset( $commerceDateParams[$key] ) || $query[$key] !== $commerceDateParams[$key] ) { $dateConflict = true; }
+            else { $unsupported = array_values( array_diff( $unsupported, array( 'unknown_query_prop_' . $key ) ) ); }
+        }
+        if ( $dateConflict || false !== strpos( $requestPath, '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:' ) ) { $commerceDateParams = array(); }
         $unsupported = array_values( array_unique( $unsupported ) );
 
         $taxQuery = is_array( $query['tax_query'] ?? null ) ? (array) $query['tax_query'] : array();
@@ -112,6 +121,7 @@ final class AjaxFilterStateParser {
             'unknown_filters' => $unknown,
             'malformed' => $malformed,
             'unsupported_filter_props' => $unsupported,
+            'commerce_date_params' => $commerceDateParams,
             'presentation_state_complete' => $presentationStateComplete,
             'filtered_query_complete' => $filteredQueryComplete,
             'filtered_query' => $filteredQuery,
