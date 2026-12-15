@@ -254,6 +254,8 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/105-global-offer-seasonal-master.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/106-seasonal-mad4b-context-bridge.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/109-seasonal-topbar-content.php',
+            # Original dynamic seasonal shortcode provider; local term identity and native owner fixture.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/110-seasonal-dynamic-topbar.php',
             # Original targeting owner now reachable from the native seasonal loader.
             'wp-content/plugins/mad4b-commerce/modules/commerce/111-woo-offer-shared-targeting.php',
         }
@@ -280,6 +282,15 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_offer_shortcode_owner_closure(self):
+        fixture=COM/'tests/native-offer-shortcode-closure-hermetic.php'
+        for mode in ('native','existing','disabled','missing-badge','conflict','late'):
+            with self.subTest(mode=mode):
+                result=subprocess.run(['php',str(fixture),mode],cwd=ROOT,
+                                      capture_output=True,text=True,timeout=20)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                self.assertIn('PASS native offer shortcode closure: '+mode,result.stdout)
 
     def test_native_tour_widget_controls_owner(self):
         module=COM/'modules/presentation/tour-widget-controls.php'

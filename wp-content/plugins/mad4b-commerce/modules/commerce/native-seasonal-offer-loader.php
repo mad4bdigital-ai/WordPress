@@ -38,3 +38,30 @@ function mad4b_commerce_load_native_seasonal_offer_group(): void {
         require_once __DIR__.'/111-woo-offer-shared-targeting.php';
     }
 }
+
+
+/** Preserve registered legacy owners and restore only complete missing providers. */
+function mad4b_commerce_load_native_offer_shortcode_components(): void {
+    if (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) return;
+    if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
+    if (did_action('init') || did_action('rest_api_init')) return;
+    if (function_exists('global_offer_resolved')
+        && function_exists('shared_global_offer_product_badge')
+        && shortcode_exists('global_offer_product_badge')
+        && !function_exists('shared_global_offer_template_id')
+        && !function_exists('shared_global_offer_template_component')
+        && !shortcode_exists('global_offer_template')) {
+        $owner = WP_PLUGIN_DIR.'/mad4b-platform/modules/operations/104-global-offer-template-registry.php';
+        if (is_readable($owner)) require_once $owner;
+    }
+    if (function_exists('shared_offer_seasonal_selection')
+        && function_exists('shared_offer_seasonal_rules')
+        && function_exists('shared_offer_seasonal_visible')
+        && function_exists('shared_offer_valid_date')
+        && function_exists('shared_offer_current_visible_language')
+        && !function_exists('shared_seasonal_dynamic_copy')
+        && !function_exists('shared_seasonal_dynamic_topbar_shortcode')
+        && !shortcode_exists('shared_season_dynamic_bar')) {
+        require_once __DIR__.'/110-seasonal-dynamic-topbar.php';
+    }
+}
