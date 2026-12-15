@@ -113,10 +113,10 @@ class CacheForwardParity(unittest.TestCase):
                 result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-ledger-transaction.php')],
                                       cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
-            elif new_version.group(1) in (b'1.0.30',b'1.0.31',b'1.0.32'):
+            elif new_version.group(1) in (b'1.0.30',b'1.0.31',b'1.0.32',b'1.0.33'):
                 # The Browser HTML provider is a separate module; the existing
                 # cache runtime must remain byte-identical except its version.
-                if new_version.group(1) in (b'1.0.31',b'1.0.32'):
+                if new_version.group(1) in (b'1.0.31',b'1.0.32',b'1.0.33'):
                     for owner in ('native','legacy'):
                         for case in ('wcml','absent','partial'):
                             result=subprocess.run(['php',str(ROOT/'tests/cache-wcml-runtime-readiness-hermetic.php'),owner,case],cwd=ROOT,capture_output=True,text=True,timeout=45)
@@ -124,7 +124,7 @@ class CacheForwardParity(unittest.TestCase):
                     for mode in ('native','legacy'):
                         result=subprocess.run(['php',str(ROOT/'tests/cache-public-cookie-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                         self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
-                if new_version.group(1)==b'1.0.32':
+                if new_version.group(1) in (b'1.0.32',b'1.0.33'):
                     for path in ('wp-content/mu-plugins/mad4b-render-query-governor.php','wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-render-query-governor.php'):
                         for mode in ('normal','trusted','production','false','unflagged'):
                             result=subprocess.run(['php',str(ROOT/'tests/cache-market-key-isolation-hermetic.php'),str(ROOT/path),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
@@ -133,6 +133,13 @@ class CacheForwardParity(unittest.TestCase):
                 self.assertEqual(subprocess.check_output(['git','rev-parse',prior_ref],cwd=ROOT,text=True).strip(),'0aba5d49e13e32388d63ad293376f0e05ad79545')
                 prior_runtime=subprocess.check_output(['git','show',prior_ref],cwd=ROOT)
                 self.assertEqual(raw,prior_runtime.replace(b"const VERSION='1.0.29';",new_version.group(0),1))
+                if new_version.group(1)==b'1.0.33':
+                    # The guest failure handler is additive in its own module.
+                    # Retain the exact 1.0.29 CAS runtime baseline and all
+                    # inherited owner fixtures; also exercise the new PHP contract.
+                    result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/release-contract.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                    self.assertIn('GUEST_ERROR_HANDLING_CONTRACT: PASS 9',result.stdout)
                 result=subprocess.run(['php',str(ROOT/'tests/cache-published-scope-owner-hermetic.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
                 self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
                 for mode in ('fail','mismatch','success'):
