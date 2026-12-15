@@ -80,23 +80,33 @@ final class MAD4B_Field_Edit {
             $fields[$i]['quick_editable'] = $value;
             $write = static fn()=> $wpdb->query($wpdb->prepare("UPDATE $table SET meta_fields=%s WHERE id=%d AND BINARY meta_fields=%s",maybe_serialize($fields),$row->id,$row->meta_fields))===1;
         } else {
-            // Native controller validates the registered REST meta schema and edit capability.
-            $registered = get_registered_meta_keys('post',$type);
-            if ($mode!=='set' || empty($registered[$key]['show_in_rest']) || empty($registered[$key]['single'])
+            // Discover the exact WordPress REST meta schema, including globally
+            // registered fields, collection fields and native REST aliases.
+            $registered = array_merge(get_registered_meta_keys('post'),get_registered_meta_keys('post',$type));
+            if ($mode!=='set' || empty($registered[$key]['show_in_rest'])
                 || !current_user_can('edit_post_meta',$id,$key) || is_protected_meta($key,'post') || $value===null) return $bad;
             $obj = get_post_type_object($type);
-            if (!$obj->show_in_rest) return $bad;
+            if (!$obj || !$obj->show_in_rest) return $bad;
+            $rest_meta = new WP_REST_Post_Meta_Fields($type);
+            $rest_args = $registered[$key]['show_in_rest'];
+            $rest_name = is_array($rest_args) ? ($rest_args['name']??$key) : $key;
+            $schema = $rest_meta->get_field_schema()['properties'][$rest_name]??null;
+            if (!is_array($schema) || !empty($schema['readonly'])) return $bad;
+            $valid = rest_validate_value_from_schema($value,$schema,$rest_name);
+            if (is_wp_error($valid)) return $valid;
+            $after = rest_sanitize_value_from_schema($value,$schema,$rest_name);
+            if (is_wp_error($after)) return $after;
             $route = '/'.($obj->rest_namespace ?: 'wp/v2').'/'.($obj->rest_base ?: $type).'/'.$id;
             $request = new WP_REST_Request('POST',$route);
-            $request->set_body_params(['meta'=>[$key=>$value]]);
-            $before = get_post_meta($id,$key,true);
-            $after = $value;
+            $request->set_body_params(['meta'=>[$rest_name=>$after]]);
+            $before = $rest_meta->get_value($id,$request)[$rest_name]??null;
+            $schema_revision = [$rest_name,$schema];
             $write = static function () use ($request) {
                 $response = rest_do_request($request);
                 return $response->is_error() ? $response->as_error() : true;
             };
         }
-        $revision = hash('sha256',serialize([home_url(),$id,$type,$key,$mode,$before,$after,$row->meta_fields??null]));
+        $revision = hash('sha256',serialize([home_url(),$id,$type,$key,$mode,$before,$after,$row->meta_fields??null,$schema_revision??null]));
         $out = ['field'=>$key,'mode'=>$mode,'revision'=>$revision,'changed'=>$before!==$after,'applied'=>false];
         if (!isset($a['revision'])) return $out;
         if (!hash_equals($revision,$a['revision'])) return $conflict;
@@ -108,5 +118,5 @@ final class MAD4B_Field_Edit {
         return $out;
     }
 }
-return ['id'=>'field-edit','label'=>'Native field editing','version'=>'1.0.0','default_enabled'=>true,
+return ['id'=>'field-edit','label'=>'Native field editing','version'=>'1.1.0','default_enabled'=>true,
     'dependencies'=>[],'boot'=>[MAD4B_Field_Edit::class,'boot']];
