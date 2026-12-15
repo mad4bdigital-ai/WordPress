@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -367,6 +367,39 @@ class IndependentHandoffTests(unittest.TestCase):
         bundle.unlink()
         with self.assertRaisesRegex(ValueError, 'regular attestation inputs'):
             self.verify_attested_fixture(signed, bundle)
+
+    def test_distribution_preserves_original_zip_and_signed_documents(self):
+        signed, bundle = self.attested_fixture()
+        packages = self.repo / 'distribution-input'
+        packages.mkdir()
+        (packages / self.package.name).write_bytes(self.package.read_bytes())
+        dest = self.repo / 'distribution-output'
+        real_run = subprocess.run
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                return subprocess.CompletedProcess(args, 0, stdout=b'[]', stderr=b'')
+            return real_run(args, **kwargs)
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            result = prepare_distribution(self.repo, packages, self.verdict, signed, bundle, dest,
+                master=self.master, verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+        self.assertFalse(result['authorizing'])
+        self.assertFalse(result['publication_performed'])
+        self.assertFalse(result['deployment_authorized'])
+        package = dest / result['components'][self.slug]['package_asset']
+        self.assertEqual(package.read_bytes(), self.package.read_bytes())
+        for name, digest in result['assets'].items():
+            self.assertTrue(name.endswith(digest + '.zip'))
+            self.assertEqual(hashlib.sha256((dest / name).read_bytes()).hexdigest(), digest)
+        with zipfile.ZipFile(dest / result['evidence_asset']) as z:
+            self.assertEqual(z.read('MAD4B-RELEASE-VERDICT.json'), self.verdict.read_bytes())
+            self.assertEqual(z.read('component-evidence.json'), signed.read_bytes())
+            self.assertEqual(z.read('attestation-bundle.json'), bundle.read_bytes())
+
+    def test_distribution_never_overwrites_existing_destination(self):
+        signed, bundle = self.attested_fixture()
+        with self.assertRaisesRegex(ValueError, 'destination must be new'):
+            prepare_distribution(self.repo, self.repo, self.verdict, signed, bundle, self.repo,
+                master=self.master, verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
 
     def test_original_retrieval_roundtrip(self):
         self.observe()
