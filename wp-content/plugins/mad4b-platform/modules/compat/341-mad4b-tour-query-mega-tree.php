@@ -389,16 +389,26 @@ final class MAD4B_Tour_Query_Mega_Tree {
   $html=self::$markup_memo[$lang];
   if(!$html)return $nodes;
   self::$in_render=true;
-  $visit=static function($items)use(&$visit,$html){
+  $visit=static function($items)use(&$visit,$html,$data){
    foreach($items as &$node){
     if(MAD4B_Tour_Query_Mega_Tree::is_navigation_widget($node)){
       foreach(($node['settings']['menu_items']??[]) as $i=>$item){
        if(($item['product_navigation_key']??'')!==MAD4B_Tour_Query_Mega_Tree::KEY)continue;
        if(!isset($node['elements'][$i]))continue;
+       $panelHtml=$html;
+       $keys=$node['settings']['mad4b_tour_tabs']??[];
+       if(is_array($keys)&&$keys){
+         $local=$data;
+         $local['facets']=array_values(array_filter($data['facets'],static function($facet)use($keys){
+           return in_array($facet['key'],$keys,true);
+         }));
+         $panelHtml=self::markup($local);
+         if(!$panelHtml)continue;
+       }
        $panel=&$node['elements'][$i];
        $panel['elements']=[
         ['id'=>'m4b'.substr(md5('tour-query-nested-menu'),0,4),'elType'=>'widget','widgetType'=>'html',
-         'settings'=>['html'=>$html,'_css_classes'=>'mad4b-tour-tree-native-elementor','_element_width'=>'100%'],
+         'settings'=>['html'=>$panelHtml,'_css_classes'=>'mad4b-tour-tree-native-elementor','_element_width'=>'100%'],
          'elements'=>[]]
        ];
        unset($panel);

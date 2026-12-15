@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.64
+ * Version: 0.2.65
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.64';
+ public const VERSION='0.2.65';
  public static function installed():bool {return true;}
 }
 
@@ -359,3 +359,6 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-elementor-wpml-schema-guard.p
 
 // Hash-qualified native presentation migration batch.
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-rates-native-lazy.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-rates-native-lazy.php';
+
+// Native tour presentation controls inherit the tenant's Elementor kit.
+require_once __DIR__.'/modules/presentation/tour-brand-controls.php';

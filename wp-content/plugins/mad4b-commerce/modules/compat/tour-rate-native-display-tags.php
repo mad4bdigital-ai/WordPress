@@ -85,6 +85,16 @@ add_action('elementor/widgets/register',static function($widgets){
    public function get_title(){return __('Tour Rate · Select Actions','woocommerce');}
    public function get_icon(){return 'eicon-button';}
    public function get_categories(){return ['general'];}
+   public function is_dynamic_content():bool{return true;}
+   protected function register_controls(){
+    $this->start_controls_section('rate_layout',['label'=>__('Rate button','mad4b-commerce')]);
+    $this->add_responsive_control('rate_width',[
+     'label'=>__('Button width','mad4b-commerce'),'type'=>\Elementor\Controls_Manager::SLIDER,
+     'size_units'=>['%','px'],'range'=>['%'=>['min'=>10,'max'=>100],'px'=>['min'=>40,'max'=>800]],
+     'selectors'=>['{{WRAPPER}} .rate-select-actions button'=>'width:{{SIZE}}{{UNIT}};'],
+    ]);
+    $this->end_controls_section();
+   }
    protected function render(){echo shared_product_rate_selection_actions_markup();}
   }
  }
