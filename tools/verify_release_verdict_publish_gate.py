@@ -45,6 +45,38 @@ require(
     "artifact-required publish path must retain exact package discovery",
 )
 
+component_marker = "  attest-master-component-evidence:\n"
+require(text.count(component_marker) == 1, "component evidence job must exist exactly once")
+component = text.split(component_marker, 1)[1].split("\n  publish-master-component-evidence:", 1)[0] if component_marker in text else ""
+for required in (
+    "needs: verdict", "github.event_name == 'push'",
+    "github.ref == 'refs/heads/master'", "needs.verdict.result == 'success'",
+    "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
+    "persist-credentials: false", "--retrieve-original-packages",
+    "actions/attest-build-provenance@v2", "gh attestation verify",
+    "--source-ref refs/heads/master", '--signer-digest "$SOURCE_SHA"',
+    "--deny-self-hosted-runners", "if-no-files-found: error",
+):
+    require(required in component, f"component evidence gate missing: {required}")
+require("contents: write" not in component, "evidence job must not have release write authority")
+require("gh release upload" not in component, "evidence job must not publish an unqualified release")
+
+distribution_marker = "  publish-master-component-evidence:\n"
+require(text.count(distribution_marker) == 1, "component publication job must exist exactly once")
+distribution = text.split(distribution_marker, 1)[1].split("\n  attest-first-party-dfsb:", 1)[0] if distribution_marker in text else ""
+for required in (
+    "needs: attest-master-component-evidence", "github.event_name == 'push'",
+    "github.ref == 'refs/heads/master'", "needs.attest-master-component-evidence.result == 'success'",
+    "needs.attest-master-component-evidence.outputs.count != '0'",
+    "UPDATE_TAG: mad4b-site-control-plane-update-channel",
+    "--attested-evidence", "--attestation-bundle", "--distribution-dir",
+    "gh release upload", "gh release download", 'cmp "$out/$name" "$readback/$name"',
+    "git/ref/heads/master", "persist-credentials: false",
+):
+    require(required in distribution, f"component distribution gate missing: {required}")
+require("--clobber" not in distribution, "component distribution must not overwrite prior assets")
+require("gh release create" not in distribution, "component distribution must reuse existing channel")
+
 if errors:
     raise SystemExit("\n".join(f"release verdict publish-gate contract: FAIL: {e}" for e in errors))
 
