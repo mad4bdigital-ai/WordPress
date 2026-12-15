@@ -5,6 +5,8 @@ on:
     paths:
       - 'wp-content/plugins/mad4b-*/**'
       - 'tests/test_mad4b_plugin_numeric_versions.py'
+      - 'tools/repository_branch_inventory.py'
+      - 'tests/test_repository_branch_inventory.py'
       - 'tests/lifecycle-editorial-financial-capability-hermetic.php'
       - '.github/workflows/mad4b-plugin-version-contract.yml'
   workflow_dispatch:
@@ -24,6 +26,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Validate exact-ref repository reconciliation evidence
+        run: python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
+      - name: Validate unified plugin ownership and provider inventory
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php
       - name: Validate MAD4B plugin version headers
         run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
       - name: Validate Platform brand schema registration
@@ -63,6 +69,7 @@ jobs:
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php early-bootstrap
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php disabled
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php existing
+          php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php native
           php wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php package

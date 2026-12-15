@@ -36311,6 +36311,48 @@
       "review_rationale": "Add exact DFSB 0.4.25 to the shared version compatibility set, retaining 0.4.24, 0.4.23 and 0.4.19. Read and mutation certification policies remain unchanged; no arbitrary future version admitted.",
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission.",
       "execution_note": "37/37 provider transition tests, 15/15 source contract checks, four supported version runtime fixtures and future 0.4.26 rejection passed on isolated candidate 77453a25. Independent final-head CI and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "2546f1f31af77c564923fc5090c1f7d760d46645",
+      "prior_source_blob_sha": "b06e285715a418cb5e2e628ec9f1b4c69b94b9d5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact 0.4.178 to 0.4.179 version-only bootstrap successor; full byte comparison shows only existing release markers changed.",
+      "coverage_reuse_rationale": "Existing governance, platform, provider and security controls remain binding; no release or execution authority granted.",
+      "execution_note": "Exact source comparison and fixture review; independent final-head regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-capability-source-inventory.php",
+      "source_blob_sha": "dc8b0fe2111c7d74d1350445a49c9ff4993a1935",
+      "prior_source_blob_sha": "3d5bd7896f30eba4a42292b2d5cf2554fb8d5323",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Add lazy installed plugin, MU plugin, module and canonical provider observations. Distinguish unknown from absent, preserve prior read authorization, and do not infer execution or retirement authority. Exact fixture exercises selected-source observation, dependencies and independent failure handling.",
+      "coverage_reuse_rationale": "Existing governance, platform, provider and security controls remain binding; no release or execution authority granted.",
+      "execution_note": "Exact source comparison and fixture review; independent final-head regression execution and live qualification remain required."
     }
   ],
   "code_change_rules": {

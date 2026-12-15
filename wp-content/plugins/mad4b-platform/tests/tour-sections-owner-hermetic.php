@@ -14,10 +14,13 @@ namespace {
  define('ABSPATH','/fixture/');
  $mode=$argv[1]??'disabled';
  $GLOBALS['hooks']=[];
+ $GLOBALS['mode']=$mode;
+ define('WP_PLUGIN_DIR',__DIR__.'/fixture-no-other-plugins');
  if($mode!=='early-bootstrap'){
- function get_option($key,$default=false){return $key==='mad4b_uael_tour_gallery_mode'&&$GLOBALS['mode']==='existing'?'active':$default;}
+ function get_option($key,$default=false){return $key==='mad4b_uael_tour_gallery_mode'&&in_array($GLOBALS['mode'],['existing','native'],true)?'active':$default;}
  }
  function add_action($hook,$fn,$priority=10){$GLOBALS['hooks'][$hook][]=$fn;}
+ function add_filter($hook,$fn,$priority=10,$accepted=1){add_action($hook,$fn,$priority);}
  function __($s,$d){return $s;}
  function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
  $base=dirname(__DIR__).'/modules/presentation/tour-sections/';
@@ -45,6 +48,22 @@ namespace {
   $w=new \Elementor\Widget_Base('heading');$hook($w);
   check($w->controls===[],'unrelated_widget');
   check((new ReflectionClass('MAD4B_Tour_Story_Gallery_V1'))->getFileName()===__FILE__,'legacy_owner_preserved');
+ }elseif($mode==='native'){
+  $owners=['MAD4B_Gallery_Itinerary_Policy_V1'=>'mad4b-gallery-itinerary-policy-v1.php','MAD4B_Nile_Program_Itinerary_Bridge_V1'=>'mad4b-nile-program-itinerary-bridge-v1.php','MAD4B_Tour_Watermark_Guard_V1'=>'mad4b-tour-watermark-guard.php','MAD4B_Tour_Photo_Quality_V1'=>'mad4b-tour-photo-quality.php','MAD4B_Cruise_Gallery_Coverage_V1'=>'mad4b-gallery-cruise-content-coverage-v1.php','MAD4B_Tour_Story_Gallery_V1'=>'mad4b-tour-story-gallery.php','MAD4B_UAEL_Tour_Gallery_Addon_V1'=>'mad4b-uael-tour-gallery-addon.php'];
+  foreach($owners as $class=>$file){
+   check(class_exists($class,false),'native_class_'.$class);
+   check(realpath((new ReflectionClass($class))->getFileName())===realpath($base.$file),'native_owner_'.$class);
+  }
+  foreach(['mad4b_tour_photo_quality_scan','mad4b_tour_photo_quality_scan_one','cron_schedules','get_term_metadata','jet-engine/query-builder/query/items','uael_image_gallery_tabs','elementor/element/uael-image-gallery/section_content_images/after_section_end','elementor/element/after_section_end'] as $h)
+   check(count($GLOBALS['hooks'][$h]??[])===1,'single_hook_'.$h);
+  check(count($GLOBALS['hooks']['elementor/widget/render_content']??[])===2,'distinct_gallery_render_hooks');
+  check(count($GLOBALS['hooks']['wp_enqueue_scripts']??[])===3,'distinct_gallery_asset_hooks');
+  foreach($GLOBALS['hooks'] as $h=>$callbacks)foreach($callbacks as $cb)check(is_callable($cb),'callable_'.$h);
+  $before=$GLOBALS['hooks'];require_once $base.'loader.php';
+  check($before===$GLOBALS['hooks'],'require_once_preserves_hook_ownership');
+  $widget=new \Elementor\Widget_Base('uael-image-gallery');
+  $GLOBALS['hooks']['elementor/element/after_section_end'][0]($widget);
+  check(array_keys($widget->controls)===['mad4b_journey_ink','mad4b_journey_accent','mad4b_journey_contrast'],'native_palette_controls');
  }else throw new RuntimeException('invalid fixture mode');
  class FixtureExistingOwner {}
 }

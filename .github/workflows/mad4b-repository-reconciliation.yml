@@ -1,0 +1,84 @@
+name: MAD4B Repository Reconciliation Evidence
+on:
+  pull_request:
+    paths:
+      - 'tools/repository_branch_inventory.py'
+      - 'ops/company-code-release-v1/architecture_impact.py'
+      - 'tests/test_repository_branch_inventory.py'
+      - 'tools/repository_qualification_plan.py'
+      - 'tests/test_repository_qualification_plan.py'
+      - 'tools/repository_evidence_ledger.py'
+      - 'tests/test_repository_evidence_ledger.py'
+      - 'tools/repository_operation_reuse.py'
+      - 'tests/test_repository_operation_reuse.py'
+      - 'tools/repository_retirement_review.py'
+      - 'tests/test_repository_retirement_review.py'
+      - 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+      - 'tools/runtime_release_set_review.py'
+      - 'tools/runtime_release_dependencies.py'
+      - '.github/workflows/mad4b-repository-reconciliation.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test inventory contract
+        run: |
+          python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
+          python3 -m unittest discover -s tests -p 'test_repository_qualification_plan.py' -v
+          python3 -m unittest discover -s tests -p 'test_repository_evidence_ledger.py' -v
+          python3 -m unittest discover -s tests -p 'test_repository_operation_reuse.py' -v
+          python3 -m unittest discover -s tests -p 'test_repository_retirement_review.py' -v
+      - name: Record exact-ref branch and plugin evidence
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            python3 tools/repository_branch_inventory.py --base "$PR_BASE" --ref "$PR_HEAD" > repository-branch-inventory.json
+          else
+            python3 tools/repository_branch_inventory.py --base refs/remotes/origin/master > repository-branch-inventory.json
+          fi
+      - name: Project incremental qualification from original release set
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/repository_qualification_plan.py --base "$PR_BASE" --head "$PR_HEAD" > repository-qualification-plan.json
+      - name: Record immutable qualification evidence
+        if: github.event_name == 'pull_request'
+        run: python3 tools/repository_evidence_ledger.py --ledger repository-evidence.sqlite --plan repository-qualification-plan.json > repository-evidence-receipt.json
+      - name: Project repository and plugin retirement review
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            python3 tools/repository_retirement_review.py --base "$PR_BASE" --ref "$PR_HEAD" --source-ref "$PR_HEAD" > repository-retirement-review.json
+          else
+            python3 tools/repository_retirement_review.py --base refs/remotes/origin/master > repository-retirement-review.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repository-branch-inventory
+          path: |
+            repository-branch-inventory.json
+            repository-qualification-plan.json
+            repository-evidence.sqlite
+            repository-evidence-receipt.json
+            repository-retirement-review.json
+          if-no-files-found: error
