@@ -20,8 +20,15 @@ final class MAD4B_Taxonomy_FAQ_Runtime {
     public static function assets():void {
         if(!self::allowed_archive() || is_singular('tours-and-activities'))return;
         // Tour single pages are server-rendered and have no archive filter URL.
-        if(!function_exists('mad4b_native_asset_v1'))return;
-        $asset=mad4b_native_asset_v1('mad4b-taxonomy-faq-runtime.js');
+        $asset=function_exists('mad4b_native_asset_v1')?mad4b_native_asset_v1('mad4b-taxonomy-faq-runtime.js'):null;
+        // Platform owns this bundled asset even when Experience's shared resolver is unavailable.
+        if(!$asset && defined('WP_PLUGIN_DIR') && function_exists('plugins_url')){
+            $relative='legacy-mu-tree/assets/mad4b-taxonomy-faq-runtime.js';
+            $root=WP_PLUGIN_DIR.'/mad4b-platform';
+            $path=$root.'/'.$relative;
+            if(is_file($path)&&is_readable($path))
+                $asset=['path'=>$path,'url'=>plugins_url($relative,$root.'/mad4b-platform.php')];
+        }
         if(!$asset)return;
         $version=hash_file('sha256',$asset['path']);
         if(!is_string($version))return;
