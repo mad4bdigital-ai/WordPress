@@ -80,7 +80,14 @@ final class FilterContextBuilder {
         $context['combination_authority']=$this->combinations->evaluate($context);
         $context['content_readiness']=$this->contentReadiness->evaluate($context);
         if(!$ajax){$context['commerce_date_params']=array_intersect_key((array)($parsed['query_params']??array()),array_flip(array('mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date')));}
-        if(!empty($context['commerce_date_params'])&&empty($parsed['native_route_segments'])){
+        if(!$ajax&&empty($context['commerce_date_params'])&&count((array)($parsed['native_route_segments']??array()))===1){
+            $segment=$parsed['native_route_segments'][0];
+            $marker='advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
+            if(($segment['kind']??'')==='meta'&&str_starts_with((string)($segment['value']??''),$marker)){
+                $context['commerce_date_params']=array('legacy_archive_date'=>substr($segment['value'],strlen($marker)));
+            }
+        }
+        if(!empty($context['commerce_date_params'])&&(empty($parsed['native_route_segments'])||isset($context['commerce_date_params']['legacy_archive_date']))){
             $execution=$this->languages->executeInLanguage($language,function()use($context,$parsed,$ajax){
                 return $this->resultCounts->resolveCommerceDate($context,$ajax?(array)($parsed['filtered_query']??array()):null);
             });
