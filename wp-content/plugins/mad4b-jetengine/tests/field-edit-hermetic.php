@@ -5,7 +5,7 @@ class WP_Error { public function __construct(public $code,...$rest){} }
 function is_wp_error($r){return $r instanceof WP_Error;}
 function get_post($id){return (object)['post_type'=>'fixture','ID'=>$id];}
 function current_user_can(...$args){return true;}
-function get_taxonomy($key){return (object)['show_in_rest'=>true,'cap'=>(object)['assign_terms'=>'assign']];}
+function get_taxonomy($key){return (object)['show_in_rest'=>true,'rest_namespace'=>'wp/v2','rest_base'=>'destinations','cap'=>(object)['assign_terms'=>'assign']];}
 function is_object_in_taxonomy(...$args){return true;}
 function term_exists($id,$key){return in_array($id,[1,2,3],true);}
 function home_url(){return 'fixture';}
@@ -80,3 +80,40 @@ foreach(['gallery'=>['invalid'],'repeater'=>'invalid','_protected'=>'x','readonl
  check($meta_values===$before);
 }
 echo "PASS native REST alias, array/object repeater, multi-value meta, invalid schema, protected and read-only fields\n";
+
+function get_term($id){return $id===17?(object)['term_id'=>17,'taxonomy'=>'destinations']:null;}
+class WP_REST_Term_Meta_Fields extends WP_REST_Post_Meta_Fields {}
+function wp_get_ability($name){
+ if($name==='jetengine/definition-plan'||$name==='jetengine/query-plan'){
+  return new class($name) {
+   function __construct(public $name){}
+   function execute($input){
+    $GLOBALS['calls'][]=[$this->name,$input];
+    return empty($input['expected_sha256'])?new WP_Error('stale'):['write_qualified'=>false];
+   }
+  };
+ }
+ return null;
+}
+$term=['term_id'=>17,'field'=>'gallery','mode'=>'set','value'=>[8,9]];
+$p=$call($term);
+check($p['changed']&&!$p['applied']);
+check($call($term+['revision'=>$p['revision']])['applied']);
+check($meta_values['photos']===[8,9]);
+check(is_wp_error($call($term+['post_id'=>5])));
+check(is_wp_error($call(array_replace($term,['mode'=>'add']))));
+check(is_wp_error($call(array_replace($term,['term_id'=>99]))));
+$calls=[];
+foreach(['relation','content_type','options_page','post_type','taxonomy','meta_box'] as $kind){
+ $a=['mode'=>'configuration_preview','provider'=>'definition','input'=>['resource_kind'=>$kind,'expected_sha256'=>'fixture']];
+ $p=$call($a);
+ check($p['preview_only']&&!$p['applied']&&$p['plan']['write_qualified']===false);
+}
+check(count($calls)===6);
+$a=['mode'=>'configuration_preview','provider'=>'query','input'=>['query_id'=>'1','expected_sha256'=>'fixture']];
+check($call($a)['provider']==='jetengine/query-plan');
+check(is_wp_error($call($a+['revision'=>str_repeat('a',64)])));
+check(is_wp_error($call(array_replace($a,['provider'=>'jetengine/update-existing-query']))));
+check(is_wp_error($call(array_replace($a,['provider'=>'settings']))));
+check($call(array_replace($a,['input'=>[]]))->code==='stale');
+echo "PASS term meta, resource planner reuse, provider errors, no unqualified config writes\n";
