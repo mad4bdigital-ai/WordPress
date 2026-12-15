@@ -147,6 +147,10 @@ class BranchInventoryTests(unittest.TestCase):
         self.assertEqual(len(self.report()['change_impact']['declared_impacted_plugins']), 90)
 
     def test_architecture_candidates_remain_distinct_and_exact(self):
+        self.plugin_header('consumer')
+        self.plugin_header('downstream', 'consumer')
+        self.save('consumer chain')
+        self.git('branch', '-f', 'candidate')
         self.git('checkout', 'candidate')
         self.put('wp-content/plugins/example/custom.php', '<?php\n/*\n * Plugin Name: Example\n * Version: 1.0.1\n */')
         self.save('candidate change')
@@ -158,10 +162,27 @@ class BranchInventoryTests(unittest.TestCase):
                  'edges': [{'source': b, 'target': a, 'relation': 'CALLS_CANDIDATE'}]}
         row = self.inv.report('master', {'candidate': head}, {head: graph})['branches']['candidate']['change_impact']
         self.assertEqual(row['declared_impacted_plugins'], ['example'])
-        self.assertEqual(row['candidate_impacted_plugins'], ['consumer', 'example'])
+        self.assertEqual(row['candidate_impacted_plugins'], ['consumer', 'downstream', 'example'])
+        self.assertEqual(len(row['impact_sha256']), 64)
+        self.assertEqual(row['impact_sha256'], self.inv.report('master', {'candidate': head},
+                         {head: graph})['branches']['candidate']['change_impact']['impact_sha256'])
         graph['source_commit'] = self.inv.commit('master')
         with self.assertRaisesRegex(ValueError, 'exact revision'):
             self.inv.report('master', {'candidate': head}, {head: graph})
+
+    def test_removed_provider_and_new_external_provider_are_impact_roots(self):
+        self.plugin_header('provider')
+        self.plugin_header('consumer', 'provider, external')
+        self.save('provider chain')
+        self.git('branch', '-f', 'candidate')
+        self.git('checkout', 'candidate')
+        (self.root / 'wp-content/plugins/provider/main.php').unlink()
+        self.plugin_header('external')
+        self.save('provider removal and newly available dependency')
+        row = self.report()['change_impact']
+        self.assertEqual(row['declared_impacted_plugins'], ['consumer', 'external', 'provider'])
+        self.assertIn('unresolved-plugin:external', row['snapshots']['base']['roots'])
+        self.assertIn('unresolved-plugin:provider', row['snapshots']['head']['roots'])
 
     def test_ancestor_does_not_propose_master_reversion(self):
         self.put('wp-content/plugins/example/new.php', '<?php')

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only, exact-commit branch and WordPress plugin reconciliation evidence."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -132,9 +133,12 @@ class Inventory:
                     edges.append({'source': ids[name], 'target': target, 'relation': relation,
                                   'evidence': {'contract': 'wordpress.requires-plugins.header',
                                                'entrypoint': header['entrypoint'], 'blob': header['blob']}})
-        return {'contract': 'mad4b.architecture.evidence-graph.v1', 'source_commit': sha,
-                'nodes': [nodes[k] for k in sorted(nodes)], 'edges': edges, 'gaps': gaps,
-                'transfer_authorized': False, 'coverage_complete': False}
+        graph = {'contract': 'mad4b.architecture.evidence-graph.v1', 'source_commit': sha,
+                 'nodes': [nodes[k] for k in sorted(nodes)], 'edges': edges, 'gaps': gaps,
+                 'transfer_authorized': False, 'coverage_complete': False}
+        graph['graph_sha256'] = hashlib.sha256(json.dumps(graph, sort_keys=True,
+                                                separators=(',', ':')).encode()).hexdigest()
+        return graph
 
     def change_impact(self, base, head, paths, architecture_graphs=None):
         """Evaluate each revision separately, then union their affected identities.
@@ -160,7 +164,8 @@ class Inventory:
             impacted.update(plugin_names(report['impacted']))
             candidate.update(plugin_names(report['candidate_impacted']))
             result['snapshots'][label] = {
-                'source_commit': sha, 'roots': sorted(roots), 'cycles': report['cycles'],
+                'source_commit': sha, 'graph_sha256': graph['graph_sha256'],
+                'roots': sorted(roots), 'cycles': report['cycles'],
                 'declared_dependency_order': report['declared_dependency_order'],
                 'declared_impacted': report['impacted'], 'candidate_impacted': report['candidate_impacted'],
                 'dependency_count': report['dependency_count'], 'gaps': graph['gaps'],
@@ -178,14 +183,27 @@ class Inventory:
                     'declared_impacted': observed['impacted'],
                     'lexical_candidate_impacted': observed['candidate_impacted'],
                     'cycles': observed['cycles'], 'coverage_complete': False}
+                lexical_plugins = set()
                 for ident in observed['candidate_impacted']:
                     if ident.startswith('source_file:wp-content/plugins/'):
                         parts = PurePosixPath(ident.removeprefix('source_file:')).parts
                         if len(parts) >= 3:
-                            candidate.add(parts[2])
+                            lexical_plugins.add(parts[2])
+                candidate.update(lexical_plugins)
+                # The original lexical graph may identify a plugin consumer
+                # whose own declared dependents must also be requalified.
+                lexical_roots = {'plugin:' + name for name in lexical_plugins} & ids
+                combined = analyze(graph, roots | lexical_roots)
+                candidate.update(plugin_names(combined['candidate_impacted']))
+                result['snapshots'][label]['architecture_evidence']['candidate_plugin_roots'] = sorted(lexical_plugins)
+                result['snapshots'][label]['architecture_evidence']['candidate_declared_downstream'] = combined['candidate_impacted']
         result['declared_impacted_plugins'] = sorted(impacted | changed)
         result['candidate_impacted_plugins'] = sorted(candidate | impacted | changed)
         result['requires_live_dependency_verification'] = True
+        result['scope_state'] = ('NO_PENDING_SOURCE_DELTA' if not paths else
+                                 'PARTIAL_REVIEW_REQUIRED')
+        result['impact_sha256'] = hashlib.sha256(json.dumps(result, sort_keys=True,
+                                                 separators=(',', ':')).encode()).hexdigest()
         return result
 
     def branch(self, master, head, architecture_graphs=None):

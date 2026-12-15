@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/repository_branch_inventory.py'
+      - 'ops/company-code-release-v1/architecture_impact.py'
       - 'tests/test_repository_branch_inventory.py'
       - '.github/workflows/mad4b-repository-reconciliation.yml'
   workflow_dispatch:
