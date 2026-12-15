@@ -1,5 +1,6 @@
 <?php
 // Isolated contract test: WordPress/WPML APIs are stubs, no live data writes.
+if (PHP_SAPI !== 'cli' || defined('ABSPATH')) { exit; }
 define('ABSPATH', __DIR__);
 define('ICL_SITEPRESS_VERSION', 'test');
 define('WPML_COPY_CUSTOM_FIELD', 1);
