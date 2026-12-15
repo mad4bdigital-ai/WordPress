@@ -20,6 +20,14 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
     private static $dispatch_ms = null;
     private static $authentication_start = null;
     private static $authentication_ms = null;
+    const SPANS = array( 'mcp_registration', 'skill_certification', 'adapter_registration', 'adaptive_convergence' );
+    private static $capture = false;
+    private static $span_stack = array();
+    private static $span_totals = array();
+    private static $db_observed = array();
+    private static $http_pending = array();
+    private static $http_totals = array();
+    private static $http_unpaired = 0;
 
     public static function classify( $path, $route = '' ) {
         if ( ! is_string( $path ) || ! is_string( $route ) ) return '';
@@ -59,7 +67,12 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                         self::$phases[ $hook ] = self::ms( microtime( true ), self::$starts[ $hook ] );
                 }, PHP_INT_MAX, 0 );
             }
+            self::$capture = true;
             self::register_rest_observers();
+            // Native signals only: do not enable SAVEQUERIES or replace a provider.
+            add_filter( 'log_query_custom_data', array( __CLASS__, 'observe_query' ), PHP_INT_MAX, 4 );
+            add_filter( 'pre_http_request', array( __CLASS__, 'http_begin' ), PHP_INT_MAX, 3 );
+            add_action( 'http_api_debug', array( __CLASS__, 'http_end' ), PHP_INT_MIN, 5 );
             register_shutdown_function( array( __CLASS__, 'finish' ) );
         } catch ( Throwable $ignored ) {}
     }
@@ -98,6 +111,83 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         return $result;
     }
 
+    /** Explicit source-owned spans, never replace or invoke a WordPress callback. */
+    public static function span_begin( $name ) {
+        if ( ! self::$capture || ! in_array( $name, self::SPANS, true ) ) return null;
+        $token = array( 'name' => $name, 'start' => microtime( true ),
+            'queries' => function_exists( 'get_num_queries' ) ? (int) get_num_queries() : 0,
+            'depth' => count( self::$span_stack ) );
+        self::$span_stack[] = $token;
+        return $token;
+    }
+
+    public static function span_end( $token ) {
+        if ( ! is_array( $token ) || ! self::$span_stack || end( self::$span_stack ) !== $token ) return;
+        array_pop( self::$span_stack );
+        $name = $token['name'];
+        $row = self::$span_totals[ $name ] ?? array( 'count' => 0, 'ms' => 0.0, 'queries' => 0 );
+        ++$row['count'];
+        $row['ms'] += self::ms( microtime( true ), $token['start'] ) ?? 0;
+        $row['queries'] += function_exists( 'get_num_queries' ) ? max( 0, (int) get_num_queries() - $token['queries'] ) : 0;
+        self::$span_totals[ $name ] = $row;
+    }
+
+    private static function owner() {
+        $span = end( self::$span_stack );
+        return $span ? $span['name'] : 'unattributed';
+    }
+
+    private static function add_observation( &$rows, $owner, $ms ) {
+        if ( ! is_numeric( $ms ) || ! is_finite( (float) $ms ) || $ms < 0 ) return;
+        $row = $rows[ $owner ] ?? array( 'count' => 0, 'ms' => 0.0 );
+        ++$row['count'];
+        $row['ms'] += (float) $ms;
+        $rows[ $owner ] = $row;
+    }
+
+    public static function observe_query( $data, $sql, $elapsed, $callstack ) {
+        // SQL, callstack and custom data are never copied or persisted.
+        if ( self::$capture ) self::add_observation( self::$db_observed, self::owner(), is_numeric( $elapsed ) ? $elapsed * 1000 : null );
+        return $data;
+    }
+
+    public static function http_begin( $preempt, $args, $url ) {
+        if ( ! self::$capture || false !== $preempt || ! is_string( $url ) ) return $preempt;
+        // Only request-local correlation keys. No URL, arguments or response data is retained.
+        $key = hash( 'sha256', $url );
+        if ( isset( self::$http_pending[ $key ] ) ) {
+            ++self::$http_unpaired;
+            return $preempt;
+        }
+        // Do not permit incomplete network observations to grow without bound.
+        if ( count( self::$http_pending ) >= 64 ) { ++self::$http_unpaired; return $preempt; }
+        self::$http_pending[ $key ] = array( 'start' => microtime( true ), 'owner' => self::owner() );
+        return $preempt;
+    }
+
+    public static function http_end( $response, $context, $class, $args, $url ) {
+        if ( ! self::$capture || 'response' !== $context || ! is_string( $url ) ) return;
+        $key = hash( 'sha256', $url );
+        if ( ! isset( self::$http_pending[ $key ] ) ) { ++self::$http_unpaired; return; }
+        $row = self::$http_pending[ $key ];
+        unset( self::$http_pending[ $key ] );
+        self::add_observation( self::$http_totals, $row['owner'], self::ms( microtime( true ), $row['start'] ) );
+    }
+
+    private static function project_totals( $rows, $spans = false ) {
+        $out = array();
+        if ( ! is_array( $rows ) ) return $out;
+        $owners = $spans ? self::SPANS : array_merge( self::SPANS, array( 'unattributed' ) );
+        foreach ( $owners as $owner ) {
+            $row = $rows[ $owner ] ?? null;
+            if ( ! is_array( $row ) || ! is_int( $row['count'] ?? null ) || $row['count'] < 1
+                || ! is_numeric( $row['ms'] ?? null ) || ! is_finite( (float) $row['ms'] ) || $row['ms'] < 0 ) continue;
+            $out[ $owner ] = array( 'count' => $row['count'], 'ms' => round( (float) $row['ms'], 2 ) );
+            if ( $spans ) $out[ $owner ]['queries'] = is_int( $row['queries'] ?? null ) && $row['queries'] >= 0 ? $row['queries'] : null;
+        }
+        return $out;
+    }
+
     private static function active( $until ) {
         return $until > time() && $until <= time() + 600;
     }
@@ -128,6 +218,10 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
             if ( ( is_int( $v ) || is_float( $v ) ) && is_finite( (float) $v ) && $v >= 0 )
                 $out['phases_ms'][$hook] = $v;
         }
+        $out['callback_spans'] = self::project_totals( $row['callback_spans'] ?? null, true );
+        $out['observed_db'] = self::project_totals( $row['observed_db'] ?? null );
+        $out['observed_http'] = self::project_totals( $row['observed_http'] ?? null );
+        $out['http_unpaired'] = is_int( $row['http_unpaired'] ?? null ) && $row['http_unpaired'] >= 0 ? $row['http_unpaired'] : null;
         return $out;
     }
 
@@ -159,7 +253,9 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                 'hook_registration_ms' => self::ms( $h, $m ),
                 'db_queries' => get_num_queries(), 'included_files' => count( get_included_files() ),
                 'peak_memory_bytes' => memory_get_peak_usage( true ), 'phases_ms' => self::$phases,
-                'rest_authentication_ms' => self::$authentication_ms, 'rest_dispatch_ms' => self::$dispatch_ms ) );
+                'rest_authentication_ms' => self::$authentication_ms, 'rest_dispatch_ms' => self::$dispatch_ms,
+                'callback_spans' => self::$span_totals, 'observed_db' => self::$db_observed,
+                'observed_http' => self::$http_totals, 'http_unpaired' => self::$http_unpaired + count( self::$http_pending ) ) );
             if ( $row ) { $rows[] = $row; update_option( self::PREFIX . self::$family, array_slice( $rows, -24 ), false ); }
         } catch ( Throwable $ignored ) {}
     }
@@ -172,7 +268,9 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         $samples = array(); foreach ( self::FAMILIES as $family ) $samples[$family] = self::rows( $family );
         return array( 'contract' => self::CONTRACT, 'available' => true, 'capture_active' => self::active( $until ),
             'capture_until' => $until, 'samples' => $samples, 'phase_timings_can_overlap' => true,
-            'gateway_latency_included' => false, 'callback_attribution_available' => false,
+            'gateway_latency_included' => false, 'callback_attribution_available' => true,
+            'callback_attribution_scope' => 'explicit_control_plane_spans_only', 'span_timings_and_query_counts_are_inclusive' => true,
+            'db_timing_requires_native_query_log_signal' => true, 'http_timing_requires_paired_native_hooks' => true,
             'root_cause_proven' => false, 'read_only' => true, 'authority_granted' => false );
     }
 

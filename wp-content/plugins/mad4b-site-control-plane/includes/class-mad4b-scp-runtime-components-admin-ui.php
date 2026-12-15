@@ -377,6 +377,9 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 					$phases = array();
 					foreach ( $row['phases_ms'] as $name => $ms ) $phases[] = $name . ': ' . $ms;
 					foreach ( array( 'rest_authentication_ms' => 'REST authentication', 'rest_dispatch_ms' => 'REST dispatch' ) as $key => $label ) if ( null !== ( $row[$key] ?? null ) ) $phases[] = $label . ': ' . $row[$key];
+					foreach ( array( 'callback_spans' => 'Callback inclusive', 'observed_db' => 'Observed DB', 'observed_http' => 'Observed HTTP' ) as $key => $label ) {
+						foreach ( $row[$key] ?? array() as $owner => $metric ) $phases[] = $label . ' ' . $owner . ': ' . $metric['ms'] . ' ms (' . $metric['count'] . ' observations)';
+					}
 					echo '<tr><td>' . esc_html( gmdate( 'Y-m-d H:i:s', $row['at'] ) ) . '</td><td>' . esc_html( $family ) . '</td><td>' . esc_html( (string) ( $row['http_status'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['php_elapsed_ms'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['db_queries'] ?? 'unknown' ) ) . '</td><td>' . esc_html( implode( ' / ', $phases ) ) . '</td></tr>';
 				}
 			}

@@ -24,6 +24,8 @@ final class MAD4B_SCP_Skill_Runtime_Certification {
 	}
 
 	public static function observe( $force_explicit = false ) {
+		$mad4b_phase_span = class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ? MAD4B_SCP_Runtime_Phase_Diagnostics::span_begin( 'skill_certification' ) : null;
+		try {
 		if ( self::$observing ) return self::persisted_status();
 		$force_explicit = true === $force_explicit;
 		// MCP initialize/tools-list/call are latency-sensitive execution paths.
@@ -80,6 +82,9 @@ final class MAD4B_SCP_Skill_Runtime_Certification {
 		$result['persistence'] = 'recorded';
 		update_option( self::OPTION, $result, false );
 		return $result;
+		} finally {
+			if ( null !== $mad4b_phase_span ) MAD4B_SCP_Runtime_Phase_Diagnostics::span_end( $mad4b_phase_span );
+		}
 	}
 
 	/**

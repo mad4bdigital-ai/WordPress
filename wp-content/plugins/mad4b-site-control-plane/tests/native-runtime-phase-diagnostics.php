@@ -47,4 +47,21 @@ expect($c::dispatch_begin($result,null,$request)===$result,'dispatch result pres
 expect($c::dispatch_end($result,null,$other)===$result,'nested dispatch ignored');
 expect($c::dispatch_end($result,null,$request)===$result,'dispatch completion preserved');
 foreach(['authentication_ms','dispatch_ms'] as $k){$prop=new ReflectionProperty($c,$k);if(PHP_VERSION_ID<80100)$prop->setAccessible(true);expect(is_float($prop->getValue())&&$prop->getValue()>=0,$k.' recorded');}
+expect($c::span_begin('mcp_registration')===null,'disabled span is inert');
+$capture=new ReflectionProperty($c,'capture');if(PHP_VERSION_ID<80100)$capture->setAccessible(true);$capture->setValue(null,true);
+expect($c::span_begin('unknown')===null,'unknown span excluded');
+$outer=$c::span_begin('mcp_registration');$inner=$c::span_begin('skill_certification');
+expect($c::observe_query($result,'private sql',0.025,'private stack')===$result,'query filter result preserved');
+expect($c::http_begin(false,[],'https://example.test/private')===false,'HTTP filter preserved');
+$c::http_end(null,'response',null,[],'https://example.test/private');
+$c::span_end($inner);$c::span_end($outer);
+$until=time()+300;$options[$c::WINDOW]=$until;
+foreach(['until'=>$until,'family'=>'rest_core'] as $key=>$value){$prop=new ReflectionProperty($c,$key);if(PHP_VERSION_ID<80100)$prop->setAccessible(true);$prop->setValue(null,$value);}
+$c::finish();$rows=$c::status()['samples']['rest_core'];$last=end($rows);
+expect($last['callback_spans']['mcp_registration']['count']===1&&$last['callback_spans']['skill_certification']['count']===1,'nested explicit spans');
+expect($last['observed_db']['skill_certification']['count']===1&&$last['observed_db']['skill_certification']['ms']===25.0,'native SQL signal attributed');
+expect($last['observed_http']['skill_certification']['count']===1,'paired HTTP attributed');
+expect(strpos(json_encode($last),'private')===false,'no SQL URL or arguments stored');
+$bad=$c::project(['family'=>'mcp','at'=>time(),'callback_spans'=>['mcp_registration'=>['count'=>1,'ms'=>4,'queries'=>1],'secret'=>['count'=>1,'ms'=>7]]]);
+expect(!isset($bad['callback_spans']['secret']),'unknown span storage ignored');
 echo "TOTAL $n PASS\n";
