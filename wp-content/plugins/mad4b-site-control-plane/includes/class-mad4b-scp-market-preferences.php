@@ -37,7 +37,7 @@ final class MAD4B_SCP_Market_Preferences {
  private static function valid_preferences($p){
   if(!is_array($p)||($p['contract']??'')!==self::CONTRACT||($p['site_uuid']??'')!==MAD4B_SCP_Market_Profiles::site_uuid())return [];
   $lang=sanitize_key((string)($p['language']??''));$currency=(string)($p['currency']??'');
-  if(!isset(MAD4B_SCP_Market_Profiles::targeted_languages()[$lang])||!in_array($currency,self::currencies(),true))return [];
+  if(!isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$lang])||!in_array($currency,self::currencies(),true))return [];
   $profile=sanitize_key((string)($p['market_profile_id']??''));
   if($profile){$approved=MAD4B_SCP_Market_Profiles::approved($profile);
    if(!$approved||$approved['language']!==$lang||($p['revision']??null)!==$approved['revision'])$profile='';
@@ -56,7 +56,7 @@ final class MAD4B_SCP_Market_Preferences {
  }
  public static function set($language,$currency,$market_id=''){
   $lang=sanitize_key((string)$language);$currency=strtoupper((string)$currency);$id=sanitize_key((string)$market_id);
-  if(!isset(MAD4B_SCP_Market_Profiles::targeted_languages()[$lang])||!in_array($currency,self::currencies(),true))return new WP_Error('mad4b_preferences_invalid','Unsupported language or currency');
+  if(!isset(MAD4B_SCP_Market_Profiles::enabled_languages()[$lang])||!in_array($currency,self::currencies(),true))return new WP_Error('mad4b_preferences_invalid','Unsupported language or currency');
   $approved=$id?MAD4B_SCP_Market_Profiles::approved($id):[];
   if($id&&(!$approved||$approved['language']!==$lang))return new WP_Error('mad4b_preferences_market_rejected','Market not approved for language');
   $record=['contract'=>self::CONTRACT,'site_uuid'=>MAD4B_SCP_Market_Profiles::site_uuid(),
@@ -100,9 +100,11 @@ final class MAD4B_SCP_Market_Preferences {
  }
  public static function native_wcml_manual($new_currency){
   if(self::$applying)return;
-  $selected=self::saved();$lang=$selected['language']??MAD4B_SCP_Market_Context::language();
+  $selected=self::saved();$lang=MAD4B_SCP_Market_Context::language()?:($selected['language']??'');
   if(!$lang||!in_array((string)$new_currency,self::currencies(),true))return;
-  self::set($lang,$new_currency,$selected['market_profile_id']??'');
+  // Display preferences are independent of commercial market targeting.
+  $market=($selected['language']??'')===$lang?($selected['market_profile_id']??''):'';
+  self::set($lang,$new_currency,$market);
  }
  public static function manual_post(){
   if(!isset($_POST['_preferences_nonce'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_preferences_nonce'])),'mad4b_save_market_preferences'))wp_die('Invalid preference request',403);
@@ -116,7 +118,7 @@ final class MAD4B_SCP_Market_Preferences {
   wp_safe_redirect($target?:home_url('/'));exit;
  }
  public static function selector(){
-  $langs=MAD4B_SCP_Market_Profiles::targeted_languages();$currencies=self::currencies();
+  $langs=MAD4B_SCP_Market_Profiles::enabled_languages();$currencies=self::currencies();
   $saved=self::saved();$prefs=$saved?:self::defaults('');
   $out='<form class="mad4b-market-preferences" method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   $out.='<input type="hidden" name="action" value="mad4b_save_market_preferences">'.wp_nonce_field('mad4b_save_market_preferences','_preferences_nonce',true,false);
