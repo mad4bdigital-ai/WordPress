@@ -99,8 +99,17 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             } catch (Throwable $e) {
                 $result = ['state' => 'scope_observation_failed'];
             }
+            // Echo only the validated identity, not arbitrary caller data.
+            $identity = ['kind' => $kind];
+            if ($kind === 'term' || $kind === 'post') {
+                $identity += ['type' => $scope['type'], 'id' => $scope['id']];
+            } elseif ($kind === 'relation') {
+                $identity += ['id' => $scope['id'], 'definition_sha256' => $scope['definition_sha256'],
+                    'source' => ['parent' => $scope['source']['parent'], 'child' => $scope['source']['child']],
+                    'target' => ['parent' => $scope['target']['parent'], 'child' => $scope['target']['child']]];
+            }
             $report['results'][] = ['scope_index' => $index, 'kind' => $kind,
-                'observation' => $result, 'write_qualified' => false];
+                'scope' => $identity, 'observation' => $result, 'write_qualified' => false];
         }
         // A completed batch is not a successful repair or proof of storage.
         $report['state'] = 'observations_returned';
