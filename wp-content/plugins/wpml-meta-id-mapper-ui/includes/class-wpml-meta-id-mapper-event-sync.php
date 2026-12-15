@@ -180,6 +180,111 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         }
     }
 
+    // A relation may join shared commercial entities or translated content.
+    // An ID match alone is not proof that two relation endpoints correspond.
+    private function observe_endpoint_pair(array $endpoint, $source, $target) {
+        $type = $endpoint['object_type'] ?? '';
+        $kind = $endpoint['kind'] ?? '';
+        $scope = $endpoint['scope'] ?? '';
+        if (!is_int($source) || !is_int($target) || $source <= 0 || $target <= 0
+            || !in_array($scope, ['translated', 'shared'], true)) return null;
+        if ($kind === 'posts') {
+            $element_type = 'post_' . $type;
+            if ($this->post_type_for($source) !== $element_type || $this->post_type_for($target) !== $element_type) return null;
+            $a = $source; $b = $target;
+        } elseif ($kind === 'terms') {
+            $element_type = 'tax_' . $type;
+            $s = get_term($source, $type); $t = get_term($target, $type);
+            if (!($s instanceof WP_Term) || !($t instanceof WP_Term)
+                || $s->taxonomy !== $type || $t->taxonomy !== $type) return null;
+            $a = (int) $s->term_taxonomy_id; $b = (int) $t->term_taxonomy_id;
+        } else return null;
+        if ($scope === 'shared') return $source === $target ? ['scope' => 'shared'] : null;
+        if ($a === $b) return null;
+        $family = $this->family($element_type, $a);
+        if (!$family || $family['root'] !== $a || !in_array($b, $family['members'], true)
+            || $this->family($element_type, $b) !== $family) return null;
+        $lang = apply_filters('wpml_element_language_details', null, ['element_id' => $b, 'element_type' => $element_type]);
+        if (!is_object($lang) || !is_string($lang->language_code ?? null) || $lang->language_code === ''
+            || $lang->language_code === apply_filters('wpml_default_language', null)) return null;
+        return ['scope' => 'translated', 'trid' => $family['trid'], 'language' => $lang->language_code];
+    }
+
+    /**
+     * Read-only comparison of two explicitly supplied relation edges.
+     * Differences are observations, not proof of Copy policy or storage drift.
+     * Do not expose raw metadata, infer missing edges, or access user/CCT endpoints.
+     */
+    public function audit_relation_metadata_pair($id, $digest, array $source, array $target) {
+        $report = ['contract' => 'wpml.mapper.relation-meta-observation.v1', 'state' => 'identity_unresolved',
+            'write_qualified' => false, 'mutation_performed' => false, 'snapshot_atomic' => false,
+            'translation_policy_verified' => false, 'physical_storage_verified' => false,
+            'fields_checked' => 0, 'differences' => []];
+        if (!defined('ICL_SITEPRESS_VERSION') || !is_int($id) || $id <= 0
+            || !is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D', $digest)
+            || !function_exists('jet_engine') || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return $report;
+        try {
+            $inventory = WPML_Meta_ID_Mapper_Provider_Schema::relations();
+            $rows = array_column($inventory['relations'], null, 'relation_id');
+            $row = $rows[$id] ?? [];
+            if (empty($row['runtime_registered']) || ($row['definition_sha256'] ?? null) !== $digest) return $report;
+            $endpoints = [];
+            foreach (['parent', 'child'] as $role) {
+                $endpoints[$role] = $this->observe_endpoint_pair($row[$role] ?? [], $source[$role] ?? null, $target[$role] ?? null);
+                if (!$endpoints[$role]) return $report;
+            }
+            $langs = array_values(array_unique(array_filter(array_column($endpoints, 'language'))));
+            if (count($langs) !== 1) return $report;
+            $manager = jet_engine()->relations ?? null;
+            $relation = is_object($manager) && is_callable([$manager, 'get_active_relations']) ? $manager->get_active_relations($id) : null;
+            $report['state'] = 'provider_read_unavailable';
+            if (!is_object($relation) || !is_callable([$relation, 'get_all_meta'])
+                || !is_callable([$relation, 'get_meta_fields'])) return $report;
+            $report['source_edge'] = $this->observe_relation_edge($relation, $source['parent'], $source['child']);
+            $report['target_edge'] = $this->observe_relation_edge($relation, $target['parent'], $target['child']);
+            if ($report['source_edge']['present'] !== true || $report['target_edge']['present'] !== true) {
+                $report['state'] = 'edge_presence_unresolved';
+                return $report;
+            }
+            $fields = $relation->get_meta_fields();
+            if (!is_array($fields)) return $report;
+            $keys = [];
+            foreach ($fields as $field) {
+                $name = is_array($field) ? ($field['name'] ?? null) : null;
+                if (!is_string($name) || $name === '' || isset($keys[$name])) {
+                    $report['state'] = 'metadata_schema_ambiguous';
+                    return $report;
+                }
+                $keys[$name] = true;
+            }
+            $a = $relation->get_all_meta($source['parent'], $source['child']);
+            $b = $relation->get_all_meta($target['parent'], $target['child']);
+            if (!is_array($a) || !is_array($b)) return $report;
+            foreach ($keys as $key => $unused) {
+                $report['fields_checked']++;
+                $has_a = array_key_exists($key, $a); $has_b = array_key_exists($key, $b);
+                if ($has_a === $has_b && (!$has_a || $a[$key] === $b[$key])) continue;
+                $report['differences'][] = ['meta_key' => $key, 'state' => !$has_b ? 'target_missing_observed' :
+                    (!$has_a ? 'target_only_observed' : 'value_difference_observed')];
+            }
+            $report['unregistered_keys_observed'] = count(array_diff_key($a + $b, $keys));
+            $latest = WPML_Meta_ID_Mapper_Provider_Schema::relations();
+            $latest_rows = array_column($latest['relations'], null, 'relation_id');
+            if (($latest_rows[$id] ?? null) !== $row || $manager->get_active_relations($id) !== $relation
+                || $relation->get_meta_fields() !== $fields
+                || $this->observe_endpoint_pair($row['parent'], $source['parent'], $target['parent']) !== $endpoints['parent']
+                || $this->observe_endpoint_pair($row['child'], $source['child'], $target['child']) !== $endpoints['child']) {
+                $report['state'] = 'identity_or_schema_changed_during_observation';
+                return $report;
+            }
+            $report['state'] = 'metadata_observed_policy_review_required';
+            return $report;
+        } catch (Throwable $e) {
+            $report['state'] = 'provider_observation_failed';
+            return $report;
+        }
+    }
+
     private function flush_relation_observations($pending) {
         if (!$pending || !function_exists('jet_engine')
             || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return;
