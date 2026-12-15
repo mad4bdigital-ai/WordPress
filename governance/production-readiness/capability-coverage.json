@@ -36209,6 +36209,26 @@
       "review_rationale": "Exact append-only Cache Lifecycle 1.0.33 source pin for original official Master package. Prior source entries unchanged; final certification and promotion fields remain empty. Official package is excluded from rebuild matrix, and the existing provider certificate and native installer remain mandatory. The same-PR regression asserts these invariants.",
       "coverage_reuse_rationale": "Existing source identity, isolation, update and recovery controls cover this evidence-only intake; no execution permission or certificate is created.",
       "execution_note": "Local original package review and focused regression executed; exact-head CI and independent provider certification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b06e285715a418cb5e2e628ec9f1b4c69b94b9d5",
+      "prior_source_blob_sha": "815cedf3429a627c9ed0b954b1cf1b5a7103c6c0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric-only successor 0.4.177 to 0.4.178; bootstrap bytes unchanged except the two version declarations. Original archives unchanged.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no owner approval or live acceptance inferred."
     }
   ],
   "code_change_rules": {
