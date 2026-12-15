@@ -29,8 +29,7 @@ $GLOBALS['woo']=(object)['cart'=>new FixtureCart()];
 function WC(){return $GLOBALS['woo'];}
 function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
 function error_is($v,$s){return is_wp_error($v)&&$v->get_error_code()===$s;}
-if(!in_array($mode,['native','missing-provider'],true))throw new RuntimeException('unsupported native fixture mode');
-$adapter=dirname(__DIR__).'/legacy-mu-tree/shared-product-core/adapters/woocommerce-booking-configuration.php';
+$adapter=$mode==='package'?dirname(__DIR__,4).'/packages/mad4b-shared-product-core/mu-plugins/shared-product-core/adapters/woocommerce-booking-configuration.php':dirname(__DIR__).'/legacy-mu-tree/shared-product-core/adapters/woocommerce-booking-configuration.php';
 require $adapter;
 if($mode==='missing-provider'){
  check(error_is(shared_product_booking_configuration_matches(['schema'=>1,'rate_id'=>31,'quantities'=>['persons'=>3],'options'=>[],'age_policy_receipt'=>['sha256'=>'fixture']]),'booking_age_registry_unavailable'),'missing_registry_returns_error');

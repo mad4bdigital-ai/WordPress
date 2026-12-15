@@ -1,6 +1,6 @@
 {
   "name": "mad4b-shared-product-core",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "status": "source-only-candidate",
   "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
   "php_test_matrix": [
@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "b51c4e7fb7ab1d64e7e9f4452f30c8e74fe1e00c536482d6506627e9e1b36cbb",
+  "source_manifest_sha256": "ad72234fdbb0fd619be49024579f64e3136c8e32ea87e0a6ec14e32dc79b4514",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -23,27 +23,19 @@
     "reason": "cart_quote_preview_uses_raw_validated_shape"
   },
   "source_snapshot_lineage": {
-    "prior_version": "0.1.5",
-    "prior_manifest_path": "docs/snapshots/0.1.5/release-manifest.json",
-    "prior_source_hash_path": "docs/snapshots/0.1.5/source-files.sha256",
-    "prior_source_manifest_sha256": "d10b23dfeaed5b8433456bee0b7cd5af3c3f9af1eebcda3283da8d49afea7eeb",
+    "prior_version": "0.1.6",
+    "prior_manifest_path": "docs/snapshots/0.1.6/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.6/source-files.sha256",
+    "prior_source_manifest_sha256": "b51c4e7fb7ab1d64e7e9f4452f30c8e74fe1e00c536482d6506627e9e1b36cbb",
     "state": "source_only_not_deployment"
   },
   "integration_candidate": {
-    "source_base": "d28aeb317e55a299fe940cc498947e20da197b90",
+    "source_base": "734db2bd153e8596127f9246164a157e89157c69",
     "changed_source_paths": [
-      "shared-product-core/adapters/presentation-context-v1.php",
-      "shared-product-core/adapters/presentation-form6-source-context-v1.php",
-      "shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
-      "shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
-      "shared-product-core/adapters/rate-actions-styles.php",
-      "shared-product-core/adapters/rate-selection-actions.php",
-      "shared-product-core/adapters/tour-rate-ajax-context.php",
-      "shared-product-core/adapters/tour-rate-filter-url-context.php",
-      "shared-product-core/adapters/tour-rate-season-url-context.php"
+      "shared-product-core/adapters/woocommerce-booking-configuration.php"
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Dynamic native Rate binding, filters, actions, semantic lifecycle, complete Form 6 census and unified current-rate inclusion labels; isolated local checks only; no live deployment certification."
+    "review_note": "Native age-receipt continuity in booking configuration; source-only successor, not deployment approval."
   }
 }

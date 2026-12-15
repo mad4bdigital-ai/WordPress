@@ -12,7 +12,24 @@ policy = json.loads((root / 'config/adapter-registration-policy.json').read_text
 certified = json.loads((root / 'config/certified-providers.json').read_text())['providers']
 provider=(root.parent/'dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php').read_text()
 version=re.search(r"define\( 'DFSB_VERSION', '([^']+)' \);",provider).group(1)
+# Both the compatibility gate and advertised status must describe the same
+# exact, reviewed release set. In particular, accepting a successor must not
+# silently drop an existing supported release or accept an unknown version.
+version_constants = dict(re.findall(r"const\s+(\w*SUPPORTED_VERSION)\s*=\s*'([^']+)'\s*;", read))
+gate = re.search(r"return in_array\( \(string\) \$version, array\( ([^)]*) \), true \);", read)
+advertised = re.search(r"\$status\['supported_neutral_versions'\] = array\( ([^)]*) \);", read)
+def resolve_versions(match):
+    if match is None:
+        return []
+    names = [part.strip() for part in match.group(1).split(',')]
+    return [version_constants.get(name.removeprefix('self::')) for name in names]
+gate_versions = resolve_versions(gate)
+status_versions = resolve_versions(advertised)
+reviewed_versions = ['0.4.25', '0.4.24', '0.4.23', '0.4.19']
 checks = {
+    'exact supported successor and predecessors': gate_versions == reviewed_versions,
+    'advertised versions match strict compatibility gate': status_versions == gate_versions,
+    'unknown successor remains unqualified': '0.4.26' not in gate_versions,
     'canonical read boot': 'class-mad4b-scp-dfsb-adapter.php' in boot,
     'canonical write boot': 'class-mad4b-scp-dfsb-write-adapter.php' in boot,
     'no legacy write boot': "'includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php'" not in boot,

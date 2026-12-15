@@ -33,6 +33,17 @@ final class FilterContextBuilder {
     }
     private function buildInternal( ?string $uri, bool $evidenceOnly, ?string $languageOverride, string $evidenceOrigin ): array {
         $parsed=$this->parser->parse($uri);
+        // A date-only base archive has no pretty JSF provider segment.
+        // Bind only an actual live provider; synthetic URLs never gain authority.
+        if(null===$uri&&empty($parsed['active'])&&!empty(array_intersect_key((array)($parsed['query_params']??array()),array_flip(array('mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'))))){
+            $runtime=$this->currentProvider();
+            $path=(string)($parsed['request_path']??'');
+            if(!empty($runtime['observed'])&&str_starts_with($path,'/')&&!str_starts_with($path,'//')){
+                $parsed['active']=true;$parsed['provider']=$runtime['provider'];$parsed['query_id']=$runtime['query_id'];
+                $parsed['archive_path']='/'.trim($path,'/').'/';
+                $bits=explode('/',trim($path,'/'));$parsed['archive']=sanitize_title((string)end($bits));
+            }
+        }
         return $this->buildParsed( $parsed, $evidenceOnly, $languageOverride, $uri, $evidenceOrigin );
     }
     private function buildParsed( array $parsed, bool $evidenceOnly, ?string $languageOverride, ?string $languageUri, string $evidenceOrigin ): array {
@@ -79,7 +90,21 @@ final class FilterContextBuilder {
         $context=$this->content->decorate($context);
         $context['combination_authority']=$this->combinations->evaluate($context);
         $context['content_readiness']=$this->contentReadiness->evaluate($context);
-        if($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
+        if(!$ajax){$context['commerce_date_params']=array_intersect_key((array)($parsed['query_params']??array()),array_flip(array('mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date')));}
+        if(!$ajax&&empty($context['commerce_date_params'])&&count((array)($parsed['native_route_segments']??array()))===1){
+            $segment=$parsed['native_route_segments'][0];
+            $marker='advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
+            if(($segment['kind']??'')==='meta'&&str_starts_with((string)($segment['value']??''),$marker)){
+                $context['commerce_date_params']=array('legacy_archive_date'=>substr($segment['value'],strlen($marker)));
+            }
+        }
+        if(!empty($context['commerce_date_params'])&&(empty($parsed['native_route_segments'])||isset($context['commerce_date_params']['legacy_archive_date']))){
+            $execution=$this->languages->executeInLanguage($language,function()use($context,$parsed,$ajax){
+                return $this->resultCounts->resolveCommerceDate($context,$ajax?(array)($parsed['filtered_query']??array()):null);
+            });
+            $result=$execution['result']??array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'commerce_date_language_unavailable');
+            if($ajax&&!empty($result['authoritative'])){$context['filtered_query_complete']=true;$context['unsupported_filter_props']=array();}
+        }elseif(!$ajax&&!empty($parsed['native_route_segments'])){$result=array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'native_route_count_not_qualified');}elseif($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
         $context['result_count']=$result['count'];$context['result_count_source']=$result['source'];$context['result_count_authoritative']=$result['authoritative'];$context['result_count_detail']=(string)($result['detail']??'');
         return $context;
     }

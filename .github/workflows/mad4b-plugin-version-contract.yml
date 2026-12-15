@@ -66,6 +66,7 @@ jobs:
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php native
           php wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php package
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php missing-provider
           php wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php
       - name: Validate Experience schema idempotence

@@ -407,6 +407,14 @@
     }
     function presentationPayload(provider, queryId, query, b) {
         var path = window.location.pathname || '/';
+        // Carry only the public date state into the presentation request.
+        // This also binds prepared-response reuse to the date selection.
+        var params = new URLSearchParams(window.location.search || '');
+        var date = new URLSearchParams();
+        ['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'].forEach(function(key){
+            params.getAll(key).forEach(function(value){ date.append(key,value); });
+        });
+        if (date.toString()) path += '?' + date.toString();
         return JSON.stringify({ provider: String(provider || ''), query_id: String(queryId || ''), request_path: path, archive_path: baseArchivePath(path), current_query: query, tokens: b.tokens, slots: b.slots });
     }
     function finishPresentation(result, key) {

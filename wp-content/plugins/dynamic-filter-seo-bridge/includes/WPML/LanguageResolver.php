@@ -43,6 +43,13 @@ final class LanguageResolver implements LanguageResolverInterface {
 		return $out;
 	}
 
+	/** Resolve language prefixes lazily, after WPML initializes its active languages. */
+	public function registerArchiveLanguageCodes(): void {
+		add_filter( 'etg_filter_seo_language_codes', function ( $codes ): array {
+			return array_values( array_unique( array_merge( (array) $codes, array_keys( $this->activeLanguages() ) ) ) );
+		} );
+	}
+
 	public function defaultLanguage(): string {
 		if ( function_exists( 'has_filter' ) && has_filter( 'wpml_default_language' ) ) {
 			$default = sanitize_key( (string) apply_filters( 'wpml_default_language', null ) );
@@ -88,12 +95,25 @@ final class LanguageResolver implements LanguageResolverInterface {
 	}
 
 	public function resolve( WP_Term $term, string $taxonomy, ?string $language = null ): array {
-		$language = $language ?: $this->currentLanguage();
+		$language = sanitize_key( $language ?: $this->currentLanguage() );
 		if ( ! has_filter( 'wpml_object_id' ) ) { return array( 'term' => $term, 'translation_fallback' => false ); }
-		$translatedId = apply_filters( 'wpml_object_id', $term->term_id, $taxonomy, false, $language );
-		if ( ! $translatedId ) { return array( 'term' => $term, 'translation_fallback' => true ); }
-		$translated = get_term( (int) $translatedId, $taxonomy );
-		if ( ! $translated instanceof WP_Term ) { return array( 'term' => $term, 'translation_fallback' => true ); }
+		$execution = $this->executeInLanguage( $language, static function () use ( $term, $taxonomy, $language ) {
+			$id = (int) apply_filters( 'wpml_object_id', $term->term_id, $taxonomy, false, $language );
+			if ( ! $id ) { return null; }
+			$translated = get_term( $id, $taxonomy );
+			// WPML can remap get_term() to the ambient language. Verify identity.
+			if ( ! $translated instanceof WP_Term || (int) $translated->term_id !== $id || $translated->taxonomy !== $taxonomy ) { return null; }
+			if ( has_filter( 'wpml_element_language_code' ) ) {
+				$actual = apply_filters( 'wpml_element_language_code', null, array(
+					'element_id' => (int) $translated->term_taxonomy_id,
+					'element_type' => 'tax_' . $taxonomy,
+				) );
+				if ( ! is_string( $actual ) || sanitize_key( $actual ) !== $language ) { return null; }
+			}
+			return $translated;
+		} );
+		$translated = $execution['result'] ?? null;
+		if ( empty( $execution['available'] ) || ! $translated instanceof WP_Term ) { return array( 'term' => $term, 'translation_fallback' => true ); }
 		return array( 'term' => $translated, 'translation_fallback' => false );
 	}
 }

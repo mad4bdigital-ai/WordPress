@@ -28,6 +28,9 @@ final class MAD4B_SCP_Query_Intelligence {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'query_access_denied', 'Administrator permission required.' );
 		$m = self::manager();
 		if ( ! $m || ! isset( $m->editor, $m->data ) ) return new WP_Error( 'query_provider_unavailable', 'Native query editor unavailable.' );
+		return self::discover_snapshot( $m );
+	}
+	private static function discover_snapshot( $m, $rows = null ) {
 		$native_types = $m->editor->get_types();
 		// JetEngine registers editor types on admin_init or its native editor
 		// hook. Governed REST may run outside both; never infer types from rows.
@@ -45,7 +48,7 @@ final class MAD4B_SCP_Query_Intelligence {
 			}
 		}
 		$types = array(); $observed = array();
-		foreach ( $m->data->get_raw() as $row ) {
+		foreach ( ( null === $rows ? $m->data->get_raw() : $rows ) as $row ) {
 			$args = self::decode( $row['args'] ?? null ); $type = $args['query_type'] ?? '';
 			if ( ! is_string( $type ) || '' === $type ) continue;
 			$observed[$type]['count'] = ( $observed[$type]['count'] ?? 0 ) + 1;
@@ -86,8 +89,12 @@ final class MAD4B_SCP_Query_Intelligence {
 	private static function row( $id ) {
 		$m = self::manager();
 		if ( ! $m || ! is_string( $id ) || ! ctype_digit( $id ) ) return new WP_Error( 'query_identity_invalid', 'Exact native query ID required.' );
+		return self::row_from_snapshot( $id, $m->data->get_raw() );
+	}
+	private static function row_from_snapshot( $id, $rows ) {
+		if ( ! is_string( $id ) || ! ctype_digit( $id ) ) return new WP_Error( 'query_identity_invalid', 'Exact native query ID required.' );
 		$found = array();
-		foreach ( $m->data->get_raw() as $row ) if ( (string) ( $row['id'] ?? '' ) === $id ) $found[] = $row;
+		foreach ( $rows as $row ) if ( (string) ( $row['id'] ?? '' ) === $id ) $found[] = $row;
 		return count( $found ) === 1 ? $found[0] : new WP_Error( 'query_identity_unresolved', 'Expected one native query definition.' );
 	}
 	/** Expose paths/types, not stored query text, secrets, endpoints or dynamic values. */
@@ -114,6 +121,10 @@ final class MAD4B_SCP_Query_Intelligence {
 		$sha = self::digest( $row );
 		if ( ! is_string( $input['expected_sha256'] ?? null ) || ! hash_equals( $sha, $input['expected_sha256'] ) ) return new WP_Error( 'query_definition_stale', 'Refresh query definition.' );
 		$schema = self::discover(); if ( is_wp_error( $schema ) ) return $schema;
+		return self::plan_control( $input, $row, $schema, $internal );
+	}
+	private static function plan_control( array $input, array $row, array $schema, $internal ) {
+		$sha = self::digest( $row );
 		if ( ! is_string( $input['schema_sha256'] ?? null ) || ! hash_equals( $schema['schema_sha256'], $input['schema_sha256'] ) ) return new WP_Error( 'query_schema_stale', 'Refresh native query schema.' );
 		$args = self::decode( $row['args'] ?? null ); $type = $args['query_type'] ?? '';
 		$descriptor = $schema['types'][$type] ?? null;
@@ -151,31 +162,39 @@ final class MAD4B_SCP_Query_Intelligence {
 	public static function plan_batch( array $input, $internal = false ) {
 		if ( ! current_user_can( 'manage_options' ) ) return new WP_Error( 'query_access_denied', 'Administrator permission required.' );
 		$patches = $input['patches'] ?? null;
-		if ( ! is_array( $patches ) || array_values( $patches ) !== $patches || ! $patches || count( $patches ) > 32 ) return new WP_Error( 'query_batch_invalid', 'Expected one to 32 scalar control patches.' );
-		$row = self::row( $input['query_id'] ?? '' ); if ( is_wp_error( $row ) ) return $row;
+		if ( ! is_array( $patches ) || array_values( $patches ) !== $patches || ! $patches ) return new WP_Error( 'query_batch_invalid', 'Expected a nonempty list of scalar control patches.' );
+		$m = self::manager();
+		if ( ! $m || ! isset( $m->editor, $m->data ) ) return new WP_Error( 'query_provider_unavailable', 'Native query editor unavailable.' );
+		$rows = $m->data->get_raw();
+		$row = self::row_from_snapshot( $input['query_id'] ?? '', $rows ); if ( is_wp_error( $row ) ) return $row;
 		$sha = self::digest( $row );
 		if ( ! is_string( $input['expected_sha256'] ?? null ) || ! hash_equals( $sha, $input['expected_sha256'] ) ) return new WP_Error( 'query_definition_stale', 'Refresh query definition.' );
 		$args = self::decode( $row['args'] ?? null ); $candidate = $args; $type = $args['query_type'] ?? '';
-		$seen = array(); $plans = array();
+		$schema = self::discover_snapshot( $m, $rows ); if ( is_wp_error( $schema ) ) return $schema;
+		$seen = array(); $ancestors = array(); $plans = array();
 		foreach ( $patches as $patch ) {
 			if ( ! is_array( $patch ) || count( $patch ) !== 2 || ! isset( $patch['path'] ) || ! array_key_exists( 'value', $patch ) ) return new WP_Error( 'query_batch_patch_invalid', 'Exact path and value required.' );
-			$single = self::plan( array( 'query_id' => $input['query_id'], 'expected_sha256' => $sha, 'schema_sha256' => $input['schema_sha256'] ?? null, 'path' => $patch['path'], 'value' => $patch['value'] ), true );
+			$single = self::plan_control( array( 'query_id' => $input['query_id'], 'expected_sha256' => $sha, 'schema_sha256' => $input['schema_sha256'] ?? null, 'path' => $patch['path'], 'value' => $patch['value'] ), $row, $schema, true );
 			if ( is_wp_error( $single ) ) return $single;
-			if ( $single['row'] !== $row ) return new WP_Error( 'query_definition_stale', 'Query changed during batch planning.' );
 			$path = $patch['path']; $scope = array_shift( $path );
 			$root = 'query' === $scope ? $type : '__dynamic_' . $type;
 			$full = array_merge( array( $root ), array_map( 'strval', $path ) );
-			foreach ( $seen as $prior ) {
-				$n = min( count( $prior ), count( $full ) );
-				if ( array_slice( $prior, 0, $n ) === array_slice( $full, 0, $n ) ) return new WP_Error( 'query_batch_overlapping_path', 'Repeated or overlapping control path.' );
+			$key = serialize( $full );
+			if ( isset( $seen[$key] ) || isset( $ancestors[$key] ) ) return new WP_Error( 'query_batch_overlapping_path', 'Repeated or overlapping control path.' );
+			for ( $n = 1; $n < count( $full ); ++$n ) {
+				$prefix = serialize( array_slice( $full, 0, $n ) );
+				if ( isset( $seen[$prefix] ) ) return new WP_Error( 'query_batch_overlapping_path', 'Repeated or overlapping control path.' );
+				$ancestors[$prefix] = true;
 			}
-			$seen[] = $full;
+			$seen[$key] = true;
 			if ( ! isset( $candidate[$root] ) ) $candidate[$root] = array();
 			$target =& $candidate[$root];
 			foreach ( array_slice( $path, 0, -1 ) as $part ) $target =& $target[$part];
 			$target[end( $path )] = $patch['value']; unset( $target );
 			$plans[] = $single['plan'];
 		}
+		$readback = self::row( $input['query_id'] );
+		if ( is_wp_error( $readback ) || $readback !== $row ) return new WP_Error( 'query_definition_stale', 'Query changed during batch planning.' );
 		$plan = array( 'contract' => 'mad4b.query-batch-preview.v1', 'query_id' => $input['query_id'], 'query_type' => $type, 'definition_sha256' => $sha, 'schema_sha256' => $input['schema_sha256'], 'patch_count' => count( $patches ), 'changed' => $candidate !== $args, 'candidate_sha256' => self::digest( $candidate ), 'patch_plan_sha256' => array_column( $plans, 'plan_sha256' ), 'native_execution_performed' => false, 'behavioral_qualification_complete' => false, 'write_qualified' => false );
 		$plan['plan_sha256'] = self::digest( $plan );
 		return $internal ? array( 'plan' => $plan, 'row' => $row, 'candidate' => $candidate ) : $plan;

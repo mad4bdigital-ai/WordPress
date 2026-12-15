@@ -51,11 +51,26 @@
     }
     return {value:out.join(';'),missing:missing};
   }
+  // The native commerce Date Intent owns validation and availability.
+  // Preserve only its public URL state; never copy arbitrary query parameters.
+  function copyDateIntent(target){
+    var source=new URL(window.location.pathname+(window.location.search||''),window.location.origin);
+    var keys=['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'];
+    keys.forEach(function(key){
+      target.searchParams.delete(key);
+      var values=source.searchParams.getAll(key);
+      if(values.length===1 && values[0] && values[0].length<=90)target.searchParams.set(key,values[0]);
+    });
+    // A locale transition always starts at the first page.
+    ['paged','page','jet_paged'].forEach(function(key){target.searchParams.delete(key);});
+    return target;
+  }
   function destination(sourceHref,language){
     var parsed;
     try{parsed=new URL(sourceHref,window.location.origin);}catch(e){return null;}
     if(parsed.origin!==window.location.origin || !parsed.pathname.match(/\/tours-and-activities\/$/))return null;
     var state=findState();if(!state)return null;
+    parsed=copyDateIntent(parsed);
     if(!state.suffix)return {url:parsed.href,missing:0};
     var suffix=state.suffix;
     var taxPattern=/\/tax\/([^/]+)/;

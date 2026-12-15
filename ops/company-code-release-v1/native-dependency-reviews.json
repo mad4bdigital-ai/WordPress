@@ -427,6 +427,14 @@
       "wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php"
     ]
   },
+  "47c793372c918f66c9fa6b4581ce62958fddc27643015ec19153ebe9f62a059d": {
+    "reason": "Exact entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.24 to 0.4.25. Existing activation, guarded bootstrap, rewrite cache invalidation and owned scheduler cleanup are unchanged. Native deactivation lifecycle and asset-version fixtures exercise the unchanged scope. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php"
+    ]
+  },
   "48ac9b45ec0cfbf1493a5769aad140d0150c9c08b716d3d2beafb1b0616dc271": {
     "reason": "Native ranking queries distinct published password-free tours using exact local destinations and WPML language. Fixture verifies argument order, duplicate IDs, unrelated taxonomy rejection and error fallback.",
     "scope": "web_only",
