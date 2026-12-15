@@ -716,7 +716,6 @@ add_action('added_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'tr
 add_action('updated_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('deleted_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('admin_init',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'maybe_admin_reconcile'],90);
-}
 
 // Follow the documents Elementor actually selected, including translated
 // Theme Builder roots. Never preload every template assigned to a post type.
@@ -773,3 +772,4 @@ add_action('wp_print_styles',static function(){
  if(!wp_style_is($handle,'registered'))wp_register_style($handle,ELEMENTOR_ASSETS_URL.'css/widget-nested-accordion.min.css',[],ELEMENTOR_VERSION);
  wp_enqueue_style($handle);
 },20);
+}
