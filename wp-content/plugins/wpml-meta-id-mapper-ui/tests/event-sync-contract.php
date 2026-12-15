@@ -444,3 +444,54 @@ if ($observer->audit_term_copy_family('tax_destinations',101)['state']!=='provid
 $GLOBALS['roots'][101]=null;
 echo "PASS matching family is distinct from ambiguous or conflicting source identity\n";
 echo "42 total event and audit contract cases passed\n";
+
+
+// Physical storage readback is separate from the cached metadata API.
+define('ARRAY_A','ARRAY_A');
+class TermStorageFixture {
+    public $termmeta='fixture_termmeta';
+    public $last_error='';
+    public $rows=[];
+    public $reads=0;
+    public $change_on_read=0;
+    public function prepare($query,$id) {
+        if ($query!=='SELECT meta_key, meta_value FROM fixture_termmeta WHERE term_id = %d') throw new RuntimeException('unexpected query');
+        return (string)$id;
+    }
+    public function get_results($id,$format) {
+        $this->reads++;
+        $rows=$this->rows[(int)$id]??[];
+        if ($this->change_on_read===$this->reads) $rows['featured']=['changed'];
+        $out=[];
+        foreach ($rows as $key=>$values) foreach ($values as $value) $out[]=['meta_key'=>$key,'meta_value'=>$value];
+        return $out;
+    }
+}
+$GLOBALS['term_metadata']=[11=>['featured'=>['1']],12=>['featured'=>['1']],13=>[]];
+$wpdb=new TermStorageFixture();
+$wpdb->rows=$GLOBALS['term_metadata'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['storage_readback']!=='api_and_storage_agree' ||
+    $report['repair_candidate']!=='missing_only_native_copy_review' ||
+    $report['mutation_performed'] || $report['write_qualified']) {fwrite(STDERR,json_encode($report));exit(1);}
+echo "PASS independent term storage readback supports missing-only review without authorizing writes\n";
+$wpdb->rows[13]['featured']=['0'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['state']!=='storage_readback_conflict' || $report['repair_candidate']!=='not_qualified') exit(1);
+echo "PASS cached metadata conflicting with term storage is held\n";
+$wpdb->rows=$GLOBALS['term_metadata'];
+$wpdb->reads=0;$wpdb->change_on_read=4;
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['state']!=='storage_changed_during_observation' || $report['repair_candidate']!=='not_qualified') exit(1);
+echo "PASS storage changing during observation is held\n";
+$wpdb->change_on_read=0;
+$GLOBALS['term_metadata'][12]['featured']=['0'];
+$wpdb->rows=$GLOBALS['term_metadata'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['storage_readback']!=='api_and_storage_agree' || $report['repair_candidate']!=='not_qualified') exit(1);
+echo "PASS existing divergent Copy value is not missing-only candidate\n";
+$wpdb->last_error='fixture storage unavailable';
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['storage_readback']!=='unavailable' || $report['repair_candidate']!=='not_qualified') exit(1);
+echo "PASS unavailable physical readback cannot qualify repair review\n";
+echo "47 total event and audit contract cases passed\n";
