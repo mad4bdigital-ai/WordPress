@@ -10575,6 +10575,27 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "source_blob_sha": "6f990c6e56f55dddf14928d10ed0baf67a4ccc75",
+      "prior_source_blob_sha": "970948b65243789f528a0578e1e0daa26e91c0a6",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls cover read-only native editor planning; no write authority, live qualification or release approval is conferred.",
+      "review_rationale": "Exact source adds a bounded scalar batch candidate using the existing single-control validator, identical query preimage and schema, and overlapping-path rejection. No new public ability or executor is registered. Candidate remains inert and local settings are preserved.",
+      "execution_note": "Native Query Batch Preview run 49469435025, exact head f701f8a96df738763439223ff80d051f65cf7ef6, job 152285804361: PHP syntax and all ten standalone assertions passed. Current-head CI and live qualification remain required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-post-update-approved-grant-recovery.php",
       "source_blob_sha": "d28543c5489a0b42bc1c349aff349e163f1ccd83",
       "control_ids": [
