@@ -1,0 +1,37 @@
+<?php
+define('ABSPATH',__DIR__);define('MAD4B_SCP_VERSION','0.4.181');
+$options=[];$hooks=[];$admin=false;$writes=0;$n=0;
+function get_option($key,$default=false){return $GLOBALS['options'][$key]??$default;}
+function update_option($key,$value,$autoload=null){$GLOBALS['writes']++;$GLOBALS['options'][$key]=$value;return true;}
+function add_action($hook,$callback,$priority=10,$args=1){$GLOBALS['hooks'][]=$hook;}
+function current_user_can($cap){return $GLOBALS['admin']&&$cap==='manage_options';}
+function get_num_queries(){return 17;}
+require dirname(__DIR__).'/includes/class-mad4b-scp-runtime-phase-diagnostics.php';
+$c='MAD4B_SCP_Runtime_Phase_Diagnostics';
+function expect($ok,$label){if(!$ok)throw new RuntimeException($label);$GLOBALS['n']++;echo "PASS $label\n";}
+expect($c::classify('/wp-json/mcp/mad4b-chatgpt')==='mcp','exact MCP');
+expect($c::classify('/index.php','/mcp/mad4b-chatgpt')==='mcp','plain permalink');
+expect($c::classify('/wp-json/mcp/mad4b-chatgpt-foreign')==='','foreign MCP excluded');
+expect($c::classify('/wp-json/')==='rest_index','REST control');
+expect($c::classify('/wp-json/wpml/v1/rest/status')==='wpml','WPML control');
+expect($c::classify('/oauth/mcp/token')==='oauth','OAuth');
+expect($c::classify('/shop/')==='','frontend excluded');
+expect($c::classify([],[])==='','malformed input');
+expect($c::status()===['available'=>false],'private status');
+$admin=true;
+$r=$c::project(['family'=>'mcp','at'=>time(),'version'=>'0.4.181','http_status'=>401,'php_elapsed_ms'=>3.5,'phases_ms'=>['init'=>2.0,'secret'=>4],'token'=>'private','db_queries'=>-1]);
+expect(!isset($r['token'])&&!isset($r['phases_ms']['secret']),'discard request data');
+expect($r['db_queries']===null&&$r['php_elapsed_ms']===3.5,'numeric projection');
+expect($c::project(['family'=>'mcp','at'=>time()-8*86400])===[],'expired row');
+$options[$c::PREFIX.'mcp']=[$r,['family'=>'oauth','at'=>time()]];
+$s=$c::status();expect(count($s['samples']['mcp'])===1&&!$s['capture_active'],'private bounded history');
+$options[$c::WINDOW]=time()+300;expect($c::status()['capture_active'],'capture window');
+$options[$c::WINDOW]=time()+601;expect(!$c::status()['capture_active'],'reject oversized window');
+expect($writes===0,'status never writes');
+$c::boot();expect(count($hooks)===0,'CLI capture excluded');
+$until=time()+300;$options[$c::WINDOW]=$until;
+foreach(['until'=>$until,'family'=>'wpml','phases'=>['init'=>2.5]] as $key=>$value){$p=new ReflectionProperty($c,$key);$p->setAccessible(true);$p->setValue(null,$value);}
+$c::finish();expect($writes===1&&count($c::status()['samples']['wpml'])===1,'capture stores sample');
+$c::finish();expect($writes===1,'per-family write throttle');
+$options[$c::WINDOW]=0;$c::finish();expect($writes===1,'stop prevents storage');
+echo "TOTAL $n PASS\n";

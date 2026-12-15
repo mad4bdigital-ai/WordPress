@@ -13,6 +13,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
     public static function boot() {
         if ( self::$booted ) return;
         self::$booted = true;
+        if ( class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ) MAD4B_SCP_Runtime_Phase_Diagnostics::register_admin();
         add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_ability' ), 39 );
         add_action( 'admin_post_' . self::POST_ACTION, array( __CLASS__, 'admin_probe' ) );
     }
@@ -92,6 +93,8 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'mcp_rejections' => class_exists( 'MAD4B_SCP_MCP_Transport_Admission', false )
                 ? MAD4B_SCP_MCP_Transport_Admission::rejection_evidence_status()
                 : array( 'available' => false, 'events' => array(), 'count' => 0 ),
+            'runtime_phase_diagnostics' => class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false )
+                ? MAD4B_SCP_Runtime_Phase_Diagnostics::status() : array( 'available' => false ),
             'paired_probe' => array(
                 'available' => $staging && class_exists( 'MAD4B_SCP_Frontend_Origin_Diagnostic', false ),
                 'mode' => 'explicit_admin_post_or_governed_mcp_read',
