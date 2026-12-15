@@ -10575,6 +10575,28 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "243e476ccedf765c92be1a2ae739a46e6ee4933e",
+      "prior_source_blob_sha": "3b9bf5ab481977f6cfe1df708444f1ab239d4c2f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact Age Occupancy Registry 0.2.2 official Master package (workflow 49502261289, artifact 16860132588) matches archive SHA256, manifest SHA256 and all 14 Git source blobs at be305a97f7e70fe2d8bba7c8084faf56990b1240. Release verdict artifact 16861721334 is review-only. Exactly five candidate fields change; prior source and archive identity retained in regression fixture. Certification, install authority and environment eligibility unchanged.",
+      "coverage_reuse_rationale": "Existing four controls remain binding. Historical source reconstruction and no-rebuild checks pass. No new deployment authority or production promotion.",
+      "execution_note": "Cross-plugin source matrix five groups passed on isolated VPS; package digest and 14 source blobs independently matched. Final-head CI and independent certification still required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
       "source_blob_sha": "6f990c6e56f55dddf14928d10ed0baf67a4ccc75",
       "prior_source_blob_sha": "970948b65243789f528a0578e1e0daa26e91c0a6",
