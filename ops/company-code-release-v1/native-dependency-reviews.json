@@ -13,6 +13,14 @@
       "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
+  "037df83c25f5408827fface6a4fd653b16735807231b4798ef8963b4b4fd98ac": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
   "03dab12e2b966a7091723941bb1a31ef0eecd2818ea6d9d009d581d0d4b90333": {
     "reason": "Source-locale package review is non-mutating eligibility analysis over canonical tour/tier, itinerary plan, saved room bindings, Rate metadata and receipts. The native package lab exercises stale source digests, duplicate relations, receipt/source mismatch, denial of authority from an approved label, and verifies ready/checkout_ready/created_rate remain false.",
     "scope": "shared_runtime",
@@ -59,6 +67,14 @@
       "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
     ]
   },
+  "09c313c5c485f3ecdb081afa9b3959db6cebdd57ffade1bd835f762521bbc8c7": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
   "0bbf8332033d78a406f444ccf228f4a718c026930c6dbdade922ca75d0289914": {
     "reason": "Read-only reverse native term identity lookup validates registered taxonomy and positive local ID, uses prepared exact SQL with native WPML element type, and rechecks uniqueness by semantic slug/language before returning. Native resolver SQL-model fixture checks duplicate and corrupt rows and independent semantic agreement; no site write or runtime certification.",
     "scope": "shared_runtime",
@@ -92,6 +108,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+    ]
+  },
+  "13eb75c14afca3f196bbe07e1e88c6e9db3080edfc863e76fc0ca27179eaac02": {
+    "scope": "shared_runtime",
+    "reason": "Exact relocated hotel discovery remains read-only with native map table and relation identity, exact destination taxonomy and object-scoped editor links. Removing catalog caps changes completeness, not authority. Original integration fixture runs on relocated owner and checks mapped relation, draft discovery and denied/permitted editor links. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "tests/native-package-commercial-relocation-hermetic.php"
     ]
   },
   "167b2b996ea2be4a6ee648fe1d91f423e7c13ffd3c498c82cf191acf648f0945": {
@@ -166,11 +189,25 @@
       "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
   },
+  "23aac12c7afc68664c18a442dd0739d82daef178b252b1115c39acd57bbbc566": {
+    "scope": "shared_runtime",
+    "reason": "The existing authenticated preference metadata write is bound to get_current_user_id and existing session key; only public display language validation changes. Isolated fixture checks anonymous no user meta write, current actor ownership, independent sessions, invalid language/currency and unapproved/incompatible markets rejected without mutation. No runtime certification or production authorization.",
+    "tests": [
+      "tests/native-wcml-preference-actor-hermetic.php"
+    ]
+  },
   "27a3a6109a822e951067399f6ebd8678751ddb4f0ec2ae13b6200c4d79bd39b8": {
     "reason": "Profile Manager adds only the auto_publish checkbox to the existing bounded structured profile mutation. Existing manage_options, action nonce, configuration revision, option lease, global-off editing boundary and exact persisted readback remain unchanged. Candidate discovery and eligibility are tested separately for same-object combinations, missing translations, thin content, authoritative counts and AJAX denial. CI evidence only; no live or deployment authority.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "289dc15d7b8fd7097fc14536cc43adbeb7ca71c13e096e7fc8b8e9b18aa4af85": {
+    "scope": "shared_runtime",
+    "reason": "Original family room reference reads private cost only after actor, published property/unit identity and exactly one native relation. Fixture rejects unauthorized, unrelated and ambiguous unit references before private cost access. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "28c704138590736fd59cd093b462479ae0c1b455b4e78e5a0e7e001c7ef3cf80": {
@@ -179,6 +216,13 @@
     "tests": [
       "tests/mad4b-native-service-policy-apply-hermetic.php",
       "tests/mad4b-native-service-policy-hermetic.php"
+    ]
+  },
+  "2af74ac22744aff1648e72f0364aece98d10b78fcc2f552fe224d7391f124883": {
+    "scope": "shared_runtime",
+    "reason": "Exact original road receipt intake retains tour and rate edit checks, original transportation assignment lock, native route/source review, authority, exact slot preview and readback. Boundary fixture tests actor, partial capability, digest, lock and missing native scope denial without writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
     ]
   },
   "2e0078ac7d7cdb32ad4f96a25609078dc4b2af1e635725ccd4c9c0d38bd0a492": {
@@ -195,12 +239,41 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
+  "3073443f4e57c6279889a0f65fab55276610e56cad991ce2d1a2c8509d76e657": {
+    "scope": "shared_runtime",
+    "reason": "Original package coverage intake requires actor, exact digest and cooperating lock; fresh native evidence, signed statement, CAS and independent readback remain required. Fixture tests denied actor, malformed digest and lock denial without mutation; positive signed intake not certified. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "315a38d03e7c44500ff611f7e3413d167836d3e1a574ee990916a3fb6e435cc0": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-wcml-runtime-readiness-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "31e5d84a4dca99ef1532fcfa9b3eb2302cfbf281c1b3f95e2daaa7f0e74f026a": {
+    "scope": "shared_runtime",
+    "reason": "Original read-only package lab published rate index uses mapped post type and property IDs and excludes QA references from both inventory and positive cost reference counts. Fixture executes exact mapped SQL and checks published retail versus cost and QA separation. No supplier approval inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
+  },
   "324f68a62fd7ab765af65ddb3fc53d5b5ca25abad3737b08bb222076a722ad94": {
     "reason": "Read-only bounded browser impact inventory with explicit manage_options admission, request-local stable snapshots, scope-digest binding, rendered-template consumer discovery and fail-closed blockers. The PHP source contract checks the inventory invariants and facade composition; the page receipt runtime fixture separately verifies exact page probe completion semantics. Neither fixture grants execution or mutation authority.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-impact-inventory-contract.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
+    ]
+  },
+  "343c1ecc2075a33fd306a147a2d89cf32874f1c2b09ee4103639f1d315c7ffc6": {
+    "scope": "shared_runtime",
+    "reason": "Original guide taxonomy save retains pricing and per-term permission, canonical identity, exact hash and revision. Fixture exercises denied actor and denied object edit; positive taxonomy certification remains pending. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "3478ff6ec572f88ba636d27c098f67a533c4ec0ad4dadb395b3be7d3cd9782f2": {
@@ -232,6 +305,13 @@
       "wp-content/plugins/mad4b-platform/tests/destination-continent-expansion-hermetic.php"
     ]
   },
+  "368f72ee2676b028e51987fec3a11ec6f3cd5bfb8b70ee3e609198306b1040c4": {
+    "scope": "web_only",
+    "reason": "Original tariff import requires native attraction creation rights, active actor, nonce, cooperating lock, no overwrite and draft-only creation. Fixture verifies denied actor, bad nonce and date-bounded draft observations. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
   "37919d48448e832d8df0e11994e9690d3b06643900aca2d04bb482b74c6eb554": {
     "reason": "Native deactivation retains the existing rewrite invalidation and clears only the two plugin-owned scheduled hooks, independent discovery and refresh. No configuration or stored inventory is removed. Hermetic lifecycle and automatic publication fixtures passed for duplicate scheduling, independent execution, migration denial and deactivation cleanup. CI evidence only.",
     "scope": "shared_runtime",
@@ -248,6 +328,20 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-wpml-origin-runtime.php"
     ]
   },
+  "3a34858c171ab920affe29f3b8f28323e31b395720ba73d8e2cfbe62ff9809f0": {
+    "scope": "shared_runtime",
+    "reason": "Native company policy registry save retains manage_options and provider validation, writes the existing local registry option, checks the update result and exact option readback before either invalidation or revision-saved events. Hermetic fixtures verify unauthorized callers, failed storage, mismatched readback, successful revision and failed rollback. No new authority, live certification or atomic concurrency guarantee.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
+  },
+  "3afd3cb8ab91dd285e5850d6258fe7b7616f2074698bea82db4fef08a106f3dd": {
+    "scope": "shared_runtime",
+    "reason": "Exact original accommodation receipt intake retains commerce and per-tour capability, published scope, original lock, fresh preview and exact previous binding, guarded update and readback. Boundary fixture denies unauthorized/partial actor, malformed digest, busy lock and missing guard, with no writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
   "3b894b7bed0a8ec2c2dcad96b4f65e6dc227df71233f29958216e66e04182025": {
     "reason": "Canonical DFSB reversible write adapter dependency for mad4b_scp_dfsb_write_adapter::profile_apply; hermetic runtime checks certified mutation-context admission, disabled profile apply, journaled rollback and rejection of unjournaled changes. This review is CI-only, not production authorization.",
     "scope": "shared_runtime",
@@ -260,6 +354,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
+  "3f81fe60945521f09c7b06a6eecd958d76652709dfce9f2d7bee8a83f578ab1f": {
+    "scope": "web_only",
+    "reason": "Existing native pricing cache settings admin handler retains manage_options, nonce and validated local scope checks. A changed configuration must persist and match readback before success redirect. Hermetic fixture exercises the failure path and definition-only caching; the forward contract separately executes failed, mismatched and successful storage modes. No quote cache or live write authority inferred.",
+    "tests": [
+      "tests/cache-pricing-inheritance-owner-hermetic.php"
     ]
   },
   "400d045a1f42a2ec26090a7d20fd88702375417a741e38ec45e7240e6ec67487": {
@@ -305,11 +406,26 @@
       "wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php"
     ]
   },
+  "47c793372c918f66c9fa6b4581ce62958fddc27643015ec19153ebe9f62a059d": {
+    "reason": "Exact entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.24 to 0.4.25. Existing activation, guarded bootstrap, rewrite cache invalidation and owned scheduler cleanup are unchanged. Native deactivation lifecycle and asset-version fixtures exercise the unchanged scope. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php"
+    ]
+  },
   "48ac9b45ec0cfbf1493a5769aad140d0150c9c08b716d3d2beafb1b0616dc271": {
     "reason": "Native ranking queries distinct published password-free tours using exact local destinations and WPML language. Fixture verifies argument order, duplicate IDs, unrelated taxonomy rejection and error fallback.",
     "scope": "web_only",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "48d0d2bfca9f710a5162acbe20a98b515e4e38b4b3b49891ccb3df237c37e6d4": {
+    "scope": "web_only",
+    "reason": "Original bounded same-origin observation intake checks body size, external cache quota, published local listing, and independently verifies missing attachment before recording deduplicated local metadata. Fixture covers foreign and oversized observations, no backend, unknown widget, verified missing attachment and quota denial. No live browser certification.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
     ]
   },
   "4990f8e26518a08ef7f3d8c596e32f9b10692015c767c1a28767d37ae0e0b2d3": {
@@ -338,6 +454,20 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/test_mcfm_platform_field_schema_contract.php"
+    ]
+  },
+  "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
+    "scope": "shared_runtime",
+    "reason": "Original scope epoch uses validated scope identifiers and exact storage readback. Fixture verifies invalid scope rejection, confirmed write and failed persistence. No live storage claim.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "5424c193d1720d58a231e3b3b48dbf8440b6b6227bdfe3039a0ec43fb898da66": {
+    "scope": "shared_runtime",
+    "reason": "Original entrance save uses actor, canonical scope, normalized draft/reference rows and lock/revision/readback. Fixture covers denial, lock, stale revision and exact noncommercial draft tariff write. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "5521018c48068425fd0fec71fe343c69c9173a333d73d0598e1bd02b10ac2ed6": {
@@ -385,6 +515,20 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-commerce-provider-continuity-hermetic.php"
+    ]
+  },
+  "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
+    "scope": "web_only",
+    "reason": "Exact migrated meal save preserves mapped post identity, edit_post, object-bound nonce, supported board validation and explicit override storage. Fixture tests denied actor, bad nonce, foreign object, invalid board and authorized one-field update. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
+  "6127daa92c8b1309a2530d238b5c1d0842d3add03d532ead78e553271ac33fb2": {
+    "scope": "shared_runtime",
+    "reason": "Original alerts batch requires a pricing actor and uses canonical WPML identity, native readiness ledger and bounded cursor. Fixture executes anonymous hold without writes; operational batch completeness still requires live qualification. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "62b29651463f55d2f02223efd393d11f715ae997eadb1f412f34cea63009c1a8": {
@@ -527,6 +671,21 @@
       "tests/group-plugins/integration/native-price-provider.php"
     ]
   },
+  "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
+    "scope": "shared_runtime",
+    "reason": "Original published itinerary repeater generation update remains scoped to native published itinerary metadata batches, requires enabled governor and clears its temporary origin marker. Fixture verifies unrelated metadata inert, one callback per batch and one generation update. No live cache acceptance inferred.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "8afe8445b74a19276b78b070c34f639dbb271793564ec89b9bfe993ea4da69c6": {
+    "scope": "shared_runtime",
+    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
+    "tests": [
+      "tests/cache-market-key-isolation-hermetic.php",
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
   "8c1c2df2af4791926ce86ea0efa4ff5131b9cec1d2d211b3b2c4ccb5a68e5511": {
     "reason": "PublicationCache no longer stores HTTP provider observations. Remaining site-local transient keys are revision/epoch scoped; generic candidate keys are tracked in the existing bounded option and browser diagnostics have their own expiration and nonauthorizing contract. Existing invalidation increments the derived cache epoch and deletes only tracked namespace keys. Exact-head automatic publication and sitemap continuity fixtures passed, including browser diagnostic isolation and native eligibility without HTTP observations. Isolated WordPress and MariaDB checks verified selective invalidation, unrelated link preservation and automatic republication. Source review only; no production certification or deployment authorization.",
     "scope": "shared_runtime",
@@ -555,6 +714,20 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "8e2974222b5c747951a315f6fec5f2e8670a8e50cf1d9d8cbbe36d125ebb7ea4": {
+    "scope": "shared_runtime",
+    "reason": "Original company policy registry writer now independently enforces manage_options before native provider validation, revision/history storage and invalidation hooks. Fixture denies unauthorized direct save and rollback, invalid provider and missing rollback target, then stores an explicit authorized draft with exact revision. No pricing publication or live approval inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
+  },
+  "921dceea4aeb8f09300d99fd2fa0e7e82a479b3b0dac8ffb93587578dc9df13b": {
+    "scope": "shared_runtime",
+    "reason": "Original daily writer requires canonical authorized itinerary, exact source hash, valid rows, lock and revision/readback. Fixture covers denied actor, stale itinerary and revision, busy lock, and an exact noncommercial reference write. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "933ac4866c9a5b7c8a45e686b02b3b24f4d89a96e21c8acc6eeff14f35220d99": {
@@ -587,6 +760,13 @@
     "tests": [
       "tests/mad4b-destination-route-normalization-hermetic.php",
       "tests/test_are_destination_taxonomy_query_fix.php"
+    ]
+  },
+  "963049331f405851c0eef809e6949bab84011a4c2d77c574553f4af8c00b53fc": {
+    "scope": "web_only",
+    "reason": "Original guide Rate save checks pricing and edit scope, nonce and explicitly selected status/evidence. Fixture denies actor and invalid nonce and executes the explicit unknown-state reset only. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "9783096596f1a14e883670e2408cee0f774299175ee836c3ae44e44a3300ad10": {
@@ -783,6 +963,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "b7077aabd2a216d1f23fb0730241be011983eeb3884da24ce2d1c854dbeee13a": {
+    "scope": "shared_runtime",
+    "reason": "Original transport role save requires per-object edit and both pricing capabilities, valid mode, stored amount/currency/unit for cost role, lock and revision/readback. Fixture rejects denied actor, busy lock and stale revision; no commercial grant inferred. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
   "b75b963175f8677f28b41ff5ea45689c8e7f4c3aede9d6453de4d89b975bd21c": {
     "reason": "Exact mapped Property meal-base save callback: nonce, edit_post capability, autosave, mapped property type and validated meal term are checked before one scoped metadata write/delete. The native package lab executes valid save, invalid nonce, unauthorized actor, wrong post type and read-only recommendation semantics. This CI review grants no checkout or supplier-cost authority.",
     "scope": "shared_runtime",
@@ -797,12 +984,33 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php"
     ]
   },
+  "b803706f068e21b37fc86bea256e2d2f9c7e3aecc6ffbb0769f700d7924f5257": {
+    "scope": "web_only",
+    "reason": "Original registry save checks both management capabilities, nonce, mapping validation, cooperating lock and option readback. Fixture executes actor and nonce rejection before mapping or mutation. Native registry mapping contract additionally verifies schema fingerprints and supported independent fields. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
   "b8dd6a780543ac3bd169fb2ec47102efc94e1f567aa5ae99f4c2625b3b316b1b": {
     "reason": "Schema completion requires physical readiness and audit/crypto preparation before verified marker persistence; only a matching completed marker can skip repeated writes, failures retain retry scheduling. Fixtures exercise exact completion, failure/recovery and unchanged package across environments. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
+  "ba111479e49ebf33711cbdd6f4d65efb89df06d5cd666331ff13c49010d8b89f": {
+    "scope": "shared_runtime",
+    "reason": "Original global invalidation respects scoped admission and retains the safety and fragment generation fallback for unknown origin. Fixture checks both paths and temporary origin cleanup. No new live mutation authority.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "bb9668ea269afead9893e6158e8e2a7e7cedf09d5327e4212228de32957ba3d1": {
+    "scope": "shared_runtime",
+    "reason": "Direct global guide save now independently enforces original pricing capabilities, preserving expected hash, serialized lock, exact readback and audit. Fixture rejects direct unauthorized actor and stale hash; authorized isolated cost-only update does not change retail price or checkout. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "be586fd7a642acf36dc6c623affdcb3530c8744ef45b91012739ce1630b7f017": {
@@ -824,6 +1032,14 @@
     "scope": "web_only",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "bfb351a6ecb61b56fab7616402b0053b9b96970bed6ec4f6e698ae8ad6df0a30": {
+    "reason": "DFSB 0.4.24 changes only the plugin version and asset-version constants in the existing bootstrap. Existing native hook registration and boot authority remain unchanged. Existing isolated boot and binding fixtures verify fail-closed behavior and exact release identity. No live or installation authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
   "c0ed841f7d206879014af2d356205c884abad63d1a895f0efc4f2d8170630420": {
@@ -876,6 +1092,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "c9ae1de96963fc4ddb63b611af080d2c02638b71945ed3c47ec47650475640d0": {
+    "scope": "shared_runtime",
+    "reason": "Original cost review ledger record requires per-object actor, source fingerprint review and cooperating lock. Fixture executes unauthorized writer denial without field mutation; positive native ledger integration remains pending. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
   "caf4b8538640f5560998f743c4c0b050a3b25e91d2ef164c7d17f2c1f0210c11": {
     "reason": "Schema completion write is checked by re-reading the identical stored state and matching the native migration identity. Cron is cleared only after verified persistence, and a failed readback is rejected; no new database schema or grant is issued.",
     "scope": "shared_runtime",
@@ -888,6 +1111,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/supplier-document-trust-registry-runtime.php"
+    ]
+  },
+  "cca73a0da85b0488faa8d8f5bad6d5ddc002526f29cda4f118385ba1b631402d": {
+    "scope": "web_only",
+    "reason": "Original private guide day store is reachable through actor and canonical object checked save handlers; nonce, exact itinerary hash and complete explicit day decisions required. Fixture covers denied caller, invalid nonce, changed source and exact native day review. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "cde704621f29a94fc16c9884e257f3e049d7a0de90cbdd6247091d4773d21bba": {
@@ -910,6 +1140,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/group-plugins/integration/native-package-lab.php"
+    ]
+  },
+  "d40e283b8c1e36537a51f85c1d053ccd93a65df22de7f3a3170767e1818bcccb": {
+    "scope": "shared_runtime",
+    "reason": "Original alert reconcile checks per-object actor, source ledger and cooperating lock; readback precedes independently permissioned Boards sync. Fixture exercises permission denial and lock contention without writes; positive live Boards integration is not certified. Source and isolated boundary evidence only, not runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
   "d60b76968cf3108f753dede13c692eb1baa1ee4c649643270b286c48d50efe74": {
@@ -979,6 +1216,13 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
+  "e2df057428390b5e1af4323cd236414580defebc7fa47f3b114f2172a6f2dca8": {
+    "scope": "shared_runtime",
+    "reason": "Exact original entrance intake retains actor and exact digest checks, native daily-cost lock, fresh source review, receipt authority and slot CAS/readback. Boundary fixture tests denied actor, partial capability, invalid digest, busy lock and missing native provider with no field writes; lock released. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
     "reason": "Review intake persists non-authorizing diagnostics, prunes only oldest resolved rows, retains unresolved and other-company entries and avoids baseline lookup when no missing grants. Fixture checks retention, scope and absence of grant issuance. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -1015,6 +1259,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php"
     ]
   },
+  "e957661663b85c06929230d4ccce7ec50f267cf302154d15026fbdadce96770b": {
+    "scope": "shared_runtime",
+    "reason": "Native listing media does not consume the historical Central-specific browser readback. Receipt reconciliation remains inert without qualified evidence; fixture verifies absence of any option write. No transferred receipt or live acceptance inferred.",
+    "tests": [
+      "tests/native-listing-media-owner-hermetic.php"
+    ]
+  },
   "ea217498a7ff8f26c120006699b4e76dd13f59597c472d7191b27ef329c4e49d": {
     "reason": "Header presentation enqueues tenant-resolved styles and scripts only on the frontend, with an explicit disabled-feature path. The hermetic fixture verifies hook registration, asset dependencies, native REST route and disabled behavior. This review does not authorize runtime mutations or deployments.",
     "scope": "shared_runtime",
@@ -1027,6 +1278,20 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
+    ]
+  },
+  "ed441f4e13ba0d74f5f6b211fb3c0e0d7fb7cdabe2093467a199185106b568e3": {
+    "scope": "shared_runtime",
+    "reason": "Native published scope cache retains original governor dependency, local option epochs and scope update hook; failed persistence triggers the original global invalidation fallback without a scope success receipt. Fixture checks missing governor, 64 distinct scopes and failed writes. No new live cache eligibility or authority.",
+    "tests": [
+      "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "ee08eb9d5d46a4ee145af63c597ddd8b1c8aaf03ed915d15e4ab5ff262c8e7fa": {
+    "scope": "shared_runtime",
+    "reason": "Byte-exact master governor relocates the original hooks and provider logic with its original profile dependency. Fixture compares exact bytes, verifies single owner, denied group quarantine and original invalidation callback. No fragment activation or live provider certification inferred.",
+    "tests": [
+      "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
   "eec66d3f6dcbae8af916b45d1e7188ac556401a52b611106fa051df6727f9c4d": {
@@ -1049,6 +1314,14 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php"
+    ]
+  },
+  "f31316853cb4653df93477f198bcc5e2d312405977c997c62aa4f0db858c14da": {
+    "scope": "shared_runtime",
+    "reason": "Exact-head CI dependency profile identifies the existing prepared parent-scoped SELECT DISTINCT post_id read as SQL_EFFECT_UNRESOLVED; it is unchanged and has no mutation. Explicit date now intersects native parent, language, package destination, cruise, status, and FX eligibility; future starts use the same owner. Existing season, source fallback and stop-sale conditions remain. Hermetic fixtures exercise the prepared read, missing parent/season, current/future intersection, invalid dates and rejected upcoming candidates. Source review and isolated test evidence only; no live or release authorization.",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php",
+      "tests/mad4b-date-aware-rate-eligibility-hermetic.php"
     ]
   },
   "f4ab9f8bf7754db86c0d97a7c4b2c2130af74d854cff9f2ac9ea3519064684eb": {
@@ -1105,271 +1378,6 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
-    ]
-  },
-  "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
-    "scope": "web_only",
-    "reason": "Exact migrated meal save preserves mapped post identity, edit_post, object-bound nonce, supported board validation and explicit override storage. Fixture tests denied actor, bad nonce, foreign object, invalid board and authorized one-field update. Source/fixture evidence only; no runtime authorization inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
-    ]
-  },
-  "13eb75c14afca3f196bbe07e1e88c6e9db3080edfc863e76fc0ca27179eaac02": {
-    "scope": "shared_runtime",
-    "reason": "Exact relocated hotel discovery remains read-only with native map table and relation identity, exact destination taxonomy and object-scoped editor links. Removing catalog caps changes completeness, not authority. Original integration fixture runs on relocated owner and checks mapped relation, draft discovery and denied/permitted editor links. Source/fixture evidence only; no runtime authorization inferred.",
-    "tests": [
-      "tests/native-package-commercial-relocation-hermetic.php"
-    ]
-  },
-  "e2df057428390b5e1af4323cd236414580defebc7fa47f3b114f2172a6f2dca8": {
-    "scope": "shared_runtime",
-    "reason": "Exact original entrance intake retains actor and exact digest checks, native daily-cost lock, fresh source review, receipt authority and slot CAS/readback. Boundary fixture tests denied actor, partial capability, invalid digest, busy lock and missing native provider with no field writes; lock released. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
-    ]
-  },
-  "3afd3cb8ab91dd285e5850d6258fe7b7616f2074698bea82db4fef08a106f3dd": {
-    "scope": "shared_runtime",
-    "reason": "Exact original accommodation receipt intake retains commerce and per-tour capability, published scope, original lock, fresh preview and exact previous binding, guarded update and readback. Boundary fixture denies unauthorized/partial actor, malformed digest, busy lock and missing guard, with no writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
-    ]
-  },
-  "2af74ac22744aff1648e72f0364aece98d10b78fcc2f552fe224d7391f124883": {
-    "scope": "shared_runtime",
-    "reason": "Exact original road receipt intake retains tour and rate edit checks, original transportation assignment lock, native route/source review, authority, exact slot preview and readback. Boundary fixture tests actor, partial capability, digest, lock and missing native scope denial without writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
-    ]
-  },
-  "b803706f068e21b37fc86bea256e2d2f9c7e3aecc6ffbb0769f700d7924f5257": {
-    "scope": "web_only",
-    "reason": "Original registry save checks both management capabilities, nonce, mapping validation, cooperating lock and option readback. Fixture executes actor and nonce rejection before mapping or mutation. Native registry mapping contract additionally verifies schema fingerprints and supported independent fields. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "921dceea4aeb8f09300d99fd2fa0e7e82a479b3b0dac8ffb93587578dc9df13b": {
-    "scope": "shared_runtime",
-    "reason": "Original daily writer requires canonical authorized itinerary, exact source hash, valid rows, lock and revision/readback. Fixture covers denied actor, stale itinerary and revision, busy lock, and an exact noncommercial reference write. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "6127daa92c8b1309a2530d238b5c1d0842d3add03d532ead78e553271ac33fb2": {
-    "scope": "shared_runtime",
-    "reason": "Original alerts batch requires a pricing actor and uses canonical WPML identity, native readiness ledger and bounded cursor. Fixture executes anonymous hold without writes; operational batch completeness still requires live qualification. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "d40e283b8c1e36537a51f85c1d053ccd93a65df22de7f3a3170767e1818bcccb": {
-    "scope": "shared_runtime",
-    "reason": "Original alert reconcile checks per-object actor, source ledger and cooperating lock; readback precedes independently permissioned Boards sync. Fixture exercises permission denial and lock contention without writes; positive live Boards integration is not certified. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "5424c193d1720d58a231e3b3b48dbf8440b6b6227bdfe3039a0ec43fb898da66": {
-    "scope": "shared_runtime",
-    "reason": "Original entrance save uses actor, canonical scope, normalized draft/reference rows and lock/revision/readback. Fixture covers denial, lock, stale revision and exact noncommercial draft tariff write. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "368f72ee2676b028e51987fec3a11ec6f3cd5bfb8b70ee3e609198306b1040c4": {
-    "scope": "web_only",
-    "reason": "Original tariff import requires native attraction creation rights, active actor, nonce, cooperating lock, no overwrite and draft-only creation. Fixture verifies denied actor, bad nonce and date-bounded draft observations. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "289dc15d7b8fd7097fc14536cc43adbeb7ca71c13e096e7fc8b8e9b18aa4af85": {
-    "scope": "shared_runtime",
-    "reason": "Original family room reference reads private cost only after actor, published property/unit identity and exactly one native relation. Fixture rejects unauthorized, unrelated and ambiguous unit references before private cost access. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "3073443f4e57c6279889a0f65fab55276610e56cad991ce2d1a2c8509d76e657": {
-    "scope": "shared_runtime",
-    "reason": "Original package coverage intake requires actor, exact digest and cooperating lock; fresh native evidence, signed statement, CAS and independent readback remain required. Fixture tests denied actor, malformed digest and lock denial without mutation; positive signed intake not certified. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "963049331f405851c0eef809e6949bab84011a4c2d77c574553f4af8c00b53fc": {
-    "scope": "web_only",
-    "reason": "Original guide Rate save checks pricing and edit scope, nonce and explicitly selected status/evidence. Fixture denies actor and invalid nonce and executes the explicit unknown-state reset only. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "cca73a0da85b0488faa8d8f5bad6d5ddc002526f29cda4f118385ba1b631402d": {
-    "scope": "web_only",
-    "reason": "Original private guide day store is reachable through actor and canonical object checked save handlers; nonce, exact itinerary hash and complete explicit day decisions required. Fixture covers denied caller, invalid nonce, changed source and exact native day review. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "343c1ecc2075a33fd306a147a2d89cf32874f1c2b09ee4103639f1d315c7ffc6": {
-    "scope": "shared_runtime",
-    "reason": "Original guide taxonomy save retains pricing and per-term permission, canonical identity, exact hash and revision. Fixture exercises denied actor and denied object edit; positive taxonomy certification remains pending. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "bb9668ea269afead9893e6158e8e2a7e7cedf09d5327e4212228de32957ba3d1": {
-    "scope": "shared_runtime",
-    "reason": "Direct global guide save now independently enforces original pricing capabilities, preserving expected hash, serialized lock, exact readback and audit. Fixture rejects direct unauthorized actor and stale hash; authorized isolated cost-only update does not change retail price or checkout. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "c9ae1de96963fc4ddb63b611af080d2c02638b71945ed3c47ec47650475640d0": {
-    "scope": "shared_runtime",
-    "reason": "Original cost review ledger record requires per-object actor, source fingerprint review and cooperating lock. Fixture executes unauthorized writer denial without field mutation; positive native ledger integration remains pending. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "b7077aabd2a216d1f23fb0730241be011983eeb3884da24ce2d1c854dbeee13a": {
-    "scope": "shared_runtime",
-    "reason": "Original transport role save requires per-object edit and both pricing capabilities, valid mode, stored amount/currency/unit for cost role, lock and revision/readback. Fixture rejects denied actor, busy lock and stale revision; no commercial grant inferred. Source and isolated boundary evidence only, not runtime certification.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
-    ]
-  },
-  "8e2974222b5c747951a315f6fec5f2e8670a8e50cf1d9d8cbbe36d125ebb7ea4": {
-    "scope": "shared_runtime",
-    "reason": "Original company policy registry writer now independently enforces manage_options before native provider validation, revision/history storage and invalidation hooks. Fixture denies unauthorized direct save and rollback, invalid provider and missing rollback target, then stores an explicit authorized draft with exact revision. No pricing publication or live approval inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
-    ]
-  },
-  "31e5d84a4dca99ef1532fcfa9b3eb2302cfbf281c1b3f95e2daaa7f0e74f026a": {
-    "scope": "shared_runtime",
-    "reason": "Original read-only package lab published rate index uses mapped post type and property IDs and excludes QA references from both inventory and positive cost reference counts. Fixture executes exact mapped SQL and checks published retail versus cost and QA separation. No supplier approval inferred.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
-    ]
-  },
-  "f31316853cb4653df93477f198bcc5e2d312405977c997c62aa4f0db858c14da": {
-    "scope": "shared_runtime",
-    "reason": "Exact-head CI dependency profile identifies the existing prepared parent-scoped SELECT DISTINCT post_id read as SQL_EFFECT_UNRESOLVED; it is unchanged and has no mutation. Explicit date now intersects native parent, language, package destination, cruise, status, and FX eligibility; future starts use the same owner. Existing season, source fallback and stop-sale conditions remain. Hermetic fixtures exercise the prepared read, missing parent/season, current/future intersection, invalid dates and rejected upcoming candidates. Source review and isolated test evidence only; no live or release authorization.",
-    "tests": [
-      "tests/mad4b-public-price-owner-parity-hermetic.php",
-      "tests/mad4b-date-aware-rate-eligibility-hermetic.php"
-    ]
-  },
-  "3a34858c171ab920affe29f3b8f28323e31b395720ba73d8e2cfbe62ff9809f0": {
-    "scope": "shared_runtime",
-    "reason": "Native company policy registry save retains manage_options and provider validation, writes the existing local registry option, checks the update result and exact option readback before either invalidation or revision-saved events. Hermetic fixtures verify unauthorized callers, failed storage, mismatched readback, successful revision and failed rollback. No new authority, live certification or atomic concurrency guarantee.",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
-    ]
-  },
-  "ed441f4e13ba0d74f5f6b211fb3c0e0d7fb7cdabe2093467a199185106b568e3": {
-    "scope": "shared_runtime",
-    "reason": "Native published scope cache retains original governor dependency, local option epochs and scope update hook; failed persistence triggers the original global invalidation fallback without a scope success receipt. Fixture checks missing governor, 64 distinct scopes and failed writes. No new live cache eligibility or authority.",
-    "tests": [
-      "tests/cache-published-scope-owner-hermetic.php"
-    ]
-  },
-  "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
-    "scope": "shared_runtime",
-    "reason": "Original published itinerary repeater generation update remains scoped to native published itinerary metadata batches, requires enabled governor and clears its temporary origin marker. Fixture verifies unrelated metadata inert, one callback per batch and one generation update. No live cache acceptance inferred.",
-    "tests": [
-      "tests/cache-published-scope-owner-hermetic.php"
-    ]
-  },
-  "3f81fe60945521f09c7b06a6eecd958d76652709dfce9f2d7bee8a83f578ab1f": {
-    "scope": "web_only",
-    "reason": "Existing native pricing cache settings admin handler retains manage_options, nonce and validated local scope checks. A changed configuration must persist and match readback before success redirect. Hermetic fixture exercises the failure path and definition-only caching; the forward contract separately executes failed, mismatched and successful storage modes. No quote cache or live write authority inferred.",
-    "tests": [
-      "tests/cache-pricing-inheritance-owner-hermetic.php"
-    ]
-  },
-  "ee08eb9d5d46a4ee145af63c597ddd8b1c8aaf03ed915d15e4ab5ff262c8e7fa": {
-    "scope": "shared_runtime",
-    "reason": "Byte-exact master governor relocates the original hooks and provider logic with its original profile dependency. Fixture compares exact bytes, verifies single owner, denied group quarantine and original invalidation callback. No fragment activation or live provider certification inferred.",
-    "tests": [
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "ba111479e49ebf33711cbdd6f4d65efb89df06d5cd666331ff13c49010d8b89f": {
-    "scope": "shared_runtime",
-    "reason": "Original global invalidation respects scoped admission and retains the safety and fragment generation fallback for unknown origin. Fixture checks both paths and temporary origin cleanup. No new live mutation authority.",
-    "tests": [
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "52196d97704cfd1569012917f256e441b6883a09b94f66bd8efd5a7f5a639a5f": {
-    "scope": "shared_runtime",
-    "reason": "Original scope epoch uses validated scope identifiers and exact storage readback. Fixture verifies invalid scope rejection, confirmed write and failed persistence. No live storage claim.",
-    "tests": [
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "48d0d2bfca9f710a5162acbe20a98b515e4e38b4b3b49891ccb3df237c37e6d4": {
-    "scope": "web_only",
-    "reason": "Original bounded same-origin observation intake checks body size, external cache quota, published local listing, and independently verifies missing attachment before recording deduplicated local metadata. Fixture covers foreign and oversized observations, no backend, unknown widget, verified missing attachment and quota denial. No live browser certification.",
-    "tests": [
-      "tests/native-listing-media-owner-hermetic.php"
-    ]
-  },
-  "e957661663b85c06929230d4ccce7ec50f267cf302154d15026fbdadce96770b": {
-    "scope": "shared_runtime",
-    "reason": "Native listing media does not consume the historical Central-specific browser readback. Receipt reconciliation remains inert without qualified evidence; fixture verifies absence of any option write. No transferred receipt or live acceptance inferred.",
-    "tests": [
-      "tests/native-listing-media-owner-hermetic.php"
-    ]
-  },
-  "037df83c25f5408827fface6a4fd653b16735807231b4798ef8963b4b4fd98ac": {
-    "scope": "shared_runtime",
-    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
-    "tests": [
-      "tests/cache-wcml-runtime-readiness-hermetic.php",
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "315a38d03e7c44500ff611f7e3413d167836d3e1a574ee990916a3fb6e435cc0": {
-    "scope": "shared_runtime",
-    "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
-    "tests": [
-      "tests/cache-wcml-runtime-readiness-hermetic.php",
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "09c313c5c485f3ecdb081afa9b3959db6cebdd57ffade1bd835f762521bbc8c7": {
-    "scope": "shared_runtime",
-    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
-    "tests": [
-      "tests/cache-market-key-isolation-hermetic.php",
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "8afe8445b74a19276b78b070c34f639dbb271793564ec89b9bfe993ea4da69c6": {
-    "scope": "shared_runtime",
-    "reason": "Preserves original query hooks, field and translation dependencies; replaces untrusted request canary with staging CLI-only read-only policy inspection. Normal admission remains closed in canary, candidate inspection never authorizes caching; synthetic fixtures cover tenant/language/currency/country isolation and negative header, session, production and missing runtime cases. No live cache certification or activation implied.",
-    "tests": [
-      "tests/cache-market-key-isolation-hermetic.php",
-      "tests/cache-render-governor-owner-hermetic.php"
-    ]
-  },
-  "bfb351a6ecb61b56fab7616402b0053b9b96970bed6ec4f6e698ae8ad6df0a30": {
-    "reason": "DFSB 0.4.24 changes only the plugin version and asset-version constants in the existing bootstrap. Existing native hook registration and boot authority remain unchanged. Existing isolated boot and binding fixtures verify fail-closed behavior and exact release identity. No live or installation authorization.",
-    "scope": "shared_runtime",
-    "tests": [
-      "tests/dfsb-release-boot-authority.php",
-      "tests/dfsb-first-party-runtime-binding.php"
-    ]
-  },
-  "23aac12c7afc68664c18a442dd0739d82daef178b252b1115c39acd57bbbc566": {
-    "scope": "shared_runtime",
-    "reason": "The existing authenticated preference metadata write is bound to get_current_user_id and existing session key; only public display language validation changes. Isolated fixture checks anonymous no user meta write, current actor ownership, independent sessions, invalid language/currency and unapproved/incompatible markets rejected without mutation. No runtime certification or production authorization.",
-    "tests": [
-      "tests/native-wcml-preference-actor-hermetic.php"
     ]
   }
 }
