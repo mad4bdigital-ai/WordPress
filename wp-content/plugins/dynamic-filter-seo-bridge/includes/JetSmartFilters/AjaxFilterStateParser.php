@@ -57,7 +57,22 @@ final class AjaxFilterStateParser {
             if ( ! isset( $commerceDateParams[$key] ) || $query[$key] !== $commerceDateParams[$key] ) { $dateConflict = true; }
             else { $unsupported = array_values( array_diff( $unsupported, array( 'unknown_query_prop_' . $key ) ) ); }
         }
-        if ( $dateConflict || false !== strpos( $requestPath, '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:' ) ) { $commerceDateParams = array(); }
+        $legacyKey = '_meta_query_advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end|date';
+        $legacyMarker = '/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
+        $legacyPresent = false !== strpos( $requestPath, $legacyMarker );
+        if ( $legacyPresent || array_key_exists( $legacyKey, $query ) ) {
+            $legacyValue = $query[$legacyKey] ?? null;
+            $pathValue = null;
+            if ( $legacyPresent && 1 === substr_count( $requestPath, $legacyMarker ) ) {
+                $pathValue = explode( '/', explode( $legacyMarker, $requestPath, 2 )[1], 2 )[0];
+            }
+            $otherMeta = array_filter( $query, static function($k)use($legacyKey){return is_string($k)&&0===strpos($k,'_meta_query_')&&$k!==$legacyKey;}, ARRAY_FILTER_USE_KEY );
+            if ( !$dateConflict && !$commerceDateParams && !$otherMeta && is_string($legacyValue) && $legacyValue!=='' && (!$legacyPresent || $pathValue===$legacyValue) ) {
+                $commerceDateParams = array( 'legacy_archive_date'=>$legacyValue );
+                $unsupported = array_values( array_diff( $unsupported, array('native_meta_query') ) );
+                $unsupported[] = 'commerce_date_intent_unqualified';
+            } else { $commerceDateParams = array(); $unsupported[] = 'commerce_date_intent_unqualified'; }
+        } elseif ( $dateConflict ) { $commerceDateParams = array(); $unsupported[] = 'commerce_date_intent_unqualified'; }
         $unsupported = array_values( array_unique( $unsupported ) );
 
         $taxQuery = is_array( $query['tax_query'] ?? null ) ? (array) $query['tax_query'] : array();
