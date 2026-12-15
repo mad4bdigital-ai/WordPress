@@ -58,3 +58,51 @@ foreach (array('local','development','staging','production') as $env) {
     }
     echo 'PASS generic package planner redirects official route '.$env.PHP_EOL;
 }
+
+
+// Certified first-party transport is exact and server-owned. No authority is
+// created by recognizing an asset URL; the caller schema stays unchanged.
+function wp_parse_url($url,$part){return parse_url($url,$part);}
+function wp_http_validate_url($url){return $url;}
+$guard = new ReflectionMethod('MAD4B_SCP_Plugin_Package','certified_upstream_url_allowed');
+if ( PHP_VERSION_ID < 80100 ) $guard->setAccessible(true);
+$state = new ReflectionMethod('MAD4B_SCP_Plugin_Package','certified_upstream_release_state');
+if ( PHP_VERSION_ID < 80100 ) $state->setAccessible(true);
+foreach (array('sample-first-party','another-component') as $slug) {
+    $source = str_repeat('a',40);
+    $digest = str_repeat('b',64);
+    $asset = 'mad4b-component-'.$slug.'-'.$source.'-'.$digest.'.zip';
+    $url = 'https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/'.$asset;
+    $row = array('provider_id'=>$slug,'component'=>'','plugin_file'=>$slug.'/'.$slug.'.php',
+        'archive'=>$asset,'archive_sha256'=>$digest,'archive_bytes'=>1234,'package_url'=>$url,
+        'certification_authority'=>'first_party_master_release:'.$source);
+    if (!$guard->invoke(null,$url,$row) || !$state->invoke(null,$row)['available'])
+        throw new RuntimeException('exact certified first-party release rejected');
+    foreach (array(
+        array('certification_authority'=>''),
+        array('certification_authority'=>'first_party_master_release:'.str_repeat('c',40)),
+        array('archive_sha256'=>str_repeat('d',64)),
+        array('archive'=>'different.zip'),
+        array('provider_id'=>'different-provider'),
+        array('component'=>'unexpected'),
+        array('plugin_file'=>'other/other.php'),
+    ) as $patch) {
+        $bad=array_replace($row,$patch);
+        if ($guard->invoke(null,$url,$bad) || $state->invoke(null,$bad)['available'])
+            throw new RuntimeException('mismatched certified identity accepted');
+    }
+    foreach (array($url.'?extra=1',$url.'#fragment',
+        str_replace('https://','http://',$url),
+        str_replace('github.com','github.com.example.invalid',$url),
+        str_replace('mad4bdigital-ai/WordPress','other/WordPress',$url),
+        str_replace('mad4b-site-control-plane-update-channel','other-release',$url)) as $bad_url) {
+        if ($guard->invoke(null,$bad_url,$row))
+            throw new RuntimeException('noncanonical first-party URL accepted');
+    }
+    if ($state->invoke(null,array_replace($row,array('archive_bytes'=>0)))['available'])
+        throw new RuntimeException('missing certified size accepted');
+    echo 'PASS exact first-party source and rejection matrix '.$slug.PHP_EOL;
+}
+if (!$guard->invoke(null,'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.1/mcp-adapter.zip',array()))
+    throw new RuntimeException('existing MCP Adapter lane regressed');
+echo 'PASS existing MCP Adapter source'.PHP_EOL;
