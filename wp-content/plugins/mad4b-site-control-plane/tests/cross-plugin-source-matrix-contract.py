@@ -170,13 +170,34 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     assert row['plugin_file']==slug+'/'+slug+'.php' and row['provider_id']==slug
     assert row['review_state']=='source_reviewed_artifact_pending'
     assert row['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
-    assert row['package_certification']=='pending' and row['build_contract']=='wordpress-source-zip.v1'
+    assert row['package_certification']=='pending' and row['build_contract']=='github-master-package.v1'
     assert all(not row[field] for field in ('source_commit_sha','artifact_sha256','artifact_version','production_promotion_attestation'))
     assert row['environments']==['staging','production']
     assert len(row['candidate_source_commit_sha'])==40
     assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
-    matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',slug]).stdout)
-    assert matrix['include']==[{'source_id':slug,'repository':row['repository'],'source_commit_sha':row['candidate_source_commit_sha']}]
+    pins={
+      "mad4b-commerce": {
+        "version": "0.1.38",
+        "source": "cb0310cbf8389d465ad038b55b813a5a1975aa07",
+        "archive": "0139a77a3f1a83a0c9db5261835a28aa0c267e044093f8ce8b9d8325fb69530a",
+        "manifest": "607bcb53cd397d2c1c1e4100d75068aaee63374b0a550bd6eade47c4962166ad"
+      },
+      "mad4b-platform": {
+        "version": "0.2.66",
+        "source": "a971f92a1a04e5dcbe4979c465e333c4dbee6f6d",
+        "archive": "c3d9f5162fc90b63f94482a028a1e1d931e10b6cd482bb8d3593a3bf79d20594",
+        "manifest": "06ab65ab7d3f1ee957ae83c202935d8fb2c099ab8022136035d34e1a251be82c"
+      }
+    }
+    pin=pins[slug]
+    assert row['candidate_source_commit_sha']==pin['source']
+    assert row['candidate_artifact_version']==pin['version']
+    assert row['candidate_archive_sha256']==pin['archive']
+    assert row['candidate_archive_manifest_sha256']==pin['manifest']
+    matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest)]).stdout)
+    assert slug not in {r['source_id'] for r in matrix['include']}
+    blocked=run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',slug],False)
+    assert blocked.returncode!=0 and 'rebuilding is prohibited' in blocked.stderr
 print('MAD4B_NATIVE_COMPONENT_CANDIDATE_REGISTRATION: PASS')
 
 # Exact official package intake is append-only and never grants installation.
@@ -184,13 +205,31 @@ row=actual['mad4b-cache-lifecycle']
 # Reconstruct and hash the immutable previous Git blob without requiring its
 # object to exist in a shallow CI checkout. Preserve every original byte.
 raw=manifest.read_bytes()
+# Reverse only the two exact, reviewed candidate pin successors before
+# checking the immutable Cache Lifecycle append-only historical contract.
+previous_registered=json.loads(raw)
+for slug, old_version in (('mad4b-platform','0.2.62'),('mad4b-commerce','0.1.35')):
+    current=actual[slug]
+    old=dict(current)
+    old['candidate_source_commit_sha']='ff112d31d34b89419e0a1b40b4c906682a3bd4bb'
+    old['candidate_artifact_version']=old_version
+    old['build_contract']='wordpress-source-zip.v1'
+    old.pop('candidate_archive_sha256')
+    old.pop('candidate_archive_manifest_sha256')
+    def row_bytes(value):
+        return '\n'.join('    '+line for line in json.dumps(value,indent=2).splitlines()).encode()
+    assert raw.count(row_bytes(current))==1
+    raw=raw.replace(row_bytes(current),row_bytes(old),1)
+    previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==slug)]=old
+assert json.loads(raw)==previous_registered
+assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='4db3fcc95e4dfce82fa3ba3a2877d50dd99aad58'
 suffix=(',\n'+'\n'.join('    '+line for line in json.dumps(row,indent=2).splitlines())+'\n  ]\n}\n').encode()
 assert raw.endswith(suffix)
 prior_bytes=raw[:-len(suffix)]+b'\n  ]\n}\n'
 prior_blob=hashlib.sha1(b'blob '+str(len(prior_bytes)).encode()+b'\0'+prior_bytes).hexdigest()
 assert prior_blob=='005b94e1dfd3737fcff8ad938d8fee7ecd6a3423'
 prior=json.loads(prior_bytes)
-assert registered==dict(prior,sources=prior['sources']+[row])
+assert previous_registered==dict(prior,sources=prior['sources']+[row])
 assert row['repository']=='mad4bdigital-ai/WordPress'
 assert row['plugin_subdirectory']=='wp-content/plugins/mad4b-cache-lifecycle'
 assert row['plugin_file']=='mad4b-cache-lifecycle/mad4b-cache-lifecycle.php'
