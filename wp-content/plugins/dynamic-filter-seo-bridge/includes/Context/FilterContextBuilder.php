@@ -79,7 +79,7 @@ final class FilterContextBuilder {
         $context=$this->content->decorate($context);
         $context['combination_authority']=$this->combinations->evaluate($context);
         $context['content_readiness']=$this->contentReadiness->evaluate($context);
-        if($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
+        if(!$ajax&&!empty($parsed['native_route_segments'])){$result=array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'native_route_count_not_qualified');}elseif($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
         $context['result_count']=$result['count'];$context['result_count_source']=$result['source'];$context['result_count_authoritative']=$result['authoritative'];$context['result_count_detail']=(string)($result['detail']??'');
         return $context;
     }
