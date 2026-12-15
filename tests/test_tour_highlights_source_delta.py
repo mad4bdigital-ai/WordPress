@@ -237,6 +237,35 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         parsed=version_spans(actual)
         if not parsed or version_tuple(parsed[0]) < (0,4,151):
             return actual
+        # WCML 0.4.176 is an executable successor, never version-only.
+        # Reconstruct the exact predecessor only after matching every byte
+        # of the independently regression-tested successor.
+        if version_tuple(parsed[0]) >= (0,4,176):
+            successor=subprocess.check_output(['git','cat-file','blob',
+                'e6707078b8e90ae222eb9526e062d2864029b056'],cwd=ROOT)
+            predecessor=subprocess.check_output(['git','cat-file','blob',
+                '515c5ec3594d300dee8fde8195b269e4d4f81fa3'],cwd=ROOT)
+            self.assertEqual(replace_version(actual,b'0.4.176'),successor,
+                             'Unexpected WCML bootstrap successor bytes')
+            # Preserve all historical source certificates; the only new
+            # executable delta is the exact eight-line WCML consumer.
+            anchor=b"\tMAD4B_SCP_MCP_Request_Scope::bootstrap();\n\tunset(\n"
+            self.assertEqual(predecessor.count(anchor),1)
+            insertion=(
+                b"\t// Native WCML preference continuity without booting management surfaces.\n"
+                b"\tif ( 'foreign_admin_ajax' === $mad4b_scp_early_zero_touch_reason\n"
+                b"\t\t&& 'wcml_switch_currency' === $mad4b_scp_early_action ) {\n"
+                b"\t\trequire_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-profiles.php';\n"
+                b"\t\trequire_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-context.php';\n"
+                b"\t\trequire_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-market-preferences.php';\n"
+                b"\t\tadd_action( 'wcml_switch_currency', array( 'MAD4B_SCP_Market_Preferences', 'native_wcml_manual' ), 10, 1 );\n"
+                b"\t}\n"
+            )
+            self.assertEqual(replace_version(predecessor.replace(anchor,
+                b"\tMAD4B_SCP_MCP_Request_Scope::bootstrap();\n"+insertion+b"\tunset(\n",1),
+                b'0.4.176'),successor)
+            actual=predecessor
+            parsed=version_spans(actual)
         if parsed[0]!=b'0.4.151':
             normalized=replace_version(actual,b'0.4.151')
             self.assertIsNotNone(normalized)

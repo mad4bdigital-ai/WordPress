@@ -336,6 +336,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/ai-review-credential-expiry-hermetic.php",
     # Exact signed-market and source-bootstrap fixtures execute without WordPress.
     # Review-bound paths only; unlisted PHP still requires PHPUnit.
+    # Isolated WCML actor preference fixture; no real account, DB or network.
+    "tests/native-wcml-preference-actor-hermetic.php",
     "tests/switchers/test-market-compatibility.php",
     "tests/switchers/test-market-context-boundaries.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/market-bootstrap-compatibility.php",
@@ -822,6 +824,16 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/native-wcml-preference-actor-hermetic.php': (
+        'PASS anonymous session only',
+        'PASS display only clears incompatible commercial selection',
+        'PASS only current actor preference written',
+        'PASS reject ar/USD/en-us', 'PASS reject ar/USD/ar-eg',
+        'PASS reject zz/USD/', 'PASS reject ar/BAD/',
+        'PASS rejected inputs do not mutate actor or session',
+        'PASS independent session cannot inherit previous selection',
+        'PASS second actor remains isolated',
+    ),
     'wp-content/plugins/mad4b-site-control-plane/tests/native-frontend-performance-probe-runtime.php': ('NATIVE_FRONTEND_PERFORMANCE_PROBE_PASS',),
     "wp-content/plugins/mad4b-site-control-plane/tests/oauth-subject-readiness-continuity-runtime.php": ("OAuth subject readiness continuity: 57 cases PASS",),
     'wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php': ('NATIVE_UPDATE_ROUTING_PASS',),

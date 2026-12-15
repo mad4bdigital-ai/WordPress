@@ -1377,6 +1377,42 @@
         "tests/test_mad4b_plugin_numeric_versions.py"
       ],
       "review_rationale": "Exact version-only successor 0.4.174 to 0.4.175. Non-authorizing CI review; no live qualification."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "6af45f33c7bee8187c2ec8cf11cccf3372374a71",
+      "prior_source_blob_sha": "c1be9f40e912c7dfbe639e5d3584e62262a5b071",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact release metadata successor 0.4.175 to 0.4.176: this file differs only in its version marker. The executable WCML bootstrap and preference changes are independently reviewed and regression-tested; no version-only equivalence is asserted for executable PHP. Non-authorizing CI review; live qualification remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "6af87c1a4ec550c40621211d2b1005dbb6a4909a",
+      "prior_source_blob_sha": "30cbb2950df7f06c3cd4df7860b4c9ee1cad74c3",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "review_rationale": "Exact release metadata successor 0.4.175 to 0.4.176: this file differs only in its version marker. The executable WCML bootstrap and preference changes are independently reviewed and regression-tested; no version-only equivalence is asserted for executable PHP. Non-authorizing CI review; live qualification remains required."
     }
   ]
 }

@@ -12,11 +12,44 @@ NATIONALITY = PLUG / "etg-traveller-nationality-switcher"
 MAIN = (CORE / "mad4b-site-control-plane.php").read_text()
 
 class ReleaseContracts(unittest.TestCase):
+    def assert_market_source_loading(self, part):
+        source = "includes/class-mad4b-scp-" + part + ".php"
+        statement = "require_once MAD4B_SCP_DIR . '" + source + "';"
+        fastpath_start = MAIN.index("if ( '' !== $mad4b_scp_early_zero_touch_reason ) {")
+        fastpath_end = MAIN.index("// Shared read-only viewport planner", fastpath_start)
+        fastpath = MAIN[fastpath_start:fastpath_end]
+        guarded_start = fastpath.index("if ( 'foreign_admin_ajax' === $mad4b_scp_early_zero_touch_reason")
+        guarded_end = fastpath.index("\n\t}", guarded_start)
+        guarded = fastpath[guarded_start:guarded_end]
+        self.assertTrue(guarded.startswith("if ( 'foreign_admin_ajax' === $mad4b_scp_early_zero_touch_reason\n\t\t&& 'wcml_switch_currency' === $mad4b_scp_early_action ) {"))
+        self.assertIn("add_action( 'wcml_switch_currency', array( 'MAD4B_SCP_Market_Preferences', 'native_wcml_manual' ), 10, 1 );", guarded)
+        self.assertIn("return;", fastpath[guarded_end:])
+        early = int(part in ("market-profiles", "market-context", "market-preferences"))
+        self.assertEqual(guarded.count(statement), early)
+        self.assertEqual(fastpath.count(statement), early)
+        self.assertEqual(MAIN[:fastpath_start].count(statement), 0)
+        self.assertEqual(MAIN[fastpath_end:].count(statement), 1)
+        self.assertEqual(MAIN.count(statement), 1 + early)
+
+    def test_wcml_fastpath_is_limited_to_native_consumer(self):
+        start = MAIN.index("if ( '' !== $mad4b_scp_early_zero_touch_reason ) {")
+        end = MAIN.index("// Shared read-only viewport planner", start)
+        kernel = MAIN[start:end]
+        self.assertEqual(re.findall(r"require_once MAD4B_SCP_DIR \. 'includes/(class-mad4b-scp-[^']+\.php)';", kernel), [
+            "class-mad4b-scp-site-profile.php", "class-mad4b-scp-mcp-request-scope.php",
+            "class-mad4b-scp-market-profiles.php", "class-mad4b-scp-market-context.php",
+            "class-mad4b-scp-market-preferences.php",
+        ])
+        self.assertEqual(kernel.count("add_action("), 1)
+        for klass in ("Market_Profiles", "Market_Context", "Market_Preferences"):
+            self.assertNotIn("MAD4B_SCP_" + klass + "::boot();", kernel)
+        self.assertIn("MAD4B_SCP_MCP_Request_Scope::bootstrap();", kernel)
+
     def test_data_sources_and_market_runtime_copackaged(self):
         for part in ("market-profiles", "switcher-sources", "market-context", "market-preferences"):
             filename = "class-mad4b-scp-" + part + ".php"
             self.assertTrue((CORE / "includes" / filename).is_file(), filename)
-            self.assertEqual(MAIN.count("require_once MAD4B_SCP_DIR . 'includes/" + filename + "';"), 1)
+            self.assert_market_source_loading(part)
         for klass in ("Market_Profiles", "Market_Context", "Market_Preferences"):
             self.assertEqual(MAIN.count("MAD4B_SCP_" + klass + "::boot();"), 1)
         self.assertTrue((CORE / "data/market-language-territories.json").is_file())
@@ -34,7 +67,7 @@ class ReleaseContracts(unittest.TestCase):
         for component in ("market-context", "market-preferences",
                           "season-calendar", "source-hub", "public-holidays"):
             source = "includes/class-mad4b-scp-" + component + ".php"
-            self.assertEqual(MAIN.count("require_once MAD4B_SCP_DIR . '" + source + "';"), 1)
+            self.assert_market_source_loading(component)
 
     def test_market_selector_advisory_and_native_source_boundaries(self):
         script = (CORE / "assets/js/mad4b-market-selector.js").read_text()

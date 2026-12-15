@@ -1364,5 +1364,12 @@
       "tests/dfsb-release-boot-authority.php",
       "tests/dfsb-first-party-runtime-binding.php"
     ]
+  },
+  "23aac12c7afc68664c18a442dd0739d82daef178b252b1115c39acd57bbbc566": {
+    "scope": "shared_runtime",
+    "reason": "The existing authenticated preference metadata write is bound to get_current_user_id and existing session key; only public display language validation changes. Isolated fixture checks anonymous no user meta write, current actor ownership, independent sessions, invalid language/currency and unapproved/incompatible markets rejected without mutation. No runtime certification or production authorization.",
+    "tests": [
+      "tests/native-wcml-preference-actor-hermetic.php"
+    ]
   }
 }
