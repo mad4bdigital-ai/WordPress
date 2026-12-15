@@ -826,7 +826,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
-    'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved"),
+    'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved", "PASS batch read catalog", "PASS private nonauthorizing registration", "PASS bounded strict input schema", "PASS registered callback digest only", "PASS registered callback denies nonadmin"),
     'tests/native-wcml-preference-actor-hermetic.php': (
         'PASS anonymous session only',
         'PASS display only clears incompatible commercial selection',
