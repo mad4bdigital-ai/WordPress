@@ -274,6 +274,30 @@ class IndependentHandoffTests(unittest.TestCase):
         self.assertEqual(result['native_plan_sha256'], '')
         self.assertIn('update_plugins_capability_required', result['native_blockers'])
 
+    def test_missing_native_offer_is_distribution_gap_not_install_authority(self):
+        row, plan = self.native_plan_fixture()
+        plan.update(target_version='', package_sha256='', package_bytes=0,
+                    archive_manifest_sha256='', archive_file_count=0, eligible=False,
+                    blockers=['wordpress_update_offer_missing', 'wordpress_update_package_missing',
+                              'wordpress_update_target_version_missing'])
+        plan['source'].update(archive_identity_verified=False, package_sha256_verified=False)
+        result = match_native_update_plan(row, plan)
+        self.assertEqual(result['channel_state'], 'native_update_offer_missing')
+        self.assertFalse(result['native_plan_eligible'])
+        self.assertFalse(result['native_offer_registration_performed'])
+        self.assertFalse(result['deployment_authorized'])
+        self.assertEqual(result['native_plan_sha256'], '')
+
+    def test_native_channel_state_distinguishes_mismatch_and_authority(self):
+        row, plan = self.native_plan_fixture()
+        self.assertEqual(match_native_update_plan(row, plan)['channel_state'],
+                         'native_update_plan_matches')
+        self.assertEqual(match_native_update_plan(row, dict(plan, target_version='9.9.9'))['channel_state'],
+                         'native_update_artifact_mismatch')
+        self.assertEqual(match_native_update_plan(row, dict(plan, eligible=False,
+                         blockers=['update_plugins_capability_required']))['channel_state'],
+                         'native_plan_blocked')
+
     def test_native_plan_rejects_caller_supplied_source(self):
         row, plan = self.native_plan_fixture()
         plan['source']['caller_supplied_package_allowed'] = True
