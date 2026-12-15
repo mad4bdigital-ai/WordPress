@@ -13,6 +13,64 @@ function mad4b_unified_date_enabled_v1(): bool {
         && isset($_GET['mad4b_date_preview']) && $_GET['mad4b_date_preview'] === '1';
 }
 
+/** Read the historical archive facet without inventing a second date policy. */
+function mad4b_unified_date_legacy_archive_v1(): array {
+    $key='_meta_query_advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end|date';
+    $marker='advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
+    $raw=null;
+    if(wp_doing_ajax()){
+        if(($_POST['action']??'')!=='jet_smart_filters' || !is_array($_POST['query']??null)
+            || !array_key_exists($key,$_POST['query']))return ['status'=>'absent'];
+        if(!function_exists('shared_presentation_catalog_contract_v1')
+            || ($_POST['provider']??'')!==(shared_presentation_catalog_contract_v1()['provider']??null)
+            || !function_exists('shared_presentation_catalog_jsf_request_v1')
+            || !shared_presentation_catalog_jsf_request_v1())return ['status'=>'invalid','reason'=>'legacy_date_context_unqualified'];
+        $raw=wp_unslash($_POST['query'][$key]);
+        if($raw==='')return ['status'=>'absent'];
+    }else{
+        $uri=$_SERVER['REQUEST_URI']??'';
+        if(!is_string($uri)||!str_starts_with($uri,'/')||str_starts_with($uri,'//')||strlen($uri)>2000)return ['status'=>'absent'];
+        $path=wp_parse_url($uri,PHP_URL_PATH);
+        if(!is_string($path)||!str_contains($path,$marker))return ['status'=>'absent'];
+        if(!function_exists('shared_presentation_catalog_url_context_v1')
+            || !shared_presentation_catalog_url_context_v1($uri))return ['status'=>'invalid','reason'=>'legacy_date_context_unqualified'];
+        $values=[];
+        foreach(explode('/',$path) as $part){
+            if(str_starts_with($part,$marker))$values[]=substr($part,strlen($marker));
+        }
+        if(count($values)!==1)return ['status'=>'invalid','reason'=>'legacy_date_duplicate'];
+        $raw=$values[0];
+    }
+    $window=MAD4B_Unified_Date_Intent_V1::parse_legacy_window($raw);
+    if(!$window)return ['status'=>'invalid','reason'=>'legacy_date_invalid'];
+    $input=['mad4b_date_mode'=>$window['from']===$window['to']?'fixed':'flex',
+        'mad4b_date_from'=>$window['from'],'mad4b_date_to'=>$window['to']];
+    $intent=MAD4B_Unified_Date_Intent_V1::normalize($input,true,0);
+    if(!is_array($intent))return ['status'=>'invalid','reason'=>is_wp_error($intent)?$intent->get_error_code():'legacy_date_invalid'];
+    return ['status'=>'valid','intent'=>$intent,'legacy_archive_window'=>$window];
+}
+
+/** Remove only the exact synthetic JSF date pair represented by the resolved intent. */
+function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $window):array {
+    $from=(new DateTimeImmutable($window['from'],new DateTimeZone('UTC')))->getTimestamp();
+    $to=(new DateTimeImmutable($window['to'],new DateTimeZone('UTC')))->getTimestamp()+DAY_IN_SECONDS-1;
+    foreach($meta as $index=>$group){
+        if(!is_array($group)||strtoupper((string)($group['relation']??''))!=='OR'||count($group)!==3)continue;
+        $keys=[];
+        foreach($group as $key=>$clause){
+            if($key==='relation')continue;
+            if(!is_array($clause)||array_diff(array_keys($clause),['key','value','type','compare'])
+                ||($clause['type']??null)!=='NUMERIC'||($clause['compare']??null)!=='BETWEEN'
+                ||!is_array($clause['value']??null)||count($clause['value'])!==2
+                ||array_values(array_map('strval',$clause['value']))!==[(string)$from,(string)$to])continue 2;
+            $keys[]=$clause['key']??'';
+        }
+        sort($keys);
+        if($keys===['mad4b_tour_date_end','mad4b_tour_date_start'])unset($meta[$index]);
+    }
+    return $meta;
+}
+
 function mad4b_unified_date_request_v1(): array {
     // A cleared date in a JetSmartFilters AJAX request must not re-inherit
     // a stale date from the referrer URL.
@@ -70,7 +128,7 @@ function mad4b_unified_date_request_v1(): array {
             if(is_array($candidate))return ['status'=>'valid','intent'=>$candidate];
         }
     }
-    return ['status'=>'absent'];
+    return mad4b_unified_date_legacy_archive_v1();
 }
 
 /**
@@ -115,7 +173,8 @@ add_filter('jet-engine/query-builder/types/posts-query/args', static function($a
     }
     static $memo = [];
     $intent=$request['intent'];
-    $memoKey=hash('sha256',wp_json_encode([$intent['date_from'],$intent['date_to'],$intent['mode']]));
+    $memoLanguage=has_filter('wpml_current_language')?(string)apply_filters('wpml_current_language',null):'';
+    $memoKey=hash('sha256',wp_json_encode([$intent['date_from'],$intent['date_to'],$intent['mode'],$memoLanguage]));
     if (!isset($memo[$memoKey])) $memo[$memoKey]=MAD4B_Unified_Date_Intent_V1::matching_tour_ids($intent);
     $matching=$memo[$memoKey];
     if (has_filter('wpml_object_id')) {
@@ -126,6 +185,9 @@ add_filter('jet-engine/query-builder/types/posts-query/args', static function($a
                 $matching
             )));
         }
+    }
+    if(!empty($request['legacy_archive_window']) && is_array($args['meta_query']??null)) {
+        $args['meta_query']=mad4b_unified_date_strip_legacy_archive_meta_v1($args['meta_query'],$request['legacy_archive_window']);
     }
     $args['post__in']=mad4b_unified_date_intersect_post_ids_v1($matching,$args);
     return $args;
