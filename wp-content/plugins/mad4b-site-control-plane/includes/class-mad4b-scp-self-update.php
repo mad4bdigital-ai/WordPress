@@ -520,6 +520,8 @@ final class MAD4B_SCP_Self_Update {
             'contract' => 'mad4b.local-package-observation.v1',
             'provenance_file_state' => $state,
             'last_recovery_state' => '' !== $history_state ? $history_state : 'not_recorded',
+            'last_recovery_state_scope' => 'historical_observation_only',
+            'last_recovery_state_is_current_blocker' => false,
             'site_profile_required_for_observation' => false,
             'integrity_verified' => false,
             'outbound_network_performed' => false,
@@ -555,7 +557,9 @@ final class MAD4B_SCP_Self_Update {
 			'mad4b/control-plane-update-status',
 			'MAD4B Control Plane Update Status',
 			'status',
-			array( 'type' => 'object', 'additionalProperties' => false ),
+			array( 'type' => 'object', 'additionalProperties' => false, 'properties' => array(
+				'include_lineage_check' => array( 'type' => 'boolean', 'default' => false ),
+			) ),
 			true,
 			array( 'MAD4B_SCP_Policy', 'can_read' )
 		);
@@ -922,7 +926,7 @@ final class MAD4B_SCP_Self_Update {
     }
 
 	public static function status( $input = array() ) {
-		unset( $input );
+		$include_lineage_check = is_array( $input ) && true === ( $input['include_lineage_check'] ?? false );
 		$current = self::installed_identity();
 		$manifest = self::fetch_manifest();
         $local_route = self::staging_local_host_route_enabled();
@@ -930,7 +934,7 @@ final class MAD4B_SCP_Self_Update {
 		$manifest_error = is_wp_error( $manifest ) ? $manifest->get_error_code() : '';
 		$native_ready = ! is_wp_error( $manifest ) && self::environment_allowed( false );
 		$remote_ready = self::environment_allowed( true ) && current_user_can( 'update_plugins' );
-		$ui_state = self::native_update_ui_state( $manifest );
+		$ui_state = self::native_update_ui_state( $manifest, $include_lineage_check && ! $local_route );
 		$auto_update = self::wordpress_auto_update_state();
 		$environment_resolution = self::environment_resolution();
 		$normal_write_effective = class_exists( 'MAD4B_SCP_Staging_Write_Authority' ) && MAD4B_SCP_Staging_Write_Authority::effective();
@@ -961,6 +965,7 @@ final class MAD4B_SCP_Self_Update {
 				'ui_hook_mode' => 'exact_hook_plus_realpath_fallback',
 				'ui_state' => $ui_state['state'],
 				'ui_blockers' => $ui_state['blockers'],
+				'lineage_observation' => $ui_state['lineage_observation'] ?? self::lineage_observation( 'not_evaluated' ),
 				'apply_preflight_ready' => (bool) $apply_preflight_ready,
 				'maintenance_preflight' => $maintenance_projection,
 				'continuation_policy' => $continuation_projection,
@@ -1095,6 +1100,7 @@ final class MAD4B_SCP_Self_Update {
 				'wordpress_core_auto_update_governed' => false,
 				'ui_state' => $ui_state['state'],
 				'ui_blockers' => $ui_state['blockers'],
+				'lineage_observation' => $ui_state['lineage_observation'] ?? self::lineage_observation( 'not_evaluated' ),
 				'apply_preflight_ready' => (bool) $apply_preflight_ready,
 				'maintenance_preflight' => $maintenance_projection,
 				'continuation_policy' => $continuation_projection,
@@ -1357,23 +1363,46 @@ final class MAD4B_SCP_Self_Update {
      * Unknown/network failures fail closed; a cached verified relationship may
      * be read by the Plugins UI without starting a GitHub request there.
      */
-    public static function native_source_relationship( array $current, array $target, $allow_network = true ) {
+    private static function lineage_observation( $state, $network = false, $http_status = null, $probe_status = null ) {
+        return array(
+            'contract' => 'mad4b.native-release-lineage-observation.v1',
+            'state' => $state,
+            'outbound_network_performed' => (bool) $network,
+            'http_status' => $http_status,
+            'installed_probe_http_status' => $probe_status,
+            'authorizing' => false,
+            'mutation_performed' => false,
+        );
+    }
+
+    public static function native_source_relationship( array $current, array $target, $allow_network = true, &$observation = null ) {
+        $observation = self::lineage_observation( 'invalid_source_identity' );
         $installed = strtolower( trim( (string) ( $current['source_commit_sha'] ?? '' ) ) );
         $offered = strtolower( trim( (string) ( $target['source_commit_sha'] ?? '' ) ) );
         if ( ! preg_match( '/^[a-f0-9]{40}$/D', $installed )
             || ! preg_match( '/^[a-f0-9]{40}$/D', $offered ) ) return 'unknown';
-        if ( hash_equals( $installed, $offered ) ) return 'same';
+        if ( hash_equals( $installed, $offered ) ) {
+            $observation = self::lineage_observation( 'same_source_identity' );
+            return 'same';
+        }
         if ( ! empty( $current['version'] ) && ! empty( $target['version'] )
-            && version_compare( (string) $current['version'], (string) $target['version'], '>' ) )
+            && version_compare( (string) $current['version'], (string) $target['version'], '>' ) ) {
+            $observation = self::lineage_observation( 'older_target_version' );
             return 'target_behind';
+        }
 
         $key = 'mad4b_native_lineage_' . hash( 'sha256', $installed . ':' . $offered );
         if ( function_exists( 'get_transient' ) ) {
             $cached = get_transient( $key );
-            if ( in_array( $cached, array( 'target_ahead', 'target_behind', 'same', 'diverged' ), true ) )
+            if ( in_array( $cached, array( 'target_ahead', 'target_behind', 'same', 'diverged' ), true ) ) {
+                $observation = self::lineage_observation( 'cached_verified_relationship' );
                 return $cached;
+            }
         }
-        if ( ! $allow_network || ! function_exists( 'wp_safe_remote_get' ) ) return 'unknown';
+        if ( ! $allow_network || ! function_exists( 'wp_safe_remote_get' ) ) {
+            $observation = self::lineage_observation( ! $allow_network ? 'cache_miss_network_deferred' : 'http_transport_unavailable' );
+            return 'unknown';
+        }
 
         // Compare immutable commits in the fixed repository. per_page limits
         // commit details per response, not ancestry depth. Do not truncate valid
@@ -1388,8 +1417,12 @@ final class MAD4B_SCP_Self_Update {
                 'User-Agent' => 'MAD4B-Exact-Native-Release-Lineage',
             ),
         ) );
-        if ( is_wp_error( $response ) ) return 'unknown';
+        if ( is_wp_error( $response ) ) {
+            $observation = self::lineage_observation( 'compare_transport_error', true );
+            return 'unknown';
+        }
         $http_code = (int) wp_remote_retrieve_response_code( $response );
+        $observation = self::lineage_observation( 'compare_http_error', true, $http_code );
         if ( 404 === $http_code ) {
             // A compare 404 alone does not establish lineage or a missing commit.
             // Probe only the immutable installed SHA: GitHub 422 explicitly means
@@ -1403,12 +1436,13 @@ final class MAD4B_SCP_Self_Update {
                     'User-Agent' => 'MAD4B-Exact-Native-Release-Lineage',
                 ),
             ) );
-            if ( ! is_wp_error( $probe )
-                && 422 === (int) wp_remote_retrieve_response_code( $probe ) )
-                return 'installed_source_unresolvable';
+            $probe_code = is_wp_error( $probe ) ? null : (int) wp_remote_retrieve_response_code( $probe );
+            $observation = self::lineage_observation( 422 === $probe_code ? 'installed_source_unresolvable' : 'compare_not_found_unresolved', true, $http_code, $probe_code );
+            if ( 422 === $probe_code ) return 'installed_source_unresolvable';
             return 'unknown';
         }
         if ( 200 !== $http_code ) return 'unknown';
+        $observation = self::lineage_observation( 'compare_invalid_response', true, $http_code );
         $body = wp_remote_retrieve_body( $response );
         if ( ! is_string( $body ) || '' === trim( $body ) )
             return 'unknown';
@@ -1424,6 +1458,7 @@ final class MAD4B_SCP_Self_Update {
         elseif ( 'behind' === $status && $behind > 0 && 0 === $ahead ) $relation = 'target_behind';
         elseif ( 'diverged' === $status && $ahead > 0 && $behind > 0 ) $relation = 'diverged';
         elseif ( 'identical' === $status && 0 === $ahead && 0 === $behind ) $relation = 'same';
+        $observation = self::lineage_observation( 'unknown' === $relation ? 'compare_inconsistent_relationship' : 'compare_verified_relationship', true, $http_code );
         if ( 'unknown' !== $relation && function_exists( 'set_transient' ) )
             set_transient( $key, $relation, 300 );
         return $relation;
@@ -1442,12 +1477,14 @@ final class MAD4B_SCP_Self_Update {
 
     /** One state model for passive UI, explicit checks and eligible workers. */
     public static function native_release_state( array $manifest, $allow_network = false ) {
-        $relationship = self::native_source_relationship( self::installed_identity(), $manifest, $allow_network );
+        $observation = null;
+        $relationship = self::native_source_relationship( self::installed_identity(), $manifest, $allow_network, $observation );
         $blocker = self::native_lineage_blocker( $relationship );
         $state = array(
             'state' => 'target_ahead' === $relationship ? 'available'
                 : ( 'same' === $relationship ? 'current' : 'needs_review' ),
             'release_source_relationship' => $relationship,
+            'lineage_observation' => $observation,
             'blockers' => '' === $blocker || 'same' === $relationship ? array() : array( $blocker ),
         );
         if ( 'installed_source_unresolvable' === $relationship ) {
@@ -1867,7 +1904,7 @@ final class MAD4B_SCP_Self_Update {
         return $links;
     }
 
-	private static function native_update_ui_state( $manifest = null ) {
+	private static function native_update_ui_state( $manifest = null, $allow_network = false ) {
 		$blockers = array();
 		if ( ! current_user_can( 'update_plugins' ) ) $blockers[] = 'update_plugins_capability_required';
         if ( ! self::environment_allowed( false ) ) {
@@ -1881,7 +1918,7 @@ final class MAD4B_SCP_Self_Update {
 			return array( 'state' => 'manifest_unavailable', 'blockers' => array_values( array_unique( $blockers ) ) );
 		}
 		if ( ! empty( $blockers ) ) return array( 'state' => 'policy_blocked', 'blockers' => array_values( array_unique( $blockers ) ) );
-        return self::native_release_state( $manifest, false );
+        return self::native_release_state( $manifest, $allow_network );
 	}
 
 	private static function wordpress_auto_update_state() {

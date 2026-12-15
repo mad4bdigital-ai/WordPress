@@ -193,7 +193,9 @@ if ( PHP_VERSION_ID < 80100 ) $local_observation->setAccessible( true );
 $state = $local_observation->invoke( null );
 if ( 'root_unavailable' !== $state['provenance_file_state']
     || $state['site_profile_required_for_observation'] || $state['integrity_verified']
-    || $state['mutation_performed'] || $state['authorizing'] ) {
+    || $state['mutation_performed'] || $state['authorizing']
+    || $state['last_recovery_state_scope'] !== 'historical_observation_only'
+    || $state['last_recovery_state_is_current_blocker'] !== false ) {
     throw new RuntimeException( 'Local package diagnostic conflated observation and admission' );
 }
 $root = sys_get_temp_dir() . '/mad4b-package-observation-' . bin2hex( random_bytes( 8 ) );

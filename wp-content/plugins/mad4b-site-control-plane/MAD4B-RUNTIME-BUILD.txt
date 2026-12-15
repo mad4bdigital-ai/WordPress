@@ -1,3 +1,3 @@
-release=0.4.188
+release=0.4.189
 contract=mad4b.runtime-build-evidence.v1
 purpose=distinguish-on-disk-build-from-loaded-runtime
