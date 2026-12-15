@@ -12,6 +12,7 @@
 - Separate mixed native route segments from taxonomy terms; keep unqualified date, meta, sort and pagination count states non-authorizing.
 - Preserve public canonical commerce Date Intent query parameters and legacy travel_date across WPML locale transitions, without copying unrelated parameters or stale pagination; provider-side validation remains unchanged.
 - Use the native Commerce date eligibility projection for qualified canonical date counts; intersect exact localized eligible tour IDs with the existing Query Builder. Reject stale, unsupported and synthetic state; keep date counts presentation-only.
+- Extend the same native projection to exact legacy date windows and date-only archive states, validating the observed provider and exact synthetic meta pair. Count-only presentation leaves taxonomy-derived titles and media unchanged; conflicting or additional unqualified state remains unavailable.
 
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
