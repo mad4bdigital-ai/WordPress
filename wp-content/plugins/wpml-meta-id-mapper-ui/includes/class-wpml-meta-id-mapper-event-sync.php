@@ -716,11 +716,32 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
      * inferred reference IDs. A missing value and an empty value differ.
      * No scheduling, metadata mutation or raw value export.
      */
+    private function read_term_storage_rows($term_id) {
+        global $wpdb;
+        if (!is_object($wpdb) || !isset($wpdb->termmeta) || !defined('ARRAY_A')
+            || !is_callable([$wpdb, 'prepare']) || !is_callable([$wpdb, 'get_results'])) return null;
+        $query = $wpdb->prepare("SELECT meta_key, meta_value FROM {$wpdb->termmeta} WHERE term_id = %d", $term_id);
+        if (!is_string($query) || $query === '') return null;
+        $rows = $wpdb->get_results($query, ARRAY_A);
+        if (!is_array($rows) || !empty($wpdb->last_error)) return null;
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_string($row['meta_key'] ?? null) || $row['meta_key'] === ''
+                || !is_string($row['meta_value'] ?? null)) return null;
+            $out[$row['meta_key']][] = $row['meta_value'];
+        }
+        foreach ($out as &$values) sort($values, SORT_STRING);
+        unset($values);
+        ksort($out, SORT_STRING);
+        return $out;
+    }
+
     public function audit_term_copy_family($type, $id) {
         $report = ['contract' => 'wpml.mapper.term-copy-drift.v1',
             'state' => 'family_unresolved', 'write_qualified' => false,
             'mutation_performed' => false, 'snapshot_atomic' => false,
-            'fields_checked' => 0, 'comparisons' => 0, 'issues' => []];
+            'fields_checked' => 0, 'comparisons' => 0, 'issues' => [],
+            'storage_readback' => 'unavailable', 'repair_candidate' => 'not_qualified'];
         if (!defined('ICL_SITEPRESS_VERSION') || !is_string($type)
             || !preg_match('/^tax_[a-zA-Z0-9_-]+$/D', $type)
             || !is_int($id) || $id <= 0) return $report;
@@ -741,7 +762,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             }
             $factory = $sitepress->core_tm()->settings_factory();
             if (!is_object($factory) || !is_callable([$factory, 'term_meta_setting'])) return $report;
-            $snapshots = []; $keys = [];
+            $snapshots = []; $keys = []; $storage_complete = true; $term_ids = [];
             $report['state'] = 'metadata_observation_unavailable';
             foreach ($family['members'] as $member) {
                 $term = get_term_by('term_taxonomy_id', $member, substr($type, 4));
@@ -758,14 +779,24 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     $snapshots[$member][$key] = $values;
                     $keys[$key] = true;
                 }
+                ksort($snapshots[$member], SORT_STRING);
+                $term_ids[$member] = (int) $term->term_id;
+                $stored = $this->read_term_storage_rows($term_ids[$member]);
+                if ($stored === null) $storage_complete = false;
+                elseif ($stored !== $snapshots[$member]) {
+                    $report['storage_readback'] = 'conflict';
+                    $report['state'] = 'storage_readback_conflict';
+                    return $report;
+                }
             }
             $report['state'] = 'provider_policy_unavailable';
-            $copy = [];
+            $copy = []; $policies = [];
             foreach (array_keys($keys) as $key) {
                 $setting = $factory->term_meta_setting($key);
                 if (!is_object($setting) || !is_callable([$setting, 'status'])) return $report;
                 $status = $setting->status();
                 if (!is_int($status)) return $report;
+                $policies[$key] = $status;
                 if ($status === WPML_COPY_CUSTOM_FIELD) $copy[] = $key;
             }
             sort($copy, SORT_STRING);
@@ -786,6 +817,33 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             if ($current !== $family) {
                 $report['state'] = 'family_changed_during_observation';
                 return $report;
+            }
+            foreach ($policies as $key => $status) {
+                if ($factory->term_meta_setting($key)->status() !== $status) {
+                    $report['state'] = 'policy_changed_during_observation';
+                    return $report;
+                }
+            }
+            if ($storage_complete) {
+                foreach ($term_ids as $member => $term_id) {
+                    if ($this->read_term_storage_rows($term_id) !== $snapshots[$member]) {
+                        $report['storage_readback'] = 'conflict';
+                        $report['state'] = 'storage_changed_during_observation';
+                        return $report;
+                    }
+                }
+                $report['storage_readback'] = 'api_and_storage_agree';
+                // This is a family-wide native Copy review candidate only.
+                // Do not infer authority or a safe destructive operation.
+                $missing_only = !empty($report['issues']);
+                foreach ($report['issues'] as $issue) {
+                    if ($issue['state'] !== 'target_missing'
+                        || count($snapshots[$family['root']][$issue['meta_key']] ?? []) !== 1) $missing_only = false;
+                }
+                foreach ($family['members'] as $member) {
+                    if ($member !== $family['root'] && (int) $sitepress->term_translations()->get_original_element($member) !== $family['root']) $missing_only = false;
+                }
+                if ($missing_only) $report['repair_candidate'] = 'missing_only_native_copy_review';
             }
             $report['state'] = !$copy ? 'no_copy_fields_observed' :
                 ($report['issues'] ? 'copy_drift_observed' : 'no_copy_drift_observed');
