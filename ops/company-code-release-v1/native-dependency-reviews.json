@@ -1,4 +1,11 @@
 {
+  "00755b9ca3b613dc83133da001e7f7ea8b6bc593a6355715d7cee056a264281d": {
+    "reason": "Existing story gallery build retains prior media provenance, WPML, taxonomy and cache dependencies; restored legacy stop/day and logistics distinction and distinct day count. Source parity and behavior fixture exercises itinerary interpretation, nonpublished/unrelated object rejection and revision-sensitive cached presentation. Full uncached real-site provider behavior remains pending.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-gallery-source-parity-hermetic.php"
+    ]
+  },
   "00c83ef56400d52d799ce351661111998d7132057a60cb653f9a97259b9890d7": {
     "reason": "Native navigation invalidation selects published Elementor documents with the native menu marker; fixture proves targeted cache metadata removal, unrelated cache preservation, scoped event and request deduplication.",
     "scope": "shared_runtime",
@@ -754,6 +761,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/group-plugins/integration/native-price-provider.php"
+    ]
+  },
+  "86ede1a08dd21455b91d83eff0d5085cef96dc278764e53dac5b180831dae57c": {
+    "reason": "Existing story gallery hook and revision writes remain identical to original legacy source apart from native asset path. Exact source parity fixture exercises single metadata revision callback per event, unrelated metadata no-op and relevant media invalidation; no live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-gallery-source-parity-hermetic.php"
     ]
   },
   "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
