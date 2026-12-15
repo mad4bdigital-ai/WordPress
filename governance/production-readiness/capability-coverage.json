@@ -10569,6 +10569,67 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing OAuth, MCP and security controls cover bounded read-only observation; no new privilege, credential handling or release authority.",
       "review_rationale": "Registers a nonauthorizing read-only observation of current initiator and native refresh protocol readiness. Identity mismatch remains blocked; client credentials are unobserved and refresh is never invoked. Exact hermetic regression must execute in CI."
+    },
+    {
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "PLATFORM-10"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Existing capability graph referenced by optional diagnostics input; default status does not invoke the graph and no new dispatch authority is created.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "id": "ability:mad4b/plugin-capability-graph"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "PERFORMANCE-01",
+        "PLATFORM-10"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Native advisory historical analysis of sanitized, build-matched timing samples; no fixed latency budget or automatic repair.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-performance-analysis.php"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "PERFORMANCE-01",
+        "PLATFORM-10"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Native opt-in timing and resource observer with explicit administrator capture and sanitized private read projection.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-phase-diagnostics.php"
     }
   ],
   "lifecycle": [],
@@ -36525,6 +36586,192 @@
       "review_rationale": "Exact numeric version-only Control Plane bootstrap successor 0.4.179 to 0.4.180.",
       "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
       "execution_note": "Original package intake passed on VPS; final-head CI and independent release authority review remain required."
+    },
+    {
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Source-owned span around existing ability registration; original registry policy and external-adapter rejection exercised.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adapter-registry.php",
+      "source_blob_sha": "9b14f1f10d3a8196bbf294cf51839926f31ec60c",
+      "prior_source_blob_sha": "ecb23889c98e699618777b0718c994814290264a"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Source-owned span around existing scheduler entry; existing adaptive worker fixtures exercise leases, provenance and provider isolation.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-runtime-convergence.php",
+      "source_blob_sha": "e75d31a38b7b84ffa4e38f57e74dc069be796c8b",
+      "prior_source_blob_sha": "6c939ba562da99a726c9bfdf3da89af529184e1f"
+    },
+    {
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Source-owned span around existing registration; passive catalog registration and duplicate-hook protections exercised.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-registration-bridge.php",
+      "source_blob_sha": "3dccfdb28b5731a664b6f79eb724f512ab8c3f91",
+      "prior_source_blob_sha": "6ea932110495a995ecfa6cd0002e07545e4659bc"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Existing private read ability projects diagnostics and optionally calls original discovery graph; default read never invokes discovery, partial inventory explicit.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-runtime-diagnostics.php",
+      "source_blob_sha": "6b40ebe7f6735f50e2ba41a3a574791b36077249",
+      "prior_source_blob_sha": "7472c234d3e1892f8cf96fcdee41c23be17ad4bd"
+    },
+    {
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Existing admin Diagnostics tab renders sanitized timing observations and nonce-protected POST capture; existing recovery UI contract retained.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-components-admin-ui.php",
+      "source_blob_sha": "3164e949e9adb4201e64576899ad8fad107cc388",
+      "prior_source_blob_sha": "39648bd6cfd001a56dee4e43f8bd366b7320115f"
+    },
+    {
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Pure history comparison matches build, method and status, reports insufficient history, does not imply causality or authorization.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-performance-analysis.php",
+      "source_blob_sha": "d35b9af2df66d7c829fe1f714b7e4f80b9102fae"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Opt-in web capture; authorized administrator POST and nonce checks tested, sanitized bounded storage, inert CLI boot and filter return preservation exercised.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-phase-diagnostics.php",
+      "source_blob_sha": "3ad77e0ff1eafc83a24a54ed17758c8ec8aac7ed"
+    },
+    {
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Existing Skill observer wrapped in try/finally; protocol hotpath remains a historical read, and early return closes the span.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-skill-runtime-certification.php",
+      "source_blob_sha": "864e2a23e2817a468cf39ab7dde6273a5f829057",
+      "prior_source_blob_sha": "218bafda773d5650d906b1c3a381a77fda191dc6"
+    },
+    {
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native_runtime_diagnostics_contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bootstrap successor loads native phase diagnostics before the existing fastpath; automatic version tooling selects 0.4.184 and capture remains off by default.",
+      "coverage_reuse_rationale": "Existing diagnostics, performance, source ownership and access controls remain binding; live qualification and independent release authorization remain separate.",
+      "execution_note": "Local standalone PHP regression suite executed successfully; final-head CI and actual web runtime evidence remain required.",
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "ff0e0886cfca0880a4be74058b414fb6ac265a00",
+      "prior_source_blob_sha": "2933d94e5ad08e7ce3607e4528dbe8d5b82da4d5"
     }
   ],
   "code_change_rules": {

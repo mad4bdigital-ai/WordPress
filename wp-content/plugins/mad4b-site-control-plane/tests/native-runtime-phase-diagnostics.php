@@ -84,4 +84,31 @@ $wrong=$samples;$wrong[1]['http_status']=200;expect(MAD4B_SCP_Runtime_Performanc
 $wrong=$samples;$wrong[1]['at']=$wrong[3]['at'];expect(MAD4B_SCP_Runtime_Performance_Analysis::analyze(['mcp'=>$wrong])['families']['mcp']['baseline_count']===2,'same timestamp not historical');
 $normal=$samples;$normal[3]['php_elapsed_ms']=103;expect(MAD4B_SCP_Runtime_Performance_Analysis::analyze(['mcp'=>$normal])['families']['mcp']['state']==='WITHIN_HISTORICAL_ENVELOPE','normal observed variation');
 expect(MAD4B_SCP_Runtime_Performance_Analysis::analyze([])['families']['oauth']['state']==='NO_SAMPLES','missing samples explicit');
+// Exercise actual admin handler, including permission, method and nonce failures.
+class FixtureStop extends RuntimeException {}
+function wp_die($message,$title='',$args=[]){throw new FixtureStop((string)($args['response']??0));}
+function check_admin_referer($action){if(!($GLOBALS['nonce_ok']??false)||$action!==MAD4B_SCP_Runtime_Phase_Diagnostics::POST_ACTION)throw new FixtureStop('nonce');}
+function admin_url($path){return 'https://fixture.test/wp-admin/'.$path;}
+function wp_safe_redirect($url){throw new FixtureStop('redirect');}
+function capture_result($c){try{$c::admin_capture();}catch(FixtureStop $e){return $e->getMessage();}return 'unexpected';}
+$before=$writes;$admin=false;$_SERVER['REQUEST_METHOD']='POST';$_POST=['capture_mode'=>'start'];$nonce_ok=true;
+expect(capture_result($c)==='403'&&$writes===$before,'capture denies non-admin');
+$admin=true;$_SERVER['REQUEST_METHOD']='GET';
+expect(capture_result($c)==='405'&&$writes===$before,'capture requires POST');
+$_SERVER['REQUEST_METHOD']='POST';$nonce_ok=false;
+expect(capture_result($c)==='nonce'&&$writes===$before,'capture rejects invalid nonce');
+$nonce_ok=true;$_POST=['capture_mode'=>['start']];
+expect(capture_result($c)==='400'&&$writes===$before,'capture rejects malformed mode');
+$_POST=['capture_mode'=>'start'];
+expect(capture_result($c)==='redirect'&&$writes===$before+1&&$c::status()['capture_active'],'admin starts capture');
+$_POST=['capture_mode'=>'stop'];
+expect(capture_result($c)==='redirect'&&$writes===$before+2&&!$c::status()['capture_active'],'admin stops capture');
+// Exercise source-owned Skill observer on the existing protocol fastpath.
+class MAD4B_SCP_MCP_Request_Scope {static function current_request_is_protocol_hotpath(){return true;}}
+require dirname(__DIR__).'/includes/class-mad4b-scp-skill-runtime-certification.php';
+$before=$writes;
+$skill=MAD4B_SCP_Skill_Runtime_Certification::observe();
+expect($writes===$before&&$skill['state']==='pending','skill hotpath retains historical read semantics');
+$stack=new ReflectionProperty($c,'span_stack');if(PHP_VERSION_ID<80100)$stack->setAccessible(true);
+expect($stack->getValue()===[],'skill early return closes span');
 echo "TOTAL $n PASS\n";
