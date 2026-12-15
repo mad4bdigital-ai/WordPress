@@ -13,6 +13,12 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
     private $relation_pending = [];
     private $busy = false;
 
+    private $mapper;
+
+    public function __construct($mapper = null) {
+        $this->mapper = $mapper;
+    }
+
     public function boot() {
         foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
             add_action($hook, [$this, 'post_meta'], 999, 4);
@@ -405,6 +411,108 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         }
         return count($roots) === 1 && $roots[0][1] === $default && isset($ids[$id])
             ? ['root' => $roots[0][0], 'trid' => $trid, 'members' => array_keys($ids)] : null;
+    }
+
+    /**
+     * Read-only post Copy observation. Configured preference is not proof
+     * of effective native policy, and unknown filters are never executed
+     * to simulate a write. No report contains source or target values.
+     */
+    public function audit_post_copy_family($type, $id) {
+        $report = ['contract' => 'wpml.mapper.post-copy-drift.v1',
+            'state' => 'family_unresolved', 'write_qualified' => false,
+            'mutation_performed' => false, 'snapshot_atomic' => false,
+            'effective_policy_verified' => false,
+            'fields_checked' => 0, 'comparisons' => 0, 'issues' => [], 'holds' => []];
+        if (!defined('ICL_SITEPRESS_VERSION') || !is_string($type)
+            || !preg_match('/^post_[a-zA-Z0-9_-]+$/D', $type)
+            || !is_int($id) || $id <= 0) return $report;
+        $family = $this->family($type, $id);
+        if (!$family) return $report;
+        $report['trid'] = $family['trid'];
+        $report['source_element_id'] = $family['root'];
+        $report['member_count'] = count($family['members']);
+        $report['state'] = 'mapper_unavailable';
+        if (!($this->mapper instanceof WPML_Meta_ID_Mapper_UI)
+            || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return $report;
+        try {
+            $post_type = substr($type, 5);
+            $schema = WPML_Meta_ID_Mapper_Provider_Schema::fields($post_type);
+            $settings = get_option('icl_sitepress_settings', []);
+            $preferences = $settings['translation-management']['custom_fields_translation'] ?? null;
+            if (!is_array($preferences) || !defined('WPML_COPY_CUSTOM_FIELD')) {
+                $report['state'] = 'configured_policy_unavailable';
+                return $report;
+            }
+            $keys = []; $languages = [];
+            $report['state'] = 'metadata_observation_unavailable';
+            foreach ($family['members'] as $member) {
+                $rows = get_post_meta($member);
+                if (!is_array($rows)) return $report;
+                foreach ($rows as $key => $values) {
+                    if (!is_string($key) || $key === '' || !is_array($values)) return $report;
+                    $keys[$key] = true;
+                }
+                $details = apply_filters('wpml_element_language_details', null, [
+                    'element_id' => $member, 'element_type' => $type,
+                ]);
+                if (!is_object($details) || !is_string($details->language_code ?? null)
+                    || $details->language_code === '') return $report;
+                $languages[$member] = $details->language_code;
+            }
+            if (count(array_unique($languages)) !== count($languages)
+                || $languages[$family['root']] !== apply_filters('wpml_default_language', null)) {
+                $report['state'] = 'family_language_conflict';
+                return $report;
+            }
+            foreach (array_keys($keys) as $key) {
+                $preference = $preferences[$key] ?? null;
+                if ((!is_string($preference) && !is_int($preference))
+                    || (string) $preference !== (string) WPML_COPY_CUSTOM_FIELD) continue;
+                $report['fields_checked']++;
+                $source = get_post_meta($family['root'], $key, false);
+                if (!is_array($source)) return $report;
+                foreach ($family['members'] as $member) {
+                    if ($member === $family['root']) continue;
+                    $target = get_post_meta($member, $key, false);
+                    if (!is_array($target)) return $report;
+                    $projection = $this->mapper->inspect_post_copy_projection(
+                        $post_type, $key, $source, $languages[$member], $schema
+                    );
+                    $base = ['target_element_id' => $member, 'meta_key' => $key,
+                        'projection' => $projection['state']];
+                    if (!isset($projection['values'])) {
+                        $report['holds'][] = $base;
+                        continue;
+                    }
+                    // Compare metadata-row multisets without destroying
+                    // the internal shape or order of a serialized array.
+                    $expected = array_map('serialize', $projection['values']);
+                    $actual = array_map('serialize', $target);
+                    sort($expected, SORT_STRING);
+                    sort($actual, SORT_STRING);
+                    $report['comparisons']++;
+                    if ($expected !== $actual) {
+                        $report['issues'][] = $base + ['state' => !$target ? 'target_missing' :
+                            (!$source ? 'target_only' : 'value_divergent')];
+                    }
+                }
+            }
+            $latest = get_option('icl_sitepress_settings', []);
+            if ($this->family($type, $id) !== $family
+                || ($latest['translation-management']['custom_fields_translation'] ?? null) !== $preferences
+                || WPML_Meta_ID_Mapper_Provider_Schema::fields($post_type) !== $schema) {
+                $report['state'] = 'identity_or_policy_changed_during_observation';
+                return $report;
+            }
+            $report['state'] = !$report['fields_checked'] ? 'no_configured_copy_fields_observed' :
+                ($report['holds'] ? 'partial_projection_observation' :
+                ($report['issues'] ? 'copy_difference_observed' : 'no_copy_difference_observed'));
+            return $report;
+        } catch (Throwable $e) {
+            $report['state'] = 'provider_observation_failed';
+            return $report;
+        }
     }
 
     /**
