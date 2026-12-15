@@ -1448,6 +1448,55 @@ final class WPML_Meta_ID_Mapper_UI {
         return $clean;
     }
 
+    /**
+     * Project explicit reference leaves, preserving every other local value.
+     * Row/key mismatch or ambiguous field aliases require provider review.
+     */
+    private function project_repeater_references($source, $target, $base, $fields, $target_lang, $source_lang) {
+        if (!is_array($source) || !is_array($target) || array_keys($source) !== array_keys($target)) {
+            return null;
+        }
+        $result = $target;
+        foreach ($source as $row_key => $source_row) {
+            if (!is_array($source_row) || !is_array($target[$row_key])
+                || array_keys($source_row) !== array_keys($target[$row_key])) {
+                return null;
+            }
+            $used = [];
+            foreach ($fields as $field) {
+                $key = $field['meta_key'];
+                $prefix = $base . '_';
+                $aliases = [$key];
+                if (strpos($key, $prefix) === 0) {
+                    $aliases[] = substr($key, strlen($prefix));
+                }
+                $matches = array_values(array_filter(array_unique($aliases), static function ($alias) use ($source_row) {
+                    return array_key_exists($alias, $source_row);
+                }));
+                if (!$matches) {
+                    continue;
+                }
+                if (count($matches) !== 1 || isset($used[$matches[0]])) {
+                    return null;
+                }
+                $leaf = $matches[0];
+                $used[$leaf] = true;
+                $value = $source_row[$leaf];
+                if ($value === '' || $value === null) {
+                    continue;
+                }
+                $result[$row_key][$leaf] = $this->map_meta_value_by_rule(
+                    $value, [
+                        'type' => $field['type'],
+                        'object_type' => $field['object_type'],
+                        'storage_mode' => 'id',
+                    ], $target_lang, $source_lang
+                );
+            }
+        }
+        return $result;
+    }
+
     private function apply_repeater_rules_for_post($post_id, $target_lang, $source_lang = null): bool {
         $post_id = (int) $post_id;
         $target_lang = (string) $target_lang;
@@ -1530,118 +1579,24 @@ final class WPML_Meta_ID_Mapper_UI {
 
                     $base_unserialized = is_string($base_raw) ? maybe_unserialize($base_raw) : $base_raw;
 
-                    if (is_array($base_unserialized) && !empty($base_unserialized)) {
-                        $converted_base = $base_unserialized;
-                        
-                        // Loop through repeater items (e.g. 'item-0', 'item-1')
-                        foreach ($converted_base as $item_key => &$item_data) {
-                            if (!is_array($item_data)) {
-                                continue;
-                            }
-                            
-                            // Check sub-fields
-                            foreach ($rule['sub_fields'] as $sub) {
-                                $meta_key_full = $sub['meta_key'];
-                                
-                                // In JetEngine, the array keys are usually the actual field names without the repeater prefix
-                                // e.g. base = "cruise_runs", sub-field in UI might be "cruise_runs_day", but array key is "day"
-                                $sub_key = $meta_key_full;
-                                
-                                // First try: exact match (e.g. if the user entered "day" directly)
-                                $found_key = null;
-                                if (isset($item_data[$sub_key])) {
-                                    $found_key = $sub_key;
-                                } else {
-                                    // Second try: remove repeater base from prefix
-                                    $prefix = $repeater_base . '_';
-                                    if (strpos($meta_key_full, $prefix) === 0) {
-                                        $stripped_key = substr($meta_key_full, strlen($prefix));
-                                        if (isset($item_data[$stripped_key])) {
-                                            $found_key = $stripped_key;
-                                        }
-                                    }
+                    if ($source_post_id > 0 && is_array($base_unserialized) && !empty($base_unserialized)) {
+                        $source_rows = get_post_meta($source_post_id, $repeater_base, false);
+                        $target_rows = get_post_meta($post_id, $repeater_base, false);
+                        // A translated repeater is not a raw copy. Only configured
+                        // reference leaves may be projected onto an existing,
+                        // structurally aligned target. Never delete its root.
+                        if (count($source_rows) === 1 && count($target_rows) === 1) {
+                            $current_base = $target_rows[0];
+                            $current = is_string($current_base) ? maybe_unserialize($current_base) : $current_base;
+                            $converted = $this->project_repeater_references(
+                                $base_unserialized, $current, $repeater_base,
+                                $rule['sub_fields'], $target_lang, $actual_source_lang_base
+                            );
+                            if ($converted !== null && $converted !== $current) {
+                                $value = is_string($current_base) ? maybe_serialize($converted) : $converted;
+                                if (update_post_meta($post_id, $repeater_base, wp_slash($value), $current_base)) {
+                                    $updated_any = true;
                                 }
-                                
-                                // Third try: manual scanning of keys to see if one ends with our sub-field naming
-                                if ($found_key === null) {
-                                    foreach ($item_data as $k => $v) {
-                                        // e.g. checking if "cruise_runs_day" ends with "day"
-                                        if (strpos($meta_key_full, $k) !== false || strpos($k, $meta_key_full) !== false) {
-                                            $found_key = $k;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                                if ($found_key !== null && $item_data[$found_key] !== '') {
-                                    $original_value = $item_data[$found_key];
-                                    
-                                    $synthetic_rule = [
-                                        'type' => isset($sub['type']) ? $sub['type'] : 'term',
-                                        'object_type' => isset($sub['object_type']) ? $sub['object_type'] : $sub['taxonomy'],
-                                        'storage_mode' => 'id',
-                                    ];
-                                    
-                                    // The map_meta_value_by_rule function parses both arrays and pipe strings
-                                    $item_data[$found_key] = $this->map_meta_value_by_rule(
-                                        $original_value,
-                                        $synthetic_rule,
-                                        $target_lang,
-                                        $actual_source_lang_base
-                                    );
-                                    
-                                    // Deep logging for Sub-fields
-                                    if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                        $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                        $log_entry = "   -> Sub-field '{$found_key}' | Type: {$sub['taxonomy']} | Original: " . print_r($original_value, true) . " | Translated: " . print_r($item_data[$found_key], true) . "\n";
-                                        file_put_contents($log_file, $log_entry, FILE_APPEND);
-                                    }
-                                }
-                            }
-                        }
-                        unset($item_data); // break reference
-
-                        $current_base = get_post_meta($post_id, $repeater_base, true);
-                        $current_base_unserialized = is_string($current_base) ? maybe_unserialize($current_base) : $current_base;
-                        
-                        $needs_base_update = false;
-                        if (empty($current_base_unserialized) && !empty($converted_base)) {
-                            $needs_base_update = true;
-                        } elseif (is_array($current_base_unserialized) && $current_base_unserialized !== $converted_base) {
-                            $needs_base_update = true;
-                        }
-
-                        // Background Debug Logging
-                        if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                            $log_file = __DIR__ . '/repeater_debug_log.txt';
-                            $log_entry = "--- UPDATE CHECK for Post $post_id ---\n";
-                            $log_entry .= "Target Lang: $target_lang | Source Lang: " . ($source_lang ?: 'NULL') . "\n";
-                            $log_entry .= "Repeater Base: $repeater_base\n";
-                            $log_entry .= "Needs Update? " . ($needs_base_update ? "YES" : "NO") . "\n";
-                            if (!$needs_base_update) {
-                                $log_entry .= "Current Base vs Converted Base:\n" . print_r($current_base_unserialized, true) . "\n" . print_r($converted_base, true) . "\n";
-                            }
-                            file_put_contents($log_file, $log_entry, FILE_APPEND);
-                        }
-
-                        if ($needs_base_update) {
-                            $value_to_save = $converted_base;
-                            if (is_string($base_raw) && maybe_unserialize($base_raw) !== $base_raw) {
-                                $value_to_save = maybe_serialize($converted_base);
-                            }
-                            delete_post_meta($post_id, $repeater_base);
-                            update_post_meta($post_id, $repeater_base, $value_to_save);
-                            $updated_any = true;
-                            
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                $log_entry = "-> FINAL SAVED ARRAY for {$repeater_base}:\n" . print_r($converted_base, true) . "\n";
-                                file_put_contents($log_file, $log_entry, FILE_APPEND);
-                            }
-                            // Log the final saved value
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                file_put_contents($log_file, "  -> BASE ARRAY SAVED! New Value:\n" . print_r($value_to_save, true) . "\n", FILE_APPEND);
                             }
                         }
                     }
