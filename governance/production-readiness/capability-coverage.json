@@ -36994,6 +36994,81 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "f29c3311795210172d6ef8461f643f42b6244509",
+      "prior_source_blob_sha": "4475a8eb055a111a29dfcc5a76908efd9d1ed401",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric bootstrap successor 0.4.187 to 0.4.188; only two version markers changed.",
+      "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
+      "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-deployment.php",
+      "source_blob_sha": "1a225dcdb38f4a52c1298d8f9a39f6717755adc4",
+      "prior_source_blob_sha": "7b4574dca9b9c1b141144fdc0d0eb69a508f9e2a",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reuse independently CI-verified package-only inventory for exact pending first-party source pin, retaining source history, native preflight, permission checks, approval and production denial. Hermetic regression exercises actual catalog with stubbed native planner and rejects mismatched source/archive/version and native permission denial.",
+      "coverage_reuse_rationale": "Existing native installer and authorization policies unchanged. Package-only certification is distinct from behavioral certification and does not authorize any mutation.",
+      "execution_note": "Local cross-plugin and provider contract fixtures passed; GitHub exact-head regression and release verdict required. No site write or independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-lifecycle.php",
+      "source_blob_sha": "d59ff31a6efca4a0c1b51ac8823c0498dd8fbe02",
+      "prior_source_blob_sha": "e31cd8d7d786f343451d561c01c34358056b439f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Reuse independently CI-verified package-only inventory for exact pending first-party source pin, retaining source history, native preflight, permission checks, approval and production denial. Hermetic regression exercises actual catalog with stubbed native planner and rejects mismatched source/archive/version and native permission denial.",
+      "coverage_reuse_rationale": "Existing native installer and authorization policies unchanged. Package-only certification is distinct from behavioral certification and does not authorize any mutation.",
+      "execution_note": "Local cross-plugin and provider contract fixtures passed; GitHub exact-head regression and release verdict required. No site write or independent owner approval claimed."
     }
   ],
   "code_change_rules": {
