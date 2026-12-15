@@ -35,7 +35,7 @@ class QualificationPlanTests(unittest.TestCase):
     def plugin(self, slug, requires='', version='1.0.0'):
         self.put('wp-content/plugins/' + slug + '/main.php',
                  '<?php\n/*\n * Plugin Name: ' + slug + '\n * Version: ' + version +
-                 '\n * Requires Plugins: ' + requires + '\n */\n')
+                 ('\n * Requires Plugins: ' + requires if requires else '') + '\n */\n')
 
     def save(self, msg):
         self.git('add', '-A')
@@ -69,16 +69,33 @@ class QualificationPlanTests(unittest.TestCase):
         row = {'source_tree': self.inv.plugin(sha, 'provider')['tree'],
                'source_version': '1.0.0', 'entry_path': 'wp-content/plugins/provider/main.php'}
         record = {'id': 'provider', 'repository': 'mad4bdigital-ai/WordPress',
-                  'plugin_file': 'provider/main.php', 'review_state': 'source_reviewed_artifact_pending',
+                  'plugin_file': 'provider/main.php', 'plugin_subdirectory': 'wp-content/plugins/provider',
+                  'build_contract': 'github-master-package.v1', 'review_state': 'source_reviewed_artifact_pending',
                   'candidate_state': 'REVIEW_ONLY_SOURCE_PINNED', 'candidate_source_commit_sha': sha,
                   'candidate_artifact_version': '1.0.0', 'candidate_archive_sha256': 'a'*64}
         result = package_reference(self.inv, sha, sha, 'provider', row, record)
         self.assertEqual(result['state'], 'EXACT_SOURCE_MATCH_ARCHIVE_VERIFICATION_REQUIRED')
+        self.assertTrue(result['official_master_intake_required'])
         self.assertFalse(result['archive_verified'])
         self.assertFalse(result['package_reuse_authorized'])
         row['source_version'] = '1.0.1'
         self.assertEqual(package_reference(self.inv, sha, sha, 'provider', row, record)['state'],
                          'SOURCE_OR_VERSION_CHANGED')
+
+    def test_previous_literal_consumer_stays_in_qualification_scope(self):
+        self.put('wp-content/plugins/provider/feature.php', '<?php\nclass MAD4B_Fixture_Provider {}\n')
+        self.plugin('consumer')
+        self.put('wp-content/plugins/consumer/use.php', '<?php\nMAD4B_Fixture_Provider::run();\n')
+        base = self.save('original lexical consumer')
+        # Delete the provider class, leaving the unchanged consumer with an
+        # unresolved reference in the new source graph.
+        self.put('wp-content/plugins/provider/feature.php', '<?php\n// removed provider\n')
+        head = self.save('removed provider declaration')
+        result = qualification_plan(self.inv, base, head)
+        rows = {r['plugin']: r for r in result['components']}
+        self.assertEqual(rows['consumer']['scope'], 'DEPENDENT')
+        self.assertFalse(rows['consumer']['live_compatibility_verified'])
+        self.assertEqual(len(result['baseline_dependency_observation_sha256']), 64)
 
     def test_divergent_baseline_cannot_be_release_plan(self):
         base = self.inv.commit('HEAD')

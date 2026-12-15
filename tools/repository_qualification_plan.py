@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 from repository_branch_inventory import Inventory
-from runtime_release_set_review import prepare, historical_source_reviews
+from runtime_release_set_review import prepare, historical_source_reviews, incremental_review
 from generic_plugin_source_review import SourceReviewError
 
 COVERAGE = 'governance/production-readiness/capability-coverage.json'
@@ -60,14 +60,20 @@ def package_reference(inv, base, head, slug, row, recorded):
         prior = inv.plugin(pin, slug)
     except (ValueError, subprocess.CalledProcessError):
         return dict(result, state='SOURCE_PIN_NOT_IN_OBSERVED_BASELINE')
-    if (not prior.get('tree') or prior.get('tree') != row.get('source_tree')
+    headers = prior.get('headers', [])
+    if (len(headers) != 1 or headers[0].get('version') != version
+            or recorded.get('plugin_subdirectory') != 'wp-content/plugins/' + slug
+            or not prior.get('tree') or prior.get('tree') != row.get('source_tree')
             or version != row.get('source_version')
             or recorded.get('plugin_file') != (row.get('entry_path') or '').removeprefix('wp-content/plugins/')):
         return dict(result, state='SOURCE_OR_VERSION_CHANGED')
     if not isinstance(archive, str) or not re.fullmatch('[a-f0-9]{64}', archive):
         return dict(result, state='EXACT_SOURCE_MATCH_ARCHIVE_EVIDENCE_MISSING')
     return dict(result, state='EXACT_SOURCE_MATCH_ARCHIVE_VERIFICATION_REQUIRED',
-                source_tree=prior['tree'], official_master_intake_required=True)
+                source_tree=prior['tree'],
+                official_master_intake_required=(recorded.get('build_contract') == 'github-master-package.v1'
+                                                and slug not in SPECIAL),
+                verification_lane=SPECIAL.get(slug, 'original_independent_component_handoff'))
 
 
 def mapped_tests(inv, base, head, changed):
@@ -121,9 +127,16 @@ def qualification_plan(inv, base, head):
         raise ValueError('original release set identity mismatch')
     impact = branch['change_impact']
     incremental = release['incremental_review']
+    # Observe previous lexical consumers too: removing a class reference or
+    # literal include must not erase the old affected component.
+    before = prepare(Path(inv.root), base, base)
+    if before.get('source_commit') != base or before.get('release_certified') is not False:
+        raise ValueError('baseline release observation identity mismatch')
+    previous_impact = incremental_review(release['components'], before['dependency_observation'])
     direct = set(impact['direct_plugins']) | set(incremental['changed_source_components'])
     affected = (set(impact['candidate_impacted_plugins']) | direct |
-                set(incremental['unchanged_dependency_review_components']))
+                set(incremental['unchanged_dependency_review_components']) |
+                set(previous_impact['unchanged_dependency_review_components']))
     rows = {r['plugin']: r for r in release['components']}
     records = historical_source_reviews(Path(inv.root), base)
     components = []
@@ -154,7 +167,11 @@ def qualification_plan(inv, base, head):
               'original_release_candidate_set_sha256': release['candidate_set_sha256'],
               'components': components, 'outside_observed_impact': sorted(set(rows)-affected),
               'dependency_observation': release['dependency_observation'],
-              'observed_dependency_issue_components': incremental['observed_dependency_issue_components'],
+              'baseline_dependency_observation_sha256': digest(before['dependency_observation']),
+              'baseline_release_candidate_set_sha256': before['candidate_set_sha256'],
+              'observed_dependency_issue_components': sorted(
+                  set(incremental['observed_dependency_issue_components']) |
+                  set(previous_impact['observed_dependency_issue_components'])),
               'unscoped_changed_paths': impact['unscoped_changed_paths'],
               'regression_mapping': mapped, 'mapping_gaps': gaps,
               'source_review_candidates_only': True, 'complete_dependency_coverage': False,
