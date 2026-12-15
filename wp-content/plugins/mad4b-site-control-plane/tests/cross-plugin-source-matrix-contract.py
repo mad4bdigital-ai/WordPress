@@ -221,6 +221,17 @@ for slug, old_version in (('mad4b-platform','0.2.62'),('mad4b-commerce','0.1.35'
     assert raw.count(row_bytes(current))==1
     raw=raw.replace(row_bytes(current),row_bytes(old),1)
     previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==slug)]=old
+# Restore the original Age Occupancy review-only pin when verifying the immutable historical snapshot.
+age_current=actual['mad4b-age-occupancy-registry']
+age_previous=dict(age_current)
+age_previous['candidate_source_commit_sha']='c4634250e0570aa8f98ab0c7424d2df47e6525ef'
+age_previous['candidate_artifact_version']='0.2.1'
+age_previous['candidate_archive_sha256']='d9064aebe692489912c665053063c391a759498552f47e7394216789b9c378a2'
+age_previous['candidate_archive_manifest_sha256']='d5cfa9d16673fad24c2b68c64a28644bcced96f49d8c10baffae4cf8cedddbb4'
+age_previous.pop('build_contract')
+assert raw.count(row_bytes(age_current))==1
+raw=raw.replace(row_bytes(age_current),row_bytes(age_previous),1)
+previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==age_current['id'])]=age_previous
 assert json.loads(raw)==previous_registered
 assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='4db3fcc95e4dfce82fa3ba3a2877d50dd99aad58'
 suffix=(',\n'+'\n'.join('    '+line for line in json.dumps(row,indent=2).splitlines())+'\n  ]\n}\n').encode()
@@ -249,3 +260,19 @@ assert row['id'] not in {r['source_id'] for r in matrix['include']}
 blocked=run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',row['id']],False)
 assert blocked.returncode!=0 and 'rebuilding is prohibited' in blocked.stderr
 print('OFFICIAL_MASTER_COMPONENT_PENDING_INTAKE: PASS')
+
+# Official Age Occupancy candidate: original GitHub artifact, not a rebuilt ZIP.
+age=actual['mad4b-age-occupancy-registry']
+assert age['candidate_source_commit_sha']=='be305a97f7e70fe2d8bba7c8084faf56990b1240'
+assert age['candidate_artifact_version']=='0.2.2'
+assert age['candidate_archive_sha256']=='50cad19b9c44d2697e8d282a0b25ba23ef5c775adf8323cb4fcb08e84b7d8de1'
+assert age['candidate_archive_manifest_sha256']=='e12ec8d0189492feec53ef3c94730e0253253c2a08e753745cc21fbb99da4c67'
+assert age['build_contract']=='github-master-package.v1'
+assert age['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
+assert age['review_state']=='source_reviewed_artifact_pending' and age['package_certification']=='pending'
+assert all(not age[field] for field in ('source_commit_sha','artifact_sha256','artifact_version','production_promotion_attestation'))
+assert age['environments']==['staging'] and age['provider_id'] not in provider['providers']
+assert age['id'] not in {r['source_id'] for r in matrix['include']}
+blocked=run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',age['id']],False)
+assert blocked.returncode!=0 and 'rebuilding is prohibited' in blocked.stderr
+print('AGE_OCCUPANCY_OFFICIAL_MASTER_PENDING_INTAKE: PASS')

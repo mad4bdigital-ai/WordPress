@@ -10575,6 +10575,135 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "2933d94e5ad08e7ce3607e4528dbe8d5b82da4d5",
+      "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact version-only bootstrap successor 0.4.180 to 0.4.183: byte comparison against immutable PR base confirms only two numeric release markers changed. Historic delivery evidence remains immutable.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no deployment or execution authority created.",
+      "execution_note": "Exact byte comparison completed; existing numeric successor regression and G9 historical delivery validation required. No live qualification or owner approval inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-lifecycle.php",
+      "source_blob_sha": "e31cd8d7d786f343451d561c01c34358056b439f",
+      "prior_source_blob_sha": "299ae31217535ed7ba60d3ce4f1038eb1bb3e610",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-lifecycle-admission-hermetic.php"
+      ],
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bind the certificate and deployment preview to the exact original reviewed archive SHA256. Official Master requires a canonical pin; mismatch blocks both lifecycle and direct planner. Legacy pinned records must match; legacy records without pins retain original independent checks. Existing provider certificate and operation approval remain required.",
+      "coverage_reuse_rationale": "Existing controls remain binding. No new certificate, release approval or deployment authority.",
+      "execution_note": "Original lifecycle gates, 28 hermetic checks and direct deployment fixture passed on isolated VPS exact source 687d6091902d81a8b0bebc25b73cb7b968df6175; final-head CI remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-deployment.php",
+      "source_blob_sha": "7b4574dca9b9c1b141144fdc0d0eb69a508f9e2a",
+      "prior_source_blob_sha": "77ac774917a6ca6f5623ef9fe41fb690d485a25a",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php"
+      ],
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Bind the certificate and deployment preview to the exact original reviewed archive SHA256. Official Master requires a canonical pin; mismatch blocks both lifecycle and direct planner. Legacy pinned records must match; legacy records without pins retain original independent checks. Existing provider certificate and operation approval remain required.",
+      "coverage_reuse_rationale": "Existing controls remain binding. No new certificate, release approval or deployment authority.",
+      "execution_note": "Original lifecycle gates, 28 hermetic checks and direct deployment fixture passed on isolated VPS exact source 687d6091902d81a8b0bebc25b73cb7b968df6175; final-head CI remains required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "0fcbae6f90196925b18b241de087c68c288b7561",
+      "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric-only bootstrap successor from immutable PR base 0.4.180 to 0.4.182; both version declarations only. Intermediate 0.4.181 and final 0.4.182 regression identities retained. OAuth executable change is separately reviewed.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no production or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
+      "source_blob_sha": "0650543ad438e95b73480b127dd7fede4b6bcd61",
+      "prior_source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-consent-script-syntax.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Coalesce visibility resume while a passive read is in flight and replay after settlement, cancel when hidden. Existing nonce, same-origin POST, deduplication, backoff and authorization boundaries unchanged. Exact extracted script test exercises successful and failed reads, hiding and re-showing.",
+      "coverage_reuse_rationale": "Existing OAuth and security controls remain binding; no grant or promotion.",
+      "execution_note": "Deterministic fixture added; final-head CI and real browser qualification required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "243e476ccedf765c92be1a2ae739a46e6ee4933e",
+      "prior_source_blob_sha": "3b9bf5ab481977f6cfe1df708444f1ab239d4c2f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact Age Occupancy Registry 0.2.2 official Master package (workflow 49502261289, artifact 16860132588) matches archive SHA256, manifest SHA256 and all 14 Git source blobs at be305a97f7e70fe2d8bba7c8084faf56990b1240. Release verdict artifact 16861721334 is review-only. Exactly five candidate fields change; prior source and archive identity retained in regression fixture. Certification, install authority and environment eligibility unchanged.",
+      "coverage_reuse_rationale": "Existing four controls remain binding. Historical source reconstruction and no-rebuild checks pass. No new deployment authority or production promotion.",
+      "execution_note": "Cross-plugin source matrix five groups passed on isolated VPS; package digest and 14 source blobs independently matched. Final-head CI and independent certification still required."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
       "source_blob_sha": "6f990c6e56f55dddf14928d10ed0baf67a4ccc75",
       "prior_source_blob_sha": "970948b65243789f528a0578e1e0daa26e91c0a6",

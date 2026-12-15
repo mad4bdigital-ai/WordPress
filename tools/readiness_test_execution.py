@@ -364,6 +364,8 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "wp-content/plugins/mad4b-site-control-plane/tests/oauth-preflight-denial-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/passwordless-mcp-identity-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-lifecycle-admission-hermetic.php",
+    # Exact original cross-plugin planning fixture: inert WP stubs, no live requests or grants.
+    "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/browser-operator-integrity-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/plugin-lifecycle-preflight-hermetic.php",
     "wp-content/plugins/mad4b-site-control-plane/tests/local-client-request-boundary-hermetic.php",
@@ -826,6 +828,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php": ("CROSS_PLUGIN_DEPLOYMENT: PASS",),
     'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved", "PASS batch read catalog", "PASS private nonauthorizing registration", "PASS dynamic strict input schema", "PASS registered callback digest only", "PASS dynamic batch exceeds former cap", "PASS one schema discovery with final readback", "PASS batch readback drift rejected", "PASS registered callback denies nonadmin"),
     'tests/native-wcml-preference-actor-hermetic.php': (
         'PASS anonymous session only',
