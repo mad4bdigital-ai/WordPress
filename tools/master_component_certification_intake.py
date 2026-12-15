@@ -273,8 +273,26 @@ def match_native_update_plan(identity, plan):
     native_eligible = (plan.get('eligible') is True and native_blockers == []
                        and isinstance(plan.get('plan_sha256'), str)
                        and re.fullmatch(r'[a-f0-9]{64}', plan['plan_sha256']) is not None)
+    # A missing update offer is a distribution gap, not a corrupt ZIP.
+    # Keep the existing planner's denial intact and report the actual next
+    # diagnostic action without generating a synthetic WordPress offer.
+    blockers = native_blockers if isinstance(native_blockers, list) else ['native_blockers_invalid']
+    if 'plugin_not_installed' in blockers:
+        channel_state = 'plugin_not_installed'
+    elif 'wordpress_update_offer_missing' in blockers:
+        channel_state = 'native_update_offer_missing'
+    elif 'wordpress_update_target_version_missing' in blockers or 'wordpress_update_package_missing' in blockers:
+        channel_state = 'native_update_offer_incomplete'
+    elif mismatches:
+        channel_state = 'native_update_artifact_mismatch'
+    elif not native_eligible:
+        channel_state = 'native_plan_blocked'
+    else:
+        channel_state = 'native_update_plan_matches'
     return {'contract': 'mad4b.master-native-update-plan-comparison.v1',
             'plugin_file': identity.get('plugin_file'),
+            'channel_state': channel_state,
+            'native_offer_registration_performed': False,
             'artifact_matches': not mismatches,
             'mismatches': sorted(mismatches),
             'native_plan_eligible': native_eligible,
