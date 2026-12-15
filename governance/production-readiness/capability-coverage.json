@@ -36289,6 +36289,28 @@
       "review_rationale": "Exact append-only Cache Lifecycle 1.0.33 source pin for original official Master package. Prior source entries unchanged; final certification and promotion fields remain empty. Official package is excluded from rebuild matrix, and the existing provider certificate and native installer remain mandatory. The same-PR regression asserts these invariants.",
       "coverage_reuse_rationale": "Existing source identity, isolation, update and recovery controls cover this evidence-only intake; no execution permission or certificate is created.",
       "execution_note": "Local original package review and focused regression executed; exact-head CI and independent provider certification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "e71d616a8dae4c2e9cc0988b48e31c33f5fe9f21",
+      "prior_source_blob_sha": "123aacfcecc54e1ba10d5e3339515310300424ad",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Add exact DFSB 0.4.25 to the shared version compatibility set, retaining 0.4.24, 0.4.23 and 0.4.19. Read and mutation certification policies remain unchanged; no arbitrary future version admitted.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission.",
+      "execution_note": "37/37 provider transition tests, 15/15 source contract checks, four supported version runtime fixtures and future 0.4.26 rejection passed on isolated candidate 77453a25. Independent final-head CI and live qualification remain required."
     }
   ],
   "code_change_rules": {
