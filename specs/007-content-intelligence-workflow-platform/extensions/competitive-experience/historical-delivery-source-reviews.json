@@ -1489,6 +1489,44 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Exact numeric-only successor 0.4.177 to 0.4.178 verified against the PR base. Archived source evidence is unchanged; final-head CI and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "13b1a0a73e93fc0e80ea7dfe933481309e03bb02",
+      "prior_source_blob_sha": "76a743b87e329293708c20aa25622700ad942044",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.178 to 0.4.179 verified byte-for-byte against immutable PR base. Historical manifests remain unchanged; final-head CI required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "ec8b266b3a1246c4a48383d1233d347b4d3c9bd8",
+      "prior_source_blob_sha": "e6246d7c1e85b8cfb2d257c4fb0be2e93a6aa791",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.178 to 0.4.179 verified byte-for-byte against immutable PR base. Historical manifests remain unchanged; final-head CI required."
     }
   ]
 }
