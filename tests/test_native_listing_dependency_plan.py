@@ -59,5 +59,63 @@ class TestPlanner(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DUPLICATE_LOCAL_ID"):
             planner.plan(bundle([row(LEAF, 8), row(SHARED, 8)]))
 
+class TestInventory(unittest.TestCase):
+    def inputs(self):
+        def observed(ident, language="en", sha="a"):
+            return dict(kind="listing", id=ident, language=language,
+                        status="publish", document_sha256=sha * 64)
+        def binding(key, ident, lang="en", sha="a", deps=()):
+            return dict(kind=key[0], identity=key[1], language=key[2], id=ident,
+                        observed_language=lang, expected_document_sha256=sha * 64,
+                        dependencies=list(deps))
+        manifest = dict(source_site="central", target_site="are", roots=[ROOT],
+                        source_bindings=[binding(ROOT, 46557, "ar", deps=[SHARED]),
+                                         binding(SHARED, 56197)],
+                        target_bindings=[binding(SHARED, 43976)])
+        source = dict(site="central", complete=True,
+                      rows=[observed(46557, "ar"), observed(56197)])
+        target = dict(site="are", complete=True, rows=[observed(43976)])
+        return manifest, source, target
+
+    def test_exact_document_and_unbound(self):
+        result = planner.plan_inventory(*self.inputs())
+        self.assertEqual([s["action"] for s in result["steps"]],
+                         ["EXACT_DOCUMENT_REUSE_CANDIDATE", "UNBOUND_TARGET_REVIEW"])
+        self.assertFalse(result["authorizing"])
+        self.assertEqual(len(result["inventory_evidence_sha256"]["source"]), 64)
+
+    def test_unbound_target_does_not_claim_absence(self):
+        manifest, source, target = self.inputs()
+        target["rows"].append(dict(kind="listing", id=777, language="ar",
+                                   status="publish", document_sha256="a"*64))
+        self.assertEqual(planner.plan_inventory(manifest, source, target)["steps"][-1]["action"],
+                         "UNBOUND_TARGET_REVIEW")
+
+    def test_stale_binding(self):
+        manifest, source, target = self.inputs()
+        target["rows"][0]["document_sha256"] = "b"*64
+        with self.assertRaisesRegex(ValueError, "INVENTORY_DOCUMENT_DRIFT"):
+            planner.plan_inventory(manifest, source, target)
+
+    def test_language_and_status(self):
+        for field, value, code in [("language", "de", "INVENTORY_LANGUAGE_MISMATCH"),
+                                   ("status", "draft", "INVENTORY_ROW_NOT_PUBLISHED")]:
+            manifest, source, target = self.inputs()
+            target["rows"][0][field] = value
+            with self.assertRaisesRegex(ValueError, code):
+                planner.plan_inventory(manifest, source, target)
+
+    def test_incomplete_inventory(self):
+        manifest, source, target = self.inputs()
+        target["complete"] = False
+        with self.assertRaisesRegex(ValueError, "INVENTORY_INCOMPLETE"):
+            planner.plan_inventory(manifest, source, target)
+
+    def test_site_binding(self):
+        manifest, source, target = self.inputs()
+        target["site"] = "other"
+        with self.assertRaisesRegex(ValueError, "INVENTORY_SITE_MISMATCH"):
+            planner.plan_inventory(manifest, source, target)
+
 if __name__ == "__main__":
     unittest.main()
