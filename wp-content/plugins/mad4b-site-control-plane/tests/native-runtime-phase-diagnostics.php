@@ -34,4 +34,7 @@ foreach(['until'=>$until,'family'=>'wpml','phases'=>['init'=>2.5]] as $key=>$val
 $c::finish();expect($writes===1&&count($c::status()['samples']['wpml'])===1,'capture stores sample');
 $c::finish();expect($writes===1,'per-family write throttle');
 $options[$c::WINDOW]=0;$c::finish();expect($writes===1,'stop prevents storage');
+expect($c::classify('/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt')==='oauth','OAuth discovery not MCP');
+expect($c::classify('/.well-known/oauth-authorization-server/oauth/mcp')==='oauth','OAuth issuer discovery');
+expect($c::project(['family'=>'mcp','at'=>time(),'phases_ms'=>'bad'])['phases_ms']===[],'malformed phase storage');
 echo "TOTAL $n PASS\n";

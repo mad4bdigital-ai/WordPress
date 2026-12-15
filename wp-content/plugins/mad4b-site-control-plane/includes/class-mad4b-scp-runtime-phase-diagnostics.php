@@ -19,6 +19,9 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
     public static function classify( $path, $route = '' ) {
         if ( ! is_string( $path ) || ! is_string( $route ) ) return '';
         $path = rtrim( $path, '/' );
+        if ( '' === $route && in_array( $path, array( '/oauth/mcp/authorize', '/oauth/mcp/token', '/oauth/mcp/jwks',
+            '/.well-known/oauth-authorization-server/oauth/mcp',
+            '/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt' ), true ) ) return 'oauth';
         if ( '' === $route && preg_match( '~(?:^|/)wp-json(?:/(.*))?$~D', $path, $m ) )
             $route = '/' . ( $m[1] ?? '' );
         if ( '' !== $route ) {
@@ -28,9 +31,7 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                 '/wp/v2/types' => 'rest_core', '/wpml/v1/rest/status' => 'wpml',
                 '/mad4b/v1/oauth-protected-resource' => 'oauth' )[ $route ] ?? '';
         }
-        return in_array( $path, array( '/oauth/mcp/authorize', '/oauth/mcp/token', '/oauth/mcp/jwks',
-            '/.well-known/oauth-authorization-server/oauth/mcp',
-            '/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt' ), true ) ? 'oauth' : '';
+        return '';
     }
 
     public static function boot() {
@@ -81,8 +82,9 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
             $out[$k] = ( is_int( $v ) || is_float( $v ) ) && is_finite( (float) $v ) && $v >= 0 ? $v : null;
         }
         $out['phases_ms'] = array();
+        $phase_input = is_array( $row['phases_ms'] ?? null ) ? $row['phases_ms'] : array();
         foreach ( self::PHASES as $hook ) {
-            $v = $row['phases_ms'][$hook] ?? null;
+            $v = $phase_input[$hook] ?? null;
             if ( ( is_int( $v ) || is_float( $v ) ) && is_finite( (float) $v ) && $v >= 0 )
                 $out['phases_ms'][$hook] = $v;
         }
