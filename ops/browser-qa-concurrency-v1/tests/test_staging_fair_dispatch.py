@@ -13,10 +13,10 @@ class Dispatch(unittest.TestCase):
         self.p={m.ASSET:dict(base,ExecStart='{ path='+COORDINATOR+' ; argv[]='+COORDINATOR+' asset-staging ; ignore_errors=no }'),
                 m.RENDERER:dict(base,ExecStart='{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 '+SCRIPT+' ; ignore_errors=no }')}
         self.state=m.initial();self.saved=[];self.calls=[]
-    def tick(self,now=100,apply=True,timers_retired=True,slot_busy=False,resource_ok=True,pending=True,ok=True):
+    def tick(self,now=100,apply=True,timers_retired=True,slot_busy=False,resource_ok=True,pending=True,ok=True,asset_budget_ok=True):
         return m.tick(self.state,self.p,pending,now,slot_busy,resource_ok,
                       lambda s:self.saved.append(copy.deepcopy(s)),
-                      lambda u:(self.calls.append(u) or ok),apply=apply,timers_retired=timers_retired)
+                      lambda u:(self.calls.append(u) or ok),apply=apply,timers_retired=timers_retired,asset_budget_ok=asset_budget_ok)
     def test_preview_is_inert(self):
         self.assertEqual(self.tick(apply=False)['state'],'ready')
         self.assertEqual((self.calls,self.saved),([],[]))
@@ -55,6 +55,23 @@ class Dispatch(unittest.TestCase):
     def test_resource_gate(self):
         self.assertEqual(self.tick(resource_ok=False)['state'],'deferred_resource_budget')
         self.assertEqual(self.calls,[])
+    def test_asset_ceiling_defers_without_aging_or_saving(self):
+        r=self.tick(pending=False,asset_budget_ok=False)
+        self.assertEqual(r['state'],'deferred_asset_resource_budget')
+        self.assertEqual((self.calls,self.saved),([],[]))
+        self.assertEqual(self.state,m.initial())
+        self.assertEqual(self.tick(pending=False,asset_budget_ok=True)['unit'],m.ASSET)
+    def test_renderer_keeps_its_own_budget(self):
+        self.assertEqual(self.tick(asset_budget_ok=False)['unit'],m.RENDERER)
+        self.assertEqual(self.tick(now=101,asset_budget_ok=True)['unit'],m.ASSET)
+    def test_asset_ceiling_boundary(self):
+        for load,expected in [(0,True),(5.59,True),(5.6,False),(7,False),(float('nan'),False),(-1,False)]:
+            with patch.object(m.os,'getloadavg',return_value=(load,0,0)):
+                self.assertEqual(m.asset_resource_ok(),expected)
+    def test_asset_preflight_race_never_starts_service(self):
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'asset_resource_ok',side_effect=[True,False]),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',return_value={'ExecMainStartTimestampMonotonic':'1'}),patch.object(m.subprocess,'run') as run:
+            self.assertEqual(m.execute(m.ASSET),m.PREFLIGHT_DEFERRED)
+            run.assert_not_called()
     def test_shared_slot_busy_or_unknown(self):
         for busy in (True,None):
             self.assertEqual(self.tick(slot_busy=busy)['state'],'deferred_shared_slot')
@@ -127,10 +144,10 @@ class Dispatch(unittest.TestCase):
     def test_execute_terminal_failure_requires_changed_start(self):
         before={'ExecMainStartTimestampMonotonic':'1'}
         after={'ExecMainStartTimestampMonotonic':'2','ActiveState':'failed','Result':'exit-code'}
-        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'asset_resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
             self.assertEqual(m.execute(m.ASSET),m.WORKER_FAILED)
         after['ExecMainStartTimestampMonotonic']='1'
-        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'asset_resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)):
             self.assertIs(m.execute(m.ASSET),False)
     def test_oldest_attempt_wins(self):
         self.state['jobs']={m.ASSET:{'last_attempt':30,'due':70},m.RENDERER:{'last_attempt':20,'due':80}}
@@ -187,13 +204,13 @@ class Dispatch(unittest.TestCase):
         before={'ExecMainStartTimestampMonotonic':'0'}
         after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
         for valid in (True,False):
-            with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(m,'settled_manager_completion',return_value=valid) as evidence:
+            with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'asset_resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(m,'settled_manager_completion',return_value=valid) as evidence:
                 self.assertIs(m.execute(m.RENDERER),valid)
                 evidence.assert_called_once()
     def test_failed_manager_call_not_promoted_by_journal(self):
         before={'ExecMainStartTimestampMonotonic':'0'}
         after={'ExecMainStartTimestampMonotonic':'0','ActiveState':'inactive','Result':'success'}
-        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)),patch.object(m,'settled_manager_completion') as evidence:
+        with patch.object(m,'retired',return_value=True),patch.object(m,'resource_ok',return_value=True),patch.object(m,'asset_resource_ok',return_value=True),patch.object(m,'observe_slot',return_value={'slot_busy':False}),patch.object(m,'workers',return_value=self.p),patch.object(m,'props',side_effect=[before,after]),patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],1)),patch.object(m,'settled_manager_completion') as evidence:
             self.assertFalse(m.execute(m.RENDERER))
             evidence.assert_not_called()
 
