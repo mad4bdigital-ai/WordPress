@@ -9,6 +9,8 @@ on:
       - 'wp-content/plugins/*.zip'
       - 'tools/capture-functional-gap-contract-evidence.py'
       - 'tools/verify_reconcile_package_parity.py'
+      - 'tools/verify_first_party_package_contracts.py'
+      - 'tools/master_component_certification_intake.py'
       - 'tools/build_control_plane_provenance.py'
       - 'tests/test_build_control_plane_provenance.py'
       - 'wp-content/plugins/mad4b-site-control-plane/config/functional-gap-policy.json'
@@ -16,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  attestations: read
 
 concurrency:
   group: mad4b-plugin-package-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
@@ -32,6 +35,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Verify deterministic package provenance and tamper failures
         run: python3 -m unittest discover -s tests -p 'test_build_control_plane_provenance.py' -v
@@ -70,6 +75,17 @@ jobs:
           php -l "$root/tests/plugin-package-self-update-route-runtime.php"
           php "$root/tests/plugin-package-self-update-route-runtime.php"
           python3 "$root/tests/plugin-package-mcp-governance-contract.py"
+
+      - name: Verify first-party package-only catalog against signed originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          master="$(git rev-parse refs/remotes/origin/master)"
+          python3 -m tools.verify_first_party_package_contracts --master "$master"
+          php wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php
 
       - name: Verify general-distribution package contract
         shell: bash
