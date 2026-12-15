@@ -133,3 +133,9 @@ admission, checkpoint reset or certificate. Failure retains the hold. A verified
 source review receipt is persisted before releasing only the specified hold,
 preserving all other holds and rotation. The next normal scheduler cycle handles
 that scope. This command is never called automatically by the timer.
+
+## Explicit filtered archive source preflight
+
+`filtered_archive_preflight.py --scope <registered-scope> --path <exact-native-tour-filter-path>` is a read-only, separate diagnostic plan for the ASCII native tours archive route family. It requires exact registered site identity, native provider and parser agreement, a unique term in the selected WPML language, and restored language context. It reports the current FAQ template and listing bindings without creating or repairing them. Encoded or ambiguous paths remain unsupported. The source digest binds the result to the exact route, scope, terms and observed FAQ document revisions; it is not a certificate or freshness guarantee.
+
+The original asset queue, browser request policy, Renderer handoff, publication controls and resource guards are unchanged. This preflight never launches a browser or grants browser admission. A separately reviewed filtered-route diagnostic execution contract is still required for responsive and interactive evidence. Ordinary route checkpoints are not reclassified or discarded.
