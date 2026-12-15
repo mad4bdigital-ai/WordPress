@@ -43,6 +43,13 @@ final class LanguageResolver implements LanguageResolverInterface {
 		return $out;
 	}
 
+	/** Resolve language prefixes lazily, after WPML initializes its active languages. */
+	public function registerArchiveLanguageCodes(): void {
+		add_filter( 'etg_filter_seo_language_codes', function ( $codes ): array {
+			return array_values( array_unique( array_merge( (array) $codes, array_keys( $this->activeLanguages() ) ) ) );
+		} );
+	}
+
 	public function defaultLanguage(): string {
 		if ( function_exists( 'has_filter' ) && has_filter( 'wpml_default_language' ) ) {
 			$default = sanitize_key( (string) apply_filters( 'wpml_default_language', null ) );
