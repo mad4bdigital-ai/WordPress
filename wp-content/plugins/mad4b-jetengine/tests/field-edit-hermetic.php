@@ -159,3 +159,59 @@ check($wpdb->fields[0]['quick_editable']===true&&$wpdb->fields[1]===$before[1]);
 check(is_wp_error($call(array_replace($input,['field'=>'gallery']))));
 check($call($input+['revision'=>$preview['revision']])->code==='field_changed');
 echo "PASS Quick Edit exact field, sibling preservation, unsupported type and compare-and-swap conflict\n";
+
+function jet_engine(){return $GLOBALS['engine'];}
+function sanitize_text_field($value){return trim(strip_tags($value));}
+function get_post_type($id){return 'fixture';}
+$page=new class {
+ public $page=['capability'=>'manage_options'];
+ public $values=['label'=>'first','sibling'=>'keep'];
+ function get_prepared_fields(){return ['label'=>['type'=>'text']];}
+ function get($key,$default){return $this->values[$key]??$default;}
+ function update_options($data,$rewrite,$sanitize){check(!$rewrite && $sanitize);$this->values=array_replace($this->values,$data);}
+};
+$relations=new class {
+ public $links=[3];
+ function get_active_relations($id){return $id===9?$this:null;}
+ function get_args($key){return $key==='type'?'many_to_many':'posts::fixture';}
+ function get_children($parent,$fields){return $this->links;}
+ function update($parent,$child){$this->links[]=$child;}
+ function delete_rows($parent,$child,$clear){$this->links=array_values(array_diff($this->links,[$child]));}
+};
+$engine=(object)['options_pages'=>(object)['registered_pages'=>['sample'=>$page]],'relations'=>$relations];
+$options=['mode'=>'native','provider'=>'options','input'=>['slug'=>'sample','key'=>'label','value'=>'edited']];
+$link=['mode'=>'native','provider'=>'relation','input'=>['id'=>9,'parent'=>2,'child'=>4,'value'=>true]];
+foreach([$options,$link] as $input){
+ $preview=$call($input);
+ check($preview['changed']&&!$preview['applied']);
+ check($call($input+['revision'=>$preview['revision']])['applied']);
+ check(!$call($input)['changed']);
+ check(is_wp_error($call($input+['revision'=>$preview['revision']])));
+}
+check($page->values===['label'=>'edited','sibling'=>'keep']&&$relations->links===[3,4]);
+$link['input']['value']=false;
+check($call($link+['revision'=>$call($link)['revision']])['applied']&&$relations->links===[3]);
+check(is_wp_error($call(['mode'=>'native','provider'=>'query','input'=>['query_id'=>1]])));
+echo "PASS native options and relation changes, sibling preservation, stale and unqualified query rejection\n";
+function wp_json_encode($data,$flags=0){return json_encode($data,$flags);}
+class FixtureCCT {
+ public $row=['_ID'=>7,'cct_status'=>'draft','label'=>'before','sibling'=>'keep'];
+ public static function instance(){return (object)['manager'=>$GLOBALS['cct']];}
+ function get_content_types($slug){return $slug==='demo'?$this:null;}
+ function user_has_access(){return true;}
+ function get_formatted_fields(){return ['label'=>['type'=>'text']];}
+ function get_db(){return $this;}
+ function get_item($id){return $id===7?$this->row:[];}
+ function get_item_handler(){return $this;}
+ function update_item($row){$this->row=array_replace($this->row,$row);return 7;}
+}
+class_alias('FixtureCCT','Jet_Engine\Modules\Custom_Content_Types\Module');
+$cct=new FixtureCCT();
+$a=['mode'=>'native','provider'=>'cct','input'=>['slug'=>'demo','id'=>7,'key'=>'label','value'=>'after']];
+$p=$call($a);
+check($p['changed']&&!$p['applied']);
+check($call($a+['revision'=>$p['revision']])['applied']);
+check($cct->row===['_ID'=>7,'cct_status'=>'draft','label'=>'after','sibling'=>'keep']);
+$a['input']['id']=8;
+check(is_wp_error($call($a)));
+echo "PASS CCT preserves status and unrelated values, no create on unknown item\n";

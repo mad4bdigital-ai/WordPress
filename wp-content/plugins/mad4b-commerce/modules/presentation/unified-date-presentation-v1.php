@@ -347,7 +347,7 @@ add_action('wp_enqueue_scripts', static function():void {
     wp_enqueue_script('flatpickr');
     wp_enqueue_style('flatpickr');
     wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.1');
-    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.1',true);
+    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.3',true);
     $data=[
         'archiveUrl'=>home_url('/tours-and-activities/'),
         'policy'=>MAD4B_Unified_Date_Intent_V1::settings(is_singular('tours-and-activities')?(int)get_queried_object_id():0),
@@ -397,3 +397,18 @@ add_action('wp_enqueue_scripts', static function():void {
     }
     wp_add_inline_script('mad4b-unified-date-v1','window.MAD4BUnifiedDateV1='.wp_json_encode($data,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';','before');
 }, 60);
+
+// The Elementor container owns order, sizing, wrapping, help and Apply.
+// Keep JetSmartFilters' provider inputs for the native query and no-JS fallback.
+add_filter('elementor/widget/render_content',static function($html,$widget){
+    if ($widget->get_name() !== 'jet-smart-filters-date-range'
+        || !mad4b_unified_date_enabled_v1() || !is_singular('tours-and-activities')
+        || !in_array('mad4b-native-date',explode(' ',(string)$widget->get_settings('_css_classes')),true)
+        || !in_array($widget->get_settings('query_id'),['tour_rates','tour_rates_accordion'],true)
+        || !str_contains($html,'jet-date-range')) return $html;
+    $label=esc_html__('Travel Dates','mad4b-commerce');
+    return '<div class="mad4b-ud-root mad4b-ud mad4b-ud--rates" data-mad4b-date-context="rates">'
+        .'<button type="button" class="mad4b-ud__trigger" aria-haspopup="dialog" aria-expanded="false">'
+        .'<span class="mad4b-ud__summary">'.$label.'</span><span aria-hidden="true">⌄</span></button></div>'
+        .'<div hidden>'.$html.'</div><noscript>'.$html.'</noscript>';
+},20,2);
