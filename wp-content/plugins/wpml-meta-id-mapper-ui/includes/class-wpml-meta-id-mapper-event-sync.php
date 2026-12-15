@@ -941,7 +941,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                                 'expected_state_hmac' => $fingerprint($expected),
                                 'write_qualified' => false, 'mutation_performed' => false,
                             ];
-                            $report['repair_preview']['preview_hmac'] = hash_hmac('sha256', serialize($report['repair_preview']), $salt);
+                            $report['repair_preview']['preview_hmac'] = hash_hmac('sha256', serialize($this->canonical_preview($report['repair_preview'])), $salt);
                         }
                     }
                 }
@@ -959,6 +959,14 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
      * Compare a previously observed plan against a fresh independent read.
      * This verifies the expected family state, not who performed a write.
      */
+    private function canonical_preview($value) {
+        if (!is_array($value)) return $value;
+        if (array_values($value) !== $value) ksort($value, SORT_STRING);
+        foreach ($value as &$item) $item = $this->canonical_preview($item);
+        unset($item);
+        return $value;
+    }
+
     public function verify_term_missing_preview(array $preview) {
         $result = ['contract' => 'wpml.mapper.term-missing-verification.v1',
             'state' => 'invalid_preview', 'write_qualified' => false,
@@ -982,7 +990,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         unset($preview['preview_hmac']);
         if (!is_string($signature) || !function_exists('wp_salt')) return $result;
         $salt = wp_salt('auth');
-        if (!is_string($salt) || $salt === '' || !hash_equals(hash_hmac('sha256', serialize($preview), $salt), $signature)) return $result;
+        if (!is_string($salt) || $salt === '' || !hash_equals(hash_hmac('sha256', serialize($this->canonical_preview($preview)), $salt), $signature)) return $result;
         $audit = $this->audit_term_copy_family($preview['type'], $preview['source_element_id']);
         if (($audit['source_element_id'] ?? null) !== $preview['source_element_id']
             || ($audit['trid'] ?? null) !== $preview['trid']
