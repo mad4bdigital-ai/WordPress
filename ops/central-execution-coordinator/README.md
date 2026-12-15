@@ -58,3 +58,25 @@ Checkpoint acceptance passed 13 tests using ephemeral keys, temporary storage
 and the pinned original runtime. Observation-cadence manifest matched all
 five installed files; isolated negative-cache checks passed. These results
 do not approve or execute a release. The demo timer remains disabled.
+
+
+## Bounded plugin deployment scheduling window
+
+The root operator may reserve a 120-second optional-dispatch window with
+`optional_wpcli_scheduler.py --reserve-plugin-deployment SCOPE SHA256`.
+The response binds the scope and package digest to a unique reservation ID,
+reports remaining seconds and whether existing optional tasks are idle.
+`--inspect` observes the current window without modifying state.
+`--release-plugin-deployment WINDOW_ID` releases only the matching active
+reservation. A repeated request does not extend a reservation; a 600-second
+cooldown from its creation prevents indefinite repeated optional-work yield.
+Monotonic time and the scheduler boot identity bound the lifetime.
+
+Only this optional scheduler yields new work. Active units, pending receipts,
+retry counters, signed renewal priority, and original admission gates are
+preserved. No installer, new authority, service stop, or CPU exemption is
+introduced. The operator must separately verify target identity, package
+provenance, existing locks, remaining time and current resource admission
+before execution. Other independent schedulers remain unchanged; a window
+does not guarantee idle CPU. On expiry or exact release, normal optional
+dispatch resumes using its original gates.
