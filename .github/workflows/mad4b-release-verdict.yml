@@ -2006,6 +2006,78 @@ jobs:
           PY
 
 
+  attest-master-component-evidence:
+    name: Bind original component packages to Master verdict
+    needs: verdict
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mad4b-release-verdict-${{ github.sha }}
+          path: ${{ runner.temp }}/master-component-verdict
+      - name: Retrieve original packages and verify exact evidence
+        id: bind
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          master="$(git rev-parse refs/remotes/origin/master)"
+          verdict_root="$(python3 tools/dfsb-neutral/resolve_artifact_root.py "$RUNNER_TEMP/master-component-verdict" MAD4B-RELEASE-VERDICT.json)"
+          verdict="$verdict_root/MAD4B-RELEASE-VERDICT.json"
+          out="$RUNNER_TEMP/master-component-evidence"
+          mkdir -p "$out"
+          python3 -m tools.master_component_certification_intake \
+            --packages-dir "$out/packages" --retrieve-original-packages \
+            --verdict "$verdict" --master "$master" \
+            --verdict-digest "$(sha256sum "$verdict" | cut -d' ' -f1)" \
+            > "$out/component-evidence.json"
+          cp "$verdict" "$out/MAD4B-RELEASE-VERDICT.json"
+          count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["components"]))' "$out/component-evidence.json")"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Attest exact original packages and unified evidence
+        if: steps.bind.outputs.count != '0'
+        id: attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/master-component-evidence/packages/*.zip
+            ${{ runner.temp }}/master-component-evidence/component-evidence.json
+            ${{ runner.temp }}/master-component-evidence/MAD4B-RELEASE-VERDICT.json
+      - name: Verify attested original bytes and evidence
+        if: steps.bind.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/master-component-evidence"
+          cp "$BUNDLE" "$out/attestation-bundle.json"
+          for subject in "$out"/packages/*.zip "$out/component-evidence.json" "$out/MAD4B-RELEASE-VERDICT.json"; do
+            gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" --bundle "$out/attestation-bundle.json" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/mad4b-release-verdict.yml" --source-ref refs/heads/master --signer-digest "$SOURCE_SHA" --deny-self-hosted-runners --format json > "$out/$(basename "$subject").verification.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: steps.bind.outputs.count != '0'
+        with:
+          name: mad4b-master-component-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/master-component-evidence/
+          retention-days: 30
+          if-no-files-found: error
+
   attest-first-party-dfsb:
     name: Bind DFSB review package to master release verdict
     needs: verdict
