@@ -10575,6 +10575,26 @@
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "0fcbae6f90196925b18b241de087c68c288b7561",
+      "prior_source_blob_sha": "ad61e4aba9ae5aea09edaa39aaf7aad330f2aca7",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric-only bootstrap successor from immutable PR base 0.4.180 to 0.4.182; both version declarations only. Intermediate 0.4.181 and final 0.4.182 regression identities retained. OAuth executable change is separately reviewed.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no production or live acceptance inferred."
+    },
+    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
       "source_blob_sha": "0650543ad438e95b73480b127dd7fede4b6bcd61",
       "prior_source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",

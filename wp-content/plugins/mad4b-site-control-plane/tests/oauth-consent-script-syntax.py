@@ -105,4 +105,3 @@ with tempfile.TemporaryDirectory(prefix="mad4b-consent-visibility-") as director
     target.write_text(js, encoding="utf-8")
     runner.write_text(harness, encoding="utf-8")
     subprocess.run([node, str(runner), str(target)], check=True)
-
