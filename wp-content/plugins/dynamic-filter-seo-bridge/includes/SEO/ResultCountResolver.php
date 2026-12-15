@@ -11,6 +11,13 @@ final class ResultCountResolver {
     public function resolve( array $context ): array { return $this->resolveInternal( $context, null ); }
     public function resolveFilteredQuery( array $context, array $filteredQuery ): array { return $this->resolveInternal( $context, $filteredQuery ); }
 
+    public function resolveCommerceDate( array $context, ?array $filteredQuery ): array {
+        if ( ! $this->config->get( 'enable_jet_engine_result_count_adapter', true ) ) {
+            return array( 'count'=>null, 'source'=>'unavailable', 'authoritative'=>false, 'detail'=>'commerce_date_adapter_disabled' );
+        }
+        return $this->adapter->resolveCommerceDate( $context, $filteredQuery );
+    }
+
     private function resolveInternal( array $context, ?array $filteredQuery ): array {
         // A taxonomy-only extension cannot attest Commerce date eligibility.
         foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $dateKey ) {
