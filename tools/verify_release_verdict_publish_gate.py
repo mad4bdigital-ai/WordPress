@@ -99,6 +99,8 @@ for required in (
     "needs.attest-historical-master-components.outputs.count != '0'",
     "UPDATE_TAG: mad4b-site-control-plane-update-channel", "--historical-distribution-input",
     "--attestation-bundle", "--distribution-dir", "git/ref/heads/master", "persist-credentials: false",
+    "--published-historical-evidence", "--published-assets-dir", ".signature_verified == true",
+    ".deployment_authorized == false", ".provider_certificate_issued == false",
     "gh release upload", "gh release download", 'cmp "$out/$name" "$readback/$name"',
 ):
     require(required in historical_publish, f"historical publication gate missing: {required}")
