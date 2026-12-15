@@ -132,11 +132,14 @@ final class AjaxFilterStateParser {
                 continue;
             }
             $operator = 'IN';
+            $operatorSeen = false;
             $termItems = array();
             foreach ( (array) $items as $item ) {
                 if ( is_array( $item ) || is_object( $item ) ) { $malformed[] = 'native_tax_value_malformed:' . $taxonomy; continue 2; }
                 $text = trim( (string) $item );
                 if ( 0 === stripos( $text, 'operator_' ) ) {
+                    if ( $operatorSeen ) { $malformed[] = 'duplicate_native_operator:' . $taxonomy; continue 2; }
+                    $operatorSeen = true;
                     $candidate = strtoupper( str_replace( '_', ' ', substr( $text, strlen( 'operator_' ) ) ) );
                     $candidate = preg_replace( '/\s+/', ' ', $candidate );
                     $operator = is_string( $candidate ) ? trim( $candidate ) : '';
@@ -156,7 +159,7 @@ final class AjaxFilterStateParser {
                 'field' => 'slug',
                 'terms' => $terms,
                 'operator' => $operator,
-                'include_children' => true,
+                'include_children' => 'AND' !== $operator,
             );
         }
         return $safe;
