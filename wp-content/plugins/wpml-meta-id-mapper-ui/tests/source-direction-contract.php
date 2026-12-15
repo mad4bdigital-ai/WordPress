@@ -36,7 +36,11 @@ function wp_is_post_revision($id) { return false; }
 function wp_is_post_autosave($id) { return false; }
 function get_post_meta($id,$key='',$single=true) {
     if (isset($GLOBALS['test_store'])) {
-        if ($key==='') return $GLOBALS['test_store'][$id]??[];
+        if ($key==='') {
+            $rows=$GLOBALS['test_store'][$id]??[];
+            if (!empty($GLOBALS['physical_meta_fixture'])) foreach ($rows as &$values) $values=array_map('maybe_serialize',$values);
+            return $rows;
+        }
         $rows=$GLOBALS['test_store'][$id][$key]??[];
         return $single?($rows[0]??''):$rows;
     }
@@ -481,3 +485,56 @@ try {
 }
 if (json_decode(end(WP_CLI::$lines),true)['state']!=='permission_denied') exit(1);
 echo "PASS unauthorized CLI actor cannot invoke the provider, and exits nonzero\n";
+
+
+// Independently read the raw WordPress postmeta representation and compare
+// decoded per-key values; translated reference IDs need not be identical.
+define('ARRAY_A','ARRAY_A');
+function maybe_serialize($v){return is_array($v)?serialize($v):$v;}
+class PostPhysicalStorageFixture {
+    public $postmeta='fixture_postmeta';
+    public $last_error='';
+    public $rows=[];
+    public $reads=0;
+    public $change_on_read=0;
+    public function prepare($query,$id){
+        if ($query!=='SELECT meta_key, meta_value FROM fixture_postmeta WHERE post_id = %d') throw new RuntimeException('unexpected query');
+        return (string)$id;
+    }
+    public function get_results($id,$format){
+        $this->reads++;
+        $rows=$this->rows[(int)$id]??[];
+        if ($this->change_on_read===$this->reads) $rows['price']=['changed'];
+        $out=[];
+        foreach ($rows as $key=>$values) foreach($values as $value) $out[]=['meta_key'=>$key,'meta_value'=>maybe_serialize($value)];
+        return $out;
+    }
+}
+$GLOBALS['physical_meta_fixture']=true;
+$GLOBALS['test_store']=[
+    1=>['provider_reference'=>[['10']],'linked_destination'=>['10'],'price'=>['50']],
+    2=>['provider_reference'=>[['20']],'linked_destination'=>['20']],
+];
+$wpdb=new PostPhysicalStorageFixture();
+$wpdb->rows=$GLOBALS['test_store'];
+$report=$audit->audit_post_copy_family('post_tour',1);
+if ($report['storage_readback']!=='api_and_storage_agree' ||
+    $report['repair_candidate']!=='not_qualified' ||
+    $report['issues']!==[['target_element_id'=>2,'meta_key'=>'price','projection'=>'raw_observation_only','state'=>'target_missing']] ||
+    $report['write_qualified'] || $report['effective_policy_verified'] || $GLOBALS['test_writes']) {
+    fwrite(STDERR,json_encode($report).PHP_EOL);exit(1);
+}
+echo "PASS physical postmeta readback preserves serialized reference projection and missing-field observation\n";
+$wpdb->rows[2]['linked_destination']=['10'];
+$report=$audit->audit_post_copy_family('post_tour',1);
+if ($report['state']!=='storage_readback_conflict' || $report['storage_readback']!=='conflict') exit(1);
+echo "PASS cached postmeta disagreement with physical rows is held\n";
+$wpdb->rows=$GLOBALS['test_store'];
+$wpdb->reads=0;$wpdb->change_on_read=3;
+$report=$audit->audit_post_copy_family('post_tour',1);
+if ($report['state']!=='storage_changed_during_observation' || $report['storage_readback']!=='conflict') exit(1);
+echo "PASS concurrent post storage changes are not verified\n";
+$wpdb->change_on_read=0;$wpdb->last_error='fixture failure';
+$report=$audit->audit_post_copy_family('post_tour',1);
+if ($report['storage_readback']!=='unavailable' || $report['repair_candidate']!=='not_qualified' || $report['write_qualified']) exit(1);
+echo "PASS physical postmeta read failure remains unqualified\n";
