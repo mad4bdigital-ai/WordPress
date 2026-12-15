@@ -37,6 +37,87 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         add_action(self::POST_RECHECK, [$this, 'recover_post_copy'], 10, 5);
         add_action(self::RELATION_RECHECK, [$this, 'recover_relation_observation'], 10, 5);
         add_action('shutdown', [$this, 'flush'], 1000);
+        if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
+            WP_CLI::add_command('wpml-mapper audit', [$this, 'cli_audit'], [
+                'shortdesc' => 'Observe exact multilingual reconciliation scopes without writes.',
+                'synopsis' => [['type' => 'assoc', 'name' => 'request', 'optional' => false]],
+            ]);
+        }
+    }
+
+    /**
+     * Shared, site-bound audit batch for the existing reconciliation engine.
+     * The CLI actor must have the existing administrator read scope.
+     * No mutation commands, credential changes, or new authority.
+     */
+    public function audit_batch(array $request) {
+        $report = ['contract' => 'wpml.mapper.audit-batch.v1', 'site' => home_url('/'),
+            'state' => 'invalid_request', 'mutation_performed' => false,
+            'write_qualified' => false, 'results' => []];
+        if (!current_user_can('manage_options')) {
+            $report['state'] = 'permission_denied';
+            return $report;
+        }
+        if (($request['site'] ?? null) !== $report['site']
+            || !is_array($request['scopes'] ?? null) || !$request['scopes']
+            || array_values($request['scopes']) !== $request['scopes']) return $report;
+        // Validate the whole request before any provider read.
+        foreach ($request['scopes'] as $scope) {
+            if (!is_array($scope) || !is_string($scope['kind'] ?? null)) return $report;
+            $kind = $scope['kind'];
+            if (in_array($kind, ['term', 'post'], true)) {
+                $prefix = $kind === 'term' ? 'tax_' : 'post_';
+                if (!is_string($scope['type'] ?? null)
+                    || !preg_match('/^' . $prefix . '[a-zA-Z0-9_-]+$/D', $scope['type'])
+                    || !is_int($scope['id'] ?? null) || $scope['id'] <= 0) return $report;
+            } elseif ($kind === 'relation') {
+                if (!is_int($scope['id'] ?? null) || $scope['id'] <= 0
+                    || !is_string($scope['definition_sha256'] ?? null)
+                    || !preg_match('/^[a-f0-9]{64}$/D', $scope['definition_sha256'])) return $report;
+                foreach (['source', 'target'] as $side) {
+                    if (!is_array($scope[$side] ?? null)) return $report;
+                    foreach (['parent', 'child'] as $endpoint) {
+                        if (!is_int($scope[$side][$endpoint] ?? null) || $scope[$side][$endpoint] <= 0) return $report;
+                    }
+                }
+            } elseif ($kind !== 'providers') return $report;
+        }
+        foreach ($request['scopes'] as $index => $scope) {
+            $kind = $scope['kind'];
+            try {
+                if ($kind === 'term') {
+                    $result = $this->audit_term_copy_family($scope['type'], $scope['id']);
+                } elseif ($kind === 'post') {
+                    $result = $this->audit_post_copy_family($scope['type'], $scope['id']);
+                } elseif ($kind === 'relation') {
+                    $result = $this->audit_relation_metadata_pair($scope['id'], $scope['definition_sha256'], $scope['source'], $scope['target']);
+                } else {
+                    $result = ['state' => 'provider_inventory_observation',
+                        'relations' => WPML_Meta_ID_Mapper_Provider_Schema::relations(),
+                        'non_post_storage' => WPML_Meta_ID_Mapper_Provider_Schema::non_post_storage()];
+                }
+            } catch (Throwable $e) {
+                $result = ['state' => 'scope_observation_failed'];
+            }
+            $report['results'][] = ['scope_index' => $index, 'kind' => $kind,
+                'observation' => $result, 'write_qualified' => false];
+        }
+        // A completed batch is not a successful repair or proof of storage.
+        $report['state'] = 'observations_returned';
+        return $report;
+    }
+
+    /** Read-only JSON command for the site's currently authorized CLI actor. */
+    public function cli_audit($args, $assoc) {
+        $request = isset($assoc['request']) && is_string($assoc['request'])
+            ? json_decode($assoc['request'], true) : null;
+        if (!is_array($request)) {
+            WP_CLI::error('A JSON request with exact site and audit scopes is required.');
+            return;
+        }
+        $report = $this->audit_batch($request);
+        WP_CLI::line(wp_json_encode($report, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        if ($report['state'] !== 'observations_returned') WP_CLI::halt(1);
     }
 
     // JetEngine emits these actions before its final cache cleanup.
