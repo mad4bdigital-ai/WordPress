@@ -3,6 +3,7 @@
 if (PHP_SAPI !== 'cli' || defined('ABSPATH')) { exit; }
 define('ABSPATH', __DIR__);
 define('ICL_SITEPRESS_VERSION', 'test');
+define('WPML_COPY_CUSTOM_FIELD', 1);
 class WP_Post {
     public $post_type;
     public function __construct($type) { $this->post_type = $type; }
@@ -19,6 +20,7 @@ function get_post($id) {
 }
 function get_post_type($id) { $p=get_post($id); return $p ? $p->post_type : false; }
 function get_option($key,$default=false) {
+    if ($key==='icl_sitepress_settings') return ['translation-management'=>['custom_fields_translation'=>['provider_reference'=>($GLOBALS['provider_copy']??1)]]];
     return $key==='wpml_meta_id_mapper_rules' ? [[
         'post_type'=>'tour','meta_key'=>'linked_destination','type'=>'post',
         'object_type'=>'destination','storage_mode'=>'id'
@@ -35,6 +37,7 @@ function home_url($path='') { return 'https://test.invalid'.$path; }
 function apply_filters($hook,$value,...$args) {
     $lang = static function($id) { return in_array((int)$id,[1,10],true) ? 'en' : 'fr'; };
     if ($hook==='wpml_default_language') return 'en';
+    if ($hook==='wpml_is_translated_post_type') return $GLOBALS['provider_translated']??true;
     if ($hook==='wpml_post_language_details') {
         $l=$lang($args[0]);
         return ['language_code'=>$l,'source_language_code'=>$l==='en'?null:'en'];
@@ -115,3 +118,39 @@ $target['item-0']['uid']='b';
 $target['item-1']['uid']='a';
 if ($method->invoke($mapper,$source,$target,'itinerary',$fields,'fr','en')!==null) exit(1);
 echo "PASS provider stable row keys required and reordered rows held\n";
+
+
+class NativeSchemaFixture {
+    public function get_meta_fields_for_object($type) {
+        $field=['name'=>'provider_reference','object_type'=>'field','type'=>'posts',
+            'search_post_type'=>['destination'],'is_multiple'=>true];
+        if (!empty($GLOBALS['provider_multi_type'])) $field['search_post_type'][]='tour';
+        return !empty($GLOBALS['provider_duplicate']) ? [$field,$field] : [$field];
+    }
+}
+function jet_engine() { return (object)['meta_boxes'=>new NativeSchemaFixture()]; }
+function post_type_exists($type) { return in_array($type,['tour','destination'],true); }
+
+$native=WPML_Meta_ID_Mapper_Provider_Schema::fields('tour');
+if (($native['provider_reference']['state']??null)!=='typed_reference_candidate') exit(1);
+if (apply_filters('wpml_sync_custom_field_copied_value',['10'],1,2,'provider_reference',[])!==['20']) exit(1);
+echo "PASS discover provider reference and map native Copy without manual rule\n";
+$GLOBALS['provider_translated']=false;
+if (apply_filters('wpml_sync_custom_field_copied_value',['10'],1,2,'provider_reference',[])!==['10']) exit(1);
+echo "PASS shared provider references preserved\n";
+$GLOBALS['provider_translated']=true;
+$GLOBALS['provider_copy']=2;
+if (apply_filters('wpml_sync_custom_field_copied_value',['10'],1,2,'provider_reference',[])!==['10']) exit(1);
+echo "PASS non-Copy configuration not expanded\n";
+$GLOBALS['provider_copy']=1;
+$GLOBALS['provider_duplicate']=true;
+if (WPML_Meta_ID_Mapper_Provider_Schema::configured_copy_candidate('tour','provider_reference')!==null) exit(1);
+echo "PASS ambiguous provider definitions held\n";
+$GLOBALS['provider_duplicate']=false;
+$GLOBALS['provider_multi_type']=true;
+if (WPML_Meta_ID_Mapper_Provider_Schema::configured_copy_candidate('tour','provider_reference')!==null) exit(1);
+echo "PASS multiple reference types require explicit policy\n";
+$GLOBALS['provider_multi_type']=false;
+$GLOBALS['missing_reference']=true;
+if (apply_filters('wpml_sync_custom_field_copied_value',['10'],1,2,'provider_reference',[])!==['10']) exit(1);
+echo "PASS unresolved translation leaves native result unchanged\n";
