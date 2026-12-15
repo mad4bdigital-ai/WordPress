@@ -36187,6 +36187,46 @@
       "needs_new_control": false,
       "review_rationale": "Byte-exact numeric-only successor 0.4.176 to 0.4.177 verified against the immutable PR base; two version markers changed, all executable behavior retained. Independent exact-head CI required.",
       "coverage_reuse_rationale": "Existing controls remain binding; no owner approval, production authorization or live certification is inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "0a1f3080de95b019d5b2797bebe076e2a3c1fb88",
+      "prior_source_blob_sha": "59aa2fb0c5bcc1420423b45fc5a87a7077b67ec7",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "review_rationale": "Adds an administrator-only digest-only read operation through existing governed adapter registration. Uses the native preview planner and strict bounded input schema, preserves existing writers and reversible contracts. Exact registration and permission regressions are supplied; execution evidence remains pending.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b06e285715a418cb5e2e628ec9f1b4c69b94b9d5",
+      "prior_source_blob_sha": "815cedf3429a627c9ed0b954b1cf1b5a7103c6c0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only version increment verified by comparison with PR base; independent exact-head CI required.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls remain binding. No production, provider execution or live acceptance inferred."
     }
   ],
   "code_change_rules": {
