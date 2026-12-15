@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -594,6 +594,47 @@ class IndependentHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'destination must be new'):
             prepare_distribution(self.repo, self.repo, self.verdict, signed, bundle, self.repo,
                 master=self.master, verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+
+    def test_historical_candidate_retrieves_original_runs_after_unrelated_master_change(self):
+        self.discover()
+        def run(run_id, workflow):
+            return {'id': run_id, 'head_sha': self.source, 'head_branch': 'master',
+                    'event': 'push', 'status': 'completed', 'conclusion': 'success',
+                    'path': '.github/workflows/' + workflow,
+                    'head_repository': {'full_name': 'mad4bdigital-ai/WordPress'}}
+        def api(path):
+            if path.startswith('actions/workflows/'):
+                return [{'workflow_runs': [run(9, 'mad4b-release-verdict.yml')]}]
+            self.assertEqual(path, 'actions/runs/1')
+            return [run(1, 'mad4b-plugin-version-packages.yml')]
+        calls = []
+        def fetch(run_id, name, root):
+            calls.append((run_id, name))
+            if run_id == 9:
+                (root / 'MAD4B-RELEASE-VERDICT.json').write_bytes(self.verdict.read_bytes())
+            else:
+                (root / self.package.name).write_bytes(self.package.read_bytes())
+            return {'artifact_id': run_id, 'name': name, 'github_digest': 'sha256:' + 'a'*64}
+        with patch('tools.master_component_certification_intake.github_api', side_effect=api), \
+             patch('tools.master_component_certification_intake.fetch_historical_artifact', side_effect=fetch):
+            result = historical_intake(self.repo, master=self.master)
+        self.assertTrue(result['all_candidates_verified'], result)
+        self.assertEqual(result['components'][self.slug]['handoff']['source_commit_sha'], self.source)
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(result['deployment_authorized'])
+        self.assertFalse(result['publication_performed'])
+
+    def test_historical_workflow_rejects_wrong_branch_or_event(self):
+        row = {'id': 1, 'head_sha': self.source, 'head_branch': 'master',
+               'event': 'push', 'status': 'completed', 'conclusion': 'success',
+               'path': '.github/workflows/mad4b-release-verdict.yml',
+               'head_repository': {'full_name': 'mad4bdigital-ai/WordPress'}}
+        self.assertEqual(exact_historical_run(row, self.source, 'mad4b-release-verdict.yml'), 1)
+        for key, value in (('head_branch', 'other'), ('event', 'pull_request'),
+                           ('conclusion', 'failure'), ('head_sha', '0'*40),
+                           ('path', '.github/workflows/other.yml')):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'historical workflow identity'):
+                exact_historical_run(dict(row, **{key: value}), self.source, 'mad4b-release-verdict.yml')
 
     def test_original_retrieval_roundtrip(self):
         self.observe()
