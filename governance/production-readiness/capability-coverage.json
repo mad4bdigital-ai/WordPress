@@ -34893,7 +34893,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/delegated-provision-lifecycle-runtime.php"
       ],
       "review_rationale": "Provisioning checks the effective environment and existing write policy, including the explicit production automatic opt-in. Both required content mounts are resolved before creating a principal. In-memory tests exercise denied scope, revoked subjects, missing mounts, idempotent reuse and separate users. No live grant or actor approval.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -34916,7 +34916,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/official-release-default-route-runtime.php"
       ],
       "review_rationale": "Route guidance is nonauthorizing; official default only when unconfigured, explicit source choices remain separate, and third-party restrictions are unchanged. Tests exercise four environments, malformed selections, local source evidence and no fallback or automatic installation.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -34937,7 +34937,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/plugin-package-self-update-route-runtime.php"
       ],
       "review_rationale": "The ordinary official Control Plane route redirects to its dedicated planner before entering third-party package authority or installation. Four environment fixtures verify no permission, grant or mutation is issued.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -34957,7 +34957,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/skill-capability-diagnostic-projection-runtime.php"
       ],
       "review_rationale": "Read-only diagnostic projection distinguishes live versus historical skill evidence, preserves distinct boolean capability dimensions and keeps unknown values null. Compact and deep fixtures exercise partial readiness without certifying external operations.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -34980,7 +34980,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/local-source-cached-status-runtime.php"
       ],
       "review_rationale": "Ordinary official channels compare exact package identity with a freshly fetched fixed release pointer and manifest. Candidate and recovery channels retain the existing source proof requirement. Isolated tests reject mismatches, tampered manifests, unqualified manifests, weaker fallback, invalid proof and incorrect adapter origins. This is source and mock transport coverage, not independent cryptographic verification of a live release or installation authorization.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -35001,7 +35001,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/agent-binding-recovery-diagnostics-runtime.php"
       ],
       "review_rationale": "Reports orphaned or mismatched user binding separately without transferring grants or weakening existing canonical agent admission. Staging and production fixtures cover absent, unassigned, deleted, mismatched and unenrolled identities without mutation.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -35021,7 +35021,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
       ],
       "review_rationale": "Delegated connection selection and new-agent naming are bound to the authenticated user and environment, with the same predicate for display and POST checks. Tests cover invalid identities, distinct slugs, foreign users and independent-mode compatibility. No live connection or grant is claimed.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -35042,7 +35042,7 @@
         "tests/test_historical_bootstrap_equivalence.py"
       ],
       "review_rationale": "Exact byte comparison against reviewed 0.4.153 source confirms only two matching numeric version declarations advance to 0.4.154. Existing version-only equivalence and negative mutation checks passed. The historical verifier is restored to its reviewed Master implementation; the final cumulative and current-head CI results are still required.",
-      "owner_role": "Technical source self-review (automated assistant) \u2014 nonauthorizing CI review",
+      "owner_role": "Technical source self-review (automated assistant) — nonauthorizing CI review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
@@ -36167,6 +36167,26 @@
       "review_rationale": "Exact 0.4.176 bootstrap registers only the existing native WCML preference callback for the exact currency switch AJAX action; foreign request scope bootstrap and early return remain unchanged. Historical source ancestry reconstructed byte for byte.",
       "coverage_reuse_rationale": "Existing controls remain binding; no new commercial or operational authority, release approval or production certification.",
       "execution_note": "Local exact AJAX registration and historical ancestry tests passed; independent CI and package qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "815cedf3429a627c9ed0b954b1cf1b5a7103c6c0",
+      "prior_source_blob_sha": "e6707078b8e90ae222eb9526e062d2864029b056",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Byte-exact numeric-only successor 0.4.176 to 0.4.177 verified against the immutable PR base; two version markers changed, all executable behavior retained. Independent exact-head CI required.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no owner approval, production authorization or live certification is inferred."
     }
   ],
   "code_change_rules": {
