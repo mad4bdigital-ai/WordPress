@@ -6,6 +6,7 @@
 defined('ABSPATH') || exit;
 
 final class WPML_Meta_ID_Mapper_Event_Sync {
+    private const TERM_RECHECK = 'wpml_meta_id_mapper_term_copy_recheck_v1';
     private $pending = [];
     private $relation_pending = [];
     private $busy = false;
@@ -24,6 +25,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         add_action('jet-engine/relation/update/after', [$this, 'relation_updated'], 999, 4);
         add_action('jet-engine/relation/delete/after', [$this, 'relation_deleted'], 999, 4);
         add_action('jet-engine/relation/update-all-meta/after', [$this, 'relation_meta_updated'], 999, 4);
+        add_action(self::TERM_RECHECK, [$this, 'recover_term_copy'], 10, 5);
         add_action('shutdown', [$this, 'flush'], 1000);
     }
 
@@ -168,6 +170,52 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             ? 'post_' . $post->post_type : '';
     }
 
+    /**
+     * Use the existing site's native persistent scheduler. Retain only
+     * a source-family identity and field key, never an old field value.
+     * Recovery re-evaluates current Copy policy, never Copy Once.
+     */
+    private function schedule_term_copy_recheck($type, $id, $key) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || !is_string($key) || $key === ''
+            || !function_exists('wp_next_scheduled') || !function_exists('wp_schedule_single_event')) return;
+        if (!$this->term_copy_event(['all' => false, 'keys' => [$key => true]])) return;
+        $family = $this->family($type, $id);
+        if (!$family || $family['root'] !== $id) return;
+        $args = [home_url('/'), $type, $id, $family['trid'], $key];
+        if (wp_next_scheduled(self::TERM_RECHECK, $args) !== false) return;
+        if (wp_schedule_single_event(time() + 60, self::TERM_RECHECK, $args) !== true
+            && wp_next_scheduled(self::TERM_RECHECK, $args) === false) {
+            do_action('wpml_meta_id_mapper_term_recovery_required', [
+                'state' => 'schedule_unconfirmed', 'element_type' => $type,
+                'source_element_id' => $id, 'trid' => $family['trid'],
+                'meta_key' => $key, 'write_qualified' => false,
+            ]);
+        }
+    }
+
+    public function recover_term_copy($site, $type, $id, $trid, $key) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || $site !== home_url('/')
+            || !is_string($type) || !preg_match('/^tax_[a-zA-Z0-9_-]+$/D', $type)
+            || !is_int($id) || $id <= 0 || !is_int($trid) || $trid <= 0
+            || !is_string($key) || $key === '') return;
+        $family = $this->family($type, $id);
+        if (!$family || $family['root'] !== $id || $family['trid'] !== $trid) return;
+        if (!$this->term_copy_event(['all' => false, 'keys' => [$key => true]])) return;
+        global $sitepress;
+        if (!is_object($sitepress) || !class_exists('WPML_Sync_Term_Meta_Action')
+            || !method_exists($sitepress, 'term_translations')) return;
+        $native_root = $sitepress->term_translations()->get_original_element($id);
+        if ($native_root && (int) $native_root !== $id) return;
+        $this->busy = true;
+        try {
+            // Native WPML remains the owner of Copy semantics.
+            // This invocation is not a storage verification receipt.
+            (new WPML_Sync_Term_Meta_Action($sitepress, $id, false))->run();
+        } finally {
+            $this->busy = false;
+        }
+    }
+
     public function post_meta($meta_ids, $post_id, $key, $value = null) {
         $this->enqueue($this->post_type_for((int) $post_id), (int) $post_id, $key);
     }
@@ -175,7 +223,10 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
     public function term_meta($meta_ids, $term_id, $key, $value = null) {
         $term = get_term((int) $term_id);
         if ($term instanceof WP_Term) {
-            $this->enqueue('tax_' . $term->taxonomy, (int) $term->term_taxonomy_id, $key);
+            $type = 'tax_' . $term->taxonomy;
+            $id = (int) $term->term_taxonomy_id;
+            $this->enqueue($type, $id, $key);
+            $this->schedule_term_copy_recheck($type, $id, $key);
         }
     }
 
