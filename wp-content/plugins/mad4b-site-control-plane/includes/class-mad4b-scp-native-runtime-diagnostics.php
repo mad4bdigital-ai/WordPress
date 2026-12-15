@@ -27,7 +27,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'category' => 'mad4b-read',
             'execute_callback' => array( __CLASS__, 'status' ),
             'permission_callback' => array( 'MAD4B_SCP_Policy', 'can_read' ),
-            'input_schema' => array( 'type' => 'object', 'properties' => array( 'include_plugin_dependencies' => array( 'type' => 'boolean' ) ), 'additionalProperties' => false ),
+            'input_schema' => array( 'type' => 'object', 'properties' => array( 'include_plugin_dependencies' => array( 'type' => 'boolean' ), 'include_callback_ownership' => array( 'type' => 'boolean' ) ), 'additionalProperties' => false ),
             'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
             'meta' => array( 'public' => false, 'show_in_rest' => false,
                 'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ),
@@ -82,6 +82,11 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
     public static function status( $input = array() ) {
         $include_dependencies = is_array( $input ) && true === ( $input['include_plugin_dependencies'] ?? false );
         if ( ! self::authorized() ) return new WP_Error( 'mad4b_native_recovery_read_denied', 'Governed read access required.' );
+        $ownership = array( 'state' => 'NOT_REQUESTED', 'read_only' => true, 'authority_granted' => false );
+        if ( is_array( $input ) && true === ( $input['include_callback_ownership'] ?? false ) ) {
+            require_once __DIR__ . '/class-mad4b-scp-runtime-callback-ownership.php';
+            $ownership = MAD4B_SCP_Runtime_Callback_Ownership::inspect();
+        }
         $profile = class_exists( 'MAD4B_SCP_Site_Profile', false ) ? MAD4B_SCP_Site_Profile::status() : array();
         $bound = is_array( $profile ) && ! empty( $profile['configured'] )
             && ! empty( $profile['authority_ready'] )
@@ -125,6 +130,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'runtime_phase_diagnostics' => class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false )
                 ? MAD4B_SCP_Runtime_Phase_Diagnostics::status() : array( 'available' => false ),
             'plugin_dependencies' => self::plugin_dependencies( $include_dependencies ),
+            'callback_ownership' => $ownership,
             'paired_probe' => array(
                 'available' => $staging && class_exists( 'MAD4B_SCP_Frontend_Origin_Diagnostic', false ),
                 'mode' => 'explicit_admin_post_or_governed_mcp_read',

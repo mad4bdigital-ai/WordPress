@@ -21,6 +21,7 @@ for name in (
     "native-incident-early-runtime.php",
     "native-recovery-status-runtime.php",
     "native-runtime-phase-diagnostics.php",
+    "native-runtime-callback-ownership.php",
     "adaptive-runtime-convergence-runtime.php",
     "enrollment-passive-catalog-runtime.php",
     "dynamic-adapter-registration-policy-runtime.php",
@@ -38,4 +39,4 @@ for name in (
 
 # The recovery fixture now checks that unbound status points to the existing
 # diagnostic Ability without authorizing or mutating recovery state.
-print("NATIVE_RUNTIME_DIAGNOSTICS_EXECUTED_CONTRACT: PASS (11 behavioral harnesses, including unbound recovery reference)")
+print("NATIVE_RUNTIME_DIAGNOSTICS_EXECUTED_CONTRACT: PASS (12 behavioral harnesses, including unbound recovery reference)")
