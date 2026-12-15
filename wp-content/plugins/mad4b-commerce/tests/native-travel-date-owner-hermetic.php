@@ -6,11 +6,13 @@ function current_time($format){return (new DateTimeImmutable('today',wp_timezone
 function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
 function wp_timezone(){return new DateTimeZone('Africa/Cairo');}
 function add_action(...$args){}
-function add_filter(...$args){}
+function add_filter(...$args){$GLOBALS['date_test_hooks'][]=$args;}
 function wp_doing_ajax(){return false;}
 function wp_unslash($v){return $v;}
 function sanitize_text_field($v){return trim(strip_tags((string)$v));}
-function get_option($key,$default=false){return $default;}
+function get_option($key,$default=false){return $GLOBALS['date_test_options'][$key]??$default;}
+function is_user_logged_in(){return false;}
+function is_admin(){return false;}
 function is_singular($type){return false;}
 function is_wp_error($v){return $v instanceof WP_Error;}
 class WP_Error { public function __construct(public string $code){} public function get_error_code(){return $this->code;} }
@@ -62,3 +64,19 @@ check(mad4b_unified_date_intersect_post_ids_v1([11,12],['post__in'=>[0]])===[0],
 
 $orMeta=$meta;$orMeta['relation']='OR';
 check(mad4b_unified_date_strip_legacy_archive_meta_v1($orMeta,['from'=>$future->format('Y-m-d'),'to'=>$end->format('Y-m-d')])===$orMeta,'outer_or_not_rewritten');
+
+$mu=dirname(__DIR__,3).'/mu-plugins/481-mad4b-travel-date-presentation.php';
+if(is_file($mu)){
+ require $mu;
+ $legacy=null;
+ foreach($GLOBALS['date_test_hooks'] as $hook){
+  if($hook[0]==='jet-engine/query-builder/types/posts-query/args'&&($hook[2]??null)===75)$legacy=$hook[1];
+ }
+ check(is_callable($legacy),'legacy_callback_present');
+ $GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='on';
+ $_GET=['travel_date'=>'2028-02-30'];
+ $args=['post__in'=>[0],'meta_query'=>$meta];
+ check($legacy($args,(object)['id'=>5,'query_id'=>'tours_query_archive'])===$args,'legacy_yields_to_native_owner');
+ $GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='off';
+ check($legacy(['post__in'=>[11]],(object)['id'=>5,'query_id'=>'tours_query_archive'])===['post__in'=>[0]],'legacy_retains_disabled_native_fallback');
+}
