@@ -861,7 +861,12 @@ add_filter('jet-engine/listing/grid/terms-query-args',static function($args,$gri
 	$parent=(int)($args['parent']??$settings['terms_parent']??0);
 	$ids=native_destinations_eligible_children($parent,$lang);
 	// [0] ensures no results; [] means "unfiltered" in WordPress.
-	$args['include']=$ids?:[0];
+	$prior=$args['include']??[];
+ if($prior!==[]&&$prior!==''&&$prior!==null&&$prior!==false)
+  $ids=array_values(array_intersect($ids,wp_parse_id_list($prior)));
+ // WP_Term_Query ignores exclude when include is set.
+ $ids=array_values(array_diff($ids,wp_parse_id_list($args['exclude']??[])));
+ $args['include']=$ids?:[0];
 	return $args;
 },40,3);
 

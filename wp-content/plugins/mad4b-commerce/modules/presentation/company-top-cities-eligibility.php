@@ -1,8 +1,9 @@
 <?php
-/** Source-first public destination eligibility for JetEngine Query 288. */
+/** Source-first public destination eligibility for the governorate terms query. */
 if (!defined('ABSPATH')) exit;
 add_filter('jet-engine/query-builder/query/items', static function($items,$query) {
-    if (!is_object($query) || (int)($query->id ?? 0)!==288 || ($query->query_type ?? '')!=='terms' || !is_array($items)) return $items;
+    if (!is_object($query) || ($query->query_id ?? '')!=='state_governorate' || ($query->query_type ?? '')!=='terms' || !is_array($items)) return $items;
+    if (isset($query->final_query['taxonomy']) && array_values((array)$query->final_query['taxonomy'])!==['destinations'])return $items;
     static $has_published = [];
     $eligible = [];
     $observe=count($items)<=1000&&function_exists('has_action')&&has_action('mad4b/native_query_policy/transformation');
@@ -11,6 +12,7 @@ add_filter('jet-engine/query-builder/query/items', static function($items,$query
         if($observe)$decisions[]=false;
         if (!($term instanceof WP_Term) || $term->taxonomy!=='destinations') continue;
         $id=(int)$term->term_id;
+        if (!mad4b_homepage_destination_is_eligible($id)) continue;
         if (!filter_var(get_term_meta($id,'is_public',true),FILTER_VALIDATE_BOOLEAN)) continue;
         if (!filter_var(get_term_meta($id,'is_featured',true),FILTER_VALIDATE_BOOLEAN)) continue;
         if (!get_term_meta($id,'featured_image',true) && !get_term_meta($id,'thumbnail_id',true)) continue;
@@ -39,6 +41,7 @@ if (!function_exists('mad4b_homepage_featured_terms_args')) {
     function mad4b_homepage_featured_terms_args(array $args, array $types = array()) {
         $args['taxonomy'] = array('destinations');
         $meta = isset($args['meta_query']) && is_array($args['meta_query']) ? $args['meta_query'] : array();
+        if (strtoupper((string)($meta['relation']??''))==='OR') $meta=[$meta];
         $meta['relation'] = 'AND';
         if ($types) $meta[] = array('key' => 'destination_type', 'value' => array_values($types), 'compare' => 'IN');
         $meta[] = array('key' => 'destination_public_status', 'value' => '1', 'compare' => '=');
@@ -151,9 +154,11 @@ add_action('pre_get_terms', static function($q) {
   $ids[]=(int)$term->term_id;
  }
  $allowed=$ids;$existing=$q->query_vars['include']??[];
- $prior=$existing?wp_parse_id_list($existing):[];
- if ($existing)$ids=array_values(array_intersect($ids,$prior));
- $q->query_vars['include']=$ids?:[0];
+ $prior=wp_parse_id_list($existing);
+    if ($existing!==[] && $existing!=='' && $existing!==null && $existing!==false)
+        $ids=array_values(array_intersect($ids,$prior));
+    $ids=array_values(array_diff($ids,wp_parse_id_list($q->query_vars['exclude']??[])));
+    $q->query_vars['include']=$ids?:[0];
  if(function_exists('has_action')&&has_action('mad4b/native_wp_policy/scope')){
   try{do_action('mad4b/native_wp_policy/scope',$q,'home_destination_include.v1',$prior,$allowed,$q->query_vars['include']);}catch(Throwable $e){}
  }
@@ -239,9 +244,11 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
     $ids = mad4b_destination_related_scope($current, $mode);
     $allowed=$ids;
     $existing = $q->final_query['include'] ?? [];
-    $prior=$existing?wp_parse_id_list($existing):[];
-    if ($existing) $ids = array_values(array_intersect($ids, $prior));
-    $q->final_query['include'] = $ids ?: [0];
+    $prior=wp_parse_id_list($existing);
+    if ($existing!==[] && $existing!=='' && $existing!==null && $existing!==false)
+        $ids=array_values(array_intersect($ids,$prior));
+    $ids=array_values(array_diff($ids,wp_parse_id_list($q->final_query['exclude']??[])));
+    $q->final_query['include']=$ids?:[0];
     if(function_exists('has_action')&&has_action('mad4b/native_query_policy/include_scope')){
         try{do_action('mad4b/native_query_policy/include_scope',$q,'destination_related_scope.v1',$prior,$allowed,$q->final_query['include']);}catch(Throwable $e){}
     }
@@ -378,8 +385,10 @@ if (!function_exists('mad4b_tour_destination_scope')) {
 if (!function_exists('mad4b_tour_destination_query_args')) {
     function mad4b_tour_destination_query_args(array $args, $context, string $role, ?array &$scope_evidence=null): array {
         $ids = mad4b_tour_destination_scope($context, $role);
-        $allowed=$ids;$prior=!empty($args['include'])?wp_parse_id_list($args['include']):[];
-        if (!empty($args['include'])) $ids = array_values(array_intersect($ids, $prior));
+        $allowed=$ids;$existing=$args['include']??[];$prior=wp_parse_id_list($existing);
+        if ($existing!==[] && $existing!=='' && $existing!==null && $existing!==false)
+            $ids=array_values(array_intersect($ids,$prior));
+        $ids=array_values(array_diff($ids,wp_parse_id_list($args['exclude']??[])));
         $scope_evidence=['prior'=>$prior,'allowed'=>$allowed];
         // The exact object membership has already been resolved; native object_ids would exclude ancestors.
         unset($args['object_ids']);
