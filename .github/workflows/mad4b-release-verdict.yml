@@ -2262,6 +2262,17 @@ jobs:
             gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$readback"
             cmp "$out/$name" "$readback/$name"
           done
+          # Reconsume the permanent evidence as a downstream release observer.
+          # This verifies the canonical signer and original package, not a new
+          # provider certificate or WordPress installation permission.
+          for name in "${evidence[@]}"; do
+            python3 -m tools.master_component_certification_intake \
+              --published-historical-evidence "$readback/$name" \
+              --published-assets-dir "$readback" --master "$SOURCE_SHA" \
+              > "$readback/$name.inspection.json"
+            jq -e '.signature_verified == true and .deployment_authorized == false and .provider_certificate_issued == false' \
+              "$readback/$name.inspection.json" >/dev/null
+          done
 
   attest-first-party-dfsb:
     name: Bind DFSB review package to master release verdict
