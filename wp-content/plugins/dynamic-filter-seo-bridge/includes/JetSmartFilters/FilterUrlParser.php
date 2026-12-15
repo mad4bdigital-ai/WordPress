@@ -34,7 +34,7 @@ final class FilterUrlParser {
 		$queryState = $this->classifyQueryParams( $query );
 		$empty = array_merge( array(
 			'active' => false, 'request_path' => $path, 'archive_path' => '', 'archive' => '', 'provider' => '', 'query_id' => '',
-			'filters' => array(), 'unknown_filters' => array(), 'malformed' => array(), 'duplicates' => array(),
+			'filters' => array(), 'filter_values' => array(), 'filter_operators' => array(), 'multi_value_filters' => array(), 'unknown_filters' => array(), 'malformed' => array(), 'duplicates' => array(),
 		), $queryState );
 
 		$jsfPos = strpos( $path, '/jsf/' );
@@ -56,7 +56,7 @@ final class FilterUrlParser {
 
 		$taxString = trim( substr( $path, $taxPos + strlen( '/tax/' ) ), '/' );
 		$pairs = '' !== $taxString ? explode( ';', $taxString ) : array();
-		$filters = array(); $unknown = array(); $malformed = array(); $duplicates = array();
+		$filters = array(); $values = array(); $operators = array(); $multi = array(); $unknown = array(); $malformed = array(); $duplicates = array();
 		if ( '' === $provider ) { $malformed[] = 'missing_provider'; }
 		if ( '' === $queryId ) { $malformed[] = 'missing_or_invalid_query_id'; }
 		$allowed = $this->allowedTaxonomies();
@@ -66,17 +66,37 @@ final class FilterUrlParser {
 			if ( false === strpos( $pair, ':' ) ) { $malformed[] = sanitize_text_field( $pair ); continue; }
 			list( $taxonomyRaw, $slugRaw ) = explode( ':', $pair, 2 );
 			$taxonomy = sanitize_key( $taxonomyRaw );
-			if ( preg_match( '/[,\+|]/', $slugRaw ) ) {
-				$malformed[] = 'multi_value:' . $taxonomy;
-				continue;
+			// JetSmartFilters uses comma-separated terms, optionally ending
+			// with operator_AND or operator_IN. Never treat a marker as a slug.
+			$items = explode( ',', $slugRaw );
+			$operator = 'IN';
+			$last = end( $items );
+			if ( in_array( $last, array( 'operator_AND', 'operator_IN' ), true ) ) {
+				$operator = substr( array_pop( $items ), strlen( 'operator_' ) );
 			}
-			$slug = sanitize_title( $slugRaw );
-			if ( '' === $taxonomy || '' === $slug ) { $malformed[] = sanitize_text_field( $pair ); continue; }
+			if ( ! $items || count( $items ) > 20 || ( strlen( $slugRaw ) > 500 ) ) {
+				$malformed[] = 'term_list_invalid:' . $taxonomy; continue;
+			}
+			$slugs = array();
+			foreach ( $items as $item ) {
+				if ( '' === trim( $item ) || preg_match( '/[\+|\/:]/', $item ) || 0 === stripos( $item, 'operator_' ) ) {
+					$malformed[] = 'term_list_invalid:' . $taxonomy; continue 2;
+				}
+				$slug = sanitize_title( $item );
+				if ( '' === $slug ) { $malformed[] = 'term_list_invalid:' . $taxonomy; continue 2; }
+				$slugs[] = $slug;
+			}
+			$slugs = array_values( array_unique( $slugs ) );
+			$slug = $slugs[0];
+			if ( '' === $taxonomy ) { $malformed[] = sanitize_text_field( $pair ); continue; }
 			if ( isset( $filters[ $taxonomy ] ) || isset( $unknown[ $taxonomy ] ) ) {
 				$duplicates[ $taxonomy ] = $slug; $malformed[] = 'duplicate:' . $taxonomy; continue;
 			}
 			if ( ! in_array( $taxonomy, $allowed, true ) ) { $unknown[ $taxonomy ] = $slug; continue; }
 			$filters[ $taxonomy ] = $slug;
+			$values[ $taxonomy ] = $slugs;
+			$operators[ $taxonomy ] = $operator;
+			if ( count( $slugs ) > 1 ) { $multi[] = $taxonomy; }
 		}
 
 		return array_merge( array(
@@ -87,6 +107,9 @@ final class FilterUrlParser {
 			'provider' => $provider,
 			'query_id' => $queryId,
 			'filters' => $filters,
+			'filter_values' => $values,
+			'filter_operators' => $operators,
+			'multi_value_filters' => $multi,
 			'unknown_filters' => $unknown,
 			'malformed' => array_values( array_unique( $malformed ) ),
 			'duplicates' => $duplicates,
