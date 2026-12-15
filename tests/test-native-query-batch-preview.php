@@ -31,4 +31,21 @@ namespace {
  $bad=$input;$bad['schema_sha256']=str_repeat('0',64);check($c::plan_batch($bad)->code==='query_schema_stale','stale schema rejected');
  $bad=$input;$bad['patches'][0]['value']=['a'];check($c::plan_batch($bad)->code==='query_complex_value_unqualified','complex value rejected');
  $GLOBALS['admin']=false;check($c::plan_batch($input)->code==='query_access_denied','permission preserved');
+
+ // Exercise the actual adapter registration, not a parallel schema fixture.
+ function wp_register_ability($name,$args){$GLOBALS['abilities'][$name]=$args;}
+ require_once __DIR__.'/../wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-adapter-base.php';
+ require_once __DIR__.'/../wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php';
+ $adapter=new MAD4B_SCP_JetEngine_Adapter;
+ $adapter->register_abilities();
+ $name='jetengine/query-batch-plan';$ability=$GLOBALS['abilities'][$name];
+ check(in_array($name,$adapter->ability_names()['read'],true)&&!in_array($name,$adapter->ability_names()['admin'],true),'batch read catalog');
+ check($ability['meta']['annotations']['readonly']===true&&$ability['meta']['annotations']['destructive']===false&&$ability['meta']['mcp']['surface']==='read'&&!$ability['meta']['public']&&!$ability['meta']['show_in_rest']&&!isset($ability['meta']['mcp']['mad4b_reversible_contract']),'private nonauthorizing registration');
+ $schema=$ability['input_schema'];$patches=$schema['properties']['patches'];
+ check($schema['additionalProperties']===false&&$patches['minItems']===1&&$patches['maxItems']===32&&$patches['items']['additionalProperties']===false&&$patches['items']['required']===['path','value'],'bounded strict input schema');
+ $GLOBALS['admin']=true;
+ check(call_user_func($ability['permission_callback'])===true&&call_user_func($ability['execute_callback'],$input)===$public&&$m->data->rows===$before,'registered callback digest only');
+ $GLOBALS['admin']=false;
+ check(call_user_func($ability['permission_callback'])===false&&call_user_func($ability['execute_callback'],$input)->code==='query_access_denied','registered callback denies nonadmin');
+
 }
