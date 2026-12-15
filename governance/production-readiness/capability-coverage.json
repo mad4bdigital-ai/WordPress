@@ -36837,6 +36837,105 @@
       "prior_source_blob_sha": "2933d94e5ad08e7ce3607e4528dbe8d5b82da4d5"
     },
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "56d6d7f19c26b7045beb51bbf1d653f3dab2daee",
+      "prior_source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact numeric bootstrap successor, two markers changed only.",
+      "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
+      "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "199afba27f2b2df2c6cc3b6a6a881088665cb332",
+      "prior_source_blob_sha": "98c541f26a7eff7c4125b131d22c1da5656bf798",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Package-only records preserve existing required behavioral providers. Exact original signed release, source registry pins, archive hash, size and full file manifest are checked by CI; existing package planner and write policy, staging admission and rollback are retained. Hermetic tests verify four native identities, rejected mismatches and unchanged behavioral scope.",
+      "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
+      "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-contracts.php",
+      "source_blob_sha": "a99dd074591868ebe0559e76fa970be3b0577146",
+      "prior_source_blob_sha": "aeda03b7967e2b8f1b2775cc286eecefda7a478e",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Package-only records preserve existing required behavioral providers. Exact original signed release, source registry pins, archive hash, size and full file manifest are checked by CI; existing package planner and write policy, staging admission and rollback are retained. Hermetic tests verify four native identities, rejected mismatches and unchanged behavioral scope.",
+      "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
+      "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-plugin-package.php",
+      "source_blob_sha": "3d8471f981e522e2b86b50b73d5ad3f5ac993fe9",
+      "prior_source_blob_sha": "08abed9f7ef5f82d6aa07c6d9abb6cf2adf8114f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php"
+      ],
+      "owner_role": "Technical CI-only source self-review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Package-only records preserve existing required behavioral providers. Exact original signed release, source registry pins, archive hash, size and full file manifest are checked by CI; existing package planner and write policy, staging admission and rollback are retained. Hermetic tests verify four native identities, rejected mismatches and unchanged behavioral scope.",
+      "coverage_reuse_rationale": "Existing update, integrity and runtime authorization controls remain binding; no site grant, production permission or behavioral certification is created.",
+      "execution_note": "Local hermetic registry and native route tests passed. Canonical signed asset verification and final-head CI remain required. No independent owner approval claimed."
+    },
+    {
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -36879,8 +36978,8 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "56d6d7f19c26b7045beb51bbf1d653f3dab2daee",
-      "prior_source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
+      "source_blob_sha": "4475a8eb055a111a29dfcc5a76908efd9d1ed401",
+      "prior_source_blob_sha": "56d6d7f19c26b7045beb51bbf1d653f3dab2daee",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -36890,7 +36989,7 @@
         "tests/test_control_plane_bootstrap_version_successor.py",
         "tests/native_runtime_diagnostics_contract.py"
       ],
-      "review_rationale": "Exact version-marker-only successor 0.4.185 to 0.4.186 after master sync. Full byte comparison and version regression; immutable archives preserved.",
+      "review_rationale": "Exact version-marker-only successor 0.4.186 to 0.4.187 after master synchronization. Full byte comparison; immutable archives preserved.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,

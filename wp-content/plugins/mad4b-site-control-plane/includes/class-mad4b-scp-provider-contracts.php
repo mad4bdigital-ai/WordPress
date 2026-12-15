@@ -22,6 +22,58 @@ final class MAD4B_SCP_Provider_Contracts {
 		return self::$contracts;
 	}
 
+	/** Exact first-party package identity is not a runtime provider capability.
+	 * Keep optional packages out of all(), required_providers(), and behavioral profiles.
+	 * The bundled catalog is verified against signed Master release evidence in CI.
+	 */
+	public static function package_inventory() {
+		$contracts = self::all();
+		$path = MAD4B_SCP_DIR . 'config/certified-providers.json';
+		$sources_path = MAD4B_SCP_DIR . 'config/cross-plugin-sources.json';
+		if ( ! is_readable( $path ) || ! is_readable( $sources_path ) ) return $contracts;
+		$raw = file_get_contents( $path );
+		$sources_raw = file_get_contents( $sources_path );
+		$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		$sources = is_string( $sources_raw ) ? json_decode( $sources_raw, true ) : null;
+		if ( ! is_array( $data ) || 'mad4b.site-control-plane.certified-providers.v1' !== ( $data['contract'] ?? '' ) || ! is_array( $sources ) || 'mad4b.cross-plugin-sources.v1' !== ( $sources['contract'] ?? '' ) ) return $contracts;
+		$rows = $data['package_only_providers'] ?? array();
+		if ( ! is_array( $rows ) || ! is_array( $sources['sources'] ?? null ) ) return $contracts;
+		foreach ( $rows as $id => $row ) {
+			if ( ! is_string( $id ) || isset( $contracts[ $id ] ) || ! is_array( $row ) || ! self::valid_package_only( $id, $row, $sources['sources'] ) ) continue;
+			$contracts[ $id ] = $row;
+		}
+		return $contracts;
+	}
+
+	public static function package_contract( $provider ) {
+		$contracts = self::package_inventory();
+		return isset( $contracts[ $provider ] ) && is_array( $contracts[ $provider ] ) ? $contracts[ $provider ] : array();
+	}
+
+	private static function valid_package_only( $id, array $row, array $sources ) {
+		if ( ! preg_match( '/^[a-z][a-z0-9-]*$/D', $id ) || 0 === strpos( $id, 'security-' ) || in_array( $id, array( 'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge', 'etg-dynamic-filter-seo-bridge', 'mad4b' ), true ) ) return false;
+		if ( 'first_party_package_only' !== ( $row['contract_mode'] ?? '' ) || false !== ( $row['runtime_capability_certified'] ?? null ) || false !== ( $row['production_authorized'] ?? null ) || false !== ( $row['site_write_authorized'] ?? null ) ) return false;
+		$source = $row['source_commit_sha'] ?? '';
+		$sha = $row['archive_sha256'] ?? '';
+		$version = $row['version'] ?? '';
+		$plugin = $row['plugin_file'] ?? '';
+		if ( ! is_string( $source ) || ! preg_match( '/^[a-f0-9]{40}$/D', $source ) || ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{64}$/D', $sha ) || ! is_string( $version ) || ! preg_match( '/^[0-9]+[.][0-9]+[.][0-9]+$/D', $version ) || ! is_string( $plugin ) || ! preg_match( '#^' . preg_quote( $id, '#' ) . '/[A-Za-z0-9._-]+[.]php$#D', $plugin ) || ! is_int( $row['archive_bytes'] ?? null ) || $row['archive_bytes'] < 1 ) return false;
+		$asset = 'mad4b-component-' . $id . '-' . $source . '-' . $sha . '.zip';
+		if ( $asset !== ( $row['archive'] ?? '' ) || 'first_party_master_release:' . $source !== ( $row['certification_authority'] ?? '' ) || ! is_string( $row['evidence_asset'] ?? null ) || ! preg_match( '/^mad4b-component-history-' . preg_quote( $id, '/' ) . '-' . $source . '-[a-f0-9]{64}[.]zip$/D', $row['evidence_asset'] ) || ! is_string( $row['signer_master_sha'] ?? null ) || ! preg_match( '/^[a-f0-9]{40}$/D', $row['signer_master_sha'] ) ) return false;
+		$files = $row['critical_files'] ?? null;
+		if ( ! is_array( $files ) || ! isset( $files[ substr( $plugin, strlen( $id ) + 1 ) ] ) ) return false;
+		foreach ( $files as $path => $digest ) {
+			if ( ! is_string( $path ) || '' === $path || '/' === $path[0] || false !== strpos( $path, '..' ) || false !== strpos( $path, chr(92) ) || ! is_string( $digest ) || ! preg_match( '/^[a-f0-9]{64}$/D', $digest ) ) return false;
+		}
+		$matched = 0;
+		foreach ( $sources as $candidate ) {
+			if ( ! is_array( $candidate ) || $id !== ( $candidate['id'] ?? '' ) ) continue;
+			if ( $id !== ( $candidate['provider_id'] ?? '' ) || 'mad4bdigital-ai/WordPress' !== ( $candidate['repository'] ?? '' ) || 'github-master-package.v1' !== ( $candidate['build_contract'] ?? '' ) || 'source_reviewed_artifact_pending' !== ( $candidate['review_state'] ?? '' ) || $plugin !== ( $candidate['plugin_file'] ?? '' ) || $version !== ( $candidate['candidate_artifact_version'] ?? '' ) || $source !== ( $candidate['candidate_source_commit_sha'] ?? '' ) || $sha !== ( $candidate['candidate_archive_sha256'] ?? '' ) || 'wp-content/plugins/' . $id !== ( $candidate['plugin_subdirectory'] ?? '' ) || 'REVIEW_ONLY_SOURCE_PINNED' !== ( $candidate['candidate_state'] ?? '' ) || 'pending' !== ( $candidate['package_certification'] ?? '' ) || ! is_array( $candidate['environments'] ?? null ) || ! in_array( 'staging', $candidate['environments'], true ) ) return false;
+			$matched++;
+		}
+		return 1 === $matched;
+	}
+
 	private static function profiles() {
 		if ( null !== self::$profiles ) return self::$profiles;
 		$path = MAD4B_SCP_DIR . 'config/certified-provider-profiles.json';
