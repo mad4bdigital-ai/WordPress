@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, prepare_historical_distribution, inspect_historical_distribution, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, prepare_historical_distribution, inspect_historical_distribution, observe_first_party_catalog, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -693,6 +693,35 @@ class IndependentHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid historical distribution paths'):
             prepare_historical_distribution(self.repo, export, bundle, out, master=self.master)
 
+    def test_catalog_observation_requires_exact_baseline_and_critical_bytes(self):
+        identity, _ = self.native_plan_fixture()
+        path = self.repo / 'wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        def observe(rows):
+            self.advance(path, json.dumps({'contract': 'mad4b.site-control-plane.certified-providers.v1',
+                                            'providers': rows}).encode())
+            return observe_first_party_catalog(self.repo, self.master, identity, self.package)
+        self.assertEqual(observe({})['blockers'], ['provider_contract_missing'])
+        asset = 'mad4b-component-' + self.slug + '-' + self.source + '-' + identity['archive_sha256'] + '.zip'
+        row = {k: identity[k] for k in ('plugin_file', 'version', 'archive_sha256', 'archive_bytes')}
+        row.update(archive=asset, certification_authority='first_party_master_release:' + self.source,
+                   package_url='https://github.com/mad4bdigital-ai/WordPress/releases/download/mad4b-site-control-plane-update-channel/' + asset,
+                   critical_files={'main.php': hashlib.sha256(self.data).hexdigest()})
+        good = observe({self.slug: row})
+        self.assertEqual(good['blockers'], [])
+        self.assertTrue(good['baseline_metadata_matches'])
+        self.assertTrue(good['critical_file_hashes_match'])
+        self.assertFalse(good['provider_certificate_issued'])
+        self.assertFalse(good['deployment_authorized'])
+        self.assertFalse(good['authorizing'])
+        self.assertEqual(observe({self.slug: dict(row, version='1.0.0')})['blockers'],
+                         ['exact_version_profile_review_required'])
+        self.assertIn('baseline_package_url_mismatch', observe({self.slug: dict(row, package_url='https://example.invalid/x.zip')})['blockers'])
+        self.assertIn('critical_file_hash_mismatch', observe({self.slug: dict(row, critical_files={'main.php': 'a'*64})})['blockers'])
+        self.assertIn('critical_file_inventory_missing', observe({self.slug: dict(row, critical_files={})})['blockers'])
+        self.advance(path, b'{invalid json')
+        self.assertEqual(observe_first_party_catalog(self.repo, self.master, identity, self.package)['blockers'], ['provider_catalog_invalid'])
+
     def test_permanent_historical_evidence_survives_unrelated_master_advance(self):
         export, result = self.historical_export_fixture()
         self.assertTrue(result['all_candidates_verified'], result)
@@ -719,6 +748,8 @@ class IndependentHandoffTests(unittest.TestCase):
             identity, native = self.native_plan_fixture()
             inspection = inspect_historical_distribution(self.repo, evidence, out, master=master, native_plan=native)
             self.assertEqual(inspection['provider_identity'], identity)
+            self.assertFalse(inspection['provider_catalog_observation']['authorizing'])
+            self.assertEqual(inspection['provider_catalog_observation']['blockers'], ['provider_catalog_unavailable'])
             comparison = inspection['native_update_plan_comparison']
             self.assertTrue(comparison['artifact_matches'])
             self.assertFalse(comparison['deployment_authorized'])
