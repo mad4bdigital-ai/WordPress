@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import zipfile
 
-from tools.independent_component_handoff import header
+from tools.independent_component_handoff import bind, header
 
 REVIEW = Path(__file__).with_name('mad4b-cross-plugin-certification-review.py')
 spec = importlib.util.spec_from_file_location('cross_plugin_certification_review', REVIEW)
@@ -83,14 +83,92 @@ def prepare(repo, registry, package, verdict, *, slug, source, master, version, 
             'mutation_performed': False, 'deployment_authorized': False}
 
 
+
+def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
+    """Automatically reuse exact Master verdict evidence for every ordinary component.
+
+    The verdict and origin/master must be independently retrieved by the existing
+    trusted release observer. No registry pin or human re-review is needed to
+    collect this evidence. It is not a provider certificate or install approval.
+    Specialized package lanes retain their original verification contracts.
+    """
+    verdict, packages_dir = Path(verdict), Path(packages_dir)
+    if verdict.is_symlink() or not verdict.is_file():
+        raise ValueError('regular verdict required')
+    if packages_dir.is_symlink() or not packages_dir.is_dir():
+        raise ValueError('regular package directory required')
+    raw = verdict.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != verdict_digest:
+        raise ValueError('verdict digest mismatch')
+    doc = json.loads(raw)
+    if (doc.get('contract') != 'mad4b.repository-release-verdict.v1'
+            or doc.get('owner_attestation_required_for_exact_head') is not False
+            or doc.get('repository_merge_gate_ready') is not True
+            or doc.get('repository_governance_ready') is not True
+            or doc.get('production_authorized') is not False):
+        raise ValueError('master verdict not eligible for review')
+    rows = doc.get('component_release_evidence')
+    errors = doc.get('component_release_errors', {})
+    if not isinstance(rows, dict) or not isinstance(errors, dict):
+        raise ValueError('invalid component evidence inventory')
+    specialized = {'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge'}
+    if set(errors) - specialized:
+        raise ValueError('unresolved component release evidence errors')
+    import re
+    result = {}
+    for slug, row in sorted(rows.items()):
+        if slug in specialized:
+            continue
+        if (not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
+                or not isinstance(row, dict)
+                or not re.fullmatch(r'(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)', row.get('version') or '')):
+            raise ValueError('invalid component identity')
+        version = row['version']
+        package = packages_dir / f'{slug}-{version}.zip'
+        if package.is_symlink() or not package.is_file():
+            raise ValueError('exact official package missing: ' + slug)
+        if not 0 < package.stat().st_size <= review.MAX_COMPRESSED:
+            raise ValueError('invalid archive byte budget')
+        with zipfile.ZipFile(package) as z:
+            entries = z.infolist()
+            if len(entries) > review.MAX_ENTRIES or sum(x.file_size for x in entries) > review.MAX_UNCOMPRESSED:
+                raise ValueError('archive inventory exceeds review budget')
+        handoff = bind(repo, package, verdict, slug=slug,
+                       source=doc['source_commit_sha'], master=master,
+                       version=version, verdict_digest=verdict_digest)
+        result[slug] = handoff
+    return {
+        'contract': 'mad4b.automatic-master-component-evidence.v1',
+        'observed_master_sha': master,
+        'repository_verdict_sha256': verdict_digest,
+        'components': result,
+        'specialized_lanes': sorted((set(rows) | set(errors)) & specialized),
+        'manual_evidence_review_required': False,
+        'deployment_authorized': False,
+        'production_authorized': False,
+        'mutation_performed': False,
+    }
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
-    for key in ('registry','package','verdict'):
-        p.add_argument('--' + key, type=Path, required=True)
-    for key in ('slug','source','master','version','verdict-digest'):
+    for key in ('registry','package','packages-dir'):
+        p.add_argument('--' + key, type=Path)
+    p.add_argument('--verdict', type=Path, required=True)
+    for key in ('master','verdict-digest'):
         p.add_argument('--' + key, required=True)
+    for key in ('slug','source','version'):
+        p.add_argument('--' + key)
     a = p.parse_args()
+    manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.packages_dir:
+        if any(manual):
+            p.error('--packages-dir cannot be combined with single-package arguments')
+        print(json.dumps(prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
+                                    verdict_digest=a.verdict_digest), sort_keys=True))
+        return
+    if not all(manual):
+        p.error('single-package mode requires registry, package, slug, source and version')
     print(json.dumps(prepare(a.repo, a.registry, a.package, a.verdict, slug=a.slug,
                              source=a.source, master=a.master, version=a.version,
                              verdict_digest=a.verdict_digest), sort_keys=True))
