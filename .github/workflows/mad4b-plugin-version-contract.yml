@@ -63,6 +63,7 @@ jobs:
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php early-bootstrap
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php disabled
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php existing
+          php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php native
           php wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/fluent-woo-age-continuity-hermetic.php package
