@@ -121,3 +121,25 @@ foreach(['AND','IN'] as $op){
 $ajaxState=$ajaxParser->parse(['provider'=>'jet-engine','query_id'=>'tours_query_archive','archive_path'=>'/tours-and-activities/','current_query'=>['_tax_query_tour-styles'=>['city-tours','historical-tours','operator_AND','operator_IN']]]);
 expect_same(false,$ajaxState['filtered_query_complete'],'duplicate operator cannot be counted');
 fwrite(STDOUT,"Native AJAX operator and child-term parity smoke tests passed.\n");
+
+$routeBase='/de/tours-and-activities/jsf/jet-engine:tours_query_archive/';
+$tax='tax/tour-styles:city-tours,historical-tours,operator_AND';
+$date='meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:2026.12.20-2026.12.25';
+foreach([$tax.'/'.$date,$date.'/'.$tax,$tax.'/'.$date.'/pagenum/3',$tax.'/sort/orderby:date;order:DESC'] as $suffix){
+ $s=$parser->parse($routeBase.$suffix.'/');
+ expect_same([], $s['malformed'],'mixed native route grammar');
+ expect_same(['city-tours','historical-tours'],$s['filter_values']['tour-styles'],'mixed route keeps full taxonomy terms');
+ expect_same('AND',$s['filter_operators']['tour-styles'],'mixed route retains native operator');
+ expect_same(true,!empty($s['native_route_segments']),'non-tax state remains explicit');
+ expect_same(true,!empty($s['unsupported_query_params']),'non-tax state cannot publish as tax-only');
+}
+$s=$parser->parse($routeBase.$date.'/');
+expect_same([], $s['malformed'],'date-only native route');
+expect_same([], $s['filters'],'date-only route does not invent taxonomy');
+expect_same('meta',$s['native_route_segments'][0]['kind'],'date source stays native meta');
+$s=$parser->parse($routeBase.$tax.'/pagenum/3/');
+expect_same(3,$s['pagination_page'],'native page offset discovered');
+foreach([$tax.'/pagenum/0',$tax.'/pagenum/abc',$tax.'/date',$tax.'/tax/tour-types:day-tours',$tax.'/unknown/value'] as $suffix){
+ expect_same(true,!empty($parser->parse($routeBase.$suffix.'/')['malformed']),'reject malformed native route '.$suffix);
+}
+fwrite(STDOUT,"Native mixed-route date/sort/pagination isolation smoke tests passed.\n");
