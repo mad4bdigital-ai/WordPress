@@ -194,6 +194,43 @@ class IndependentHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'critical check'):
             self.automatic()
 
+    def test_provider_identity_derived_from_exact_entry_and_archive(self):
+        row = self.automatic()['components'][self.slug]['provider_identity']
+        self.assertEqual(row['provider_id'], self.slug)
+        self.assertEqual(row['plugin_file'], self.slug + '/main.php')
+        self.assertEqual(row['archive'], self.package.name)
+        self.assertEqual(row['archive_sha256'], hashlib.sha256(self.package.read_bytes()).hexdigest())
+        self.assertEqual(row['archive_bytes'], self.package.stat().st_size)
+        self.assertEqual(row['source_commit_sha'], self.source)
+        files = {'main.php': hashlib.sha256(self.data).hexdigest()}
+        self.assertEqual(row['file_manifest_sha256'], hashlib.sha256(
+            json.dumps(files, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
+        self.assertEqual(row['file_count'], 1)
+        self.assertTrue(row['evidence_only'])
+        self.assertFalse(row['provider_certificate_issued'])
+        self.assertFalse(row['authorizing'])
+
+    def test_provider_identity_separates_multiple_component_entries(self):
+        slug = 'mad4b-platform'
+        path = self.repo / 'wp-content/plugins' / slug
+        path.mkdir(parents=True)
+        entry = path / 'platform.php'
+        data = b'<?php\n/**\n * Plugin Name: Platform fixture\n * Version: 1.0.1\n */\n'
+        self.advance(entry, data)
+        self.source = self.master
+        self.v['source_commit_sha'] = self.source
+        first = self.v['component_release_evidence'][self.slug]
+        first['source_commit_sha'] = self.source
+        archive = self.repo / (slug + '-1.0.1.zip')
+        with zipfile.ZipFile(archive, 'w') as z:
+            z.writestr(slug + '/platform.php', data)
+        self.v['component_release_evidence'][slug] = dict(first, archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+        components = self.automatic()['components']
+        self.assertEqual(set(components), {self.slug, slug})
+        self.assertEqual(components[slug]['provider_identity']['plugin_file'], slug + '/platform.php')
+        self.assertNotEqual(components[slug]['provider_identity']['plugin_file'],
+                            components[self.slug]['provider_identity']['plugin_file'])
+
     def test_original_retrieval_roundtrip(self):
         self.observe()
         dest = self.repo / 'retrieved'
