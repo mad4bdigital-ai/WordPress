@@ -40,7 +40,7 @@ class DfsbCountQueryFixture {
     public $id = 5;
     public $query_id = 'tours_query_archive';
     public function setup_query() {}
-    public function set_filtered_prop($key, $value) {}
+    public function set_filtered_prop($key, $value) { $GLOBALS['dfsb_count_props'][$key]=$value; }
     public function get_items_total_count() { return 31; }
 }
 require_once $root . '/includes/SEO/JetEngineResultCountAdapter.php';
@@ -98,3 +98,26 @@ etg_result_count_expect(!$adapter->resolve($unobserved)['authoritative'],'no ser
 $syntheticMulti=$multi+['synthetic'=>true];
 etg_result_count_expect(!$adapter->resolve($syntheticMulti)['authoritative'],'synthetic multi-state cannot borrow ambient count');
 echo "Native multi-term direct count identity regression passed.\n";
+
+function apply_filters($hook,$value,...$args){
+ if($hook==='dfsb_commerce_date_count_projection')return $GLOBALS['dfsb_date_projection']??$value;
+ return $value;
+}
+$dateContext=$multi+['commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>'2026-12-20'],'language'=>'en','unsupported_query_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>'2026-12-20']];
+$GLOBALS['dfsb_date_projection']=['contract'=>'mad4b.date-count-projection.v1','language'=>'en','post_ids'=>[11,12],'authorizing'=>false,'booking_authorized'=>false];
+$GLOBALS['dfsb_ambient_fixture']->request=$native;
+$r=$adapter->resolveCommerceDate($dateContext);
+etg_result_count_expect($r['authoritative']&&$GLOBALS['dfsb_count_props']['post__in']===[11,12],'direct canonical date intersects native count');
+$ajaxDate=$dateContext+['ajax_only'=>true,'provider_observation_matches_state'=>true,'unsupported_filter_props'=>['commerce_date_intent_unqualified']];
+$r=$adapter->resolveCommerceDate($ajaxDate,['tax_query'=>[['taxonomy'=>'destinations','terms'=>[1,2]]]]);
+etg_result_count_expect($r['authoritative'],'explicit AJAX date projection');
+$GLOBALS['dfsb_date_projection']['post_ids']=[];
+etg_result_count_expect($adapter->resolveCommerceDate($ajaxDate,['tax_query'=>[]])['authoritative']&&$GLOBALS['dfsb_count_props']['post__in']===[PHP_INT_MAX],'empty eligibility must not broaden query');
+$GLOBALS['dfsb_date_projection']['language']='de';
+etg_result_count_expect(!$adapter->resolveCommerceDate($ajaxDate,['tax_query'=>[]])['authoritative'],'wrong projection locale rejected');
+$GLOBALS['dfsb_date_projection']['language']='en';
+etg_result_count_expect(!$adapter->resolveCommerceDate(array_replace($ajaxDate,['unsupported_filter_props'=>['commerce_date_intent_unqualified','native_meta_query']]),['tax_query'=>[]])['authoritative'],'additional unqualified filter rejected');
+etg_result_count_expect(!$adapter->resolveCommerceDate($dateContext+['synthetic'=>true])['authoritative'],'synthetic date count denied');
+unset($GLOBALS['dfsb_date_projection']);
+etg_result_count_expect(!$adapter->resolveCommerceDate($dateContext)['authoritative'],'missing provider cannot inherit count');
+echo "Commerce canonical date count projection regression passed.\n";
