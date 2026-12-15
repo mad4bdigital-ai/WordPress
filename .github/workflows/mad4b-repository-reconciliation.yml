@@ -1,0 +1,38 @@
+name: MAD4B Repository Reconciliation Evidence
+on:
+  pull_request:
+    paths:
+      - 'tools/repository_branch_inventory.py'
+      - 'tests/test_repository_branch_inventory.py'
+      - '.github/workflows/mad4b-repository-reconciliation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test inventory contract
+        run: python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
+      - name: Record exact-ref branch and plugin evidence
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            python3 tools/repository_branch_inventory.py --base "$PR_BASE" --ref "$PR_HEAD" > repository-branch-inventory.json
+          else
+            python3 tools/repository_branch_inventory.py --base refs/remotes/origin/master > repository-branch-inventory.json
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repository-branch-inventory
+          path: repository-branch-inventory.json
+          if-no-files-found: error

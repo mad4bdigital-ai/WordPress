@@ -67,6 +67,36 @@ class BranchInventoryTests(unittest.TestCase):
         self.assertEqual(row['state'], 'BRANCH_DELTA_REPRESENTED')
         self.assertFalse(row['retirement_authorized'])
 
+    def test_plugin_census_single_file_and_unknown_entrypoint(self):
+        self.put('wp-content/plugins/single.php', '<?php\n/*\n * Plugin Name: Single\n * Version: 2.0.0\n */\n')
+        self.put('wp-content/plugins/unknown/data.json', '{}')
+        self.save('more plugins')
+        report = self.inv.report('master', self.inv.refs())
+        self.assertEqual(report['base_plugins']['single.php']['headers'][0]['version'], '2.0.0')
+        self.assertEqual(report['base_plugins']['unknown']['headers'], [])
+        self.assertIn('refs/heads/master', report['branches'])
+
+    def test_exact_tree_equivalence_and_mu_theme_scope(self):
+        self.git('checkout', 'candidate')
+        self.put('wp-content/mu-plugins/owner.php', '<?php')
+        self.put('wp-content/themes/brand/style.css', 'body {}')
+        self.save('branch content')
+        self.git('checkout', 'master')
+        self.put('wp-content/mu-plugins/owner.php', '<?php')
+        self.put('wp-content/themes/brand/style.css', 'body {}')
+        self.save('master equivalent')
+        row = self.report()
+        self.assertEqual(row['state'], 'EXACT_TREE_EQUIVALENT')
+        self.assertEqual({p['scope'] for p in row['paths']}, {'mu-plugin', 'theme'})
+
+    def test_shallow_repository_refused(self):
+        self.put('common.txt', 'new')
+        self.save('second commit')
+        with tempfile.TemporaryDirectory() as temp:
+            subprocess.check_output(['git', 'clone', '--depth', '1', self.root.as_uri(), temp], stderr=subprocess.STDOUT)
+            with self.assertRaisesRegex(ValueError, 'Complete Git history'):
+                Inventory(temp).report('master', {})
+
     def test_deletion_is_visible(self):
         self.git('checkout', 'candidate')
         (self.root / 'common.txt').unlink()

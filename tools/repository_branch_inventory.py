@@ -14,7 +14,7 @@ class Inventory:
         self.root = root
 
     def git(self, *args):
-        return subprocess.check_output(['git', '-C', self.root, *args])
+        return subprocess.check_output(['git', '-C', self.root, '--literal-pathspecs', *args])
 
     def commit(self, ref):
         return self.git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').decode().strip()
@@ -33,6 +33,13 @@ class Inventory:
             result[os.fsdecode(path)] = ((old_mode, old_sha), (new_mode, new_sha))
         return result
 
+    def plugin_header(self, blob, name):
+        raw = self.git('cat-file', 'blob', blob)[:8192].decode('utf-8', 'replace')
+        if not re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Plugin Name:\s*\S', raw, re.M | re.I):
+            return None
+        version = re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Version:\s*(\S+)', raw, re.M | re.I)
+        return {'entrypoint': name, 'blob': blob, 'version': version.group(1) if version else None}
+
     @lru_cache(maxsize=None)
     def plugin(self, sha, slug):
         prefix = 'wp-content/plugins/' + slug
@@ -41,7 +48,10 @@ class Inventory:
             return {'present': False, 'headers': []}
         meta = entries[0].split(b'\t', 1)[0].split()
         if meta[1] != b'tree':
-            return {'present': True, 'tree': None, 'headers': []}
+            header = (self.plugin_header(meta[2].decode(), slug)
+                      if meta[0] in (b'100644', b'100755') and slug.lower().endswith('.php') else None)
+            return {'present': True, 'tree': None, 'blob': meta[2].decode(),
+                    'headers': [header] if header else []}
         tree = meta[2].decode()
         headers = []
         for item in self.git('ls-tree', '-z', tree).split(b'\0'):
@@ -51,13 +61,27 @@ class Inventory:
             mode, kind, blob = meta.split()
             if kind != b'blob' or mode not in (b'100644', b'100755') or not name.lower().endswith(b'.php'):
                 continue
-            raw = self.git('cat-file', 'blob', blob.decode())[:8192].decode('utf-8', 'replace')
-            if not re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Plugin Name:\s*\S', raw, re.M | re.I):
-                continue
-            version = re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Version:\s*(\S+)', raw, re.M | re.I)
-            headers.append({'entrypoint': os.fsdecode(name), 'blob': blob.decode(),
-                            'version': version.group(1) if version else None})
+            header = self.plugin_header(blob.decode(), os.fsdecode(name))
+            if header:
+                headers.append(header)
         return {'present': True, 'tree': tree, 'headers': headers}
+
+    def plugin_inventory(self, sha):
+        root = self.git('ls-tree', '-z', sha, '--', 'wp-content/plugins').split(b'\0')[0]
+        if not root:
+            return {}
+        mode, kind, tree = root.split(b'\t', 1)[0].split()
+        if kind != b'tree':
+            return {}
+        names = []
+        for row in self.git('ls-tree', '-z', tree.decode()).split(b'\0'):
+            if not row:
+                continue
+            meta, name = row.split(b'\t', 1)
+            mode, kind, _ = meta.split()
+            if kind == b'tree' or (kind == b'blob' and name.lower().endswith(b'.php')):
+                names.append(os.fsdecode(name))
+        return {name: self.plugin(sha, name) for name in sorted(names)}
 
     def branch(self, master, head):
         counts = self.git('rev-list', '--left-right', '--count', master + '...' + head).decode().split()
@@ -81,10 +105,12 @@ class Inventory:
             state = ('REPRESENTED_EXACTLY' if candidate == current else
                      'CANDIDATE_ONLY' if prior == current else 'DIVERGENT_CONTENT')
             parts = PurePosixPath(path).parts
-            slug = parts[2] if len(parts) >= 4 and parts[:2] == ('wp-content', 'plugins') else None
+            slug = parts[2] if len(parts) >= 3 and parts[:2] == ('wp-content', 'plugins') else None
+            scope = ('plugin' if slug else 'mu-plugin' if parts[:2] == ('wp-content', 'mu-plugins')
+                     else 'theme' if parts[:2] == ('wp-content', 'themes') else 'repository')
             if slug:
                 slugs.add(slug)
-            paths.append({'path': path, 'state': state, 'plugin': slug,
+            paths.append({'path': path, 'state': state, 'plugin': slug, 'scope': scope,
                           'ancestor': prior, 'branch': candidate, 'master': current})
         pending = [p for p in paths if p['state'] != 'REPRESENTED_EXACTLY']
         state = ('ANCESTOR_MERGED' if ahead == 0 else 'EXACT_TREE_EQUIVALENT'
@@ -95,9 +121,12 @@ class Inventory:
                              for slug in sorted(slugs)})
 
     def report(self, base, refs):
+        if self.git('rev-parse', '--is-shallow-repository').strip() == b'true':
+            raise ValueError('Complete Git history is required for branch reconciliation')
         master = self.commit(base)
         return {'contract': 'mad4b.repository-branch-inventory.v1', 'base': master,
                 'authorizing': False, 'live_qualification': False,
+                'base_plugins': self.plugin_inventory(master),
                 'branches': {name: self.branch(master, head) for name, head in sorted(refs.items())}}
 
 
