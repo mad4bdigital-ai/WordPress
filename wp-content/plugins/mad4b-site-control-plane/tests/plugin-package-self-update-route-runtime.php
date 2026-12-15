@@ -78,6 +78,8 @@ foreach (array('sample-first-party','another-component') as $slug) {
         'certification_authority'=>'first_party_master_release:'.$source);
     if (!$guard->invoke(null,$url,$row) || !$state->invoke(null,$row)['available'])
         throw new RuntimeException('exact certified first-party release rejected');
+    if (!$guard->invoke(null,$url,array_replace($row,array('plugin_file'=>$slug.'/bootstrap.php'))))
+        throw new RuntimeException('certified alternate bootstrap rejected');
     foreach (array(
         array('certification_authority'=>''),
         array('certification_authority'=>'first_party_master_release:'.str_repeat('c',40)),
