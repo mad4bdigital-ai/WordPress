@@ -1336,6 +1336,13 @@
       "tests/mad4b-tour-origin-sync-hermetic.php"
     ]
   },
+  "e5fae6bd568a4c23869d4623d33ca092cb3051a21990e99837e656a972280f52": {
+    "reason": "Field Edit dispatches native changes after actor checks. CCT and Options text edits use declared storage handlers, many-to-many post relations validate both endpoints, and existing-query writes require the native expected hash and provider permission. Fixtures verify revision refusal, unrelated values, draft status, invalid IDs and query rejection. Source evidence only. Live MCP certification remains separate.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php"
+    ]
+  },
   "e6298cacc501a614ec5e05d2e4c685e4b8a32569a1d97a194ec7d4f88d122b81": {
     "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
     "scope": "shared_runtime",

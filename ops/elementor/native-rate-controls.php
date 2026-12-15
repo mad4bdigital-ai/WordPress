@@ -12,8 +12,11 @@ foreach($ids as $id){
   foreach($nodes as $node){
    $children=$node->elements??[];
    $walk($children);
-   if(($node->elType??'')!=='container'||count($children)!==4)continue;
-   if(array_column($children,'widgetType')!==['jet-smart-filters-select','jet-smart-filters-select','jet-smart-filters-select','jet-smart-filters-date-range'])continue;
+   if(($node->elType??'')!=='container'||count($children)<2)continue;
+   $widgets=array_column($children,'widgetType');
+   if(count($widgets)!==count($children)||array_pop($widgets)!=='jet-smart-filters-date-range'
+       ||array_unique($widgets)!==['jet-smart-filters-select'])continue;
+   $selectCount=count($widgets);
    $providers=array_unique(array_map(fn($e)=>$e->settings->query_id??'',$children));
    if(count($providers)!==1||!in_array(reset($providers),['tour_rates','tour_rates_accordion'],true))continue;
    $s=$node->settings;
@@ -26,9 +29,9 @@ foreach($ids as $id){
    array_unshift($children,$date);
    foreach($children as $i=>$child){
     $x=$child->settings;
-    $x->_element_width='initial';$x->_element_custom_width=(object)['unit'=>'%','size'=>$i?18:27,'sizes'=>[]];
+    $x->_element_width='initial';$x->_element_custom_width=(object)['unit'=>'%','size'=>$i?floor(54/$selectCount):27,'sizes'=>[]];
     $x->_flex_size='grow';$x->_element_width_mobile='initial';
-    $x->_element_custom_width_mobile=(object)['unit'=>'%','size'=>$i?44:100,'sizes'=>[]];
+    $x->_element_custom_width_mobile=(object)['unit'=>'%','size'=>$i&&$selectCount>1?44:100,'sizes'=>[]];
     if($i)$x->select_width=(object)['unit'=>'%','size'=>100,'sizes'=>[]];
    }
    $make=static function($widget,$settings)use($node,$old){
