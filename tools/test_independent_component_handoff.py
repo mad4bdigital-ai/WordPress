@@ -11,6 +11,7 @@ from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
 from tools.master_component_certification_intake import prepare, review
 from tools.dynamic_component_release_plan import plan, REGISTRY
+from tools.component_release_journal import record_verified, read_record
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -97,6 +98,90 @@ class IndependentHandoffTests(unittest.TestCase):
         self.advance(path, json.dumps(doc).encode())
         return plan(self.repo, self.repo, self.verdict, source=self.source,
                     master=self.master, verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+
+    def journal(self):
+        path = self.repo / 'journal'
+        path.mkdir(mode=0o700, exist_ok=True)
+        return record_verified(self.repo, self.repo, self.verdict, path,
+            source=self.source, master=self.master,
+            verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+
+    def test_journal_record_replay_preserves_original_bytes(self):
+        self.discover()
+        self.assertEqual(self.journal()['components'][0]['state'], 'RECORDED_REVIEW_ONLY')
+        p = self.repo / 'journal' / (self.slug + '--1.0.1.json')
+        first = p.read_bytes()
+        self.advance(self.repo / 'unrelated.txt', b'later master')
+        self.assertEqual(self.journal()['components'][0]['state'], 'ALREADY_RECORDED')
+        self.assertEqual(p.read_bytes(), first)
+        self.assertFalse(read_record(p)['deployment_authorized'])
+
+    def test_journal_corrupt_record_refused(self):
+        self.discover()
+        self.journal()
+        p = self.repo / 'journal' / (self.slug + '--1.0.1.json')
+        p.write_bytes(p.read_bytes().replace(b'"authorizing":false', b'"authorizing":true'))
+        with self.assertRaisesRegex(ValueError, 'integrity mismatch'):
+            self.journal()
+
+    def test_journal_rejects_symlink(self):
+        self.discover()
+        p = self.repo / 'journal'
+        p.symlink_to(self.repo, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'protected journal'):
+            self.journal()
+
+    def test_journal_rejects_writable_directory(self):
+        self.discover()
+        p = self.repo / 'journal'
+        p.mkdir()
+        p.chmod(0o777)
+        with self.assertRaisesRegex(ValueError, 'not group/world writable'):
+            self.journal()
+
+    def journal_new_source(self, version):
+        self.data = self.data.replace(b'Version: 1.0.1', ('Version: '+version).encode()) + b'// changed'
+        self.advance(self.path / 'main.php', self.data)
+        self.source = self.master
+        self.package = self.repo / (self.slug + '-' + version + '.zip')
+        with zipfile.ZipFile(self.package, 'w') as z:
+            z.writestr(self.slug + '/main.php', self.data)
+        self.v['source_commit_sha'] = self.source
+        self.v['component_release_evidence'][self.slug].update(
+            source_commit_sha=self.source, version=version,
+            archive_sha256=hashlib.sha256(self.package.read_bytes()).hexdigest())
+        self.verdict.write_text(json.dumps(self.v))
+
+    def test_journal_same_version_changed_source_conflict(self):
+        self.discover(unregistered=True)
+        self.journal()
+        p = self.repo / 'journal' / (self.slug + '--1.0.1.json')
+        before = p.read_bytes()
+        self.journal_new_source('1.0.1')
+        self.assertEqual(self.journal()['components'][0]['state'],
+                         'IMMUTABLE_RELEASE_IDENTITY_CONFLICT')
+        self.assertEqual(p.read_bytes(), before)
+
+    def test_journal_rejects_older_than_previous_observation(self):
+        self.discover(unregistered=True)
+        self.journal()
+        self.journal_new_source('1.0.0')
+        self.assertEqual(self.journal()['components'][0]['state'],
+                         'OLDER_THAN_JOURNALED_RELEASE')
+        self.assertEqual(len(list((self.repo / 'journal').glob('*.json'))), 1)
+
+    def test_journal_new_version_retains_prior_record(self):
+        self.discover(unregistered=True)
+        self.journal()
+        self.journal_new_source('1.0.2')
+        self.assertEqual(self.journal()['components'][0]['state'], 'RECORDED_REVIEW_ONLY')
+        self.assertEqual(len(list((self.repo / 'journal').glob('*.json'))), 2)
+
+    def test_journal_missing_package_not_recorded(self):
+        self.discover()
+        self.package.unlink()
+        self.assertEqual(self.journal()['components'][0]['state'], 'NOT_RECORDABLE')
+        self.assertEqual(list((self.repo / 'journal').glob('*.json')), [])
 
     def test_discovery_exact_registered_candidate(self):
         result = self.discover()
