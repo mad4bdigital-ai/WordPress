@@ -50,5 +50,10 @@ jobs:
         run: |
           php wp-content/plugins/mad4b-platform/tests/tour-brand-controls-hermetic.php
           php wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php
+      - name: Validate unified date semantic provider binding
+        run: |
+          node --check wp-content/plugins/mad4b-commerce/modules/presentation/assets/unified-date-v0.4.8.js
+          node wp-content/plugins/mad4b-commerce/tests/unified-date-semantic-binding.test.js
+          php wp-content/plugins/mad4b-commerce/tests/native-travel-date-owner-hermetic.php
       - name: Validate Experience schema idempotence
         run: php wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php
