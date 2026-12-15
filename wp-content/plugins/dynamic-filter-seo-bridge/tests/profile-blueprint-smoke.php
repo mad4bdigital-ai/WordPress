@@ -92,7 +92,7 @@ foreach(['city-tours,historical-tours'=>'IN','city-tours,historical-tours,operat
  expect_same(['city-tours','historical-tours'],$state['filter_values']['tour-styles'],'all direct terms retained');
  expect_same($operator,$state['filter_operators']['tour-styles'],'operator retained');
  expect_same(['tour-styles'],$state['multi_value_filters'],'multi-state marker');
- $state+=['in_scope'=>true,'runtime_ready'=>true,'scope_valid'=>true];
+ $state+=['in_scope'=>true,'runtime_ready'=>true,'scope_valid'=>true,'scope'=>['configuration_revision'=>'test']];
  $decision=(new \DynamicFilterSEOBridge\SEO\IndexingPolicy(new Configuration()))->decide($state);
  expect_same(false,$decision['index'],'multi-value must not inherit single-term indexing authority');
  expect_same('multi_value_url_not_indexable',$decision['reason'],'specific indexing reason');
