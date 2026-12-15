@@ -220,8 +220,42 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         )
         return actual
 
+    def peel_native_phase_diagnostics_successor(self, actual):
+        """Reconstruct only the independently reviewed 0.4.184 bootstrap delta."""
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_spans, version_tuple, version_only_forward
+        parsed=version_spans(actual)
+        if not parsed or version_tuple(parsed[0]) < (0,4,184):
+            return actual
+        successor=self.git_source('b0c3bc3a3a72eb5292f4613ac3ed6a82ebe65bd5', MAIN)
+        predecessor=self.git_source('1cd06274f45512ed9f7872a7e59596016f59e3f9', MAIN)
+        normalized=replace_version(actual,b'0.4.184')
+        self.assertEqual(normalized,successor,'Unexpected native diagnostics bootstrap bytes')
+        if actual!=successor:
+            self.assertTrue(version_only_forward(successor,actual))
+        blob=hashlib.sha1(b'blob '+str(len(successor)).encode('ascii')+b'\0'+successor).hexdigest()
+        self.assertEqual(blob,'ff0e0886cfca0880a4be74058b414fb6ac265a00')
+        coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+        records=[r for r in coverage['reviewed_changes'] if r['path']==MAIN and r['source_blob_sha']==blob]
+        self.assertEqual(len(records),1)
+        self.assertEqual(records[0]['status'],'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'],False)
+        self.assertIs(records[0]['live_evidence_required'],True)
+        self.assertIn('tests/native_runtime_diagnostics_contract.py',records[0]['regression_tests'])
+        anchor=b"define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );\n"
+        insertion=(
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';\n"
+            b"MAD4B_SCP_Runtime_Phase_Diagnostics::boot();\n"
+        )
+        self.assertEqual(predecessor.count(anchor),1)
+        self.assertEqual(successor.count(anchor+insertion),1)
+        self.assertEqual(replace_version(predecessor.replace(anchor,anchor+insertion,1),b'0.4.184'),successor)
+        return predecessor
+
     def peel_platform_route_ownership_migration(self, actual):
         """Prove the exact ownership-only delta against the immutable fork base."""
+        actual=self.peel_native_phase_diagnostics_successor(actual)
         route=(
             b'// Register destination archive routing before foreign REST zero-touch fastpaths.\n'
             b"require_once __DIR__ . '/includes/mad4b-destination-taxonomy-query-fix.php';\n"
@@ -413,6 +447,17 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertEqual(self.peel_reviewed_firecrawl_bootstrap((ROOT/MAIN).read_bytes()),prior)
         # No source admission is asserted here; the original exact-reviewed
         # current-source tests and release gates remain independently enforced.
+
+    def test_native_phase_diagnostics_successor_rejects_any_other_delta(self):
+        source=(ROOT/MAIN).read_bytes()
+        prior=self.peel_native_phase_diagnostics_successor(source)
+        self.assertEqual(prior,self.git_source('1cd06274f45512ed9f7872a7e59596016f59e3f9',MAIN))
+        for changed in (source+b'\n',
+                        source.replace(b'MAD4B_SCP_Runtime_Phase_Diagnostics::boot();',b'MAD4B_SCP_Runtime_Phase_Diagnostics::other();',1),
+                        source.replace(b"MAD4B_SCP_Runtime_Phase_Diagnostics::boot();\n",b'',1)):
+            self.assertNotEqual(changed,source)
+            with self.assertRaises(AssertionError):
+                self.peel_native_phase_diagnostics_successor(changed)
 
     def test_route_owner_proof_accepts_only_exact_forward_release_metadata(self):
         import sys
