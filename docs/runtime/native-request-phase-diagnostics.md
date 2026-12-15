@@ -11,3 +11,7 @@ Explicit request-local spans measure MCP registration, Skill certification, Adap
 ## Historical performance comparison
 
 The existing read-only diagnostics projection compares the latest sample with prior samples of the same route family, HTTP method, HTTP status, version and exact build provenance digest. Older samples without these fields remain visible but do not establish a comparison. At least three distinct earlier observations with a metric are needed. The descriptive upper envelope is the greater of the prior maximum and median plus three median absolute deviations; no absolute latency budget is imposed. Rank increased measured phases by delta from their median. This is not statistical proof of causality or equivalent workload; nested times can overlap, partial SQL/HTTP observations are not complete totals, and no repair or authorization is triggered.
+
+## Optional plugin dependency diagnostics
+
+The existing governed `mad4b/native-runtime-diagnostics` ability accepts `include_plugin_dependencies: true` to project active missing/inactive declared dependencies from the original Plugin Capability Graph. Default reads do not invoke discovery. Partial coverage remains explicit; the graph does not prove a performance cause or authorize changes.
