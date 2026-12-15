@@ -364,6 +364,34 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 			submit_button( __( 'Check homepage + REST (read-only)', 'mad4b-site-control-plane' ), 'secondary', 'submit', false );
 			echo '</form>';
 		}
+		$timing = $status['runtime_phase_diagnostics'] ?? array();
+		if ( ! empty( $timing['available'] ) ) {
+			echo '<h3>Native request performance</h3><p>Capture PHP web request timings for ten minutes. Capture is off by default. Phases may overlap; gateway latency is excluded. No request payloads or credentials are retained.</p>';
+			echo '<p>' . esc_html( ! empty( $timing['capture_active'] ) ? 'Active until ' . gmdate( 'H:i:s', $timing['capture_until'] ) . ' UTC' : 'Capture inactive' ) . '</p>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( MAD4B_SCP_Runtime_Phase_Diagnostics::POST_ACTION ) . '">';
+			wp_nonce_field( MAD4B_SCP_Runtime_Phase_Diagnostics::POST_ACTION );
+			echo '<button class="button button-secondary" name="capture_mode" value="start">Start capture</button> <button class="button button-secondary" name="capture_mode" value="stop">Stop capture</button></form>';
+			echo '<h4>Historical performance comparison</h4><p>Compares matching build, method and HTTP status. Increased durations are investigation candidates, not proven causes. Nested times may overlap.</p><ul>';
+			foreach ( $timing['analysis']['families'] ?? array() as $family => $review ) {
+				echo '<li>' . esc_html( $family . ': ' . $review['state'] . ' (' . (int) ( $review['baseline_count'] ?? 0 ) . ' comparable prior samples)' );
+				foreach ( $review['ranked_increases'] ?? array() as $increase ) echo '<br>' . esc_html( $increase['metric'] . ': +' . $increase['delta_ms'] . ' ms vs median' );
+				echo '</li>';
+			}
+			echo '</ul>';
+			echo '<table class="widefat striped"><thead><tr><th>UTC</th><th>Route family</th><th>HTTP</th><th>PHP total (ms)</th><th>Database queries</th><th>Phases (ms)</th></tr></thead><tbody>';
+			foreach ( $timing['samples'] as $family => $rows ) {
+				foreach ( $rows as $row ) {
+					$phases = array();
+					foreach ( $row['phases_ms'] as $name => $ms ) $phases[] = $name . ': ' . $ms;
+					foreach ( array( 'rest_authentication_ms' => 'REST authentication', 'rest_dispatch_ms' => 'REST dispatch' ) as $key => $label ) if ( null !== ( $row[$key] ?? null ) ) $phases[] = $label . ': ' . $row[$key];
+					foreach ( array( 'callback_spans' => 'Callback inclusive', 'observed_db' => 'Observed DB', 'observed_http' => 'Observed HTTP' ) as $key => $label ) {
+						foreach ( $row[$key] ?? array() as $owner => $metric ) $phases[] = $label . ' ' . $owner . ': ' . $metric['ms'] . ' ms (' . $metric['count'] . ' observations)';
+					}
+					echo '<tr><td>' . esc_html( gmdate( 'Y-m-d H:i:s', $row['at'] ) ) . '</td><td>' . esc_html( $family ) . '</td><td>' . esc_html( (string) ( $row['http_status'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['php_elapsed_ms'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['db_queries'] ?? 'unknown' ) ) . '</td><td>' . esc_html( implode( ' / ', $phases ) ) . '</td></tr>';
+				}
+			}
+			echo '</tbody></table>';
+		}
 		$last = MAD4B_SCP_Native_Runtime_Diagnostics::last_local_probe();
 		if ( $last ) {
 			$summary = array();

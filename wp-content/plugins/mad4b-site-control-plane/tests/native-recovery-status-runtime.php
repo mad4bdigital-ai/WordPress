@@ -76,6 +76,22 @@ $ui = file_get_contents( __DIR__ . '/../includes/class-mad4b-scp-runtime-compone
 $check( strpos( $ui, "'diagnostics' => __( 'Diagnostics & Recovery'" ) !== false, 'missing native diagnostics tab' );
 $check( strpos( $ui, 'wp_nonce_field( MAD4B_SCP_Native_Runtime_Diagnostics::NONCE_ACTION )' ) !== false, 'admin POST missing nonce' );
 $check( strpos( $ui, "'site-health.php'" ) !== false && strpos( $ui, 'plugins.php?s=query-monitor' ) !== false, 'native WordPress tools not linked' );
+class MAD4B_SCP_Plugin_Discovery {
+    public static $calls = 0;
+    public static function capability_graph() {
+        self::$calls++;
+        return array( 'contract' => 'mad4b.plugin-capability-graph.v1', 'complete' => false, 'installed_plugin_count' => 2,
+            'items' => array( array( 'active' => true, 'dependency_gap' => true, 'plugin_file' => 'test/test.php',
+                'declared_dependencies' => array( array( 'slug' => 'missing', 'installed' => false, 'active' => false ), array( 'slug' => 'ready', 'installed' => true, 'active' => true ) ) ),
+                array( 'active' => false, 'dependency_gap' => true, 'plugin_file' => 'inactive/plugin.php', 'declared_dependencies' => array( array( 'slug' => 'missing', 'active' => false ) ) ) ) );
+    }
+}
+$check( 'NOT_REQUESTED' === MAD4B_SCP_Native_Runtime_Diagnostics::status()['plugin_dependencies']['state'] && 0 === MAD4B_SCP_Plugin_Discovery::$calls, 'default status triggered graph' );
+$deps = MAD4B_SCP_Native_Runtime_Diagnostics::status( array( 'include_plugin_dependencies' => true ) )['plugin_dependencies'];
+$check( 1 === MAD4B_SCP_Plugin_Discovery::$calls && 'DISCOVERY_PARTIAL' === $deps['state'] && ! $deps['complete'], 'partial graph falsely complete' );
+$check( count( $deps['dependency_gaps'] ) === 1 && count( $deps['dependency_gaps'][0]['dependencies'] ) === 1 && 'missing' === $deps['dependency_gaps'][0]['dependencies'][0]['slug'], 'active dependency gap projection incorrect' );
+$check( ! $deps['authority_granted'] && ! $deps['root_cause_proven'], 'dependency graph granted authority or claimed causality' );
+echo "PASS optional dependency graph projection: 4/4\n";
 echo "PASS native WordPress Recovery: registered MCP read, QM reuse, Site Health, 500/200 projection, nonce UI, fail-closed permissions\n";
 
 $GLOBALS['allowed'] = new WP_Error('policy_failed');
