@@ -186,8 +186,22 @@ add_filter('dfsb_commerce_date_count_projection',static function($prior,array $c
     $language=(string)($context['language']??'');
     if(has_filter('wpml_current_language')&&($language===''||$language!==(string)apply_filters('wpml_current_language',null)))return $prior;
     $input=$context['commerce_date_params']??null;
-    if(!is_array($input)||!$input||array_diff(array_keys($input),['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date']))return $prior;
+    if(!is_array($input)||!$input||array_diff(array_keys($input),['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date','legacy_archive_date']))return $prior;
     foreach($input as $value){if(!is_string($value)||$value==='')return $prior;}
+    $legacyWindow=null;$nativeMetaConsumed=false;
+    if(isset($input['legacy_archive_date'])){
+        if(count($input)!==1)return $prior;
+        $legacyWindow=MAD4B_Unified_Date_Intent_V1::parse_legacy_window($input['legacy_archive_date']);
+        if(!$legacyWindow)return $prior;
+        $input=['mad4b_date_mode'=>$legacyWindow['from']===$legacyWindow['to']?'fixed':'flex','mad4b_date_from'=>$legacyWindow['from'],'mad4b_date_to'=>$legacyWindow['to']];
+        if(array_key_exists('commerce_native_meta_query',$context)){
+            $meta=$context['commerce_native_meta_query'];
+            if(!is_array($meta)||!$meta)return $prior;
+            $remaining=mad4b_unified_date_strip_legacy_archive_meta_v1($meta,$legacyWindow);
+            if($remaining===$meta||array_diff_key($remaining,['relation'=>true]))return $prior;
+            $nativeMetaConsumed=true;
+        }
+    }
     if(isset($input['travel_date'])){
         if(count($input)!==1)return $prior;
         $date=MAD4B_Unified_Date_Intent_V1::parse_legacy_date($input['travel_date']);
@@ -197,7 +211,7 @@ add_filter('dfsb_commerce_date_count_projection',static function($prior,array $c
     $intent=MAD4B_Unified_Date_Intent_V1::normalize($input,true,0);
     if(!is_array($intent))return $prior;
     return ['contract'=>'mad4b.date-count-projection.v1','post_ids'=>mad4b_unified_date_matching_locale_v1($intent),
-        'language'=>$language,'authorizing'=>false,'booking_authorized'=>false];
+        'language'=>$language,'authorizing'=>false,'booking_authorized'=>false,'native_meta_consumed'=>$nativeMetaConsumed];
 },10,2);
 
 /** JSF and JetEngine retain their own query providers. We narrow only their tour archive listing. */
