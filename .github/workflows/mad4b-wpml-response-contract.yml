@@ -59,6 +59,7 @@ jobs:
           root='wp-content/plugins/wpml-meta-id-mapper-ui'
           php -l "$root/wpml-meta-id-mapper-ui.php"
           php -l "$root/includes/class-wpml-meta-id-mapper-event-sync.php"
+          php -l "$root/includes/class-wpml-meta-id-mapper-provider-schema.php"
           php -l "$root/tests/event-sync-contract.php"
           php "$root/tests/event-sync-contract.php"
           php -l "$root/includes/class-wpml-meta-id-mapper-source-recovery.php"
