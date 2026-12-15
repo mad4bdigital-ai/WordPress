@@ -28,6 +28,11 @@ jobs:
           persist-credentials: false
       - name: Validate exact-ref repository reconciliation evidence
         run: python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
+      - name: Verify native offer shortcode runtime closure
+        run: |
+          for mode in native existing disabled missing-badge; do
+            php wp-content/plugins/mad4b-commerce/tests/native-offer-shortcode-closure-hermetic.php "$mode"
+          done
       - name: Validate unified plugin ownership and provider inventory
         run: php wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php
       - name: Validate MAD4B plugin version headers
