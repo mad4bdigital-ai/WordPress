@@ -120,4 +120,30 @@ foreach ( array( 'governed_native_release_pull', 'governed_native_release_pull_b
 }
 require_relation( true === $admission->invoke( null, $target, 'governed_staging_candidate_upload' ),
     'Native ancestry gate must not replace explicit owner-governed candidate rollback policy' );
+// Observation remains separate from the legacy admission result and contains no response body.
+$GLOBALS['lineage_cache'] = array();
+$obs = null;
+$n = count( $GLOBALS['lineage_requests'] );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $new, false, $obs )
+    && $obs['state'] === 'cache_miss_network_deferred' && !$obs['outbound_network_performed']
+    && count($GLOBALS['lineage_requests']) === $n, 'Passive observation must not contact GitHub' );
+$GLOBALS['lineage_response'] = new WP_Error( 'network_down' );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $new, true, $obs )
+    && $obs['state'] === 'compare_transport_error' && $obs['outbound_network_performed'], 'Transport observation missing' );
+$GLOBALS['lineage_response'] = array( 'code' => 429, 'body' => 'PRIVATE_RESPONSE' );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $new, true, $obs )
+    && $obs['state'] === 'compare_http_error' && $obs['http_status'] === 429
+    && strpos(json_encode($obs), 'PRIVATE_RESPONSE') === false, 'HTTP error or privacy projection invalid' );
+$GLOBALS['lineage_response'] = array( 'code' => 200, 'body' => '{broken' );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $new, true, $obs )
+    && $obs['state'] === 'compare_invalid_response', 'Invalid JSON must remain unknown' );
+simulate_lineage( 'ahead', 2, 1 );
+require_relation( 'unknown' === $c::native_source_relationship( $current, $new, true, $obs )
+    && $obs['state'] === 'compare_inconsistent_relationship', 'Contradictory proof must remain unknown' );
+simulate_lineage( 'ahead', 3, 0 );
+require_relation( 'target_ahead' === $c::native_source_relationship( $current, $new, true, $obs )
+    && $obs['state'] === 'compare_verified_relationship' && !$obs['authorizing'] && !$obs['mutation_performed'], 'Verified diagnostic is not authority' );
+$state = $c::native_release_state( $new );
+require_relation( $state['lineage_observation']['state'] === 'cached_verified_relationship'
+    && !$state['lineage_observation']['outbound_network_performed'], 'Cache-only projection must remain local' );
 echo "NATIVE_SOURCE_LINEAGE: PASS (same, older, ancestor, successor, divergent, unknown and cache)\n";

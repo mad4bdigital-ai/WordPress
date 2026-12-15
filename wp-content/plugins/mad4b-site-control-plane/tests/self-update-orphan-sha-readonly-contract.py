@@ -40,6 +40,17 @@ def main() -> int:
     if p.returncode or 'ETG_ORPHAN_SOURCE_READONLY_GUARD=PASS' not in p.stdout:
         print('ORPHAN_SHA_READONLY=FAIL: '+p.stdout[-900:]+p.stderr[-900:], file=sys.stderr)
         return 1
+    for fixture, marker in (
+        ('self-update-source-lineage-runtime.php', 'NATIVE_SOURCE_LINEAGE: PASS'),
+        ('self-update-auto-update-state-runtime.php', 'LOCAL_PACKAGE_OBSERVATION: PASS'),
+        ('local-source-cached-status-runtime.php', 'PASS unchanged production fixed release status'),
+    ):
+        result = subprocess.run([php, str(ROOT / 'tests' / fixture)], cwd=ROOT,
+                                capture_output=True, text=True, timeout=40, check=False)
+        if result.returncode or marker not in result.stdout:
+            print('LINEAGE_OBSERVATION: FAIL: ' + result.stdout[-900:] + result.stderr[-900:], file=sys.stderr)
+            return 1
+        print('LINEAGE_OBSERVATION: PASS ' + fixture)
     print('ORPHAN_SHA_READONLY_CONTRACT=PASS')
     return 0
 

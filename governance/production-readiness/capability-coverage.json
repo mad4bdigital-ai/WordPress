@@ -37069,6 +37069,46 @@
       "review_rationale": "Reuse independently CI-verified package-only inventory for exact pending first-party source pin, retaining source history, native preflight, permission checks, approval and production denial. Hermetic regression exercises actual catalog with stubbed native planner and rejects mismatched source/archive/version and native permission denial.",
       "coverage_reuse_rationale": "Existing native installer and authorization policies unchanged. Package-only certification is distinct from behavioral certification and does not authorize any mutation.",
       "execution_note": "Local cross-plugin and provider contract fixtures passed; GitHub exact-head regression and release verdict required. No site write or independent owner approval claimed."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-self-update.php",
+      "source_blob_sha": "0618ce269de80b461d9dc7c675057fc08337fba8",
+      "prior_source_blob_sha": "5984877eff7980827f0cc47f8a9fa4e53e86913e",
+      "control_ids": [
+        "UPDATES-01",
+        "RECOVERY-01",
+        "SECURITY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-orphan-sha-readonly-contract.py"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant), CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing release lineage, native update and recovery controls govern the additive diagnostic. No new mutation surface or admission rule.",
+      "review_rationale": "Distinguish cache miss from transport/HTTP/invalid/contradictory evidence and verified comparison. Explicit read-status check is opt-in, local route and policy denial remain excluded; legacy result and source admission remain unchanged. Historical recovery record does not establish current failure. Existing isolated regression runner executes four fixtures. No release or site authorization inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "a571753bd6fef0b10f019a5a6644e913126912ac",
+      "prior_source_blob_sha": "f29c3311795210172d6ef8461f643f42b6244509",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-orphan-sha-readonly-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.188 to 0.4.189. Full byte comparison; immutable archives preserved.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
