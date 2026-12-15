@@ -118,6 +118,7 @@ final class Bootstrap {
         $adapter=($needsJetEngine||$previewJetEngine)?new JetEngineResultCountAdapter($queryBindingResolver):null;
         $resultCounts=new ResultCountResolver($this->config,$adapter);
         $languages=$needsWpml&&$compatibility->wpml()?new LanguageResolver():new LocaleLanguageResolver();
+        if($languages instanceof LanguageResolver){$languages->registerArchiveLanguageCodes();}
 
         $parserTaxonomies=array_values(array_unique(array_merge($profiles->allowedTaxonomies(),(array)$this->config->get('allowed_taxonomies',array()))));
         $managedRoutes=null;
