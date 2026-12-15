@@ -180,6 +180,11 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
             'file_manifest_sha256': hashlib.sha256(json.dumps(
                 files, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
             'file_count': len(files),
+            # Match the native WordPress update planner, which hashes the
+            # plugin-prefixed file map as compact unescaped UTF-8 JSON.
+            'native_archive_manifest_sha256': hashlib.sha256(json.dumps(
+                {slug + '/' + name: digest for name, digest in files.items()},
+                sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest(),
             'evidence_only': True,
             'provider_certificate_issued': False,
             'authorizing': False,
@@ -228,6 +233,54 @@ def retrieve_master_packages(verdict, destination):
             for name in names:
                 shutil.copyfile(unique_file(Path(tmp), name), destination / name)
     return sum(map(len, by_run.values()))
+
+
+def match_native_update_plan(identity, plan):
+    """Compare a verified provider identity with an existing read-only WP plan.
+    The caller must independently authenticate the Master evidence. Matching
+    does not replace the native planner, test certificate or execution approval.
+    """
+    if not isinstance(identity, dict) or not isinstance(plan, dict):
+        raise ValueError('invalid native plan comparison input')
+    if (identity.get('contract') != 'mad4b.verified-master-provider-identity.v1'
+            or identity.get('evidence_only') is not True
+            or identity.get('authorizing') is not False
+            or identity.get('provider_certificate_issued') is not False
+            or plan.get('contract') != 'mad4b.remote-plugin-update-plan.v1'
+            or plan.get('operation') != 'remote_update'
+            or plan.get('authorizing') is not False
+            or plan.get('mutation_performed') is not False):
+        raise ValueError('invalid evidence or native plan contract')
+    mapping = {
+        'plugin_file': 'plugin_file',
+        'version': 'target_version',
+        'archive_sha256': 'package_sha256',
+        'archive_bytes': 'package_bytes',
+        'native_archive_manifest_sha256': 'archive_manifest_sha256',
+        'file_count': 'archive_file_count',
+    }
+    mismatches = [dst for src, dst in mapping.items()
+                  if not identity.get(src) or type(identity[src]) is not type(plan.get(dst))
+                  or identity[src] != plan.get(dst)]
+    source = plan.get('source')
+    if (not isinstance(source, dict)
+            or source.get('server_resolved_update_offer') is not True
+            or source.get('caller_supplied_package_allowed') is not False
+            or source.get('archive_identity_verified') is not True
+            or source.get('package_sha256_verified') is not True):
+        mismatches.append('native_source')
+    native_blockers = plan.get('blockers')
+    native_eligible = (plan.get('eligible') is True and native_blockers == []
+                       and isinstance(plan.get('plan_sha256'), str)
+                       and re.fullmatch(r'[a-f0-9]{64}', plan['plan_sha256']) is not None)
+    return {'contract': 'mad4b.master-native-update-plan-comparison.v1',
+            'plugin_file': identity.get('plugin_file'),
+            'artifact_matches': not mismatches,
+            'mismatches': sorted(mismatches),
+            'native_plan_eligible': native_eligible,
+            'native_blockers': native_blockers if isinstance(native_blockers, list) else ['native_blockers_invalid'],
+            'native_plan_sha256': plan.get('plan_sha256') if not mismatches and native_eligible else '',
+            'deployment_authorized': False, 'authorizing': False, 'mutation_performed': False}
 
 
 def main():
