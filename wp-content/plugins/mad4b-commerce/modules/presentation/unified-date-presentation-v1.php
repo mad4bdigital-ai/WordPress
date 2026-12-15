@@ -52,6 +52,7 @@ function mad4b_unified_date_legacy_archive_v1(): array {
 
 /** Remove only the exact synthetic JSF date pair represented by the resolved intent. */
 function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $window):array {
+    if(strtoupper((string)($meta['relation']??'AND'))!=='AND')return $meta;
     $from=(new DateTimeImmutable($window['from'],new DateTimeZone('UTC')))->getTimestamp();
     $to=(new DateTimeImmutable($window['to'],new DateTimeZone('UTC')))->getTimestamp()+DAY_IN_SECONDS-1;
     foreach($meta as $index=>$group){
@@ -62,6 +63,7 @@ function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $wind
             if(!is_array($clause)||array_diff(array_keys($clause),['key','value','type','compare'])
                 ||($clause['type']??null)!=='NUMERIC'||($clause['compare']??null)!=='BETWEEN'
                 ||!is_array($clause['value']??null)||count($clause['value'])!==2
+                ||count(array_filter($clause['value'],'is_scalar'))!==2
                 ||array_values(array_map('strval',$clause['value']))!==[(string)$from,(string)$to])continue 2;
             $keys[]=$clause['key']??'';
         }
