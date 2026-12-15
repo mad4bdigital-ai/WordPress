@@ -35,3 +35,26 @@ check(shared_presentation_catalog_url_context_v1('/tours-and-activities/?travel_
 $facet='/tours-and-activities/jsf/jet-engine:tours_query_archive/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:';
 check(is_array(shared_presentation_catalog_url_context_v1($facet.$range.'/')),'catalog_range_without_mu');
 check(shared_presentation_catalog_url_context_v1($facet.$end->format('Y.n.j').'-'.$future->format('Y.n.j').'/')===null,'catalog_invalid_range_denied');
+
+$_GET=[];$_SERVER['REQUEST_URI']=$facet.$range.'/';
+$r=mad4b_unified_date_request_v1();
+check($r['status']==='valid'&&$r['intent']['mode']==='flex'&&$r['intent']['date_from']===$future->format('Y-m-d')&&$r['intent']['date_to']===$end->format('Y-m-d'),'legacy_pretty_route_native_intent');
+check(!$r['intent']['booking_authorized']&&!$r['intent']['availability_confirmed'],'legacy_date_display_only');
+$_SERVER['REQUEST_URI']=$facet.$future->format('Y.n.j').'/';
+$r=mad4b_unified_date_request_v1();
+check($r['status']==='valid'&&$r['intent']['mode']==='fixed','legacy_pretty_fixed');
+$_SERVER['REQUEST_URI']=$facet.$end->format('Y.n.j').'-'.$future->format('Y.n.j').'/';
+check(mad4b_unified_date_request_v1()['status']==='invalid','legacy_invalid_does_not_broaden');
+$_SERVER['REQUEST_URI']='/unrelated/jsf/jet-engine:tours_query_archive/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:'.$range.'/';
+check(mad4b_unified_date_request_v1()['status']==='invalid','unqualified_archive_rejected');
+$_SERVER['REQUEST_URI']=$facet.$range.'/';
+$_GET=['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$future->format('Y-m-d')];
+check(mad4b_unified_date_request_v1()['intent']['mode']==='fixed','explicit_canonical_precedence');
+$from=(new DateTimeImmutable($future->format('Y-m-d'),new DateTimeZone('UTC')))->getTimestamp();
+$to=(new DateTimeImmutable($end->format('Y-m-d'),new DateTimeZone('UTC')))->getTimestamp()+DAY_IN_SECONDS-1;
+$pair=['relation'=>'OR',['key'=>'mad4b_tour_date_start','value'=>[$from,$to],'type'=>'NUMERIC','compare'=>'BETWEEN'],['key'=>'mad4b_tour_date_end','value'=>[$from,$to],'type'=>'NUMERIC','compare'=>'BETWEEN']];
+$unrelated=['key'=>'start_price','compare'=>'>=','value'=>100];
+$other=$pair;$other[0]['value'][0]++;
+$meta=['relation'=>'AND',1=>$pair,2=>$unrelated,3=>$other];
+check(mad4b_unified_date_strip_legacy_archive_meta_v1($meta,['from'=>$future->format('Y-m-d'),'to'=>$end->format('Y-m-d')])===['relation'=>'AND',2=>$unrelated,3=>$other],'only_exact_synthetic_meta_removed');
+check(mad4b_unified_date_intersect_post_ids_v1([11,12],['post__in'=>[0]])===[0],'deny_all_preserved');
