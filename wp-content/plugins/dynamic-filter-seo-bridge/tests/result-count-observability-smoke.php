@@ -121,3 +121,18 @@ etg_result_count_expect(!$adapter->resolveCommerceDate($dateContext+['synthetic'
 unset($GLOBALS['dfsb_date_projection']);
 etg_result_count_expect(!$adapter->resolveCommerceDate($dateContext)['authoritative'],'missing provider cannot inherit count');
 echo "Commerce canonical date count projection regression passed.\n";
+
+$GLOBALS['dfsb_date_projection']=['contract'=>'mad4b.date-count-projection.v1','language'=>'en','post_ids'=>[11,12],'authorizing'=>false,'booking_authorized'=>false,'native_meta_consumed'=>true];
+$legacy=array_replace($dateContext,['commerce_date_params'=>['legacy_archive_date'=>'2026.12.20-2026.12.25'],'unsupported_query_params'=>['native_meta'=>'native_path_state']]);
+$GLOBALS['dfsb_ambient_fixture']->request=$native+['meta_query'=>[['relation'=>'OR',['key'=>'mad4b_tour_date_start'],['key'=>'mad4b_tour_date_end']]]];
+etg_result_count_expect($adapter->resolveCommerceDate($legacy)['authoritative'],'legacy native count only after owner consumes exact meta');
+$GLOBALS['dfsb_date_projection']['native_meta_consumed']=false;
+etg_result_count_expect(!$adapter->resolveCommerceDate($legacy)['authoritative'],'unconsumed legacy native meta rejected');
+$GLOBALS['dfsb_date_projection']['native_meta_consumed']=true;
+etg_result_count_expect(!$adapter->resolveCommerceDate(array_replace($legacy,['unsupported_query_params'=>['native_meta'=>'native_path_state','native_sort'=>'native_path_state']]))['authoritative'],'additional route state rejected');
+$dateOnly=array_replace($dateContext,['filters'=>[],'filter_values'=>[],'multi_value_filters'=>[],'term_sets'=>[],'taxonomy_roles'=>[]]);
+$GLOBALS['dfsb_ambient_fixture']->request=['jet_smart_filters'=>'jet-engine/tours_query_archive','suppress_filters'=>false];
+etg_result_count_expect($adapter->resolveCommerceDate($dateOnly)['authoritative'],'observed date-only provider count');
+$GLOBALS['dfsb_ambient_fixture']->request=$native;
+etg_result_count_expect(!$adapter->resolveCommerceDate($dateOnly)['authoritative'],'date-only URL cannot borrow extra native tax clauses');
+echo "Legacy and date-only native count regression passed.\n";
