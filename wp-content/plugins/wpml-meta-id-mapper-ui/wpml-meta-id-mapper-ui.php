@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WPML Meta ID Mapper UI
  * Description: Map post/term IDs inside selected meta fields to their WPML translated IDs with an admin UI.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: Abdullah
  */
 
