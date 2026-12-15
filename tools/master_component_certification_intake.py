@@ -359,6 +359,74 @@ def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, 
     return actual
 
 
+def prepare_distribution(repo, packages_dir, verdict, evidence_path, bundle, destination, *, master, verdict_digest):
+    """Prepare durable content-addressed assets from verified signed subjects.
+    No release writes, update offers, provider certificates or install grants.
+    """
+    verdict, evidence_path, bundle = map(Path, (verdict, evidence_path, bundle))
+    destination = Path(destination)
+    if destination.exists() or destination.is_symlink():
+        raise ValueError('distribution destination must be new')
+    # Snapshot all inputs in isolated storage before verifying signatures so
+    # distribution cannot accidentally use a different file after verification.
+    with tempfile.TemporaryDirectory(prefix='master-component-distribution-') as tmp:
+        root = Path(tmp)
+        packages = root / 'packages'
+        packages.mkdir()
+        original = Path(packages_dir)
+        if original.is_symlink() or not original.is_dir():
+            raise ValueError('regular package directory required')
+        for source_path, target in ((verdict, root / 'MAD4B-RELEASE-VERDICT.json'),
+                                    (evidence_path, root / 'component-evidence.json'),
+                                    (bundle, root / 'attestation-bundle.json')):
+            if source_path.is_symlink() or not source_path.is_file():
+                raise ValueError('regular attestation inputs required')
+            shutil.copyfile(source_path, target)
+        for path in sorted(original.iterdir()):
+            if path.is_symlink() or not path.is_file() or path.suffix != '.zip':
+                raise ValueError('unexpected distribution package input')
+            if not 0 < path.stat().st_size <= review.MAX_COMPRESSED:
+                raise ValueError('invalid archive byte budget')
+            shutil.copyfile(path, packages / path.name)
+        v, e, b = [root / name for name in ('MAD4B-RELEASE-VERDICT.json',
+                                            'component-evidence.json', 'attestation-bundle.json')]
+        checked = verify_attested_master_evidence(repo, packages, v, e, b,
+                                                    master=master, verdict_digest=verdict_digest)
+        source = checked['attestation_observation']['source_commit_sha']
+        names = {row['provider_identity']['archive'] for row in checked['components'].values()}
+        if names != {p.name for p in packages.iterdir()}:
+            raise ValueError('distribution package inventory mismatch')
+        # All three documents are carried intact. Original ZIPs remain separate
+        # subjects and are never rebuilt. Consumers reverify all signatures.
+        evidence_zip = root / 'evidence.zip'
+        with zipfile.ZipFile(evidence_zip, 'x', compression=zipfile.ZIP_STORED) as archive:
+            for path in (v, e, b):
+                info = zipfile.ZipInfo(path.name, date_time=(1980, 1, 1, 0, 0, 0))
+                archive.writestr(info, path.read_bytes())
+        digest = hashlib.sha256(evidence_zip.read_bytes()).hexdigest()
+        evidence_asset = f'mad4b-component-evidence-{source}-{digest}.zip'
+        destination.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(evidence_zip, destination / evidence_asset)
+        assets = {evidence_asset: digest}
+        components = {}
+        for slug, row in sorted(checked['components'].items()):
+            identity = row['provider_identity']
+            digest = identity['archive_sha256']
+            name = f'mad4b-component-{slug}-{source}-{digest}.zip'
+            path = packages / identity['archive']
+            if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise ValueError('distribution original package drift')
+            shutil.copyfile(path, destination / name)
+            assets[name] = digest
+            components[slug] = {'package_asset': name, 'archive_sha256': digest,
+                                'plugin_file': identity['plugin_file'], 'version': identity['version']}
+        return {'contract': 'mad4b.master-component-distribution-preparation.v1',
+                'source_commit_sha': source, 'evidence_asset': evidence_asset,
+                'assets': assets, 'components': components,
+                'publication_performed': False, 'deployment_authorized': False,
+                'authorizing': False, 'mutation_performed': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
@@ -368,6 +436,7 @@ def main():
     p.add_argument('--retrieve-original-packages', action='store_true')
     p.add_argument('--attested-evidence', type=Path)
     p.add_argument('--attestation-bundle', type=Path)
+    p.add_argument('--distribution-dir', type=Path)
     p.add_argument('--native-plan', type=Path, action='append', default=[],
                    help='Compare an existing server-resolved native update plan, read-only')
     for key in ('master','verdict-digest'):
@@ -376,6 +445,8 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.distribution_dir and (not a.attested_evidence or not a.packages_dir or a.native_plan or a.retrieve_original_packages):
+        p.error('distribution requires existing packages and signed evidence, without native plan or retrieval options')
     if bool(a.attested_evidence) != bool(a.attestation_bundle):
         p.error('attested evidence and bundle must be supplied together')
     if a.packages_dir:
@@ -385,6 +456,11 @@ def main():
             if hashlib.sha256(a.verdict.read_bytes()).hexdigest() != a.verdict_digest:
                 p.error('verdict digest mismatch')
             retrieve_master_packages(a.verdict, a.packages_dir)
+        if a.distribution_dir:
+            print(json.dumps(prepare_distribution(a.repo, a.packages_dir, a.verdict,
+                a.attested_evidence, a.attestation_bundle, a.distribution_dir,
+                master=a.master, verdict_digest=a.verdict_digest), sort_keys=True))
+            return
         if a.attested_evidence:
             evidence = verify_attested_master_evidence(a.repo, a.packages_dir, a.verdict,
                 a.attested_evidence, a.attestation_bundle, master=a.master, verdict_digest=a.verdict_digest)
