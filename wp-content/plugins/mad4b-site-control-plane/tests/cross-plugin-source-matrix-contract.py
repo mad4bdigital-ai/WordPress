@@ -178,3 +178,27 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',slug]).stdout)
     assert matrix['include']==[{'source_id':slug,'repository':row['repository'],'source_commit_sha':row['candidate_source_commit_sha']}]
 print('MAD4B_NATIVE_COMPONENT_CANDIDATE_REGISTRATION: PASS')
+
+# Exact official package intake is append-only and never grants installation.
+prior=json.loads(subprocess.check_output(['git','cat-file','blob','005b94e1dfd3737fcff8ad938d8fee7ecd6a3423'],cwd=root,text=True))
+row=actual['mad4b-cache-lifecycle']
+assert registered==dict(prior,sources=prior['sources']+[row])
+assert row['repository']=='mad4bdigital-ai/WordPress'
+assert row['plugin_subdirectory']=='wp-content/plugins/mad4b-cache-lifecycle'
+assert row['plugin_file']=='mad4b-cache-lifecycle/mad4b-cache-lifecycle.php'
+assert row['provider_id']==row['id']
+assert row['candidate_source_commit_sha']=='6a00eade48dcdae1699b3bf882f10ffbea141e8b'
+assert row['candidate_artifact_version']=='1.0.33'
+assert row['candidate_archive_sha256']=='9463f05328abe1d168f8be3aa2f499dd99e0fdde82307e040233deed887ade4d'
+assert row['build_contract']=='github-master-package.v1'
+assert row['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
+assert row['review_state']=='source_reviewed_artifact_pending' and row['package_certification']=='pending'
+assert all(not row[field] for field in ('source_commit_sha','artifact_sha256','artifact_version','production_promotion_attestation'))
+assert row['environments']==['staging','production']
+provider=json.loads((root/'wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json').read_text())
+assert row['provider_id'] not in provider['providers']
+matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest)]).stdout)
+assert row['id'] not in {r['source_id'] for r in matrix['include']}
+blocked=run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',row['id']],False)
+assert blocked.returncode!=0 and 'rebuilding is prohibited' in blocked.stderr
+print('OFFICIAL_MASTER_COMPONENT_PENDING_INTAKE: PASS')
