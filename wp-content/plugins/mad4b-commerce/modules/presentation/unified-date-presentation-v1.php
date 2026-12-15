@@ -163,6 +163,43 @@ function mad4b_unified_date_intersect_post_ids_v1(array $matching,array $args):a
     return $ids?:[0];
 }
 
+/** Shared read-only date eligibility for the native archive and presentation consumers. */
+function mad4b_unified_date_matching_locale_v1(array $intent):array {
+    static $memo=[];
+    $lang=has_filter('wpml_current_language')?(string)apply_filters('wpml_current_language',null):'';
+    $key=hash('sha256',wp_json_encode([$intent['date_from'],$intent['date_to'],$intent['mode'],$lang]));
+    if(!isset($memo[$key])){
+        $matching=MAD4B_Unified_Date_Intent_V1::matching_tour_ids($intent);
+        if($lang!==''&&has_filter('wpml_object_id')){
+            $matching=array_map(static fn($id):int=>(int)apply_filters('wpml_object_id',$id,'tours-and-activities',false,$lang),$matching);
+        }
+        $memo[$key]=array_values(array_unique(array_filter(array_map('intval',$matching),static fn($id)=>$id>0&&get_post_type($id)==='tours-and-activities'&&get_post_status($id)==='publish')));
+    }
+    return $memo[$key];
+}
+
+/** Explicit canonical date projection; never reads or mutates request globals. */
+add_filter('dfsb_commerce_date_count_projection',static function($prior,array $context){
+    if(!mad4b_unified_date_enabled_v1()||!function_exists('shared_presentation_catalog_contract_v1'))return $prior;
+    $contract=shared_presentation_catalog_contract_v1();
+    if(($context['provider']??'').'/'.($context['query_id']??'')!==($contract['provider']??null))return $prior;
+    $language=(string)($context['language']??'');
+    if(has_filter('wpml_current_language')&&($language===''||$language!==(string)apply_filters('wpml_current_language',null)))return $prior;
+    $input=$context['commerce_date_params']??null;
+    if(!is_array($input)||!$input||array_diff(array_keys($input),['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date']))return $prior;
+    foreach($input as $value){if(!is_string($value)||$value==='')return $prior;}
+    if(isset($input['travel_date'])){
+        if(count($input)!==1)return $prior;
+        $date=MAD4B_Unified_Date_Intent_V1::parse_legacy_date($input['travel_date']);
+        if(!$date)return $prior;
+        $input=['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$date];
+    }
+    $intent=MAD4B_Unified_Date_Intent_V1::normalize($input,true,0);
+    if(!is_array($intent))return $prior;
+    return ['contract'=>'mad4b.date-count-projection.v1','post_ids'=>mad4b_unified_date_matching_locale_v1($intent),
+        'language'=>$language,'authorizing'=>false,'booking_authorized'=>false];
+},10,2);
+
 /** JSF and JetEngine retain their own query providers. We narrow only their tour archive listing. */
 add_filter('jet-engine/query-builder/types/posts-query/args', static function($args,$query) {
     if (!mad4b_unified_date_enabled_v1() || !is_array($args)) return $args;
@@ -173,21 +210,7 @@ add_filter('jet-engine/query-builder/types/posts-query/args', static function($a
         $args['post__in']=[0];
         return $args;
     }
-    static $memo = [];
-    $intent=$request['intent'];
-    $memoLanguage=has_filter('wpml_current_language')?(string)apply_filters('wpml_current_language',null):'';
-    $memoKey=hash('sha256',wp_json_encode([$intent['date_from'],$intent['date_to'],$intent['mode'],$memoLanguage]));
-    if (!isset($memo[$memoKey])) $memo[$memoKey]=MAD4B_Unified_Date_Intent_V1::matching_tour_ids($intent);
-    $matching=$memo[$memoKey];
-    if (has_filter('wpml_object_id')) {
-        $lang=apply_filters('wpml_current_language',null);
-        if (is_string($lang) && $lang !== '') {
-            $matching=array_values(array_unique(array_map(
-                static fn($id):int => (int)apply_filters('wpml_object_id',$id,'tours-and-activities',true,$lang),
-                $matching
-            )));
-        }
-    }
+    $matching=mad4b_unified_date_matching_locale_v1($request['intent']);
     if(!empty($request['legacy_archive_window']) && is_array($args['meta_query']??null)) {
         $args['meta_query']=mad4b_unified_date_strip_legacy_archive_meta_v1($args['meta_query'],$request['legacy_archive_window']);
     }
