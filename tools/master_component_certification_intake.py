@@ -604,13 +604,16 @@ def fetch_historical_artifact(run_id, name, root):
                 with archive.open(member) as data, target.open('xb') as output:
                     shutil.copyfileobj(data, output)
     return {'artifact_id': artifact_id, 'name': name, 'github_digest': artifact['digest'],
-            'outer_digest_verified': True}
+            'workflow_run_id': run_id, 'outer_digest_verified': True}
 
 
-def historical_intake(repo, *, master):
+def historical_intake(repo, *, master, export_dir=None):
     """Retrieve historical originals for pending Master pins; no signing or deployment."""
     raw, candidates = historical_candidates(repo, master)
     results = {}
+    if export_dir is not None:
+        export_dir = Path(export_dir)
+        export_dir.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix='master-historical-intake-') as tmp:
         root = Path(tmp)
         registry = root / 'registry.json'
@@ -656,6 +659,23 @@ def historical_intake(repo, *, master):
                 results[slug] = {'state': 'ORIGINAL_HISTORICAL_CANDIDATE_VERIFIED',
                                  'verdict_artifact': verdict_artifact, 'package_artifact': package_artifact,
                                  'handoff': result['handoff'], 'deployment_authorized': False}
+                if export_dir is not None:
+                    if not all(a.get('outer_digest_verified') is True for a in (verdict_artifact, package_artifact)):
+                        raise ValueError('historical export requires verified original outer artifacts')
+                    target = export_dir / slug
+                    target.mkdir()
+                    shutil.copyfile(package, target / package.name)
+                    shutil.copyfile(verdict, target / 'MAD4B-RELEASE-VERDICT.json')
+                    receipt = {'contract': 'mad4b.historical-master-release-binding.v1',
+                               'signer_master_sha': master, 'source_commit_sha': source,
+                               'registry_sha256': hashlib.sha256(raw).hexdigest(),
+                               'verdict_artifact': verdict_artifact, 'package_artifact': package_artifact,
+                               'verdict_workflow_run_id': verdict_artifact['workflow_run_id'],
+                               'package_workflow_run_id': run_id,
+                               'handoff': result['handoff'], 'candidate_receipt': result['candidate_receipt'],
+                               'historical_original': True, 'rebuilt': False,
+                               'authorizing': False, 'deployment_authorized': False}
+                    (target / 'historical-receipt.json').write_text(json.dumps(receipt, sort_keys=True))
             except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
                 results[slug] = {'state': 'HISTORICAL_INTAKE_REJECTED', 'reason': str(exc),
                                  'deployment_authorized': False}
@@ -674,6 +694,7 @@ def main():
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path)
     p.add_argument('--historical-intake', action='store_true')
+    p.add_argument('--historical-export-dir', type=Path)
     p.add_argument('--published-evidence', type=Path)
     p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
@@ -688,10 +709,15 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.historical_export_dir and not a.historical_intake:
+        p.error('historical export requires historical intake')
     if a.historical_intake:
         if any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.published_assets_dir)):
             p.error('historical intake requires only repo and observed Master')
-        print(json.dumps(historical_intake(a.repo, master=a.master), sort_keys=True))
+        result = historical_intake(a.repo, master=a.master, export_dir=a.historical_export_dir)
+        print(json.dumps(result, sort_keys=True))
+        if a.historical_export_dir and result['components'] and not result['all_candidates_verified']:
+            raise SystemExit('historical export incomplete; refusing attestation')
         return
     if a.published_evidence or a.published_assets_dir:
         if not (a.published_evidence and a.published_assets_dir) or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan)):
