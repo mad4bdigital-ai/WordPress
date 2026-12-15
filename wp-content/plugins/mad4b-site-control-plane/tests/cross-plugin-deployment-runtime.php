@@ -143,4 +143,59 @@ check(is_wp_error($cls::onboarding_plan(array(
     'repository'=>'external-owner/good',
     'plugin_subdirectory'=>'plugin-directory',
     'plugin_file'=>'plugin-directory/plugin.php'))), 'existing source overwritten by intake');
+// Exercise the actual bundled package catalog, after the legacy no-provider
+// fixtures above. Only the native planner is stubbed; no install is executed.
+define('MAD4B_SCP_DIR',dirname(__DIR__).'/');
+require MAD4B_SCP_DIR.'includes/class-mad4b-scp-provider-contracts.php';
+if (!class_exists('MAD4B_SCP_Plugin_Package',false)) {
+    class MAD4B_SCP_Plugin_Package {
+        public static $calls=0;
+        public static $eligible=true;
+        public static $drift=false;
+        public static function plan($input) {
+            self::$calls++;
+            $row=MAD4B_SCP_Provider_Contracts::package_contract($input['provider_id']);
+            return array('eligible'=>self::$eligible,'blockers'=>array('native_permission_denied'),
+                'plugin_file'=>$row['plugin_file'],'target_version'=>$row['version'],
+                'certified_archive_sha256'=>self::$drift?str_repeat('0',64):$row['archive_sha256'],
+                'plan_sha256'=>str_repeat('e',64));
+        }
+    }
+}
+$cfg=json_decode(file_get_contents(MAD4B_SCP_DIR.'config/certified-providers.json'),true);
+$all=$cls::sources(); $lifecycle='MAD4B_SCP_Cross_Plugin_Lifecycle';
+$discovered=array_column($cls::discover()['items'],null,'source_id');
+foreach($cfg['package_only_providers'] as $id=>$contract){
+    $row=$all[$id]; $pin=$row['candidate_source_commit_sha'];
+    check($discovered[$id]['package_certification']==='certified_package_only' && $discovered[$id]['source_registry_package_certification']==='pending','discovery distinguishes package-only evidence');
+    $GLOBALS['environment']='staging'; $GLOBALS['wp_environment']='staging';
+    $GLOBALS['remote_result']=array('sha'=>$pin);
+    $bound=$lifecycle::package_only_binding($row);
+    check($bound['artifact_sha256']===$contract['archive_sha256'] && $bound['authorizing']===false,'exact catalog binding');
+    check($row['package_certification']==='pending' && $row['artifact_sha256']==='','historical record modified');
+    $cert=$lifecycle::certification_plan(array('source_id'=>$id));
+    check($cert['candidate_is_certified'] && $cert['certified_archive_sha256']===$contract['archive_sha256'] && !$cert['authorizing'],'catalog-backed certification projection');
+    $staging=$lifecycle::staging_apply_plan(array('source_id'=>$id));
+    if (!$staging["eligible_for_separate_owner_authorization"]) fwrite(STDERR,json_encode($staging).PHP_EOL);
+    check($staging['eligible_for_separate_owner_authorization'] && !$staging['authorizing'] && $staging['owner_review_and_oauth_step_up_required'] && $staging['native_executor']==='mad4b/plugin-package-apply','catalog-backed staging planning');
+    $req=array('source_id'=>$id,'ref_type'=>'commit','reference'=>$pin);
+    $plan=$cls::plan($req);
+    check($plan['eligible'] && $plan['artifact_sha256']===$contract['archive_sha256'] && !$plan['mutation_performed'],'direct planner exact binding');
+    $before=MAD4B_SCP_Plugin_Package::$calls;
+    $GLOBALS['remote_result']=array('sha'=>str_repeat('b',40));
+    $wrong=$cls::plan(array_replace($req,array('reference'=>str_repeat('b',40))));
+    check(!$wrong['eligible'] && MAD4B_SCP_Plugin_Package::$calls===$before,'wrong source reached native planner');
+    $GLOBALS['remote_result']=array('sha'=>$pin);
+    foreach(array('candidate_source_commit_sha'=>str_repeat('0',40),'candidate_archive_sha256'=>str_repeat('0',64),'candidate_artifact_version'=>'99.0.0','provider_id'=>'other','review_state'=>'unreviewed','artifact_sha256'=>str_repeat('0',64),'environments'=>array('production')) as $key=>$value)
+        check(!$lifecycle::package_only_binding(array_replace($row,array($key=>$value))),'invalid source binding '.$key);
+    MAD4B_SCP_Plugin_Package::$drift=true;
+    check(!$cls::plan($req)['eligible'],'native digest drift ignored');
+    MAD4B_SCP_Plugin_Package::$drift=false; MAD4B_SCP_Plugin_Package::$eligible=false;
+    check(!$lifecycle::staging_apply_plan(array('source_id'=>$id))['eligible_for_separate_owner_authorization'],'native permission ignored');
+    MAD4B_SCP_Plugin_Package::$eligible=true;
+    $GLOBALS['environment']='production'; $GLOBALS['wp_environment']='production';
+    $prod=$lifecycle::production_promotion_plan(array('source_id'=>$id));
+    check(!$prod['eligible'] && !$prod['inherited_staging_authority'] && !$cls::plan($req)['eligible'],'production authority widened');
+}
+$GLOBALS['environment']='staging'; $GLOBALS['wp_environment']='staging';
 echo "CROSS_PLUGIN_DEPLOYMENT: PASS\n";

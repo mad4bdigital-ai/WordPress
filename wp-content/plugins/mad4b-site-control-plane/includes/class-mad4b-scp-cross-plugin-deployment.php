@@ -277,6 +277,7 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
         $list = array();
         foreach ( self::sources() as $id => $row ) {
             $current = self::current_plugin( $row['plugin_file'] );
+            $binding = MAD4B_SCP_Cross_Plugin_Lifecycle::package_only_binding( $row );
             $list[] = array(
                 'source_id' => $id, 'label' => (string) ( $row['label'] ?? $id ),
                 'repository' => $row['repository'],
@@ -286,7 +287,9 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
                 'environments' => (array) ( $row['environments'] ?? array() ),
                 'review_state' => (string) ( $row['review_state'] ?? 'needs_review' ),
                 'replacement_source_id' => (string) ( $row['replacement_source_id'] ?? '' ),
-                'package_certification' => (string) ( $row['package_certification'] ?? 'pending' ),
+                'package_certification' => $binding ? 'certified_package_only' : (string) ( $row['package_certification'] ?? 'pending' ),
+                'source_registry_package_certification' => (string) ( $row['package_certification'] ?? 'pending' ),
+                'package_only_binding' => $binding,
                 'installed' => $current['installed'], 'installed_version' => $current['version'],
                 'active' => $current['active'],
             );
@@ -313,15 +316,17 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
         if ( ! class_exists( 'MAD4B_SCP_Site_Profile' )
             || ! MAD4B_SCP_Site_Profile::origin_enrolled() )
             $blockers[] = 'site_origin_not_enrolled';
-        $cert_sha = (string) ( $source['source_commit_sha'] ?? '' );
-        $artifact_sha = (string) ( $source['artifact_sha256'] ?? '' );
-        $blockers = array_merge( $blockers, MAD4B_SCP_Cross_Plugin_Lifecycle::candidate_archive_blockers( $source ) );
-        if ( 'source_reviewed_artifact_certified' !== (string) ( $source['review_state'] ?? '' ) )
+        $binding = MAD4B_SCP_Cross_Plugin_Lifecycle::package_only_binding( $source );
+        $cert_sha = (string) ( $binding['source_commit_sha'] ?? $source['source_commit_sha'] ?? '' );
+        $artifact_sha = (string) ( $binding['artifact_sha256'] ?? $source['artifact_sha256'] ?? '' );
+        $artifact_version = (string) ( $binding['artifact_version'] ?? $source['artifact_version'] ?? '' );
+        $blockers = array_merge( $blockers, MAD4B_SCP_Cross_Plugin_Lifecycle::candidate_archive_blockers( array_replace( $source, $binding ) ) );
+        if ( ! $binding && 'source_reviewed_artifact_certified' !== (string) ( $source['review_state'] ?? '' ) )
             $blockers[] = 'source_review_promotion_required';
         if ( ! preg_match( '/^[a-f0-9]{40}$/D', $cert_sha ) || ! hash_equals( $cert_sha, $sha ) )
             $blockers[] = 'exact_source_commit_not_certified';
         if ( ! preg_match( '/^[a-f0-9]{64}$/D', $artifact_sha )
-            || 'certified' !== (string) ( $source['package_certification'] ?? '' ) )
+            || ( ! $binding && 'certified' !== (string) ( $source['package_certification'] ?? '' ) ) )
             $blockers[] = 'exact_zip_artifact_not_certified';
         if ( 'production' === $environment ) {
             if ( empty( $source['production_promotion_attestation'] ) )
@@ -348,7 +353,7 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
                 $native = array();
             } elseif ( ! hash_equals( (string) ( $native['plugin_file'] ?? '' ), $source['plugin_file'] )
                 || ! hash_equals( (string) ( $native['certified_archive_sha256'] ?? '' ), $artifact_sha )
-                || ! hash_equals( (string) ( $native['target_version'] ?? '' ), (string) ( $source['artifact_version'] ?? '' ) ) ) {
+                || ! hash_equals( (string) ( $native['target_version'] ?? '' ), $artifact_version ) ) {
                 $blockers[] = 'native_package_certificate_mismatch';
             } elseif ( empty( $native['eligible'] ) ) {
                 $blockers = array_merge( $blockers, (array) ( $native['blockers'] ?? array( 'native_plan_ineligible' ) ) );
@@ -365,6 +370,7 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
             'resolved_sha' => $sha, 'certified_sha' => $cert_sha,
             'environment' => $environment, 'operation' => $current['installed'] ? 'replace' : 'install',
             'current' => $current, 'artifact_sha256' => $artifact_sha,
+            'package_only_binding' => $binding,
             'native_plan_sha256' => (string) ( $native['plan_sha256'] ?? '' ),
             'native_executor' => 'staging' === $environment && empty( $blockers ) ? 'mad4b/plugin-package-apply' : '',
             'native_apply_input' => 'staging' === $environment && empty( $blockers ) ? array(
