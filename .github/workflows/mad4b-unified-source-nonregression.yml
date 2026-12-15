@@ -170,6 +170,8 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_cache_lifecycle_forward_source_v22.py' -q
           # Bounded optional scheduling reservations never authorize a deployment.
           python3 -m unittest discover -s ops/central-execution-coordinator -p 'test_plugin_deployment_window.py' -v
+          # Adaptive resource planning and read-only accounting contracts.
+          python3 -m unittest discover -s ops/vps-wpcli-site-scheduler -p 'test_adaptive*.py' -v
           php ops/cache-lifecycle-rate-404-20261116/tests/test-rate-routing.php wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php
           php tests/cache-lifecycle-forward-source-v22.php
           php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
