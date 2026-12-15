@@ -283,6 +283,64 @@ def match_native_update_plan(identity, plan):
             'deployment_authorized': False, 'authorizing': False, 'mutation_performed': False}
 
 
+def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, bundle, *, master, verdict_digest):
+    """Authenticate canonical Master evidence before comparing native plans.
+
+    GitHub's verifier uses its own trust root and a fixed signer workflow,
+    repository, ref and source digest. Local JSON is never proof of signing.
+    This is a read-only consumer; it does not register an update offer.
+    """
+    verdict, evidence_path, bundle = map(Path, (verdict, evidence_path, bundle))
+    for path in (verdict, evidence_path, bundle):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('regular attestation inputs required')
+    source = json.loads(verdict.read_text()).get('source_commit_sha', '')
+    if not isinstance(source, str) or not re.fullmatch(r'[a-f0-9]{40}', source):
+        raise ValueError('invalid attestation source identity')
+    def verify(path):
+        subprocess.run(['gh', 'attestation', 'verify', str(path),
+                        '--repo', 'mad4bdigital-ai/WordPress', '--bundle', str(bundle),
+                        '--signer-workflow', 'mad4bdigital-ai/WordPress/.github/workflows/mad4b-release-verdict.yml',
+                        '--source-ref', 'refs/heads/master', '--signer-digest', source,
+                        '--deny-self-hosted-runners', '--format', 'json'],
+                       check=True, capture_output=True, timeout=180)
+    before = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in (verdict, evidence_path, bundle)}
+    if before[verdict] != verdict_digest:
+        raise ValueError('verdict digest mismatch')
+    verify(verdict)
+    verify(evidence_path)
+    signed = json.loads(evidence_path.read_text())
+    observed = signed.get('observed_master_sha')
+    if not isinstance(observed, str) or not re.fullmatch(r'[a-f0-9]{40}', observed):
+        raise ValueError('invalid signed Master observation')
+    if subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', observed, master],
+                      capture_output=True).returncode:
+        raise ValueError('signed Master observation is not current Master ancestry')
+    actual = prepare_all(repo, packages_dir, verdict, master=master, verdict_digest=verdict_digest)
+    # An unrelated Master advance does not invalidate an unchanged plugin tree.
+    expected = json.loads(json.dumps(actual))
+    expected['observed_master_sha'] = observed
+    for row in expected['components'].values():
+        row['observed_master_sha'] = observed
+    if signed != expected or not actual['components']:
+        raise ValueError('signed evidence does not match independently verified packages')
+    for row in actual['components'].values():
+        identity = row['provider_identity']
+        package = Path(packages_dir) / identity['archive']
+        verify(package)
+        if hashlib.sha256(package.read_bytes()).hexdigest() != identity['archive_sha256']:
+            raise ValueError('package changed during attestation verification')
+    if any(hashlib.sha256(p.read_bytes()).hexdigest() != d for p, d in before.items()):
+        raise ValueError('attestation inputs changed during verification')
+    actual['attestation_observation'] = {
+        'contract': 'mad4b.master-component-attestation-observation.v1',
+        'signature_verified': True, 'repository': 'mad4bdigital-ai/WordPress',
+        'source_commit_sha': source, 'verified_subjects': len(actual['components']) + 2,
+        'authorizing': False, 'deployment_authorized': False,
+    }
+    return actual
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
@@ -290,6 +348,8 @@ def main():
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path, required=True)
     p.add_argument('--retrieve-original-packages', action='store_true')
+    p.add_argument('--attested-evidence', type=Path)
+    p.add_argument('--attestation-bundle', type=Path)
     p.add_argument('--native-plan', type=Path, action='append', default=[],
                    help='Compare an existing server-resolved native update plan, read-only')
     for key in ('master','verdict-digest'):
@@ -298,6 +358,8 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if bool(a.attested_evidence) != bool(a.attestation_bundle):
+        p.error('attested evidence and bundle must be supplied together')
     if a.packages_dir:
         if any(manual):
             p.error('--packages-dir cannot be combined with single-package arguments')
@@ -305,8 +367,12 @@ def main():
             if hashlib.sha256(a.verdict.read_bytes()).hexdigest() != a.verdict_digest:
                 p.error('verdict digest mismatch')
             retrieve_master_packages(a.verdict, a.packages_dir)
-        evidence = prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
-                               verdict_digest=a.verdict_digest)
+        if a.attested_evidence:
+            evidence = verify_attested_master_evidence(a.repo, a.packages_dir, a.verdict,
+                a.attested_evidence, a.attestation_bundle, master=a.master, verdict_digest=a.verdict_digest)
+        else:
+            evidence = prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
+                                   verdict_digest=a.verdict_digest)
         comparisons = {}
         identities = {x['provider_identity']['plugin_file']: x['provider_identity']
                       for x in evidence['components'].values()}
@@ -322,7 +388,7 @@ def main():
             evidence['native_update_plan_comparisons'] = comparisons
         print(json.dumps(evidence, sort_keys=True))
         return
-    if a.retrieve_original_packages or a.native_plan:
+    if a.retrieve_original_packages or a.native_plan or a.attested_evidence:
         p.error('retrieval and native plan comparison require --packages-dir')
     if not all(manual):
         p.error('single-package mode requires registry, package, slug, source and version')
