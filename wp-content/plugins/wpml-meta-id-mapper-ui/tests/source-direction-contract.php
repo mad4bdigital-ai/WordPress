@@ -425,3 +425,58 @@ $report=WPML_Meta_ID_Mapper_Provider_Schema::non_post_storage();
 if ($report['providers']['options_page']['state']!=='provider_unavailable' ||
     $report['providers']['content_type']['state']!=='provider_unavailable') exit(1);
 echo "PASS absent non-post providers are not verified empty storage inventories\n";
+
+
+// CLI uses the same observer, validates the whole batch and never grants writes.
+function current_user_can($cap){return $cap==='manage_options' && !empty($GLOBALS['audit_actor_allowed']);}
+function wp_json_encode($value,$flags=0){return json_encode($value,$flags);}
+class WP_CLI {
+    public static $commands=[];
+    public static $lines=[];
+    public static function add_command($name,$callback,$args=[]){self::$commands[$name]=[$callback,$args];}
+    public static function line($s){self::$lines[]=$s;}
+    public static function halt($code){throw new RuntimeException('halt:'.$code);}
+    public static function error($s){throw new RuntimeException('error:'.$s);}
+}
+define('WP_CLI',true);
+$GLOBALS['audit_actor_allowed']=true;
+$edge->fields=array_slice($edge->fields,0,3);
+$GLOBALS['options_manager']=(object)['data'=>$options];
+$GLOBALS['cct_manager']=$cct_manager;
+$audit->boot();
+$request=['site'=>'https://test.invalid/','scopes'=>[
+    ['kind'=>'post','type'=>'post_tour','id'=>1],
+    ['kind'=>'relation','id'=>41,'definition_sha256'=>$digest,'source'=>$source,'target'=>$target],
+    ['kind'=>'providers'],
+]];
+$before_reads=$edge->reads;
+$before_store=$GLOBALS['test_store'];
+$callback=WP_CLI::$commands['wpml-mapper audit'][0]??null;
+if (!is_callable($callback)) exit(1);
+$callback([],['request'=>json_encode($request)]);
+$result=json_decode(WP_CLI::$lines[0]??'',true);
+if (($result['state']??null)!=='observations_returned' || ($result['site']??null)!==$request['site'] ||
+    $result['mutation_performed'] || $result['write_qualified'] ||
+    array_column($result['results'],'kind')!==['post','relation','providers'] ||
+    $result['results'][1]['observation']['state']!=='metadata_observed_policy_review_required' ||
+    $edge->reads!==$before_reads+2 || $GLOBALS['test_writes'] || $GLOBALS['test_store']!==$before_store) exit(1);
+echo "PASS native CLI dispatches a mixed site-bound read-only audit batch\n";
+$before_reads=$edge->reads;
+$bad=$request;
+$bad['scopes'][]=['kind'=>'term','type'=>'post_tour','id'=>1];
+if ($audit->audit_batch($bad)['state']!=='invalid_request' || $edge->reads!==$before_reads) exit(1);
+echo "PASS malformed final scope prevents earlier provider reads\n";
+$bad=$request;
+$bad['site']='https://another.invalid/';
+if ($audit->audit_batch($bad)['state']!=='invalid_request' || $edge->reads!==$before_reads) exit(1);
+echo "PASS mismatched site rejected before observation\n";
+$GLOBALS['audit_actor_allowed']=false;
+if ($audit->audit_batch($request)['state']!=='permission_denied' || $edge->reads!==$before_reads) exit(1);
+try {
+    $callback([],['request'=>json_encode($request)]);
+    exit(1);
+} catch (RuntimeException $error) {
+    if ($error->getMessage()!=='halt:1') exit(1);
+}
+if (json_decode(end(WP_CLI::$lines),true)['state']!=='permission_denied') exit(1);
+echo "PASS unauthorized CLI actor cannot invoke the provider, and exits nonzero\n";
