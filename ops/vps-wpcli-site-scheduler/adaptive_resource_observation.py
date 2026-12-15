@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 ALLOW = Path('/etc/mad4b/cpu-budget-optional-services.txt')
-FIELDS = ('Id', 'ActiveState', 'InvocationID', 'CPUAccounting', 'CPUUsageNSec',
+FIELDS = ('Id', 'LoadState', 'Type', 'ActiveState', 'InvocationID', 'CPUAccounting', 'CPUUsageNSec',
           'MemoryAccounting', 'MemoryPeak', 'IOAccounting', 'IOReadBytes',
           'IOWriteBytes', 'ExecMainStartTimestampMonotonic',
           'ExecMainExitTimestampMonotonic')
@@ -61,6 +61,12 @@ def unit_observations(raw, expected):
         elapsed = (end-start)/1e6 if completed else None
         # CPU time / elapsed is an invocation average, not peak CPU demand.
         rows[name] = {'active_state': d.get('ActiveState'),
+                      'load_state': d.get('LoadState'),
+                      'unit_type': d.get('Type'),
+                      'accounting_enabled': {k: d.get(field) == 'yes' if d.get(field) in ('yes', 'no') else None
+                                             for k, field in (('cpu', 'CPUAccounting'),
+                                                              ('memory', 'MemoryAccounting'),
+                                                              ('io', 'IOAccounting'))},
                       'invocation_id': invocation,
                       'elapsed_seconds': elapsed,
                       'cpu_time_ns': cpu,
