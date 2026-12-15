@@ -80,3 +80,42 @@ if(is_file($mu)){
  $GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='off';
  check($legacy(['post__in'=>[11]],(object)['id'=>5,'query_id'=>'tours_query_archive'])===['post__in'=>[0]],'legacy_retains_disabled_native_fallback');
 }
+
+function has_filter($hook){return !empty($GLOBALS['date_test_wpml'])&&in_array($hook,['wpml_current_language','wpml_object_id'],true);}
+function apply_filters($hook,$value,...$args){
+ if($hook==='wpml_current_language')return $GLOBALS['date_test_language'];
+ if($hook==='wpml_object_id'){
+  $language=$args[2]??'';
+  return $language==='en'?$value:($value===11?21:0);
+ }
+ return $value;
+}
+function wp_json_encode($value){return json_encode($value);}
+function get_posts($args){return [100,101];}
+function update_meta_cache($type,$ids){}
+function get_post_meta($id,$key,$single){return [100=>11,101=>12][$id]??0;}
+function get_post_type($id){return in_array($id,[11,12,21],true)?'tours-and-activities':'tour-rates';}
+function get_post_status($id){return 'publish';}
+$projection=null;$owner=null;
+foreach($GLOBALS['date_test_hooks'] as $hook){
+ if($hook[0]==='dfsb_commerce_date_count_projection')$projection=$hook[1];
+ if($hook[0]==='jet-engine/query-builder/types/posts-query/args'&&($hook[2]??null)===65)$owner=$hook[1];
+}
+check(is_callable($projection)&&is_callable($owner),'date_projection_and_owner_registered');
+$GLOBALS['date_test_wpml']=true;
+$GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='on';
+$ctx=['provider'=>'jet-engine','query_id'=>'tours_query_archive','commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>$future->format('Y-m-d')]];
+foreach(['en'=>[11,12],'de'=>[21]] as $lang=>$ids){
+ $GLOBALS['date_test_language']=$lang;$ctx['language']=$lang;
+ $before=$_GET; $r=$projection(null,$ctx);
+ check($r['post_ids']===$ids&&!$r['authorizing']&&!$r['booking_authorized'],'projection_locale_'.$lang);
+ check($_GET===$before,'projection_does_not_mutate_request_'.$lang);
+ $_GET=$ctx['commerce_date_params'];
+ $args=$owner([], (object)['query_id'=>'tours_query_archive']);
+ check($args['post__in']===$ids,'native_owner_projection_parity_'.$lang);
+}
+check($projection(null,array_replace($ctx,['language'=>'en']))===null,'projection_wrong_context_rejected');
+check($projection(null,array_replace($ctx,['query_id'=>'other']))===null,'projection_wrong_provider_rejected');
+check($projection(null,array_replace($ctx,['commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>[]]]))===null,'projection_invalid_shape_rejected');
+$GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='off';
+check($projection(null,$ctx)===null,'projection_disabled_owner_rejected');
