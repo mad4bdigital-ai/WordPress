@@ -458,6 +458,7 @@ $result=json_decode(WP_CLI::$lines[0]??'',true);
 if (($result['state']??null)!=='observations_returned' || ($result['site']??null)!==$request['site'] ||
     $result['mutation_performed'] || $result['write_qualified'] ||
     array_column($result['results'],'kind')!==['post','relation','providers'] ||
+    array_column($result['results'],'scope')!==$request['scopes'] ||
     $result['results'][1]['observation']['state']!=='metadata_observed_policy_review_required' ||
     $edge->reads!==$before_reads+2 || $GLOBALS['test_writes'] || $GLOBALS['test_store']!==$before_store) exit(1);
 echo "PASS native CLI dispatches a mixed site-bound read-only audit batch\n";
