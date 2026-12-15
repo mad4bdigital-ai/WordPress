@@ -4,11 +4,12 @@ define('ABSPATH', __DIR__.'/');
 define('WP_PLUGIN_DIR', dirname(__DIR__,2));
 $mode=$argv[1]??'native';
 define('MAD4B_COMMERCE_RUNTIME_ENABLED',$mode!=='disabled');
+define('MAD4B_PRESENTATION_RUNTIME_ENABLED',$mode==='conflict');
 $GLOBALS['shortcode_tags']=[];$GLOBALS['hooks']=[];$GLOBALS['offer']=false;
 function add_shortcode($tag,$callback){$GLOBALS['shortcode_tags'][$tag]=$callback;}
 function shortcode_exists($tag){return isset($GLOBALS['shortcode_tags'][$tag]);}
 function add_action($tag,$callback,$priority=10,$args=1){$GLOBALS['hooks'][]=[$tag,$callback,$priority];}
-function did_action($tag){return 0;}
+function did_action($tag){return $GLOBALS['mode']==='late' && $tag==='init'?1:0;}
 function shortcode_atts($defaults,$values,$tag=''){return array_replace($defaults,(array)$values);}
 function absint($v){return abs((int)$v);}
 function sanitize_key($v){return preg_replace('/[^a-z0-9_-]/','',strtolower($v));}
@@ -40,8 +41,8 @@ mad4b_commerce_load_native_offer_shortcode_components();
 $count=count($GLOBALS['hooks']);
 mad4b_commerce_load_native_offer_shortcode_components();
 check(count($GLOBALS['hooks'])===$count,'duplicate hook registration');
-if($mode==='disabled'){
- check(!shortcode_exists('global_offer_template')&&!shortcode_exists('shared_season_dynamic_bar'),'disabled commerce loaded');
+if(in_array($mode,['disabled','conflict','late'],true)){
+ check(!shortcode_exists('global_offer_template')&&!shortcode_exists('shared_season_dynamic_bar'),'inadmissible runtime loaded');
 }elseif($mode==='existing'){
  check($GLOBALS['shortcode_tags']['global_offer_template']==='legacy_template'&&$GLOBALS['shortcode_tags']['shared_season_dynamic_bar']==='legacy_season','legacy owner overwritten');
 }elseif($mode==='missing-badge'){

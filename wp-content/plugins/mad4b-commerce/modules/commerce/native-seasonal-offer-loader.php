@@ -43,6 +43,7 @@ function mad4b_commerce_load_native_seasonal_offer_group(): void {
 /** Preserve registered legacy owners and restore only complete missing providers. */
 function mad4b_commerce_load_native_offer_shortcode_components(): void {
     if (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) return;
+    if (defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED) return;
     if (did_action('init') || did_action('rest_api_init')) return;
     if (function_exists('global_offer_resolved')
         && function_exists('shared_global_offer_product_badge')
