@@ -226,7 +226,7 @@
     "adapters/tour-rate-season-url-context.php": "e4a617a6960eb5cd5d4a95a4bd6dd01838e1cf8923a07d57aaf862698190e65a",
     "adapters/tour-rate-seed-bridge-v1.php": "943a3851e41ef73db57f3d470c37059b395416bf99443d1f6b1b6140201d2761",
     "adapters/tour-rate-semantic-reference-v1.php": "15fa3d4537ca668d160b8b81f475e7a64097b592fb611ccc2cfeea39894834be",
-    "adapters/woocommerce-booking-configuration.php": "565b581f1fd276566b91026e70d96e0e04a4e02f59750c1cfc22629a64593223",
+    "adapters/woocommerce-booking-configuration.php": "c0f9b182bbaa62e9f030eaa3545781a89318a3c79d94ab61ced5ba60b8aca55a",
     "adapters/woocommerce-pricing.php": "e757d17af23aec313d7340b730fec13d2971d412c307baad86995319d95e40b2",
     "admin/cpt-woo-rate-link.php": "0f7e7271acb3ce8bcf857700d742395f8abd84e3d453f6b83af538b32e23ee7e",
     "admin/pricing-policy-readiness.php": "3a9995a2c9d89387d3f82d262444f2211b9f72df2b60eb0b34ca1fe2ba233f62",

@@ -1,0 +1,49 @@
+{
+  "name": "mad4b-shared-product-core",
+  "version": "0.1.6",
+  "status": "source-only-candidate",
+  "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
+  "php_test_matrix": [
+    "8.3",
+    "8.5"
+  ],
+  "source_file_count": 137,
+  "source_manifest_sha256": "b51c4e7fb7ab1d64e7e9f4452f30c8e74fe1e00c536482d6506627e9e1b36cbb",
+  "activation": "local Lab only; production activation not authorized",
+  "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
+  "deploy_automatically": false,
+  "recovered_source_file": {
+    "path": "shared-product-core/adapters/tour-program-source-contract-v1.php",
+    "sha256": "2f3b25944115d01a27db9d59ee6ba0f7e0dab965ccfb6c881cf6b2dd816874ce",
+    "line_count": 182
+  },
+  "post_import_patch": {
+    "path": "shared-product-core/pricing/booking-cart-v2.php",
+    "sha256": "cac0505d58b69c890f08a58dc580f7aefe1ea7b9fc3491fdf2c61e3b3737a744",
+    "reason": "cart_quote_preview_uses_raw_validated_shape"
+  },
+  "source_snapshot_lineage": {
+    "prior_version": "0.1.5",
+    "prior_manifest_path": "docs/snapshots/0.1.5/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.5/source-files.sha256",
+    "prior_source_manifest_sha256": "d10b23dfeaed5b8433456bee0b7cd5af3c3f9af1eebcda3283da8d49afea7eeb",
+    "state": "source_only_not_deployment"
+  },
+  "integration_candidate": {
+    "source_base": "d28aeb317e55a299fe940cc498947e20da197b90",
+    "changed_source_paths": [
+      "shared-product-core/adapters/presentation-context-v1.php",
+      "shared-product-core/adapters/presentation-form6-source-context-v1.php",
+      "shared-product-core/adapters/presentation-query-consumer-registry-v1.php",
+      "shared-product-core/adapters/presentation-tour-rate-date-facet-v1.php",
+      "shared-product-core/adapters/rate-actions-styles.php",
+      "shared-product-core/adapters/rate-selection-actions.php",
+      "shared-product-core/adapters/tour-rate-ajax-context.php",
+      "shared-product-core/adapters/tour-rate-filter-url-context.php",
+      "shared-product-core/adapters/tour-rate-season-url-context.php"
+    ],
+    "state": "pending_exact_head_ci_and_semantic_runtime_review",
+    "live_parity_verified": false,
+    "review_note": "Dynamic native Rate binding, filters, actions, semantic lifecycle, complete Form 6 census and unified current-rate inclusion labels; isolated local checks only; no live deployment certification."
+  }
+}
