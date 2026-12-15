@@ -1,0 +1,24 @@
+name: Native Listing Dependency Plan Contract
+on:
+  pull_request:
+    paths:
+      - 'tools/plan-native-listing-reconciliation.py'
+      - 'tests/test_native_listing_dependency_plan.py'
+      - '.github/workflows/native-listing-dependency-plan.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-listing-dependency-plan-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify offline dependency planning
+        run: python3 tests/test_native_listing_dependency_plan.py -v
