@@ -18,6 +18,7 @@ on:
       - 'tests/mad4b-home-destination-eligibility-hermetic.php'
       - 'tests/native-destination-hierarchy-hermetic.php'
       - 'tests/mad4b-native-destination-hierarchy-tags-hermetic.php'
+      - 'tests/mad4b-native-service-context-tag-hermetic.php'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/**'
       - 'wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php'
       - 'wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php'
@@ -125,6 +126,8 @@ jobs:
           for mode in native disabled conflict router late; do
             php tests/mad4b-native-destination-hierarchy-tags-hermetic.php "$mode"
           done
+          php tests/mad4b-native-service-context-tag-hermetic.php
+          php tests/mad4b-native-service-context-tag-hermetic.php no-jetengine
           php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
           php tests/destination-demand-ranking/native-index-hermetic.php
           php wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php
