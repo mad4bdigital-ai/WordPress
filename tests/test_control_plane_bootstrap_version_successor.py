@@ -419,6 +419,23 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         self.assertFalse(version_only_forward(prior,candidate+b'// executable drift'))
         self.assertFalse(version_only_forward(candidate,prior))
 
+    def test_release_178_reviewed_numeric_successor(self):
+        import sys
+        sys.path.insert(0, str(ROOT/'tools'))
+        from reviewed_version_equivalence import version_only_forward, git_blob
+        prior=subprocess.check_output(['git','cat-file','blob','815cedf3429a627c9ed0b954b1cf1b5a7103c6c0'],cwd=ROOT)
+        candidate=replace_version(prior,b'0.4.178')
+        self.assertEqual(git_blob(prior),'815cedf3429a627c9ed0b954b1cf1b5a7103c6c0')
+        self.assertEqual(git_blob(candidate),'b06e285715a418cb5e2e628ec9f1b4c69b94b9d5')
+        self.assertTrue(version_only_forward(prior,candidate))
+        self.assertEqual(replace_version(candidate,b'0.4.177'),prior)
+        if version_fields(SOURCE.read_bytes())[0].group(1)==b'0.4.178':
+            self.assertEqual(SOURCE.read_bytes(),candidate)
+            self.assertIn(b'release=0.4.178\n',(SOURCE.parent/'MAD4B-RUNTIME-BUILD.txt').read_bytes())
+            self.assertIn(b'Current plugin version: **0.4.178**.',(SOURCE.parent/'README.md').read_bytes())
+        self.assertFalse(version_only_forward(prior,candidate+b'// executable drift'))
+        self.assertFalse(version_only_forward(candidate,prior))
+
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'
         self.assertNotEqual(blob(replace_version(data,b'0.4.139')),CURRENT)

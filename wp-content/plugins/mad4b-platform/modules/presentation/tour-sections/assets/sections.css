@@ -1,0 +1,13 @@
+:where(.elementor-widget-mad4b-itinerary-route) .mad4b-itinerary-route {
+    --route-ink: var(--e-global-color-primary, currentColor);
+    --route-gold: var(--e-global-color-accent, currentColor);
+}
+body .elementor .tour-hl-ui .tour-hl-ui__title,
+body .elementor-popup-modal [data-mad4b-uael-tour="1"] :is(.mad4b-journey-day-title, .mad4b-journey-timeline-title) {
+    color: var(--m4-journey-ink, var(--e-global-color-primary, inherit)) !important;
+}
+body .elementor .tour-hl-ui .tour-hl-ui__number,
+body .elementor-popup-modal [data-mad4b-uael-tour="1"] :is(.uael-masonry-filter.uael-current, .mad4b-uael-all-photos-tab.mad4b-selected, .mad4b-journey-day-number) {
+    background: var(--m4-journey-accent, var(--e-global-color-accent, #222)) !important;
+    color: var(--m4-journey-contrast, var(--m4-auto-contrast, white)) !important;
+}

@@ -213,6 +213,29 @@
         "production"
       ],
       "production_promotion_attestation": ""
+    },
+    {
+      "id": "mad4b-cache-lifecycle",
+      "label": "MAD4B Cache Lifecycle",
+      "repository": "mad4bdigital-ai/WordPress",
+      "plugin_subdirectory": "wp-content/plugins/mad4b-cache-lifecycle",
+      "plugin_file": "mad4b-cache-lifecycle/mad4b-cache-lifecycle.php",
+      "provider_id": "mad4b-cache-lifecycle",
+      "review_state": "source_reviewed_artifact_pending",
+      "candidate_source_commit_sha": "6a00eade48dcdae1699b3bf882f10ffbea141e8b",
+      "candidate_artifact_version": "1.0.33",
+      "build_contract": "github-master-package.v1",
+      "candidate_archive_sha256": "9463f05328abe1d168f8be3aa2f499dd99e0fdde82307e040233deed887ade4d",
+      "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
+      "source_commit_sha": "",
+      "artifact_sha256": "",
+      "artifact_version": "",
+      "package_certification": "pending",
+      "environments": [
+        "staging",
+        "production"
+      ],
+      "production_promotion_attestation": ""
     }
   ]
 }

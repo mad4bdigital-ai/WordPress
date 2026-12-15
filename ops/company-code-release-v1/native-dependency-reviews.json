@@ -6,6 +6,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "02e97c52b7a956fab8d19a87e404a9e9de5a9840233a4e282632900db8ff1ce0": {
+    "reason": "Photo scan batch selects published tours and persists only cursor and alert state; fixture checks empty scan and exact option writes.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
+    ]
+  },
   "035008e2d082f3b0b6eb5c16b506415c9c9282f2f02bd3597c21b6ffabe798ea": {
     "reason": "Existing CLI reconciliation uses shared native publisher with preview source revision, existing origin and explicit apply/source checks preserved. Actual caller fixture exercises one-document apply and exact readback.",
     "scope": "shared_runtime",
@@ -58,6 +65,13 @@
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/cache-exclusion-inventory.php"
+    ]
+  },
+  "07d75de398581ea1f87ce1e8406357260abb9400127a7c7a77ce488ec4307aa6": {
+    "reason": "Photo quality scheduler inherits existing recurrence and limits new scheduling to site policy; fixture checks owner hooks, deduplication, opt-in/out and retirement alert scope.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php"
     ]
   },
   "07fcad8876f82c6205e5cc97970a3db96e2c6b1f002fe985aa942938c4c25b2b": {
@@ -349,6 +363,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "3deecef684fada968413c6b12c75dbb40300b87b978fc51cd90d13118042b8b7": {
+    "reason": "Subject-specific media pool uses a prepared SELECT, verified local origins and review-only candidates; fixture verifies hint validation and failed-query behavior.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
+    ]
+  },
   "3ee8f9d4979035abdb387eb5d3cc9d2f7ee608595a479fd498c58c4f730cc461": {
     "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
     "scope": "shared_runtime",
@@ -449,6 +470,13 @@
       "tests/mad4b-meta-admin-toolkit-hermetic.php"
     ]
   },
+  "4fa424e95705a69585bf41a1d0cf98efc382b60c394b5358c2471f3180f03d58": {
+    "reason": "Menu projection updates only its targeted Elementor document index; fixture verifies unrelated documents, scoped cache invalidation, targeted registration and request deduplication.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
+    ]
+  },
   "5161092603557549632bbc7d6dab5f285624f1da0cf5bd3a545d30974c95612f": {
     "reason": "Meta Catalog Feed Mapper discovers field metadata through the shared platform schema consumer; the existing contract fixture verifies native post type/taxonomy metadata, JetEngine field exposure and schema-bound cache behavior without changing feed data or authorizing writes.",
     "scope": "shared_runtime",
@@ -480,6 +508,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "55a2379b729ea8127b3f7b3fdb04012f37ed8660065c1c590b7e0de70d33ff0b": {
+    "reason": "Linked program fallback uses a prepared SELECT and canonical term meta only when localized storage is empty; fixture verifies linked scope, populated translation and repeater shape.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
+    ]
+  },
   "55d6eb6af486396558cc6090c96307baa8c1699add75c783a3bc6e3045ee8c0e": {
     "reason": "Reuse the read-only paged Elementor document catalogue in topology and filter definition inspection; retain complete route drift and identity collision evidence. The fixtures exercise full catalogue beyond prior thresholds, page failure detection, late filter/listing drift, identity census, and reconciliation with late routes and collision groups. No mutation or publication authority introduced. CI evidence only.",
     "scope": "shared_runtime",
@@ -487,6 +522,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/inventory-reconciliation-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/runtime-inventory-smoke.php"
+    ]
+  },
+  "577f305dad627b84bd48f8d21464c984c257adcd1b257a3da1fba4e33d2a515c": {
+    "reason": "Story gallery reads localized native tour and term metadata, restores WPML language and caches presentation only; fixture checks invalid input, language restoration and cache-only behavior.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
   "579e3d9f574a1a02c4e6304bed68f649dfa37f4ae48e665b60a5f0cf7a0b30be": {
@@ -515,6 +557,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-commerce-provider-continuity-hermetic.php"
+    ]
+  },
+  "5ee303422e9fae5faab83dd0982e4eeca0616749839889c001bd2b9e9183da5c": {
+    "reason": "Gallery metadata hooks invalidate only the media revision option; fixture checks unrelated metadata and attachment deletion.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
   "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
@@ -947,6 +996,13 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "b44c7e5935b1c41ed17a676f868a59421b8f2005dbaf5bdbde8300de4a44587e": {
+    "reason": "Single-tour scan rejects other post types and persists only photo review state; fixture verifies invalid input cannot write.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
   "b4aa5a175cb718952d14cf9fd0d098807b0faba20a0cef98316ba07d976f7bce": {

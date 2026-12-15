@@ -10,6 +10,7 @@ function shared_product_booking_configuration_matches($saved){
  if($receipt!==null){
   $tour=absint(get_post_meta((int)$saved['rate_id'],'related_tour_id',true));
   $context=['domain'=>'tour','product_id'=>$tour,'rate_id'=>(int)$saved['rate_id']];
+  if(!is_callable(['MAD4B_Age_Occupancy_Registry','verify_booking_evidence']))return new WP_Error('booking_age_registry_unavailable');
   if(!MAD4B_Age_Occupancy_Registry::verify_booking_evidence($receipt,$context,(int)($saved['quantities']['persons']??0)))
    return new WP_Error('booking_age_evidence_stale_or_invalid');
   $selection['age_context']=array_intersect_key($receipt,array_flip(['children','infants','stay_children','child_ages','infant_ages']));
@@ -122,6 +123,15 @@ function shared_product_booking_cart_update($cart_key,$selection){
  if(!WC()->cart||!is_string($cart_key)||!isset(WC()->cart->cart_contents[$cart_key]))return new WP_Error('booking_cart_line_missing');
  $line=WC()->cart->cart_contents[$cart_key];$old=$line['shared_booking_configuration']??null;
  if(!is_array($old))return new WP_Error('booking_cart_line_not_configurable');
+ // A partial options update must never silently erase the passenger ages.
+ if(!is_array($selection))return new WP_Error('booking_invalid_rate_or_options');
+ if(isset($old['age_policy_receipt'])&&!array_key_exists('age_context',$selection)){
+  $verified=shared_product_booking_configuration_matches($old);
+  if(is_wp_error($verified))return $verified;
+  if((int)($selection['quantities']['persons']??0)!==(int)($old['quantities']['persons']??0))
+   return new WP_Error('booking_age_context_required_for_person_change');
+  $selection['age_context']=array_intersect_key($verified['age_policy_receipt'],array_flip(['children','infants','stay_children','child_ages','infant_ages']));
+ }
  $fresh=shared_product_booking_configuration_quote((int)$old['rate_id'],$old['audience'],$old['occupancy'],$selection);
  if(is_wp_error($fresh))return $fresh;
  WC()->cart->cart_contents[$cart_key]['shared_booking_configuration']=$fresh;

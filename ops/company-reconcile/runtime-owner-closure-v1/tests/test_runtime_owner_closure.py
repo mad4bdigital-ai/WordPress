@@ -189,6 +189,8 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-package-context-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-rate-language-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-extra-display-loader-v1.php',
+            # Restore the original live Elementor tour controls; fixture and byte identity below.
+            'wp-content/plugins/mad4b-commerce/modules/presentation/tour-widget-controls.php',
             # Native Cruise Property owner, independently qualified below.
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-property-owner-v1.php',
@@ -278,6 +280,16 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertTrue((COM/'modules/commerce/362-mad4b-booking-pickup-fields.php').is_file())
         self.assertEqual(hashlib.sha256((COM/'modules/commerce/tour-component-structured-price-tags.php').read_bytes()).hexdigest(),
                          '4e4ef66c60846d8a58365e4b7abbcd08d7314bd1af084df357be17e2ddce78a7')
+
+    def test_native_tour_widget_controls_owner(self):
+        module=COM/'modules/presentation/tour-widget-controls.php'
+        self.assertEqual(hashlib.sha256(module.read_bytes()).hexdigest(),
+                         '9f194799b7ca90e38ad99d0b191ca7c4f14bbc835ed84a176d466e8f8011c2be')
+        fixture=COM/'tests/tour-widget-controls-hermetic.php'
+        result=subprocess.run(['php',str(fixture)],capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('PASS native_provider_delegation',result.stdout)
+        self.assertIn('PASS date_control_once',result.stdout)
 
     def test_native_package_commercial_loader(self):
         fixture=COM/'tests/native-package-commercial-loader-hermetic.php'

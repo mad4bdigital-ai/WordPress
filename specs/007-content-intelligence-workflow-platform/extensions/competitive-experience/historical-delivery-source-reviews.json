@@ -1451,6 +1451,44 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Exact numeric-only successor 0.4.176 to 0.4.177 verified against immutable PR base; only existing release markers change. Archived delivery evidence remains unchanged, and independent regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "76a743b87e329293708c20aa25622700ad942044",
+      "prior_source_blob_sha": "4973938c211aad314a380d75a41443b6e4e5fa33",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.177 to 0.4.178 verified against the PR base. Archived source evidence is unchanged; final-head CI and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "e6246d7c1e85b8cfb2d257c4fb0be2e93a6aa791",
+      "prior_source_blob_sha": "27575c0d0d9d41e29c4a29e8498943c1972c6b5d",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.177 to 0.4.178 verified against the PR base. Archived source evidence is unchanged; final-head CI and live qualification remain required."
     }
   ]
 }

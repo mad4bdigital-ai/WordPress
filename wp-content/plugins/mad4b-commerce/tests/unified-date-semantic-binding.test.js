@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const root=path.resolve(__dirname,'../modules/presentation');
+const js=fs.readFileSync(path.join(root,'assets/unified-date-v0.4.8.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'assets/unified-date-v0.3.18.css'),'utf8');
+const php=fs.readFileSync(path.join(root,'unified-date-presentation-v1.php'),'utf8');
+const marker=fs.readFileSync(path.resolve(__dirname,'../../../mu-plugins/481-mad4b-travel-date-presentation.php'),'utf8');
+const controls=fs.readFileSync(path.join(root,'tour-widget-controls.php'),'utf8');
+let count=0;
+function check(ok,name){assert.ok(ok,name);console.log('PASS '+name);count++;}
+check(!js.includes('46259')&&!js.includes('7631225e'),'no_fixed_filter_or_widget_id');
+check(!css.includes('7631225e')&&css.includes('[data-mad4b-travel-date-search]'),'semantic_search_css');
+check(js.includes('[data-mad4b-travel-date-search]')&&marker.includes("get_settings_for_display()")&&marker.includes("['mad4b_travel_date_enabled']")&&marker.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
+check(controls.includes('mad4b_date_role')&&controls.includes('data-mad4b-date-role'),'date_role_owner');
+check(php.includes("'0.3.18.1'")&&php.includes("'0.4.8.1'"),'asset_cache_versions');
+check(css.includes('--e-global-color-primary')&&css.includes('--e-global-color-accent'),'local_kit_colors');
+check(js.includes('...selects.slice(0,2)')&&js.includes('mad4bSelectCount'),'optional_filter_controls');
+const match=js.match(/  function rateDateControl\(\) \{[\s\S]*?\n  \}/);
+assert.ok(match,'rateDateControl source');
+const mk=(id,role,visible)=>({dataset:{filterId:String(id)},closest(sel){
+ if(sel==='[data-mad4b-date-role="native"]')return role==='native'?{}:null;
+ if(sel==='[data-mad4b-date-role="rates"]')return role==='rates'?{}:null;
+ if(sel==='.elementor-widget-jet-smart-filters-date-range')return {getClientRects:()=>visible?[{}]:[]};
+ return null;
+}});
+let fields=[];
+const ctx={document:{querySelectorAll(sel){assert.ok(sel.includes('tour_rates_accordion')&&sel.includes('tour_rates'));return fields;}}};
+const find=vm.runInNewContext(match[0]+'\nrateDateControl;',ctx);
+fields=[mk(555,'native',true),mk(777,'auto',true)];check(find()===fields[1],'native_filter_excluded');
+fields=[mk(555,'auto',true),mk(888,'rates',true)];check(find()===fields[1],'explicit_rate_role_preferred');
+fields=[mk(999,'auto',false)];check(find()===fields[0],'single_hidden_provider_retained');
+fields=[mk(111,'auto',false),mk(222,'auto',false)];check(find()===null,'ambiguous_hidden_providers_not_selected');
+fields=[mk(111,'auto',false),mk(222,'auto',true)];check(find()===fields[1],'visible_provider_selected');
+fields=[];check(find()===null,'no_provider');
+console.log('SUMMARY='+count);

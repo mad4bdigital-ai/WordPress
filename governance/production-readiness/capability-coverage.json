@@ -36187,6 +36187,108 @@
       "needs_new_control": false,
       "review_rationale": "Byte-exact numeric-only successor 0.4.176 to 0.4.177 verified against the immutable PR base; two version markers changed, all executable behavior retained. Independent exact-head CI required.",
       "coverage_reuse_rationale": "Existing controls remain binding; no owner approval, production authorization or live certification is inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "4c291634728022457f525b7bccfe65155b0d6e04",
+      "prior_source_blob_sha": "59aa2fb0c5bcc1420423b45fc5a87a7077b67ec7",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "review_rationale": "Adds an administrator-only digest-only read operation through existing governed adapter registration. Uses the native preview planner and strict bounded input schema, preserves existing writers and reversible contracts. Exact registration and permission regressions are supplied; execution evidence remains pending.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b06e285715a418cb5e2e628ec9f1b4c69b94b9d5",
+      "prior_source_blob_sha": "815cedf3429a627c9ed0b954b1cf1b5a7103c6c0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact numeric-only version increment verified by comparison with PR base; independent exact-head CI required.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "source_blob_sha": "d3567be2cefb61587723f51a48b16870bf8dbfc2",
+      "prior_source_blob_sha": "6f990c6e56f55dddf14928d10ed0baf67a4ccc75",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Read-only native query batch preview now validates dynamically discovered paths against a shared snapshot and rejects readback drift; regression covers batches beyond former fixed count, unchanged permissions and exact schema registration. Execution evidence remains pending.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "c256af1a25ca525d1cff333e8ce7a50d4e5d1fcd",
+      "prior_source_blob_sha": "4c291634728022457f525b7bccfe65155b0d6e04",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Read-only native query batch preview now validates dynamically discovered paths against a shared snapshot and rejects readback drift; regression covers batches beyond former fixed count, unchanged permissions and exact schema registration. Execution evidence remains pending.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "4db3fcc95e4dfce82fa3ba3a2877d50dd99aad58",
+      "prior_source_blob_sha": "005b94e1dfd3737fcff8ad938d8fee7ecd6a3423",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact append-only Cache Lifecycle 1.0.33 source pin for original official Master package. Prior source entries unchanged; final certification and promotion fields remain empty. Official package is excluded from rebuild matrix, and the existing provider certificate and native installer remain mandatory. The same-PR regression asserts these invariants.",
+      "coverage_reuse_rationale": "Existing source identity, isolation, update and recovery controls cover this evidence-only intake; no execution permission or certificate is created.",
+      "execution_note": "Local original package review and focused regression executed; exact-head CI and independent provider certification remain required."
     }
   ],
   "code_change_rules": {
