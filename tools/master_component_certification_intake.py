@@ -153,6 +153,37 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
         handoff = bind(repo, package, verdict, slug=slug,
                        source=source, master=master,
                        version=version, verdict_digest=verdict_digest)
+        # Project provider identity from the verified ZIP and exact Git header.
+        # This is evidence for the existing release consumer, never a synthetic
+        # entry in the authority-bearing certified provider registry.
+        identity = header(repo, source, slug)
+        plugin_file = identity['entry'].removeprefix('wp-content/plugins/')
+        with zipfile.ZipFile(package) as z:
+            files = {x.filename.removeprefix(slug + '/'): hashlib.sha256(z.read(x)).hexdigest()
+                     for x in z.infolist() if not x.is_dir()}
+        if (len(files) != handoff['verified_files']
+                or not plugin_file.startswith(slug + '/')
+                or plugin_file.removeprefix(slug + '/') not in files
+                or hashlib.sha256(package.read_bytes()).hexdigest() != handoff['archive_sha256']):
+            raise ValueError('verified provider identity mismatch')
+        handoff['provider_identity'] = {
+            'contract': 'mad4b.verified-master-provider-identity.v1',
+            'provider_id': slug,
+            'plugin_file': plugin_file,
+            'version': version,
+            'archive': package.name,
+            'archive_sha256': handoff['archive_sha256'],
+            'archive_bytes': package.stat().st_size,
+            'source_commit_sha': source,
+            'source_tree_sha': handoff['source_tree_sha'],
+            'declared_dependencies': identity['declared_dependencies'],
+            'file_manifest_sha256': hashlib.sha256(json.dumps(
+                files, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+            'file_count': len(files),
+            'evidence_only': True,
+            'provider_certificate_issued': False,
+            'authorizing': False,
+        }
         result[slug] = handoff
     return {
         'contract': 'mad4b.automatic-master-component-evidence.v1',
