@@ -37,21 +37,43 @@ assess=load(D/'assess.py','ccss_health_original_home_assess')
 runner=load(D/'run-public-route.py','ccss_health_runner')
 source_family=load(D/'public-source-families.py','ccss_health_source_families')
 route_resume=load(D/'public-route-resume.py','ccss_health_route_resume')
+owner=load(D/'renderer-owner-observation.py','ccss_health_loaded_owner')
 def command(args,timeout=25):
     return subprocess.run(args,capture_output=True,text=True,check=True,timeout=timeout).stdout.strip()
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-def attest_files(root):
+PUBLIC_COMPONENTS=(
+    '421-mad4b-public-critical-css-coverage.php',
+    '422-mad4b-public-critical-css-runtime.php',
+)
+HOME_COMPONENT='415-mad4b-critical-css-orchestrator.php'
+
+def attest_files(root, loaded):
+    """Compare the actual reflected owner to its matching source path.
+    A shadow copy cannot satisfy source parity for a different loaded owner.
+    """
+    root=Path(root)
     checks=[]
-    for name in ('421-mad4b-public-critical-css-coverage.php',
-                 '422-mad4b-public-critical-css-runtime.php'):
-        src=REPO/'wp-content/mu-plugins'/name
-        live=root/'mu-plugins'/name
-        if not src.is_file() or not live.is_file() or src.is_symlink() or live.is_symlink():
+    for name in PUBLIC_COMPONENTS:
+        live=loaded.get(name)
+        if live is None:raise ValueError('loaded-component-missing:'+name)
+        live=Path(live)
+        allowed=[root/prefix/name for prefix in owner.PREFIXES.values()]
+        if live not in allowed:raise ValueError('unexpected-native-component:'+name)
+        src=REPO/'wp-content'/live.relative_to(root)
+        if (not src.is_file() or not live.is_file() or
+            src.resolve()!=src.absolute() or live.resolve()!=live.absolute()):
             raise ValueError('missing-or-symbolic-native-component:'+name)
         if sha(src)!=sha(live):raise ValueError('native-component-drift:'+name)
         checks.append(name)
     return checks
+
+def loaded_components(site,root):
+    config={key:(cfg['host'],cfg['php'],cfg['root'],
+                 'staging' if key=='source' else 'production')
+            for key,cfg in SITES.items()}
+    return owner.observe_local_runtime(config,site,root,
+        [HOME_COMPONENT,*PUBLIC_COMPONENTS],execute=command)
 def file_permissions(root):
     files=root/'mad4b-public-critical-css-v1'
     for entry in (files,files/'assets',files/'certs'):
@@ -217,8 +239,10 @@ def run_site(site,run_http=True):
     errors=[];warnings=[]
     result={'site':site,'host':host,'at_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
             'status':'unknown','issues':errors,'warnings':warnings}
-    result['file_parity']=attest_files(root)
-    home_runtime=root/'mu-plugins/415-mad4b-critical-css-orchestrator.php'
+    loaded=loaded_components(site,root)
+    result['file_parity']=attest_files(root,loaded)
+    result['loaded_component_paths']={name:str(path.relative_to(root)) for name,path in loaded.items()}
+    home_runtime=loaded[HOME_COMPONENT]
     if (home_runtime.is_symlink() or not home_runtime.is_file()
         or sha(home_runtime)!=HOME_SHA[site]):
         raise ValueError('original-home-consumer-unexpected-version')
@@ -233,7 +257,7 @@ def run_site(site,run_http=True):
         raise ValueError('home-manifest-site-mismatch')
     result['home_manifest_entries']=len(home['entries'])
     state=runner.obs(cfg['php'],host,'staging' if site=='source' else 'production')
-    state['runtime_sha']=sha(root/'mu-plugins/422-mad4b-public-critical-css-runtime.php')
+    state['runtime_sha']=sha(loaded[PUBLIC_COMPONENTS[1]])
     catalog=runner.catalog(cfg['php'],host)
     ledger=queue.read_ledger(Path('/opt/mad4b-company-provisioning/reports/public-critical-css-v1')/site/'route-ledger.json',site)
     coverage=status.build(site,catalog,state,ledger)

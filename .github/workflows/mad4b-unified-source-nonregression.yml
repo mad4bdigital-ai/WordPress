@@ -9,6 +9,10 @@ on:
       - '.github/workflows/mad4b-unified-source-nonregression.yml'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - 'ops/company-code-release-v1/**'
+      - 'ops/dynamic-critical-css-20261116/health-audit.py'
+      - 'ops/dynamic-critical-css-20261116/renderer-owner-observation.py'
+      - 'ops/dynamic-critical-css-20261116/tests/test-health-audit.py'
+      - 'ops/dynamic-critical-css-20261116/tests/test-renderer-owner-observation.py'
       # Keep navigation cache-busting and portable release assets from drifting.
       - 'ops/destination-demand-ranking/**'
       - 'ops/company-reconcile/runtime-owner-closure-v1/**'
@@ -138,6 +142,8 @@ jobs:
           php tests/mad4b-primary-tour-context-hermetic.php commerce
           php tests/uael-stage-gallery/test-native-category-labels.php platform
           php tests/mad4b-gallery-source-parity-hermetic.php
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-health-audit.py ops/dynamic-critical-css-20261116
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-renderer-owner-observation.py
           php tests/mad4b-native-tour-navigation-loader-hermetic.php legacy-context
           php tests/mad4b-rate-property-locale.php
           php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
