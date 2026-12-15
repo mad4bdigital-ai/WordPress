@@ -6,6 +6,81 @@
   "description": "Exact repository-source evidence only; never an owner or site authorization.",
   "reviewed_sources": [
     {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "815cedf3429a627c9ed0b954b1cf1b5a7103c6c0",
+      "prior_source_blob_sha": "e6707078b8e90ae222eb9526e062d2864029b056",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.176 to 0.4.177 verified against immutable PR base; only existing release markers change. Archived delivery evidence remains unchanged, and independent regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "4973938c211aad314a380d75a41443b6e4e5fa33",
+      "prior_source_blob_sha": "6af87c1a4ec550c40621211d2b1005dbb6a4909a",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.176 to 0.4.177 verified against immutable PR base; only existing release markers change. Archived delivery evidence remains unchanged, and independent regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "27575c0d0d9d41e29c4a29e8498943c1972c6b5d",
+      "prior_source_blob_sha": "6af45f33c7bee8187c2ec8cf11cccf3372374a71",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact numeric-only successor 0.4.176 to 0.4.177 verified against immutable PR base; only existing release markers change. Archived delivery evidence remains unchanged, and independent regression execution and live qualification remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "source_blob_sha": "ec931c8bad1254a210a8642886232b66a76f5613",
+      "prior_source_blob_sha": "25c4b930b7f6d80fb16726e341d140eeb1cb5f82",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Inherited exact master disposable admin smoke source reviewed against both archived ancestors: expanded real page-handler census and temporary fixture-only company capability restored at shutdown; existing route parity assertion retained with more diagnostics. No change to application authority. Current live behavior not inferred; regression execution required."
+    },
+    {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
       "source_blob_sha": "ec924c2a1361551a7eeaa1ae707d441c872e6947",
       "status": "reviewed_for_ci_only",
