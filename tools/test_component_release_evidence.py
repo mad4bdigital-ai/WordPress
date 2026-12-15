@@ -1,5 +1,6 @@
 """Component package evidence regressions (no external network)."""
 import unittest
+from tools.test_independent_component_handoff import IndependentHandoffTests
 from tools.component_release_evidence import changed_slugs, exact_job, PACKAGE_CHECK, PACKAGE_WORKFLOW, scope_observation
 
 class ComponentReleaseTests(unittest.TestCase):
