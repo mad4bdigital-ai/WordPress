@@ -95,12 +95,25 @@ final class LanguageResolver implements LanguageResolverInterface {
 	}
 
 	public function resolve( WP_Term $term, string $taxonomy, ?string $language = null ): array {
-		$language = $language ?: $this->currentLanguage();
+		$language = sanitize_key( $language ?: $this->currentLanguage() );
 		if ( ! has_filter( 'wpml_object_id' ) ) { return array( 'term' => $term, 'translation_fallback' => false ); }
-		$translatedId = apply_filters( 'wpml_object_id', $term->term_id, $taxonomy, false, $language );
-		if ( ! $translatedId ) { return array( 'term' => $term, 'translation_fallback' => true ); }
-		$translated = get_term( (int) $translatedId, $taxonomy );
-		if ( ! $translated instanceof WP_Term ) { return array( 'term' => $term, 'translation_fallback' => true ); }
+		$execution = $this->executeInLanguage( $language, static function () use ( $term, $taxonomy, $language ) {
+			$id = (int) apply_filters( 'wpml_object_id', $term->term_id, $taxonomy, false, $language );
+			if ( ! $id ) { return null; }
+			$translated = get_term( $id, $taxonomy );
+			// WPML can remap get_term() to the ambient language. Verify identity.
+			if ( ! $translated instanceof WP_Term || (int) $translated->term_id !== $id || $translated->taxonomy !== $taxonomy ) { return null; }
+			if ( has_filter( 'wpml_element_language_code' ) ) {
+				$actual = apply_filters( 'wpml_element_language_code', null, array(
+					'element_id' => (int) $translated->term_taxonomy_id,
+					'element_type' => 'tax_' . $taxonomy,
+				) );
+				if ( ! is_string( $actual ) || sanitize_key( $actual ) !== $language ) { return null; }
+			}
+			return $translated;
+		} );
+		$translated = $execution['result'] ?? null;
+		if ( empty( $execution['available'] ) || ! $translated instanceof WP_Term ) { return array( 'term' => $term, 'translation_fallback' => true ); }
 		return array( 'term' => $translated, 'translation_fallback' => false );
 	}
 }
