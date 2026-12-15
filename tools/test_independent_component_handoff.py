@@ -5,11 +5,12 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -192,6 +193,29 @@ class IndependentHandoffTests(unittest.TestCase):
         self.v['critical_checks'][PACKAGE_CHECK]['status'] = 'in_progress'
         with self.assertRaisesRegex(ValueError, 'critical check'):
             self.automatic()
+
+    def test_original_retrieval_roundtrip(self):
+        self.observe()
+        dest = self.repo / 'retrieved'
+        def download_original(run_id, name, root):
+            self.assertEqual(run_id, 1)
+            self.assertEqual(name, 'mad4b-changed-plugin-packages-' + self.source)
+            (root / self.package.name).write_bytes(self.package.read_bytes())
+        with patch('tools.master_component_certification_intake.download', download_original):
+            self.assertEqual(retrieve_master_packages(self.verdict, dest), 1)
+        result = prepare_all(self.repo, dest, self.verdict, master=self.master,
+                             verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+        self.assertEqual(set(result['components']), {self.slug})
+        self.assertEqual((dest / self.package.name).read_bytes(), self.package.read_bytes())
+
+    def test_original_retrieval_rejects_invalid_run(self):
+        self.observe()
+        self.v['component_release_evidence'][self.slug]['workflow_run_id'] = 0
+        self.verdict.write_text(json.dumps(self.v))
+        with patch('tools.master_component_certification_intake.download') as fetch:
+            with self.assertRaisesRegex(ValueError, 'invalid component retrieval'):
+                retrieve_master_packages(self.verdict, self.repo / 'bad')
+            fetch.assert_not_called()
 
     def test_exact_review_never_authorizes(self):
         r = self.observe()
