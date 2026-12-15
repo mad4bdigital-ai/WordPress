@@ -58,7 +58,7 @@ final class JetEngineResultCountAdapter {
         if ( ! is_array( $clauses ) || strtoupper( (string) ( $clauses['relation'] ?? 'AND' ) ) !== 'AND' ) { return false; }
         unset( $clauses['relation'] );
         $expected = (array) ( $context['filter_values'] ?? array() );
-        if ( ! $expected || count( $clauses ) !== count( $expected ) ) { return false; }
+        if ( ( ! $expected && empty($context['commerce_date_params']) ) || count( $clauses ) !== count( $expected ) ) { return false; }
         $seen = array();
         foreach ( $clauses as $clause ) {
             if ( ! is_array( $clause ) || array_diff( array_keys( $clause ), array( 'taxonomy', 'field', 'terms', 'operator', 'include_children' ) ) ) { return false; }
@@ -95,23 +95,37 @@ final class JetEngineResultCountAdapter {
             || ! empty( $context['missing_terms'] ) || ! empty( $context['translation_fallback'] ) ) {
             return $this->unavailable( 'commerce_date_state_unqualified' );
         }
-        if ( null === $filtered ) {
+        $legacy = isset( $context['commerce_date_params']['legacy_archive_date'] );
+        $direct = null === $filtered;
+        $projectionContext = $context;
+        if ( $direct ) {
             if ( ! $this->capable() || empty( $context['provider_server_observed'] ) ) { return $this->unavailable( 'commerce_date_native_provider_unavailable' ); }
             $filtered = jet_smart_filters()->query->get_query_from_request();
-            $exact = $context;
-            $exact['unsupported_query_params'] = array_diff_key( (array) ( $context['unsupported_query_params'] ?? array() ), $context['commerce_date_params'] );
-            if ( ! is_array( $filtered ) || ! $this->matchesNativeMultiTermRequest( $exact, $filtered ) ) { return $this->unavailable( 'commerce_date_native_state_mismatch' ); }
+            if ( ! is_array( $filtered ) ) { return $this->unavailable( 'commerce_date_native_state_mismatch' ); }
+            if ( $legacy ) {
+                if ( empty( $filtered['meta_query'] ) || ! is_array( $filtered['meta_query'] ) ) { return $this->unavailable( 'commerce_date_native_meta_unavailable' ); }
+                $projectionContext['commerce_native_meta_query'] = $filtered['meta_query'];
+            }
         } elseif ( empty( $context['ajax_only'] ) || empty( $context['provider_observation_matches_state'] )
             || array_diff( array_keys( $filtered ), array( 'tax_query' ) )
             || array_diff( (array) ( $context['unsupported_filter_props'] ?? array() ), array( 'commerce_date_intent_unqualified' ) ) ) {
             return $this->unavailable( 'commerce_date_ajax_state_mismatch' );
         }
         if ( ! function_exists( 'apply_filters' ) ) { return $this->unavailable( 'commerce_date_provider_unavailable' ); }
-        $projection = apply_filters( 'dfsb_commerce_date_count_projection', null, $context );
+        $projection = apply_filters( 'dfsb_commerce_date_count_projection', null, $projectionContext );
         if ( ! is_array( $projection ) || ( $projection['contract'] ?? '' ) !== 'mad4b.date-count-projection.v1'
             || ( $projection['language'] ?? null ) !== ( $context['language'] ?? null )
             || false !== ( $projection['authorizing'] ?? null ) || false !== ( $projection['booking_authorized'] ?? null )
             || ! is_array( $projection['post_ids'] ?? null ) ) { return $this->unavailable( 'commerce_date_provider_unavailable' ); }
+        if ( $direct ) {
+            $exact = $context;
+            $exact['unsupported_query_params'] = array_diff_key( (array) ( $context['unsupported_query_params'] ?? array() ), $context['commerce_date_params'] );
+            if ( $legacy ) {
+                if ( true !== ( $projection['native_meta_consumed'] ?? null ) ) { return $this->unavailable( 'commerce_date_native_meta_unqualified' ); }
+                unset( $filtered['meta_query'], $exact['unsupported_query_params']['native_meta'] );
+            }
+            if ( ! $this->matchesNativeMultiTermRequest( $exact, $filtered ) ) { return $this->unavailable( 'commerce_date_native_state_mismatch' ); }
+        }
         $ids = array();
         foreach ( $projection['post_ids'] as $id ) {
             if ( ! is_int( $id ) || $id < 1 ) { return $this->unavailable( 'commerce_date_projection_invalid' ); }
