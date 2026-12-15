@@ -91,8 +91,14 @@ check('source Copy term event and recursion guard',[['term_sync',101,false]],
     function($s){$s->term_meta(1,11,'featured');$s->term_meta([1],11,'featured');});
 check('Translate term field not dispatched',[],fn($s)=>$s->term_meta(1,11,'description'));
 check('translated term cannot reverse sync',[],fn($s)=>$s->term_meta(1,12,'featured'));
-check('term creation Copy Once only for new translation',[['term_sync',102,true]],
+check('combined source Copy and new translation Copy Once',[['term_sync',101,false],['term_sync',102,true]],
     function($s){$s->term_created(12,102,'destinations');$s->term_meta(1,11,'featured');});
+check('new translation alone initializes only new member',[['term_sync',102,true]],
+    fn($s)=>$s->term_created(12,102,'destinations'));
+check('source Copy and multiple new members preserve both paths',[['term_sync',101,false],['term_sync',102,true],['term_sync',103,true]],
+    function($s){$s->term_meta(1,11,'featured');$s->term_created(12,102,'destinations');$s->term_created(13,103,'destinations');});
+check('non-Copy source edit does not broaden new member initialization',[['term_sync',102,true]],
+    function($s){$s->term_meta(1,11,'description');$s->term_created(12,102,'destinations');});
 check('existing term link does not repeat Copy Once',[['term_sync',101,false]],
     fn($s)=>$s->language_linked(['element_type'=>'tax_destinations','element_id'=>102]));
 $GLOBALS['family_duplicate']=true;
@@ -100,7 +106,7 @@ check('ambiguous family fails closed',[],fn($s)=>$s->term_meta(1,11,'featured'))
 $GLOBALS['family_duplicate']=false;
 $GLOBALS['roots'][102]=103;
 check('provider root disagreement fails closed',[],fn($s)=>$s->term_created(12,102,'destinations'));
-echo "12 contract cases passed\n";
+echo "15 metadata contract cases passed\n";
 
 
 
@@ -199,5 +205,5 @@ check('wildcard delete does not trigger unscoped native reads',
     [relation_observation(false,false,['edge_delete'])],
     fn($s)=>$s->relation_deleted(false,false,true,$instance));
 if ($instance->reads!==$before) exit(1);
-echo "20 total event contract cases passed\n";
+echo "23 total event contract cases passed\n";
 
