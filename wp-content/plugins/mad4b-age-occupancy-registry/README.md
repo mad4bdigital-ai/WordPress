@@ -1,4 +1,4 @@
-# Age-Aware Occupancy Registry — 0.2.1 release candidate
+# Age-Aware Occupancy Registry — 0.2.2 release candidate
 
 ## 0.2.0
 - Decimal age normalization, policy-derived categories and site-configured Fluent Forms collection.
@@ -43,7 +43,7 @@ Current commercial boundary: accommodation shadow quotes and age-aware capacity 
 
 ## Live Fluent Forms passenger-age integration
 
-The adapter is **non-destructive**: original Fluent Form definitions are not changed. It extends the existing render/submission pipeline and adds age inputs only for forms enrolled in the site option `mad4b_age_occupancy_fluent_forms_v1` (editable under WooCommerce → Age & Occupancy). No form IDs are hardcoded in the distributable plugin. The following mapping is installed in ETG Local only.
+The adapter is **non-destructive**: original Fluent Form definitions are not changed. It extends the existing render/submission pipeline and adds age inputs for forms enrolled in the site option `mad4b_age_occupancy_fluent_forms_v1` (editable under WooCommerce → Age & Occupancy). No form IDs are hardcoded in the distributable plugin. The following example mapping uses known field names. On a site without this option, the native Fluent Forms model discovers published forms with unique numeric no_of_adults, no_of_children and no_of_infants fields. An explicit option, including an empty mapping or disabled entry, takes precedence. Generic numeric fields require explicit mapping. Discovery is read-only and does not grant pricing authority.
 
 | Fluent Forms ID | Existing children field | Existing infants field | Missing ages with minors |
 | --- | --- | --- | --- |
@@ -60,3 +60,6 @@ Run isolated tests with `tests/fluent-form-runtime.php`, `tests/age-occupancy-ru
 
 ## 0.2.1
 Reject duplicate age band identities and verify matching global and per-room age lists even for a single room. No new pricing authority.
+
+## 0.2.2
+Read-only discovery of the canonical tour request field schema when the site mapping is absent; preserve explicit local mappings and disabled forms. No form definitions or pricing policies are written.

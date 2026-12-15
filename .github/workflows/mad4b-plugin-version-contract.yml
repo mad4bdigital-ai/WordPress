@@ -42,6 +42,8 @@ jobs:
           node wp-content/plugins/mad4b-platform/tests/taxonomy-faq-lifecycle.test.js
       - name: Validate lifecycle role reconciliation and financial authority
         run: php tests/lifecycle-editorial-financial-capability-hermetic.php
+      - name: Validate native age form binding discovery
+        run: php wp-content/plugins/mad4b-age-occupancy-registry/tests/native-form-discovery-hermetic.php
       - name: Validate native Commerce tour widget controls
         run: php wp-content/plugins/mad4b-commerce/tests/tour-widget-controls-hermetic.php
       - name: Validate Experience schema idempotence
