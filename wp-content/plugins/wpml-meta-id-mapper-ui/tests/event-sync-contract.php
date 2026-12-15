@@ -495,3 +495,42 @@ $report=$observer->audit_term_copy_family('tax_destinations',101);
 if ($report['storage_readback']!=='unavailable' || $report['repair_candidate']!=='not_qualified') exit(1);
 echo "PASS unavailable physical readback cannot qualify repair review\n";
 echo "47 total event and audit contract cases passed\n";
+
+
+// The preview covers the whole family, including local non-Copy metadata.
+function wp_salt($scheme='auth'){return 'fixture-site-specific-test-salt';}
+function current_user_can($cap){return $cap==='manage_options'&&!empty($GLOBALS['preview_actor_allowed']);}
+$GLOBALS['preview_actor_allowed']=true;
+$wpdb->last_error='';
+$GLOBALS['term_metadata']=[11=>['featured'=>['1'],'description'=>['source']],12=>['featured'=>['1'],'description'=>['French']],13=>['description'=>['German']]];
+$wpdb->rows=$GLOBALS['term_metadata'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+$preview=$report['repair_preview']??[];
+if (($preview['contract']??null)!=='wpml.mapper.term-missing-preview.v1' ||
+    ($preview['operations']??null)!==[['target_element_id'=>103,'meta_key'=>'featured','state'=>'target_missing']] ||
+    $preview['write_qualified'] || $preview['mutation_performed'] ||
+    $preview['observed_state_hmac']===$preview['expected_state_hmac'] ||
+    $observer->verify_term_missing_preview($preview)['state']!=='original_family_state_observed') exit(1);
+echo "PASS signed missing-only preview binds exact scope and initial family state\n";
+$roundtrip=json_decode(json_encode($preview),true);
+ksort($roundtrip);
+$roundtrip['operations'][0]=array_reverse($roundtrip['operations'][0],true);
+if ($observer->verify_term_missing_preview($roundtrip)['state']!=='original_family_state_observed') exit(1);
+$roundtrip['operations'][0]['meta_key']='description';
+if ($observer->verify_term_missing_preview($roundtrip)['state']!=='invalid_preview') exit(1);
+echo "PASS reordered JSON survives verification while altered operations fail integrity\n";
+$GLOBALS['term_metadata'][13]['featured']=['1'];
+$wpdb->rows=$GLOBALS['term_metadata'];
+$verified=$observer->verify_term_missing_preview($preview);
+if ($verified['state']!=='expected_family_state_observed' || $verified['execution_verified'] ||
+    $verified['mutation_performed'] || $verified['write_qualified']) exit(1);
+echo "PASS independently observed expected state does not claim execution authority\n";
+$GLOBALS['term_metadata'][13]['description']=['altered local value'];
+$wpdb->rows=$GLOBALS['term_metadata'];
+if ($observer->verify_term_missing_preview($preview)['state']!=='family_state_changed') exit(1);
+echo "PASS disappearance of Copy drift alone cannot conceal unrelated local metadata changes\n";
+$GLOBALS['preview_actor_allowed']=false;
+if ($observer->verify_term_missing_preview($preview)['state']!=='permission_denied') exit(1);
+$GLOBALS['preview_actor_allowed']=true;
+echo "PASS preview verification respects administrator read scope\n";
+echo "52 total event and audit contract cases passed\n";
