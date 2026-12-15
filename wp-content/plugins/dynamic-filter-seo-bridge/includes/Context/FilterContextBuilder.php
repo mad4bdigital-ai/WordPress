@@ -33,6 +33,17 @@ final class FilterContextBuilder {
     }
     private function buildInternal( ?string $uri, bool $evidenceOnly, ?string $languageOverride, string $evidenceOrigin ): array {
         $parsed=$this->parser->parse($uri);
+        // A date-only base archive has no pretty JSF provider segment.
+        // Bind only an actual live provider; synthetic URLs never gain authority.
+        if(null===$uri&&empty($parsed['active'])&&!empty(array_intersect_key((array)($parsed['query_params']??array()),array_flip(array('mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'))))){
+            $runtime=$this->currentProvider();
+            $path=(string)($parsed['request_path']??'');
+            if(!empty($runtime['observed'])&&str_starts_with($path,'/')&&!str_starts_with($path,'//')){
+                $parsed['active']=true;$parsed['provider']=$runtime['provider'];$parsed['query_id']=$runtime['query_id'];
+                $parsed['archive_path']='/'.trim($path,'/').'/';
+                $bits=explode('/',trim($path,'/'));$parsed['archive']=sanitize_title((string)end($bits));
+            }
+        }
         return $this->buildParsed( $parsed, $evidenceOnly, $languageOverride, $uri, $evidenceOrigin );
     }
     private function buildParsed( array $parsed, bool $evidenceOnly, ?string $languageOverride, ?string $languageUri, string $evidenceOrigin ): array {
