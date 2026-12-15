@@ -687,6 +687,94 @@ def historical_intake(repo, *, master, export_dir=None):
             'authorizing': False, 'wordpress_mutation_performed': False}
 
 
+def prepare_historical_distribution(repo, export_dir, bundle, destination, *, master):
+    """Verify newly attested historical originals; prepare immutable release assets."""
+    export_dir, bundle, destination = map(Path, (export_dir, bundle, destination))
+    if (export_dir.is_symlink() or not export_dir.is_dir()
+            or bundle.is_symlink() or not bundle.is_file()
+            or destination.exists() or destination.is_symlink()):
+        raise ValueError('invalid historical distribution paths')
+    raw, candidates = historical_candidates(repo, master)
+    if not candidates or {p.name for p in export_dir.iterdir()} != set(candidates):
+        raise ValueError('historical export inventory mismatch')
+    assets = {}
+    with tempfile.TemporaryDirectory(prefix='historical-distribution-') as tmp:
+        root = Path(tmp)
+        registry = root / 'registry.json'
+        registry.write_bytes(raw)
+        for slug, candidate in sorted(candidates.items()):
+            folder = export_dir / slug
+            if folder.is_symlink() or not folder.is_dir():
+                raise ValueError('invalid historical component export')
+            version, source = candidate['version'], candidate['source']
+            names = (f'{slug}-{version}.zip', 'MAD4B-RELEASE-VERDICT.json', 'historical-receipt.json')
+            if {p.name for p in folder.iterdir()} != set(names):
+                raise ValueError('historical component export inventory mismatch')
+            work = root / slug
+            work.mkdir()
+            for name in names:
+                p = folder / name
+                if p.is_symlink() or not p.is_file() or not 0 < p.stat().st_size <= review.MAX_COMPRESSED:
+                    raise ValueError('invalid historical signed subject')
+                shutil.copyfile(p, work / name)
+            package, verdict, receipt_path = [work / name for name in names]
+            for p in (package, verdict, receipt_path):
+                subprocess.run(['gh', 'attestation', 'verify', str(p),
+                                '--repo', 'mad4bdigital-ai/WordPress', '--bundle', str(bundle),
+                                '--signer-workflow', 'mad4bdigital-ai/WordPress/.github/workflows/mad4b-release-verdict.yml',
+                                '--source-ref', 'refs/heads/master', '--signer-digest', master,
+                                '--deny-self-hosted-runners', '--format', 'json'],
+                               check=True, capture_output=True, timeout=180)
+            receipt = json.loads(receipt_path.read_text())
+            if (receipt.get('contract') != 'mad4b.historical-master-release-binding.v1'
+                    or receipt.get('signer_master_sha') != master
+                    or receipt.get('source_commit_sha') != source
+                    or receipt.get('registry_sha256') != hashlib.sha256(raw).hexdigest()
+                    or receipt.get('historical_original') is not True or receipt.get('rebuilt') is not False
+                    or receipt.get('authorizing') is not False or receipt.get('deployment_authorized') is not False):
+                raise ValueError('historical signed receipt identity mismatch')
+            for kind, expected_name in (('verdict', 'mad4b-release-verdict-' + source),
+                                        ('package', 'mad4b-changed-plugin-packages-' + source)):
+                row = receipt.get(kind + '_artifact', {})
+                if (row.get('name') != expected_name or row.get('outer_digest_verified') is not True
+                        or not re.fullmatch(r'sha256:[a-f0-9]{64}', row.get('github_digest') or '')
+                        or type(row.get('artifact_id')) is not int or row['artifact_id'] < 1
+                        or type(row.get('workflow_run_id')) is not int or row['workflow_run_id'] < 1
+                        or receipt.get(kind + '_workflow_run_id') != row['workflow_run_id']):
+                    raise ValueError('historical signed artifact binding mismatch')
+            checked = prepare(repo, registry, package, verdict, slug=slug, source=source,
+                              master=master, version=version,
+                              verdict_digest=hashlib.sha256(verdict.read_bytes()).hexdigest())
+            if (checked['handoff'] != receipt.get('handoff')
+                    or checked['candidate_receipt'] != receipt.get('candidate_receipt')
+                    or checked['handoff']['package_workflow_run_id'] != receipt['package_workflow_run_id']):
+                raise ValueError('historical receipt differs from exact original')
+            package_digest = checked['handoff']['archive_sha256']
+            package_name = f'mad4b-component-{slug}-{source}-{package_digest}.zip'
+            # The historical evidence identifies both the original source and
+            # the later canonical attestation, without claiming a rebuild.
+            evidence_zip = work / 'evidence.zip'
+            with zipfile.ZipFile(evidence_zip, 'x', compression=zipfile.ZIP_STORED) as archive:
+                for p in (verdict, receipt_path, bundle):
+                    info = zipfile.ZipInfo(p.name, date_time=(1980, 1, 1, 0, 0, 0))
+                    archive.writestr(info, p.read_bytes())
+            digest = hashlib.sha256(evidence_zip.read_bytes()).hexdigest()
+            evidence_name = f'mad4b-component-history-{slug}-{source}-{digest}.zip'
+            assets[package_name] = (package, package_digest)
+            assets[evidence_name] = (evidence_zip, digest)
+        destination.mkdir(parents=True, exist_ok=False)
+        for name, (path, digest) in assets.items():
+            target = destination / name
+            shutil.copyfile(path, target)
+            if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+                raise ValueError('historical distribution copy drift')
+    return {'contract': 'mad4b.historical-master-component-distribution.v1',
+            'signer_master_sha': master,
+            'assets': {name: digest for name, (_, digest) in assets.items()},
+            'components': sorted(candidates), 'publication_performed': False,
+            'authorizing': False, 'deployment_authorized': False}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
@@ -695,6 +783,7 @@ def main():
     p.add_argument('--verdict', type=Path)
     p.add_argument('--historical-intake', action='store_true')
     p.add_argument('--historical-export-dir', type=Path)
+    p.add_argument('--historical-distribution-input', type=Path)
     p.add_argument('--published-evidence', type=Path)
     p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
@@ -709,6 +798,13 @@ def main():
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.historical_distribution_input:
+        if (not a.attestation_bundle or not a.distribution_dir or any(manual)
+                or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.historical_intake, a.historical_export_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.published_assets_dir))):
+            p.error('historical distribution requires export directory, signed bundle and new output directory')
+        print(json.dumps(prepare_historical_distribution(a.repo, a.historical_distribution_input,
+            a.attestation_bundle, a.distribution_dir, master=a.master), sort_keys=True))
+        return
     if a.historical_export_dir and not a.historical_intake:
         p.error('historical export requires historical intake')
     if a.historical_intake:
