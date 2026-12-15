@@ -7,6 +7,8 @@ on:
       - 'tests/test_repository_branch_inventory.py'
       - 'tools/repository_qualification_plan.py'
       - 'tests/test_repository_qualification_plan.py'
+      - 'tools/repository_evidence_ledger.py'
+      - 'tests/test_repository_evidence_ledger.py'
       - 'tools/runtime_release_set_review.py'
       - 'tools/runtime_release_dependencies.py'
       - '.github/workflows/mad4b-repository-reconciliation.yml'
@@ -29,6 +31,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
           python3 -m unittest discover -s tests -p 'test_repository_qualification_plan.py' -v
+          python3 -m unittest discover -s tests -p 'test_repository_evidence_ledger.py' -v
       - name: Record exact-ref branch and plugin evidence
         env:
           EVENT: ${{ github.event_name }}
@@ -47,10 +50,15 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: python3 tools/repository_qualification_plan.py --base "$PR_BASE" --head "$PR_HEAD" > repository-qualification-plan.json
+      - name: Record immutable qualification evidence
+        if: github.event_name == 'pull_request'
+        run: python3 tools/repository_evidence_ledger.py --ledger repository-evidence.sqlite --plan repository-qualification-plan.json > repository-evidence-receipt.json
       - uses: actions/upload-artifact@v4
         with:
           name: repository-branch-inventory
           path: |
             repository-branch-inventory.json
             repository-qualification-plan.json
+            repository-evidence.sqlite
+            repository-evidence-receipt.json
           if-no-files-found: error
