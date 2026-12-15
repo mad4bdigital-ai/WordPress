@@ -1,0 +1,27 @@
+name: Native Query Batch Preview
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php'
+      - 'tests/test-native-query-batch-preview.php'
+      - '.github/workflows/native-query-batch-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-query-batch-preview-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Validate PHP syntax and read-only batch candidate
+        run: |
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php
+          php -l tests/test-native-query-batch-preview.php
+          php tests/test-native-query-batch-preview.php

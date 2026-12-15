@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounded optional graph scheduling. No signed jobs, grants, or release actions."""
-import argparse, fcntl, json, os, re, stat, subprocess, tempfile, time
+import argparse, fcntl, json, os, re, stat, subprocess, tempfile, time, uuid
 from pathlib import Path
 from execution_dependency_review import maintenance_order
 TASKS={'source':('mad4b-graph-coverage-source.service','tours-dev'),'wayfa':('mad4b-graph-coverage-wayfa.service','wayfatours'),'faore':('mad4b-faore-stdio-observe.service',None)}
@@ -279,7 +279,49 @@ def last_cycle(now=None):
     if not 0<=now-cycle['observed_epoch']<=120 or r.get('contract')!=data['contract'] or r.get('inspect') is not False or set(r['tasks'])!=set(TASKS):raise ValueError('scheduler_cycle_stale_or_invalid')
     return r
 
-def run(inspect=False,prioritize_native=False):
+# A short, explicit operator reservation only yields this optional scheduler.
+# It cannot start releases, stop workers, grant authority or waive any gate.
+DEPLOYMENT_WINDOW_SECONDS=120
+DEPLOYMENT_WINDOW_COOLDOWN=600
+DEPLOYMENT_WINDOW_KEY='plugin_deployment_window'
+
+def valid_deployment_window(row):
+    return (isinstance(row,dict)
+        and isinstance(row.get('id'),str) and re.fullmatch(r'[a-f0-9]{32}',row['id']) is not None
+        and isinstance(row.get('scope'),str) and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}:(?:staging|production)',row['scope']) is not None
+        and isinstance(row.get('package_sha256'),str) and re.fullmatch(r'[a-f0-9]{64}',row['package_sha256']) is not None
+        and type(row.get('requested')) is int and row['requested']>=0
+        and type(row.get('expires')) is int and row['expires']==row['requested']+DEPLOYMENT_WINDOW_SECONDS
+        and type(row.get('released')) is bool)
+
+def active_deployment_window(data,now):
+    row=data.get(DEPLOYMENT_WINDOW_KEY)
+    if valid_deployment_window(row) and not row['released'] and row['requested']<=now<row['expires']:
+        return row
+    return None
+
+def request_deployment_window(data,scope,digest,now):
+    candidate={'id':uuid.uuid4().hex,'scope':scope,'package_sha256':digest,
+               'requested':now,'expires':now+DEPLOYMENT_WINDOW_SECONDS,'released':False}
+    if not valid_deployment_window(candidate):raise ValueError('invalid_deployment_window_request')
+    prior=data.get(DEPLOYMENT_WINDOW_KEY)
+    if prior is not None:
+        if not valid_deployment_window(prior):raise ValueError('invalid_deployment_window_state')
+        if active_deployment_window(data,now):
+            return 'already_reserved' if (prior['scope'],prior['package_sha256'])==(scope,digest) else 'reservation_busy'
+        if now<prior['requested']+DEPLOYMENT_WINDOW_COOLDOWN:return 'reservation_cooldown'
+    data[DEPLOYMENT_WINDOW_KEY]=candidate
+    return 'reserved'
+
+def release_deployment_window(data,window_id,now):
+    if not isinstance(window_id,str) or not re.fullmatch(r'[a-f0-9]{32}',window_id):
+        raise ValueError('invalid_deployment_window_id')
+    row=active_deployment_window(data,now)
+    if row is None or row['id']!=window_id:return 'reservation_not_matched'
+    row['released']=True
+    return 'released'
+
+def run(inspect=False,prioritize_native=False,reserve_deployment=None,release_deployment=None):
     now=int(time.time());boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     if STATE.exists():
         data=json.loads(STATE.read_text())
@@ -289,6 +331,7 @@ def run(inspect=False,prioritize_native=False):
     else:data={'contract':'mad4b.optional-wpcli-scheduler.v1','boot':boot,'tasks':{k:{'due':now+i*90,'deferrals':0} for i,k in enumerate(TASKS)}}
     if data['boot']!=boot:
         data['boot']=boot
+        data.pop(DEPLOYMENT_WINDOW_KEY,None)
         for row in data['tasks'].values():row.pop('pending',None)
     rows=data['tasks'];init_observation_rows(rows,now);units={k:status(unit) for k,(unit,_) in TASKS.items()}
     for k,row in rows.items():
@@ -314,11 +357,22 @@ def run(inspect=False,prioritize_native=False):
     order,shared_preferred=prefer_shared_observation(order,rows,now)
     order,native_preferred=native_priority_order(order,rows,data,now)
     selected=order[0] if order else None;reason='dependencies_stale' if blocked else 'no_due_work';dispatch=False
-    if selected:
-        active=any(v['active'] not in ('inactive','failed') for v in units.values()) or any(v.get('pending') for v in rows.values())
+    mono=int(time.monotonic())
+    action=None
+    if reserve_deployment is not None:
+        if inspect:raise ValueError('inspect_cannot_reserve')
+        action=request_deployment_window(data,*reserve_deployment,mono)
+    elif release_deployment is not None:
+        if inspect:raise ValueError('inspect_cannot_release')
+        action=release_deployment_window(data,release_deployment,mono)
+    window=active_deployment_window(data,mono)
+    active=any(v['active'] not in ('inactive','failed') for v in units.values()) or any(v.get('pending') for v in rows.values())
+    if action is not None:reason='plugin_deployment_'+action
+    elif selected:
         if active:reason='optional_job_running'
         elif inspect:reason='inspect_only'
         elif reserve_renewal_window(data,check_renewal_window(now),now):reason='yield_optional_maintenance_to_original312_renewal_window'
+        elif window is not None:reason='yield_optional_maintenance_to_plugin_deployment_window'
         else:
             gate=subprocess.run(['/usr/bin/python3','/usr/local/libexec/mad4b-optional-work-admission.py'],capture_output=True,text=True,timeout=15)
             if gate.returncode:reason='resource_or_signed_priority_defer'
@@ -336,15 +390,31 @@ def run(inspect=False,prioritize_native=False):
                     'resource_or_signed_priority_defer':'resource_deferred','unit_start_failed':'unit_start_failed',
                     'yield_optional_maintenance_to_original312_renewal_window':'priority_deferred'}.get(reason,'completion_unknown'))
     result={'contract':data['contract'],'decision':reason,'selected':selected,'maintenance_order':order,'blocked_dependencies':blocked,'shared_observation_preferred':shared_preferred,'native_priority_preferred':native_preferred,'native_priority_expires':(data.get('native_priority_request') or {}).get('expires'),'ordering_policy':'eligible_starved_rotation_adaptive_retry_v2','dispatched':dispatch,'tasks':{k:{'due_in_seconds':v['due']-now,'deferrals':v.get('deferrals',0),'starved':now-v['due']>=STARVATION,'pending':bool(v.get('pending')),'last_outcome':v.get('last_outcome'),'interval_seconds':PERIODS[k],'retry_kind':v.get('retry_kind'),'retry_streak':v.get('retry_streak',0),'retry_in_seconds':max(0,v.get('retry_after',0)-now)} for k,v in rows.items()},'signed_jobs_unchanged':True,'inspect':inspect}
+    result['plugin_deployment_window']={
+        'active':window is not None,'id':window['id'] if window else None,
+        'scope':window['scope'] if window else None,
+        'package_sha256':window['package_sha256'] if window else None,
+        'remaining_seconds':window['expires']-mono if window else 0,
+        'optional_scheduler_idle':not active,
+        'resource_admitted':False,'deployment_authorized':False}
     if not inspect:
         data['last_cycle_observation']={'observed_epoch':now,'result':result}
         atomic(data)
     return result
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--inspect',action='store_true');p.add_argument('--prioritize-native',action='store_true');a=p.parse_args()
-    if a.inspect and a.prioritize_native:p.error('choose one mode')
+    p=argparse.ArgumentParser()
+    modes=p.add_mutually_exclusive_group()
+    modes.add_argument('--inspect',action='store_true')
+    modes.add_argument('--prioritize-native',action='store_true')
+    modes.add_argument('--reserve-plugin-deployment',nargs=2,metavar=('SCOPE','SHA256'))
+    modes.add_argument('--release-plugin-deployment',metavar='WINDOW_ID')
+    a=p.parse_args()
     if a.inspect:print(json.dumps(run(True),sort_keys=True))
     else:
+        if (a.reserve_plugin_deployment or a.release_plugin_deployment) and os.geteuid()!=0:
+            p.error('deployment reservation requires the existing root operator')
         with open(STATE.parent/'scheduler.lock','a') as f:
-            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB);print(json.dumps(run(prioritize_native=a.prioritize_native),sort_keys=True))
+            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            print(json.dumps(run(prioritize_native=a.prioritize_native,
+                reserve_deployment=a.reserve_plugin_deployment,release_deployment=a.release_plugin_deployment),sort_keys=True))
