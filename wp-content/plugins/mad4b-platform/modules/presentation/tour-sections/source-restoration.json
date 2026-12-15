@@ -2,7 +2,7 @@
   "contract": "mad4b.tour-sections.source-restoration.v1",
   "source": "ARE and ETG staging native presentation owner; Central legacy owners preserved",
   "files": {
-    "loader.php": "56d73e6a2bb5b28e65d7fa820cafa490a731a793",
+    "loader.php": "ee62ea01574c51a00f62660c4cb023fad04c7fad",
     "mad4b-nile-program-itinerary-bridge-v1.php": "8aa8d2f8180c603baf73249ce1ad35ea54738447",
     "mad4b-nile-program-itinerary/conditions.php": "673503b230c7a0155c75bb9d44fe6c8331552426",
     "mad4b-tour-watermark-guard.php": "3ff8e5408f93636138fec480e4b887a5578f6a71",
@@ -16,7 +16,8 @@
     "assets/mad4b-tour-story-gallery.1.2.0-20261111.js": "2acee313800064b537e7b9a80b10f65b73e9fc84",
     "assets/mad4b-tour-story-gallery.css": "7bdb4c62182f2588b41b64e2b11ebe9a834277b7",
     "assets/mad4b-uael-tour-addon-v2-6-20261112.css": "24a730cca23274a73316f2810c2df1f5c7bbc813",
-    "assets/mad4b-uael-tour-addon-v2-8-20261112.js": "b544e8200ff7bd6b84c6ce0a283a75913d840d31"
+    "assets/mad4b-uael-tour-addon-v2-8-20261112.js": "b544e8200ff7bd6b84c6ce0a283a75913d840d31",
+    "photo-quality-runtime.php": "fb8759163452b1f5da599c3ee4bc4d878cfb60dc"
   },
-  "photo_quality_schedule": "No new automatic scan scheduling; preserve the preexisting legacy owner where present."
+  "photo_quality_schedule": "Native hooks retain existing recurrence; new scheduling uses the site policy filter. Existing MU owner remains authoritative when loaded."
 }

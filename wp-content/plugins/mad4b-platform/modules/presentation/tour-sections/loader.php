@@ -5,7 +5,10 @@ if (get_option('mad4b_uael_tour_gallery_mode') !== 'active') return;
 if (!class_exists('MAD4B_Gallery_Itinerary_Policy_V1', false)) require_once __DIR__.'/mad4b-gallery-itinerary-policy-v1.php';
 if (!class_exists('MAD4B_Nile_Program_Itinerary_Bridge_V1', false)) require_once __DIR__.'/mad4b-nile-program-itinerary-bridge-v1.php';
 if (!class_exists('MAD4B_Tour_Watermark_Guard_V1', false)) require_once __DIR__.'/mad4b-tour-watermark-guard.php';
-if (!class_exists('MAD4B_Tour_Photo_Quality_V1', false)) require_once __DIR__.'/mad4b-tour-photo-quality.php';
+if (!class_exists('MAD4B_Tour_Photo_Quality_V1', false)) {
+    require_once __DIR__.'/mad4b-tour-photo-quality.php';
+    require_once __DIR__.'/photo-quality-runtime.php';
+}
 if (!class_exists('MAD4B_Cruise_Gallery_Coverage_V1', false)) require_once __DIR__.'/mad4b-gallery-cruise-content-coverage-v1.php';
 if (!class_exists('MAD4B_Tour_Story_Gallery_V1', false)) require_once __DIR__.'/mad4b-tour-story-gallery.php';
 if (!class_exists('MAD4B_UAEL_Tour_Gallery_Addon_V1', false)) require_once __DIR__.'/mad4b-uael-tour-gallery-addon.php';

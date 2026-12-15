@@ -62,5 +62,6 @@ jobs:
           find wp-content/plugins/mad4b-platform/modules/presentation/tour-sections -name '*.js' -print0 | xargs -0 -n1 node --check
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php disabled
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php existing
+          php wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php
       - name: Validate Experience schema idempotence
         run: php wp-content/plugins/mad4b-experience/tests/schema-idempotence-hermetic.php

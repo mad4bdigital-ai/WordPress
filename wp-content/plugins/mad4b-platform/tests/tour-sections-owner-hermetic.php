@@ -20,7 +20,7 @@ namespace {
  function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
  $base=dirname(__DIR__).'/modules/presentation/tour-sections/';
  $manifest=json_decode(file_get_contents($base.'source-restoration.json'),true,512,JSON_THROW_ON_ERROR);
- check(count($manifest['files'])===15,'complete_package');
+ check(count($manifest['files'])===16,'complete_package');
  foreach($manifest['files'] as $rel=>$sha){
   $s=file_get_contents($base.$rel);
   check(sha1('blob '.strlen($s).chr(0).$s)===$sha,'source_'.$rel);
