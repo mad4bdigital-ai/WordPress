@@ -358,6 +358,11 @@ jobs:
           # governed Site Profile can bind an HTTP loopback origin without
           # weakening the Staging HTTPS requirement.
           php /tmp/wp-cli.phar config set WP_ENVIRONMENT_TYPE local --type=constant --path="$WP_PATH"
+          # The disposable single-threaded loopback server must not dispatch
+          # unrelated due cron events during measured OAuth HTTP requests.
+          # Keep the original HTTP budget and all application guards intact.
+          php /tmp/wp-cli.phar config set DISABLE_WP_CRON true --type=constant --raw --path="$WP_PATH"
+          php /tmp/wp-cli.phar eval 'if ( ! defined( "DISABLE_WP_CRON" ) || true !== DISABLE_WP_CRON ) { throw new RuntimeException( "CI browser cron isolation failed" ); } echo "LOCAL_OAUTH_BROWSER_CRON_ISOLATED: PASS\n";' --path="$WP_PATH"
           php /tmp/wp-cli.phar option update home "$MAD4B_BROWSER_BASE_URL" --path="$WP_PATH"
           php /tmp/wp-cli.phar option update siteurl "$MAD4B_BROWSER_BASE_URL" --path="$WP_PATH"
           php /tmp/wp-cli.phar config set MAD4B_MCP_LOCAL_OAUTH_CLIENTS "array( 'mad4b-browser-e2e' => array( 'client_name' => 'MAD4B Browser E2E', 'redirect_uris' => array( 'http://127.0.0.1:8088/callback' ), 'application_type' => 'native' ) )" --type=constant --raw --path="$WP_PATH"
