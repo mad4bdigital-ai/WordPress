@@ -108,3 +108,16 @@ foreach(['city-tours,,historical-tours','city-tours+historical-tours','city-tour
 }
 expect_same(true,!empty($parser->parse($prefix.'tour-styles:'.implode(',',array_fill(0,21,'city-tours')).'/')['malformed']),'reject excessive term list');
 fwrite(STDOUT,"Direct native multi-term presentation and publication isolation smoke tests passed.\n");
+
+require_once $base.'/includes/JetSmartFilters/AjaxFilterStateParser.php';
+$ajaxParser=new \DynamicFilterSEOBridge\JetSmartFilters\AjaxFilterStateParser(['tour-styles']);
+foreach(['AND','IN'] as $op){
+ $ajaxState=$ajaxParser->parse(['provider'=>'jet-engine','query_id'=>'tours_query_archive','archive_path'=>'/tours-and-activities/','current_query'=>['_tax_query_tour-styles'=>['city-tours','historical-tours','operator_'.$op]]]);
+ expect_same(true,$ajaxState['filtered_query_complete'],'native AJAX '.$op.' complete');
+ expect_same(['city-tours','historical-tours'],$ajaxState['filter_values']['tour-styles'],'native AJAX term set');
+ expect_same($op,$ajaxState['filtered_query']['tax_query'][0]['operator'],'native AJAX operator');
+ expect_same($op!=='AND',$ajaxState['filtered_query']['tax_query'][0]['include_children'],'native child inclusion parity');
+}
+$ajaxState=$ajaxParser->parse(['provider'=>'jet-engine','query_id'=>'tours_query_archive','archive_path'=>'/tours-and-activities/','current_query'=>['_tax_query_tour-styles'=>['city-tours','historical-tours','operator_AND','operator_IN']]]);
+expect_same(false,$ajaxState['filtered_query_complete'],'duplicate operator cannot be counted');
+fwrite(STDOUT,"Native AJAX operator and child-term parity smoke tests passed.\n");
