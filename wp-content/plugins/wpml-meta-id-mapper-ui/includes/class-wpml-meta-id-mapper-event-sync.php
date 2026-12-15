@@ -618,7 +618,8 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             'state' => 'family_unresolved', 'write_qualified' => false,
             'mutation_performed' => false, 'snapshot_atomic' => false,
             'effective_policy_verified' => false,
-            'fields_checked' => 0, 'comparisons' => 0, 'issues' => [], 'holds' => []];
+            'fields_checked' => 0, 'comparisons' => 0, 'issues' => [], 'holds' => [],
+            'storage_readback' => 'unavailable', 'repair_candidate' => 'not_qualified'];
         if (!defined('ICL_SITEPRESS_VERSION') || !is_string($type)
             || !preg_match('/^post_[a-zA-Z0-9_-]+$/D', $type)
             || !is_int($id) || $id <= 0) return $report;
@@ -639,7 +640,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $report['state'] = 'configured_policy_unavailable';
                 return $report;
             }
-            $keys = []; $languages = [];
+            $keys = []; $languages = []; $stored_rows = []; $storage_complete = true;
             $report['state'] = 'metadata_observation_unavailable';
             foreach ($family['members'] as $member) {
                 $rows = get_post_meta($member);
@@ -647,6 +648,28 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 foreach ($rows as $key => $values) {
                     if (!is_string($key) || $key === '' || !is_array($values)) return $report;
                     $keys[$key] = true;
+                }
+                $stored = $this->read_storage_rows('post', $member);
+                if ($stored === null) {
+                    $storage_complete = false;
+                } else {
+                    foreach ($rows as &$values) {
+                        foreach ($values as $value) {
+                            if (!is_string($value)) {
+                                $report['state'] = 'metadata_representation_unresolved';
+                                return $report;
+                            }
+                        }
+                        sort($values, SORT_STRING);
+                    }
+                    unset($values);
+                    ksort($rows, SORT_STRING);
+                    if ($rows !== $stored) {
+                        $report['state'] = 'storage_readback_conflict';
+                        $report['storage_readback'] = 'conflict';
+                        return $report;
+                    }
+                    $stored_rows[$member] = $stored;
                 }
                 $details = apply_filters('wpml_element_language_details', null, [
                     'element_id' => $member, 'element_type' => $type,
@@ -667,10 +690,20 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $report['fields_checked']++;
                 $source = get_post_meta($family['root'], $key, false);
                 if (!is_array($source)) return $report;
+                if (isset($stored_rows[$family['root']]) && !$this->post_meta_values_match_storage($source, $stored_rows[$family['root']][$key] ?? [])) {
+                    $report['state'] = 'storage_readback_conflict';
+                    $report['storage_readback'] = 'conflict';
+                    return $report;
+                }
                 foreach ($family['members'] as $member) {
                     if ($member === $family['root']) continue;
                     $target = get_post_meta($member, $key, false);
                     if (!is_array($target)) return $report;
+                    if (isset($stored_rows[$member]) && !$this->post_meta_values_match_storage($target, $stored_rows[$member][$key] ?? [])) {
+                        $report['state'] = 'storage_readback_conflict';
+                        $report['storage_readback'] = 'conflict';
+                        return $report;
+                    }
                     $projection = $this->mapper->inspect_post_copy_projection(
                         $post_type, $key, $source, $languages[$member], $schema
                     );
@@ -700,6 +733,18 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $report['state'] = 'identity_or_policy_changed_during_observation';
                 return $report;
             }
+            if ($storage_complete) {
+                foreach ($stored_rows as $member => $snapshot) {
+                    if ($this->read_storage_rows('post', $member) !== $snapshot) {
+                        $report['state'] = 'storage_changed_during_observation';
+                        $report['storage_readback'] = 'conflict';
+                        return $report;
+                    }
+                }
+                // A physical match does not prove effective WPML policy or
+                // qualify a write to provider-owned custom storage.
+                $report['storage_readback'] = 'api_and_storage_agree';
+            }
             $report['state'] = !$report['fields_checked'] ? 'no_configured_copy_fields_observed' :
                 ($report['holds'] ? 'partial_projection_observation' :
                 ($report['issues'] ? 'copy_difference_observed' : 'no_copy_difference_observed'));
@@ -716,11 +761,31 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
      * inferred reference IDs. A missing value and an empty value differ.
      * No scheduling, metadata mutation or raw value export.
      */
+    private function post_meta_values_match_storage(array $values, array $stored) {
+        if (!function_exists('maybe_serialize')) return false;
+        $encoded = [];
+        foreach ($values as $value) {
+            if (!is_string($value) && !is_array($value)) return false;
+            $raw = maybe_serialize($value);
+            if (!is_string($raw)) return false;
+            $encoded[] = $raw;
+        }
+        sort($encoded, SORT_STRING);
+        return $encoded === $stored;
+    }
+
     private function read_term_storage_rows($term_id) {
+        return $this->read_storage_rows('term', $term_id);
+    }
+
+    private function read_storage_rows($kind, $id) {
         global $wpdb;
-        if (!is_object($wpdb) || !isset($wpdb->termmeta) || !defined('ARRAY_A')
+        if (!is_object($wpdb) || !defined('ARRAY_A') || !in_array($kind, ['post', 'term'], true)
             || !is_callable([$wpdb, 'prepare']) || !is_callable([$wpdb, 'get_results'])) return null;
-        $query = $wpdb->prepare("SELECT meta_key, meta_value FROM {$wpdb->termmeta} WHERE term_id = %d", $term_id);
+        $table = $kind === 'post' ? ($wpdb->postmeta ?? null) : ($wpdb->termmeta ?? null);
+        if (!is_string($table) || !preg_match('/^[a-zA-Z0-9_]+$/D', $table)) return null;
+        $column = $kind === 'post' ? 'post_id' : 'term_id';
+        $query = $wpdb->prepare("SELECT meta_key, meta_value FROM {$table} WHERE {$column} = %d", $id);
         if (!is_string($query) || $query === '') return null;
         $rows = $wpdb->get_results($query, ARRAY_A);
         if (!is_array($rows) || !empty($wpdb->last_error)) return null;
