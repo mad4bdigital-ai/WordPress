@@ -6,44 +6,6 @@
   "description": "Exact repository-source evidence only; never an owner or site authorization.",
   "reviewed_sources": [
     {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "beab0df81513ea06068bfb76cf6295a5b2090d03",
-      "prior_source_blob_sha": "d154d1eeb5b1bb31d7efa07963855d16cfbe4b8e",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "review_rationale": "Exact version-marker-only successor 0.4.184 to 0.4.185; complete byte comparison confirms no other changes. Historical manifests preserved; CI-only review."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "1783bab1a41e1705c5db0c45ec52c82518736e05",
-      "prior_source_blob_sha": "4e0816f2fc5dab236272f54c6a9be3dff2d17d28",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "review_rationale": "Exact version-marker-only successor 0.4.184 to 0.4.185; complete byte comparison confirms no other changes. Historical manifests preserved; CI-only review."
-    },
-    {
       "path": "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/validate.py",
       "source_blob_sha": "ec924c2a1361551a7eeaa1ae707d441c872e6947",
       "status": "reviewed_for_ci_only",
@@ -1679,6 +1641,44 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
       ],
       "review_rationale": "Exact version-marker-only successor 0.4.183 to 0.4.184; full byte comparison verifies only the declared release marker changed. Historical archives remain immutable; CI-only evidence, no production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "beab0df81513ea06068bfb76cf6295a5b2090d03",
+      "prior_source_blob_sha": "d154d1eeb5b1bb31d7efa07963855d16cfbe4b8e",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.184 to 0.4.185; complete byte comparison confirms no other changes. Historical manifests preserved; CI-only review."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "1783bab1a41e1705c5db0c45ec52c82518736e05",
+      "prior_source_blob_sha": "4e0816f2fc5dab236272f54c6a9be3dff2d17d28",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.184 to 0.4.185; complete byte comparison confirms no other changes. Historical manifests preserved; CI-only review."
     }
   ]
 }
