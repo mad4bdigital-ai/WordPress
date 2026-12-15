@@ -52,6 +52,7 @@ final class JetEngineResultCountAdapter {
             || ! empty( $context['unsupported_query_params'] ) ) { return false; }
         // Do not silently omit unsupported date, meta, search or other query clauses.
         if ( array_diff( array_keys( $filtered ), array( 'jet_smart_filters', 'suppress_filters', 'tax_query' ) ) ) { return false; }
+        if ( ! array_key_exists( 'suppress_filters', $filtered ) || false !== $filtered['suppress_filters'] ) { return false; }
         if ( ( $filtered['jet_smart_filters'] ?? '' ) !== ( $context['provider'] ?? '' ) . '/' . ( $context['query_id'] ?? '' ) ) { return false; }
         $clauses = $filtered['tax_query'] ?? array();
         if ( ! is_array( $clauses ) || strtoupper( (string) ( $clauses['relation'] ?? 'AND' ) ) !== 'AND' ) { return false; }
