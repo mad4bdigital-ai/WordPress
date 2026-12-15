@@ -14,6 +14,16 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 	const GENERIC_EXECUTE_ABILITY = 'mcp-adapter/execute-ability';
 	const HOSTINGER_BANNER_CONTROL_ROUTE = '/hostinger-easy-onboarding/v1/update-mcp-connector-banner-status';
 
+	// Derive capacity from the independent WordPress registry, never from a peer's reported count.
+	private static function inventory_limit( $server ) {
+		if ( ! class_exists( 'MAD4B_SCP_Servers' ) || ! function_exists( 'wp_get_abilities' )
+			|| ! in_array( $server->get_server_id(), MAD4B_SCP_Servers::expected_server_ids(), true ) ) {
+			return self::MAX_TOOLS_PER_SERVER;
+		}
+		$registered = wp_get_abilities();
+		return is_array( $registered ) ? max( self::MAX_TOOLS_PER_SERVER, count( $registered ) ) : self::MAX_TOOLS_PER_SERVER;
+	}
+
 	public static function mutation_guard() {
 		$status = self::status();
 		if ( empty( $status['inventory_ready'] ) ) return new WP_Error( 'mcp_peer_inventory_unavailable', 'MCP peer inventory is unavailable; governed mutation fails closed.' );
@@ -63,7 +73,7 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 		$transport_inventory = array();
 		try { foreach ( $servers as $server ) {
 			if ( ! is_object( $server ) || ! method_exists( $server, 'get_server_id' ) || ! method_exists( $server, 'get_tools' ) || ! method_exists( $server, 'get_mcp_tool' ) ) return self::unavailable( 'mcp_transport_identity_unavailable' );
-			$tools = MAD4B_SCP_MCP_Adapter_Compatibility::bounded_server_tools( $server, self::MAX_TOOLS_PER_SERVER );
+			$tools = MAD4B_SCP_MCP_Adapter_Compatibility::bounded_server_tools( $server, self::inventory_limit( $server ) );
 			if ( is_wp_error( $tools ) ) {
 				$reason = 'mad4b_mcp_tool_inventory_overflow' === $tools->get_error_code()
 					? 'mcp_tool_inventory_overflow'
@@ -325,7 +335,11 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 		$source = realpath( WP_PLUGIN_DIR . '/ultimate-elementor/includes/admin/settings-api.php' );
 		if ( false === $source || ! is_readable( $source ) || ! class_exists( 'Settings_Api', false ) ) return false;
 		$digest = hash_file( 'sha256', $source );
-		if ( ! is_string( $digest ) || ! hash_equals( '86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1', $digest ) ) return false;
+		if ( ! is_string( $digest ) || ! in_array( $digest, array(
+			'86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1',
+			// UAEL Settings_Api with manage_options and REST nonce checks in the permission callback.
+			'965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8',
+		), true ) ) return false;
 		$remaining = $routes[ $route ];
 		foreach ( $definition as $key => $endpoint ) {
 			if ( ! is_int( $key ) ) continue;
@@ -444,7 +458,7 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 		if ( ! is_object( $server ) || ! method_exists( $server, 'get_server_id' ) || ! method_exists( $server, 'get_tools' ) || ! method_exists( $server, 'get_mcp_tool' ) ) return array( 'server_id' => 'uninspectable', 'governed' => false, 'tool_count' => 0, 'risk_count' => 1, 'risks' => array( array( 'reason' => 'uninspectable_mcp_server' ) ) );
 		try {
 			$server_id = (string) $server->get_server_id();
-			$tools = MAD4B_SCP_MCP_Adapter_Compatibility::bounded_server_tools( $server, self::MAX_TOOLS_PER_SERVER );
+			$tools = MAD4B_SCP_MCP_Adapter_Compatibility::bounded_server_tools( $server, self::inventory_limit( $server ) );
 		} catch ( Throwable $e ) {
 			return array( 'server_id' => 'uninspectable', 'governed' => false, 'tool_count' => 0, 'risk_count' => 1, 'risks' => array( array( 'reason' => 'mcp_server_inspection_exception' ) ) );
 		}
