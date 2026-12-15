@@ -6,7 +6,12 @@ import os
 import re
 import subprocess
 from functools import lru_cache
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+import sys
+
+# Reuse the original architecture graph traversal and cycle detection.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ops/company-code-release-v1'))
+from architecture_impact import analyze
 
 
 class Inventory:
@@ -38,7 +43,12 @@ class Inventory:
         if not re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Plugin Name:\s*\S', raw, re.M | re.I):
             return None
         version = re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Version:\s*(\S+)', raw, re.M | re.I)
-        return {'entrypoint': name, 'blob': blob, 'version': version.group(1) if version else None}
+        requirements = re.search(r'^\s*(?:/\*+\s*|\*\s*|//\s*|#\s*)?Requires Plugins:[ \t]*([^\r\n]*)', raw, re.M | re.I)
+        tokens = [v.strip() for v in requirements.group(1).split(',') if v.strip()] if requirements else []
+        valid = sorted({v for v in tokens if re.fullmatch(r'[a-z0-9][a-z0-9_-]*', v)})
+        invalid = sorted(set(tokens) - set(valid))
+        return {'entrypoint': name, 'blob': blob, 'version': version.group(1) if version else None,
+                'requires_plugins': valid, 'invalid_dependency_tokens': invalid}
 
     @lru_cache(maxsize=None)
     def plugin(self, sha, slug):
@@ -83,7 +93,102 @@ class Inventory:
                 names.append(os.fsdecode(name))
         return {name: self.plugin(sha, name) for name in sorted(names)}
 
-    def branch(self, master, head):
+    @lru_cache(maxsize=None)
+    def dependency_graph(self, sha):
+        """Declared WordPress header edges only; no inferred live dependency grants."""
+        plugins = self.plugin_inventory(sha)
+        ids = {name: 'plugin:' + name for name in plugins}
+        nodes = {node: {'id': node, 'kind': 'plugin', 'key': name}
+                 for name, node in ids.items()}
+        aliases = {}
+        gaps, edges = [], []
+        for name, item in plugins.items():
+            headers = item['headers']
+            if len(headers) != 1:
+                gaps.append({'plugin': name, 'reason': 'ENTRYPOINT_MISSING_OR_AMBIGUOUS',
+                             'entrypoints': [h['entrypoint'] for h in headers]})
+                continue
+            # WordPress identifies dependencies by slug, not by display title.
+            alias = name[:-4] if name.endswith('.php') and item.get('tree') is None else name
+            aliases.setdefault(alias, []).append(name)
+        for name, item in plugins.items():
+            for header in item['headers']:
+                if header['invalid_dependency_tokens']:
+                    gaps.append({'plugin': name, 'reason': 'INVALID_DECLARED_DEPENDENCY',
+                                 'tokens': header['invalid_dependency_tokens']})
+                for required in header['requires_plugins']:
+                    matches = aliases.get(required, [])
+                    if len(matches) == 1:
+                        target = ids[matches[0]]
+                    else:
+                        target = 'unresolved-plugin:' + required
+                        nodes[target] = {'id': target, 'kind': 'unresolved_plugin', 'key': required}
+                        gaps.append({'plugin': name, 'dependency': required,
+                                     'reason': 'DEPENDENCY_NOT_IN_SOURCE_OR_AMBIGUOUS',
+                                     'candidates': sorted(matches)})
+                    # Preserve ambiguous consumer entrypoint declarations as candidates,
+                    # rather than silently selecting one as the installed owner.
+                    relation = 'DEPENDS_ON' if len(item['headers']) == 1 else 'LOADS_CANDIDATE'
+                    edges.append({'source': ids[name], 'target': target, 'relation': relation,
+                                  'evidence': {'contract': 'wordpress.requires-plugins.header',
+                                               'entrypoint': header['entrypoint'], 'blob': header['blob']}})
+        return {'contract': 'mad4b.architecture.evidence-graph.v1', 'source_commit': sha,
+                'nodes': [nodes[k] for k in sorted(nodes)], 'edges': edges, 'gaps': gaps,
+                'transfer_authorized': False, 'coverage_complete': False}
+
+    def change_impact(self, base, head, paths, architecture_graphs=None):
+        """Evaluate each revision separately, then union their affected identities.
+        A removed dependency must remain visible in the previous-revision analysis.
+        """
+        changed = {p['plugin'] for p in paths if p['plugin']}
+        unscoped = sorted(p['path'] for p in paths if not p['plugin'])
+        result = {'contract': 'mad4b.repository-plugin-impact.v1', 'base': base, 'head': head,
+                  'direct_plugins': sorted(changed), 'unscoped_changed_paths': unscoped,
+                  'dependency_coverage_complete': False, 'authorizing': False,
+                  'qualification_scope_only': True, 'snapshots': {}}
+        impacted, candidate = set(), set()
+        for label, sha in (('base', base), ('head', head)):
+            graph = self.dependency_graph(sha)
+            ids = {n['id'] for n in graph['nodes']}
+            roots = {k for name in changed for k in ('plugin:' + name, 'unresolved-plugin:' + name) if k in ids}
+            # A newly added or removed single-file plugin can also satisfy a slug.
+            roots.update('unresolved-plugin:' + n[:-4] for n in changed
+                         if n.endswith('.php') and 'unresolved-plugin:' + n[:-4] in ids)
+            report = analyze(graph, roots)
+            def plugin_names(items):
+                return {x.split(':', 1)[1] for x in items if x.startswith('plugin:')}
+            impacted.update(plugin_names(report['impacted']))
+            candidate.update(plugin_names(report['candidate_impacted']))
+            result['snapshots'][label] = {
+                'source_commit': sha, 'roots': sorted(roots), 'cycles': report['cycles'],
+                'declared_dependency_order': report['declared_dependency_order'],
+                'declared_impacted': report['impacted'], 'candidate_impacted': report['candidate_impacted'],
+                'dependency_count': report['dependency_count'], 'gaps': graph['gaps'],
+                'edges': graph['edges']}
+            if architecture_graphs and sha in architecture_graphs:
+                existing = architecture_graphs[sha]
+                if (existing.get('contract') != 'mad4b.architecture.evidence-graph.v1'
+                        or existing.get('source_commit') != sha or existing.get('transfer_authorized') is not False):
+                    raise ValueError('Architecture graph must be bound to exact revision and non-authorizing')
+                known = {n['id'] for n in existing['nodes']}
+                requested = {'source_file:' + p['path'] for p in paths}
+                observed = analyze(existing, requested & known)
+                result['snapshots'][label]['architecture_evidence'] = {
+                    'missing_roots': sorted(requested - known),
+                    'declared_impacted': observed['impacted'],
+                    'lexical_candidate_impacted': observed['candidate_impacted'],
+                    'cycles': observed['cycles'], 'coverage_complete': False}
+                for ident in observed['candidate_impacted']:
+                    if ident.startswith('source_file:wp-content/plugins/'):
+                        parts = PurePosixPath(ident.removeprefix('source_file:')).parts
+                        if len(parts) >= 3:
+                            candidate.add(parts[2])
+        result['declared_impacted_plugins'] = sorted(impacted | changed)
+        result['candidate_impacted_plugins'] = sorted(candidate | impacted | changed)
+        result['requires_live_dependency_verification'] = True
+        return result
+
+    def branch(self, master, head, architecture_graphs=None):
         counts = self.git('rev-list', '--left-right', '--count', master + '...' + head).decode().split()
         behind, ahead = map(int, counts)
         try:
@@ -116,18 +221,32 @@ class Inventory:
         state = ('ANCESTOR_MERGED' if ahead == 0 else 'EXACT_TREE_EQUIVALENT'
                  if not self.delta(master, head) else 'BRANCH_DELTA_REPRESENTED'
                  if not pending else 'REVIEW_REQUIRED')
+        # Scope impact to the exact master/branch difference, not just the
+        # merge-base delta: a represented historical change needs no replay.
+        impact_paths = []
+        for path in self.delta(master, head):
+            parts = PurePosixPath(path).parts
+            slug = parts[2] if len(parts) >= 3 and parts[:2] == ('wp-content', 'plugins') else None
+            impact_paths.append({'path': path, 'plugin': slug})
+        # An already merged ancestor does not propose reverting newer master work.
+        if ahead == 0 or state in ('EXACT_TREE_EQUIVALENT', 'BRANCH_DELTA_REPRESENTED'):
+            impact_paths = []
+        else:
+            pending_paths = {p['path'] for p in pending}
+            impact_paths = [p for p in impact_paths if p['path'] in pending_paths]
         return dict(row, state=state, paths=paths,
+                    change_impact=self.change_impact(master, head, impact_paths, architecture_graphs),
                     plugins={slug: {'master': self.plugin(master, slug), 'branch': self.plugin(head, slug)}
                              for slug in sorted(slugs)})
 
-    def report(self, base, refs):
+    def report(self, base, refs, architecture_graphs=None):
         if self.git('rev-parse', '--is-shallow-repository').strip() == b'true':
             raise ValueError('Complete Git history is required for branch reconciliation')
         master = self.commit(base)
         return {'contract': 'mad4b.repository-branch-inventory.v1', 'base': master,
                 'authorizing': False, 'live_qualification': False,
                 'base_plugins': self.plugin_inventory(master),
-                'branches': {name: self.branch(master, head) for name, head in sorted(refs.items())}}
+                'branches': {name: self.branch(master, head, architecture_graphs) for name, head in sorted(refs.items())}}
 
 
 def main():
@@ -135,10 +254,20 @@ def main():
     p.add_argument('--repo', default='.')
     p.add_argument('--base', default='master')
     p.add_argument('--ref', action='append', default=[])
+    p.add_argument('--architecture-graph', action='append', default=[], help='Optional existing exact-commit architecture evidence JSON; repeat per revision')
     a = p.parse_args()
     inv = Inventory(a.repo)
     refs = {r: inv.commit(r) for r in a.ref} if a.ref else inv.refs()
-    print(json.dumps(inv.report(a.base, refs), indent=2, sort_keys=True))
+    graphs = {}
+    for path in a.architecture_graph:
+        graph = json.loads(Path(path).read_text(encoding='utf-8'))
+        sha = graph.get('source_commit')
+        if (not isinstance(sha, str) or inv.commit(sha) != sha or sha in graphs
+                or graph.get('contract') != 'mad4b.architecture.evidence-graph.v1'
+                or graph.get('transfer_authorized') is not False):
+            raise ValueError('Invalid or duplicate exact-revision architecture evidence')
+        graphs[sha] = graph
+    print(json.dumps(inv.report(a.base, refs, graphs), indent=2, sort_keys=True))
 
 
 if __name__ == '__main__':

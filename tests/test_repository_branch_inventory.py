@@ -97,6 +97,79 @@ class BranchInventoryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Complete Git history'):
                 Inventory(temp).report('master', {})
 
+    def plugin_header(self, slug, requires=''):
+        self.put('wp-content/plugins/' + slug + '/main.php',
+                 '<?php\n/*\n * Plugin Name: ' + slug + '\n * Version: 1.0.0\n * Requires Plugins: ' + requires + '\n */\n')
+
+    def test_transitive_dependency_and_removed_edge_impact(self):
+        self.plugin_header('provider')
+        self.plugin_header('middle', 'provider')
+        self.plugin_header('consumer', 'middle')
+        self.save('dependency chain')
+        self.git('branch', '-f', 'candidate')
+        self.git('checkout', 'candidate')
+        self.put('wp-content/plugins/provider/data.php', '<?php // changed')
+        self.plugin_header('middle')
+        self.save('change provider and remove dependency')
+        impact = self.report()['change_impact']
+        self.assertEqual(impact['declared_impacted_plugins'], ['consumer', 'middle', 'provider'])
+        self.assertIn('plugin:consumer', impact['snapshots']['base']['declared_impacted'])
+        self.assertFalse(impact['dependency_coverage_complete'])
+        self.assertFalse(impact['authorizing'])
+
+    def test_cycles_missing_and_ambiguous_dependencies(self):
+        self.plugin_header('a', 'b, outside, bad/path')
+        self.plugin_header('b', 'a')
+        self.plugin_header('duplicate')
+        self.put('wp-content/plugins/duplicate/other.php', '<?php\n/*\n * Plugin Name: Duplicate\n */')
+        self.plugin_header('c', 'duplicate')
+        self.save('cycle and unknowns')
+        self.git('branch', '-f', 'candidate')
+        self.git('checkout', 'candidate')
+        self.put('wp-content/plugins/a/changed.php', '<?php')
+        self.save('changed cycle')
+        impact = self.report()['change_impact']
+        self.assertEqual(impact['snapshots']['head']['cycles'], [['plugin:a', 'plugin:b']])
+        self.assertEqual(impact['declared_impacted_plugins'], ['a', 'b'])
+        reasons = {g['reason'] for g in impact['snapshots']['head']['gaps']}
+        self.assertEqual(reasons, {'INVALID_DECLARED_DEPENDENCY', 'ENTRYPOINT_MISSING_OR_AMBIGUOUS',
+                                   'DEPENDENCY_NOT_IN_SOURCE_OR_AMBIGUOUS'})
+
+    def test_deep_chain_has_no_fixed_depth(self):
+        self.plugin_header('p0')
+        for i in range(1, 90):
+            self.plugin_header('p' + str(i), 'p' + str(i - 1))
+        self.save('deep chain')
+        self.git('branch', '-f', 'candidate')
+        self.git('checkout', 'candidate')
+        self.put('wp-content/plugins/p0/data.php', '<?php')
+        self.save('root change')
+        self.assertEqual(len(self.report()['change_impact']['declared_impacted_plugins']), 90)
+
+    def test_architecture_candidates_remain_distinct_and_exact(self):
+        self.git('checkout', 'candidate')
+        self.put('wp-content/plugins/example/custom.php', '<?php\n/*\n * Plugin Name: Example\n * Version: 1.0.1\n */')
+        self.save('candidate change')
+        head = self.inv.commit('candidate')
+        a = 'source_file:wp-content/plugins/example/custom.php'
+        b = 'source_file:wp-content/plugins/consumer/call.php'
+        graph = {'contract': 'mad4b.architecture.evidence-graph.v1', 'source_commit': head,
+                 'transfer_authorized': False, 'nodes': [{'id': a}, {'id': b}],
+                 'edges': [{'source': b, 'target': a, 'relation': 'CALLS_CANDIDATE'}]}
+        row = self.inv.report('master', {'candidate': head}, {head: graph})['branches']['candidate']['change_impact']
+        self.assertEqual(row['declared_impacted_plugins'], ['example'])
+        self.assertEqual(row['candidate_impacted_plugins'], ['consumer', 'example'])
+        graph['source_commit'] = self.inv.commit('master')
+        with self.assertRaisesRegex(ValueError, 'exact revision'):
+            self.inv.report('master', {'candidate': head}, {head: graph})
+
+    def test_ancestor_does_not_propose_master_reversion(self):
+        self.put('wp-content/plugins/example/new.php', '<?php')
+        self.save('new master source')
+        impact = self.report()['change_impact']
+        self.assertEqual(impact['direct_plugins'], [])
+        self.assertEqual(impact['candidate_impacted_plugins'], [])
+
     def test_deletion_is_visible(self):
         self.git('checkout', 'candidate')
         (self.root / 'common.txt').unlink()
