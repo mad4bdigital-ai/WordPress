@@ -78,7 +78,7 @@ final class MAD4B_SCP_JetEngine_Adapter extends MAD4B_SCP_Adapter_Base {
 		), array( 'path', 'value' ) );
 		$this->add_ability( 'jetengine/query-batch-plan', 'Preview Native Query Control Batch', 'query_batch_plan', array( $this, 'can_read_taxonomy_definition' ), $this->schema( array_merge( $qid, array(
 			'expected_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ), 'schema_sha256' => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
-			'patches' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => 32, 'items' => $patch ),
+			'patches' => array( 'type' => 'array', 'minItems' => 1, 'items' => $patch ),
 		) ), array( 'query_id', 'expected_sha256', 'schema_sha256', 'patches' ) ) );
 		$this->add_ability( 'jetengine/update-existing-query', 'Update Existing Native Query Local Term', 'update_existing_query',
 			array( $this, 'can_read_taxonomy_definition' ), $this->schema( array(

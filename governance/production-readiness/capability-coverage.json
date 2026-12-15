@@ -36227,6 +36227,46 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-query-intelligence.php",
+      "source_blob_sha": "d3567be2cefb61587723f51a48b16870bf8dbfc2",
+      "prior_source_blob_sha": "6f990c6e56f55dddf14928d10ed0baf67a4ccc75",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Read-only native query batch preview now validates dynamically discovered paths against a shared snapshot and rejects readback drift; regression covers batches beyond former fixed count, unchanged permissions and exact schema registration. Execution evidence remains pending.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding. No production, provider execution or live acceptance inferred."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-jetengine-adapter.php",
+      "source_blob_sha": "c256af1a25ca525d1cff333e8ce7a50d4e5d1fcd",
+      "prior_source_blob_sha": "4c291634728022457f525b7bccfe65155b0d6e04",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "tests/test-native-query-batch-preview.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Read-only native query batch preview now validates dynamically discovered paths against a shared snapshot and rejects readback drift; regression covers batches beyond former fixed count, unchanged permissions and exact schema registration. Execution evidence remains pending.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding. No production, provider execution or live acceptance inferred."
     }
   ],
   "code_change_rules": {
