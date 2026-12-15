@@ -22,6 +22,15 @@ function do_action($h,...$args) {
     $GLOBALS['calls'][]=[$h,...$args];
     foreach ($GLOBALS['hooks'][$h]??[] as $cb) { $cb(...$args); }
 }
+function home_url($path='/') { return ($GLOBALS['site_origin']??'https://test.invalid').$path; }
+function wp_next_scheduled($hook,$args) {
+    return $GLOBALS['scheduled_events'][serialize([$hook,$args])]??false;
+}
+function wp_schedule_single_event($timestamp,$hook,$args) {
+    if (!empty($GLOBALS['scheduler_failure'])) return false;
+    $GLOBALS['scheduled_events'][serialize([$hook,$args])]=$timestamp;
+    return true;
+}
 function wp_is_post_revision($id) { return $id===9; }
 function wp_is_post_autosave($id) { return false; }
 function get_post($id) { return in_array($id,[1,2,9],true)?new WP_Post():null; }
@@ -67,6 +76,7 @@ require dirname(__DIR__).'/includes/class-wpml-meta-id-mapper-event-sync.php';
 function check($name,$expected,$schedule) {
     $GLOBALS['calls']=[];
     $GLOBALS['hooks']=[];
+    $GLOBALS['scheduled_events']=[];
     $s=new WPML_Meta_ID_Mapper_Event_Sync();
     $GLOBALS['sync']=$s;
     $s->boot();
@@ -205,5 +215,52 @@ check('wildcard delete does not trigger unscoped native reads',
     [relation_observation(false,false,['edge_delete'])],
     fn($s)=>$s->relation_deleted(false,false,true,$instance));
 if ($instance->reads!==$before) exit(1);
-echo "23 total event contract cases passed\n";
+echo "23 immediate event contract cases passed\n";
 
+
+
+// Source Copy recovery persists a scope in native WP-Cron, not a value.
+$GLOBALS['roots'][102]=101;
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$GLOBALS['scheduled_events']=[];
+$sync=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$sync;
+$sync->boot();
+$hook='wpml_meta_id_mapper_term_copy_recheck_v1';
+$args=['https://test.invalid/','tax_destinations',101,20,'featured'];
+$sync->term_meta(1,11,'featured','old-value');
+$sync->term_meta(1,11,'featured','new-value');
+$sync->term_meta(1,12,'featured','local-value');
+$sync->term_meta(1,11,'description','translated-text');
+if (array_keys($GLOBALS['scheduled_events'])!==[serialize([$hook,$args])] ||
+    count($GLOBALS['hooks'][$hook]??[])!==1) exit(1);
+echo "PASS source Copy recovery persists only one exact scope, excludes translations and non-Copy fields\n";
+$sync->flush();
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$recovery=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['sync']=$recovery;
+$recovery->boot();
+($GLOBALS['hooks'][$hook][0])(...$args);
+if ($GLOBALS['calls']!==[['term_sync',101,false]]) exit(1);
+echo "PASS new request invokes current native Copy only\n";
+$GLOBALS['calls']=[];
+$recovery->recover_term_copy('https://other.invalid/','tax_destinations',101,20,'featured');
+$recovery->recover_term_copy('https://test.invalid/','tax_destinations',101,21,'featured');
+$recovery->recover_term_copy('https://test.invalid/','tax_destinations',102,20,'featured');
+$recovery->recover_term_copy('https://test.invalid/','tax_destinations',101,20,'description');
+$GLOBALS['family_duplicate']=true;
+$recovery->recover_term_copy(...$args);
+$GLOBALS['family_duplicate']=false;
+if ($GLOBALS['calls']) exit(1);
+echo "PASS recovery rejects site, family, source and policy drift\n";
+$GLOBALS['scheduled_events']=[];
+$GLOBALS['scheduler_failure']=true;
+$recovery->term_meta(1,11,'featured');
+if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
+    $GLOBALS['calls'][0][0]!=='wpml_meta_id_mapper_term_recovery_required' ||
+    $GLOBALS['calls'][0][1]['state']!=='schedule_unconfirmed') exit(1);
+$GLOBALS['scheduler_failure']=false;
+echo "PASS scheduler failure emits unresolved recovery evidence\n";
+echo "27 total event contract cases passed\n";
