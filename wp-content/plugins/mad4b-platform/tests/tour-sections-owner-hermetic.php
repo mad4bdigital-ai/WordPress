@@ -14,7 +14,9 @@ namespace {
  define('ABSPATH','/fixture/');
  $mode=$argv[1]??'disabled';
  $GLOBALS['hooks']=[];
+ if($mode!=='early-bootstrap'){
  function get_option($key,$default=false){return $key==='mad4b_uael_tour_gallery_mode'&&$GLOBALS['mode']==='existing'?'active':$default;}
+ }
  function add_action($hook,$fn,$priority=10){$GLOBALS['hooks'][$hook][]=$fn;}
  function __($s,$d){return $s;}
  function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
@@ -29,7 +31,7 @@ namespace {
   foreach(['MAD4B_Gallery_Itinerary_Policy_V1','MAD4B_Nile_Program_Itinerary_Bridge_V1','MAD4B_Tour_Watermark_Guard_V1','MAD4B_Tour_Photo_Quality_V1','MAD4B_Cruise_Gallery_Coverage_V1','MAD4B_Tour_Story_Gallery_V1','MAD4B_UAEL_Tour_Gallery_Addon_V1'] as $name)class_alias(FixtureExistingOwner::class,$name);
  }
  require $base.'loader.php';
- if($mode==='disabled'){
+ if(in_array($mode,['disabled','early-bootstrap'],true)){
   check($GLOBALS['hooks']===[],'disabled_no_hooks');
   check(!class_exists('MAD4B_Tour_Story_Gallery_V1',false),'disabled_no_owner');
  }elseif($mode==='existing'){

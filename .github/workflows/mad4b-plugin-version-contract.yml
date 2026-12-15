@@ -60,6 +60,7 @@ jobs:
           set -euo pipefail
           find wp-content/plugins/mad4b-platform/modules/presentation/tour-sections -name '*.php' -print0 | xargs -0 -n1 php -l
           find wp-content/plugins/mad4b-platform/modules/presentation/tour-sections -name '*.js' -print0 | xargs -0 -n1 node --check
+          php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php early-bootstrap
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php disabled
           php wp-content/plugins/mad4b-platform/tests/tour-sections-owner-hermetic.php existing
           php wp-content/plugins/mad4b-platform/tests/photo-quality-runtime-hermetic.php

@@ -15,7 +15,7 @@ final class MAD4B_UAEL_Tour_Gallery_Addon_V1 {
     $trusted=class_exists('MAD4B_UAEL_Server_Defer_V1',false)
        &&MAD4B_UAEL_Server_Defer_V1::in_deferred_render();
     if(!$trusted && (is_admin()||is_preview()||(defined('REST_REQUEST')&&REST_REQUEST)))return false;
-    // Wayfatours' theme-level main-tour helper intentionally rejects
+    // The theme-level main-tour helper intentionally rejects
     // admin-ajax requests, even when our signed endpoint establishes the
     // published singular tour. Trust ONLY that verified endpoint context.
     if(!$trusted){

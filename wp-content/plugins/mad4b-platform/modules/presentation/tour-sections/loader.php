@@ -1,6 +1,7 @@
 <?php
 /** Keep a single runtime owner when a site already supplies these modules. */
 defined('ABSPATH') || exit;
+if (!function_exists('get_option')) return;
 if (get_option('mad4b_uael_tour_gallery_mode') !== 'active') return;
 if (!class_exists('MAD4B_Gallery_Itinerary_Policy_V1', false)) require_once __DIR__.'/mad4b-gallery-itinerary-policy-v1.php';
 if (!class_exists('MAD4B_Nile_Program_Itinerary_Bridge_V1', false)) require_once __DIR__.'/mad4b-nile-program-itinerary-bridge-v1.php';
