@@ -150,7 +150,7 @@ class NativeSchemaFixture {
 }
 function jet_engine() {
     return (object)['meta_boxes'=>new NativeSchemaFixture(),
-        'relations'=>$GLOBALS['relation_manager']??null];
+        'relations'=>$GLOBALS['relation_manager']??null, 'options_pages'=>$GLOBALS['options_manager']??null];
 }
 function taxonomy_exists($type) { return $type==='destinations'; }
 function is_serialized($value) { return is_string($value) && preg_match('/^a:\d+:/D',$value); }
@@ -369,3 +369,59 @@ $edge->fields[]=['name'=>'note','type'=>'text'];
 $report=$audit->audit_relation_metadata_pair(41,$digest,$source,$target);
 if ($report['state']!=='metadata_schema_ambiguous' || $edge->reads!==$before_reads) exit(1);
 echo "PASS ambiguous relation field definitions rejected before metadata read\n";
+
+
+// Non-post storage is discovered separately from WPML post meta preferences.
+class CCTDefinitionModuleFixture {
+    public static function instance(){return (object)['manager'=>$GLOBALS['cct_manager']??null];}
+}
+class_alias('CCTDefinitionModuleFixture','Jet_Engine\Modules\Custom_Content_Types\Module');
+class CCTDefinitionManagerFixture {
+    public $data;
+    public function __construct(){
+        $this->data=new RelationDefinitionFixture();
+    }
+    public function get_content_type_by_id($id){return $id===304?(object)['db'=>new stdClass()]:null;}
+}
+function storage_definition($id,$slug,$args,$fields){
+    return ['id'=>$id,'slug'=>$slug,'args'=>json_encode($args),'meta_fields'=>$fields];
+}
+$fields=[['name'=>'value','type'=>'number'],['name'=>'heading','type'=>'text','object_type'=>'layout']];
+$options=new RelationDefinitionFixture();
+$options->rows=[
+    storage_definition(11,'grouped',['storage_type'=>'default'],$fields),
+    storage_definition(12,'separate',['storage_type'=>'separate','option_prefix'=>'test_'],$fields),
+    storage_definition(13,'unknown',['storage_type'=>'other'],$fields),
+    storage_definition(14,'duplicate',['storage_type'=>'default'],$fields),
+    storage_definition(15,'duplicate',['storage_type'=>'default'],$fields),
+    storage_definition(16,'invalid-fields',['storage_type'=>'default'],[$fields[0],$fields[0]]),
+];
+$GLOBALS['options_manager']=(object)['data'=>$options];
+$cct_manager=new CCTDefinitionManagerFixture();
+$cct_manager->data->rows=[
+    storage_definition(304,'rates',['has_single'=>false],$fields),
+    storage_definition(394,'media',['has_single'=>true,'related_post_type'=>'attachment'],$fields),
+];
+$GLOBALS['cct_manager']=$cct_manager;
+$report=WPML_Meta_ID_Mapper_Provider_Schema::non_post_storage();
+$op=array_column($report['providers']['options_page']['resources'],null,'resource_id');
+$cct=array_column($report['providers']['content_type']['resources'],null,'resource_id');
+if ($report['mutation_performed'] || $report['write_qualified'] ||
+    $op[11]['storage_mode']!=='grouped_option' ||
+    $op[12]['storage_mode']!=='separate_options' || !$op[12]['option_prefix_configured'] ||
+    $op[13]['state']!=='storage_mode_unresolved' ||
+    $op[14]['state']!=='definition_ambiguous' || $op[15]['state']!=='definition_ambiguous' ||
+    $op[16]['state']!=='field_schema_unresolved' ||
+    $op[11]['fields']!==[['name'=>'value','type'=>'number','translation_policy'=>'unresolved']]) exit(1);
+echo "PASS options storage discovery distinguishes modes and ambiguous definitions without reading values\n";
+if ($cct[304]['storage_mode']!=='cct_columns' || !$cct[304]['native_db_available'] ||
+    $cct[304]['single_post_enabled'] || $cct[394]['state']!=='runtime_storage_unavailable' ||
+    $cct[394]['related_post_type']!=='attachment' || !$cct[394]['single_post_enabled']) exit(1);
+foreach (array_merge(array_values($op),array_values($cct)) as $row)
+    if ($row['write_qualified'] || $row['translation_policy_verified'] || $row['physical_storage_verified']) exit(1);
+echo "PASS CCT columns and linked-post configuration do not imply translation identity or mutation authority\n";
+unset($GLOBALS['options_manager'],$GLOBALS['cct_manager']);
+$report=WPML_Meta_ID_Mapper_Provider_Schema::non_post_storage();
+if ($report['providers']['options_page']['state']!=='provider_unavailable' ||
+    $report['providers']['content_type']['state']!=='provider_unavailable') exit(1);
+echo "PASS absent non-post providers are not verified empty storage inventories\n";
