@@ -102,7 +102,7 @@ final class WPML_Meta_ID_Mapper_Source_Recovery {
             }
         }
         $mapped = apply_filters('wpml_sync_custom_field_copied_value',
-            $raw, $target, $source, $meta_key);
+            $raw, $source, $target, $meta_key);
         if (!is_scalar($mapped) || !ctype_digit((string) $mapped)) {
             return self::error('mapper_returned_invalid_reference');
         }
