@@ -715,7 +715,16 @@ class IndependentHandoffTests(unittest.TestCase):
             self.commit()
             master = self.git('rev-parse', 'HEAD')
             self.git('update-ref', 'refs/remotes/origin/master', master)
-            inspection = inspect_historical_distribution(self.repo, evidence, out, master=master)
+            self.master = master
+            identity, native = self.native_plan_fixture()
+            inspection = inspect_historical_distribution(self.repo, evidence, out, master=master, native_plan=native)
+            self.assertEqual(inspection['provider_identity'], identity)
+            comparison = inspection['native_update_plan_comparison']
+            self.assertTrue(comparison['artifact_matches'])
+            self.assertFalse(comparison['deployment_authorized'])
+            blocked = match_native_update_plan(identity, dict(native, eligible=False, blockers=['wordpress_update_offer_missing']))
+            self.assertEqual(blocked['channel_state'], 'native_update_offer_missing')
+            self.assertFalse(blocked['native_plan_eligible'])
         self.assertEqual(inspection['signer_master_sha'], signer)
         self.assertEqual(inspection['observed_master_sha'], master)
         self.assertEqual(inspection['source_commit_sha'], self.source)

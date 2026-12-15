@@ -89,6 +89,45 @@ def prepare(repo, registry, package, verdict, *, slug, source, master, version, 
 
 
 
+def provider_identity(repo, package, handoff, *, slug, source, version):
+    # Project provider identity from the verified ZIP and exact Git header.
+    # This is evidence for the existing release consumer, never a synthetic
+    # entry in the authority-bearing certified provider registry.
+    identity = header(repo, source, slug)
+    plugin_file = identity['entry'].removeprefix('wp-content/plugins/')
+    with zipfile.ZipFile(package) as z:
+        files = {x.filename.removeprefix(slug + '/'): hashlib.sha256(z.read(x)).hexdigest()
+                 for x in z.infolist() if not x.is_dir()}
+    if (len(files) != handoff['verified_files']
+            or not plugin_file.startswith(slug + '/')
+            or plugin_file.removeprefix(slug + '/') not in files
+            or hashlib.sha256(package.read_bytes()).hexdigest() != handoff['archive_sha256']):
+        raise ValueError('verified provider identity mismatch')
+    return {
+        'contract': 'mad4b.verified-master-provider-identity.v1',
+        'provider_id': slug,
+        'plugin_file': plugin_file,
+        'version': version,
+        'archive': package.name,
+        'archive_sha256': handoff['archive_sha256'],
+        'archive_bytes': package.stat().st_size,
+        'source_commit_sha': source,
+        'source_tree_sha': handoff['source_tree_sha'],
+        'declared_dependencies': identity['declared_dependencies'],
+        'file_manifest_sha256': hashlib.sha256(json.dumps(
+            files, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+        'file_count': len(files),
+        # Match the native WordPress update planner, which hashes the
+        # plugin-prefixed file map as compact unescaped UTF-8 JSON.
+        'native_archive_manifest_sha256': hashlib.sha256(json.dumps(
+            {slug + '/' + name: digest for name, digest in files.items()},
+            sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest(),
+        'evidence_only': True,
+        'provider_certificate_issued': False,
+        'authorizing': False,
+    }
+
+
 def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
     """Automatically reuse exact Master verdict evidence for every ordinary component.
 
@@ -153,42 +192,7 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
         handoff = bind(repo, package, verdict, slug=slug,
                        source=source, master=master,
                        version=version, verdict_digest=verdict_digest)
-        # Project provider identity from the verified ZIP and exact Git header.
-        # This is evidence for the existing release consumer, never a synthetic
-        # entry in the authority-bearing certified provider registry.
-        identity = header(repo, source, slug)
-        plugin_file = identity['entry'].removeprefix('wp-content/plugins/')
-        with zipfile.ZipFile(package) as z:
-            files = {x.filename.removeprefix(slug + '/'): hashlib.sha256(z.read(x)).hexdigest()
-                     for x in z.infolist() if not x.is_dir()}
-        if (len(files) != handoff['verified_files']
-                or not plugin_file.startswith(slug + '/')
-                or plugin_file.removeprefix(slug + '/') not in files
-                or hashlib.sha256(package.read_bytes()).hexdigest() != handoff['archive_sha256']):
-            raise ValueError('verified provider identity mismatch')
-        handoff['provider_identity'] = {
-            'contract': 'mad4b.verified-master-provider-identity.v1',
-            'provider_id': slug,
-            'plugin_file': plugin_file,
-            'version': version,
-            'archive': package.name,
-            'archive_sha256': handoff['archive_sha256'],
-            'archive_bytes': package.stat().st_size,
-            'source_commit_sha': source,
-            'source_tree_sha': handoff['source_tree_sha'],
-            'declared_dependencies': identity['declared_dependencies'],
-            'file_manifest_sha256': hashlib.sha256(json.dumps(
-                files, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
-            'file_count': len(files),
-            # Match the native WordPress update planner, which hashes the
-            # plugin-prefixed file map as compact unescaped UTF-8 JSON.
-            'native_archive_manifest_sha256': hashlib.sha256(json.dumps(
-                {slug + '/' + name: digest for name, digest in files.items()},
-                sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest(),
-            'evidence_only': True,
-            'provider_certificate_issued': False,
-            'authorizing': False,
-        }
+        handoff['provider_identity'] = provider_identity(repo, package, handoff, slug=slug, source=source, version=version)
         result[slug] = handoff
     return {
         'contract': 'mad4b.automatic-master-component-evidence.v1',
@@ -775,7 +779,7 @@ def prepare_historical_distribution(repo, export_dir, bundle, destination, *, ma
             'authorizing': False, 'deployment_authorized': False}
 
 
-def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master):
+def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master, native_plan=None):
     """Consume permanent historical evidence without relying on expired Actions artifacts.
 
     Check the current registry candidate, the original signed receipt and all three
@@ -870,7 +874,8 @@ def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master)
         current_rows = [r for r in json.loads(current_registry)['sources'] if r.get('id') == slug]
         if len(signed_rows) != 1 or signed_rows != current_rows:
             raise ValueError('historical reviewed candidate registry row changed')
-        return {'contract': 'mad4b.published-historical-component-inspection.v1',
+        identity = provider_identity(repo, package, checked['handoff'], slug=slug, source=source, version=version)
+        result = {'provider_identity': identity, 'contract': 'mad4b.published-historical-component-inspection.v1',
                 'state': 'VERIFIED_PUBLISHED_ORIGINAL', 'provider_id': slug,
                 'plugin_file': checked['candidate_receipt']['plugin_file'],
                 'version': version, 'source_commit_sha': source, 'signer_master_sha': signer,
@@ -883,6 +888,10 @@ def inspect_historical_distribution(repo, evidence_asset, assets_dir, *, master)
                 'original_artifact_retrieval_required': False,
                 'provider_certificate_issued': False, 'deployment_authorized': False,
                 'authorizing': False, 'wordpress_mutation_performed': False}
+        if native_plan is not None:
+            result['native_update_plan_comparison'] = match_native_update_plan(identity, native_plan)
+        return result
+
 
 
 def main():
@@ -910,10 +919,16 @@ def main():
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
     if a.published_historical_evidence:
-        if not a.published_assets_dir or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.historical_intake, a.historical_export_dir, a.historical_distribution_input)):
+        if not a.published_assets_dir or len(a.native_plan) > 1 or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.published_evidence, a.historical_intake, a.historical_export_dir, a.historical_distribution_input)):
             p.error('historical published inspection requires evidence asset, asset directory and observed Master')
+        native = None
+        if a.native_plan:
+            path = a.native_plan[0]
+            if path.is_symlink() or not path.is_file():
+                p.error('regular native plan file required')
+            native = json.loads(path.read_text())
         print(json.dumps(inspect_historical_distribution(a.repo, a.published_historical_evidence,
-            a.published_assets_dir, master=a.master), sort_keys=True))
+            a.published_assets_dir, master=a.master, native_plan=native), sort_keys=True))
         return
     if a.historical_distribution_input:
         if (not a.attestation_bundle or not a.distribution_dir or any(manual)
