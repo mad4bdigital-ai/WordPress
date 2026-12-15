@@ -404,7 +404,93 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             }
         }
         return count($roots) === 1 && $roots[0][1] === $default && isset($ids[$id])
-            ? ['root' => $roots[0][0], 'trid' => $trid] : null;
+            ? ['root' => $roots[0][0], 'trid' => $trid, 'members' => array_keys($ids)] : null;
+    }
+
+    /**
+     * Scope-limited, read-only drift evidence for a native WPML term family.
+     * Compare the persisted Copy representation, not translated text or
+     * inferred reference IDs. A missing value and an empty value differ.
+     * No scheduling, metadata mutation or raw value export.
+     */
+    public function audit_term_copy_family($type, $id) {
+        $report = ['contract' => 'wpml.mapper.term-copy-drift.v1',
+            'state' => 'family_unresolved', 'write_qualified' => false,
+            'mutation_performed' => false, 'snapshot_atomic' => false,
+            'fields_checked' => 0, 'comparisons' => 0, 'issues' => []];
+        if (!defined('ICL_SITEPRESS_VERSION') || !is_string($type)
+            || !preg_match('/^tax_[a-zA-Z0-9_-]+$/D', $type)
+            || !is_int($id) || $id <= 0) return $report;
+        $family = $this->family($type, $id);
+        if (!$family) return $report;
+        $report['trid'] = $family['trid'];
+        $report['source_element_id'] = $family['root'];
+        $report['member_count'] = count($family['members']);
+        global $sitepress;
+        $report['state'] = 'provider_policy_unavailable';
+        if (!defined('WPML_COPY_CUSTOM_FIELD') || !is_object($sitepress)
+            || !is_callable([$sitepress, 'core_tm']) || !is_callable([$sitepress, 'term_translations'])) return $report;
+        try {
+            $native_root = $sitepress->term_translations()->get_original_element($family['root']);
+            if ($native_root && (int) $native_root !== $family['root']) {
+                $report['state'] = 'provider_root_conflict';
+                return $report;
+            }
+            $factory = $sitepress->core_tm()->settings_factory();
+            if (!is_object($factory) || !is_callable([$factory, 'term_meta_setting'])) return $report;
+            $snapshots = []; $keys = [];
+            $report['state'] = 'metadata_observation_unavailable';
+            foreach ($family['members'] as $member) {
+                $term = get_term_by('term_taxonomy_id', $member, substr($type, 4));
+                if (!($term instanceof WP_Term) || empty($term->term_id)
+                    || (int) $term->term_taxonomy_id !== $member) return $report;
+                $rows = get_term_meta((int) $term->term_id);
+                if (!is_array($rows)) return $report;
+                $snapshots[$member] = [];
+                foreach ($rows as $key => $values) {
+                    if (!is_string($key) || $key === '' || !is_array($values) || !$values) return $report;
+                    foreach ($values as $value) if (!is_string($value)) return $report;
+                    // Meta-row order is not a Copy semantic; multiplicity is.
+                    sort($values, SORT_STRING);
+                    $snapshots[$member][$key] = $values;
+                    $keys[$key] = true;
+                }
+            }
+            $report['state'] = 'provider_policy_unavailable';
+            $copy = [];
+            foreach (array_keys($keys) as $key) {
+                $setting = $factory->term_meta_setting($key);
+                if (!is_object($setting) || !is_callable([$setting, 'status'])) return $report;
+                $status = $setting->status();
+                if (!is_int($status)) return $report;
+                if ($status === WPML_COPY_CUSTOM_FIELD) $copy[] = $key;
+            }
+            sort($copy, SORT_STRING);
+            foreach ($copy as $key) {
+                $source = $snapshots[$family['root']][$key] ?? null;
+                $report['fields_checked']++;
+                foreach ($family['members'] as $member) {
+                    if ($member === $family['root']) continue;
+                    $target = $snapshots[$member][$key] ?? null;
+                    $report['comparisons']++;
+                    if ($source === $target) continue;
+                    $report['issues'][] = ['target_element_id' => $member, 'meta_key' => $key,
+                        'state' => $target === null ? 'target_missing' :
+                            ($source === null ? 'target_only' : 'value_divergent')];
+                }
+            }
+            $current = $this->family($type, $id);
+            if ($current !== $family) {
+                $report['state'] = 'family_changed_during_observation';
+                return $report;
+            }
+            $report['state'] = !$copy ? 'no_copy_fields_observed' :
+                ($report['issues'] ? 'copy_drift_observed' : 'no_copy_drift_observed');
+            return $report;
+        } catch (Throwable $e) {
+            $report['state'] = 'provider_observation_failed';
+            return $report;
+        }
     }
 
     private function term_copy_event($event) {
