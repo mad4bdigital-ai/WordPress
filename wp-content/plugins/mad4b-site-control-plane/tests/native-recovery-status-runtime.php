@@ -97,3 +97,12 @@ echo "PASS native WordPress Recovery: registered MCP read, QM reuse, Site Health
 $GLOBALS['allowed'] = new WP_Error('policy_failed');
 $GLOBALS['administrator'] = false;
 $check(is_wp_error(MAD4B_SCP_Native_Runtime_Diagnostics::status()), 'WP_Error policy denial became truthy diagnostic access');
+
+$GLOBALS['administrator'] = true;
+$check('NOT_REQUESTED' === MAD4B_SCP_Native_Runtime_Diagnostics::status()['callback_ownership']['state'], 'default inventory must remain lazy');
+$check(!class_exists('MAD4B_SCP_Runtime_Callback_Ownership',false), 'default read loaded reflection module');
+$check('NOT_REQUESTED' === MAD4B_SCP_Native_Runtime_Diagnostics::status(['include_callback_ownership'=>'true'])['callback_ownership']['state'], 'nonboolean opt-in accepted');
+$ownership = MAD4B_SCP_Native_Runtime_Diagnostics::status(['include_callback_ownership'=>true])['callback_ownership'];
+$check('INVENTORY_UNAVAILABLE' === $ownership['state'] && !$ownership['timing_attribution_available'] && !$ownership['authority_granted'], 'missing hook runtime misclassified');
+$check('boolean' === $GLOBALS['registered_abilities'][MAD4B_SCP_Native_Runtime_Diagnostics::ABILITY]['input_schema']['properties']['include_callback_ownership']['type'], 'missing native ability schema');
+echo "PASS optional callback ownership: 5/5\n";
