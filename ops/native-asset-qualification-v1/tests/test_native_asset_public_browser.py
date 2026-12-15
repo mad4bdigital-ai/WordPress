@@ -94,6 +94,37 @@ class Network(unittest.TestCase):
             self.assertEqual(guard.evidence()['blocked_requests'],1)
             self.assertFalse(guard.evidence()['ajax_parity_verified'])
 
+    def test_fetch_correlation_is_prior_context_only_and_does_not_change_policy(self):
+        browser=Mock();ctx=browser.new_context.return_value
+        with m.public_browser(browser,'https://fixture.test','/ar/') as guard:
+            page=guard.new_page()
+            callbacks={call.args[0]:call.args[1] for call in page.on.call_args_list}
+            handle=ctx.route.call_args.args[1]
+            def block(url,kind):
+                req=Mock()
+                req.request=SimpleNamespace(url=url,method='GET',resource_type=kind,is_navigation_request=lambda:False)
+                handle(req);req.abort.assert_called_once_with('blockedbyclient');req.continue_.assert_not_called()
+            err=SimpleNamespace(name='TypeError',message='Failed to fetch',stack='')
+            block('https://fixture.test/pre-navigation','fetch')
+            callbacks['framenavigated'](page.main_frame)
+            callbacks['pageerror'](err)
+            block('https://fixture.test/wp-admin/admin-ajax.php?secret=private','fetch')
+            block('https://analytics.example/collect?secret=private','xhr')
+            callbacks['framenavigated'](object())
+            callbacks['pageerror'](err)
+            block('https://fixture.test/api','fetch')
+            callbacks['framenavigated'](page.main_frame)
+            callbacks['pageerror'](err)
+            evidence=guard.page_error_evidence();rows=evidence['details']
+            self.assertEqual(rows[0]['prior_context_async_blocks'],{})
+            self.assertEqual(rows[1]['prior_context_async_blocks'],{'fetch_same_origin':1,'xhr_other_origin':1})
+            self.assertEqual(rows[2]['prior_context_async_blocks'],{})
+            self.assertEqual(rows[1]['async_block_correlation_scope'],'same_context_since_main_navigation_not_causality')
+            self.assertEqual(evidence['blocked_request_types'],{'fetch':3,'xhr':1})
+            self.assertNotIn('private',json.dumps(evidence))
+            self.assertNotIn('analytics.example',json.dumps(evidence))
+            self.assertFalse(guard.evidence()['ajax_parity_verified'])
+
     def test_malformed_detail_cannot_suppress_error_count(self):
         class BrokenError:
             @property

@@ -88,26 +88,44 @@ class DiagnosticBrowser:
         self.contexts.append(ctx)
         if not callable(getattr(ctx,'route_web_socket',None)):
             raise ValueError('DIAGNOSTIC_WEBSOCKET_GUARD_UNAVAILABLE')
+        generation=0
+        async_blocks={}
         def route_request(route):
             req=route.request
             if not allowed_request(req.url,req.method,req.resource_type,req.is_navigation_request(),self.site,self.path):
                 self.blocked_requests+=1
                 kind=req.resource_type if req.resource_type in BLOCK_TYPES else 'other'
                 self.blocked_by_type[kind]=self.blocked_by_type.get(kind,0)+1
+                if kind in ('fetch','xhr'):
+                    try:
+                        u=urlsplit(req.url)
+                        origin_class=('same_origin' if u.scheme=='https' and u.hostname
+                                      and 'https://'+u.hostname==self.site and u.port is None
+                                      and not u.username and not u.password else 'other_origin')
+                    except (ValueError,TypeError,AttributeError):
+                        origin_class='unknown_origin'
+                    key=kind+'_'+origin_class
+                    async_blocks[key]=async_blocks.get(key,0)+1
                 route.abort('blockedbyclient')
                 return
             route.continue_()
         ctx.route('**/*',route_request)
         ctx.route_web_socket('**/*',lambda socket:socket.close())
         page=ctx.new_page()
-        generation=0
         def navigation(frame):
             nonlocal generation
-            if frame==page.main_frame:generation+=1
+            if frame==page.main_frame:
+                generation+=1
+                async_blocks.clear()
         def page_error(error):
             self.page_error_count+=1
             if len(self.page_errors)>=MAX_ERROR_DETAILS:return
-            try:self.page_errors.append(error_detail(error,self.site,self.path,generation))
+            try:
+                detail=error_detail(error,self.site,self.path,generation)
+                if detail['category']=='NETWORK_OR_FETCH_ERROR':
+                    detail['prior_context_async_blocks']=dict(async_blocks)
+                    detail['async_block_correlation_scope']='same_context_since_main_navigation_not_causality'
+                self.page_errors.append(detail)
             except Exception:self.detail_failures+=1
         page.on('framenavigated',navigation)
         page.on('pageerror',page_error)

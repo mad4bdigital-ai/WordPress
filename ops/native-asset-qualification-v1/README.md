@@ -114,3 +114,10 @@ An error from either listener keeps the existing JavaScript review requirement.
 No new navigation, request permission, retry, certificate or checkpoint
 identity is introduced. Successful historical observations remain reusable.
 The old observer and its existing request classification remain unchanged.
+
+For network/fetch errors only, an optional snapshot counts earlier blocked fetch
+and XHR requests by same/other/unknown origin in that browser context since
+the last main-frame navigation. The snapshot excludes later blocks and prior
+main-frame generations; subframe activity may contribute. No request URL or
+query is retained. Temporal correlation is not proof of causation and never
+removes the existing JavaScript review requirement or changes network policy.
