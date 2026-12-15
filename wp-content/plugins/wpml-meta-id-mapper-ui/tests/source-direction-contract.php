@@ -314,3 +314,58 @@ $report=$audit->audit_post_copy_family('post_tour',1);
 $issues=array_column($report['issues'],null,'meta_key');
 if (($issues['price']['state']??null)!=='target_only') exit(1);
 echo "PASS target-only metadata detected without deletion\n";
+
+
+class RelationMetadataAuditFixture {
+    public $fields=[['name'=>'weight','type'=>'number'],['name'=>'note','type'=>'text'],['name'=>'empty','type'=>'text']];
+    public $meta=[1=>['weight'=>'3','note'=>'source','empty'=>''],2=>['weight'=>'4','note'=>'local']];
+    public $reads=0;
+    public $target_present=true;
+    public function get_meta_fields(){return $this->fields;}
+    public function get_children($id,$format){return $id===1?[10]:($id===2&&$this->target_present?[20]:[]);}
+    public function get_parents($id,$format){return $id===10?[1]:($id===20&&$this->target_present?[2]:[]);}
+    public function get_all_meta($parent,$child){$this->reads++;return $this->meta[$parent]??[];}
+}
+class RelationMetadataManagerFixture {
+    public $data;
+    public $instance;
+    public function __construct($instance){
+        $this->instance=$instance;
+        $this->data=new RelationDefinitionFixture();
+        $this->data->rows=[relation_row(41,'posts::tour','posts::destination')];
+    }
+    public function get_active_relations($id){return (int)$id===41?$this->instance:null;}
+}
+$edge=new RelationMetadataAuditFixture();
+$GLOBALS['relation_manager']=new RelationMetadataManagerFixture($edge);
+$GLOBALS['provider_translated']=true;
+$definitions=WPML_Meta_ID_Mapper_Provider_Schema::relations();
+$digest=$definitions['relations'][0]['definition_sha256'];
+$source=['parent'=>1,'child'=>10];
+$target=['parent'=>2,'child'=>20];
+$report=$audit->audit_relation_metadata_pair(41,$digest,$source,$target);
+$diff=array_column($report['differences'],'state','meta_key');
+if ($report['state']!=='metadata_observed_policy_review_required' ||
+    $report['fields_checked']!==3 || $diff!==['weight'=>'value_difference_observed',
+        'note'=>'value_difference_observed','empty'=>'target_missing_observed'] ||
+    $report['translation_policy_verified'] || $report['physical_storage_verified'] ||
+    $report['mutation_performed'] || $report['write_qualified'] || $GLOBALS['test_writes']) {
+    fwrite(STDERR,json_encode($report).PHP_EOL); exit(1);
+}
+echo "PASS relation metadata differences remain policy-review observations, not copy authorization\n";
+$before_reads=$edge->reads;
+$report=$audit->audit_relation_metadata_pair(41,$digest,$source,['parent'=>2,'child'=>10]);
+if ($report['state']!=='identity_unresolved' || $edge->reads!==$before_reads) exit(1);
+echo "PASS wrong translation endpoint rejected before metadata read\n";
+$report=$audit->audit_relation_metadata_pair(41,str_repeat('0',64),$source,$target);
+if ($report['state']!=='identity_unresolved' || $edge->reads!==$before_reads) exit(1);
+echo "PASS stale relation definition rejected before metadata read\n";
+$edge->target_present=false;
+$report=$audit->audit_relation_metadata_pair(41,$digest,$source,$target);
+if ($report['state']!=='edge_presence_unresolved' || $edge->reads!==$before_reads) exit(1);
+echo "PASS absent target edge not treated as missing metadata\n";
+$edge->target_present=true;
+$edge->fields[]=['name'=>'note','type'=>'text'];
+$report=$audit->audit_relation_metadata_pair(41,$digest,$source,$target);
+if ($report['state']!=='metadata_schema_ambiguous' || $edge->reads!==$before_reads) exit(1);
+echo "PASS ambiguous relation field definitions rejected before metadata read\n";
