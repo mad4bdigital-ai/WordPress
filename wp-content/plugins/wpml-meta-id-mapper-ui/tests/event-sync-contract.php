@@ -11,7 +11,8 @@ class WP_Post {
 class WP_Term {
     public $taxonomy = 'destinations';
     public $term_taxonomy_id;
-    public function __construct($id) { $this->term_taxonomy_id = $id; }
+    public $term_id;
+    public function __construct($id) { $this->term_taxonomy_id = $id; $this->term_id = $id-90; }
 }
 $GLOBALS['hooks'] = [];
 $GLOBALS['calls'] = [];
@@ -46,6 +47,7 @@ function wp_is_post_autosave($id) { return false; }
 function get_post($id) { return in_array($id,[1,2,9],true)?new WP_Post():null; }
 function get_term($id) { return in_array($id,[11,12,13],true)?new WP_Term($id+90):null; }
 function get_term_by($field,$id,$tax) { return in_array($id,[101,102,103],true)?new WP_Term($id):null; }
+function get_term_meta($id) { return $GLOBALS['term_metadata'][$id]??[]; }
 function apply_filters($h,$value,...$args) {
     if ($h==='wpml_default_language') return 'en';
     if ($h==='wpml_element_trid') return strpos($args[1],'post_')===0?10:20;
@@ -399,3 +401,46 @@ if ($GLOBALS['scheduled_events'] || count($GLOBALS['calls'])!==1 ||
 $GLOBALS['scheduler_failure']=false;
 echo "PASS relation scheduling failure emits unresolved evidence\n";
 echo "37 total event contract cases passed\n";
+
+
+// Historical drift discovery reads the family, never copies or schedules values.
+$GLOBALS['calls']=[];
+$GLOBALS['hooks']=[];
+$GLOBALS['scheduled_events']=[];
+$observer=new WPML_Meta_ID_Mapper_Event_Sync();
+$GLOBALS['term_metadata']=[
+    11=>['featured'=>['1','0'],'description'=>['Source text']],
+    12=>['featured'=>['0','1'],'description'=>['French text']],
+    13=>['description'=>['German text']],
+];
+$report=$observer->audit_term_copy_family('tax_destinations',102);
+if ($report['state']!=='copy_drift_observed' || $report['fields_checked']!==1 ||
+    $report['comparisons']!==2 || $report['source_element_id']!==101 ||
+    $report['issues']!==[['target_element_id'=>103,'meta_key'=>'featured','state'=>'target_missing']] ||
+    $report['write_qualified'] || $report['mutation_performed'] || $GLOBALS['calls'] ||
+    $GLOBALS['scheduled_events']) exit(1);
+echo "PASS family audit finds missing Copy values without treating localized text or row order as drift\n";
+$GLOBALS['term_metadata'][13]['featured']=[''];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['issues'][0]['state']!=='value_divergent') exit(1);
+echo "PASS empty target value differs from missing metadata\n";
+unset($GLOBALS['term_metadata'][11]['featured']);
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if (array_column($report['issues'],'state')!==['target_only','target_only']) exit(1);
+echo "PASS source deletion drift remains visible without deleting target rows\n";
+$GLOBALS['term_metadata'][11]['featured']=['1','0'];
+$GLOBALS['term_metadata'][12]['featured']=['1','0','1'];
+$GLOBALS['term_metadata'][13]['featured']=['1','0'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['issues']!==[['target_element_id'=>102,'meta_key'=>'featured','state'=>'value_divergent']]) exit(1);
+echo "PASS Copy row multiplicity is checked\n";
+$GLOBALS['term_metadata'][12]['featured']=['0','1'];
+if ($observer->audit_term_copy_family('tax_destinations',101)['state']!=='no_copy_drift_observed') exit(1);
+$GLOBALS['family_duplicate']=true;
+if ($observer->audit_term_copy_family('tax_destinations',101)['state']!=='family_unresolved') exit(1);
+$GLOBALS['family_duplicate']=false;
+$GLOBALS['roots'][101]=102;
+if ($observer->audit_term_copy_family('tax_destinations',101)['state']!=='provider_root_conflict') exit(1);
+$GLOBALS['roots'][101]=null;
+echo "PASS matching family is distinct from ambiguous or conflicting source identity\n";
+echo "42 total event and audit contract cases passed\n";
