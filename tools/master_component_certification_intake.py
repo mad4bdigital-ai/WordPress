@@ -246,7 +246,7 @@ def match_native_update_plan(identity, plan):
             or identity.get('evidence_only') is not True
             or identity.get('authorizing') is not False
             or identity.get('provider_certificate_issued') is not False
-            or plan.get('contract') != 'mad4b.remote-plugin-update-plan.v1'
+            or plan.get('contract') != 'mad4b.plugin-remote-update-plan.v1'
             or plan.get('operation') != 'remote_update'
             or plan.get('authorizing') is not False
             or plan.get('mutation_performed') is not False):
@@ -290,6 +290,8 @@ def main():
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path, required=True)
     p.add_argument('--retrieve-original-packages', action='store_true')
+    p.add_argument('--native-plan', type=Path, action='append', default=[],
+                   help='Compare an existing server-resolved native update plan, read-only')
     for key in ('master','verdict-digest'):
         p.add_argument('--' + key, required=True)
     for key in ('slug','source','version'):
@@ -303,11 +305,25 @@ def main():
             if hashlib.sha256(a.verdict.read_bytes()).hexdigest() != a.verdict_digest:
                 p.error('verdict digest mismatch')
             retrieve_master_packages(a.verdict, a.packages_dir)
-        print(json.dumps(prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
-                                    verdict_digest=a.verdict_digest), sort_keys=True))
+        evidence = prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
+                               verdict_digest=a.verdict_digest)
+        comparisons = {}
+        identities = {x['provider_identity']['plugin_file']: x['provider_identity']
+                      for x in evidence['components'].values()}
+        for path in a.native_plan:
+            if path.is_symlink() or not path.is_file():
+                p.error('regular native plan file required')
+            plan = json.loads(path.read_text())
+            plugin = plan.get('plugin_file') if isinstance(plan, dict) else None
+            if not isinstance(plugin, str) or plugin not in identities or plugin in comparisons:
+                p.error('native plan must match one unique verified component')
+            comparisons[plugin] = match_native_update_plan(identities[plugin], plan)
+        if a.native_plan:
+            evidence['native_update_plan_comparisons'] = comparisons
+        print(json.dumps(evidence, sort_keys=True))
         return
-    if a.retrieve_original_packages:
-        p.error('--retrieve-original-packages requires --packages-dir')
+    if a.retrieve_original_packages or a.native_plan:
+        p.error('retrieval and native plan comparison require --packages-dir')
     if not all(manual):
         p.error('single-package mode requires registry, package, slug, source and version')
     print(json.dumps(prepare(a.repo, a.registry, a.package, a.verdict, slug=a.slug,
