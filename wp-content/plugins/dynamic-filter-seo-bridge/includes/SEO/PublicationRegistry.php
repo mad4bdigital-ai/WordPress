@@ -258,7 +258,7 @@ final class PublicationRegistry {
     }
 
     public function withNativeCount(array $context): array {
-        if(!empty($context['multi_value_filters']))return $context;
+        if(!empty($context['multi_value_filters'])||!empty($context['native_route_segments']))return $context;
         if(!AutomaticPublication::allows((array)($context['profile']??[]),(array)($context['filters']??[]))
             ||empty($context['active'])||empty($context['runtime_ready'])||empty($context['scope_valid']))return $context;
         $probe=$this->countProbe->resolve($context);
