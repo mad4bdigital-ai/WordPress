@@ -4,7 +4,7 @@ Preview is the default. Applying requires a private state directory and both
 original timers disabled and inactive. Existing worker resource checks and
 shared browser locks remain authoritative. A service exit is not certification.
 """
-import argparse,fcntl,json,os,re,subprocess,tempfile,time
+import argparse,fcntl,json,math,os,re,subprocess,tempfile,time
 from pathlib import Path
 from renderer_queue_observation import (UNIT as RENDERER, ROOT as RENDERER_ROOT,
     STATE_CONTRACT, bound_service, read_private, project)
@@ -23,6 +23,7 @@ def bound_asset_service(properties):
 
 INTERVALS={ASSET:90,RENDERER:120}
 RECHECK_SECONDS=30
+ASSET_LOAD_CEILING=5.6
 PREFLIGHT_DEFERRED='preflight_deferred'
 WORKER_FAILED='worker_failed'
 WORKER_DEFERRED='worker_deferred'
@@ -34,7 +35,7 @@ GUARD='/opt/mad4b-company-transport/renderer-release/ops/dynamic-critical-css-20
 def initial():
     return {'contract':CONTRACT,'jobs':{},'inflight':None}
 
-def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
+def select(state,properties,renderer_pending,now,slot_busy,resource_ok,*,asset_budget_ok=True):
     if state.get('contract')!=CONTRACT or not isinstance(state.get('jobs'),dict):
         raise ValueError('DISPATCH_STATE_CONTRACT')
     if state.get('inflight') is not None:return None,'hold_uncertain_dispatch'
@@ -47,7 +48,7 @@ def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
     if any(properties[u].get('ActiveState') not in ('inactive','failed')
            or properties[u].get('Type')!='oneshot' for u in INTERVALS):
         return None,'hold_worker_state'
-    candidates=[];quarantined=False
+    candidates=[];quarantined=False;asset_deferred=False
     for unit in INTERVALS:
         if unit==RENDERER and not renderer_pending:continue
         row=state['jobs'].get(unit,{'last_attempt':0,'due':0})
@@ -57,12 +58,15 @@ def select(state,properties,renderer_pending,now,slot_busy,resource_ok):
         last,due=row['last_attempt'],row['due']
         if any(type(v) is not int or v<0 for v in (last,due)) or last>now:
             raise ValueError('DISPATCH_STATE_TIMING')
-        if due<=now:candidates.append((last,due,unit))
-    if not candidates:return None,'hold_worker_state' if quarantined else 'idle'
+        if due<=now:
+            if unit==ASSET and asset_budget_ok is not True:
+                asset_deferred=True;continue
+            candidates.append((last,due,unit))
+    if not candidates:return None,'deferred_asset_resource_budget' if asset_deferred else 'hold_worker_state' if quarantined else 'idle'
     return min(candidates)[2],'ready'
 
-def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execute,*,apply=False,timers_retired=False,clock=None):
-    unit,reason=select(state,properties,renderer_pending,now,slot_busy,resource_ok)
+def tick(state,properties,renderer_pending,now,slot_busy,resource_ok,save,execute,*,apply=False,timers_retired=False,clock=None,asset_budget_ok=True):
+    unit,reason=select(state,properties,renderer_pending,now,slot_busy,resource_ok,asset_budget_ok=asset_budget_ok)
     result={'contract':CONTRACT,'state':reason,'unit':unit,'execution_performed':False,'dispatch_attempted':False,'timers_retired':timers_retired,'certificate_verified':False}
     if unit is None or not apply:return result
     if not timers_retired:return dict(result,state='hold_original_timers_active')
@@ -111,6 +115,12 @@ def retired(*,timeout=10):
 
 def resource_ok():
     return subprocess.run(['python3',GUARD],capture_output=True,timeout=6).returncode==0
+
+def asset_resource_ok():
+    # Mirror the stricter existing asset service ceiling; never relax either guard.
+    try:load=os.getloadavg()[0]
+    except (OSError,ValueError,IndexError):return False
+    return math.isfinite(load) and 0<=load<ASSET_LOAD_CEILING
 
 def renderer_pending(now):
     queue=read_private(RENDERER_ROOT/'queue.json')
@@ -221,12 +231,14 @@ def execute(unit):
     # The service still acquires its own shared lock; this is not a reservation.
     if unit not in INTERVALS:return False
     if not retired() or not resource_ok() or observe_slot()['slot_busy'] is not False:return PREFLIGHT_DEFERRED
+    if unit==ASSET and not asset_resource_ok():return PREFLIGHT_DEFERRED
     current=workers()
     if (not bound_service(current[RENDERER]) or not bound_asset_service(current[ASSET])
         or any(p['ActiveState'] not in ('inactive','failed') or p['Type']!='oneshot' for p in current.values())
         or current[unit]['ActiveState']!='inactive' or current[unit]['Result']!='success'):return PREFLIGHT_DEFERRED
     before=props(unit,'ExecMainStartTimestampMonotonic').get('ExecMainStartTimestampMonotonic')
     if before is None:return PREFLIGHT_DEFERRED
+    if unit==ASSET and not asset_resource_ok():return PREFLIGHT_DEFERRED
     started_us=time.monotonic_ns()//1000
     proc=subprocess.run(['systemctl','start',unit],check=False,timeout=1170,capture_output=True)
     finished_us=time.monotonic_ns()//1000
@@ -254,7 +266,7 @@ def main():
         except FileNotFoundError:state=initial()
         now=int(time.time())
         result=tick(state,workers(),renderer_pending(now),now,observe_slot()['slot_busy'],
-            resource_ok(),atomic,execute,apply=a.dispatch,timers_retired=retired(),clock=time.time)
+            resource_ok(),atomic,execute,apply=a.dispatch,timers_retired=retired(),clock=time.time,asset_budget_ok=asset_resource_ok())
         print(json.dumps(result,sort_keys=True))
     if not a.dispatch:
         run();return
