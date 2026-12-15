@@ -46,5 +46,20 @@ window.location.pathname='/es/tours-and-activities/';
 handlers['ajaxFilters/start-loading']('jet-engine','tours_query_archive');
 assert.equal(links[0].href,initial,'Removing all filters must restore unfiltered language URL');
 assert.equal(links[1].href,'https://tours.dev.mad4b.com/ar/tours-and-activities/','Reset clears unavailable marker');
-console.log('PASS: immediate JSF-start translation, same-facet AND, missing locale, and reset');
+const dateSegment='/meta/advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end!date:2026.12.20-2026.12.25';
+const taxSegment='/tax/tour-types:excursiones-de-un-dia,medio-dia,operator_AND';
+const translatedTax='/tax/tour-types:day-tours,half-day,operator_AND';
+const route='/jsf/jet-engine:tours_query_archive';
+for(const segments of [taxSegment+dateSegment,dateSegment+taxSegment]){
+ window.location.pathname='/es/tours-and-activities'+route+segments+'/pagenum/3/';
+ handlers['ajaxFilters/start-loading']('jet-engine','tours_query_archive');
+ assert.equal(links[0].href,'https://tours.dev.mad4b.com/tours-and-activities'+route+segments.replace(taxSegment,translatedTax)+'/','Preserve date and translated taxonomy, reset pagination');
+}
+window.location.pathname='/es/tours-and-activities'+route+dateSegment+'/';
+handlers['ajaxFilters/start-loading']('jet-engine','tours_query_archive');
+assert.equal(links[0].href,'https://tours.dev.mad4b.com/tours-and-activities'+route+dateSegment+'/','Date-only locale navigation retains native date');
+window.location.pathname='/es/tours-and-activities/';
+handlers['ajaxFilters/updated']('jet-engine','tours_query_archive');
+assert.equal(links[0].href,initial,'Reset clears date and pagination state');
+console.log('PASS: immediate JSF-start translation, same-facet AND, missing locale, native date preservation, pagination reset and filter reset');
 
