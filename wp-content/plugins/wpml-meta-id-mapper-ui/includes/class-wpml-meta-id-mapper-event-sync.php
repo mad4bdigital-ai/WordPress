@@ -941,6 +941,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                                 'expected_state_hmac' => $fingerprint($expected),
                                 'write_qualified' => false, 'mutation_performed' => false,
                             ];
+                            $report['repair_preview']['preview_hmac'] = hash_hmac('sha256', serialize($report['repair_preview']), $salt);
                         }
                     }
                 }
@@ -977,6 +978,11 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         foreach (['observed_state_hmac', 'expected_state_hmac'] as $key) {
             if (!is_string($preview[$key] ?? null) || !preg_match('/^[a-f0-9]{64}$/D', $preview[$key])) return $result;
         }
+        $signature = $preview['preview_hmac'] ?? null;
+        unset($preview['preview_hmac']);
+        if (!is_string($signature) || !function_exists('wp_salt')) return $result;
+        $salt = wp_salt('auth');
+        if (!is_string($salt) || $salt === '' || !hash_equals(hash_hmac('sha256', serialize($preview), $salt), $signature)) return $result;
         $audit = $this->audit_term_copy_family($preview['type'], $preview['source_element_id']);
         if (($audit['source_element_id'] ?? null) !== $preview['source_element_id']
             || ($audit['trid'] ?? null) !== $preview['trid']
