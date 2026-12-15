@@ -119,3 +119,16 @@ check($projection(null,array_replace($ctx,['query_id'=>'other']))===null,'projec
 check($projection(null,array_replace($ctx,['commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>[]]]))===null,'projection_invalid_shape_rejected');
 $GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='off';
 check($projection(null,$ctx)===null,'projection_disabled_owner_rejected');
+
+$GLOBALS['date_test_options']['mad4b_unified_date_enabled_v1']='on';
+$legacyContext=array_replace($ctx,['commerce_date_params'=>['legacy_archive_date'=>$range],'commerce_native_meta_query'=>[$pair]]);
+$r=$projection(null,$legacyContext);
+check(is_array($r)&&$r['native_meta_consumed']===true&&$r['post_ids']===[21],'projection_consumes_exact_legacy_pair');
+$extra=$legacyContext;$extra['commerce_native_meta_query'][]=$unrelated;
+check($projection(null,$extra)===null,'projection_rejects_extra_meta');
+$wrong=$legacyContext;$wrong['commerce_native_meta_query']=[$other];
+check($projection(null,$wrong)===null,'projection_rejects_wrong_legacy_bounds');
+$ajaxLegacy=$legacyContext;unset($ajaxLegacy['commerce_native_meta_query']);
+check(is_array($projection(null,$ajaxLegacy)),'projection_normalizes_explicit_legacy_payload');
+$conflict=$ajaxLegacy;$conflict['commerce_date_params']['mad4b_date_mode']='fixed';
+check($projection(null,$conflict)===null,'projection_rejects_mixed_legacy_canonical');
