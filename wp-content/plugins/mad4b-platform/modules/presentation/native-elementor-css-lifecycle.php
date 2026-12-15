@@ -701,3 +701,38 @@ add_action('updated_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'
 add_action('deleted_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('admin_init',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'maybe_admin_reconcile'],90);
 }
+
+add_action('wp_print_styles',static function(){
+ if(is_admin()||!is_singular('tours-and-activities')||!class_exists('Elementor\Core\Files\CSS\Post'))return;
+ $pending=[];$seen=[];
+ foreach(wp_styles()->queue as $h)if(preg_match('/^elementor-post-(\d+)$/',$h,$m)&&in_array(get_post_meta($m[1],'_elementor_template_type',true),['single','single-post','single-page'],true))$pending[]=(int)$m[1];
+ foreach($pending as $root){
+  $asset=WP_PLUGIN_DIR.'/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-pricing-basis-v1.css';
+  $settings=get_post_meta($root,'_elementor_page_settings',true);
+  $source=is_readable($asset)?trim((string)file_get_contents($asset)):'';
+  if($source===''||!str_contains((string)($settings['custom_css']??''),$source))continue;
+  $meta=get_post_meta($root,'_elementor_css',true);
+  $compiled=(string)($meta['css']??'');
+  if($compiled===''){
+   $file=wp_get_upload_dir()['basedir'].'/elementor/css/post-'.(int)$root.'.css';
+   if(is_readable($file))$compiled=(string)file_get_contents($file);
+  }
+  if(str_contains($compiled,'.mad4b-native-tier-choice')&&str_contains($compiled,'.shared-pricing-basis-select')&&
+     str_contains($compiled,'.shared-stay-source-hotel')&&str_contains($compiled,'.shared-woo-tax-line'))
+   wp_dequeue_style('shared-presentation-pricing-basis-v1');
+ }
+ foreach(['mad4b_taxonomy_faq_template_id','mad4b_taxonomy_faq_listing_id'] as $option){
+  $faq=absint(get_option($option,0));
+  if($faq)$pending[]=$faq;
+ }
+ while($pending){
+  $id=array_shift($pending);if(isset($seen[$id]))continue;$seen[$id]=true;
+  if(get_post_status($id)!=='publish'||!in_array(get_post_type($id),['elementor_library','jet-engine'],true))continue;
+  $raw=get_post_meta($id,'_elementor_data',true);if(!is_string($raw)||!is_array($nodes=json_decode($raw,true)))continue;
+  if(!wp_style_is('elementor-post-'.$id,'enqueued'))\Elementor\Core\Files\CSS\Post::create($id)->enqueue();
+  foreach(MAD4B_Elementor_Widget_CSS_Integrity_V1::document_references($nodes)['references'] as $ref)$pending[]=$ref['id'];
+ }
+ $handle='widget-nested-accordion';
+ if(!wp_style_is($handle,'registered'))wp_register_style($handle,ELEMENTOR_ASSETS_URL.'css/widget-nested-accordion.min.css',[],ELEMENTOR_VERSION);
+ wp_enqueue_style($handle);
+},20);
