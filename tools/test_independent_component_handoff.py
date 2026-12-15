@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, review
 
 
 class IndependentHandoffTests(unittest.TestCase):
@@ -285,6 +285,64 @@ class IndependentHandoffTests(unittest.TestCase):
             match_native_update_plan(dict(row, provider_certificate_issued=True), plan)
         with self.assertRaisesRegex(ValueError, 'invalid evidence or native plan contract'):
             match_native_update_plan(row, dict(plan, authorizing=True))
+
+    def attested_fixture(self):
+        evidence = self.automatic()
+        signed = self.repo / 'component-evidence.json'
+        signed.write_text(json.dumps(evidence))
+        bundle = self.repo / 'attestation-bundle.json'
+        bundle.write_text('fixture only')
+        return signed, bundle
+
+    def verify_attested_fixture(self, signed, bundle, reject=False):
+        real_run = subprocess.run
+        calls = []
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                calls.append(args)
+                if reject:
+                    raise subprocess.CalledProcessError(1, args)
+                return subprocess.CompletedProcess(args, 0, stdout=b'[]', stderr=b'')
+            return real_run(args, **kwargs)
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            result = verify_attested_master_evidence(
+                self.repo, self.repo, self.verdict, signed, bundle, master=self.master,
+                verdict_digest=hashlib.sha256(self.verdict.read_bytes()).hexdigest())
+        return result, calls
+
+    def test_attested_consumer_verifies_every_subject_with_fixed_signer(self):
+        signed, bundle = self.attested_fixture()
+        result, calls = self.verify_attested_fixture(signed, bundle)
+        self.assertEqual({Path(c[3]).name for c in calls},
+                         {signed.name, self.verdict.name, self.package.name})
+        for c in calls:
+            self.assertEqual(c[c.index('--repo')+1], 'mad4bdigital-ai/WordPress')
+            self.assertEqual(c[c.index('--signer-workflow')+1],
+                             'mad4bdigital-ai/WordPress/.github/workflows/mad4b-release-verdict.yml')
+            self.assertEqual(c[c.index('--source-ref')+1], 'refs/heads/master')
+            self.assertEqual(c[c.index('--signer-digest')+1], self.source)
+            self.assertIn('--deny-self-hosted-runners', c)
+        self.assertTrue(result['attestation_observation']['signature_verified'])
+        self.assertFalse(result['deployment_authorized'])
+
+    def test_attested_consumer_rejects_failed_signature(self):
+        signed, bundle = self.attested_fixture()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.verify_attested_fixture(signed, bundle, reject=True)
+
+    def test_attested_consumer_rejects_forged_evidence_even_with_signature_stub(self):
+        signed, bundle = self.attested_fixture()
+        obj = json.loads(signed.read_text())
+        obj['components'][self.slug]['provider_identity']['provider_certificate_issued'] = True
+        signed.write_text(json.dumps(obj))
+        with self.assertRaisesRegex(ValueError, 'signed evidence does not match'):
+            self.verify_attested_fixture(signed, bundle)
+
+    def test_attested_consumer_requires_regular_bundle(self):
+        signed, bundle = self.attested_fixture()
+        bundle.unlink()
+        with self.assertRaisesRegex(ValueError, 'regular attestation inputs'):
+            self.verify_attested_fixture(signed, bundle)
 
     def test_original_retrieval_roundtrip(self):
         self.observe()
