@@ -10,7 +10,7 @@ import zipfile
 
 from tools.component_release_evidence import PACKAGE_CHECK
 from tools.independent_component_handoff import bind
-from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, review
+from tools.master_component_certification_intake import prepare, prepare_all, retrieve_master_packages, match_native_update_plan, verify_attested_master_evidence, prepare_distribution, inspect_distribution, historical_intake, exact_historical_run, fetch_historical_artifact, prepare_historical_distribution, review
 
 from tools.dynamic_component_release_plan import plan, REGISTRY
 from tools.component_release_journal import record_verified, read_record
@@ -623,6 +623,95 @@ class IndependentHandoffTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertFalse(result['deployment_authorized'])
         self.assertFalse(result['publication_performed'])
+
+    def historical_export_fixture(self, *, verified=True):
+        self.discover()
+        def run(run_id, workflow):
+            return {'id': run_id, 'head_sha': self.source, 'head_branch': 'master',
+                    'event': 'push', 'status': 'completed', 'conclusion': 'success',
+                    'path': '.github/workflows/' + workflow,
+                    'head_repository': {'full_name': 'mad4bdigital-ai/WordPress'}}
+        def api(path):
+            if path.startswith('actions/workflows/'):
+                return [{'workflow_runs': [run(9, 'mad4b-release-verdict.yml')]}]
+            self.assertEqual(path, 'actions/runs/1')
+            return [run(1, 'mad4b-plugin-version-packages.yml')]
+        def fetch(run_id, name, root):
+            if run_id == 9:
+                (root / 'MAD4B-RELEASE-VERDICT.json').write_bytes(self.verdict.read_bytes())
+            else:
+                (root / self.package.name).write_bytes(self.package.read_bytes())
+            return {'artifact_id': run_id, 'name': name, 'github_digest': 'sha256:' + 'a'*64,
+                    'workflow_run_id': run_id, 'outer_digest_verified': verified}
+        export = self.repo / 'historical-export'
+        with patch('tools.master_component_certification_intake.github_api', side_effect=api), \
+             patch('tools.master_component_certification_intake.fetch_historical_artifact', side_effect=fetch):
+            result = historical_intake(self.repo, master=self.master, export_dir=export)
+        return export, result
+
+    def test_historical_export_refuses_unverified_outer_artifacts(self):
+        export, result = self.historical_export_fixture(verified=False)
+        self.assertFalse(result['all_candidates_verified'])
+        self.assertEqual(list(export.iterdir()), [])
+
+    def test_historical_distribution_preserves_source_and_verifies_current_signer(self):
+        export, result = self.historical_export_fixture()
+        self.assertTrue(result['all_candidates_verified'], result)
+        bundle = self.repo / 'historical-bundle.json'
+        bundle.write_text('test fixture only')
+        out = self.repo / 'historical-distribution'
+        real_run = subprocess.run
+        calls = []
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                calls.append(args)
+                return subprocess.CompletedProcess(args, 0)
+            return real_run(args, **kwargs)
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            report = prepare_historical_distribution(self.repo, export, bundle, out, master=self.master)
+        self.assertEqual(len(calls), 3)
+        for args in calls:
+            self.assertEqual(args[args.index('--signer-digest')+1], self.master)
+            self.assertEqual(args[args.index('--source-ref')+1], 'refs/heads/master')
+            self.assertIn('--deny-self-hosted-runners', args)
+        self.assertNotEqual(self.source, self.master)
+        self.assertFalse(report['deployment_authorized'])
+        self.assertFalse(report['publication_performed'])
+        self.assertEqual(len(report['assets']), 2)
+        for name, digest in report['assets'].items():
+            self.assertEqual(hashlib.sha256((out / name).read_bytes()).hexdigest(), digest)
+            self.assertIn(self.source, name)
+            if name.startswith('mad4b-component-history-'):
+                with zipfile.ZipFile(out / name) as z:
+                    receipt = json.loads(z.read('historical-receipt.json'))
+                    self.assertEqual(receipt['source_commit_sha'], self.source)
+                    self.assertEqual(receipt['signer_master_sha'], self.master)
+                    self.assertFalse(receipt['rebuilt'])
+                    self.assertEqual(z.read('MAD4B-RELEASE-VERDICT.json'), self.verdict.read_bytes())
+            else:
+                self.assertEqual((out / name).read_bytes(), self.package.read_bytes())
+        with self.assertRaisesRegex(ValueError, 'invalid historical distribution paths'):
+            prepare_historical_distribution(self.repo, export, bundle, out, master=self.master)
+
+    def test_historical_distribution_rejects_forged_receipt_even_with_signature_stub(self):
+        export, result = self.historical_export_fixture()
+        self.assertTrue(result['all_candidates_verified'], result)
+        bundle = self.repo / 'historical-bundle.json'
+        bundle.write_text('test fixture only')
+        receipt_path = export / self.slug / 'historical-receipt.json'
+        receipt = json.loads(receipt_path.read_text())
+        receipt['handoff']['archive_sha256'] = '0'*64
+        receipt_path.write_text(json.dumps(receipt))
+        real_run = subprocess.run
+        def run(args, **kwargs):
+            if args[:3] == ['gh', 'attestation', 'verify']:
+                return subprocess.CompletedProcess(args, 0)
+            return real_run(args, **kwargs)
+        out = self.repo / 'historical-distribution'
+        with patch('tools.master_component_certification_intake.subprocess.run', side_effect=run):
+            with self.assertRaisesRegex(ValueError, 'historical receipt differs'):
+                prepare_historical_distribution(self.repo, export, bundle, out, master=self.master)
+        self.assertFalse(out.exists())
 
     def test_historical_workflow_rejects_wrong_branch_or_event(self):
         row = {'id': 1, 'head_sha': self.source, 'head_branch': 'master',
