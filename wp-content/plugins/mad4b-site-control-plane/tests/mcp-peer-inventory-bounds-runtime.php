@@ -23,11 +23,12 @@ check( ! $status['inventory_ready'] && 'mcp_server_inventory_overflow' === $stat
 FixtureAdapter::$servers = array( $server );
 $status = MAD4B_SCP_MCP_Peer_Governance::status();
 check( ! $status['inventory_ready'] && 'mcp_tool_inventory_overflow' === $status['reason'] && 0 === $server->bindings, 'Oversized tool inventory traversed before bound' );
-echo "MCP peer inventory bounds runtime: PASS\n";
 
 class MAD4B_SCP_Servers { static function expected_server_ids() { return array('mad4b-read'); } }
 function wp_get_abilities() { return array_fill(0,517,'fixture'); }
 class RegisteredReadFixture extends FixtureServer { function get_server_id(){return 'mad4b-read';} }
 $limit = new ReflectionMethod('MAD4B_SCP_MCP_Peer_Governance','inventory_limit');
+if (PHP_VERSION_ID < 80100) $limit->setAccessible(true);
 check(517 === $limit->invoke(null,new RegisteredReadFixture()), 'Registry capacity missing');
 check(500 === $limit->invoke(null,$server), 'Foreign peer limit changed');
+echo "MCP peer inventory bounds runtime: PASS\n";
