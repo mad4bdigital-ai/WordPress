@@ -315,6 +315,7 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
             $blockers[] = 'site_origin_not_enrolled';
         $cert_sha = (string) ( $source['source_commit_sha'] ?? '' );
         $artifact_sha = (string) ( $source['artifact_sha256'] ?? '' );
+        $blockers = array_merge( $blockers, MAD4B_SCP_Cross_Plugin_Lifecycle::candidate_archive_blockers( $source ) );
         if ( 'source_reviewed_artifact_certified' !== (string) ( $source['review_state'] ?? '' ) )
             $blockers[] = 'source_review_promotion_required';
         if ( ! preg_match( '/^[a-f0-9]{40}$/D', $cert_sha ) || ! hash_equals( $cert_sha, $sha ) )

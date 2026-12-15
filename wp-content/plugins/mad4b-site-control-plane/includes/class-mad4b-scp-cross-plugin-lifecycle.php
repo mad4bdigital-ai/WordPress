@@ -22,8 +22,21 @@ final class MAD4B_SCP_Cross_Plugin_Lifecycle {
         return $sources[ $id ];
     }
 
+    /** Original official artifact identity is independent of provider certification. */
+    public static function candidate_archive_blockers( array $row ) {
+        $expected = (string) ( $row['candidate_archive_sha256'] ?? '' );
+        $official = 'github-master-package.v1' === (string) ( $row['build_contract'] ?? '' );
+        if ( ! $official && '' === $expected ) return array();
+        if ( ! preg_match( '/^[a-f0-9]{64}$/D', $expected ) )
+            return array( 'candidate_archive_identity_missing_or_invalid' );
+        $actual = (string) ( $row['artifact_sha256'] ?? '' );
+        if ( ! preg_match( '/^[a-f0-9]{64}$/D', $actual ) || ! hash_equals( $expected, $actual ) )
+            return array( 'archive_not_exact_reviewed_candidate' );
+        return array();
+    }
+
     private static function certificate( array $row ) {
-        $blockers = array();
+        $blockers = self::candidate_archive_blockers( $row );
         $expected_sha = (string) ( $row['candidate_source_commit_sha'] ?? '' );
         $expected_version = (string) ( $row['candidate_artifact_version'] ?? '' );
         $sha = (string) ( $row['source_commit_sha'] ?? '' );
