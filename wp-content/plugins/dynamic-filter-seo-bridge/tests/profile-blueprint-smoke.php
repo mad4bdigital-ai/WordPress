@@ -156,7 +156,7 @@ expect_same(true,$s['filtered_query_complete'],'reset restores qualified taxonom
 fwrite(STDOUT,"Commerce date state isolation regression passed.\n");
 
 $s=$parser->parse($routeBase.'tax/tour-styles:city-tours/?mad4b_date_mode=fixed&mad4b_date_from=2026-12-20');
-$s+=['in_scope'=>true,'runtime_ready'=>true,'scope_valid'=>true,'commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>'2026-12-20'],'result_count'=>6,'result_count_authoritative'=>true];
+$s+=['in_scope'=>true,'runtime_ready'=>true,'scope_valid'=>true,'scope'=>['configuration_revision'=>'test'],'commerce_date_params'=>['mad4b_date_mode'=>'fixed','mad4b_date_from'=>'2026-12-20'],'result_count'=>6,'result_count_authoritative'=>true];
 $s['unsupported_query_params']=[];
 $decision=(new \DynamicFilterSEOBridge\SEO\IndexingPolicy(new Configuration()))->decide($s);
 expect_same(false,$decision['index'],'qualified date count is display only even if query params are allowlisted');
