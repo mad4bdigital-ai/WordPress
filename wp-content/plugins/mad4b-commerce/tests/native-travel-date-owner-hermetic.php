@@ -9,6 +9,7 @@ function add_action(...$args){}
 function add_filter(...$args){}
 function wp_doing_ajax(){return false;}
 function wp_unslash($v){return $v;}
+function sanitize_text_field($v){return trim(strip_tags((string)$v));}
 function get_option($key,$default=false){return $default;}
 function is_singular($type){return false;}
 function is_wp_error($v){return $v instanceof WP_Error;}
@@ -58,3 +59,6 @@ $other=$pair;$other[0]['value'][0]++;
 $meta=['relation'=>'AND',1=>$pair,2=>$unrelated,3=>$other];
 check(mad4b_unified_date_strip_legacy_archive_meta_v1($meta,['from'=>$future->format('Y-m-d'),'to'=>$end->format('Y-m-d')])===['relation'=>'AND',2=>$unrelated,3=>$other],'only_exact_synthetic_meta_removed');
 check(mad4b_unified_date_intersect_post_ids_v1([11,12],['post__in'=>[0]])===[0],'deny_all_preserved');
+
+$orMeta=$meta;$orMeta['relation']='OR';
+check(mad4b_unified_date_strip_legacy_archive_meta_v1($orMeta,['from'=>$future->format('Y-m-d'),'to'=>$end->format('Y-m-d')])===$orMeta,'outer_or_not_rewritten');
