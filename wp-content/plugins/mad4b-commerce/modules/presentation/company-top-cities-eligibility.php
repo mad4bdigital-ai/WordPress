@@ -368,7 +368,16 @@ if (!function_exists('mad4b_tour_destination_scope')) {
         foreach ($terms as $term) {
             if (!$term instanceof WP_Term || $term->taxonomy !== 'destinations') continue;
             // Validate the exact attached term and its ancestry, not an ID from another object type.
-            if (!mad4b_homepage_destination_is_eligible($term->term_id, false)) continue;
+            if (!mad4b_homepage_destination_is_eligible($term->term_id, false)) {
+                // An approved country may have a continent without legacy publication metadata.
+                if ($role !== 'country' || !function_exists('native_destination_approved')
+                    || get_term_meta($term->term_id, 'destination_type', true) !== 'country'
+                    || !$term->parent || metadata_exists('term', $term->parent, 'destination_public_status')
+                    || get_term_meta($term->parent, 'destination_type', true) !== 'continent'
+                    || !mad4b_homepage_destination_active($term)) continue;
+                $lang = (string) apply_filters('wpml_current_language', null);
+                if (!$lang || !in_array((int)$term->term_id, array_map('intval', array_column(native_destination_approved($lang), 'translated_id')), true)) continue;
+            }
             $seen = [];
             while ($term instanceof WP_Term && $term->taxonomy === 'destinations') {
                 $id = (int)$term->term_id;
@@ -408,6 +417,20 @@ add_action('jet-engine/query-builder/query/after-query-setup', static function($
         if (is_object($data) && is_callable([$data,'get_current_object'])) $context = $data->get_current_object();
     }
     if ($context === null && is_singular('tours-and-activities')) $context = get_queried_object();
+    // Only the nested tour card can substitute a public country for a missing region.
+    if ($role === 'state_governorate' && $context instanceof WP_Post
+        && $context->post_type === 'tours-and-activities'
+        && !mad4b_tour_destination_scope($context, $role)
+        && mad4b_tour_destination_scope($context, 'country')) {
+        foreach (($q->final_query['meta_query'] ?? []) as $key => $clause) {
+            if (is_array($clause) && ($clause['key'] ?? '') === 'destination_type'
+                && ($clause['value'] ?? '') === $role && ($clause['compare'] ?? '=') === '=') {
+                $q->final_query['meta_query'][$key]['value'] = 'country';
+                $role = 'country';
+                break;
+            }
+        }
+    }
     $evidence=null;
     $q->final_query = mad4b_tour_destination_query_args($q->final_query, $context, $role,$evidence);
     if(is_array($evidence)&&function_exists('has_action')&&has_action('mad4b/native_query_policy/include_scope')){
