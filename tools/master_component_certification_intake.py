@@ -427,24 +427,105 @@ def prepare_distribution(repo, packages_dir, verdict, evidence_path, bundle, des
                 'authorizing': False, 'mutation_performed': False}
 
 
+def inspect_distribution(repo, evidence_asset, assets_dir, *, master):
+    """Consume an immutable published asset set without registering an offer.
+
+    Reuse the same signature and Git parity verifier as publication. The outer
+    evidence ZIP is content addressed; its inner documents and original plugin
+    ZIPs must each pass the canonical GitHub attestation check.
+    """
+    evidence_asset, assets_dir = Path(evidence_asset), Path(assets_dir)
+    match = re.fullmatch(r'mad4b-component-evidence-([a-f0-9]{40})-([a-f0-9]{64})[.]zip',
+                         evidence_asset.name)
+    if (not match or evidence_asset.is_symlink() or not evidence_asset.is_file()
+            or assets_dir.is_symlink() or not assets_dir.is_dir()):
+        raise ValueError('invalid published distribution input')
+    source, digest = match.groups()
+    if not 0 < evidence_asset.stat().st_size <= review.MAX_COMPRESSED:
+        raise ValueError('invalid distribution evidence size')
+    raw = evidence_asset.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError('published evidence digest mismatch')
+    import io
+    with tempfile.TemporaryDirectory(prefix='master-component-distribution-consumer-') as tmp:
+        root = Path(tmp)
+        packages = root / 'packages'
+        packages.mkdir()
+        names = {'MAD4B-RELEASE-VERDICT.json', 'component-evidence.json', 'attestation-bundle.json'}
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            entries = archive.infolist()
+            if (len(entries) != len(names) or {x.filename for x in entries} != names
+                    or any(x.is_dir() for x in entries)
+                    or sum(x.file_size for x in entries) > review.MAX_UNCOMPRESSED):
+                raise ValueError('invalid published evidence inventory')
+            for name in names:
+                (root / name).write_bytes(archive.read(name))
+        v, e, b = [root / name for name in ('MAD4B-RELEASE-VERDICT.json',
+                                            'component-evidence.json', 'attestation-bundle.json')]
+        doc = json.loads(v.read_text())
+        if doc.get('source_commit_sha') != source:
+            raise ValueError('published source identity mismatch')
+        rows = doc.get('component_release_evidence')
+        if not isinstance(rows, dict):
+            raise ValueError('invalid published component inventory')
+        specialized = {'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge'}
+        for slug, row in sorted(rows.items()):
+            if slug in specialized:
+                continue
+            if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug) or not isinstance(row, dict):
+                raise ValueError('invalid published component identity')
+            version, sha = row.get('version'), row.get('archive_sha256')
+            if (not isinstance(version, str) or not re.fullmatch(r'(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)', version)
+                    or not isinstance(sha, str) or not re.fullmatch(r'[a-f0-9]{64}', sha)):
+                raise ValueError('invalid published package identity')
+            path = assets_dir / f'mad4b-component-{slug}-{source}-{sha}.zip'
+            if (path.is_symlink() or not path.is_file()
+                    or not 0 < path.stat().st_size <= review.MAX_COMPRESSED):
+                raise ValueError('published original package missing or invalid')
+            target = packages / f'{slug}-{version}.zip'
+            shutil.copyfile(path, target)
+            if hashlib.sha256(target.read_bytes()).hexdigest() != sha:
+                raise ValueError('published original package digest mismatch')
+        checked = verify_attested_master_evidence(repo, packages, v, e, b, master=master,
+                                                    verdict_digest=hashlib.sha256(v.read_bytes()).hexdigest())
+        checked['distribution_observation'] = {
+            'contract': 'mad4b.master-component-distribution-observation.v1',
+            'evidence_asset': evidence_asset.name, 'evidence_sha256': digest,
+            'verified_original_packages': len(checked['components']),
+            'source_commit_sha': source, 'native_offer_registration_performed': False,
+            'authorizing': False, 'deployment_authorized': False,
+        }
+        return checked
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
     for key in ('registry','package','packages-dir'):
         p.add_argument('--' + key, type=Path)
-    p.add_argument('--verdict', type=Path, required=True)
+    p.add_argument('--verdict', type=Path)
+    p.add_argument('--published-evidence', type=Path)
+    p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
     p.add_argument('--attested-evidence', type=Path)
     p.add_argument('--attestation-bundle', type=Path)
     p.add_argument('--distribution-dir', type=Path)
     p.add_argument('--native-plan', type=Path, action='append', default=[],
                    help='Compare an existing server-resolved native update plan, read-only')
-    for key in ('master','verdict-digest'):
-        p.add_argument('--' + key, required=True)
+    p.add_argument('--master', required=True)
+    p.add_argument('--verdict-digest')
     for key in ('slug','source','version'):
         p.add_argument('--' + key)
     a = p.parse_args()
     manual = (a.registry, a.package, a.slug, a.source, a.version)
+    if a.published_evidence or a.published_assets_dir:
+        if not (a.published_evidence and a.published_assets_dir) or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan)):
+            p.error('published inspection requires only published evidence, assets directory and observed Master')
+        print(json.dumps(inspect_distribution(a.repo, a.published_evidence, a.published_assets_dir,
+                                              master=a.master), sort_keys=True))
+        return
+    if not a.verdict or not a.verdict_digest:
+        p.error('verdict and verdict digest are required')
     if a.distribution_dir and (not a.attested_evidence or not a.packages_dir or a.native_plan or a.retrieve_original_packages):
         p.error('distribution requires existing packages and signed evidence, without native plan or retrieval options')
     if bool(a.attested_evidence) != bool(a.attestation_bundle):
