@@ -12,6 +12,12 @@ final class ResultCountResolver {
     public function resolveFilteredQuery( array $context, array $filteredQuery ): array { return $this->resolveInternal( $context, $filteredQuery ); }
 
     private function resolveInternal( array $context, ?array $filteredQuery ): array {
+        // A taxonomy-only extension cannot attest Commerce date eligibility.
+        foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $dateKey ) {
+            if ( array_key_exists( $dateKey, (array) ( $context['query_params'] ?? array() ) ) ) {
+                return array( 'count'=>null, 'source'=>'unavailable', 'authoritative'=>false, 'detail'=>'commerce_date_intent_unqualified' );
+            }
+        }
         // Legacy first-term count hooks cannot attest a full multi-term state.
         if ( ! empty( $context['multi_value_filters'] ) ) {
             if ( ! $this->config->get( 'enable_jet_engine_result_count_adapter', true ) ) {
