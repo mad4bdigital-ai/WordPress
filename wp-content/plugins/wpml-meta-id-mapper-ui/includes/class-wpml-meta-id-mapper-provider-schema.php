@@ -117,6 +117,105 @@ final class WPML_Meta_ID_Mapper_Provider_Schema {
         return $report;
     }
 
+    /**
+     * Discover non-post storage without assuming a WPML post-meta policy.
+     * Options and CCT definitions are local provider identities, not
+     * translation groups. Do not read option values or commercial rows.
+     */
+    public static function non_post_storage() {
+        $report = ['contract' => 'wpml.mapper.non-post-storage.v1',
+            'mutation_performed' => false, 'write_qualified' => false, 'providers' => []];
+        if (!function_exists('jet_engine')) return $report;
+        $cct = 'Jet_Engine\\Modules\\Custom_Content_Types\\Module';
+        $managers = ['options_page' => jet_engine()->options_pages ?? null,
+            'content_type' => class_exists($cct, false) ? ($cct::instance()->manager ?? null) : null];
+        foreach ($managers as $kind => $manager) {
+            $inventory = ['state' => 'provider_unavailable', 'resources' => []];
+            $data = is_object($manager) ? ($manager->data ?? null) : null;
+            if (!is_object($data) || !is_callable([$data, 'get_raw'])) {
+                $report['providers'][$kind] = $inventory;
+                continue;
+            }
+            $rows = $data->get_raw();
+            if (!is_array($rows)) {
+                $report['providers'][$kind] = $inventory;
+                continue;
+            }
+            $inventory['state'] = 'definition_inventory_observed';
+            $groups = []; $slugs = [];
+            foreach ($rows as $raw) {
+                $id = is_array($raw) ? ($raw['id'] ?? null) : null;
+                if ((!is_int($id) && !is_string($id)) || !ctype_digit((string) $id)
+                    || (int) $id <= 0 || (string) (int) $id !== (string) $id) {
+                    $inventory['state'] = 'definition_inventory_incomplete';
+                    continue;
+                }
+                $groups[(int) $id][] = $raw;
+                if (is_string($raw['slug'] ?? null)) $slugs[$raw['slug']] = ($slugs[$raw['slug']] ?? 0) + 1;
+            }
+            foreach ($groups as $id => $matches) {
+                $row = ['resource_id' => $id, 'state' => 'definition_ambiguous',
+                    'translation_policy_verified' => false, 'physical_storage_verified' => false,
+                    'write_qualified' => false];
+                $raw = $matches[0];
+                $slug = $raw['slug'] ?? null;
+                if (count($matches) !== 1 || !is_string($slug) || $slug === '' || $slugs[$slug] !== 1) {
+                    $inventory['resources'][] = $row;
+                    continue;
+                }
+                $row['slug'] = $slug;
+                $row['definition_sha256'] = hash('sha256', serialize($raw));
+                $args = self::decode_definition($raw['args'] ?? null);
+                $fields = self::decode_definition($raw['meta_fields'] ?? null);
+                if ($args === null || $fields === null || array_values($fields) !== $fields) {
+                    $row['state'] = 'definition_encoding_unresolved';
+                    $inventory['resources'][] = $row;
+                    continue;
+                }
+                $row['fields'] = [];
+                $names = [];
+                foreach ($fields as $field) {
+                    if (!is_array($field)) { $row['state'] = 'field_schema_unresolved'; break; }
+                    if (($field['object_type'] ?? 'field') !== 'field') continue;
+                    $name = $field['name'] ?? null;
+                    $type = $field['type'] ?? null;
+                    if (!is_string($name) || $name === '' || !is_string($type) || $type === '' || isset($names[$name])) {
+                        $row['state'] = 'field_schema_unresolved';
+                        break;
+                    }
+                    $names[$name] = true;
+                    $row['fields'][] = ['name' => $name, 'type' => $type,
+                        'translation_policy' => 'unresolved'];
+                }
+                if ($row['state'] === 'field_schema_unresolved') {
+                    $inventory['resources'][] = $row;
+                    continue;
+                }
+                $row['state'] = 'storage_policy_review_required';
+                if ($kind === 'options_page') {
+                    $mode = $args['storage_type'] ?? null;
+                    $row['storage_mode'] = $mode === 'default' ? 'grouped_option' :
+                        ($mode === 'separate' ? 'separate_options' : 'unresolved');
+                    $row['option_prefix_configured'] = !empty($args['option_prefix']);
+                    if ($row['storage_mode'] === 'unresolved') $row['state'] = 'storage_mode_unresolved';
+                } else {
+                    $row['storage_mode'] = 'cct_columns';
+                    $instance = is_callable([$manager, 'get_content_type_by_id'])
+                        ? $manager->get_content_type_by_id($id) : null;
+                    $row['runtime_registered'] = is_object($instance);
+                    $row['native_db_available'] = is_object($instance) && isset($instance->db) && is_object($instance->db);
+                    $row['related_post_type'] = is_string($args['related_post_type'] ?? null)
+                        ? $args['related_post_type'] : null;
+                    $row['single_post_enabled'] = filter_var($args['has_single'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                    if (!$row['runtime_registered'] || !$row['native_db_available']) $row['state'] = 'runtime_storage_unavailable';
+                }
+                $inventory['resources'][] = $row;
+            }
+            $report['providers'][$kind] = $inventory;
+        }
+        return $report;
+    }
+
     private static function decode_definition($value) {
         if (is_string($value)) {
             $value = is_serialized($value)
