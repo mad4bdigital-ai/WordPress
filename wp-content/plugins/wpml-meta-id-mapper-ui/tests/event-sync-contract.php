@@ -107,7 +107,20 @@ echo "12 contract cases passed\n";
 // The actual native hooks were verified on installed JetEngine relation.php.
 // Stub the provider only; verify the deferred event adapter's real callbacks.
 class RelationEventFixture {
+    public $children = [2];
+    public $parents = [1];
+    public $reads = 0;
     public function get_id() { return 41; }
+    public function get_children($id, $fields) {
+        if ($id !== 1 || $fields !== 'ids') throw new RuntimeException('unexpected child read');
+        $this->reads++;
+        return $this->children;
+    }
+    public function get_parents($id, $fields) {
+        if ($id !== 2 || $fields !== 'ids') throw new RuntimeException('unexpected parent read');
+        $this->reads++;
+        return $this->parents;
+    }
 }
 class RelationEventManagerFixture {
     public $instance;
@@ -124,7 +137,7 @@ $manager = new RelationEventManagerFixture();
 $instance = new RelationEventFixture();
 $manager->instance = $instance;
 $GLOBALS['relation_event_manager'] = $manager;
-function relation_observation($parent,$child,$events) {
+function relation_observation($parent,$child,$events,$read=null) {
     return ['wpml_meta_id_mapper_relation_review_required',[
         'relation_id'=>41,'parent_id'=>$parent,'child_id'=>$child,'events'=>$events,
         'definition_sha256'=>str_repeat('a',64),'definition_state'=>'translation_policy_review_required',
@@ -132,6 +145,7 @@ function relation_observation($parent,$child,$events) {
         'scope'=>($parent===false||$child===false)?'bulk':'exact_edge',
         'state'=>'RECONCILIATION_REVIEW_REQUIRED','mutation_performed'=>false,
         'write_qualified'=>false,'edge_readback_verified'=>false,
+        'provider_edge_observation'=>$read??(($parent===false||$child===false)?['state'=>'bulk_scope_requires_inventory','present'=>null]:['state'=>'provider_directions_agree','present'=>true]),
     ]];
 }
 check('defer and coalesce native edge and metadata events',
@@ -163,4 +177,27 @@ check('relation runtime replacement before flush held',[],
         $s->relation_updated(1,2,1,$instance);
         $manager->instance=new RelationEventFixture();
     });
-echo "16 total event contract cases passed\n";
+
+$manager->instance=$instance;
+$instance->children=[];
+$instance->parents=[];
+check('final relation absence observed in both directions',
+    [relation_observation(1,2,['edge_delete'],['state'=>'provider_directions_agree','present'=>false])],
+    fn($s)=>$s->relation_deleted(1,2,true,$instance));
+$instance->children=[2];
+check('inconsistent provider directions never certify deletion or presence',
+    [relation_observation(1,2,['edge_update'],['state'=>'provider_read_direction_conflict','present'=>null])],
+    fn($s)=>$s->relation_updated(1,2,1,$instance));
+$instance->parents=[1];
+$instance->children=[2,2];
+check('duplicate provider edges remain ambiguous',
+    [relation_observation(1,2,['edge_update'],['state'=>'provider_read_ambiguous','present'=>null])],
+    fn($s)=>$s->relation_updated(1,2,1,$instance));
+$instance->children=[2];
+$before=$instance->reads;
+check('wildcard delete does not trigger unscoped native reads',
+    [relation_observation(false,false,['edge_delete'])],
+    fn($s)=>$s->relation_deleted(false,false,true,$instance));
+if ($instance->reads!==$before) exit(1);
+echo "20 total event contract cases passed\n";
+
