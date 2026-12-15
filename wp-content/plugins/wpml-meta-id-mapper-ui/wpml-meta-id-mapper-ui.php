@@ -1452,9 +1452,97 @@ final class WPML_Meta_ID_Mapper_UI {
      * Project explicit reference leaves, preserving every other local value.
      * Row/key mismatch or ambiguous field aliases require provider review.
      */
+    // Exact typed ID projection: no fallback to a source-language ID,
+    // no term-taxonomy-ID guessing, no title or slug matching.
+    private function project_reference_value($value, $type, $object_type, $target_lang) {
+        if ($value === '' || $value === null || $value === 0 || $value === '0') {
+            return ['ok' => true, 'value' => $value];
+        }
+        if (is_array($value)) {
+            $out = [];
+            foreach ($value as $key => $item) {
+                $mapped = $this->project_reference_value($item, $type, $object_type, $target_lang);
+                if (!$mapped['ok']) return ['ok' => false];
+                $out[$key] = $mapped['value'];
+            }
+            return ['ok' => true, 'value' => $out];
+        }
+        if (is_string($value) && (strpos($value, '|') !== false || strpos($value, ',') !== false)) {
+            $parts = preg_split('/([|,])/', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+            foreach ($parts as $i => &$part) {
+                if ($i % 2) continue;
+                $mapped = $this->project_reference_value(trim($part), $type, $object_type, $target_lang);
+                if (!$mapped['ok']) return ['ok' => false];
+                $part = (string) $mapped['value'];
+            }
+            unset($part);
+            return ['ok' => true, 'value' => implode('', $parts)];
+        }
+        if ((!is_int($value) && !is_string($value)) || !ctype_digit((string) $value)
+            || (int) $value <= 0 || !in_array($type, ['post', 'term'], true)) {
+            return ['ok' => false];
+        }
+        $id = (int) $value;
+        $mapped = (int) apply_filters('wpml_object_id', $id, $object_type, false, $target_lang);
+        if (!$mapped) return ['ok' => false];
+        $source_element = $id;
+        $target_element = $mapped;
+        if ($type === 'post') {
+            if (get_post_type($id) !== $object_type || get_post_type($mapped) !== $object_type) {
+                return ['ok' => false];
+            }
+        } else {
+            $source = get_term($id, $object_type);
+            $target = get_term($mapped, $object_type);
+            if (!($source instanceof WP_Term) || !($target instanceof WP_Term)
+                || $source->taxonomy !== $object_type || $target->taxonomy !== $object_type) {
+                return ['ok' => false];
+            }
+            $source_element = (int) $source->term_taxonomy_id;
+            $target_element = (int) $target->term_taxonomy_id;
+        }
+        $element_type = ($type === 'post' ? 'post_' : 'tax_') . $object_type;
+        $source_trid = (int) apply_filters('wpml_element_trid', null, $source_element, $element_type);
+        $target_trid = (int) apply_filters('wpml_element_trid', null, $target_element, $element_type);
+        $language = apply_filters('wpml_element_language_details', null, [
+            'element_id' => $target_element, 'element_type' => $element_type,
+        ]);
+        if (!$source_trid || $source_trid !== $target_trid
+            || !is_object($language) || ($language->language_code ?? null) !== $target_lang) {
+            return ['ok' => false];
+        }
+        $members = apply_filters('wpml_get_element_translations', null, $source_trid, $element_type);
+        if (!is_array($members)) return ['ok' => false];
+        $source_count = 0;
+        $target_count = 0;
+        foreach ($members as $member) {
+            if (!is_object($member)) return ['ok' => false];
+            if ((int) ($member->element_id ?? 0) === $source_element) $source_count++;
+            if (($member->language_code ?? null) === $target_lang) {
+                if ((int) ($member->element_id ?? 0) !== $target_element) return ['ok' => false];
+                $target_count++;
+            }
+        }
+        if ($source_count !== 1 || $target_count !== 1) return ['ok' => false];
+        return ['ok' => true, 'value' => is_string($value) ? (string) $mapped : $mapped];
+    }
+
     private function project_repeater_references($source, $target, $base, $fields, $target_lang, $source_lang) {
         if (!is_array($source) || !is_array($target) || array_keys($source) !== array_keys($target)) {
             return null;
+        }
+        // For multiple rows, require a provider-declared stable identity.
+        // Position-generated keys such as item-0 do not establish identity.
+        if (count($source) > 1) {
+            $identity_key = apply_filters('wpml_meta_id_mapper_repeater_identity_key', '', $base, $fields);
+            if (!is_string($identity_key) || $identity_key === '') return null;
+            $seen = [];
+            foreach ($source as $row_key => $row) {
+                $a = $row[$identity_key] ?? null;
+                $b = $target[$row_key][$identity_key] ?? null;
+                if (!is_scalar($a) || (string) $a === '' || $a !== $b || isset($seen[(string) $a])) return null;
+                $seen[(string) $a] = true;
+            }
         }
         $result = $target;
         foreach ($source as $row_key => $source_row) {
@@ -1485,13 +1573,9 @@ final class WPML_Meta_ID_Mapper_UI {
                 if ($value === '' || $value === null) {
                     continue;
                 }
-                $result[$row_key][$leaf] = $this->map_meta_value_by_rule(
-                    $value, [
-                        'type' => $field['type'],
-                        'object_type' => $field['object_type'],
-                        'storage_mode' => 'id',
-                    ], $target_lang, $source_lang
-                );
+                $mapped = $this->project_reference_value($value, $field['type'], $field['object_type'], $target_lang);
+                if (!$mapped['ok']) return null;
+                $result[$row_key][$leaf] = $mapped['value'];
             }
         }
         return $result;
@@ -1636,45 +1720,25 @@ final class WPML_Meta_ID_Mapper_UI {
                         continue;
                     }
 
-                    $converted_rows = [];
-                    foreach ($raw_rows as $raw_val) {
-                        // Convert the IDs from source language to target language
-                        $converted = $this->map_meta_value_by_rule($raw_val, $synthetic_rule, $target_lang, $actual_source_lang);
-                        $converted_rows[] = $converted;
+                    // A repeated storage key has no stable per-row identity.
+                    // Do not delete/rebuild it, or infer ordering from positions.
+                    // Single existing rows can be updated with exact old-value matching.
+                    if ($source_post_id <= 0 || count($raw_rows) !== 1 || count($current_rows) !== 1) {
+                        continue;
                     }
-                    
-                    // Normalize both values for comparison
-                    $current_normalized = array_map(function($v) { return is_string($v) ? maybe_unserialize($v) : $v; }, $current_rows);
-                    $converted_normalized = array_map(function($v) { return is_string($v) ? maybe_unserialize($v) : $v; }, $converted_rows);
-                    
-                    $needs_update = ($current_normalized !== $converted_normalized);
-
-                    if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                        $log_file = __DIR__ . '/repeater_debug_log.txt';
-                        $log_entry = "  -> Flat Field: $meta_key | Needs Update? " . ($needs_update ? "YES" : "NO") . "\n";
-                        if ($needs_update) {
-                            $log_entry .= "     Current Rows: " . print_r($current_normalized, true) . "     Converted Rows: " . print_r($converted_normalized, true) . "\n";
-                        }
-                        file_put_contents($log_file, $log_entry, FILE_APPEND);
+                    $raw = $raw_rows[0];
+                    $current = $current_rows[0];
+                    $mapped = $this->project_reference_value(
+                        is_string($raw) ? maybe_unserialize($raw) : $raw,
+                        $synthetic_rule['type'], $synthetic_rule['object_type'], $target_lang
+                    );
+                    if (!$mapped['ok']) continue;
+                    $value = $mapped['value'];
+                    if (is_string($current) && maybe_unserialize($current) !== $current) {
+                        $value = maybe_serialize($value);
                     }
-                    
-                    if ($needs_update) {
-                        // Force update: delete old meta first to ensure clean save
-                        delete_post_meta($post_id, $meta_key);
-                        foreach ($converted_rows as $i => $converted_val) {
-                            // Preserve serialization format if original was serialized
-                            $value_to_save = $converted_val;
-                            $original_raw = isset($raw_rows[$i]) ? $raw_rows[$i] : null;
-                            if (is_string($original_raw) && maybe_unserialize($original_raw) !== $original_raw) {
-                                // Original was serialized, serialize the converted value
-                                $value_to_save = maybe_serialize($converted_val);
-                            }
-                            add_post_meta($post_id, $meta_key, $value_to_save);
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                file_put_contents($log_file, "  -> ADDED ROW! New Value: " . print_r($value_to_save, true) . "\n", FILE_APPEND);
-                            }
-                        }
+                    if ($value !== $current && $current !== '' && $current !== null
+                        && update_post_meta($post_id, $meta_key, wp_slash($value), $current)) {
                         $updated_any = true;
                     }
                 }
