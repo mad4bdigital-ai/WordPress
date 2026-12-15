@@ -36,7 +36,7 @@ $GLOBALS['mock_wc'] = (object)['session' => new Local_Session()];
 class MAD4B_SCP_Market_Profiles {
     public static function site_uuid() { return 'test-site-uuid'; }
     public static function enabled_languages() { return ['en' => 'English', 'es' => 'Spanish']; }
-    public static function targeted_languages() { return self::enabled_languages(); }
+    public static function targeted_languages() { return array_diff_key(self::enabled_languages(), array_flip($GLOBALS['mock_exclusions']['languages'])); }
     public static function is_targetable($country, $language) {
         return isset(self::enabled_languages()[$language])
             && !in_array($country, $GLOBALS['mock_exclusions']['countries'], true)
@@ -85,5 +85,23 @@ $check('NO_CURRENCY_NOT_OFFERED', !in_array('SAR', $class::currencies(), true));
 $check('PROFILES_REQUIRE_ACTIVE_LANGUAGE', $class::defaults('US')['market_approved'] === true);
 $check('UNSUPPORTED_CURRENCY_REJECTED', is_wp_error($class::set('en', 'SAR', 'us-en')));
 $check('UNAPPROVED_MARKET_REJECTED', is_wp_error($class::set('en', 'USD', 'other')));
-echo 'SUMMARY checks=9 failures=' . $failures . PHP_EOL;
+// An explicitly visible, non-targeted display locale retains signed preferences,
+ // while incompatible or unapproved commercial profile IDs are discarded.
+$GLOBALS['mock_exclusions']['languages'] = ['es'];
+$record['site_uuid'] = 'test-site-uuid';
+$record['language'] = 'es';
+$record['currency'] = 'EUR';
+$record['market_profile_id'] = 'us-en';
+$payload = rtrim(strtr(base64_encode(json_encode($record)), '+/', '-_'), '=');
+$_COOKIE[$class::COOKIE] = $payload . '.' . hash_hmac('sha256', $payload, wp_salt('auth'));
+$selected = $class::saved();
+$check('NON_TARGETED_VISIBLE_SIGNED_PREFERENCE_RESTORED', ($selected['language'] ?? '') === 'es' && ($selected['currency'] ?? '') === 'EUR');
+$check('INCOMPATIBLE_COMMERCIAL_MARKET_DROPPED', ($selected['market_profile_id'] ?? null) === '');
+$check('DISPLAY_LOCALE_STILL_NOT_TARGETABLE', !MAD4B_SCP_Market_Profiles::is_targetable('ES', 'es') && !isset(MAD4B_SCP_Market_Profiles::targeted_languages()['es']));
+$record['language'] = 'zz';
+$payload = rtrim(strtr(base64_encode(json_encode($record)), '+/', '-_'), '=');
+$_COOKIE[$class::COOKIE] = $payload . '.' . hash_hmac('sha256', $payload, wp_salt('auth'));
+$check('HIDDEN_SIGNED_DISPLAY_LOCALE_REJECTED', $class::saved() === []);
+unset($_COOKIE[$class::COOKIE]);
+echo 'SUMMARY checks=13 failures=' . $failures . PHP_EOL;
 exit($failures ? 1 : 0);
