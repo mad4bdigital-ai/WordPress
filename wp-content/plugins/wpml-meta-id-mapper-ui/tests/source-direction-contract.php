@@ -6,6 +6,7 @@ define('ICL_SITEPRESS_VERSION', 'test');
 define('WPML_COPY_CUSTOM_FIELD', 1);
 class WP_Post {
     public $post_type;
+    public $post_status = 'publish';
     public function __construct($type) { $this->post_type = $type; }
 }
 class WP_Error {
@@ -21,7 +22,7 @@ function get_post($id) {
 function get_post_type($id) { $p=get_post($id); return $p ? $p->post_type : false; }
 function get_option($key,$default=false) {
     if ($key==='wpml_meta_id_mapper_repeater_rules') return $GLOBALS['repeater_rules']??$default;
-    if ($key==='icl_sitepress_settings') return ['translation-management'=>['custom_fields_translation'=>['provider_reference'=>($GLOBALS['provider_copy']??1)]]];
+    if ($key==='icl_sitepress_settings') return ['translation-management'=>['custom_fields_translation'=>($GLOBALS['audit_preferences']??['provider_reference'=>($GLOBALS['provider_copy']??1)])]];
     return $key==='wpml_meta_id_mapper_rules' ? [[
         'post_type'=>'tour','meta_key'=>'linked_destination','type'=>'post',
         'object_type'=>'destination','storage_mode'=>'id'
@@ -31,8 +32,11 @@ function sanitize_key($v) { return strtolower(preg_replace('/[^a-zA-Z0-9_-]/',''
 function sanitize_text_field($v) { return (string)$v; }
 function absint($v) { return abs((int)$v); }
 function maybe_unserialize($v) { return $v; }
-function get_post_meta($id,$key,$single=true) {
+function wp_is_post_revision($id) { return false; }
+function wp_is_post_autosave($id) { return false; }
+function get_post_meta($id,$key='',$single=true) {
     if (isset($GLOBALS['test_store'])) {
+        if ($key==='') return $GLOBALS['test_store'][$id]??[];
         $rows=$GLOBALS['test_store'][$id][$key]??[];
         return $single?($rows[0]??''):$rows;
     }
@@ -259,3 +263,54 @@ echo "PASS shared and translated relation endpoints remain distinct\n";
 unset($GLOBALS['relation_manager']);
 if (WPML_Meta_ID_Mapper_Provider_Schema::relations()['state']!=='provider_unavailable') exit(1);
 echo "PASS absent relation provider is not an empty verified inventory\n";
+
+
+// Audit projected reference identity instead of requiring identical IDs.
+$GLOBALS['provider_translated']=true;
+$GLOBALS['missing_reference']=false;
+$GLOBALS['audit_preferences']=['provider_reference'=>1,'linked_destination'=>1,'price'=>1,'description'=>2,'itinerary'=>1];
+$GLOBALS['repeater_rules']=[['post_type'=>'tour','repeater_base'=>'itinerary',
+    'sub_fields'=>[['meta_key'=>'itinerary_destination','type'=>'post','object_type'=>'destination']]]];
+$GLOBALS['test_store']=[
+    1=>['provider_reference'=>[['10']],'linked_destination'=>['10'],'price'=>['50'],
+        'description'=>['Source text'],'itinerary'=>[['item-0'=>['destination'=>'10']]]],
+    2=>['provider_reference'=>[['20']],'linked_destination'=>['20'],'price'=>['50'],
+        'description'=>['Local text'],'itinerary'=>[['item-0'=>['destination'=>'20']]]],
+];
+$GLOBALS['test_writes']=[];
+$audit=new WPML_Meta_ID_Mapper_Event_Sync($mapper);
+$before=$GLOBALS['test_store'];
+$report=$audit->audit_post_copy_family('post_tour',2);
+if ($report['state']!=='partial_projection_observation' ||
+    $report['fields_checked']!==4 || $report['comparisons']!==3 ||
+    $report['issues']!==[] || count($report['holds'])!==1 ||
+    $report['holds'][0]['meta_key']!=='itinerary' ||
+    $report['mutation_performed'] || $report['write_qualified'] ||
+    $report['effective_policy_verified'] || $GLOBALS['test_writes'] ||
+    $GLOBALS['test_store']!==$before) {
+    fwrite(STDERR,json_encode($report).PHP_EOL); exit(1);
+}
+echo "PASS translated post references agree by projection, structured fields held, localized text excluded\n";
+$GLOBALS['test_store'][2]['provider_reference']=[['10']];
+unset($GLOBALS['test_store'][2]['price']);
+$report=$audit->audit_post_copy_family('post_tour',1);
+$issues=array_column($report['issues'],null,'meta_key');
+if (($issues['provider_reference']['projection']??null)!=='typed_projection_observed' ||
+    ($issues['provider_reference']['state']??null)!=='value_divergent' ||
+    ($issues['price']['state']??null)!=='target_missing' ||
+    ($issues['price']['projection']??null)!=='raw_observation_only') exit(1);
+echo "PASS stale reference and missing raw field distinguished\n";
+$GLOBALS['missing_reference']=true;
+$report=$audit->audit_post_copy_family('post_tour',1);
+$holds=array_column($report['holds'],null,'meta_key');
+if (($holds['linked_destination']['projection']??null)!=='reference_unresolved' ||
+    ($holds['provider_reference']['projection']??null)!=='reference_unresolved' ||
+    $GLOBALS['test_writes']) exit(1);
+echo "PASS absent reference translation never becomes an inferred expected value\n";
+$GLOBALS['missing_reference']=false;
+$GLOBALS['test_store']=$before;
+unset($GLOBALS['test_store'][1]['price']);
+$report=$audit->audit_post_copy_family('post_tour',1);
+$issues=array_column($report['issues'],null,'meta_key');
+if (($issues['price']['state']??null)!=='target_only') exit(1);
+echo "PASS target-only metadata detected without deletion\n";
