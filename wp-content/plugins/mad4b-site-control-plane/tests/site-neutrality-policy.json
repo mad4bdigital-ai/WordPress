@@ -69,9 +69,10 @@
     },
     "includes/class-mad4b-scp-plugin-package.php": {
       "hosts": [
-        "raw.githubusercontent.com"
+        "raw.githubusercontent.com",
+        "github.com"
       ],
-      "rationale": "Reviewed provider/service/documentation endpoints or reserved examples; never a tenant origin default."
+      "rationale": "Fixed GitHub repository package and exact content-addressed first-party release endpoints. URL is derived from the certified provider contract and bound to the source commit and archive digest; no tenant origin, caller-selected endpoint, or installation permission."
     },
     "includes/class-mad4b-scp-production-unchanged-attestation.php": {
       "hosts": [
