@@ -33,6 +33,8 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    # Exact offline native editor fixture, no live WordPress or grants.
+    'tests/test-native-query-batch-preview.php',
     # Exact signed frontend probe fixture: isolated WP stubs, no live credentials.
     'wp-content/plugins/mad4b-site-control-plane/tests/native-frontend-performance-probe-runtime.php',
     # Exact offline readiness fixture: no WP bootstrap, credentials or live grants.
@@ -824,6 +826,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 ))
 
 EXACT_STANDALONE_RECEIPTS = {
+    'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved"),
     'tests/native-wcml-preference-actor-hermetic.php': (
         'PASS anonymous session only',
         'PASS display only clears incompatible commercial selection',
