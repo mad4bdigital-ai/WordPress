@@ -617,12 +617,45 @@ class IndependentHandoffTests(unittest.TestCase):
             return {'artifact_id': run_id, 'name': name, 'github_digest': 'sha256:' + 'a'*64}
         with patch('tools.master_component_certification_intake.github_api', side_effect=api), \
              patch('tools.master_component_certification_intake.fetch_historical_artifact', side_effect=fetch):
-            result = historical_intake(self.repo, master=self.master)
+            destination = self.repo / 'retained-historical-review'
+            result = historical_intake(self.repo, master=self.master, evidence_dir=destination)
+            with self.assertRaisesRegex(ValueError, 'destination must be new'):
+                historical_intake(self.repo, master=self.master, evidence_dir=destination)
         self.assertTrue(result['all_candidates_verified'], result)
+        self.assertEqual((destination / self.slug / self.package.name).read_bytes(), self.package.read_bytes())
+        self.assertEqual((destination / self.slug / 'original-release-verdict.json').read_bytes(), self.verdict.read_bytes())
+        self.assertTrue(result['components'][self.slug]['review_inputs_retained'])
+        self.assertFalse(json.loads((destination / self.slug / 'review.json').read_text())['deployment_authorized'])
         self.assertEqual(result['components'][self.slug]['handoff']['source_commit_sha'], self.source)
         self.assertEqual(len(calls), 2)
         self.assertFalse(result['deployment_authorized'])
         self.assertFalse(result['publication_performed'])
+
+    def test_historical_export_does_not_retain_rejected_package(self):
+        self.discover()
+        def run(run_id, workflow):
+            return {'id': run_id, 'head_sha': self.source, 'head_branch': 'master',
+                    'event': 'push', 'status': 'completed', 'conclusion': 'success',
+                    'path': '.github/workflows/' + workflow,
+                    'head_repository': {'full_name': 'mad4bdigital-ai/WordPress'}}
+        def api(path):
+            if path.startswith('actions/workflows/'):
+                return [{'workflow_runs': [run(9, 'mad4b-release-verdict.yml')]}]
+            return [run(1, 'mad4b-plugin-version-packages.yml')]
+        def fetch(run_id, name, root):
+            if run_id == 9:
+                (root / 'MAD4B-RELEASE-VERDICT.json').write_bytes(self.verdict.read_bytes())
+            else:
+                (root / self.package.name).write_bytes(b'tampered')
+            return {'artifact_id': run_id, 'name': name, 'github_digest': 'sha256:' + 'a'*64}
+        dest = self.repo / 'rejected-history'
+        with patch('tools.master_component_certification_intake.github_api', side_effect=api), \
+             patch('tools.master_component_certification_intake.fetch_historical_artifact', side_effect=fetch):
+            result = historical_intake(self.repo, master=self.master, evidence_dir=dest)
+        self.assertFalse(result['all_candidates_verified'])
+        self.assertEqual(result['components'][self.slug]['state'], 'HISTORICAL_INTAKE_REJECTED')
+        self.assertEqual(list(dest.iterdir()), [])
+        self.assertFalse(result['deployment_authorized'])
 
     def test_historical_workflow_rejects_wrong_branch_or_event(self):
         row = {'id': 1, 'head_sha': self.source, 'head_branch': 'master',

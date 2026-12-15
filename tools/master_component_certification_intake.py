@@ -607,9 +607,18 @@ def fetch_historical_artifact(run_id, name, root):
             'outer_digest_verified': True}
 
 
-def historical_intake(repo, *, master):
-    """Retrieve historical originals for pending Master pins; no signing or deployment."""
+def historical_intake(repo, *, master, evidence_dir=None):
+    """Retrieve historical originals for pending Master pins; no signing or deployment.
+
+    Optionally retain verified original inputs for a later independent review.
+    This directory is a review-only export, not a published update channel.
+    """
     raw, candidates = historical_candidates(repo, master)
+    if evidence_dir is not None:
+        evidence_dir = Path(evidence_dir)
+        if evidence_dir.exists() or evidence_dir.is_symlink():
+            raise ValueError('historical evidence destination must be new')
+        evidence_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
     results = {}
     with tempfile.TemporaryDirectory(prefix='master-historical-intake-') as tmp:
         root = Path(tmp)
@@ -656,6 +665,22 @@ def historical_intake(repo, *, master):
                 results[slug] = {'state': 'ORIGINAL_HISTORICAL_CANDIDATE_VERIFIED',
                                  'verdict_artifact': verdict_artifact, 'package_artifact': package_artifact,
                                  'handoff': result['handoff'], 'deployment_authorized': False}
+                if evidence_dir is not None:
+                    # Export only the exact inputs that passed the existing verifier.
+                    # Keep original source and observed Master separate in the report.
+                    with tempfile.TemporaryDirectory(prefix='.review-', dir=evidence_dir) as stage:
+                        staged = Path(stage) / slug
+                        staged.mkdir(mode=0o700)
+                        package_copy = staged / package.name
+                        verdict_copy = staged / 'original-release-verdict.json'
+                        shutil.copyfile(package, package_copy)
+                        shutil.copyfile(verdict, verdict_copy)
+                        if (hashlib.sha256(package_copy.read_bytes()).hexdigest() != candidate['archive_sha256']
+                                or hashlib.sha256(verdict_copy.read_bytes()).hexdigest() != result['candidate_receipt']['repository_verdict_sha256']):
+                            raise ValueError('historical export input drift')
+                        (staged / 'review.json').write_text(json.dumps(result, sort_keys=True))
+                        staged.rename(evidence_dir / slug)
+                    results[slug]['review_inputs_retained'] = True
             except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
                 results[slug] = {'state': 'HISTORICAL_INTAKE_REJECTED', 'reason': str(exc),
                                  'deployment_authorized': False}
@@ -674,6 +699,7 @@ def main():
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path)
     p.add_argument('--historical-intake', action='store_true')
+    p.add_argument('--historical-evidence-dir', type=Path, help='Retain verified original inputs for review only')
     p.add_argument('--published-evidence', type=Path)
     p.add_argument('--published-assets-dir', type=Path)
     p.add_argument('--retrieve-original-packages', action='store_true')
@@ -691,8 +717,10 @@ def main():
     if a.historical_intake:
         if any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan, a.published_evidence, a.published_assets_dir)):
             p.error('historical intake requires only repo and observed Master')
-        print(json.dumps(historical_intake(a.repo, master=a.master), sort_keys=True))
+        print(json.dumps(historical_intake(a.repo, master=a.master, evidence_dir=a.historical_evidence_dir), sort_keys=True))
         return
+    if a.historical_evidence_dir:
+        p.error('--historical-evidence-dir requires --historical-intake')
     if a.published_evidence or a.published_assets_dir:
         if not (a.published_evidence and a.published_assets_dir) or any(manual) or any((a.verdict, a.verdict_digest, a.packages_dir, a.attested_evidence, a.attestation_bundle, a.distribution_dir, a.retrieve_original_packages, a.native_plan)):
             p.error('published inspection requires only published evidence, assets directory and observed Master')

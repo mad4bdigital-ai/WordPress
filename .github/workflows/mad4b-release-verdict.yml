@@ -2080,6 +2080,54 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  review-master-historical-components:
+    name: Retain historical original component evidence
+    needs: verdict
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.verdict.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retain verified historical component inputs for review
+        id: historical
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          master="$(git rev-parse refs/remotes/origin/master)"
+          if [[ "$master" != "$SOURCE_SHA" ]]; then
+            echo 'Historical review skipped: newer Master observed'
+            exit 0
+          fi
+          # Re-run on intake/registry changes, not every unrelated Master push.
+          if [[ "$BEFORE_SHA" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null && \
+            git diff --quiet "$BEFORE_SHA" "$SOURCE_SHA" -- tools/master_component_certification_intake.py wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json .github/workflows/mad4b-release-verdict.yml; then
+            echo 'Historical review inputs unchanged'
+            exit 0
+          fi
+          out="$RUNNER_TEMP/master-historical-component-review"
+          mkdir -m 700 "$out"
+          python3 -m tools.master_component_certification_intake \
+            --historical-intake --master "$master" \
+            --historical-evidence-dir "$out/inputs" > "$out/historical-review.json"
+          echo 'retained=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.historical.outputs.retained == 'true'
+        with:
+          name: mad4b-master-historical-component-review-${{ github.sha }}
+          path: ${{ runner.temp }}/master-historical-component-review/
+          retention-days: 30
+          if-no-files-found: error
+
   publish-master-component-evidence:
     name: Publish original component ZIPs and signed evidence
     needs: attest-master-component-evidence
