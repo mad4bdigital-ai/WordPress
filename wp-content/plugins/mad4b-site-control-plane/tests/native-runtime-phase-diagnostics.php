@@ -30,7 +30,7 @@ $options[$c::WINDOW]=time()+601;expect(!$c::status()['capture_active'],'reject o
 expect($writes===0,'status never writes');
 $c::boot();expect(count($hooks)===0,'CLI capture excluded');
 $until=time()+300;$options[$c::WINDOW]=$until;
-foreach(['until'=>$until,'family'=>'wpml','phases'=>['init'=>2.5]] as $key=>$value){$p=new ReflectionProperty($c,$key);$p->setAccessible(true);$p->setValue(null,$value);}
+foreach(['until'=>$until,'family'=>'wpml','phases'=>['init'=>2.5]] as $key=>$value){$p=new ReflectionProperty($c,$key);if(PHP_VERSION_ID<80100)$p->setAccessible(true);$p->setValue(null,$value);}
 $c::finish();expect($writes===1&&count($c::status()['samples']['wpml'])===1,'capture stores sample');
 $c::finish();expect($writes===1,'per-family write throttle');
 $options[$c::WINDOW]=0;$c::finish();expect($writes===1,'stop prevents storage');
