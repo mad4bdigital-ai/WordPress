@@ -371,6 +371,13 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( MAD4B_SCP_Runtime_Phase_Diagnostics::POST_ACTION ) . '">';
 			wp_nonce_field( MAD4B_SCP_Runtime_Phase_Diagnostics::POST_ACTION );
 			echo '<button class="button button-secondary" name="capture_mode" value="start">Start capture</button> <button class="button button-secondary" name="capture_mode" value="stop">Stop capture</button></form>';
+			echo '<h4>Historical performance comparison</h4><p>Compares matching build, method and HTTP status. Increased durations are investigation candidates, not proven causes. Nested times may overlap.</p><ul>';
+			foreach ( $timing['analysis']['families'] ?? array() as $family => $review ) {
+				echo '<li>' . esc_html( $family . ': ' . $review['state'] . ' (' . (int) ( $review['baseline_count'] ?? 0 ) . ' comparable prior samples)' );
+				foreach ( $review['ranked_increases'] ?? array() as $increase ) echo '<br>' . esc_html( $increase['metric'] . ': +' . $increase['delta_ms'] . ' ms vs median' );
+				echo '</li>';
+			}
+			echo '</ul>';
 			echo '<table class="widefat striped"><thead><tr><th>UTC</th><th>Route family</th><th>HTTP</th><th>PHP total (ms)</th><th>Database queries</th><th>Phases (ms)</th></tr></thead><tbody>';
 			foreach ( $timing['samples'] as $family => $rows ) {
 				foreach ( $rows as $row ) {

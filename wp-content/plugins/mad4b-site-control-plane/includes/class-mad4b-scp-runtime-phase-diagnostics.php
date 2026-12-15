@@ -1,5 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+require_once __DIR__ . '/class-mad4b-scp-runtime-performance-analysis.php';
 
 /** Permanent, opt-in web phase diagnostics. No access-control or dispatch changes. */
 final class MAD4B_SCP_Runtime_Phase_Diagnostics {
@@ -212,6 +213,10 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         $out = array( 'family' => $row['family'], 'at' => $at );
         $v = $row['version'] ?? '';
         $out['version'] = is_string( $v ) && preg_match( '/^\d+\.\d+\.\d+$/D', $v ) ? $v : '';
+        $v = $row['build_sha256'] ?? '';
+        $out['build_sha256'] = is_string( $v ) && preg_match( '/^[a-f0-9]{64}$/D', $v ) ? $v : '';
+        $v = $row['method'] ?? '';
+        $out['method'] = in_array( $v, array( 'GET', 'HEAD', 'POST', 'DELETE', 'PUT', 'PATCH', 'OPTIONS' ), true ) ? $v : '';
         $v = $row['http_status'] ?? null;
         $out['http_status'] = is_int( $v ) && $v >= 100 && $v <= 599 ? $v : null;
         foreach ( array( 'php_elapsed_ms', 'pre_plugin_ms', 'module_load_ms', 'hook_registration_ms',
@@ -256,6 +261,8 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
             $h = defined( 'MAD4B_SCP_BOOT_HOOKS_READY_AT' ) ? MAD4B_SCP_BOOT_HOOKS_READY_AT : null;
             $row = self::project( array( 'family' => self::$family, 'at' => $now,
                 'version' => MAD4B_SCP_VERSION, 'http_status' => http_response_code(),
+                'build_sha256' => defined( 'MAD4B_SCP_BOOT_PROVENANCE_SHA256' ) ? MAD4B_SCP_BOOT_PROVENANCE_SHA256 : '',
+                'method' => $_SERVER['REQUEST_METHOD'] ?? '',
                 'php_elapsed_ms' => self::ms( microtime( true ), $start ),
                 'pre_plugin_ms' => self::ms( $b, $start ), 'module_load_ms' => self::ms( $m, $b ),
                 'hook_registration_ms' => self::ms( $h, $m ),
@@ -275,7 +282,8 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         $until = (int) get_option( self::WINDOW, 0 );
         $samples = array(); foreach ( self::FAMILIES as $family ) $samples[$family] = self::rows( $family );
         return array( 'contract' => self::CONTRACT, 'available' => true, 'capture_active' => self::active( $until ),
-            'capture_until' => $until, 'samples' => $samples, 'phase_timings_can_overlap' => true,
+            'capture_until' => $until, 'samples' => $samples,
+            'analysis' => MAD4B_SCP_Runtime_Performance_Analysis::analyze( $samples ), 'phase_timings_can_overlap' => true,
             'gateway_latency_included' => false, 'callback_attribution_available' => true,
             'callback_attribution_scope' => 'explicit_control_plane_spans_only', 'span_timings_and_query_counts_are_inclusive' => true,
             'db_timing_requires_native_query_log_signal' => true, 'http_timing_requires_paired_native_hooks' => true,
