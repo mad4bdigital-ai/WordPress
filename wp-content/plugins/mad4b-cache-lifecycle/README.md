@@ -175,3 +175,15 @@ Preserves the byte-exact original Central cookie contract (SHA-256 `adc7c270971c
 ## 1.0.32 market canary inspection
 
 Canary is a local staging WP-CLI read-only policy preview, not cache admission. The original public market-header denial is unchanged. The inspection reports candidate eligibility with `cache=false`, `ttl=0`; the ordinary Governor still denies all shared reads/writes in canary. Neither web requests nor fragments receive a canary authorization. No local option changes or live provider certification are implied.
+
+## 1.0.33 LiteSpeed guest negotiation failure handling
+
+A native final-buffer filter at priority 9 recognizes the exact reviewed Guest
+Vary script and its native wrapper (the original script SHA-256 is
+`64e6b3cd4edac55bde3670cd4f124b27269c3c7201b8f9902853e7d0b24c7b22`).
+The single change adds a rejection handler with a fixed console warning.
+Original POST, response parsing, cookies, session storage, reload decisions,
+and native cache policy are preserved. Unknown or duplicate script markup
+is left unchanged. No provider files, network permissions, synthetic live
+negotiation responses or cache settings are changed. Existing cached HTML
+requires separate targeted invalidation and live acceptance.
