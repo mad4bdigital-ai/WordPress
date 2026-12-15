@@ -79,7 +79,14 @@ final class FilterContextBuilder {
         $context=$this->content->decorate($context);
         $context['combination_authority']=$this->combinations->evaluate($context);
         $context['content_readiness']=$this->contentReadiness->evaluate($context);
-        if(!$ajax&&!empty($parsed['native_route_segments'])){$result=array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'native_route_count_not_qualified');}elseif($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
+        if(!$ajax){$context['commerce_date_params']=array_intersect_key((array)($parsed['query_params']??array()),array_flip(array('mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date')));}
+        if(!empty($context['commerce_date_params'])&&empty($parsed['native_route_segments'])){
+            $execution=$this->languages->executeInLanguage($language,function()use($context,$parsed,$ajax){
+                return $this->resultCounts->resolveCommerceDate($context,$ajax?(array)($parsed['filtered_query']??array()):null);
+            });
+            $result=$execution['result']??array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'commerce_date_language_unavailable');
+            if($ajax&&!empty($result['authoritative'])){$context['filtered_query_complete']=true;$context['unsupported_filter_props']=array();}
+        }elseif(!$ajax&&!empty($parsed['native_route_segments'])){$result=array('count'=>null,'source'=>'unavailable','authoritative'=>false,'detail'=>'native_route_count_not_qualified');}elseif($ajax&&(empty($parsed['filtered_query_complete'])||!empty($parsed['unsupported_filter_props'])||!empty($parsed['unknown_filters'])||!empty($parsed['malformed']))){$result=array('count'=>null,'source'=>'blocked_incomplete_ajax_query','authoritative'=>false,'detail'=>'filtered_query_incomplete');}else{$result=$ajax?$this->resultCounts->resolveFilteredQuery($context,(array)($parsed['filtered_query']??array())):$this->resultCounts->resolve($context);}
         $context['result_count']=$result['count'];$context['result_count_source']=$result['source'];$context['result_count_authoritative']=$result['authoritative'];$context['result_count_detail']=(string)($result['detail']??'');
         return $context;
     }
