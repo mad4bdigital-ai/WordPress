@@ -49,3 +49,33 @@ unset($GLOBALS['active_languages']['ar']);
 expect_same(false,$match->invoke($registry,'/ar/tours-and-activities/','/tours-and-activities/'),'removed language is no longer accepted');
 expect_same(array('external','en','de','es','fr','it'),apply_filters('etg_filter_seo_language_codes',array('external','en')),'existing extension codes preserved and deduplicated');
 fwrite(STDOUT,"Native WPML archive language matching smoke tests passed.\n");
+
+class WP_Term {
+ public function __construct(public int $term_id,public int $term_taxonomy_id,public string $taxonomy){}
+}
+$GLOBALS['test_language']='en';
+$GLOBALS['sitepress']=new class {public function switch_lang($language,$restore){$GLOBALS['test_language']=$language;}};
+add_filter('wpml_current_language',fn($value)=>$GLOBALS['test_language']);
+add_filter('wpml_object_id',fn($value,$taxonomy,$fallback,$language)=>['en'=>192,'de'=>202,'fr'=>199][$language]??0);
+add_filter('wpml_element_language_code',function($value,$args){
+ expect_same('tax_tour-types',$args['element_type'],'native taxonomy element type');
+ return [1192=>'en',1202=>'de',1199=>'fr'][$args['element_id']]??null;
+});
+function get_term($id,$taxonomy){
+ // Reproduce WPML ambient-language remapping, or an explicit wrong return.
+ $effective=$GLOBALS['wrong_identity']??(['en'=>192,'de'=>202,'fr'=>199][$GLOBALS['test_language']]??0);
+ return new WP_Term($effective,1000+$effective,$taxonomy);
+}
+$source=new WP_Term(192,1192,'tour-types');
+foreach(['en'=>192,'de'=>202,'fr'=>199] as $code=>$id){
+ $resolved=$resolver->resolve($source,'tour-types',$code);
+ expect_same($id,$resolved['term']->term_id,'target-language term identity '.$code);
+ expect_same(false,$resolved['translation_fallback'],'native translated term '.$code);
+ expect_same('en',$resolver->currentLanguage(),'restore source language '.$code);
+}
+$GLOBALS['wrong_identity']=192;
+expect_same(true,$resolver->resolve($source,'tour-types','de')['translation_fallback'],'reject wrong returned term identity');
+unset($GLOBALS['wrong_identity']);
+expect_same(true,$resolver->resolve($source,'tour-types','xx')['translation_fallback'],'missing translated term rejected');
+expect_same('en',$resolver->currentLanguage(),'restore source language after missing term');
+fwrite(STDOUT,"Native cross-language term identity smoke tests passed.\n");
