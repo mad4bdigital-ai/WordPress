@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 
 final class WPML_Meta_ID_Mapper_Event_Sync {
     private $pending = [];
+    private $relation_pending = [];
     private $busy = false;
 
     public function boot() {
@@ -20,7 +21,77 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         add_action('created_term', [$this, 'term_created'], 999, 3);
         add_action('edited_term', [$this, 'term_saved'], 999, 3);
         add_action('wpml_set_element_language_details', [$this, 'language_linked'], 999, 1);
+        add_action('jet-engine/relation/update/after', [$this, 'relation_updated'], 999, 4);
+        add_action('jet-engine/relation/delete/after', [$this, 'relation_deleted'], 999, 4);
+        add_action('jet-engine/relation/update-all-meta/after', [$this, 'relation_meta_updated'], 999, 4);
         add_action('shutdown', [$this, 'flush'], 1000);
+    }
+
+    // JetEngine emits these actions before its final cache cleanup.
+    // Retain scope only, never infer success from an after-hook or its item ID.
+    public function relation_updated($parent, $child, $item, $relation) {
+        $this->queue_relation('edge_update', $parent, $child, $relation);
+    }
+
+    public function relation_deleted($parent, $child, $clear_meta, $relation) {
+        $this->queue_relation('edge_delete', $parent, $child, $relation);
+    }
+
+    public function relation_meta_updated($parent, $child, $meta, $relation) {
+        $this->queue_relation('metadata_update', $parent, $child, $relation);
+    }
+
+    private function relation_id($value, $wildcard = false) {
+        if ($wildcard && $value === false) return false;
+        if ((!is_int($value) && !is_string($value)) || !ctype_digit((string) $value)
+            || (int) $value <= 0 || (string) (int) $value !== (string) $value) return null;
+        return (int) $value;
+    }
+
+    private function queue_relation($event, $parent, $child, $relation) {
+        if ($this->busy || !defined('ICL_SITEPRESS_VERSION') || !function_exists('jet_engine')
+            || !is_object($relation) || !is_callable([$relation, 'get_id'])) return;
+        $id = $this->relation_id($relation->get_id());
+        $parent = $this->relation_id($parent, $event === 'edge_delete');
+        $child = $this->relation_id($child, $event === 'edge_delete');
+        if ($id === null || $parent === null || $child === null) return;
+        $manager = jet_engine()->relations ?? null;
+        if (!is_object($manager) || !is_callable([$manager, 'get_active_relations'])
+            || $manager->get_active_relations($id) !== $relation) return;
+        $key = $id . ':' . ($parent === false ? '*' : $parent) . ':' . ($child === false ? '*' : $child);
+        if (!isset($this->relation_pending[$key])) {
+            $this->relation_pending[$key] = ['relation_id' => $id, 'parent_id' => $parent,
+                'child_id' => $child, 'events' => [], 'instance' => $relation];
+        }
+        $this->relation_pending[$key]['events'][$event] = true;
+    }
+
+    private function flush_relation_observations($pending) {
+        if (!$pending || !function_exists('jet_engine')
+            || !class_exists('WPML_Meta_ID_Mapper_Provider_Schema')) return;
+        $report = WPML_Meta_ID_Mapper_Provider_Schema::relations();
+        $definitions = array_column($report['relations'], null, 'relation_id');
+        $manager = jet_engine()->relations ?? null;
+        if (!is_object($manager) || !is_callable([$manager, 'get_active_relations'])) return;
+        foreach ($pending as $event) {
+            $id = $event['relation_id'];
+            $relation = $event['instance'];
+            $row = $definitions[$id] ?? null;
+            if (!$row || empty($row['runtime_registered']) || $manager->get_active_relations($id) !== $relation) continue;
+            unset($event['instance']);
+            $event['events'] = array_keys($event['events']);
+            $event['definition_sha256'] = $row['definition_sha256'] ?? null;
+            $event['definition_state'] = $row['state'];
+            $event['contract'] = 'wpml.mapper.relation-event-observation.v1';
+            $event['scope'] = ($event['parent_id'] === false || $event['child_id'] === false) ? 'bulk' : 'exact_edge';
+            $event['state'] = 'RECONCILIATION_REVIEW_REQUIRED';
+            $event['mutation_performed'] = false;
+            $event['write_qualified'] = false;
+            $event['edge_readback_verified'] = false;
+            // No raw metadata, no expansion of wildcard deletes and no writes.
+            // Native storage/policy owners must qualify the final state separately.
+            do_action('wpml_meta_id_mapper_relation_review_required', $event);
+        }
     }
 
     private function enqueue($type, $element, $key = null, $linked = false, $created = false) {
@@ -144,12 +215,14 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
     }
 
     public function flush() {
-        if ($this->busy || !$this->pending) {
+        if ($this->busy || (!$this->pending && !$this->relation_pending)) {
             return;
         }
         $this->busy = true;
         $pending = $this->pending;
         $this->pending = [];
+        $relation_pending = $this->relation_pending;
+        $this->relation_pending = [];
         try {
             $jobs = [];
             foreach ($pending as $event) {
@@ -207,6 +280,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     }
                 }
             }
+            $this->flush_relation_observations($relation_pending);
         } finally {
             $this->busy = false;
         }
