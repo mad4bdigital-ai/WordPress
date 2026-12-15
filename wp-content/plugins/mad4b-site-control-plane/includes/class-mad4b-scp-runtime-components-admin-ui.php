@@ -376,6 +376,7 @@ final class MAD4B_SCP_Runtime_Components_Admin_UI {
 				foreach ( $rows as $row ) {
 					$phases = array();
 					foreach ( $row['phases_ms'] as $name => $ms ) $phases[] = $name . ': ' . $ms;
+					foreach ( array( 'rest_authentication_ms' => 'REST authentication', 'rest_dispatch_ms' => 'REST dispatch' ) as $key => $label ) if ( null !== ( $row[$key] ?? null ) ) $phases[] = $label . ': ' . $row[$key];
 					echo '<tr><td>' . esc_html( gmdate( 'Y-m-d H:i:s', $row['at'] ) ) . '</td><td>' . esc_html( $family ) . '</td><td>' . esc_html( (string) ( $row['http_status'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['php_elapsed_ms'] ?? 'unknown' ) ) . '</td><td>' . esc_html( (string) ( $row['db_queries'] ?? 'unknown' ) ) . '</td><td>' . esc_html( implode( ' / ', $phases ) ) . '</td></tr>';
 				}
 			}

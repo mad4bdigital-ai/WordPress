@@ -15,6 +15,11 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
     private static $starts = array();
     private static $phases = array();
     private static $booted = false;
+    private static $dispatch_request = null;
+    private static $dispatch_start = null;
+    private static $dispatch_ms = null;
+    private static $authentication_start = null;
+    private static $authentication_ms = null;
 
     public static function classify( $path, $route = '' ) {
         if ( ! is_string( $path ) || ! is_string( $route ) ) return '';
@@ -54,8 +59,43 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                         self::$phases[ $hook ] = self::ms( microtime( true ), self::$starts[ $hook ] );
                 }, PHP_INT_MAX, 0 );
             }
+            self::register_rest_observers();
             register_shutdown_function( array( __CLASS__, 'finish' ) );
         } catch ( Throwable $ignored ) {}
+    }
+
+    /** Measure native REST filters without changing their return values or invoking providers. */
+    private static function register_rest_observers() {
+        add_filter( 'rest_authentication_errors', array( __CLASS__, 'authentication_begin' ), PHP_INT_MIN, 1 );
+        add_filter( 'rest_authentication_errors', array( __CLASS__, 'authentication_end' ), PHP_INT_MAX, 1 );
+        add_filter( 'rest_pre_dispatch', array( __CLASS__, 'dispatch_begin' ), PHP_INT_MIN, 3 );
+        add_filter( 'rest_post_dispatch', array( __CLASS__, 'dispatch_end' ), PHP_INT_MAX, 3 );
+    }
+
+    public static function authentication_begin( $result ) {
+        if ( null === self::$authentication_start ) self::$authentication_start = microtime( true );
+        return $result;
+    }
+
+    public static function authentication_end( $result ) {
+        if ( null === self::$authentication_ms && null !== self::$authentication_start )
+            self::$authentication_ms = self::ms( microtime( true ), self::$authentication_start );
+        return $result;
+    }
+
+    public static function dispatch_begin( $result, $server, $request ) {
+        if ( null === self::$dispatch_request && is_object( $request ) && method_exists( $request, 'get_route' )
+            && self::$family === self::classify( '', $request->get_route() ) ) {
+            self::$dispatch_request = $request;
+            self::$dispatch_start = microtime( true );
+        }
+        return $result;
+    }
+
+    public static function dispatch_end( $result, $server, $request ) {
+        if ( null === self::$dispatch_ms && null !== self::$dispatch_start && self::$dispatch_request === $request )
+            self::$dispatch_ms = self::ms( microtime( true ), self::$dispatch_start );
+        return $result;
     }
 
     private static function active( $until ) {
@@ -77,7 +117,7 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
         $v = $row['http_status'] ?? null;
         $out['http_status'] = is_int( $v ) && $v >= 100 && $v <= 599 ? $v : null;
         foreach ( array( 'php_elapsed_ms', 'pre_plugin_ms', 'module_load_ms', 'hook_registration_ms',
-            'db_queries', 'included_files', 'peak_memory_bytes' ) as $k ) {
+            'db_queries', 'included_files', 'peak_memory_bytes', 'rest_authentication_ms', 'rest_dispatch_ms' ) as $k ) {
             $v = $row[$k] ?? null;
             $out[$k] = ( is_int( $v ) || is_float( $v ) ) && is_finite( (float) $v ) && $v >= 0 ? $v : null;
         }
@@ -118,7 +158,8 @@ final class MAD4B_SCP_Runtime_Phase_Diagnostics {
                 'pre_plugin_ms' => self::ms( $b, $start ), 'module_load_ms' => self::ms( $m, $b ),
                 'hook_registration_ms' => self::ms( $h, $m ),
                 'db_queries' => get_num_queries(), 'included_files' => count( get_included_files() ),
-                'peak_memory_bytes' => memory_get_peak_usage( true ), 'phases_ms' => self::$phases ) );
+                'peak_memory_bytes' => memory_get_peak_usage( true ), 'phases_ms' => self::$phases,
+                'rest_authentication_ms' => self::$authentication_ms, 'rest_dispatch_ms' => self::$dispatch_ms ) );
             if ( $row ) { $rows[] = $row; update_option( self::PREFIX . self::$family, array_slice( $rows, -24 ), false ); }
         } catch ( Throwable $ignored ) {}
     }

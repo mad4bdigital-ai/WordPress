@@ -37,4 +37,14 @@ $options[$c::WINDOW]=0;$c::finish();expect($writes===1,'stop prevents storage');
 expect($c::classify('/.well-known/oauth-protected-resource/wp-json/mcp/mad4b-chatgpt')==='oauth','OAuth discovery not MCP');
 expect($c::classify('/.well-known/oauth-authorization-server/oauth/mcp')==='oauth','OAuth issuer discovery');
 expect($c::project(['family'=>'mcp','at'=>time(),'phases_ms'=>'bad'])['phases_ms']===[],'malformed phase storage');
+$family=new ReflectionProperty($c,'family');if(PHP_VERSION_ID<80100)$family->setAccessible(true);$family->setValue(null,'mcp');
+$request=new class {function get_route(){return '/mcp/mad4b-chatgpt';}};
+$other=new class {function get_route(){return '/wp/v2/types/post';}};
+$result=new stdClass();
+expect($c::authentication_begin($result)===$result&&$c::authentication_end($result)===$result,'authentication result preserved');
+expect($c::dispatch_begin($result,null,$other)===$result,'unrelated dispatch result preserved');
+expect($c::dispatch_begin($result,null,$request)===$result,'dispatch result preserved');
+expect($c::dispatch_end($result,null,$other)===$result,'nested dispatch ignored');
+expect($c::dispatch_end($result,null,$request)===$result,'dispatch completion preserved');
+foreach(['authentication_ms','dispatch_ms'] as $k){$prop=new ReflectionProperty($c,$k);if(PHP_VERSION_ID<80100)$prop->setAccessible(true);expect(is_float($prop->getValue())&&$prop->getValue()>=0,$k.' recorded');}
 echo "TOTAL $n PASS\n";
