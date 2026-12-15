@@ -2017,6 +2017,8 @@ jobs:
       actions: read
       attestations: write
       id-token: write
+    outputs:
+      count: ${{ steps.bind.outputs.count }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -2077,6 +2079,70 @@ jobs:
           path: ${{ runner.temp }}/master-component-evidence/
           retention-days: 30
           if-no-files-found: error
+
+  publish-master-component-evidence:
+    name: Publish original component ZIPs and signed evidence
+    needs: attest-master-component-evidence
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      needs.attest-master-component-evidence.result == 'success' &&
+      needs.attest-master-component-evidence.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    env:
+      UPDATE_TAG: mad4b-site-control-plane-update-channel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mad4b-master-component-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/master-component-distribution-input
+      - name: Verify and publish immutable original component assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = mad4bdigital-ai/WordPress
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+          input="$(python3 tools/dfsb-neutral/resolve_artifact_root.py "$RUNNER_TEMP/master-component-distribution-input" MAD4B-RELEASE-VERDICT.json component-evidence.json attestation-bundle.json)"
+          verdict="$input/MAD4B-RELEASE-VERDICT.json"
+          out="$RUNNER_TEMP/master-component-distribution"
+          manifest="$RUNNER_TEMP/master-component-distribution.json"
+          python3 -m tools.master_component_certification_intake \
+            --packages-dir "$input/packages" --verdict "$verdict" \
+            --attested-evidence "$input/component-evidence.json" \
+            --attestation-bundle "$input/attestation-bundle.json" \
+            --distribution-dir "$out" --master "$SOURCE_SHA" \
+            --verdict-digest "$(sha256sum "$verdict" | cut -d' ' -f1)" > "$manifest"
+          # Existing channel only; no pointer mutation, no clobber and no
+          # automatic installation. Publish the evidence after the packages.
+          evidence="$(jq -er '.evidence_asset' "$manifest")"
+          mapfile -t names < <(jq -r '.components[].package_asset' "$manifest" | sort)
+          names+=("$evidence")
+          readback="$(mktemp -d)"
+          for name in "${names[@]}"; do
+            [[ "$name" =~ ^mad4b-component-[a-z0-9-]+-[a-f0-9]{40}-[a-f0-9]{64}\.zip$ ]]
+            digest="$(jq -er --arg name "$name" '.assets[$name]' "$manifest")"
+            test "$(sha256sum "$out/$name" | cut -d' ' -f1)" = "$digest"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
+            assets="$(gh release view "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+            if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<<"$assets" >/dev/null; then
+              gh release upload "$UPDATE_TAG" "$out/$name" --repo "$GITHUB_REPOSITORY"
+            fi
+            gh release download "$UPDATE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$readback"
+            cmp "$out/$name" "$readback/$name"
+          done
 
   attest-first-party-dfsb:
     name: Bind DFSB review package to master release verdict
