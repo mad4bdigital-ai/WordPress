@@ -162,3 +162,19 @@ $decision=(new \DynamicFilterSEOBridge\SEO\IndexingPolicy(new Configuration()))-
 expect_same(false,$decision['index'],'qualified date count is display only even if query params are allowlisted');
 expect_same('commerce_date_display_only',$decision['reason'],'explicit date publishing denial');
 fwrite(STDOUT,"Qualified Commerce date count publication isolation passed.\n");
+
+$legacyKey='_meta_query_advanced_date__any__mad4b_tour_date_start__mad4b_tour_date_end|date';
+$legacyValue='2026.12.20-2026.12.25';
+$legacyPayload=$basePayload;
+$legacyPayload['current_query'][$legacyKey]=$legacyValue;
+$legacyPayload['request_path']=$routeBase.$tax.'/'.$date.'/';
+$s=$ajaxParser->parse($legacyPayload);
+expect_same(['legacy_archive_date'=>$legacyValue],$s['commerce_date_params'],'exact legacy date payload eligible for owner projection');
+expect_same(['commerce_date_intent_unqualified'],$s['unsupported_filter_props'],'legacy date only pending owner qualification');
+$conflict=$legacyPayload;$conflict['current_query'][$legacyKey]='2027.01.10-2027.01.15';
+expect_same([], $ajaxParser->parse($conflict)['commerce_date_params'],'reject mismatched legacy URL and payload');
+$conflict=$legacyPayload;$conflict['current_query']['_meta_query_other']='100';
+expect_same([], $ajaxParser->parse($conflict)['commerce_date_params'],'reject additional native meta query');
+$conflict=$legacyPayload;$conflict['request_path'].='?mad4b_date_mode=fixed&mad4b_date_from=2026-12-20';
+expect_same([], $ajaxParser->parse($conflict)['commerce_date_params'],'reject simultaneous canonical and legacy date');
+fwrite(STDOUT,"Legacy date AJAX state regression passed.\n");
