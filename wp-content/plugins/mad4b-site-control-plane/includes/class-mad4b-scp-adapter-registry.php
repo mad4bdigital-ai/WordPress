@@ -210,6 +210,8 @@ final class MAD4B_SCP_Adapter_Registry {
 		foreach ( $this->adapters as $adapter ) $adapter->register_category();
 	}
 	public function register_abilities() {
+		$mad4b_phase_span = class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ? MAD4B_SCP_Runtime_Phase_Diagnostics::span_begin( 'adapter_registration' ) : null;
+		try {
 		$this->register_defaults();
 		$this->register_registry_ability( 'mad4b/adapters-inventory', 'Adapters Inventory', 'inventory', 'List registered MAD4B adapters and their runtime availability/reversible contracts.' );
 		$this->register_registry_ability( 'mad4b/adapter-candidates', 'Unreviewed Adapter Candidates', 'candidate_inventory', 'Observe safe metadata-only named and anonymous Adapter candidates, never grant or execute their callbacks.' );
@@ -237,6 +239,9 @@ final class MAD4B_SCP_Adapter_Registry {
 		$this->register_registry_ability( 'mad4b/functional-gap-runtime-evidence', 'Functional Gap Runtime Evidence', 'functional_gap_runtime_evidence', 'Collect exact read-only runtime provider evidence and compare it with build-embedded repository evidence without shell, SQL, remote requests or authority changes.' );
 		$this->register_registry_ability( 'mad4b/runtime-self-test', 'Runtime Self Test', 'runtime_self_test', 'Verify registered abilities, MCP dependency, custom-server isolation, provider contracts and adapter coverage evidence.' );
 		foreach ( $this->adapters as $adapter ) $adapter->register_abilities();
+		} finally {
+			if ( null !== $mad4b_phase_span ) MAD4B_SCP_Runtime_Phase_Diagnostics::span_end( $mad4b_phase_span );
+		}
 	}
 	private function register_registry_ability( $name, $label, $method, $description, $input_schema = null ) {
 		$settings = array(

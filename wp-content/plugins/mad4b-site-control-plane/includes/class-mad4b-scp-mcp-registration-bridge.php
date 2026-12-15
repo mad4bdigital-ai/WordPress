@@ -441,6 +441,8 @@ final class MAD4B_SCP_MCP_Registration_Bridge {
 	}
 
 	public static function register_servers( $adapter ) {
+		$mad4b_phase_span = class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ? MAD4B_SCP_Runtime_Phase_Diagnostics::span_begin( 'mcp_registration' ) : null;
+		try {
 		// The official MCP Adapter may fire mcp_adapter_init before the public
 		// Abilities registry has been materialized (notably during WP-CLI/plugin
 		// activation). Server creation validates ability names immediately, so
@@ -455,6 +457,9 @@ final class MAD4B_SCP_MCP_Registration_Bridge {
 		if ( self::request_needs_adapter_registry() ) self::prepare_registry();
 		if ( ! self::$servers ) self::$servers = new MAD4B_SCP_Servers();
 		self::$servers->register_servers( $adapter );
+		} finally {
+			if ( null !== $mad4b_phase_span ) MAD4B_SCP_Runtime_Phase_Diagnostics::span_end( $mad4b_phase_span );
+		}
 	}
 
 

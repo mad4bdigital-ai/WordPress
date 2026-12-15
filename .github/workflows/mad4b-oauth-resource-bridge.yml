@@ -55,6 +55,7 @@ jobs:
           php "$root/tests/frontend-origin-diagnostic-runtime.php"
           php "$root/tests/native-probe-transport-metadata-runtime.php"
           php "$root/tests/native-recovery-status-runtime.php"
+          php "$root/tests/native-runtime-phase-diagnostics.php"
           php -l "$root/includes/class-mad4b-scp-multi-authority-registry.php"
           php -l "$root/includes/class-mad4b-scp-oauth-request-context-guard.php"
           php -l "$root/includes/class-mad4b-scp-oauth-jwt-header-guard.php"

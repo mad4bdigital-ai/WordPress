@@ -13,6 +13,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
     public static function boot() {
         if ( self::$booted ) return;
         self::$booted = true;
+        if ( class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ) MAD4B_SCP_Runtime_Phase_Diagnostics::register_admin();
         add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_ability' ), 39 );
         add_action( 'admin_post_' . self::POST_ACTION, array( __CLASS__, 'admin_probe' ) );
     }
@@ -26,7 +27,7 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'category' => 'mad4b-read',
             'execute_callback' => array( __CLASS__, 'status' ),
             'permission_callback' => array( 'MAD4B_SCP_Policy', 'can_read' ),
-            'input_schema' => array( 'type' => 'object', 'properties' => array(), 'additionalProperties' => false ),
+            'input_schema' => array( 'type' => 'object', 'properties' => array( 'include_plugin_dependencies' => array( 'type' => 'boolean' ) ), 'additionalProperties' => false ),
             'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
             'meta' => array( 'public' => false, 'show_in_rest' => false,
                 'mcp' => array( 'public' => false, 'type' => 'tool', 'surface' => 'read' ),
@@ -49,8 +50,37 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
         return ! is_wp_error( $allowed ) && true === $allowed;
     }
 
+    /** Use the original discovery graph only on explicit governed reads. */
+    private static function plugin_dependencies( $requested ) {
+        $out = array( 'state' => 'NOT_REQUESTED', 'source_ability' => 'mad4b/plugin-capability-graph',
+            'complete' => false, 'read_only' => true, 'authority_granted' => false );
+        if ( ! $requested ) return $out;
+        if ( ! class_exists( 'MAD4B_SCP_Plugin_Discovery', false ) ) {
+            $out['state'] = 'DISCOVERY_UNAVAILABLE'; return $out;
+        }
+        $graph = MAD4B_SCP_Plugin_Discovery::capability_graph();
+        if ( ! is_array( $graph ) || 'mad4b.plugin-capability-graph.v1' !== ( $graph['contract'] ?? '' ) ) {
+            $out['state'] = 'DISCOVERY_UNAVAILABLE'; return $out;
+        }
+        $out['complete'] = true === ( $graph['complete'] ?? false );
+        $out['state'] = $out['complete'] ? 'DISCOVERY_COMPLETE' : 'DISCOVERY_PARTIAL';
+        $out['observed_plugin_count'] = (int) ( $graph['installed_plugin_count'] ?? 0 );
+        $out['dependency_gaps'] = array();
+        foreach ( $graph['items'] ?? array() as $row ) {
+            if ( ! is_array( $row ) || empty( $row['active'] ) || empty( $row['dependency_gap'] ) ) continue;
+            $gaps = array();
+            foreach ( $row['declared_dependencies'] ?? array() as $dep ) {
+                if ( ! is_array( $dep ) || ! is_string( $dep['slug'] ?? null ) || ! preg_match( '/^[a-z0-9_-]+$/D', $dep['slug'] ) || true === ( $dep['active'] ?? null ) ) continue;
+                $gaps[] = array( 'slug' => $dep['slug'], 'installed' => true === ( $dep['installed'] ?? false ), 'active' => false );
+            }
+            if ( $gaps && is_string( $row['plugin_file'] ?? null ) ) $out['dependency_gaps'][] = array( 'plugin_file' => $row['plugin_file'], 'dependencies' => $gaps );
+        }
+        $out['root_cause_proven'] = false;
+        return $out;
+    }
+
     public static function status( $input = array() ) {
-        unset( $input );
+        $include_dependencies = is_array( $input ) && true === ( $input['include_plugin_dependencies'] ?? false );
         if ( ! self::authorized() ) return new WP_Error( 'mad4b_native_recovery_read_denied', 'Governed read access required.' );
         $profile = class_exists( 'MAD4B_SCP_Site_Profile', false ) ? MAD4B_SCP_Site_Profile::status() : array();
         $bound = is_array( $profile ) && ! empty( $profile['configured'] )
@@ -92,6 +122,9 @@ final class MAD4B_SCP_Native_Runtime_Diagnostics {
             'mcp_rejections' => class_exists( 'MAD4B_SCP_MCP_Transport_Admission', false )
                 ? MAD4B_SCP_MCP_Transport_Admission::rejection_evidence_status()
                 : array( 'available' => false, 'events' => array(), 'count' => 0 ),
+            'runtime_phase_diagnostics' => class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false )
+                ? MAD4B_SCP_Runtime_Phase_Diagnostics::status() : array( 'available' => false ),
+            'plugin_dependencies' => self::plugin_dependencies( $include_dependencies ),
             'paired_probe' => array(
                 'available' => $staging && class_exists( 'MAD4B_SCP_Frontend_Origin_Diagnostic', false ),
                 'mode' => 'explicit_admin_post_or_governed_mcp_read',

@@ -141,6 +141,8 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
 	}
 
 	public static function maybe_schedule() {
+		$mad4b_phase_span = class_exists( 'MAD4B_SCP_Runtime_Phase_Diagnostics', false ) ? MAD4B_SCP_Runtime_Phase_Diagnostics::span_begin( 'adaptive_convergence' ) : null;
+		try {
 		$admin_lifecycle = false;
 		if ( is_admin() ) {
 			global $pagenow;
@@ -174,6 +176,9 @@ final class MAD4B_SCP_Adaptive_Runtime_Convergence {
             }
             self::schedule( max( 5, $due - time() ) );
         }
+		} finally {
+			if ( null !== $mad4b_phase_span ) MAD4B_SCP_Runtime_Phase_Diagnostics::span_end( $mad4b_phase_span );
+		}
 	}
 
 	public static function on_plugin_update( $upgrader, $details ) {
