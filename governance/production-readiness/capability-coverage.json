@@ -36833,6 +36833,26 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-callback-ownership.php",
       "source_blob_sha": "f0c159f885d2f5246292c49c9af30888f5161382",
       "review_rationale": "Read-only callback definition and included-file ownership inventory; all registrations in the existing phase set, no invocation, autoload, raw path or timing claim."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "3d8c4bd2d6b01c67e946d1a50904a696dd0e1283",
+      "prior_source_blob_sha": "ff0e0886cfca0880a4be74058b414fb6ac265a00",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Exact 0.4.184 to 0.4.185 release-marker-only successor; full byte comparison and version regression verified. Original archives unchanged; no production authorization.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
