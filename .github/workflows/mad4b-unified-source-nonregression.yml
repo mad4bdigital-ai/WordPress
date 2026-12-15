@@ -36,6 +36,8 @@ on:
       - 'wp-content/plugins/mad4b-cache-lifecycle/**'
       - 'ops/site-company-overlays/wayfatours/adaptive-runtime/**'
       - 'tests/wayfa-universal-media-deferred-queue-contract.php'
+      - 'tests/form6-native-stepper.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/compat/local-presentation-fluent-projection-v1.php'
       - 'tests/wayfa-fluent-smtp-transport-recovery-contract.php'
       - 'tests/test_original305_and_company_source_parity.py'
       - 'ops/site-company-overlays/wayfatours/live-source-mirror-20261116.json'
@@ -215,6 +217,7 @@ jobs:
           php tests/wayfa-provider-verified-notice-regression.php
           # Company-owned native SMTP transport and deferred editorial intake.
           python3 -m unittest discover -s tests -p 'test_original305_and_company_source_parity.py' -q
+          php tests/form6-native-stepper.php
           php tests/wayfa-fluent-smtp-transport-recovery-contract.php
           php tests/wayfa-universal-media-deferred-queue-contract.php
           # Never auto-convert conditional JetEngine grids without current
