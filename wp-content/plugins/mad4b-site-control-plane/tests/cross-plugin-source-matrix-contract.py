@@ -180,8 +180,16 @@ for slug in ('mad4b-platform','mad4b-commerce'):
 print('MAD4B_NATIVE_COMPONENT_CANDIDATE_REGISTRATION: PASS')
 
 # Exact official package intake is append-only and never grants installation.
-prior=json.loads(subprocess.check_output(['git','cat-file','blob','005b94e1dfd3737fcff8ad938d8fee7ecd6a3423'],cwd=root,text=True))
 row=actual['mad4b-cache-lifecycle']
+# Reconstruct and hash the immutable previous Git blob without requiring its
+# object to exist in a shallow CI checkout. Preserve every original byte.
+raw=manifest.read_bytes()
+suffix=(',\n'+'\n'.join('    '+line for line in json.dumps(row,indent=2).splitlines())+'\n  ]\n}\n').encode()
+assert raw.endswith(suffix)
+prior_bytes=raw[:-len(suffix)]+b'\n  ]\n}\n'
+prior_blob=hashlib.sha1(b'blob '+str(len(prior_bytes)).encode()+b'\0'+prior_bytes).hexdigest()
+assert prior_blob=='005b94e1dfd3737fcff8ad938d8fee7ecd6a3423'
+prior=json.loads(prior_bytes)
 assert registered==dict(prior,sources=prior['sources']+[row])
 assert row['repository']=='mad4bdigital-ai/WordPress'
 assert row['plugin_subdirectory']=='wp-content/plugins/mad4b-cache-lifecycle'

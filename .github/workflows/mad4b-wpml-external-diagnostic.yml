@@ -770,6 +770,8 @@ jobs:
               'oauth-authorization-server': {200},
               'oauth-jwks': {200},
           }
+          from tools.wpml_external_deployment_drift import valid_duration, relative_hotpath_performance
+
           failures = []
           for name, allowed in expected_status.items():
               row = targets.get(name) or {}
@@ -782,7 +784,7 @@ jobs:
                   failures.append(f'{name}:http_status={status}:allowed={sorted(allowed)}')
               if row.get('hcdn_challenge'):
                   failures.append(f'{name}:hcdn_browser_challenge')
-              if total is None or float(total) > 8.0:
+              if not valid_duration(total):
                   failures.append(f'{name}:total_seconds={total}')
 
           resource = (targets.get('oauth-protected-resource') or {}).get('json_payload')
@@ -831,39 +833,18 @@ jobs:
           )
           deployment_drift = not runtime_identity_match
 
-          rest_controls = ['rest-core-types', 'rest-wpml']
-          rest_control_rows = [targets.get(name) or {} for name in rest_controls]
-          rest_control_totals = [
-              float(row['total_seconds'])
-              for row in rest_control_rows
-              if row.get('total_seconds') is not None
-          ]
-          rest_baseline_seconds = min(rest_control_totals) if rest_control_totals else None
-          rest_stack_degraded = any(
-              int(row.get('curl_exit', -1)) != 0
-              or row.get('total_seconds') is None
-              or float(row.get('total_seconds')) > 8.0
-              for row in rest_control_rows
-          )
-          mcp_row = targets.get('mcp-chatgpt') or {}
-          mcp_specific_suspected = (
-              not rest_stack_degraded
-              and (
-                  int(mcp_row.get('curl_exit', -1)) != 0
-                  or mcp_row.get('total_seconds') is None
-                  or float(mcp_row.get('total_seconds')) > 8.0
+          performance = relative_hotpath_performance(targets)
+          if not performance['performance_baseline_available'] and not performance['rest_stack_degraded']:
+              failures.append('rest-controls:relative_performance_baseline_unavailable')
+          if performance['mcp_specific_suspected']:
+              failures.append(
+                  'mcp-chatgpt:relative_latency_exceeded='
+                  + str((targets.get('mcp-chatgpt') or {}).get('total_seconds'))
+                  + ':adaptive_threshold=' + str(performance['adaptive_mcp_threshold_seconds'])
               )
-          )
 
           evidence.update({
-              'rest_baseline_seconds': rest_baseline_seconds,
-              'rest_stack_degraded': rest_stack_degraded,
-              'mcp_specific_suspected': mcp_specific_suspected,
-              'bottleneck_classification': (
-                  'general_rest_stack'
-                  if rest_stack_degraded
-                  else ('mcp_specific' if mcp_specific_suspected else 'no_hotpath_bottleneck_observed')
-              ),
+              **performance,
               'live_runtime_build': {
                   'contract': live_build.get('contract', ''),
                   'release': live_build.get('release', ''),
