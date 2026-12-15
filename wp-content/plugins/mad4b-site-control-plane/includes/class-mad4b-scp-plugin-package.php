@@ -461,7 +461,7 @@ final class MAD4B_SCP_Plugin_Package {
 			if ( 1 !== preg_match( '/^[a-z0-9][a-z0-9-]*$/D', $provider )
 				|| in_array( $provider, array( 'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge' ), true )
 				|| '' !== (string) ( $authority['component'] ?? '' )
-				|| $provider . '/' . $provider . '.php' !== $plugin
+				|| 1 !== preg_match( '#^' . preg_quote( $provider, '#' ) . '/[A-Za-z0-9._-]+[.]php$#D', $plugin )
 				|| 1 !== preg_match( '/^first_party_master_release:([a-f0-9]{40})$/D', $certificate, $source )
 				|| 1 !== preg_match( '/^[a-f0-9]{64}$/D', $sha ) ) return false;
 			$asset = 'mad4b-component-' . $provider . '-' . $source[1] . '-' . $sha . '.zip';
