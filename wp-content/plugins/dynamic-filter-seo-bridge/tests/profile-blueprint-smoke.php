@@ -79,3 +79,32 @@ unset($GLOBALS['wrong_identity']);
 expect_same(true,$resolver->resolve($source,'tour-types','xx')['translation_fallback'],'missing translated term rejected');
 expect_same('en',$resolver->currentLanguage(),'restore source language after missing term');
 fwrite(STDOUT,"Native cross-language term identity smoke tests passed.\n");
+
+function sanitize_text_field($v){return trim(strip_tags((string)$v));}
+require_once $base.'/includes/JetSmartFilters/FilterUrlParser.php';
+require_once $base.'/includes/SEO/CombinationRegistry.php';
+require_once $base.'/includes/SEO/IndexingPolicy.php';
+$parser=new \DynamicFilterSEOBridge\JetSmartFilters\FilterUrlParser(['tour-styles','tour-types']);
+$prefix='/de/tours-and-activities/jsf/jet-engine:tours_query_archive/tax/';
+foreach(['city-tours,historical-tours'=>'IN','city-tours,historical-tours,operator_IN'=>'IN','city-tours,historical-tours,operator_AND'=>'AND'] as $tail=>$operator){
+ $state=$parser->parse($prefix.'tour-styles:'.$tail.'/');
+ expect_same([], $state['malformed'],'valid direct multi-term state '.$operator);
+ expect_same(['city-tours','historical-tours'],$state['filter_values']['tour-styles'],'all direct terms retained');
+ expect_same($operator,$state['filter_operators']['tour-styles'],'operator retained');
+ expect_same(['tour-styles'],$state['multi_value_filters'],'multi-state marker');
+ $state+=['in_scope'=>true,'runtime_ready'=>true,'scope_valid'=>true];
+ $decision=(new \DynamicFilterSEOBridge\SEO\IndexingPolicy(new Configuration()))->decide($state);
+ expect_same(false,$decision['index'],'multi-value must not inherit single-term indexing authority');
+ expect_same('multi_value_url_not_indexable',$decision['reason'],'specific indexing reason');
+ $comb=(new \DynamicFilterSEOBridge\SEO\CombinationRegistry(new Configuration()))->evaluate($state);
+ expect_same(false,$comb['approved'],'multi-value does not inherit single-term combination');
+ expect_same('',$comb['signature'],'no misleading first-term publication signature');
+}
+$single=$parser->parse($prefix.'tour-styles:city-tours;tour-types:day-tours/');
+expect_same(['city-tours'],$single['filter_values']['tour-styles'],'single term compatibility');
+expect_same([], $single['multi_value_filters'],'compound single values unchanged');
+foreach(['city-tours,,historical-tours','city-tours+historical-tours','city-tours|historical-tours','city-tours,operator_NOT_IN','city-tours,operator_AND,operator_IN','city-tours/other/path','operator_AND'] as $tail){
+ expect_same(true,!empty($parser->parse($prefix.'tour-styles:'.$tail.'/')['malformed']),'reject unsupported native state '.$tail);
+}
+expect_same(true,!empty($parser->parse($prefix.'tour-styles:'.implode(',',array_fill(0,21,'city-tours')).'/')['malformed']),'reject excessive term list');
+fwrite(STDOUT,"Direct native multi-term presentation and publication isolation smoke tests passed.\n");
