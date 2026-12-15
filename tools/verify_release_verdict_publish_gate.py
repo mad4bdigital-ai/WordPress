@@ -63,7 +63,7 @@ require("gh release upload" not in component, "evidence job must not publish an 
 
 distribution_marker = "  publish-master-component-evidence:\n"
 require(text.count(distribution_marker) == 1, "component publication job must exist exactly once")
-distribution = text.split(distribution_marker, 1)[1].split("\n  attest-first-party-dfsb:", 1)[0] if distribution_marker in text else ""
+distribution = text.split(distribution_marker, 1)[1].split("\n  attest-historical-master-components:", 1)[0] if distribution_marker in text else ""
 for required in (
     "needs: attest-master-component-evidence", "github.event_name == 'push'",
     "github.ref == 'refs/heads/master'", "needs.attest-master-component-evidence.result == 'success'",
@@ -76,6 +76,36 @@ for required in (
     require(required in distribution, f"component distribution gate missing: {required}")
 require("--clobber" not in distribution, "component distribution must not overwrite prior assets")
 require("gh release create" not in distribution, "component distribution must reuse existing channel")
+
+historical_marker = "  attest-historical-master-components:\n"
+historical_publish_marker = "  publish-historical-master-components:\n"
+require(text.count(historical_marker) == 1, "historical attestation job must exist exactly once")
+require(text.count(historical_publish_marker) == 1, "historical publication job must exist exactly once")
+historical = text.split(historical_marker, 1)[1].split(historical_publish_marker, 1)[0] if historical_marker in text else ""
+historical_publish = text.split(historical_publish_marker, 1)[1].split("\n  attest-first-party-dfsb:", 1)[0] if historical_publish_marker in text else ""
+for required in (
+    "needs: verdict", "github.event_name == 'push'", "github.ref == 'refs/heads/master'",
+    "needs.verdict.result == 'success'", "persist-credentials: false",
+    "--historical-intake", "--historical-export-dir", '--master "$SOURCE_SHA"',
+    "actions/attest-build-provenance@v2", "historical-receipt.json",
+    "MAD4B-RELEASE-VERDICT.json", "if-no-files-found: error",
+):
+    require(required in historical, f"historical evidence gate missing: {required}")
+require("contents: write" not in historical and "gh release upload" not in historical,
+        "historical attestation must not write release assets")
+for required in (
+    "needs: attest-historical-master-components", "github.event_name == 'push'",
+    "github.ref == 'refs/heads/master'", "needs.attest-historical-master-components.result == 'success'",
+    "needs.attest-historical-master-components.outputs.count != '0'",
+    "UPDATE_TAG: mad4b-site-control-plane-update-channel", "--historical-distribution-input",
+    "--attestation-bundle", "--distribution-dir", "git/ref/heads/master", "persist-credentials: false",
+    "gh release upload", "gh release download", 'cmp "$out/$name" "$readback/$name"',
+):
+    require(required in historical_publish, f"historical publication gate missing: {required}")
+require("--clobber" not in historical_publish and "gh release create" not in historical_publish,
+        "historical publication must preserve immutable release assets")
+require("id-token: write" not in historical_publish and "attestations: write" not in historical_publish,
+        "historical publisher cannot issue new attestation")
 
 if errors:
     raise SystemExit("\n".join(f"release verdict publish-gate contract: FAIL: {e}" for e in errors))
