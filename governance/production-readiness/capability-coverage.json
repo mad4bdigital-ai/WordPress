@@ -36101,6 +36101,51 @@
       "review_rationale": "Read-only native control planning uses native element and widget registries and responsive evidence; structural containers, sections and columns are allowed only in planner identity lookup. Existing write policy, exact provider certification, protected dynamic binding, parity and layer preflight remain unchanged. Native FAQ nested accordion fixtures and duplicate/unknown structural identity rejection exercised; no live document write.",
       "execution_note": "Isolated control discovery and heading policy fixtures, parity source contract and native FAQ lifecycle/stylesheet transition tests passed; actual saved template edits and final CI pending.",
       "prior_source_blob_sha": "0f8294ca46ab3612336e5fd23ed22dbbbc6dfebb"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-market-preferences.php",
+      "source_blob_sha": "7388b62b3927cf82a4ceb4762ae60c214e6fae64",
+      "prior_source_blob_sha": "bb17f969253441c90f02389163de95cdf8e52515",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/native-wcml-preference-actor-hermetic.php",
+        "tests/test_native_wcml_preference_continuity.py",
+        "tests/switchers/test-market-compatibility.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Display language validation uses enabled WPML languages independently of market targeting. Approved profile validation and current-actor user meta binding remain intact; incompatible market selection is cleared on native language change. Anonymous, authenticated and invalid input fixtures exercise independent sessions.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no new commercial or operational authority, release approval or production certification.",
+      "execution_note": "Local actor isolation fixture 10/10, market compatibility 9/9 and native WCML regression passed. Central staging HTTP 24 language/currency combinations qualified; target environments and final CI pending."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e6707078b8e90ae222eb9526e062d2864029b056",
+      "prior_source_blob_sha": "515c5ec3594d300dee8fde8195b269e4d4f81fa3",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_native_wcml_preference_continuity.py",
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact 0.4.176 bootstrap registers only the existing native WCML preference callback for the exact currency switch AJAX action; foreign request scope bootstrap and early return remain unchanged. Historical source ancestry reconstructed byte for byte.",
+      "coverage_reuse_rationale": "Existing controls remain binding; no new commercial or operational authority, release approval or production certification.",
+      "execution_note": "Local exact AJAX registration and historical ancestry tests passed; independent CI and package qualification remain required."
     }
   ],
   "code_change_rules": {
