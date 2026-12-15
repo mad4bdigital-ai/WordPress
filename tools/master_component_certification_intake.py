@@ -6,11 +6,13 @@ import importlib.util
 import json
 import re
 import subprocess
+import shutil
+import tempfile
 from pathlib import Path
 import zipfile
 
 from tools.independent_component_handoff import bind, header
-from tools.component_release_evidence import PACKAGE_CHECK
+from tools.component_release_evidence import PACKAGE_CHECK, download, unique_file
 
 REVIEW = Path(__file__).with_name('mad4b-cross-plugin-certification-review.py')
 spec = importlib.util.spec_from_file_location('cross_plugin_certification_review', REVIEW)
@@ -135,7 +137,8 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
             continue
         if (not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
                 or not isinstance(row, dict)
-                or not re.fullmatch(r'(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)', row.get('version') or '')):
+                or not isinstance(row.get('version'), str)
+                or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', row['version'])):
             raise ValueError('invalid component identity')
         version = row['version']
         package = packages_dir / f'{slug}-{version}.zip'
@@ -163,12 +166,46 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
         'mutation_performed': False,
     }
 
+def retrieve_master_packages(verdict, destination):
+    """Retrieve original ordinary-component ZIPs from the exact verdict run.
+    Only call from the canonical Master workflow after successful verdict.
+    The caller must run prepare_all before attestation or publication.
+    """
+    rows = json.loads(Path(verdict).read_text())['component_release_evidence']
+    source = json.loads(Path(verdict).read_text())['source_commit_sha']
+    if not re.fullmatch(r'[a-f0-9]{40}', source):
+        raise ValueError('invalid source SHA')
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=False)
+    specialized = {'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge'}
+    by_run = {}
+    for slug, row in sorted(rows.items()):
+        if slug in specialized:
+            continue
+        version = row.get('version', '')
+        run_id = row.get('workflow_run_id')
+        if (not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
+                or not isinstance(version, str)
+                or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
+                or type(run_id) is not int or run_id < 1
+                or row.get('source_commit_sha') != source):
+            raise ValueError('invalid component retrieval identity')
+        by_run.setdefault(run_id, []).append(f'{slug}-{version}.zip')
+    for run_id, names in sorted(by_run.items()):
+        with tempfile.TemporaryDirectory(prefix='original-master-packages-') as tmp:
+            download(run_id, 'mad4b-changed-plugin-packages-' + source, Path(tmp))
+            for name in names:
+                shutil.copyfile(unique_file(Path(tmp), name), destination / name)
+    return sum(map(len, by_run.values()))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--repo', type=Path, default=Path.cwd())
     for key in ('registry','package','packages-dir'):
         p.add_argument('--' + key, type=Path)
     p.add_argument('--verdict', type=Path, required=True)
+    p.add_argument('--retrieve-original-packages', action='store_true')
     for key in ('master','verdict-digest'):
         p.add_argument('--' + key, required=True)
     for key in ('slug','source','version'):
@@ -178,9 +215,15 @@ def main():
     if a.packages_dir:
         if any(manual):
             p.error('--packages-dir cannot be combined with single-package arguments')
+        if a.retrieve_original_packages:
+            if hashlib.sha256(a.verdict.read_bytes()).hexdigest() != a.verdict_digest:
+                p.error('verdict digest mismatch')
+            retrieve_master_packages(a.verdict, a.packages_dir)
         print(json.dumps(prepare_all(a.repo, a.packages_dir, a.verdict, master=a.master,
                                     verdict_digest=a.verdict_digest), sort_keys=True))
         return
+    if a.retrieve_original_packages:
+        p.error('--retrieve-original-packages requires --packages-dir')
     if not all(manual):
         p.error('single-package mode requires registry, package, slug, source and version')
     print(json.dumps(prepare(a.repo, a.registry, a.package, a.verdict, slug=a.slug,
