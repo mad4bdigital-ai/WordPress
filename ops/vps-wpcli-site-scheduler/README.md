@@ -78,3 +78,12 @@ complete samples. Missing data is unknown. These observed totals do not
 establish peak rates, future workload bounds or verified available disk
 capacity. Neither helper replaces admission or authorizes dispatch. No
 completion hook or I/O accounting drop-in has been installed by this PR.
+
+`adaptive_hook_review.py` produces an exact-preimage candidate for the
+accounting and completion hook of each eligible existing optional service.
+It checks loaded oneshot identity, root execution, journal output, daemon
+reload state and hashes the existing fragment and drop-ins. It does not
+install the helper, change systemd, or start any unit. Before a real rollout,
+review helper ownership and imports, recheck all preimages and effective
+configuration under the deployment lock, and independently verify the
+appended hook and journal records.
