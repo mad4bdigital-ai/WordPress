@@ -1150,7 +1150,7 @@ final class WPML_Meta_ID_Mapper_UI {
         exit;
     }
 
-    public function filter_wpml_copied_value($copied_value, $target_post_id, $source_post_id, $meta_key) {
+    public function filter_wpml_copied_value($copied_value, $source_post_id, $target_post_id, $meta_key) {
         if (!defined('ICL_SITEPRESS_VERSION')) {
             return $copied_value;
         }
@@ -2769,8 +2769,11 @@ add_action('plugins_loaded', function () {
         return;
     }
     new WPML_Meta_ID_Mapper_UI();
+    $event_sync = new WPML_Meta_ID_Mapper_Event_Sync();
+    $event_sync->boot();
 }, 20);
 
+require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-event-sync.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery-ui.php";
 add_action("plugins_loaded", ["WPML_Meta_ID_Mapper_Source_Recovery_UI", "boot"], 25);
