@@ -4,10 +4,13 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
+import subprocess
 from pathlib import Path
 import zipfile
 
 from tools.independent_component_handoff import bind, header
+from tools.component_release_evidence import PACKAGE_CHECK
 
 REVIEW = Path(__file__).with_name('mad4b-cross-plugin-certification-review.py')
 spec = importlib.util.spec_from_file_location('cross_plugin_certification_review', REVIEW)
@@ -107,6 +110,16 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
             or doc.get('repository_governance_ready') is not True
             or doc.get('production_authorized') is not False):
         raise ValueError('master verdict not eligible for review')
+    source = doc.get('source_commit_sha', '')
+    if any(not isinstance(x, str) or not re.fullmatch(r'[a-f0-9]{40}', x) for x in (source, master)):
+        raise ValueError('invalid Master source identity')
+    observed = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'refs/remotes/origin/master'], text=True).strip()
+    if observed != master or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', source, master], capture_output=True).returncode:
+        raise ValueError('stale Master or non-Master source')
+    checks = doc.get('critical_checks')
+    if (not isinstance(checks, dict) or not checks or len(checks) != doc.get('critical_check_count')
+            or any(not isinstance(c, dict) or c.get('status') != 'completed' or c.get('conclusion') != 'success' for c in checks.values())):
+        raise ValueError('critical check inventory not green')
     rows = doc.get('component_release_evidence')
     errors = doc.get('component_release_errors', {})
     if not isinstance(rows, dict) or not isinstance(errors, dict):
@@ -114,7 +127,8 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
     specialized = {'mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge'}
     if set(errors) - specialized:
         raise ValueError('unresolved component release evidence errors')
-    import re
+    if set(rows) - specialized and PACKAGE_CHECK not in checks:
+        raise ValueError('exact package check missing')
     result = {}
     for slug, row in sorted(rows.items()):
         if slug in specialized:
@@ -134,7 +148,7 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
             if len(entries) > review.MAX_ENTRIES or sum(x.file_size for x in entries) > review.MAX_UNCOMPRESSED:
                 raise ValueError('archive inventory exceeds review budget')
         handoff = bind(repo, package, verdict, slug=slug,
-                       source=doc['source_commit_sha'], master=master,
+                       source=source, master=master,
                        version=version, verdict_digest=verdict_digest)
         result[slug] = handoff
     return {
