@@ -55,23 +55,51 @@ class MAD4B_SCP_Remote_Operation_Parity {
         ++$GLOBALS['remote_scans']; return array( 'ready' => false, 'operation_count' => 12, 'rejected_registration_count' => 4 );
     }
 }
+function get_plugins() {
+    ++$GLOBALS['plugin_scans'];
+    return array( 'fixture/main.php'=>array('Version'=>'1.2.3'), 'other.php'=>array('Version'=>'4.0') );
+}
+function get_mu_plugins() { return array( 'legacy.php'=>array('Version'=>'0.1') ); }
+function is_plugin_active( $file ) { return 'fixture/main.php' === $file; }
+class MAD4B_SCP_Cross_Plugin_Deployment {
+    public static function sources() {
+        if ( ! empty( $GLOBALS['source_fault'] ) ) throw new RuntimeException('fixture unavailable');
+        return array( 'fixture'=>array('plugin_file'=>'fixture/main.php','provider_id'=>'fixture',
+            'candidate_artifact_version'=>'1.2.4','candidate_source_commit_sha'=>str_repeat('a',40),
+            'package_certification'=>'pending'), 'absent'=>array('plugin_file'=>'absent/main.php') );
+    }
+}
+class MAD4B_Module_Registry_Admin_V1 {
+    public static function rows() { return array( array('family'=>'mad4b-platform','name'=>'owner.php',
+        'loaded'=>true,'file_present'=>true,'phase'=>'MU bootstrap') ); }
+}
+class MAD4B_SCP_Dynamic_Provider_Contract {
+    public static function observe() {
+        ++$GLOBALS['provider_scans'];
+        return array('state'=>'PARTIAL_OR_CONFLICTED','authorizing'=>false,
+            'manifests'=>array(array('provider_id'=>'fixture','manifest_presence_authorizes'=>false)),
+            'raw_count'=>3,'invalid_count'=>0,'duplicate_count'=>1,'conflicting_provider_ids'=>array('conflict'));
+    }
+}
 require __DIR__ . '/../includes/class-mad4b-scp-capability-source-inventory.php';
 $assert = static function ( $v, $message ) { if ( ! $v ) throw new RuntimeException( $message ); };
 $GLOBALS['fixture_can_read'] = true;
 $GLOBALS['operation_scans'] = $GLOBALS['skill_scans'] = $GLOBALS['remote_scans'] = $GLOBALS['adapter_scans'] = 0;
+$GLOBALS['plugin_scans'] = $GLOBALS['provider_scans'] = 0;
 $x = MAD4B_SCP_Capability_Source_Inventory::inspect();
-$assert( ! is_wp_error( $x ) && 'summary' === $x['mode'] && 6 === $x['source_count'], 'Summary source registry incomplete' );
+$assert( ! is_wp_error( $x ) && 'summary' === $x['mode'] && 8 === $x['source_count'], 'Summary source registry incomplete' );
 $assert( 0 === $GLOBALS['operation_scans'] && 0 === $GLOBALS['skill_scans'] && 0 === $GLOBALS['remote_scans'] && 0 === $GLOBALS['adapter_scans'], 'Summary triggered costly provider census' );
 $assert( $x['sources'][0]['coverage_state'] === 'NOT_INSPECTED', 'Summary claimed unverified coverage' );
+$assert( 0 === $GLOBALS['plugin_scans'] && 0 === $GLOBALS['provider_scans'], 'Summary scanned plugin/provider inventories' );
 $rows = array();
-foreach ( array( 'wordpress_abilities', 'operation_registry', 'managed_skills', 'remote_operation_parity', 'runtime_adapter_declarations', 'host_authorized_external_federation' ) as $name ) {
+foreach ( array( 'wordpress_abilities', 'operation_registry', 'managed_skills', 'remote_operation_parity', 'runtime_adapter_declarations', 'host_authorized_external_federation', 'plugin_runtime_ownership', 'dynamic_provider_manifests' ) as $name ) {
     $detail = MAD4B_SCP_Capability_Source_Inventory::inspect( array( 'source_id' => $name ) );
     $assert( ! is_wp_error( $detail ) && 1 === $detail['source_count'], 'Detail must inspect exactly one source' );
     $rows[] = $detail['sources'][0];
 }
 $assert( 1 === $GLOBALS['operation_scans'] && 1 === $GLOBALS['skill_scans'] && 1 === $GLOBALS['remote_scans'], 'Selected providers scanned more than once' );
 $x['sources'] = $rows;
-$assert( ! is_wp_error( $x ) && $x['source_count'] === 6 && count( $x['sources'] ) === 6, 'Missing a registered source family' );
+$assert( ! is_wp_error( $x ) && $x['source_count'] === 8 && count( $x['sources'] ) === 8, 'Missing a registered source family' );
 $lookup = array();
 foreach ( $x['sources'] as $row ) $lookup[$row['source_id']] = $row;
 $assert( $lookup['wordpress_abilities']['observed_count'] === 2, 'WordPress source count was omitted' );
@@ -98,6 +126,24 @@ $assert( $lookup['remote_operation_parity']['coverage_state'] === 'PARTIAL_OR_RE
 $assert( $lookup['host_authorized_external_federation']['coverage_state'] === 'EXTERNAL_ATTESTATION_REQUIRED', 'Unconnected external federation was invented' );
 $assert( !$x['complete_federation_proven'] && !$x['mutation_performed'], 'Source inventory claimed authorization' );
 $assert( is_wp_error( MAD4B_SCP_Capability_Source_Inventory::inspect( array( 'source_id' => 'unknown' ) ) ), 'Unknown source was silently accepted' );
+$owner = $lookup['plugin_runtime_ownership'];
+$assert( 3 === $owner['observed_count'] && 1 === $owner['module_count'] && 1 === $GLOBALS['plugin_scans'], 'Installed plugins, MU and module owners must be separately observed' );
+$plugin_rows = array_column( $owner['plugins'], null, 'plugin_file' );
+$assert( $plugin_rows['fixture/main.php']['source_ids'] === array('fixture') && $plugin_rows['other.php']['source_ids'] === array()
+    && true === $plugin_rows['fixture/main.php']['active'] && null === $plugin_rows['legacy.php']['active']
+    && null === $plugin_rows['fixture/main.php']['runtime_loaded'], 'Activation, source and runtime ownership were conflated' );
+$decl = array_column( $owner['source_declarations'], null, 'source_id' );
+$assert( false === $decl['absent']['installed_observed'] && '1.2.4' === $decl['fixture']['candidate_version']
+    && false === $owner['retirement_authorized'] && false === $owner['complete_runtime_ownership_proven'], 'Declaration cannot certify installation or retirement' );
+$provider = $lookup['dynamic_provider_manifests'];
+$assert( 1 === $GLOBALS['provider_scans'] && 1 === $provider['observed_count'] && 'PARTIAL_OR_UNCLASSIFIED' === $provider['coverage_state']
+    && array('conflict') === $provider['conflicting_provider_ids'] && false === $provider['complete_provider_coverage_proven'], 'Canonical provider conflicts must remain visible' );
+$GLOBALS['source_fault'] = true;
+$fault = MAD4B_SCP_Capability_Source_Inventory::inspect( array('source_id'=>'plugin_runtime_ownership') )['sources'][0];
+$assert( 'PARTIAL_OR_UNAVAILABLE' === $fault['coverage_state'] && 3 === $fault['observed_count']
+    && in_array('cross_plugin_sources',$fault['unavailable_observations'],true), 'Source fault lost independent plugin evidence' );
+$GLOBALS['source_fault'] = false;
+echo "PASS unified plugin ownership and canonical provider observations; no authorization\n";
 $GLOBALS['binding_reads'] = 0;
 $scans_before = $GLOBALS['adapter_scans'];
 $selected = MAD4B_SCP_Capability_Source_Inventory::inspect( array(

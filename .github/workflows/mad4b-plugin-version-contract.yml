@@ -28,6 +28,8 @@ jobs:
           persist-credentials: false
       - name: Validate exact-ref repository reconciliation evidence
         run: python3 -m unittest discover -s tests -p 'test_repository_branch_inventory.py' -v
+      - name: Validate unified plugin ownership and provider inventory
+        run: php wp-content/plugins/mad4b-site-control-plane/tests/unified-capability-sources-runtime.php
       - name: Validate MAD4B plugin version headers
         run: python3 -m unittest discover -s tests -p 'test_mad4b_plugin_numeric_versions.py' -v
       - name: Validate Platform brand schema registration

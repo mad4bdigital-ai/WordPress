@@ -24,7 +24,8 @@ final class MAD4B_SCP_Capability_Source_Inventory {
         // Summary never traverses expensive provider registries. Detail is
         // explicit and limited to one trusted source per call.
         $known = array( 'wordpress_abilities', 'operation_registry', 'managed_skills',
-            'remote_operation_parity', 'runtime_adapter_declarations', 'host_authorized_external_federation' );
+            'remote_operation_parity', 'runtime_adapter_declarations', 'host_authorized_external_federation',
+            'plugin_runtime_ownership', 'dynamic_provider_manifests' );
         $selected = isset( $input['source_id'] ) ? $input['source_id'] : '';
         if ( ! is_string( $selected ) || ( '' !== $selected && ! in_array( $selected, $known, true ) ) )
             return new WP_Error( 'mad4b_capability_inventory_source_invalid', 'Unknown capability source.' );
@@ -104,6 +105,11 @@ final class MAD4B_SCP_Capability_Source_Inventory {
                 'read_only' => true, 'mutation_performed' => false, 'authority_effect' => 'none',
             );
         }
+        if ( 'plugin_runtime_ownership' === $selected || 'dynamic_provider_manifests' === $selected ) {
+            $sources[0] = 'plugin_runtime_ownership' === $selected
+                ? self::plugin_ownership() : self::dynamic_provider_inventory();
+        }
+
         $ability_names = null;
         if ( 'wordpress_abilities' === $selected ) {
             try {
@@ -218,6 +224,125 @@ final class MAD4B_SCP_Capability_Source_Inventory {
             'no_implicit_external_connector_access' => true, 'read_only' => true,
             'mutation_performed' => false, 'authority_effect' => 'none',
         );
+    }
+
+    /** Project existing plugin inventories; do not activate or certify any component. */
+    private static function plugin_ownership() {
+        $plugins = array(); $modules = array(); $declarations = array(); $unknown = array();
+        try {
+            if ( ! function_exists( 'get_plugins' ) && is_readable( ABSPATH . 'wp-admin/includes/plugin.php' ) )
+                require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            foreach ( array( 'plugin' => 'get_plugins', 'mu_plugin' => 'get_mu_plugins' ) as $kind => $reader ) {
+                if ( ! function_exists( $reader ) ) { $unknown[] = $kind; continue; }
+                try {
+                    $items = $reader();
+                    if ( ! is_array( $items ) ) { $unknown[] = $kind; continue; }
+                    foreach ( $items as $file => $header ) {
+                        if ( ! is_string( $file ) || ! is_array( $header ) ||
+                            ! preg_match( '#^[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*\.php$#D', $file ) ||
+                            in_array( '..', explode( '/', $file ), true ) ) {
+                            $unknown[] = $kind . '_invalid_identity'; continue;
+                        }
+                        $active = null;
+                        if ( 'plugin' === $kind && function_exists( 'is_plugin_active' ) )
+                            $active = (bool) is_plugin_active( $file );
+                        $plugins[$kind . ':' . $file] = array(
+                            'plugin_file' => $file, 'kind' => $kind,
+                            'version' => is_string( $header['Version'] ?? null ) ? $header['Version'] : null,
+                            'active' => $active, 'runtime_loaded' => null,
+                            'source_ids' => array(), 'authorizing' => false,
+                        );
+                    }
+                } catch ( Throwable $error ) { $unknown[] = $kind; }
+            }
+        } catch ( Throwable $error ) { $unknown[] = 'wordpress_plugin_inventory'; }
+        try {
+            if ( ! is_callable( array( 'MAD4B_SCP_Cross_Plugin_Deployment', 'sources' ) ) )
+                $unknown[] = 'cross_plugin_sources';
+            else {
+                $rows = MAD4B_SCP_Cross_Plugin_Deployment::sources();
+                if ( ! is_array( $rows ) || ! $rows ) $unknown[] = 'cross_plugin_sources';
+                else foreach ( $rows as $id => $row ) {
+                    if ( ! is_string( $id ) || ! is_array( $row ) || ! is_string( $row['plugin_file'] ?? null ) ) {
+                        $unknown[] = 'invalid_source_declaration'; continue;
+                    }
+                    $key = 'plugin:' . $row['plugin_file'];
+                    $declarations[$id] = array(
+                        'source_id' => $id, 'plugin_file' => $row['plugin_file'],
+                        'provider_id' => $row['provider_id'] ?? null,
+                        'repository' => $row['repository'] ?? null,
+                        'candidate_version' => $row['candidate_artifact_version'] ?? null,
+                        'candidate_commit' => $row['candidate_source_commit_sha'] ?? null,
+                        'certified_version' => $row['artifact_version'] ?? null,
+                        'certified_commit' => $row['source_commit_sha'] ?? null,
+                        'package_certification' => $row['package_certification'] ?? null,
+                        'installed_observed' => isset( $plugins[$key] ),
+                        'authorizing' => false,
+                    );
+                    if ( isset( $plugins[$key] ) ) $plugins[$key]['source_ids'][] = $id;
+                }
+            }
+        } catch ( Throwable $error ) { $unknown[] = 'cross_plugin_sources'; }
+        try {
+            if ( ! is_callable( array( 'MAD4B_Module_Registry_Admin_V1', 'rows' ) ) )
+                $unknown[] = 'platform_module_registry';
+            else {
+                $rows = MAD4B_Module_Registry_Admin_V1::rows();
+                if ( ! is_array( $rows ) || ! $rows ) $unknown[] = 'platform_module_registry';
+                else foreach ( $rows as $row ) {
+                    if ( ! is_array( $row ) || ! is_string( $row['family'] ?? null ) ||
+                        ! is_string( $row['name'] ?? null ) || ! is_bool( $row['loaded'] ?? null ) ) {
+                        $unknown[] = 'invalid_module_observation'; continue;
+                    }
+                    $modules[] = array(
+                        'family' => $row['family'], 'name' => $row['name'],
+                        'group' => $row['group'] ?? null, 'phase' => $row['phase'] ?? null,
+                        'loaded' => $row['loaded'], 'file_present' => $row['file_present'] ?? null,
+                        'feature_enabled' => $row['feature_enabled'] ?? null,
+                        'authorizing' => false,
+                    );
+                }
+            }
+        } catch ( Throwable $error ) { $unknown[] = 'platform_module_registry'; }
+        ksort( $plugins, SORT_STRING ); ksort( $declarations, SORT_STRING );
+        foreach ( $plugins as &$plugin ) sort( $plugin['source_ids'], SORT_STRING );
+        unset( $plugin );
+        usort( $modules, static function ( $a, $b ) { return strcmp( $a['family'] . ':' . $a['name'], $b['family'] . ':' . $b['name'] ); } );
+        $unknown = array_values( array_unique( $unknown ) ); sort( $unknown, SORT_STRING );
+        $result = self::source( 'plugin_runtime_ownership', $unknown ? 'PARTIAL_OR_UNAVAILABLE' : 'INVENTORIED_NOT_CERTIFIED',
+            count( $plugins ), 'Installed plugin headers, reviewed source declarations and existing module observations are distinct evidence; no execution or retirement grant.' );
+        $result['plugins'] = array_values( $plugins );
+        $result['source_declarations'] = array_values( $declarations );
+        $result['modules'] = $modules;
+        $result['unavailable_observations'] = $unknown;
+        $result['module_count'] = count( $modules );
+        $result['complete_runtime_ownership_proven'] = false;
+        $result['retirement_authorized'] = false;
+        return $result;
+    }
+
+    /** Reuse the canonical provider contract, including its conflict quarantine. */
+    private static function dynamic_provider_inventory() {
+        $graph = null;
+        try {
+            if ( is_callable( array( 'MAD4B_SCP_Dynamic_Provider_Contract', 'observe' ) ) )
+                $graph = MAD4B_SCP_Dynamic_Provider_Contract::observe();
+        } catch ( Throwable $error ) { $graph = null; }
+        $valid = is_array( $graph ) && is_array( $graph['manifests'] ?? null ) &&
+            in_array( $graph['state'] ?? '', array( 'OBSERVED_DECLARATIONS', 'PARTIAL_OR_CONFLICTED' ), true ) &&
+            false === ( $graph['authorizing'] ?? null );
+        $result = self::source( 'dynamic_provider_manifests',
+            ! $valid ? 'UNAVAILABLE' : ( 'OBSERVED_DECLARATIONS' === $graph['state']
+                ? 'INVENTORIED_NOT_CERTIFIED' : 'PARTIAL_OR_UNCLASSIFIED' ),
+            $valid ? count( $graph['manifests'] ) : null,
+            'Canonical provider declarations and conflict evidence, not live compatibility or execution authority.' );
+        if ( $valid ) {
+            $result['providers'] = $graph['manifests'];
+            foreach ( array( 'raw_count', 'invalid_count', 'duplicate_count', 'conflicting_provider_ids' ) as $field )
+                $result[$field] = $graph[$field] ?? null;
+        }
+        $result['complete_provider_coverage_proven'] = false;
+        return $result;
     }
 
     /** Registry observations are tri-state; unknown is never proof of absence. */

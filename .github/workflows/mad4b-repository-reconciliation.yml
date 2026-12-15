@@ -6,6 +6,9 @@ on:
       - 'tests/test_repository_branch_inventory.py'
       - '.github/workflows/mad4b-repository-reconciliation.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
