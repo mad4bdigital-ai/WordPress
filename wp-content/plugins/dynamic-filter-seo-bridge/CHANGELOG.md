@@ -11,6 +11,7 @@
 - Align native AJAX AND child-term behavior and reject duplicate operator markers; count parity checked against real Central Query Builder data in six languages for single- and dual-taxonomy combinations.
 - Separate mixed native route segments from taxonomy terms; keep unqualified date, meta, sort and pagination count states non-authorizing.
 - Preserve public canonical commerce Date Intent query parameters and legacy travel_date across WPML locale transitions, without copying unrelated parameters or stale pagination; provider-side validation remains unchanged.
+- Use the native Commerce date eligibility projection for qualified canonical date counts; intersect exact localized eligible tour IDs with the existing Query Builder. Reject stale, unsupported and synthetic state; keep date counts presentation-only.
 
 ## 0.4.24 — Archive presentation latency and Elementor ownership
 
