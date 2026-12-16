@@ -8,6 +8,7 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 	const CONTRACT = 'mad4b.mcp-peer-governance.v2';
 	const MAX_SERVERS = 100;
 	const MAX_TOOLS_PER_SERVER = 500;
+	const MAX_EXPECTED_TOOLS_PER_SERVER = 1024;
 	const MAX_RISK_DETAILS = 100;
 	const MAX_FOREIGN_ROUTES = 100;
 	const MAX_FOREIGN_PLUGINS = 100;
@@ -21,7 +22,9 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 			return self::MAX_TOOLS_PER_SERVER;
 		}
 		$registered = wp_get_abilities();
-		return is_array( $registered ) ? max( self::MAX_TOOLS_PER_SERVER, count( $registered ) ) : self::MAX_TOOLS_PER_SERVER;
+		return is_array( $registered )
+			? min( self::MAX_EXPECTED_TOOLS_PER_SERVER, max( self::MAX_TOOLS_PER_SERVER, count( $registered ) ) )
+			: self::MAX_TOOLS_PER_SERVER;
 	}
 
 	public static function mutation_guard() {
@@ -320,6 +323,17 @@ final class MAD4B_SCP_MCP_Peer_Governance {
         return $found;
     }
 	/**
+	 * Match only exact reviewed UAEL Settings_Api source snapshots.
+	 */
+	private static function is_reviewed_uael_source_digest( $digest ) {
+		return is_string( $digest ) && in_array( $digest, array(
+			'86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1',
+			// UAEL Settings_Api with manage_options and REST nonce checks in the permission callback.
+			'965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8',
+		), true );
+	}
+
+	/**
 	 * UAEL 1.45.4 administration routes, not a JSON-RPC transport. Require
 	 * exact reviewed source, method registration and disabled AI surfaces.
 	 * Any provider upgrade, changed callback or enabled surface remains foreign.
@@ -335,11 +349,7 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 		$source = realpath( WP_PLUGIN_DIR . '/ultimate-elementor/includes/admin/settings-api.php' );
 		if ( false === $source || ! is_readable( $source ) || ! class_exists( 'Settings_Api', false ) ) return false;
 		$digest = hash_file( 'sha256', $source );
-		if ( ! is_string( $digest ) || ! in_array( $digest, array(
-			'86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1',
-			// UAEL Settings_Api with manage_options and REST nonce checks in the permission callback.
-			'965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8',
-		), true ) ) return false;
+		if ( ! self::is_reviewed_uael_source_digest( $digest ) ) return false;
 		$remaining = $routes[ $route ];
 		foreach ( $definition as $key => $endpoint ) {
 			if ( ! is_int( $key ) ) continue;
@@ -550,4 +560,3 @@ final class MAD4B_SCP_MCP_Peer_Governance {
 		);
 	}
 }
-
