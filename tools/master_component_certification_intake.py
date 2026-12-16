@@ -626,6 +626,7 @@ def historical_intake(repo, *, master, export_dir=None):
         packages = {}
         for slug, candidate in sorted(candidates.items()):
             source, version = candidate['source'], candidate['version']
+            phase = 'verdict_run_lookup'
             try:
                 if source not in verdicts:
                     pages = github_api('actions/workflows/mad4b-release-verdict.yml/runs?head_sha='
@@ -634,10 +635,12 @@ def historical_intake(repo, *, master, export_dir=None):
                     if len(runs) != 1:
                         raise ValueError('historical verdict run missing or ambiguous')
                     run_id = exact_historical_run(runs[0], source, 'mad4b-release-verdict.yml')
+                    phase = 'verdict_artifact_fetch'
                     target = root / ('verdict-' + source)
                     target.mkdir()
                     artifact = fetch_historical_artifact(run_id, 'mad4b-release-verdict-' + source, target)
                     verdicts[source] = (unique_file(target, 'MAD4B-RELEASE-VERDICT.json'), artifact)
+                phase = 'verdict_component_lookup'
                 verdict, verdict_artifact = verdicts[source]
                 row = json.loads(verdict.read_text())['component_release_evidence'][slug]
                 run_id = row['workflow_run_id']
@@ -645,18 +648,22 @@ def historical_intake(repo, *, master, export_dir=None):
                     raise ValueError('invalid historical package run')
                 key = (source, run_id)
                 if key not in packages:
+                    phase = 'package_run_lookup'
                     pages = github_api(f'actions/runs/{run_id}')
                     if len(pages) != 1 or exact_historical_run(
                             pages[0], source, 'mad4b-plugin-version-packages.yml') != run_id:
                         raise ValueError('historical package workflow mismatch')
+                    phase = 'package_artifact_fetch'
                     target = root / ('packages-' + source + '-' + str(run_id))
                     target.mkdir()
                     artifact = fetch_historical_artifact(run_id, 'mad4b-changed-plugin-packages-' + source, target)
                     packages[key] = (target, artifact)
+                phase = 'package_identity_check'
                 target, package_artifact = packages[key]
                 package = unique_file(target, f'{slug}-{version}.zip')
                 if hashlib.sha256(package.read_bytes()).hexdigest() != candidate['archive_sha256']:
                     raise ValueError('historical package differs from Master pin')
+                phase = 'source_review'
                 result = prepare(repo, registry, package, verdict, slug=slug, source=source,
                                  master=master, version=version,
                                  verdict_digest=hashlib.sha256(verdict.read_bytes()).hexdigest())
@@ -664,6 +671,7 @@ def historical_intake(repo, *, master, export_dir=None):
                                  'verdict_artifact': verdict_artifact, 'package_artifact': package_artifact,
                                  'handoff': result['handoff'], 'deployment_authorized': False}
                 if export_dir is not None:
+                    phase = 'export'
                     if not all(a.get('outer_digest_verified') is True for a in (verdict_artifact, package_artifact)):
                         raise ValueError('historical export requires verified original outer artifacts')
                     target = export_dir / slug
@@ -682,6 +690,7 @@ def historical_intake(repo, *, master, export_dir=None):
                     (target / 'historical-receipt.json').write_text(json.dumps(receipt, sort_keys=True))
             except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
                 results[slug] = {'state': 'HISTORICAL_INTAKE_REJECTED', 'reason': str(exc),
+                                 'phase': phase, 'source_commit_sha': source, 'version': version,
                                  'deployment_authorized': False}
     return {'contract': 'mad4b.historical-master-component-intake.v1',
             'observed_master_sha': master, 'components': results,
