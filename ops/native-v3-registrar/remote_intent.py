@@ -18,6 +18,52 @@ OPERATIONS={
     'authority.persistent.revoke':('exact_site','original305_313'),
     'site.code.atomic.install':('exact_site','original306_registered_executor'),
 }
+PERSISTENT_OPERATIONS = ('authority.persistent.activate', 'authority.persistent.revoke')
+
+def persistent_registration_observation(operation, owner):
+    """Expose registrar capability, not a delegation receipt.
+
+    Registration, revocation and use remain independent from a short-lived
+    transport intent. Never infer an active delegation from identity, a plan,
+    an SSH signature, or a caller assertion.
+    """
+    need(operation in PERSISTENT_OPERATIONS, 'PERSISTENT_OPERATION_NOT_CATALOGUED')
+    return {
+        'contract': 'mad4b.persistent-remote-registration-observation.v1',
+        'operation': operation,
+        'state': 'RECEIPT_PROVIDER_UNAVAILABLE',
+        'required_provider': OPERATIONS[operation][1],
+        'owner_identity_state': owner['state'],
+        'scope': 'exact_site',
+        'remote_intent_plan_available': True,
+        'native_signed_intent_verification_only': True,
+        'persistent_receipt_readback_implemented': False,
+        'registration_executor_verified': False,
+        'revocation_executor_verified': False,
+        'standing_grant_verified': False,
+        'registration_written': False,
+        'authorization_conferred': False,
+        'execution_dispatched': False,
+        'read_only': True,
+        'blockers': ['CENTRAL_DELEGATION_RECEIPT_PROVIDER_UNAVAILABLE'],
+    }
+
+def operation_catalog(owner):
+    return {
+        'contract': 'mad4b.remote-owner-intent-catalog.v1',
+        'owner_identity_state': owner['state'],
+        'operations': [
+            {'operation': op, 'scope': scope, 'required_provider': provider,
+             'receipt_readback_implemented': op in (EXISTING, 'owner.identity.enroll'),
+             'registration_verified': False, 'authorization_conferred': False}
+            for op, (scope, provider) in OPERATIONS.items()
+        ],
+        'persistent_registration': [
+            persistent_registration_observation(op, owner) for op in PERSISTENT_OPERATIONS
+        ],
+        'authorization_conferred': False,
+    }
+
 def sha(v):return isinstance(v,str) and re.fullmatch('[0-9a-f]{64}',v) is not None
 
 def plan(operation,destination,owner,review_digest=None):

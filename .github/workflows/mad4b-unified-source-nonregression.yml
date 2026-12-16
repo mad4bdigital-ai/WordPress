@@ -72,6 +72,9 @@ on:
       - 'tests/test_unified_branch_census_contract.py'
       - 'tests/test_unified_recent_branch_no_regression.py'
       - 'ops/dynamic-operation-registry-v1/**'
+      - 'ops/native-v3-registrar/**'
+      - 'tests/test_native_v3_*intent.py'
+      - 'tests/test_native_v3_route_boundary.py'
       - 'tests/test_native_source*.py'
       - 'tests/native_source_manifest_history_contract.py'
       - 'plugins/mad4b-wordpress/skills/**'
@@ -203,6 +206,9 @@ jobs:
           # without executing any live incident closure or signing helper.
           python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_original305*.py' -q
           python3 -m unittest discover -s tests -p 'test_native_original305_incident_*.py' -q
+          # Remote registration is only an observation until its original receipt provider is verified.
+          python3 -m unittest discover -s tests -p 'test_native_v3_*intent.py' -v
+          python3 -m unittest discover -s tests -p 'test_native_v3_route_boundary.py' -v
           # Original305 non-signing observation contract; never issues Master approval.
           python3 -m unittest discover -s ops/native-source-publisher-v1 -p 'test_original305_runtime_observer_v1.py' -q
           python3 -m unittest discover -s tests -p 'test_native*original305_observer*.py' -q
