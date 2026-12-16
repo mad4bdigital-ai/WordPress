@@ -238,7 +238,7 @@ final class MAD4B_SCP_Cross_Plugin_Deployment {
             $endpoint = '/compare/' . $parts[1] . '...' . rawurlencode( $parts[0] );
         } elseif ( 'branch' === $type ) $endpoint = '/branches/' . rawurlencode( $reference );
         elseif ( 'pull_request' === $type ) $endpoint = '/pulls/' . $reference;
-        else $endpoint = '/commits/' . $reference;
+        else $endpoint = '/git/commits/' . $reference; // Exact SHA lookup; do not request the potentially enormous file/patch inventory.
         if ( ! function_exists( 'wp_safe_remote_get' ) )
             return new WP_Error( 'cross_plugin_github_client_missing', 'GitHub safe HTTP client unavailable.' );
         $response = wp_safe_remote_get( 'https://api.github.com/repos/' . $repo . $endpoint,
