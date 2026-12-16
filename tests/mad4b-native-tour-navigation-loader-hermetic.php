@@ -35,10 +35,23 @@ function wp_get_nav_menu_object($id){return new WP_Term((int)$id);}
 function get_term_by($field,$slug,$taxonomy){return new WP_Term(10);}
 function apply_filters($hook,$value,...$args){return $hook==='wpml_object_id' && $value===11?10:$value;}
 class MAD4B_Home_Reviews_Native_Visibility_V1 {public static function has_eligible_content(){return $GLOBALS['reviews']??false;}}
-class WP_Post {public $post_type='tours-and-activities';}
+class WP_Post {public $post_type='tours-and-activities';public $ID=42;}
+class WP_Query {public $is_singular=true,$queried_object_id=42,$queried_object,$post;}
+$GLOBALS['wp_the_query']=new WP_Query();
+$GLOBALS['wp_the_query']->queried_object=new WP_Post();
+$GLOBALS['wp_the_query']->post=$GLOBALS['wp_the_query']->queried_object;
 function get_queried_object(){return new WP_Post();}
 function check($ok,$name){if(!$ok)throw new \RuntimeException($name);}
 if($case==='partial'){function mad4b_is_main_tour_singular():bool{return true;}}
+if($case==='legacy-context'){
+    function mad4b_is_main_tour_singular():bool{return true;}
+    function mad4b_native_asset_v1(string $name):?array{
+        $dir=WP_PLUGIN_DIR.'/mad4b-experience/src/presentation/modules/tour-navigation/assets/';
+        return is_file($dir.$name)?['path'=>$dir.$name,'url'=>content_url('plugins/mad4b-experience/src/presentation/modules/tour-navigation/assets/'.$name)]:null;
+    }
+    function mad4b_native_navigation_asset_v1(string $name):?array{return mad4b_native_asset_v1($name);}
+}
+
 if($case==='mu-first'){
     require WP_CONTENT_DIR.'/mu-plugins/mad4b-safe-tour-context.php';
 }
@@ -57,7 +70,7 @@ if($case==='partial'){
     check(empty($GLOBALS['actions']),'late registration');
 }else{
     $state=$case==='existing'?'existing_owner':'loaded';
-    $contextState=$case==='mu-first'?'existing_owner':$state;
+    $contextState=in_array($case,['mu-first','legacy-context'],true)?'existing_owner':$state;
     check($s===['context'=>$contextState,'itinerary'=>$state,'contents'=>$state],'owner status '.json_encode($s));
     if(in_array($case,['mu-first','native-first'],true)){
         $before=(new ReflectionFunction('mad4b_is_main_tour_singular'))->getFileName();
@@ -82,6 +95,7 @@ if($case==='partial'){
     check($m->names===['mad4b-itinerary-route','mad4b-tour-contents'],'native registrations');
     check(isset($GLOBALS['shortcodes']['mad4b_itinerary_route']),'legacy shortcode');
     check(mad4b_is_main_tour_singular(),'tour context');
+    check(function_exists('mad4b_main_tour_post_v1')&&mad4b_main_tour_post_v1()?->ID===42,'post context available even with earlier owner');
     $loader='MAD4B_Tour_Contents_Widget_Loader';
     check($loader::section_availability(42,'prices')===false,'empty rates');
     $GLOBALS['rates']=[7];

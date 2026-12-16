@@ -22,7 +22,13 @@ final class MAD4B_Native_Tour_Navigation_Loader_V1 {
     public static function boot(): void {
         $context = ['mad4b_is_main_tour_singular','mad4b_native_asset_v1','mad4b_native_navigation_asset_v1'];
         $count = count(array_filter($context, 'function_exists'));
-        if ($count === count($context)) self::$results['context'] = 'existing_owner';
+        if ($count === count($context)) {
+            // Older complete compatibility owners may predate the post-returning
+            // context accessor. Load only its missing guarded declaration.
+            if (!function_exists('mad4b_main_tour_post_v1') && self::available('mad4b-safe-tour-context.php'))
+                require_once __DIR__ . '/mad4b-safe-tour-context.php';
+            self::$results['context'] = 'existing_owner';
+        }
         elseif ($count !== 0) self::$results['context'] = 'partial_existing_owner';
         elseif (!self::available('mad4b-safe-tour-context.php'))
             self::$results['context'] = 'file_missing';

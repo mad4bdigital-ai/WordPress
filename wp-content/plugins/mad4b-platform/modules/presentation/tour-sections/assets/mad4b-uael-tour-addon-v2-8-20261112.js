@@ -175,6 +175,22 @@
     for(const tab of [...tabs,allPhotos]){
       tab.setAttribute('aria-current',tab===active?'true':'false');
     }
+    const filter=view==='native'?selected.dataset.filter:'*';
+    const cards=[...gallery.querySelectorAll('.uael-grid-item')];
+    if(filter==='*'||(/^\.[\w-]+$/.test(filter)&&cards.some(c=>c.matches(filter)))){
+      const engine=window.jQuery?.(cards[0]?.parentElement)?.data('isotope');
+      if(engine?.arrange)engine.arrange({filter});
+      else for(const card of cards){
+        if(!card.matches(filter)){
+          if(!card.hasAttribute('data-journey-display'))card.dataset.journeyDisplay=card.style.display;
+          card.style.setProperty('display','none','important');
+        }else if(card.hasAttribute('data-journey-display')){
+          card.style.display=card.dataset.journeyDisplay;
+          delete card.dataset.journeyDisplay;
+        }
+      }
+      tabs.forEach(t=>t.classList.toggle('uael-current',t===active));
+    }
     scrollChoice(active);
   };
   all.addEventListener('click',()=>window.setTimeout(()=>mode('timeline',all),40));

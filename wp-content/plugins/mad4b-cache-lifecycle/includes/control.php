@@ -4,6 +4,14 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  const HOOK='mad4b_cache_lifecycle_verify_pending_v1';
  public static function boot(){
   add_filter('cron_schedules',static function($s){$s['mad4b_cache_five_minutes']=['interval'=>300,'display'=>'MAD4B cache verification'];return $s;});
+  // Actual Query Builder mutation events feed the existing durable observer.
+  // Ignore hook payloads; only the authoritative registry snapshot is trusted.
+  foreach(['jet-engine/query-builder/after-query-update','jet-engine/query-builder/after-query-delete'] as $hook)
+   add_action($hook,[MAD4B_Query_Definition_Observer_V1::class,'request_native_observation'],100,0);
+  // Both the native and historical MU Governor already own the update hook.
+  // Give deletion the same conservative immediate generation fence, without
+  // replacing an existing delete owner or loading a second Governor.
+  add_action('plugins_loaded',[__CLASS__,'bind_query_delete_generation'],8,0);
   // Same existing schedule; first delivery is separate from HTTP verification.
   add_action(self::HOOK,[MAD4B_Query_Definition_Observer_V1::class,'observe'],4);
   add_action(self::HOOK,[MAD4B_Query_Definition_Epochs_V1::class,'run'],4);
@@ -32,6 +40,14 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   }
  }
 
+
+ public static function bind_query_delete_generation():void {
+  $callback='mad4b_render_query_invalidate';
+  $update='jet-engine/query-builder/after-query-update';
+  $delete='jet-engine/query-builder/after-query-delete';
+  if(function_exists($callback)&&has_action($update,$callback)!==false&&has_action($delete,$callback)===false)
+   add_action($delete,$callback,40,0);
+ }
 
  public static function request_native_cdn_refresh($reason){
   if($reason!=='policy_migration')return ['state'=>'INVALID_REASON'];

@@ -201,6 +201,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial-loader-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-package-levels-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-policy-registry-v2.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-pricing-native-selection-v2.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/370-mad4b-pricing-workbench.php',
@@ -387,7 +388,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             if re.fullmatch(r'wp-content/plugins/mad4b-jetengine/modules/[^/]+/module.php',p))
         self.assertEqual(historical_modules,['functional-modes','hub'])
         self.assertEqual([m.parent.name for m in modules],
-                         ['functional-modes','hub','term-image-css-bridge'])
+                         ['field-edit','functional-modes','hub','term-image-css-bridge'])
         self.assertTrue((JET/'core/class-mad4b-jetengine-core.php').is_file())
         self.assertTrue((JET/'modules/functional-modes/class-pricing-workspace.php').is_file())
         self.assertIn("glob($root . '/*/module.php')",
@@ -397,6 +398,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
     def test_recovered_jetengine_module_behavior(self):
         for name,expected in (
             ('term-image-css-bridge-hermetic.php','PASS native term background'),
+            ('field-edit-hermetic.php','PASS term meta, resource planner reuse'),
             ('rate-season-language-context.php','PASS localized default-language calendar'),
         ):
             with self.subTest(fixture=name):

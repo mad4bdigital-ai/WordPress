@@ -28,7 +28,7 @@ require dirname(__DIR__).'/modules/commerce/native-package-commercial-loader-v1.
 $l=MAD4B_Native_Package_Commercial_Loader_V1::class;
 ck($l::bootPolicy()===['state'=>'commerce_not_selected']&&!$hooks,'presentation mode remains unchanged');
 $mode='commerce';$late=true;ck($l::bootPolicy()===['state'=>'registration_already_completed']&&!$hooks,'late policy bootstrap denied');$late=false;
-$r=$l::bootPolicy();ck(count($r)===3&&!array_diff($r,['loaded','existing_owner']),'three policy owners available before priority nine');
+$r=$l::bootPolicy();ck(count($r)===4&&!array_diff($r,['loaded','existing_owner']),'four policy owners available before priority nine');
 $c=MAD4B_Company_Package_Levels_V1::class;$p=MAD4B_Company_Policy_Registry_V2::class;$a=MAD4B_Company_Adaptive_Controls::class;
 ck($a::OWNER==='mad4b-platform'&&str_contains((new ReflectionClass($a))->getFileName(),'/mad4b-platform/'),'reuse original platform owner');
 ck(isset($p::providers()[$c::PROVIDER]),'package level provider registered after MU lifecycle');

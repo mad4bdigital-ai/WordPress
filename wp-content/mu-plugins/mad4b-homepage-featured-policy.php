@@ -7,6 +7,7 @@ if (!function_exists('mad4b_homepage_featured_terms_args')) {
     function mad4b_homepage_featured_terms_args(array $args, array $types = array()) {
         $args['taxonomy'] = array('destinations');
         $meta = isset($args['meta_query']) && is_array($args['meta_query']) ? $args['meta_query'] : array();
+        if (strtoupper((string)($meta['relation']??''))==='OR') $meta=[$meta];
         $meta['relation'] = 'AND';
         if ($types) $meta[] = array('key' => 'destination_type', 'value' => array_values($types), 'compare' => 'IN');
         $meta[] = array('key' => 'destination_public_status', 'value' => '1', 'compare' => '=');
