@@ -867,7 +867,10 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': ('Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': (
+        'Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',
+        'Authority continuity worklist: PASS',
+    ),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php': ('Authority review retention and baseline scan isolation: PASS (9 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/auto-reconcile-scenario-registry-runtime.php': ('Non-Staging no-work scenario guards: PASS (21 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php': ('browser-template-retirement-queue-runtime: PASS',),
@@ -1352,6 +1355,11 @@ def self_test():
         assert not has_assertion_pass("\n".join(incomplete) + "\n", delta_fixture)
     assert not has_assertion_pass("\n".join(reversed(delta_receipt)) + "\n", delta_fixture)
     assert not has_assertion_pass("\n".join(delta_receipt) + "\nUNEXPECTED_OUTPUT\n", delta_fixture)
+    inspection_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
+    inspection_receipt = EXACT_STANDALONE_RECEIPTS[inspection_fixture]
+    assert len(inspection_receipt) == 2
+    assert not has_assertion_pass("\n".join(inspection_receipt[:1]) + "\n", inspection_fixture)
+    assert not has_assertion_pass("\n".join(inspection_receipt) + "\nUNEXPECTED_OUTPUT\n", inspection_fixture)
     # The expanded native-owner fixture has one exact terminal receipt.
     cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
     assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)
