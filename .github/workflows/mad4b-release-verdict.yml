@@ -2175,9 +2175,16 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
           out="$RUNNER_TEMP/historical-master-components"
           mkdir -p "$out"
-          python3 -m tools.master_component_certification_intake \
+          if ! python3 -m tools.master_component_certification_intake \
             --historical-intake --historical-export-dir "$out/components" \
-            --master "$SOURCE_SHA" > "$out/intake.json"
+            --master "$SOURCE_SHA" > "$out/intake.json"; then
+            if jq -e '.contract == "mad4b.historical-master-component-intake.v1"' "$out/intake.json" >/dev/null 2>&1; then
+              jq -c '{observed_master_sha, all_candidates_verified, components: (.components | with_entries(.value |= {state, reason, deployment_authorized}))}' "$out/intake.json"
+            else
+              echo 'Historical intake failed before structured component results were available' >&2
+            fi
+            exit 1
+          fi
           count="$(jq -er '.components | length' "$out/intake.json")"
           echo "count=$count" >> "$GITHUB_OUTPUT"
       - name: Attest verified historical original bytes and source receipts
