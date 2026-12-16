@@ -37120,8 +37120,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/self-update-orphan-sha-readonly-contract.py"
+        "tests/test_control_plane_bootstrap_version_successor.py"
       ],
       "review_rationale": "Exact version-marker-only successor 0.4.189 to 0.4.190. Full byte comparison preserves archival evidence.",
       "owner_role": "Technical CI-only source review",

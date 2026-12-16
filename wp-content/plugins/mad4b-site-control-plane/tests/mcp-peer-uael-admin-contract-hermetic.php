@@ -7,10 +7,14 @@ mkdir( $dir, 0700, true );
 define( 'WP_PLUGIN_DIR', $root );
 $file = $dir . '/settings-api.php';
 register_shutdown_function( static function () use ( $file, $dir, $root ) {
-    unlink( $file ); rmdir( $dir ); rmdir( dirname( $dir ) ); rmdir( dirname( dirname( $dir ) ) ); rmdir( $root );
+    if ( is_file( $file ) ) unlink( $file ); rmdir( $dir ); rmdir( dirname( $dir ) ); rmdir( dirname( dirname( $dir ) ) ); rmdir( $root );
 } );
 $exact = isset( $argv[1] );
 if ( $exact ) {
+    if ( ! in_array( hash_file( 'sha256', $argv[1] ), array(
+        '86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1',
+        '965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8',
+    ), true ) ) throw new RuntimeException( 'Unexpected UAEL fixture revision' );
     if ( ! copy( $argv[1], $file ) ) throw new RuntimeException( 'Vendor fixture unavailable' );
 } else {
     file_put_contents( $file, '<?php class Settings_Api { public function get_mcp_settings() {} public function update_mcp_settings() {} public function get_mcp_abilities() {} public function get_items_permissions_check() { return true; } }' );
@@ -41,6 +45,8 @@ if ( $exact ) {
 }
 $check( $exact, $settings, $routes[$settings] );
 $check( $exact, $abilities, $routes[$abilities] );
+$bad = $routes[$abilities]; $bad[0]['methods'] = array( 'POST' => true ); $check( false, $abilities, $bad );
+$bad = $routes[$abilities]; $bad[0]['permission_callback'][1] = 'get_mcp_settings'; $check( false, $abilities, $bad );
 $check( false, '/uael/v1/mcp', $routes[$settings] );
 $check( false, '/uael/v1/mcp-settings-extra', $routes[$settings] );
 $bad = $routes[$settings]; $bad[0]['permission_callback'] = '__return_true'; $check( false, $settings, $bad );
