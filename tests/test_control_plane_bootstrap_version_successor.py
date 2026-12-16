@@ -628,6 +628,8 @@ class BootstrapVersionSuccessor(unittest.TestCase):
             self.assertEqual(SOURCE.read_bytes(),candidate)
             self.assertIn(b'release=0.4.191\n',(SOURCE.parent/'MAD4B-RUNTIME-BUILD.txt').read_bytes())
             self.assertIn(b'Current plugin version: **0.4.191**.',(SOURCE.parent/'README.md').read_bytes())
+            self.assertEqual(blob((SOURCE.parent/'MAD4B-RUNTIME-BUILD.txt').read_bytes()),'5bc855894d10dc1ad435b3916ad2abce26ee9b17')
+            self.assertEqual(blob((SOURCE.parent/'README.md').read_bytes()),'eca292174c25923bf78eb6efa5852dd72b3d619f')
 
     def test_unrelated_mutation_not_version_only(self):
         data=SOURCE.read_bytes()+b'\n// unreviewed addition\n'

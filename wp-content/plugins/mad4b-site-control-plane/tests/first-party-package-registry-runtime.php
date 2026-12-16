@@ -31,6 +31,12 @@ foreach($d['package_only_providers'] as $id=>$row){
     foreach(array('production_authorized'=>true,'runtime_capability_certified'=>true,'site_write_authorized'=>true,'source_commit_sha'=>str_repeat('a',40),'archive_sha256'=>str_repeat('b',64),'critical_files'=>array(),'archive_bytes'=>0) as $k=>$v){$bad=array_replace($row,array($k=>$v));check(!$validator->invoke(null,$id,$bad,$sources),'invalid package row accepted '.$k);}
     $route=MAD4B_SCP_Package_Route_Resolver::resolve($id,'staging',$packages);check($route['route']==='certified_provider_package'&&!$route['site_write_authorized']&&!$route['auto_apply_allowed'],'staging routing grants authority');
     $prod=MAD4B_SCP_Package_Route_Resolver::resolve($id,'production',$packages);check(!$prod['eligible_to_plan']&&!$prod['site_write_authorized'],'production route widened');
+    $ev_hist='mad4b-component-history-'.$id.'-'.$row['source_commit_sha'].'-'.str_repeat('c',64).'.zip';
+    $ev_direct='mad4b-component-evidence-'.$row['source_commit_sha'].'-'.str_repeat('d',64).'.zip';
+    $ev_bad='mad4b-component-untrusted-'.$row['source_commit_sha'].'-'.str_repeat('e',64).'.zip';
+    check($validator->invoke(null,$id,array_replace($row,array('evidence_asset'=>$ev_hist)),$sources),'history evidence_asset rejected');
+    check($validator->invoke(null,$id,array_replace($row,array('evidence_asset'=>$ev_direct)),$sources),'direct evidence_asset rejected');
+    check(!$validator->invoke(null,$id,array_replace($row,array('evidence_asset'=>$ev_bad)),$sources),'untrusted evidence_asset accepted');
     echo 'FIRST_PARTY_PACKAGE_ONLY: PASS '.$id.' '.count($row['critical_files']).PHP_EOL;
 }
 check(!isset($packages['unknown-component']),'unknown provider admitted');
