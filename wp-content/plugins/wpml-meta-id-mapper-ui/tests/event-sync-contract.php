@@ -13,6 +13,12 @@ class WP_Term {
     public $term_taxonomy_id;
     public $term_id;
     public function __construct($id) { $this->term_taxonomy_id = $id; $this->term_id = $id-90; }
+    public static function get_instance($id, $taxonomy = null) {
+        if (!in_array($id,[11,12,13],true) || ($taxonomy !== null && $taxonomy !== 'destinations')) return null;
+        $term = new self($id+90);
+        if (isset($GLOBALS['raw_term_taxonomy'][$id])) $term->taxonomy = $GLOBALS['raw_term_taxonomy'][$id];
+        return $term;
+    }
 }
 $GLOBALS['hooks'] = [];
 $GLOBALS['calls'] = [];
@@ -45,8 +51,8 @@ function wp_schedule_single_event($timestamp,$hook,$args) {
 function wp_is_post_revision($id) { return $id===9; }
 function wp_is_post_autosave($id) { return false; }
 function get_post($id) { return in_array($id,[1,2,9],true)?new WP_Post():null; }
-function get_term($id) { return in_array($id,[11,12,13],true)?new WP_Term($id+90):null; }
-function get_term_by($field,$id,$tax) { return in_array($id,[101,102,103],true)?new WP_Term($id):null; }
+function get_term($id) { return in_array($id,[11,12,13],true)?new WP_Term(!empty($GLOBALS['language_filtered_terms'])?101:$id+90):null; }
+function get_term_by($field,$id,$tax) { return in_array($id,[101,102,103],true)?new WP_Term(!empty($GLOBALS['language_filtered_terms'])?101:$id):null; }
 function get_term_meta($id) { return $GLOBALS['term_metadata'][$id]??[]; }
 function apply_filters($h,$value,...$args) {
     if ($h==='wpml_default_language') return 'en';
@@ -416,6 +422,8 @@ $GLOBALS['term_metadata']=[
     12=>['featured'=>['0','1'],'description'=>['French text']],
     13=>['description'=>['German text']],
 ];
+$GLOBALS['language_filtered_terms']=true;
+if (get_term(12)->term_taxonomy_id!==101 || get_term_by('term_taxonomy_id',103,'destinations')->term_taxonomy_id!==101) exit(1);
 $report=$observer->audit_term_copy_family('tax_destinations',102);
 if ($report['state']!=='copy_drift_observed' || $report['fields_checked']!==1 ||
     $report['comparisons']!==2 || $report['source_element_id']!==101 ||
@@ -423,6 +431,8 @@ if ($report['state']!=='copy_drift_observed' || $report['fields_checked']!==1 ||
     $report['write_qualified'] || $report['mutation_performed'] || $GLOBALS['calls'] ||
     $GLOBALS['scheduled_events']) exit(1);
 echo "PASS family audit finds missing Copy values without treating localized text or row order as drift\n";
+unset($GLOBALS['language_filtered_terms']);
+echo "PASS audit resolves exact translated identities despite language-filtered public term APIs\n";
 $GLOBALS['term_metadata'][13]['featured']=[''];
 $report=$observer->audit_term_copy_family('tax_destinations',101);
 if ($report['issues'][0]['state']!=='value_divergent') exit(1);
@@ -553,7 +563,7 @@ unset($GLOBALS['native_targets']);
 echo "PASS missing native translation cannot qualify a family-wide repair\n";
 $GLOBALS['native_term_mapping']=[103=>12];
 $report=$observer->audit_term_copy_family('tax_destinations',101);
-if ($report['native_scope']!=='native_term_id_mapping_conflict' || isset($report['repair_preview'])) exit(1);
+if ($report['state']!=='family_unresolved' || isset($report['repair_preview'])) exit(1);
 unset($GLOBALS['native_term_mapping']);
 echo "PASS native term-ID mismatch blocks preview issuance\n";
 $GLOBALS['native_meta_keys']=['description'];
@@ -565,4 +575,10 @@ $GLOBALS['native_meta_keys']=['featured','description','new_native_field'];
 if ($observer->verify_term_missing_preview($preview)['state']!=='family_state_changed') exit(1);
 unset($GLOBALS['native_meta_keys']);
 echo "PASS signed preview detects native configured-field inventory drift\n";
-echo "56 total event and audit contract cases passed\n";
+$GLOBALS['language_filtered_terms']=true;
+check('filtered translated metadata event cannot reverse sync',[],fn($s)=>$s->term_meta(1,12,'featured'));
+check('filtered source metadata event retains exact native scope',[['term_sync',101,false]],fn($s)=>$s->term_meta(1,11,'featured'));
+$GLOBALS['raw_term_taxonomy']=[13=>'wrong_taxonomy'];
+check('raw taxonomy conflict fails closed',[],fn($s)=>$s->term_meta(1,11,'featured'));
+unset($GLOBALS['raw_term_taxonomy'],$GLOBALS['language_filtered_terms']);
+echo "60 total event and audit contract cases passed\n";
