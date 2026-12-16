@@ -37314,6 +37314,24 @@
       "review_rationale": "Refreshed cross-plugin source pins to current Master 01b38652e7 for Control Plane 0.4.191 without granting deployment or production promotion.",
       "coverage_reuse_rationale": "Existing cross-plugin source matrix controls remain binding.",
       "execution_note": "cross-plugin-source-matrix-contract.py passed on exact head."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "source_blob_sha": "ec931c8bad1254a210a8642886232b66a76f5613",
+      "prior_source_blob_sha": "add65e85d921a43bbc5fa9af979258846b34fc93",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Reviewed disposable WordPress admin test successor from master commit 2fa344af7f exercising company operations with explicit disposable actor capability.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
