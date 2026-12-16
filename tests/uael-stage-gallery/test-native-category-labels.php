@@ -3,7 +3,10 @@
 define('ABSPATH', '/tmp/');
 function add_action(...$args) {return true;}
 function add_filter(...$args) {return true;}
-require dirname(__DIR__, 2).'/wp-content/mu-plugins/mad4b-uael-tour-gallery-addon.php';
+$root=dirname(__DIR__, 2).'/wp-content/';
+require $root.(($argv[1]??'')==='platform'
+    ?'plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-uael-tour-gallery-addon.php'
+    :'mu-plugins/mad4b-uael-tour-gallery-addon.php');
 $failures=[];
 $expect=static function(string $label, string $actual, string $expected) use (&$failures):void {
    if($actual!==$expected)$failures[]=['test'=>$label,'actual'=>$actual,'expected'=>$expected];

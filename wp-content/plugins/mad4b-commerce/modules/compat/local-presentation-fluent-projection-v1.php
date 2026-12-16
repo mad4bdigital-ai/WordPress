@@ -376,3 +376,25 @@ add_action('wp_enqueue_scripts',static function():void {
     [],$pricingAsset['version']);
  }
 },30);
+
+// Register the form's own stylesheet before wp_head. Fluent Forms guards
+// duplicate registration and retains its own footer lifecycle for events.
+add_action('wp',static function():void{
+ if(is_admin() || !is_singular('tours-and-activities') || is_feed()
+    || post_password_required() || !class_exists(\FluentForm\App\Modules\Form\Settings\FormCssJs::class)
+    || !mad4b_form6_tour_scope_selector_v1())return;
+ (new \FluentForm\App\Modules\Form\Settings\FormCssJs())->addCustomCssJs(6);
+ add_filter('fluentform/rendering_field_html_input_number',static function($html,$data,$form){
+  if((int)($form->id??0)!==6 || !is_string($html) || str_contains($html,'ff-stepper-wrap')
+     || !class_exists('WP_HTML_Tag_Processor'))return $html;
+  return preg_replace_callback('/<input\b[^>]*>/i',static function($match){
+   $tag=new WP_HTML_Tag_Processor($match[0]);
+   if(!$tag->next_tag('INPUT') || $tag->get_attribute('type')!=='number'
+      || !$tag->has_class('ff-stepper') || $tag->get_attribute('disabled')!==null
+      || $tag->get_attribute('readonly')!==null)return $match[0];
+   return '<div class="ff-stepper-wrap">'.$match[0]
+      .'<button type="button" class="ff-stepper-btn minus" aria-label="'.esc_attr__('Decrease','mad4b-commerce').'">−</button>'
+      .'<button type="button" class="ff-stepper-btn plus" aria-label="'.esc_attr__('Increase','mad4b-commerce').'">+</button></div>';
+  },$html)??$html;
+ },20,3);
+},30);

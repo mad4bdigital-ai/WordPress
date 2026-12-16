@@ -21,25 +21,38 @@ final class MAD4B_Package_Rate_Component_Contract_V1{
       return MAD4B_Package_Stage_Rate_Guard_V1::canonicalTour($tour)?:$tour;
    return (int)apply_filters('wpml_object_id',$tour,'tours-and-activities',true,'en')?:$tour;
  }
+ // Stage Guard resolves its accepted terms in the English source locale.
+ private static function canonicalDestinations(array $terms):array{
+   $ids=[];
+   foreach($terms as $term){
+     $id=(int)$term;
+     if($id<=0)continue;
+     $source=(int)apply_filters('wpml_object_id',$id,'destinations',false,'en');
+     // An unmapped term may match only its own exact ID.
+     $ids[]=$source>0?$source:$id;
+   }
+   return array_values(array_unique($ids));
+ }
  public static function ratePropertyScope(int $rate):array{
-   if(isset(self::$scopeCache[$rate]))return self::$scopeCache[$rate];
+   $cacheKey=$rate.':'.(string)apply_filters('wpml_current_language',null);
+   if(isset(self::$scopeCache[$cacheKey]))return self::$scopeCache[$cacheKey];
    $output=['contract'=>self::CONTRACT,'rate_id'=>$rate,'status'=>'not_package','verified_geo'=>false,'stage_keys'=>[],'property_ids'=>[],'legacy_rate'=>true];
-   if(get_post_type($rate)!=='tour-rates')return self::$scopeCache[$rate]=$output+['reason'=>'invalid_rate'];
+   if(get_post_type($rate)!=='tour-rates')return self::$scopeCache[$cacheKey]=$output+['reason'=>'invalid_rate'];
    $tour=(int)get_post_meta($rate,'related_tour_id',true);
    if(!$tour || !class_exists('MAD4B_Package_Stage_Rate_Guard_V1',false) ||
-      !MAD4B_Package_Stage_Rate_Guard_V1::applies($tour))return self::$scopeCache[$rate]=$output;
+      !MAD4B_Package_Stage_Rate_Guard_V1::applies($tour))return self::$scopeCache[$cacheKey]=$output;
    $output['legacy_rate']=(string)get_post_meta($rate,'_shared_generated_rate_key',true)==='';
    $source=self::original($tour);
    $plan=get_post_meta($source,'_mad4b_package_accommodation_source_plan_v1',true);
    if(!is_array($plan)||!is_array($plan['stages']??null)){
       $output['status']='source_plan_missing';
-      return self::$scopeCache[$rate]=$output;
+      return self::$scopeCache[$cacheKey]=$output;
    }
    $keys=self::ids(get_post_meta($rate,'related_properties_id',true),'properties');
    $output['property_ids']=$keys;
    if(!$keys){
       $output['status']='no_rate_property';
-      return self::$scopeCache[$rate]=$output;
+      return self::$scopeCache[$cacheKey]=$output;
    }
    $scope=[];
    foreach($plan['stages'] as $stage){
@@ -51,13 +64,13 @@ final class MAD4B_Package_Rate_Component_Contract_V1{
    }
    if(!$scope){
      $output['status']='no_mapped_accommodation_stages';
-     return self::$scopeCache[$rate]=$output;
+     return self::$scopeCache[$cacheKey]=$output;
    }
    $unverified=false;$mismatched=[];$matched=[];
    foreach($keys as $property){
      $dest=wp_get_object_terms($property,'destinations',['fields'=>'ids']);
      if(is_wp_error($dest)||!$dest){$unverified=true;continue;}
-     $dest=array_map('intval',$dest);$valid=false;
+     $dest=self::canonicalDestinations($dest);$valid=false;
      foreach($scope as $key=>$accepted)if(array_intersect($dest,$accepted)){
         $matched[$key]=true;$valid=true;
      }
@@ -71,7 +84,7 @@ final class MAD4B_Package_Rate_Component_Contract_V1{
    // Matching one stage is NOT verification of all stays, their unit price or
    // their inclusions. The original Stage Guard remains rate-generation owner.
    $output['all_stays_verified']=false;
-   return self::$scopeCache[$rate]=$output;
+   return self::$scopeCache[$cacheKey]=$output;
  }
  private static function nativeTransport(int $rate):array{
    $raw=get_post_meta($rate,'_mad4b_transport_stages_v1',true);

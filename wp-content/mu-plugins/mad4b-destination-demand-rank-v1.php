@@ -166,8 +166,10 @@ final class MAD4B_Destination_Demand_Rank_V1 {
      * Sort BEFORE WP_Term_Query paginates to the 6/12 visible cards. */
     public static function sort_nav_query_args($args, $grid, $settings) {
         if (!is_array($args) || !is_array($settings)) return $args;
-        if ((int)($settings['lisitng_id']??$settings['listing_id']??0)!==67125
-          || !str_contains((string)($settings['_css_classes']??''),'navigation-editor-grid')) return $args;
+        if (!str_contains((string)($settings['_css_classes']??''),'navigation-editor-grid')
+          || !empty($settings['product_navigation_service'])
+          || !function_exists('native_destination_listing_ids')
+          || !isset(native_destination_listing_ids()[(int)($settings['lisitng_id']??$settings['listing_id']??0)])) return $args;
         $ids = array_values(array_filter(array_map('absint', (array)($args['include']??[]))));
         if (count($ids)<2 || count($ids)>self::MAX_TERMS) return $args;
         $language = function_exists('native_destination_language') ? native_destination_language() : self::language();

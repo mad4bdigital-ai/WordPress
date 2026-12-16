@@ -133,7 +133,7 @@
   const noticeWords=dateNotices[lang]||dateNotices.en;
   function rateDraftNote(){
     const note=document.querySelector('.mad4b-ud-rate-note');
-    const apply=document.querySelector('.mad4b-ud-rate-apply');
+    const apply=document.querySelector('.mad4b-ud-rate-apply,.mad4b-native-apply .elementor-button');
     if(note){
       let message;
       if(stagedRateIntent && !validIntent(stagedRateIntent) && stagedRateIntent.from)
@@ -390,7 +390,7 @@
     }
     root.dataset.mad4bDateReady='1';
     root.classList.add('mad4b-ud','mad4b-ud--'+context);
-    root.innerHTML = [
+    const markup = [
       '<button type="button" class="mad4b-ud__trigger" aria-haspopup="dialog" aria-expanded="false">',
       '<span class="mad4b-ud__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span>',
       '<span class="mad4b-ud__summary">Travel Dates</span><span class="mad4b-ud__chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></button>',
@@ -405,6 +405,11 @@
       '<div class="mad4b-ud__footer"><button type="button" class="mad4b-ud__clear">Clear</button>',
       '<button type="button" class="mad4b-ud__apply">Apply Dates</button></div></div>'
     ].join('');
+    if(root.querySelector('.mad4b-ud__trigger')){
+      const template=document.createElement('template');
+      template.innerHTML=markup;
+      root.append(template.content.querySelector('.mad4b-ud__panel'));
+    } else root.innerHTML=markup;
     const panel=root.querySelector('.mad4b-ud__panel');
     const q=selector=>root.querySelector(selector)||panel.querySelector(selector);
     const pickerLabels={
@@ -428,7 +433,7 @@
     const trigger=q('.mad4b-ud__trigger'),host=q('.mad4b-ud__calendar-host');
     // Self-healing critical styles for Rate filter: the prior CSS URL had
     // a seven-day cache life with its query-string version stripped.
-    if(context==='rates'){
+    if(context==='rates' && !root.closest('.mad4b-native-rates')){
       const important=(el,entries)=>Object.entries(entries).forEach(([key,value])=>
         el.style.setProperty(key,value,'important'));
       important(trigger,{
@@ -849,7 +854,7 @@
   // carried in the verified Date Intent URL and filtered server-side.
   const rateDateInitialized=new WeakSet();
   function quarantineLegacyRateDatepicker(widget) {
-    if (!widget || !widget.classList.contains('mad4b-ud-rate-filter-ready'))return;
+    if (!widget || !widget.closest('.mad4b-native-rates') && !widget.classList.contains('mad4b-ud-rate-filter-ready'))return;
     const jq=window.jQuery;
     widget.querySelectorAll('.jet-date-range__from,.jet-date-range__to').forEach(input=>{
       input.tabIndex=-1;
@@ -884,11 +889,12 @@
     if(rateDateInitialized.has(widget))return;
     const host=widget.querySelector('.elementor-widget-container');
     if(!host)return;
-    const root=document.createElement('div');
-    root.className='mad4b-ud-root mad4b-ud-rate-select';
+    const layout=widget.closest('.mad4b-native-rates');
+    const root=host.querySelector('[data-mad4b-date-context="rates"]')||document.createElement('div');
+    if(!layout)root.className='mad4b-ud-root mad4b-ud-rate-select';
     root.dataset.mad4bDateContext='rates';
-    const note=document.createElement('p');
-    note.className='mad4b-ud-rate-note';
+    const note=layout?.querySelector('.mad4b-native-help .elementor-heading-title')||document.createElement('p');
+    note.classList.add('mad4b-ud-rate-note');
     const lang=String(document.documentElement.lang||'en').slice(0,2);
     const message={
       en:['Rate periods only · Departure and availability are not confirmed',
@@ -907,9 +913,22 @@
     note.dataset.mad4bValidMessage=(message[lang]||message.en)[0];
     note.dataset.mad4bEmptyMessage=(message[lang]||message.en)[1];
     note.textContent=(message[lang]||message.en)[valid()?0:1];
-    host.insertBefore(root,host.firstChild);
-    host.appendChild(note);
+    if(!root.isConnected)host.insertBefore(root,host.firstChild);
+    if(!note.isConnected)host.appendChild(note);
     picker(root,'rates');
+    if(layout){
+      const apply=layout.querySelector('.mad4b-native-apply .elementor-button');
+      if(apply){
+        apply.addEventListener('click',event=>{
+          event.preventDefault();
+          if(ajaxPending||apply.disabled||(stagedRateIntent?.from&&!validIntent(stagedRateIntent)))return;
+          applyDateIntent('rates',stagedRateIntent||state);
+        });
+      }
+      rateDateInitialized.add(widget);
+      rateDraftNote();
+      return;
+    }
     widget.classList.add('mad4b-ud-rate-filter-ready');
     quarantineLegacyRateDatepicker(widget);
     // JetSmartFilters can initialize its native controls after Elementor.
@@ -948,7 +967,7 @@
     if(cfg.context!=='single'||cfg.request?.status!=='valid')return;
     // The read-only date note is already inside the unified Rates field.
     // Avoid an additional banner (and MutationObserver replaceChildren loops).
-    if(document.querySelector('.mad4b-ud-rate-filter-ready')){
+    if(document.querySelector('.mad4b-ud-rate-filter-ready,.mad4b-native-rates')){
       document.querySelectorAll('.mad4b-ud-rate-context').forEach(el=>el.remove());
       return;
     }
@@ -1219,7 +1238,7 @@
   rateAjaxReadback();
   document.addEventListener('jet-filter-content-rendered',()=>{
     if(cfg.context!=='single')return;
-    const widget=document.querySelector('.mad4b-ud-rate-filter-ready');
+    const widget=document.querySelector('.mad4b-ud-rate-filter-ready,.mad4b-native-rates');
     quarantineLegacyRateDatepicker(widget);
     setTimeout(()=>{
       reconcileRatePresentationCount();

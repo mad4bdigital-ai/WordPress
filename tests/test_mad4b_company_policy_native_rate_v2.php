@@ -45,8 +45,15 @@ class MAD4B_Company_Policy_Registry_V2 {
   }
 }
 $selector=getenv('MAD4B_TEST_POLICY_SELECTOR')
-    ?:dirname(__DIR__).'/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php';
+    ?:dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-pricing-native-selection-v2.php';
 require $selector;
+if (getenv('MAD4B_TEST_POLICY_SELECTOR')===false || getenv('MAD4B_TEST_POLICY_SELECTOR')==='') {
+    require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php';
+}
+if (!str_contains((new ReflectionFunction('mad4b_policy_auto_rate_select_v2'))->getFileName(),'/mad4b-commerce/')) {
+    if (!getenv('MAD4B_TEST_POLICY_SELECTOR')) throw new RuntimeException('native rate selection owner missing');
+}
+
 function run_case($title,$expected,$result){
     $actual=is_wp_error($result)?$result->get_error_code():($result['rate_id']??'unexpected');
     if((string)$actual!==(string)$expected)throw new Exception($title.': expected '.$expected.', got '.$actual);

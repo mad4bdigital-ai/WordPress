@@ -37109,6 +37109,68 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "b903083bb24f580ff7043ce4eccb90848c4af6d5",
+      "prior_source_blob_sha": "a571753bd6fef0b10f019a5a6644e913126912ac",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.189 to 0.4.190. Full byte comparison preserves archival evidence.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-peer-governance.php",
+      "source_blob_sha": "e3bf68694edac2a37cdc445c009c8429996cf0f9",
+      "prior_source_blob_sha": "da5b7a10df1512f2a5ef6aa3fe8f6385f2cf6de3",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-inventory-bounds-runtime.php"
+      ],
+      "owner_role": "Technical source reviewer (automated assistant) — nonauthorizing CI source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "Use the WordPress registry size for governed servers and preserve the external limit. Recognize the additional SHA256 of the UAEL settings controller only under existing method, permission and disabled-service checks.",
+      "execution_note": "Bounds fixture and UAEL negative cases passed. Live staging inventory resolved with no foreign risks. Agent identity still required for writes."
+    },
+    {
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "SECURITY-01"
+      ],
+      "coverage_reuse_rationale": "Existing MCP provider provenance, authorization and execution controls remain binding; inventory bounds and exact UAEL fingerprints do not grant writes.",
+      "execution_note": "Local PHP regressions passed for 517/1200 inventory bounds and exact accepted/unknown UAEL digests. Vendor-positive live/runtime evidence is not claimed.",
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "owner_role": "Technical CI-only source reviewer",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-mcp-peer-governance.php",
+      "prior_source_blob_sha": "e3bf68694edac2a37cdc445c009c8429996cf0f9",
+      "production_authorized": false,
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-inventory-bounds-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php"
+      ],
+      "review_rationale": "The exact current source caps expected-peer inventory at 1024 while preserving the foreign-peer cap at 500, and accepts only two exact reviewed UAEL Settings_Api source fingerprints. No mutation grant or agent-identity assertion is added.",
+      "source_blob_sha": "b2fca7b99e239eec46b7100a1f5f6d0c3b3a2bfc",
+      "status": "reviewed_for_ci_only"
     }
   ],
   "code_change_rules": {

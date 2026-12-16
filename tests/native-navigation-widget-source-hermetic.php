@@ -18,7 +18,11 @@ function is_singular($type=null){return true;}
 function is_preview(){return false;}
 function wp_enqueue_style($h){}
 function wp_enqueue_script($h){}
-class WP_Post {public $post_type='tours-and-activities';}
+class WP_Post {public $post_type='tours-and-activities';public $ID=42;}
+class WP_Query {public $is_singular=true,$queried_object_id=42,$queried_object,$post;}
+$GLOBALS['wp_the_query']=new WP_Query();
+$GLOBALS['wp_the_query']->queried_object=new WP_Post();
+$GLOBALS['wp_the_query']->post=$GLOBALS['wp_the_query']->queried_object;
 function get_queried_object(){return new WP_Post();}
 function check($ok,$name){if(!$ok)throw new \RuntimeException($name);echo "PASS $name\n";}
 require WPMU_PLUGIN_DIR.'/mad4b-safe-tour-context.php';

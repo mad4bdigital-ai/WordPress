@@ -68,11 +68,25 @@ final class MAD4B_Tour_Story_Gallery_V1 {
   if(is_array($policy)&&($policy['authority']??'')==='taxonomy:programs')
     return []; // Program content absent: never fall back to stale Tour days.
   $raw=get_post_meta($post,'itinerary_item',true);$out=[];
+  // Hourly stops within a single-day activity are NOT separate travel days.
+  // The JetEngine repeater 'number' field is the sequential STOP number.
+  // Detect the presentation contract from its times, not specific post IDs.
+  $stops=0;$withTimes=0;
+  foreach((array)$raw as $item){
+   if(!is_array($item))continue;
+   $stops++;
+   $heading=html_entity_decode(wp_strip_all_tags((string)($item['title']??'')),ENT_QUOTES|ENT_HTML5,'UTF-8');
+   if(preg_match('/^\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?\s*[—–-]/u',$heading))$withTimes++;
+  }
+  $mode=(string)get_post_meta($post,'tour_mode',true);
+  $declaredDays=(int)get_post_meta($post,'itinerary_item_number',true);
+  $single_day_stop_sequence=$stops>=2&&$withTimes===$stops
+    &&($mode==='activity'||$declaredDays===1);
   foreach((array)$raw as $i=>$row){
    if(!is_array($row))continue;
    $title=html_entity_decode(wp_strip_all_tags((string)($row['title']??'')),ENT_QUOTES|ENT_HTML5,'UTF-8');
    $detail=html_entity_decode(wp_strip_all_tags((string)($row['description']??'')),ENT_QUOTES|ENT_HTML5,'UTF-8');
-   $number=(int)($row['number']??0);
+   $number=$single_day_stop_sequence?1:(int)($row['number']??0);
    if(!$number&&preg_match('/\b(?:day|dia|jour|tag|giorno)\s*(\d+)/iu',$title,$m))$number=(int)$m[1];
    if(!$number)$number=count($out)+1;
    $optional=(bool)preg_match('/\boptional\b|\bopcional\b|\bfacultatif\b|\boptionnel\b/iu',$title);
@@ -112,7 +126,7 @@ final class MAD4B_Tour_Story_Gallery_V1 {
     // transfer does not count as a day exploring that destination.
     if(!self::contains($day['title'],$term->name)){
         $detail=self::norm($day['detail']);$named=preg_quote(self::norm($term->name),'/');
-        $pass_through=(bool)preg_match('/\b(?:flight|fly|transfer|return|departure|arrival|airport|overnight|depart)\b.{0,45}'.$named.'/u',$detail);
+        $pass_through=(bool)preg_match('/\b(?:flight|fly|transfer|return|departure|arrival|airport|overnight|depart|pickup|pick.?up|drop.?off|drive|begin your journey)\b.{0,90}'.$named.'/u',$detail);
         $actual_visit=(bool)preg_match('/\b(?:visit|explore|tour|sightseeing|discover)\b.{0,45}'.$named.'/u',$detail);
         if($pass_through&&!$actual_visit)continue;
     }
@@ -124,7 +138,7 @@ final class MAD4B_Tour_Story_Gallery_V1 {
    // Highlights-only region may be relevant but cannot imply a precise day.
    $day_ids=array_values(array_unique($day_ids));sort($day_ids);
    $sections[$term->term_id]=['id'=>(int)$term->term_id,'title'=>$term->name,
-     'days'=>$day_ids,'children'=>[],'images'=>[],'minimum'=>max(2,min(6,(int)ceil(count($day_ids)*1.25))),
+     'days'=>$day_ids,'children'=>[],'images'=>[],'minimum'=>$day_ids?max(2,min(6,(int)ceil(count($day_ids)*1.25))):0,
      'evidence'=>'itinerary_highlights_destination_taxonomy'];
   }
   // Avoid arbitrary taxonomic depth: descendants are used only if named in
@@ -441,7 +455,7 @@ final class MAD4B_Tour_Story_Gallery_V1 {
   $gaps=[];foreach($sections as $section)if($section['coverage_gap']>0)$gaps[]=['section'=>$section['title'],'missing'=>$section['coverage_gap'],'days'=>$section['days']];
   $output=['contract'=>self::CONTRACT,'tour_id'=>$post,'canonical_post_id'=>$source,'language'=>$lang,
     'sections'=>$sections,'image_count'=>count($claimed),'section_count'=>count($sections),
-    'coverage_gaps'=>$gaps,'itinerary_days'=>count($it),'associated_destination_ids'=>array_map('intval',wp_list_pluck($section_list,'id')),
+    'coverage_gaps'=>$gaps,'itinerary_days'=>count(array_unique(array_filter(array_map(static fn($d)=>absint($d['day']??0),$it)))),'itinerary_stops'=>count($it),'associated_destination_ids'=>array_map('intval',wp_list_pluck($section_list,'id')),
     'candidate_scanned'=>$candidate_count,'unverified_candidates'=>$unverified,
     'foreign_tour_gallery_records_held_for_review'=>$foreign_tour_gallery,
     'geography_review'=>self::geography_review($source),

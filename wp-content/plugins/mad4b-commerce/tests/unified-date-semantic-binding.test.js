@@ -15,7 +15,7 @@ check(!js.includes('46259')&&!js.includes('7631225e'),'no_fixed_filter_or_widget
 check(!css.includes('7631225e')&&css.includes('[data-mad4b-travel-date-search]'),'semantic_search_css');
 check(js.includes('[data-mad4b-travel-date-search]')&&marker.includes("get_settings_for_display()")&&marker.includes("['mad4b_travel_date_enabled']")&&marker.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
 check(controls.includes('mad4b_date_role')&&controls.includes('data-mad4b-date-role'),'date_role_owner');
-check(php.includes("'0.3.18.1'")&&php.includes("'0.4.8.1'"),'asset_cache_versions');
+check(php.includes("'0.3.18.1'")&&php.includes("'0.4.8.3'"),'asset_cache_versions');
 check(css.includes('--e-global-color-primary')&&css.includes('--e-global-color-accent'),'local_kit_colors');
 check(js.includes('...selects.slice(0,2)')&&js.includes('mad4bSelectCount'),'optional_filter_controls');
 const match=js.match(/  function rateDateControl\(\) \{[\s\S]*?\n  \}/);
@@ -35,4 +35,7 @@ fields=[mk(999,'auto',false)];check(find()===fields[0],'single_hidden_provider_r
 fields=[mk(111,'auto',false),mk(222,'auto',false)];check(find()===null,'ambiguous_hidden_providers_not_selected');
 fields=[mk(111,'auto',false),mk(222,'auto',true)];check(find()===fields[1],'visible_provider_selected');
 fields=[];check(find()===null,'no_provider');
+check(php.includes('elementor/widget/render_content')&&php.includes('data-mad4b-date-context="rates"'),'server_rendered_rate_trigger');
+const nativePath=js.slice(js.indexOf('    if(layout){'),js.indexOf("    widget.classList.add('mad4b-ud-rate-filter-ready')"));
+check(nativePath.includes('return;')&&nativePath.includes('applyDateIntent')&&!nativePath.includes('toolbar.append'),'native_controls_keep_elementor_order');
 console.log('SUMMARY='+count);

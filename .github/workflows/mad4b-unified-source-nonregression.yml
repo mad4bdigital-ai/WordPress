@@ -9,6 +9,10 @@ on:
       - '.github/workflows/mad4b-unified-source-nonregression.yml'
       - 'wp-content/plugins/mad4b-site-control-plane/**'
       - 'ops/company-code-release-v1/**'
+      - 'ops/dynamic-critical-css-20261116/health-audit.py'
+      - 'ops/dynamic-critical-css-20261116/renderer-owner-observation.py'
+      - 'ops/dynamic-critical-css-20261116/tests/test-health-audit.py'
+      - 'ops/dynamic-critical-css-20261116/tests/test-renderer-owner-observation.py'
       # Keep navigation cache-busting and portable release assets from drifting.
       - 'ops/destination-demand-ranking/**'
       - 'ops/company-reconcile/runtime-owner-closure-v1/**'
@@ -16,6 +20,19 @@ on:
       - 'wp-content/mu-plugins/mad4b-homepage-featured-policy.php'
       - 'wp-content/mu-plugins/mad4b-home-destination-activation.php'
       - 'tests/mad4b-home-destination-eligibility-hermetic.php'
+      - 'tests/native-destination-hierarchy-hermetic.php'
+      - 'tests/mad4b-native-destination-hierarchy-tags-hermetic.php'
+      - 'tests/mad4b-native-service-context-tag-hermetic.php'
+      - 'tests/mad4b-primary-tour-context-hermetic.php'
+      - 'tests/mad4b-gallery-source-parity-hermetic.php'
+      - 'tests/uael-stage-gallery/test-native-category-labels.php'
+      - 'tests/uael-stage-gallery/test-native-gallery-cache-identity.php'
+      - 'wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/**'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/**'
+      - 'wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php'
+      - 'wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php'
+      - 'wp-content/plugins/mad4b-jetengine/modules/field-edit/**'
+      - 'wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php'
       - 'tests/destination-demand-ranking/**'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/**'
@@ -28,6 +45,8 @@ on:
       - 'wp-content/plugins/mad4b-cache-lifecycle/**'
       - 'ops/site-company-overlays/wayfatours/adaptive-runtime/**'
       - 'tests/wayfa-universal-media-deferred-queue-contract.php'
+      - 'tests/form6-native-stepper.php'
+      - 'wp-content/plugins/mad4b-commerce/modules/compat/local-presentation-fluent-projection-v1.php'
       - 'tests/wayfa-fluent-smtp-transport-recovery-contract.php'
       - 'tests/test_original305_and_company_source_parity.py'
       - 'ops/site-company-overlays/wayfatours/live-source-mirror-20261116.json'
@@ -46,6 +65,7 @@ on:
       - 'ops/adaptive-css-dependency-epoch-20261116/**'
       - 'wp-content/plugins/mad4b-adaptive-asset-intelligence/**'
       - 'tests/cache-lifecycle-forward-source-v22.php'
+      - 'tests/cache-query-definition-*-hermetic.php'
       - 'tests/test_cache_lifecycle_forward_source_v22.py'
       - 'tests/test_native_original305_incident_*.py'
       - 'tools/unified_branch_census.py'
@@ -117,6 +137,33 @@ jobs:
           php -l wp-content/plugins/mad4b-platform/modules/presentation/product-navigation-native-destinations.php
           php tests/native-destination-hierarchy-hermetic.php
           php tests/native-destination-hierarchy-hermetic.php ambiguous
+          php tests/native-destination-hierarchy-hermetic.php portable
+          for mode in native disabled conflict router late; do
+            php tests/mad4b-native-destination-hierarchy-tags-hermetic.php "$mode"
+          done
+          php tests/mad4b-native-service-context-tag-hermetic.php
+          php tests/mad4b-native-service-context-tag-hermetic.php no-jetengine
+          php tests/mad4b-primary-tour-context-hermetic.php
+          php tests/mad4b-primary-tour-context-hermetic.php commerce
+          php tests/uael-stage-gallery/test-native-category-labels.php platform
+          php tests/mad4b-gallery-source-parity-hermetic.php
+          php tests/uael-stage-gallery/test-native-gallery-cache-identity.php native
+          php tests/uael-stage-gallery/test-native-gallery-cache-identity.php legacy
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-health-audit.py ops/dynamic-critical-css-20261116
+          python3 -B ops/dynamic-critical-css-20261116/tests/test-renderer-owner-observation.py
+          php tests/mad4b-native-tour-navigation-loader-hermetic.php legacy-context
+          php tests/mad4b-rate-property-locale.php
+          php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
+          php tests/destination-demand-ranking/native-index-hermetic.php
+          php wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php
+          php wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php
+          php tests/test_mad4b_company_policy_native_rate_v2.php
+          MAD4B_TEST_POLICY_SELECTOR="$PWD/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php" php tests/test_mad4b_company_policy_native_rate_v2.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php existing
+          php -l ops/elementor/native-rate-controls.php
+          node wp-content/plugins/mad4b-commerce/tests/unified-date-semantic-binding.test.js
           php -l wp-content/plugins/mad4b-commerce/modules/presentation/company-top-cities-eligibility.php
           php -l wp-content/mu-plugins/mad4b-homepage-featured-policy.php
           php -l wp-content/mu-plugins/mad4b-home-destination-activation.php
@@ -180,6 +227,10 @@ jobs:
           python3 -m unittest discover -s ops/vps-wpcli-site-scheduler -p 'test_adaptive*.py' -v
           php ops/cache-lifecycle-rate-404-20261116/tests/test-rate-routing.php wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php
           php tests/cache-lifecycle-forward-source-v22.php
+          php tests/cache-query-definition-observer-hermetic.php
+          php tests/cache-query-definition-epochs-hermetic.php
+          php tests/cache-query-definition-delivery-hermetic.php
+          php tests/cache-query-definition-native-event-hermetic.php
           php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
           # Tours.dev canonical Adaptive source; Wayfatours remains on
           # a separately reviewed 2-file release HOLD (no auto-deploy).
@@ -196,6 +247,7 @@ jobs:
           php tests/wayfa-provider-verified-notice-regression.php
           # Company-owned native SMTP transport and deferred editorial intake.
           python3 -m unittest discover -s tests -p 'test_original305_and_company_source_parity.py' -q
+          php tests/form6-native-stepper.php
           php tests/wayfa-fluent-smtp-transport-recovery-contract.php
           php tests/wayfa-universal-media-deferred-queue-contract.php
           # Never auto-convert conditional JetEngine grids without current
