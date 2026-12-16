@@ -38,6 +38,11 @@ final class MAD4B_SCP_Authority_Health_Projection {
 			'mutation_explicit_kill_switch' => ! empty( $mutation_gate['explicit_kill_switch'] ),
 			'mutation_effective_for_request' => $mutation_effective,
 			'nhi_mutation_required' => true,
+			'nhi_mutation_scope' => 'control_plane_governed_mutations',
+			// This projection is not a WordPress editor or plugin-update permission check.
+			'native_wordpress_editorial_permission' => 'not_evaluated_by_this_projection',
+			'native_wordpress_editorial_permission_source' => 'wordpress_user_capabilities_and_native_editor_checks',
+			'plugin_release_provenance_scope' => 'package_release_and_governed_admission_not_local_editorial_verdict',
 			'enabled_agents' => (int) $counts['enabled_agents'],
 			'enabled_subject_bindings' => (int) $counts['enabled_subjects'],
 			'exact_grants' => (int) $counts['grants'],
