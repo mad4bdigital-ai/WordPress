@@ -236,3 +236,106 @@ jobs:
             dist/CONTROL_PLANE_BUILD_PROVENANCE.json
           if-no-files-found: error
           retention-days: 14
+
+  current-master-package-evidence:
+    name: Verify current Master package reconciliation evidence
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify published original Master distribution and propose refreshed pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          master="$(git rev-parse refs/remotes/origin/master)"
+          test "$master" = "$BASE_SHA"
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          gh release download mad4b-site-control-plane-update-channel --repo "$GITHUB_REPOSITORY" \
+            --pattern "mad4b-component-evidence-$master-*.zip" \
+            --pattern "mad4b-component-*-$master-*.zip" --dir "$root"
+          shopt -s nullglob
+          evidence=("$root"/mad4b-component-evidence-"$master"-*.zip)
+          test "${#evidence[@]}" -eq 1
+          python3 -m tools.master_component_certification_intake --master "$master" \
+            --published-evidence "${evidence[0]}" --published-assets-dir "$root" > "$root/inspection.json"
+          python3 - "$root" "$master" "$RUNNER_TEMP/master-package-reconciliation.json" <<'PY'
+          import hashlib, json, subprocess, sys, zipfile
+          from pathlib import Path
+          root, master, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+          checked = json.loads((root / 'inspection.json').read_text())
+          att = checked['attestation_observation']
+          dist = checked['distribution_observation']
+          components = checked['components']
+          if (checked['observed_master_sha'] != master or checked['deployment_authorized'] is not False
+                  or att['signature_verified'] is not True or att['source_commit_sha'] != master
+                  or att['verified_subjects'] != len(components) + 2 or att['authorizing'] is not False
+                  or dist['source_commit_sha'] != master or dist['authorizing'] is not False
+                  or dist['verified_original_packages'] != len(components)):
+              raise ValueError('exact non-authorizing current Master inspection required')
+          registry = 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
+          raw = subprocess.check_output(['git', 'show', master + ':' + registry])
+          pins = json.loads(raw)['sources']
+          proposals = {}
+          for pin in pins:
+              if pin.get('build_contract') != 'github-master-package.v1' or pin.get('package_certification') != 'pending':
+                  continue
+              slug = pin['id']
+              source = pin['candidate_source_commit_sha']
+              folder = pin['plugin_subdirectory']
+              old_tree = subprocess.check_output(['git', 'rev-parse', source + ':' + folder], text=True).strip()
+              current_tree = subprocess.check_output(['git', 'rev-parse', master + ':' + folder], text=True).strip()
+              if old_tree == current_tree:
+                  continue
+              if slug not in components:
+                  proposals[slug] = {'state': 'NO_CURRENT_SIGNED_COMPONENT', 'previous_pin': pin}
+                  continue
+              identity = components[slug]['provider_identity']
+              sha = identity['archive_sha256']
+              if (identity['source_commit_sha'] != master or identity['provider_id'] != slug
+                      or identity['source_tree_sha'] != current_tree or identity['plugin_file'] != pin['plugin_file']
+                      or identity['authorizing'] is not False or identity['provider_certificate_issued'] is not False):
+                  raise ValueError('current component identity mismatch: ' + slug)
+              name = f'mad4b-component-{slug}-{master}-{sha}.zip'
+              path = root / name
+              if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+                  raise ValueError('original package changed after verification')
+              with zipfile.ZipFile(path) as z:
+                  files = {m.filename.removeprefix(slug+'/'): hashlib.sha256(z.read(m)).hexdigest()
+                           for m in z.infolist() if not m.is_dir()}
+              if (len(files) != identity['file_count'] or hashlib.sha256(json.dumps(
+                      files, sort_keys=True, separators=(',', ':')).encode()).hexdigest() != identity['file_manifest_sha256']):
+                  raise ValueError('verified file manifest changed')
+              proposals[slug] = {'state': 'VERIFIED_CURRENT_ORIGINAL_REVIEW_REQUIRED',
+                                 'previous_pin': pin, 'provider_identity': identity,
+                                 'package_asset': name, 'critical_files': files}
+          result = {'contract': 'mad4b.current-master-package-reconciliation-proposal.v1',
+                    'observed_master_sha': master, 'registry_sha256': hashlib.sha256(raw).hexdigest(),
+                    'attestation_observation': att, 'distribution_observation': dist,
+                    'proposals': proposals, 'authorizing': False, 'deployment_authorized': False,
+                    'registry_mutation_performed': False}
+          out.write_text(json.dumps(result, sort_keys=True))
+          print(json.dumps({k: v['state'] for k, v in proposals.items()}, sort_keys=True))
+          PY
+      - name: Upload verified reconciliation proposal only
+        uses: actions/upload-artifact@v4
+        with:
+          name: current-master-package-reconciliation-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/master-package-reconciliation.json
+          if-no-files-found: error
+          retention-days: 14
