@@ -187,3 +187,14 @@ and native cache policy are preserved. Unknown or duplicate script markup
 is left unchanged. No provider files, network permissions, synthetic live
 negotiation responses or cache settings are changed. Existing cached HTML
 requires separate targeted invalidation and live acceptance.
+
+
+## 1.0.34 Native Query Builder mutation observation
+
+Successful update/delete events coalesce into the existing authoritative
+registry observer at request shutdown. The existing Governor update owner
+also supplies the conservative deletion generation fence if absent. The
+periodic observer, selective epoch plan, route CAS and independent readback
+remain unchanged. Events never certify coverage or dispatch a second purge.
+An unproven registry, first baseline, or context switch remains subject to
+the existing cron recovery and fail-closed observation rules.

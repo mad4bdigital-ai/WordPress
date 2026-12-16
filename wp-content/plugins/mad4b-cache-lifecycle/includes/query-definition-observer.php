@@ -3,6 +3,26 @@
 defined('ABSPATH')||exit;
 final class MAD4B_Query_Definition_Observer_V1 {
     const OPTION='mad4b_cache_query_definition_observation_v1';
+    private static array $native_sites=[];
+    private static bool $shutdown_registered=false;
+    /** Coalesce successful native writes in one request. The authoritative
+     * registry is read after the provider has completed its write lifecycle.
+     * Cron remains the recovery path for out-of-band writes and failed reads. */
+    public static function request_native_observation():void {
+        self::$native_sites[get_current_blog_id()]=true;
+        if(self::$shutdown_registered)return;
+        self::$shutdown_registered=true;
+        add_action('shutdown',[self::class,'observe_native_request'],50,0);
+    }
+    public static function observe_native_request():void {
+        $site=get_current_blog_id();
+        // Never switch blogs or attribute another site's mutation to this
+        // registry. Its existing cron observer will recover the change.
+        if(!isset(self::$native_sites[$site]))return;
+        unset(self::$native_sites[$site]);
+        self::observe();
+    }
+
     /** Preserve associative and list order: e.g. multi-column orderby is ordered. */
     private static function valid_value($v,int $depth=0):bool {
         if($depth>64)return false;

@@ -65,6 +65,7 @@ on:
       - 'ops/adaptive-css-dependency-epoch-20261116/**'
       - 'wp-content/plugins/mad4b-adaptive-asset-intelligence/**'
       - 'tests/cache-lifecycle-forward-source-v22.php'
+      - 'tests/cache-query-definition-*-hermetic.php'
       - 'tests/test_cache_lifecycle_forward_source_v22.py'
       - 'tests/test_native_original305_incident_*.py'
       - 'tools/unified_branch_census.py'
@@ -220,6 +221,10 @@ jobs:
           python3 -m unittest discover -s ops/vps-wpcli-site-scheduler -p 'test_adaptive*.py' -v
           php ops/cache-lifecycle-rate-404-20261116/tests/test-rate-routing.php wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php
           php tests/cache-lifecycle-forward-source-v22.php
+          php tests/cache-query-definition-observer-hermetic.php
+          php tests/cache-query-definition-epochs-hermetic.php
+          php tests/cache-query-definition-delivery-hermetic.php
+          php tests/cache-query-definition-native-event-hermetic.php
           php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
           # Tours.dev canonical Adaptive source; Wayfatours remains on
           # a separately reviewed 2-file release HOLD (no auto-deploy).
