@@ -89,3 +89,28 @@ $v=$c::editorialInheritanceReview();ck($v['roles']['master_admin']===['exists'=>
  ck($after['missing_count']===$r['missing_count']-1,'fresh readback reflects external URE grant');
  unset($GLOBALS['review_roles']['master_admin']);
  ck($c::roleReconciliationReview()['roles']['master_admin']===['exists'=>false,'capabilities'=>[]],'missing role remains missing');
+
+ 
+// Global Control Plane health is diagnostic, not native editor admission.
+// Exercise the real local capability hook while the projection observes
+// independently simulated checkpoint states. No governed writer is invoked.
+class MAD4B_SCP_Staging_Write_Authority {
+ public static function status(){return ['status'=>$GLOBALS['checkpoint_state']];}
+}
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authority-health-projection.php';
+foreach(['manifest_missing','identity_incomplete','ready'] as $state){
+ $GLOBALS['checkpoint_state']=$state;
+ $health=MAD4B_SCP_Authority_Health_Projection::authority_status();
+ ck($health['nhi_mutation_required']===true&&$health['nhi_mutation_scope']==='control_plane_governed_mutations','governed mutation requirement preserved '.$state);
+ ck($health['status']==='blocked'&&$health['current_write_authority_evaluated']===false&&$health['per_ability_authorization_required']===true,'read-only health does not authorize a remote write '.$state);
+ ck($health['staging_write_authority']['status']===$state,'checkpoint diagnostic preserved '.$state);
+ ck($health['native_wordpress_editorial_permission']==='not_evaluated_by_this_projection','local permission not inferred from global health '.$state);
+ ck($health['plugin_release_provenance_scope']==='package_release_and_governed_admission_not_local_editorial_verdict','release provenance not a local verdict '.$state);
+ $GLOBALS['caps']=['edit_posts','edit_published_posts','commerce_manage_pricing'];
+ ck(mapped(['edit_published_posts'],1)===['edit_published_posts'],'local editor mapping remains native '.$state);
+ ck($c::financialMeta(null,1,'start_price')===null,'local pricing capability remains effective '.$state);
+ ck($c::financialMeta(false,1,'start_price')===false,'prior denial survives '.$state);
+ $GLOBALS['caps']=['manage_options','edit_posts'];
+ ck($c::financialMeta(null,1,'start_price')===false,'missing financial capability still denied '.$state);
+ ck(mapped(['do_not_allow'],1)===['do_not_allow'],'native denial survives '.$state);
+}
