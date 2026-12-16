@@ -188,4 +188,13 @@ check($q->final_query['include']===[34]&&!isset($q->final_query['object_ids']),'
 $GLOBALS['nested_context']=$other;$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query['include']===[0],'non-tour nested context never broadens');
 $GLOBALS['nested_context']=null;$GLOBALS['singular']='tours-and-activities';$GLOBALS['current']=$tour;$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query['include']===[34],'singular tour fallback');
 $GLOBALS['singular']='';$GLOBALS['current']=null;$q->query_id='unrelated';$q->final_query=['taxonomy'=>['destinations']];$hook($q);check($q->final_query===['taxonomy'=>['destinations']],'unrelated terms query untouched');
+$group=['relation'=>'OR',['key'=>'one'],['key'=>'two']];
+$merged=mad4b_homepage_featured_terms_args(['meta_query'=>$group]);
+check($merged['meta_query'][0]===$group&&$merged['meta_query']['relation']==='AND','inherit disjunctive controls as a group');
+foreach([['include'=>'0'],['include'=>0],['exclude'=>[34]],['include'=>[34],'exclude'=>[34]]] as $args){
+ check(mad4b_tour_destination_query_args($args,$tour,'city')['include']===[0],'preserve empty scope and exclusion');
+}
+$filter=$GLOBALS['hooks']['jet-engine/query-builder/query/items'][40];
+check($filter(['probe'],(object)['id'=>288,'query_id'=>'unrelated','query_type'=>'terms'])===['probe'],'local id collision');
+check($filter(['probe'],(object)['id'=>386,'query_id'=>'state_governorate','query_type'=>'terms'])===[],'governorate semantic binding');
 echo json_encode(['passed'=>$passed,'failed'=>0]).PHP_EOL;

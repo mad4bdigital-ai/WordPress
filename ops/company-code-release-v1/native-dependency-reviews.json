@@ -1,4 +1,11 @@
 {
+  "00755b9ca3b613dc83133da001e7f7ea8b6bc593a6355715d7cee056a264281d": {
+    "reason": "Existing story gallery build retains prior media provenance, WPML, taxonomy and cache dependencies; restored legacy stop/day and logistics distinction and distinct day count. Source parity and behavior fixture exercises itinerary interpretation, nonpublished/unrelated object rejection and revision-sensitive cached presentation. Full uncached real-site provider behavior remains pending.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-gallery-source-parity-hermetic.php"
+    ]
+  },
   "00c83ef56400d52d799ce351661111998d7132057a60cb653f9a97259b9890d7": {
     "reason": "Native navigation invalidation selects published Elementor documents with the native menu marker; fixture proves targeted cache metadata removal, unrelated cache preservation, scoped event and request deduplication.",
     "scope": "shared_runtime",
@@ -173,6 +180,14 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "1a326ebb1745dff0b40e1df7c1c6b2cee10148f2c84e01a7f0f38ff9b034cb34": {
+    "reason": "Native CSS hook remains inside existing owner guard and traverses selected Elementor document references. Fixtures verify duplicate-load ownership, native CSS lifecycle, nested templates, FAQ, shortcode, Dropbar and injection references; unresolved dynamic references are not guessed. No live CSS certification inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/native-elementor-template-css-visibility-hermetic.php",
+      "wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php"
+    ]
+  },
   "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
     "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
     "scope": "shared_runtime",
@@ -258,6 +273,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
+  "2ecad3730c60b3fea778b63017463fe23db8daeba3433832c4a059ee42fc61c1": {
+    "reason": "Native field edit uses existing WordPress actor and object/field permissions, registered REST schema, additive taxonomy APIs, revision-bound previews, exact Quick Edit compare-and-swap, and read-only registered configuration planners. Hermetic cases cover denial before dispatch, stale revisions, invalid types, sibling preservation and unsupported writes. These are source-only fixtures, not live authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php"
     ]
   },
   "2edc2df392cbd37912e8d4579b447b5f1c03b0ff05d27832ed9b09b978efcd05": {
@@ -522,6 +544,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "553e5b7963375e66464914c6d121dfedb5698075b0052fc4ba15d06cafe58516": {
+    "reason": "Exact scheduled_inspect dependency signature from source inventory: diagnostic event fingerprint now includes read-only continuity worklist. Existing deduplication, site scope and event ownership retained. Real-source scheduler fixture verifies repeated inspection, worklist projection and no authorization. No runtime certification or grant issuance.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
+    ]
+  },
   "55a2379b729ea8127b3f7b3fdb04012f37ed8660065c1c590b7e0de70d33ff0b": {
     "reason": "Linked program fallback uses a prepared SELECT and canonical term meta only when localized storage is empty; fixture verifies linked scope, populated translation and repeater shape.",
     "scope": "shared_runtime",
@@ -739,6 +768,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/group-plugins/integration/native-price-provider.php"
+    ]
+  },
+  "86ede1a08dd21455b91d83eff0d5085cef96dc278764e53dac5b180831dae57c": {
+    "reason": "Existing story gallery hook and revision writes remain identical to original legacy source apart from native asset path. Exact source parity fixture exercises single metadata revision callback per event, unrelated metadata no-op and relevant media invalidation; no live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-gallery-source-parity-hermetic.php"
     ]
   },
   "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
@@ -994,6 +1030,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "a8bb3899f85e1fa88256416a02344d9faf8eb2bfa0e649c41cf18a6f541fdf0a": {
+    "reason": "Exact field-storage callable profile from native dependency artifact 16912335281 at 30fa04f87509350d2a70e649233962072fa52236. Repeater synchronization retains configured reference leaves, requires matching existing root rows, exact old-value updates and verified typed target references; unanchored flattened multiple rows are not rebuilt. Hermetic fixture invokes the actual method, tests target-only storage, local text preservation, idempotence, unresolved references and multi-row holds. No live runtime certification or authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/wpml-meta-id-mapper-ui/tests/source-direction-contract.php"
     ]
   },
   "a9a586f272b98fdae5c521296133cb6c68228cc4d618e2012ca46dc97533b580": {
@@ -1321,6 +1364,13 @@
       "tests/mad4b-tour-origin-sync-hermetic.php"
     ]
   },
+  "e5fae6bd568a4c23869d4623d33ca092cb3051a21990e99837e656a972280f52": {
+    "reason": "Field Edit dispatches native changes after actor checks. CCT and Options text edits use declared storage handlers, many-to-many post relations validate both endpoints, and existing-query writes require the native expected hash and provider permission. Fixtures verify revision refusal, unrelated values, draft status, invalid IDs and query rejection. Source evidence only. Live MCP certification remains separate.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php"
+    ]
+  },
   "e6298cacc501a614ec5e05d2e4c685e4b8a32569a1d97a194ec7d4f88d122b81": {
     "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
     "scope": "shared_runtime",
@@ -1455,6 +1505,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
+    ]
+  },
+  "feb06c54e030ff18d182e99092cdb7b9729f79b3887f04e6ab4210a9c92d5fcc": {
+    "reason": "Destination sale index retains activated service and publication policy, maps translated products to canonical identities, deduplicates direct and descendant assignments, and rejects cycles or hidden ancestors. Isolated hierarchy and sale-path fixtures cover empty countries, distinct service counts and vetoes; no live booking or deployment assertion.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php",
+      "tests/native-destination-hierarchy-hermetic.php"
     ]
   }
 }

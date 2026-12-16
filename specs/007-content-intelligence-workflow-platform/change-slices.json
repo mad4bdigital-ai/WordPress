@@ -11624,6 +11624,151 @@
       ],
       "authorizing": false,
       "production_authorized": false
+    },
+    {
+      "id": "pr1293-native-package-rate-selection",
+      "semantic_unit": "Native commercial package bootstrap and locale-aware tour-rate selection with Elementor rate-control reconciliation source.",
+      "revert_boundary": "Revert the commercial loader, native rate selector, staging-gated Elementor control script and matched hermetic loader/policy-bootstrap regressions together; preserve existing eligibility and sale gates. Do not execute the ops script on Staging or Production in this source-only slice.",
+      "certification": "exact_head",
+      "path_globs": [
+        "ops/elementor/native-rate-controls.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial-loader-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-pricing-native-selection-v2.php",
+        "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-bootstrap-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-jetengine-native-field-edit",
+      "semantic_unit": "Native JetEngine field-edit Ability with preview revision binding and additive taxonomy semantics.",
+      "revert_boundary": "Revert the field-edit module and hermetic Ability contract together; preserve capability checks, preview/apply revision fencing and existing taxonomy relationships.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-jetengine/modules/field-edit/module.php",
+        "wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-destination-demand-order-engine",
+      "semantic_unit": "Company-local, WPML-aware native demand ordering for already-eligible destination terms and sale-path regression coverage.",
+      "revert_boundary": "Revert the destination rank engine and focused sale-path fixture together; leave destination eligibility, pricing and publication gates unchanged, with no live taxonomy writes.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/destination-demand-rank-engine.php",
+        "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-elementor-css-integrity-lifecycle",
+      "semantic_unit": "Native Elementor child-tree CSS integrity and Theme Builder style-graph lifecycle.",
+      "revert_boundary": "Revert the CSS lifecycle owner and style-graph hermetic contract together; preserve Elementor/JetEngine ownership and do not publish or alter live templates or CSS.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php",
+        "wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-gallery-source-cache-regressions",
+      "semantic_unit": "Gallery source-owner parity and native gallery cache-identity regression contracts.",
+      "revert_boundary": "Revert the parity and cache-identity fixtures together as test-only artifacts; gallery and public-cache implementation remains under its separate source ownership, with no media or cache mutation.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/mad4b-gallery-source-parity-hermetic.php",
+        "tests/uael-stage-gallery/test-native-gallery-cache-identity.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-cache-query-definition-event-regression",
+      "semantic_unit": "Hermetic native-event regression for cache query-definition observation and control.",
+      "revert_boundary": "Revert this test fixture only; observer and control implementations remain in their existing source-owner slices, and no live cache purge or mutation is implied.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/cache-query-definition-native-event-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-form6-native-stepper-regression",
+      "semantic_unit": "Hermetic native Form 6 stepper presentation regression.",
+      "revert_boundary": "Revert this fixture-only regression independently from its existing presentation source; no booking submissions or live form writes are part of this slice.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/form6-native-stepper.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-service-context-tag-regression",
+      "semantic_unit": "Hermetic service-channel context and native product-navigation tag regression.",
+      "revert_boundary": "Revert this fixture-only regression independently from its service-policy and product-navigation source owners; no content or metadata changes are authorized.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/mad4b-native-service-context-tag-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-primary-tour-context-regression",
+      "semantic_unit": "Hermetic safe primary-tour context identity regression across commerce and native tour presentation.",
+      "revert_boundary": "Revert this fixture-only regression independently from its existing query-context source owners; preserve source binding and perform no post, rate or option writes.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/mad4b-primary-tour-context-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-mcp-peer-bounds-and-uael-admin-tests",
+      "semantic_unit": "Bounded peer-tool inventory and exact reviewed UAEL admin-route classification regression contracts.",
+      "revert_boundary": "Revert both hermetic MCP peer tests together; keep inventory ceilings, registered-peer checks and UAEL route scoping fail-closed, with no live MCP calls or permission grants.",
+      "certification": "exact_head",
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-inventory-bounds-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1293-package-rate-property-locale-regression",
+      "semantic_unit": "Hermetic locale-aware package-rate property mapping regression.",
+      "revert_boundary": "Revert this fixture-only regression independently from the existing package-rate source owner; preserve WPML destination mapping and sale eligibility, with no rate or metadata mutation.",
+      "certification": "exact_head",
+      "path_globs": [
+        "tests/mad4b-rate-property-locale.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
+    },
+    {
+      "id": "pr1295-wpml-event-driven-metadata-sync",
+      "semantic_unit": "Native WPML event-driven metadata synchronization, provider-derived field schema, source direction and isolated CI contracts.",
+      "revert_boundary": "Revert the event adapter, read-only provider schema, matching event/source-direction tests and workflow trigger together; preserve WPML Copy/Copy Once policy ownership and perform no live translation writes.",
+      "certification": "exact_head",
+      "path_globs": [
+        ".github/workflows/mad4b-wpml-response-contract.yml",
+        "wp-content/plugins/wpml-meta-id-mapper-ui/includes/class-wpml-meta-id-mapper-event-sync.php",
+        "wp-content/plugins/wpml-meta-id-mapper-ui/includes/class-wpml-meta-id-mapper-provider-schema.php",
+        "wp-content/plugins/wpml-meta-id-mapper-ui/tests/event-sync-contract.php",
+        "wp-content/plugins/wpml-meta-id-mapper-ui/tests/source-direction-contract.php"
+      ],
+      "authorizing": false,
+      "production_authorized": false
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

@@ -26,6 +26,16 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
             require_once __DIR__.'/native-package-commercial/mad4b-company-package-levels-v1.php';
             $results[$levels]=class_exists($levels,false)?'loaded':'provider_unavailable';
         }else $results[$levels]='provider_missing';
+        $selector='MAD4B_Policy_Native_Rate_Selection_V2';
+        $auto=function_exists('mad4b_policy_auto_rate_select_v2');
+        $hotel=function_exists('mad4b_policy_hotel_rate_select_v2');
+        if(class_exists($selector,false)&&$auto&&$hotel)$results[$selector]='existing_owner';
+        elseif(class_exists($selector,false)||$auto||$hotel)$results[$selector]='partial_provider_conflict';
+        elseif(is_readable(__DIR__.'/native-package-commercial/mad4b-company-pricing-native-selection-v2.php')){
+            require_once __DIR__.'/native-package-commercial/mad4b-company-pricing-native-selection-v2.php';
+            $results[$selector]=class_exists($selector,false)&&function_exists('mad4b_policy_auto_rate_select_v2')
+                &&function_exists('mad4b_policy_hotel_rate_select_v2')?'loaded':'provider_unavailable';
+        }else $results[$selector]='provider_missing';
         if(class_exists($registry,false)&&class_exists($levels,false)&&
             !isset($registry::providers()[$levels::PROVIDER]))$levels::register();
         return $results;

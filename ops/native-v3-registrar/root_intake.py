@@ -6,7 +6,7 @@ from registrar import pub, load, load_history, register, need, protected
 from global_owner import identity, resolve_account, UUID
 from site_binding_store import current_binding, register_binding
 from owner_site_runtime import destination, observations, original_intent_readback, bootstrap_request_readback
-from remote_intent import plan as intent_plan, verify_readback, OPERATIONS, EXISTING, sha
+from remote_intent import plan as intent_plan, verify_readback, OPERATIONS, EXISTING, sha, operation_catalog, PERSISTENT_OPERATIONS
 from native_intent import native_target, verify as verify_native_intent
 from registrar import digest, validate
 from owner_public_intake import prepare as prepare_owner_registration
@@ -239,13 +239,7 @@ def main():
         result["broker_operation_enrolled"]=enrolled
         print(json.dumps(result,sort_keys=True));return
     if a.action=="intent-catalog":
-        print(json.dumps({"contract":"mad4b.remote-owner-intent-catalog.v1",
-            "owner_identity_state":owner["state"],"operations":[
-                {"operation":op,"scope":scope,"required_provider":provider,
-                 "receipt_readback_implemented":op in (EXISTING, "owner.identity.enroll"),
-                 "registration_verified":False,"authorization_conferred":False}
-                for op,(scope,provider) in OPERATIONS.items()],
-            "authorization_conferred":False},sort_keys=True));return
+        print(json.dumps(operation_catalog(owner),sort_keys=True));return
     if a.action in ("intent-plan","verify-intent"):
         need(a.target and a.site_uuid and UUID.fullmatch(a.site_uuid),"EXACT_OWNER_SITE_REQUIRED")
         need(a.operation in OPERATIONS,"OWNER_OPERATION_NOT_CATALOGUED")
@@ -254,7 +248,7 @@ def main():
         if a.action=="intent-plan":
             target["owner_identity_state"]=owner["state"]
             print(json.dumps(target,sort_keys=True));return
-        if a.operation in ("authority.persistent.activate", "authority.persistent.revoke"):
+        if a.operation in PERSISTENT_OPERATIONS:
             raise ValueError("CENTRAL_DELEGATION_RECEIPT_PROVIDER_UNAVAILABLE")
         need(owner["state"]=="OWNER_IDENTITY_VERIFIED","GLOBAL_OWNER_NOT_REGISTERED")
         need(a.operation==EXISTING,"ORIGINAL_OPERATION_RECEIPT_PROVIDER_NOT_REGISTERED")

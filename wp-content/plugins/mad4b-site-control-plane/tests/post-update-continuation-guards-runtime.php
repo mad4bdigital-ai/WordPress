@@ -616,6 +616,40 @@ $legacy_projection = $project->invoke( null, $legacy, $prepared['target_identity
 foreach ( array( 'skills_enabled_before', 'approved_grants', 'write_contract_members' ) as $field ) check( array_key_exists( $field, $legacy_projection ) && null === $legacy_projection[$field], 'Unknown legacy evidence preserved: ' . $field );
 echo "Common observed authority evidence: PASS\n";
 
+// Historical evidence is never treated as live permission; test actual seals.
+foreach ( array('absent','fresh','renewal_due','expired','tampered','future','overlong') as $case ) {
+ $target=setup_fixture();
+ if ('absent'!==$case) {
+  check(is_array(MAD4B_SCP_Post_Update_Continuation::capture_ready_baseline('lease')),'capture for diagnostic');
+  $b=$GLOBALS['baseline_option'];
+  if ('renewal_due'===$case) {$b['captured_at']=time()-6*86400;$b['expires_at']=time()+86400;}
+  if ('expired'===$case) {$b['captured_at']=time()-8*86400;$b['expires_at']=time()-86400;}
+  if ('future'===$case) {$b['captured_at']=time()+3600;$b['expires_at']=time()+7200;}
+  if ('overlong'===$case) {$b['expires_at']=time()+8*86400;}
+  $m=new ReflectionMethod(MAD4B_SCP_Post_Update_Continuation::class,'baseline_seal'); if(PHP_VERSION_ID<80100)$m->setAccessible(true);
+  $b['seal']=$m->invoke(null,$b); if('tampered'===$case)$b['actor']['wp_user_id']=2;
+  $GLOBALS['baseline_option']=$b;
+ }
+ $before=$GLOBALS['baseline_option']??null; $permit_before=$GLOBALS['wpdb']->value;
+ $d=MAD4B_SCP_Post_Update_Continuation::continuity_evidence_status();
+ $expected=array('absent'=>'absent','fresh'=>'fresh_sealed','renewal_due'=>'fresh_sealed','expired'=>'expired_sealed','tampered'=>'invalid','future'=>'invalid','overlong'=>'invalid');
+ check($d['baseline_state']===$expected[$case] && $d['baseline_renewal_due']===('renewal_due'===$case),'baseline health '.$case);
+ check($d['authorizing']===false && $d['scope_and_actor_revalidation_required']===true && $before===($GLOBALS['baseline_option']??null) && $permit_before===$GLOBALS['wpdb']->value,'diagnostics must not authorize or persist');
+}
+foreach(array('active','expired','tampered','consumed') as $case){
+ $target=setup_fixture();check(is_array(prepare_fixture($target)),'permit prepare');
+ $p=unserialize($GLOBALS['wpdb']->value);
+ if('expired'===$case)$p['expires_at']=time()-1;
+ if('consumed'===$case){$p['consumed']=true;$p['state']='consumed';}
+ foreach(array('permit_digest','permit_seal') as $field){$m=new ReflectionMethod(MAD4B_SCP_Post_Update_Continuation::class,$field);if(PHP_VERSION_ID<80100)$m->setAccessible(true);$p[$field]=$m->invoke(null,$p);}
+ if('tampered'===$case)$p['state']='forged';
+ $GLOBALS['wpdb']->value=serialize($p);$before=$GLOBALS['wpdb']->value;
+ $d=MAD4B_SCP_Post_Update_Continuation::continuity_evidence_status();
+ $expected=array('active'=>'active_sealed','expired'=>'expired_sealed','tampered'=>'invalid','consumed'=>'consumed');
+ check($d['permit_state']===$expected[$case] && !$d['authorizing'] && $GLOBALS['wpdb']->value===$before,'permit health '.$case);
+}
+echo "Persistent authority evidence diagnostics: PASS (11 cases)\n";
+
 // Breakglass is process-global and is tested last so the fixture remains resettable.
 // Automatic reconciliation must hard-block before candidate-binding mutation.
 $target = setup_fixture();
@@ -631,4 +665,3 @@ check( 'HARD_BLOCK' === ( $preflight['disposition'] ?? '' ), 'Breakglass must ha
 check( in_array( 'breakglass_excluded', $preflight['reasons'] ?? array(), true ), 'Breakglass hard-block reason missing.' );
 check( $calls === MAD4B_SCP_Staging_Write_Authority::$calls && empty( $preflight['mutation_performed'] ), 'Breakglass preflight reached mutation.' );
 echo "Breakglass auto-reconciliation exclusion: PASS\n";
-

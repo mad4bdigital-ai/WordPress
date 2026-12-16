@@ -28,8 +28,7 @@ defined('ABSPATH') || exit;
                     $this->end_controls_section();
                 }
                 protected function render(): void {
-                    if (!is_singular('tours-and-activities')) return;
-                    $tour=(int)get_queried_object_id();
+                    $tour=function_exists('mad4b_main_tour_post_v1')?(int)(mad4b_main_tour_post_v1()?->ID??0):0;
                     if ($tour<1) return;
                     $lang=MAD4B_Tour_Contents_Widget_Loader::language();
                     $labels=MAD4B_Tour_Contents_Widget_Loader::labels()[$lang];

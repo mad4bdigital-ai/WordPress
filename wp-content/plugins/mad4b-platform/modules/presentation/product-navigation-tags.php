@@ -73,10 +73,33 @@ add_action('elementor/dynamic_tags/register',function($manager){
             public function get_categories(){return [\Elementor\Modules\DynamicTags\Module::TEXT_CATEGORY,\Elementor\Modules\DynamicTags\Module::NUMBER_CATEGORY,\Elementor\Modules\DynamicTags\Module::POST_META_CATEGORY];}
             protected function register_controls(){
                 $options=[];foreach(product_navigation_registry()as$key=>$row)$options[$key]=$row['label'];
-                $this->add_control('service',['label'=>'Service','type'=>\Elementor\Controls_Manager::SELECT,'options'=>$options,'default'=>'tours']);
+                $this->add_control('object_context',['label'=>'Service context','type'=>\Elementor\Controls_Manager::SELECT,'default'=>'selected','options'=>[
+                    'selected'=>'Selected service','listing'=>'Current JetEngine listing object','singular'=>'Current singular post'
+                ],'description'=>'Use the existing service owner of the current post or rate. This is a channel policy, not booking availability.']);
+                $this->add_control('service',['label'=>'Service','type'=>\Elementor\Controls_Manager::SELECT,'options'=>$options,'default'=>'tours','condition'=>['object_context'=>'selected']]);
                 $this->add_control('channel',['label'=>'Channel','type'=>\Elementor\Controls_Manager::SELECT,'options'=>['standalone'=>'Standalone','tour_component'=>'Tour component','destination_discovery'=>'Destination discovery'],'default'=>'standalone']);
             }
-            public function render(){echo service_channel_allowed((string)$this->get_settings('service'),(string)$this->get_settings('channel'))?'1':'0';}
+            private function resolve_service(): string {
+                $context=(string)$this->get_settings('object_context');
+                // Existing authored tags without the new control retain their selected service.
+                if($context===''||$context==='selected')return (string)$this->get_settings('service');
+                if($context==='listing'){
+                    if(!function_exists('jet_engine'))return '';
+                    $data=jet_engine()->listings->data??null;
+                    if(!is_object($data)||!is_callable([$data,'get_current_object']))return '';
+                    $object=$data->get_current_object();
+                }elseif($context==='singular'){
+                    if(!is_singular())return '';
+                    $object=get_queried_object();
+                }else return '';
+                // Never guess from a CCT array, unrelated term or outer page.
+                if(!$object instanceof WP_Post || !function_exists('service_channel_owner'))return '';
+                return (string)service_channel_owner($object->post_type);
+            }
+            public function render(){
+                $service=$this->resolve_service();
+                echo $service!==''&&service_channel_allowed($service,(string)$this->get_settings('channel'))?'1':'0';
+            }
         }
     }
     $manager->register(new Product_Navigation_Label_Tag());$manager->register(new Product_Navigation_Url_Tag());$manager->register(new Product_Service_Policy_Tag());

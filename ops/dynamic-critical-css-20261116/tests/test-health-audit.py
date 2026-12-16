@@ -16,15 +16,43 @@ with tempfile.TemporaryDirectory() as temp:
                '422-mad4b-public-critical-css-runtime.php'):
    (repo/'wp-content/mu-plugins'/name).write_bytes(name.encode())
    (site/'mu-plugins'/name).write_bytes(name.encode())
-  test('source and runtime hashes match',len(h.attest_files(site))==2)
+  loaded={name:site/'mu-plugins'/name for name in h.PUBLIC_COMPONENTS}
+  test('source and runtime hashes match',len(h.attest_files(site,loaded))==2)
   (site/'mu-plugins/421-mad4b-public-critical-css-coverage.php').write_text('untrusted')
-  try:h.attest_files(site)
+  try:h.attest_files(site,loaded)
   except ValueError:test('live source drift fails admission',True)
   else:raise AssertionError
   (site/'mu-plugins/421-mad4b-public-critical-css-coverage.php').write_bytes(
    (repo/'wp-content/mu-plugins/421-mad4b-public-critical-css-coverage.php').read_bytes())
+  for name in h.PUBLIC_COMPONENTS:
+   rel=pathlib.Path(h.owner.PREFIXES['native'])/name
+   for target in (repo/'wp-content'/rel,site/rel):
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_bytes(('native '+name).encode())
+  native={name:site/h.owner.PREFIXES['native']/name for name in h.PUBLIC_COMPONENTS}
+  test('native owner checks native source despite a legacy shadow',len(h.attest_files(site,native))==2)
+  mixed=dict(loaded);mixed[h.PUBLIC_COMPONENTS[0]]=native[h.PUBLIC_COMPONENTS[0]]
+  test('transition checks each reflected source without assuming all native',len(h.attest_files(site,mixed))==2)
+  native[h.PUBLIC_COMPONENTS[1]].write_text('drift')
+  try:h.attest_files(site,native)
+  except ValueError:test('valid legacy shadow cannot mask native drift',True)
+  else:raise AssertionError
+  try:h.attest_files(site,{})
+  except ValueError:test('missing loaded owner never inferred from existing files',True)
+  else:raise AssertionError
+  wrong=dict(loaded);wrong[h.PUBLIC_COMPONENTS[0]]=site/'other.php'
+  try:h.attest_files(site,wrong)
+  except ValueError:test('unexpected owner path denied',True)
+  else:raise AssertionError
+  native[h.PUBLIC_COMPONENTS[1]].unlink()
+  native[h.PUBLIC_COMPONENTS[1]].symlink_to(loaded[h.PUBLIC_COMPONENTS[1]])
+  try:h.attest_files(site,native)
+  except ValueError:test('symbolic owner refused',True)
+  else:raise AssertionError
   dirs=[site/'mad4b-public-critical-css-v1'/name for name in ('','assets','certs')]
-  for p in dirs:p.mkdir(parents=True,exist_ok=True)
+  for p in dirs:
+   p.mkdir(parents=True,exist_ok=True)
+   p.chmod(0o755)
   test('separate world-readable public directories safe',h.file_permissions(site))
   dirs[1].chmod(0o700)
   try:h.file_permissions(site)

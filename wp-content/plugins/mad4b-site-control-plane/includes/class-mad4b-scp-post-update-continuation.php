@@ -78,6 +78,44 @@ final class MAD4B_SCP_Post_Update_Continuation {
 		return $permit;
 	}
 
+    /** Durable evidence health, never a permit or permission decision. Expired
+     * observations remain diagnostic history, but cannot revive authority. */
+    public static function continuity_evidence_status() {
+        $baseline = get_option( self::BASELINE_OPTION, null );
+        $permit = self::read_permit();
+        $now = time();
+        $baseline_state = 'absent'; $baseline_expiry = null;
+        if ( null !== $baseline && array() !== $baseline ) {
+            $baseline_state = 'invalid';
+            if ( is_array( $baseline ) && self::BASELINE_CONTRACT === ( $baseline['contract'] ?? null )
+                && is_int( $baseline['captured_at'] ?? null ) && is_int( $baseline['expires_at'] ?? null )
+                && $baseline['captured_at'] <= $now && $baseline['expires_at'] > $baseline['captured_at']
+                && $baseline['expires_at'] - $baseline['captured_at'] <= self::BASELINE_TTL
+                && is_string( $baseline['seal'] ?? null ) && preg_match( '/^[a-f0-9]{64}$/D', $baseline['seal'] )
+                && hash_equals( self::baseline_seal( $baseline ), $baseline['seal'] ) ) {
+                $baseline_expiry = $baseline['expires_at'];
+                $baseline_state = self::baseline_valid( $baseline ) ? 'fresh_sealed' : 'expired_sealed';
+            }
+        }
+        $permit_state = 'absent'; $permit_expiry = null;
+        if ( array() !== $permit ) {
+            $permit_state = 'invalid';
+            if ( is_array( $permit ) && self::CONTRACT === ( $permit['contract'] ?? null )
+                && is_int( $permit['expires_at'] ?? null ) && self::integrity_valid( $permit ) ) {
+                $permit_expiry = $permit['expires_at'];
+                $permit_state = ! empty( $permit['consumed'] ) ? 'consumed'
+                    : ( $permit_expiry <= $now ? 'expired_sealed'
+                        : ( self::permit_active( $permit, true ) ? 'active_sealed' : 'inactive_sealed' ) );
+            }
+        }
+        return array( 'contract' => 'mad4b.authority-continuity-evidence-status.v1',
+            'baseline_state' => $baseline_state, 'baseline_expires_at' => $baseline_expiry,
+            'baseline_renewal_due' => 'fresh_sealed' === $baseline_state && $baseline_expiry - $now <= (int) ( self::BASELINE_TTL / 4 ),
+            'permit_state' => $permit_state, 'permit_expires_at' => $permit_expiry,
+            'scope_and_actor_revalidation_required' => true,
+            'read_only' => true, 'authorizing' => false, 'mutation_performed' => false );
+    }
+
 	public static function prepare( array $target, $channel, $update_plan_sha256 = '', $lease_token = '' ) {
 		$fence = class_exists( 'MAD4B_SCP_Runtime_Maintenance_Lease' ) ? MAD4B_SCP_Runtime_Maintenance_Lease::refresh( $lease_token, 'self_update_replacement' ) : new WP_Error( 'mad4b_post_update_continuation_lease_required', 'Replacement maintenance lease is required.' );
 		if ( is_wp_error( $fence ) ) return $fence;

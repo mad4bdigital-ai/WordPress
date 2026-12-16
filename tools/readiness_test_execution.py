@@ -78,6 +78,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php',
+    # Exact offline peer-inventory fixture: exercises 517 accepted and 1200
+    # rejected before reads/bindings; no WordPress bootstrap or external access.
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-inventory-bounds-runtime.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php',
     # Exact Alpha13 legacy-only service fixture; fake WordPress, no network or writes.
@@ -864,7 +867,10 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-grant-local-preview-runtime.php': ('EXACT_ACTOR_OBSERVATION_STAGING_PRODUCTION_PASS', 'STAGING_WRITE_OWNER_GRANT_PREVIEW_RUNTIME_PASS'),
     'tests/skills-operations-source-hermetic.php': ('PASS diagnostic remains nonauthorizing malformed',),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-candidate-binding-runtime.php': ('mad4b.governed-write-authority-candidate-binding.v2: PASS',),
-    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': ('Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php': (
+        'Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)',
+        'Authority continuity worklist: PASS',
+    ),
     'wp-content/plugins/mad4b-site-control-plane/tests/authority-review-retention-hermetic.php': ('Authority review retention and baseline scan isolation: PASS (9 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/auto-reconcile-scenario-registry-runtime.php': ('Non-Staging no-work scenario guards: PASS (21 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/browser-template-retirement-queue-runtime.php': ('browser-template-retirement-queue-runtime: PASS',),
@@ -893,6 +899,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php': ('Write authority hotpath projection isolation: PASS (24 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php': ('Bootstrap policy projection: PASS (16 cases; observations 3 to 1)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php': ('UAEL administrative REST classification: PASS (unreviewed source + negative cases)',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-inventory-bounds-runtime.php': ('MCP peer inventory bounds runtime: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php': ('Registry change preparation: PASS (20 cases)',),
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-snapshot-coherence-hermetic.php': ('Coherent authority snapshot: PASS (28 cases)', 'Live vs historical write inventory: PASS (16 cases)'),
     'tests/authorization-recovery-bounded-audit-hermetic.php': ('PASS bounded recovery evidence; 6 cases',),
@@ -1348,6 +1355,11 @@ def self_test():
         assert not has_assertion_pass("\n".join(incomplete) + "\n", delta_fixture)
     assert not has_assertion_pass("\n".join(reversed(delta_receipt)) + "\n", delta_fixture)
     assert not has_assertion_pass("\n".join(delta_receipt) + "\nUNEXPECTED_OUTPUT\n", delta_fixture)
+    inspection_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
+    inspection_receipt = EXACT_STANDALONE_RECEIPTS[inspection_fixture]
+    assert len(inspection_receipt) == 2
+    assert not has_assertion_pass("\n".join(inspection_receipt[:1]) + "\n", inspection_fixture)
+    assert not has_assertion_pass("\n".join(inspection_receipt) + "\nUNEXPECTED_OUTPUT\n", inspection_fixture)
     # The expanded native-owner fixture has one exact terminal receipt.
     cache_fixture = "wp-content/plugins/mad4b-site-control-plane/tests/object-cache-diagnostics-runtime.php"
     assert has_assertion_pass("PASS native provider states, Memcache availability and staging-only ephemeral acceptance\n", cache_fixture)

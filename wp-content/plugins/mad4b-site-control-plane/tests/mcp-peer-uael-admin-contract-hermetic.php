@@ -7,10 +7,14 @@ mkdir( $dir, 0700, true );
 define( 'WP_PLUGIN_DIR', $root );
 $file = $dir . '/settings-api.php';
 register_shutdown_function( static function () use ( $file, $dir, $root ) {
-    unlink( $file ); rmdir( $dir ); rmdir( dirname( $dir ) ); rmdir( dirname( dirname( $dir ) ) ); rmdir( $root );
+    if ( is_file( $file ) ) unlink( $file ); rmdir( $dir ); rmdir( dirname( $dir ) ); rmdir( dirname( dirname( $dir ) ) ); rmdir( $root );
 } );
 $exact = isset( $argv[1] );
 if ( $exact ) {
+    if ( ! in_array( hash_file( 'sha256', $argv[1] ), array(
+        '86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1',
+        '965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8',
+    ), true ) ) throw new RuntimeException( 'Unexpected UAEL fixture revision' );
     if ( ! copy( $argv[1], $file ) ) throw new RuntimeException( 'Vendor fixture unavailable' );
 } else {
     file_put_contents( $file, '<?php class Settings_Api { public function get_mcp_settings() {} public function update_mcp_settings() {} public function get_mcp_abilities() {} public function get_items_permissions_check() { return true; } }' );
@@ -27,6 +31,10 @@ require $file;
 require dirname( __DIR__ ) . '/includes/class-mad4b-scp-mcp-peer-governance.php';
 $probe = new ReflectionMethod( 'MAD4B_SCP_MCP_Peer_Governance', 'is_reviewed_non_transport_route' );
 if ( PHP_VERSION_ID < 80100 ) $probe->setAccessible( true );
+if ( ! method_exists( 'MAD4B_SCP_MCP_Peer_Governance', 'is_reviewed_uael_source_digest' ) ) throw new RuntimeException( 'UAEL source fingerprint allowlist has no direct test seam' );
+$digest_probe = new ReflectionMethod( 'MAD4B_SCP_MCP_Peer_Governance', 'is_reviewed_uael_source_digest' );
+if ( PHP_VERSION_ID < 80100 ) $digest_probe->setAccessible( true );
+if ( ! $digest_probe->invoke( null, '86af80b22c20ceaea9823d2890811fe5a650b8b1f50ee4affe58a988c02abbe1' ) || ! $digest_probe->invoke( null, '965ccce3d68ca6df11c488b2a272ec96a186119dadc0cb542ab1ddd8eb79f2f8' ) || $digest_probe->invoke( null, str_repeat( '0', 64 ) ) ) throw new RuntimeException( 'UAEL source fingerprint allowlist accepted or rejected an unexpected digest' );
 $check = static function ( $want, $route, $definition ) use ( $probe ) {
     if ( $want !== $probe->invoke( null, $route, $definition ) ) throw new RuntimeException( 'Unexpected classification: ' . $route );
 };
@@ -41,6 +49,8 @@ if ( $exact ) {
 }
 $check( $exact, $settings, $routes[$settings] );
 $check( $exact, $abilities, $routes[$abilities] );
+$bad = $routes[$abilities]; $bad[0]['methods'] = array( 'POST' => true ); $check( false, $abilities, $bad );
+$bad = $routes[$abilities]; $bad[0]['permission_callback'][1] = 'get_mcp_settings'; $check( false, $abilities, $bad );
 $check( false, '/uael/v1/mcp', $routes[$settings] );
 $check( false, '/uael/v1/mcp-settings-extra', $routes[$settings] );
 $bad = $routes[$settings]; $bad[0]['permission_callback'] = '__return_true'; $check( false, $settings, $bad );

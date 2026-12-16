@@ -37,8 +37,9 @@ jobs:
     timeout-minutes: 12
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      WPML_URL_BASE: https://staging.egypttourgates.com/wp-json/wpml/v1/rest/status?test_get_parameter=1
-      REST_INDEX_URL: https://staging.egypttourgates.com/wp-json/
+      # WPML contract probes use Central Staging; MCP/OAuth hotpath probes remain ETG-specific below.
+      WPML_URL_BASE: https://tours.dev.mad4b.com/wp-json/wpml/v1/rest/status?test_get_parameter=1
+      REST_INDEX_URL: https://tours.dev.mad4b.com/wp-json/
     steps:
       - name: Checkout exact PR head
         uses: actions/checkout@v4
@@ -522,9 +523,11 @@ jobs:
             'oauth-jwks': hotpathUrl('/oauth/mcp/jwks')
           };
 
-          const browserTargets = [wpmlUrl, restUrl, ...Object.values(hotpathTargets)];
-          if (browserTargets.some(url => !/^https:\/\/staging\.egypttourgates\.com\//.test(url))) {
-            throw new Error('browser_fallback_target_outside_fixed_staging_origin');
+          if ([wpmlUrl, restUrl].some(url => !/^https:\/\/tours\.dev\.mad4b\.com\//.test(url))) {
+            throw new Error('browser_fallback_target_outside_fixed_central_staging_origin');
+          }
+          if (Object.values(hotpathTargets).some(url => !/^https:\/\/staging\.egypttourgates\.com\//.test(url))) {
+            throw new Error('browser_fallback_target_outside_fixed_etg_staging_origin');
           }
 
           const browser = await chromium.launch({ headless: true });

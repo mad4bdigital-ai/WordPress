@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WPML Meta ID Mapper UI
  * Description: Map post/term IDs inside selected meta fields to their WPML translated IDs with an admin UI.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: Abdullah
  */
 
@@ -1150,7 +1150,56 @@ final class WPML_Meta_ID_Mapper_UI {
         exit;
     }
 
-    public function filter_wpml_copied_value($copied_value, $target_post_id, $source_post_id, $meta_key) {
+    /**
+     * Pure mapper projection for audit only. Do not invoke arbitrary
+     * copied-value hooks or legacy fallback resolution during observation.
+     * Returned values stay inside the family comparison, not its report.
+     */
+    public function inspect_post_copy_projection($post_type, $key, array $values, $target_lang, array $schema) {
+        foreach ($this->get_repeater_rules() as $repeater) {
+            if ($repeater['post_type'] !== $post_type) continue;
+            if ($repeater['repeater_base'] === $key || in_array($key, array_column($repeater['sub_fields'], 'meta_key'), true)) {
+                return ['state' => 'structured_policy_review'];
+            }
+        }
+        $rules = array_values(array_filter($this->get_rules(), static function ($rule) use ($post_type, $key) {
+            return $rule['post_type'] === $post_type && $rule['meta_key'] === $key;
+        }));
+        if (count($rules) > 1) return ['state' => 'ambiguous_mapper_rule'];
+        $definition = $schema[$key] ?? [];
+        if (($definition['state'] ?? '') === 'ambiguous_definition' ||
+            ($definition['field_type'] ?? '') === 'repeater') {
+            return ['state' => 'structured_policy_review'];
+        }
+        $reference = null;
+        if ($rules) {
+            $rule = $rules[0];
+            if ($rule['type'] !== 'raw') {
+                if ($rule['storage_mode'] !== 'id') return ['state' => 'reference_storage_review'];
+                $reference = [$rule['type'], $rule['object_type']];
+            }
+        } elseif (($definition['state'] ?? '') === 'typed_reference_candidate') {
+            $reference = ['post', $definition['reference_type']];
+            foreach ($values as $value) {
+                if ($definition['multiple'] ? (!is_array($value) || array_values($value) !== $value) : is_array($value)) {
+                    return ['state' => 'reference_storage_review'];
+                }
+            }
+        } elseif (($definition['field_type'] ?? '') === 'posts' &&
+                  ($definition['state'] ?? '') !== 'shared_reference_preserve') {
+            return ['state' => 'reference_scope_review'];
+        }
+        if (!$reference) return ['state' => 'raw_observation_only', 'values' => $values];
+        $expected = [];
+        foreach ($values as $value) {
+            $mapped = $this->project_reference_value($value, $reference[0], $reference[1], $target_lang);
+            if (!$mapped['ok']) return ['state' => 'reference_unresolved'];
+            $expected[] = $mapped['value'];
+        }
+        return ['state' => 'typed_projection_observed', 'values' => $expected];
+    }
+
+    public function filter_wpml_copied_value($copied_value, $source_post_id, $target_post_id, $meta_key) {
         if (!defined('ICL_SITEPRESS_VERSION')) {
             return $copied_value;
         }
@@ -1167,7 +1216,26 @@ final class WPML_Meta_ID_Mapper_UI {
 
         $rule = $this->find_rule_for_meta($target_post->post_type, $meta_key);
         if (empty($rule)) {
-            return $copied_value;
+            // The native Copy hook supplies the effective provider operation.
+            // Discover a reference only when the configured policy also says
+            // Copy and the registered provider proves one translated type.
+            $candidate = WPML_Meta_ID_Mapper_Provider_Schema::configured_copy_candidate($target_post->post_type, $meta_key);
+            if (!$candidate || get_post_type($source_post_id) !== $target_post->post_type) return $copied_value;
+            $source_info = $this->get_lang_info($source_post_id);
+            $target_info = $this->get_lang_info($target_post_id);
+            $lang = $target_info['language_code'] ?? null;
+            $default = apply_filters('wpml_default_language', null);
+            if (!$lang || !$default || $lang === $default || ($source_info['language_code'] ?? null) !== $default
+                || !empty($source_info['source_language_code']) || empty($target_info['source_language_code'])) return $copied_value;
+            $type = 'post_' . $target_post->post_type;
+            $trid = (int) apply_filters('wpml_element_trid', null, $source_post_id, $type);
+            if (!$trid || $trid !== (int) apply_filters('wpml_element_trid', null, $target_post_id, $type)) return $copied_value;
+            if ($candidate['multiple'] && (!is_array($copied_value) || array_values($copied_value) !== $copied_value)) return $copied_value;
+            if (!$candidate['multiple'] && is_array($copied_value)) return $copied_value;
+            $mapped = $this->project_reference_value($copied_value, 'post', $candidate['reference_type'], $lang);
+            // A copied-value filter cannot veto a native write. Preserve the
+            // native result when proof is missing; never invent a translation.
+            return $mapped['ok'] ? $mapped['value'] : $copied_value;
         }
 
         $lang_info = $this->get_lang_info($target_post_id);
@@ -1448,6 +1516,139 @@ final class WPML_Meta_ID_Mapper_UI {
         return $clean;
     }
 
+    /**
+     * Project explicit reference leaves, preserving every other local value.
+     * Row/key mismatch or ambiguous field aliases require provider review.
+     */
+    // Exact typed ID projection: no fallback to a source-language ID,
+    // no term-taxonomy-ID guessing, no title or slug matching.
+    private function project_reference_value($value, $type, $object_type, $target_lang) {
+        if ($value === '' || $value === null || $value === 0 || $value === '0') {
+            return ['ok' => true, 'value' => $value];
+        }
+        if (is_array($value)) {
+            $out = [];
+            foreach ($value as $key => $item) {
+                $mapped = $this->project_reference_value($item, $type, $object_type, $target_lang);
+                if (!$mapped['ok']) return ['ok' => false];
+                $out[$key] = $mapped['value'];
+            }
+            return ['ok' => true, 'value' => $out];
+        }
+        if (is_string($value) && (strpos($value, '|') !== false || strpos($value, ',') !== false)) {
+            $parts = preg_split('/([|,])/', $value, -1, PREG_SPLIT_DELIM_CAPTURE);
+            foreach ($parts as $i => &$part) {
+                if ($i % 2) continue;
+                $mapped = $this->project_reference_value(trim($part), $type, $object_type, $target_lang);
+                if (!$mapped['ok']) return ['ok' => false];
+                $part = (string) $mapped['value'];
+            }
+            unset($part);
+            return ['ok' => true, 'value' => implode('', $parts)];
+        }
+        if ((!is_int($value) && !is_string($value)) || !ctype_digit((string) $value)
+            || (int) $value <= 0 || !in_array($type, ['post', 'term'], true)) {
+            return ['ok' => false];
+        }
+        $id = (int) $value;
+        $mapped = (int) apply_filters('wpml_object_id', $id, $object_type, false, $target_lang);
+        if (!$mapped) return ['ok' => false];
+        $source_element = $id;
+        $target_element = $mapped;
+        if ($type === 'post') {
+            if (get_post_type($id) !== $object_type || get_post_type($mapped) !== $object_type) {
+                return ['ok' => false];
+            }
+        } else {
+            $source = get_term($id, $object_type);
+            $target = get_term($mapped, $object_type);
+            if (!($source instanceof WP_Term) || !($target instanceof WP_Term)
+                || $source->taxonomy !== $object_type || $target->taxonomy !== $object_type) {
+                return ['ok' => false];
+            }
+            $source_element = (int) $source->term_taxonomy_id;
+            $target_element = (int) $target->term_taxonomy_id;
+        }
+        $element_type = ($type === 'post' ? 'post_' : 'tax_') . $object_type;
+        $source_trid = (int) apply_filters('wpml_element_trid', null, $source_element, $element_type);
+        $target_trid = (int) apply_filters('wpml_element_trid', null, $target_element, $element_type);
+        $language = apply_filters('wpml_element_language_details', null, [
+            'element_id' => $target_element, 'element_type' => $element_type,
+        ]);
+        if (!$source_trid || $source_trid !== $target_trid
+            || !is_object($language) || ($language->language_code ?? null) !== $target_lang) {
+            return ['ok' => false];
+        }
+        $members = apply_filters('wpml_get_element_translations', null, $source_trid, $element_type);
+        if (!is_array($members)) return ['ok' => false];
+        $source_count = 0;
+        $target_count = 0;
+        foreach ($members as $member) {
+            if (!is_object($member)) return ['ok' => false];
+            if ((int) ($member->element_id ?? 0) === $source_element) $source_count++;
+            if (($member->language_code ?? null) === $target_lang) {
+                if ((int) ($member->element_id ?? 0) !== $target_element) return ['ok' => false];
+                $target_count++;
+            }
+        }
+        if ($source_count !== 1 || $target_count !== 1) return ['ok' => false];
+        return ['ok' => true, 'value' => is_string($value) ? (string) $mapped : $mapped];
+    }
+
+    private function project_repeater_references($source, $target, $base, $fields, $target_lang, $source_lang) {
+        if (!is_array($source) || !is_array($target) || array_keys($source) !== array_keys($target)) {
+            return null;
+        }
+        // For multiple rows, require a provider-declared stable identity.
+        // Position-generated keys such as item-0 do not establish identity.
+        if (count($source) > 1) {
+            $identity_key = apply_filters('wpml_meta_id_mapper_repeater_identity_key', '', $base, $fields);
+            if (!is_string($identity_key) || $identity_key === '') return null;
+            $seen = [];
+            foreach ($source as $row_key => $row) {
+                $a = $row[$identity_key] ?? null;
+                $b = $target[$row_key][$identity_key] ?? null;
+                if (!is_scalar($a) || (string) $a === '' || $a !== $b || isset($seen[(string) $a])) return null;
+                $seen[(string) $a] = true;
+            }
+        }
+        $result = $target;
+        foreach ($source as $row_key => $source_row) {
+            if (!is_array($source_row) || !is_array($target[$row_key])
+                || array_keys($source_row) !== array_keys($target[$row_key])) {
+                return null;
+            }
+            $used = [];
+            foreach ($fields as $field) {
+                $key = $field['meta_key'];
+                $prefix = $base . '_';
+                $aliases = [$key];
+                if (strpos($key, $prefix) === 0) {
+                    $aliases[] = substr($key, strlen($prefix));
+                }
+                $matches = array_values(array_filter(array_unique($aliases), static function ($alias) use ($source_row) {
+                    return array_key_exists($alias, $source_row);
+                }));
+                if (!$matches) {
+                    continue;
+                }
+                if (count($matches) !== 1 || isset($used[$matches[0]])) {
+                    return null;
+                }
+                $leaf = $matches[0];
+                $used[$leaf] = true;
+                $value = $source_row[$leaf];
+                if ($value === '' || $value === null) {
+                    continue;
+                }
+                $mapped = $this->project_reference_value($value, $field['type'], $field['object_type'], $target_lang);
+                if (!$mapped['ok']) return null;
+                $result[$row_key][$leaf] = $mapped['value'];
+            }
+        }
+        return $result;
+    }
+
     private function apply_repeater_rules_for_post($post_id, $target_lang, $source_lang = null): bool {
         $post_id = (int) $post_id;
         $target_lang = (string) $target_lang;
@@ -1530,118 +1731,24 @@ final class WPML_Meta_ID_Mapper_UI {
 
                     $base_unserialized = is_string($base_raw) ? maybe_unserialize($base_raw) : $base_raw;
 
-                    if (is_array($base_unserialized) && !empty($base_unserialized)) {
-                        $converted_base = $base_unserialized;
-                        
-                        // Loop through repeater items (e.g. 'item-0', 'item-1')
-                        foreach ($converted_base as $item_key => &$item_data) {
-                            if (!is_array($item_data)) {
-                                continue;
-                            }
-                            
-                            // Check sub-fields
-                            foreach ($rule['sub_fields'] as $sub) {
-                                $meta_key_full = $sub['meta_key'];
-                                
-                                // In JetEngine, the array keys are usually the actual field names without the repeater prefix
-                                // e.g. base = "cruise_runs", sub-field in UI might be "cruise_runs_day", but array key is "day"
-                                $sub_key = $meta_key_full;
-                                
-                                // First try: exact match (e.g. if the user entered "day" directly)
-                                $found_key = null;
-                                if (isset($item_data[$sub_key])) {
-                                    $found_key = $sub_key;
-                                } else {
-                                    // Second try: remove repeater base from prefix
-                                    $prefix = $repeater_base . '_';
-                                    if (strpos($meta_key_full, $prefix) === 0) {
-                                        $stripped_key = substr($meta_key_full, strlen($prefix));
-                                        if (isset($item_data[$stripped_key])) {
-                                            $found_key = $stripped_key;
-                                        }
-                                    }
+                    if ($source_post_id > 0 && is_array($base_unserialized) && !empty($base_unserialized)) {
+                        $source_rows = get_post_meta($source_post_id, $repeater_base, false);
+                        $target_rows = get_post_meta($post_id, $repeater_base, false);
+                        // A translated repeater is not a raw copy. Only configured
+                        // reference leaves may be projected onto an existing,
+                        // structurally aligned target. Never delete its root.
+                        if (count($source_rows) === 1 && count($target_rows) === 1) {
+                            $current_base = $target_rows[0];
+                            $current = is_string($current_base) ? maybe_unserialize($current_base) : $current_base;
+                            $converted = $this->project_repeater_references(
+                                $base_unserialized, $current, $repeater_base,
+                                $rule['sub_fields'], $target_lang, $actual_source_lang_base
+                            );
+                            if ($converted !== null && $converted !== $current) {
+                                $value = is_string($current_base) ? maybe_serialize($converted) : $converted;
+                                if (update_post_meta($post_id, $repeater_base, wp_slash($value), $current_base)) {
+                                    $updated_any = true;
                                 }
-                                
-                                // Third try: manual scanning of keys to see if one ends with our sub-field naming
-                                if ($found_key === null) {
-                                    foreach ($item_data as $k => $v) {
-                                        // e.g. checking if "cruise_runs_day" ends with "day"
-                                        if (strpos($meta_key_full, $k) !== false || strpos($k, $meta_key_full) !== false) {
-                                            $found_key = $k;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                                if ($found_key !== null && $item_data[$found_key] !== '') {
-                                    $original_value = $item_data[$found_key];
-                                    
-                                    $synthetic_rule = [
-                                        'type' => isset($sub['type']) ? $sub['type'] : 'term',
-                                        'object_type' => isset($sub['object_type']) ? $sub['object_type'] : $sub['taxonomy'],
-                                        'storage_mode' => 'id',
-                                    ];
-                                    
-                                    // The map_meta_value_by_rule function parses both arrays and pipe strings
-                                    $item_data[$found_key] = $this->map_meta_value_by_rule(
-                                        $original_value,
-                                        $synthetic_rule,
-                                        $target_lang,
-                                        $actual_source_lang_base
-                                    );
-                                    
-                                    // Deep logging for Sub-fields
-                                    if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                        $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                        $log_entry = "   -> Sub-field '{$found_key}' | Type: {$sub['taxonomy']} | Original: " . print_r($original_value, true) . " | Translated: " . print_r($item_data[$found_key], true) . "\n";
-                                        file_put_contents($log_file, $log_entry, FILE_APPEND);
-                                    }
-                                }
-                            }
-                        }
-                        unset($item_data); // break reference
-
-                        $current_base = get_post_meta($post_id, $repeater_base, true);
-                        $current_base_unserialized = is_string($current_base) ? maybe_unserialize($current_base) : $current_base;
-                        
-                        $needs_base_update = false;
-                        if (empty($current_base_unserialized) && !empty($converted_base)) {
-                            $needs_base_update = true;
-                        } elseif (is_array($current_base_unserialized) && $current_base_unserialized !== $converted_base) {
-                            $needs_base_update = true;
-                        }
-
-                        // Background Debug Logging
-                        if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                            $log_file = __DIR__ . '/repeater_debug_log.txt';
-                            $log_entry = "--- UPDATE CHECK for Post $post_id ---\n";
-                            $log_entry .= "Target Lang: $target_lang | Source Lang: " . ($source_lang ?: 'NULL') . "\n";
-                            $log_entry .= "Repeater Base: $repeater_base\n";
-                            $log_entry .= "Needs Update? " . ($needs_base_update ? "YES" : "NO") . "\n";
-                            if (!$needs_base_update) {
-                                $log_entry .= "Current Base vs Converted Base:\n" . print_r($current_base_unserialized, true) . "\n" . print_r($converted_base, true) . "\n";
-                            }
-                            file_put_contents($log_file, $log_entry, FILE_APPEND);
-                        }
-
-                        if ($needs_base_update) {
-                            $value_to_save = $converted_base;
-                            if (is_string($base_raw) && maybe_unserialize($base_raw) !== $base_raw) {
-                                $value_to_save = maybe_serialize($converted_base);
-                            }
-                            delete_post_meta($post_id, $repeater_base);
-                            update_post_meta($post_id, $repeater_base, $value_to_save);
-                            $updated_any = true;
-                            
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                $log_entry = "-> FINAL SAVED ARRAY for {$repeater_base}:\n" . print_r($converted_base, true) . "\n";
-                                file_put_contents($log_file, $log_entry, FILE_APPEND);
-                            }
-                            // Log the final saved value
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                file_put_contents($log_file, "  -> BASE ARRAY SAVED! New Value:\n" . print_r($value_to_save, true) . "\n", FILE_APPEND);
                             }
                         }
                     }
@@ -1681,45 +1788,25 @@ final class WPML_Meta_ID_Mapper_UI {
                         continue;
                     }
 
-                    $converted_rows = [];
-                    foreach ($raw_rows as $raw_val) {
-                        // Convert the IDs from source language to target language
-                        $converted = $this->map_meta_value_by_rule($raw_val, $synthetic_rule, $target_lang, $actual_source_lang);
-                        $converted_rows[] = $converted;
+                    // A repeated storage key has no stable per-row identity.
+                    // Do not delete/rebuild it, or infer ordering from positions.
+                    // Single existing rows can be updated with exact old-value matching.
+                    if ($source_post_id <= 0 || count($raw_rows) !== 1 || count($current_rows) !== 1) {
+                        continue;
                     }
-                    
-                    // Normalize both values for comparison
-                    $current_normalized = array_map(function($v) { return is_string($v) ? maybe_unserialize($v) : $v; }, $current_rows);
-                    $converted_normalized = array_map(function($v) { return is_string($v) ? maybe_unserialize($v) : $v; }, $converted_rows);
-                    
-                    $needs_update = ($current_normalized !== $converted_normalized);
-
-                    if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                        $log_file = __DIR__ . '/repeater_debug_log.txt';
-                        $log_entry = "  -> Flat Field: $meta_key | Needs Update? " . ($needs_update ? "YES" : "NO") . "\n";
-                        if ($needs_update) {
-                            $log_entry .= "     Current Rows: " . print_r($current_normalized, true) . "     Converted Rows: " . print_r($converted_normalized, true) . "\n";
-                        }
-                        file_put_contents($log_file, $log_entry, FILE_APPEND);
+                    $raw = $raw_rows[0];
+                    $current = $current_rows[0];
+                    $mapped = $this->project_reference_value(
+                        is_string($raw) ? maybe_unserialize($raw) : $raw,
+                        $synthetic_rule['type'], $synthetic_rule['object_type'], $target_lang
+                    );
+                    if (!$mapped['ok']) continue;
+                    $value = $mapped['value'];
+                    if (is_string($current) && maybe_unserialize($current) !== $current) {
+                        $value = maybe_serialize($value);
                     }
-                    
-                    if ($needs_update) {
-                        // Force update: delete old meta first to ensure clean save
-                        delete_post_meta($post_id, $meta_key);
-                        foreach ($converted_rows as $i => $converted_val) {
-                            // Preserve serialization format if original was serialized
-                            $value_to_save = $converted_val;
-                            $original_raw = isset($raw_rows[$i]) ? $raw_rows[$i] : null;
-                            if (is_string($original_raw) && maybe_unserialize($original_raw) !== $original_raw) {
-                                // Original was serialized, serialize the converted value
-                                $value_to_save = maybe_serialize($converted_val);
-                            }
-                            add_post_meta($post_id, $meta_key, $value_to_save);
-                            if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'wpml_meta_id_mapper_bulk_sync_repeater') {
-                                $log_file = __DIR__ . '/repeater_debug_log.txt';
-                                file_put_contents($log_file, "  -> ADDED ROW! New Value: " . print_r($value_to_save, true) . "\n", FILE_APPEND);
-                            }
-                        }
+                    if ($value !== $current && $current !== '' && $current !== null
+                        && update_post_meta($post_id, $meta_key, wp_slash($value), $current)) {
                         $updated_any = true;
                     }
                 }
@@ -2768,9 +2855,13 @@ add_action('plugins_loaded', function () {
     if (!defined('ICL_SITEPRESS_VERSION')) {
         return;
     }
-    new WPML_Meta_ID_Mapper_UI();
+    $mapper = new WPML_Meta_ID_Mapper_UI();
+    $event_sync = new WPML_Meta_ID_Mapper_Event_Sync($mapper);
+    $event_sync->boot();
 }, 20);
 
+require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-provider-schema.php";
+require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-event-sync.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery.php";
 require_once __DIR__ . "/includes/class-wpml-meta-id-mapper-source-recovery-ui.php";
 add_action("plugins_loaded", ["WPML_Meta_ID_Mapper_Source_Recovery_UI", "boot"], 25);
