@@ -67,6 +67,9 @@ class TestSitePress {
     public function term_meta_setting($key){return new TestSetting($key);}
     public function term_translations(){return $this;}
     public function get_original_element($id){return $GLOBALS['roots'][$id]??null;}
+    public function get_element_translations($id,$include_original,$ids_only){return $GLOBALS['native_targets']??[102,103];}
+    public function adjust_term_id_for_ttid($id){return $GLOBALS['native_term_mapping'][$id]??($id-90);}
+    public function get_term_meta_keys(){return $GLOBALS['native_meta_keys']??['featured','description'];}
 }
 class TestSetting {
     private $key;
@@ -534,3 +537,32 @@ if ($observer->verify_term_missing_preview($preview)['state']!=='permission_deni
 $GLOBALS['preview_actor_allowed']=true;
 echo "PASS preview verification respects administrator read scope\n";
 echo "52 total event and audit contract cases passed\n";
+
+
+// WPML's native action scope is separate from the public family filters.
+$GLOBALS['term_metadata']=[11=>['featured'=>['1'],'description'=>['source']],12=>['featured'=>['1'],'description'=>['French']],13=>['description'=>['German']]];
+$wpdb->rows=$GLOBALS['term_metadata'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+$preview=$report['repair_preview'];
+if ($report['native_scope']!=='native_scope_observed') exit(1);
+$GLOBALS['native_targets']=[102];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['native_scope']!=='native_translation_scope_conflict' || isset($report['repair_preview']) ||
+    $observer->verify_term_missing_preview($preview)['state']!=='independent_readback_unresolved') exit(1);
+unset($GLOBALS['native_targets']);
+echo "PASS missing native translation cannot qualify a family-wide repair\n";
+$GLOBALS['native_term_mapping']=[103=>12];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['native_scope']!=='native_term_id_mapping_conflict' || isset($report['repair_preview'])) exit(1);
+unset($GLOBALS['native_term_mapping']);
+echo "PASS native term-ID mismatch blocks preview issuance\n";
+$GLOBALS['native_meta_keys']=['description'];
+$report=$observer->audit_term_copy_family('tax_destinations',101);
+if ($report['native_scope']!=='native_copy_field_scope_conflict' || isset($report['repair_preview'])) exit(1);
+unset($GLOBALS['native_meta_keys']);
+echo "PASS observed Copy field absent from native inventory is not executable\n";
+$GLOBALS['native_meta_keys']=['featured','description','new_native_field'];
+if ($observer->verify_term_missing_preview($preview)['state']!=='family_state_changed') exit(1);
+unset($GLOBALS['native_meta_keys']);
+echo "PASS signed preview detects native configured-field inventory drift\n";
+echo "56 total event and audit contract cases passed\n";

@@ -801,6 +801,64 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         return $out;
     }
 
+    /**
+     * WPML's public term sync action is family-wide: its field-level sync is
+     * private and can remove target rows. Qualify its exact native footprint
+     * before issuing a missing-only review preview. This is not a write lock.
+     */
+    private function observe_native_term_copy_scope($sitepress, $factory, array $family, array $term_ids, array $observed_policies) {
+        $result = ['state' => 'native_scope_unavailable', 'copy_policies' => []];
+        $provider = $sitepress->term_translations();
+        if (!is_object($provider) || !is_callable([$provider, 'get_element_translations'])
+            || !is_callable([$provider, 'adjust_term_id_for_ttid'])
+            || !is_callable([$factory, 'get_term_meta_keys'])) return $result;
+        $targets = $provider->get_element_translations($family['root'], false, true);
+        $keys = $factory->get_term_meta_keys();
+        if (!is_array($targets) || !is_array($keys)) return $result;
+        $native_ids = [];
+        foreach ($targets as $target) {
+            if ((!is_int($target) && !(is_string($target) && ctype_digit($target)))
+                || (int) $target <= 0 || isset($native_ids[(int) $target])) return $result;
+            $native_ids[(int) $target] = true;
+        }
+        // Some native versions include the source itself; it is a no-op
+        // target, but its term-ID mapping still needs to agree.
+        unset($native_ids[$family['root']]);
+        $expected = array_values(array_diff($family['members'], [$family['root']]));
+        $actual = array_keys($native_ids);
+        sort($expected, SORT_NUMERIC);
+        sort($actual, SORT_NUMERIC);
+        if ($actual !== $expected) {
+            $result['state'] = 'native_translation_scope_conflict';
+            return $result;
+        }
+        foreach ($term_ids as $ttid => $term_id) {
+            $mapped = $provider->adjust_term_id_for_ttid($ttid);
+            if ((!is_int($mapped) && !(is_string($mapped) && ctype_digit($mapped))) || (int) $mapped !== $term_id) {
+                $result['state'] = 'native_term_id_mapping_conflict';
+                return $result;
+            }
+        }
+        $policies = [];
+        foreach ($keys as $key) {
+            if (!is_string($key) || $key === '' || isset($policies[$key])) return $result;
+            $setting = $factory->term_meta_setting($key);
+            if (!is_object($setting) || !is_callable([$setting, 'status'])) return $result;
+            $status = $setting->status();
+            if (!is_int($status)) return $result;
+            $policies[$key] = $status;
+        }
+        foreach ($observed_policies as $key => $status) {
+            if (($status === WPML_COPY_CUSTOM_FIELD && !array_key_exists($key, $policies))
+                || (array_key_exists($key, $policies) && $policies[$key] !== $status)) {
+                $result['state'] = 'native_copy_field_scope_conflict';
+                return $result;
+            }
+        }
+        ksort($policies, SORT_STRING);
+        return ['state' => 'native_scope_observed', 'copy_policies' => $policies];
+    }
+
     public function audit_term_copy_family($type, $id) {
         $report = ['contract' => 'wpml.mapper.term-copy-drift.v1',
             'state' => 'family_unresolved', 'write_qualified' => false,
@@ -908,6 +966,11 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 foreach ($family['members'] as $member) {
                     if ($member !== $family['root'] && (int) $sitepress->term_translations()->get_original_element($member) !== $family['root']) $missing_only = false;
                 }
+                // Independently compare the public WPML action's translation
+                // and configured-field footprint, not just the observed rows.
+                $native_scope = $this->observe_native_term_copy_scope($sitepress, $factory, $family, $term_ids, $policies);
+                $report['native_scope'] = $native_scope['state'];
+                $missing_only = $missing_only && $native_scope['state'] === 'native_scope_observed';
                 if ($missing_only) $report['repair_candidate'] = 'missing_only_native_copy_review';
                 // Bind the complete observed family, including non-Copy rows.
                 // HMAC avoids publishing guessable hashes of private values.
@@ -918,7 +981,8 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                         ksort($term_ids, SORT_NUMERIC);
                         $identity = ['site' => home_url('/'), 'type' => $type,
                             'trid' => $family['trid'], 'source_element_id' => $family['root'],
-                            'term_ids' => $term_ids, 'policies' => $policies];
+                            'term_ids' => $term_ids, 'policies' => $policies,
+                            'native_scope' => $native_scope];
                         ksort($snapshots, SORT_NUMERIC);
                         $fingerprint = static function ($rows) use ($identity, $salt) {
                             foreach ($rows as &$fields) ksort($fields, SORT_STRING);
@@ -995,6 +1059,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         if (($audit['source_element_id'] ?? null) !== $preview['source_element_id']
             || ($audit['trid'] ?? null) !== $preview['trid']
             || ($audit['storage_readback'] ?? null) !== 'api_and_storage_agree'
+            || ($audit['native_scope'] ?? null) !== 'native_scope_observed'
             || !is_string($audit['observed_state_hmac'] ?? null)) {
             $result['state'] = 'independent_readback_unresolved';
             return $result;
