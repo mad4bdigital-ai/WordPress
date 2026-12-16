@@ -653,6 +653,28 @@ class IndependentHandoffTests(unittest.TestCase):
         export, result = self.historical_export_fixture(verified=False)
         self.assertFalse(result['all_candidates_verified'])
         self.assertEqual(list(export.iterdir()), [])
+        row = result['components'][self.slug]
+        self.assertEqual(row['state'], 'HISTORICAL_INTAKE_REJECTED')
+        self.assertEqual(row['phase'], 'export')
+        self.assertEqual(row['source_commit_sha'], self.source)
+        self.assertEqual(row['version'], '1.0.1')
+        self.assertIn('requires verified original outer artifacts', row['reason'])
+        self.assertFalse(row['deployment_authorized'])
+
+    def test_historical_intake_reports_exact_candidate_and_failed_phase(self):
+        self.discover()
+        with patch('tools.master_component_certification_intake.github_api',
+                   return_value=[{'workflow_runs': []}]):
+            result = historical_intake(self.repo, master=self.master)
+        row = result['components'][self.slug]
+        self.assertEqual(row['state'], 'HISTORICAL_INTAKE_REJECTED')
+        self.assertEqual(row['phase'], 'verdict_run_lookup')
+        self.assertEqual(row['source_commit_sha'], self.source)
+        self.assertEqual(row['version'], '1.0.1')
+        self.assertEqual(row['reason'], 'historical verdict run missing or ambiguous')
+        self.assertFalse(result['all_candidates_verified'])
+        self.assertFalse(row['deployment_authorized'])
+        self.assertFalse(result['authorizing'])
 
     def test_historical_distribution_preserves_source_and_verifies_current_signer(self):
         export, result = self.historical_export_fixture()

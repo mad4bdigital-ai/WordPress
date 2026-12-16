@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WPML Meta ID Mapper UI
  * Description: Map post/term IDs inside selected meta fields to their WPML translated IDs with an admin UI.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: Abdullah
  */
 
@@ -1560,9 +1560,13 @@ final class WPML_Meta_ID_Mapper_UI {
                 return ['ok' => false];
             }
         } else {
-            $source = get_term($id, $object_type);
-            $target = get_term($mapped, $object_type);
+            // The public get_term filter can silently substitute the current-language term.
+            if (!is_callable(['WP_Term', 'get_instance'])) return ['ok' => false];
+            $source = WP_Term::get_instance($id, $object_type);
+            $target = WP_Term::get_instance($mapped, $object_type);
             if (!($source instanceof WP_Term) || !($target instanceof WP_Term)
+                || (int) $source->term_id !== $id || (int) $target->term_id !== $mapped
+                || (int) $source->term_taxonomy_id <= 0 || (int) $target->term_taxonomy_id <= 0
                 || $source->taxonomy !== $object_type || $target->taxonomy !== $object_type) {
                 return ['ok' => false];
             }

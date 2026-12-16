@@ -284,7 +284,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             $a = $source; $b = $target;
         } elseif ($kind === 'terms') {
             $element_type = 'tax_' . $type;
-            $s = get_term($source, $type); $t = get_term($target, $type);
+            $s = $this->raw_term_identity($source, $type); $t = $this->raw_term_identity($target, $type);
             if (!($s instanceof WP_Term) || !($t instanceof WP_Term)
                 || $s->taxonomy !== $type || $t->taxonomy !== $type) return null;
             $a = (int) $s->term_taxonomy_id; $b = (int) $t->term_taxonomy_id;
@@ -537,7 +537,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
     }
 
     public function term_meta($meta_ids, $term_id, $key, $value = null) {
-        $term = get_term((int) $term_id);
+        $term = $this->raw_term_identity((int) $term_id);
         if ($term instanceof WP_Term) {
             $type = 'tax_' . $term->taxonomy;
             $id = (int) $term->term_taxonomy_id;
@@ -565,6 +565,37 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         }
     }
 
+    // WPML's get_term/get_term_by filters can substitute the current-language
+    // term. Identity checks must not use those presentation-layer lookups.
+    private function raw_term_identity($term_id, $taxonomy = null) {
+        if (!is_int($term_id) || $term_id <= 0 || !is_callable(['WP_Term', 'get_instance'])) return null;
+        try {
+            $term = WP_Term::get_instance($term_id, $taxonomy);
+            return $term instanceof WP_Term && (int) $term->term_id === $term_id
+                && (int) $term->term_taxonomy_id > 0 && is_string($term->taxonomy)
+                && $term->taxonomy !== '' && ($taxonomy === null || $term->taxonomy === $taxonomy)
+                ? $term : null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    private function raw_term_for_ttid($ttid, $taxonomy) {
+        global $sitepress;
+        if (!is_int($ttid) || $ttid <= 0 || !is_object($sitepress)
+            || !is_callable([$sitepress, 'term_translations'])) return null;
+        try {
+            $provider = $sitepress->term_translations();
+            if (!is_object($provider) || !is_callable([$provider, 'adjust_term_id_for_ttid'])) return null;
+            $mapped = $provider->adjust_term_id_for_ttid($ttid);
+            if ((!is_int($mapped) && !(is_string($mapped) && ctype_digit($mapped))) || (int) $mapped <= 0) return null;
+            $term = $this->raw_term_identity((int) $mapped, $taxonomy);
+            return $term && (int) $term->term_taxonomy_id === $ttid ? $term : null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
     private function family($type, $id) {
         $default = apply_filters('wpml_default_language', null);
         $trid = (int) apply_filters('wpml_element_trid', null, $id, $type);
@@ -575,7 +606,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         if (!is_array($rows) || count($rows) < 2) {
             return null;
         }
-        $ids = []; $langs = []; $roots = [];
+        $ids = []; $langs = []; $roots = []; $term_ids = [];
         foreach ($rows as $row) {
             if (!is_object($row) || empty($row->element_id) || empty($row->language_code)
                 || !property_exists($row, 'source_language_code')) {
@@ -590,13 +621,12 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 if ($this->post_type_for($member) !== $type) {
                     return null;
                 }
+            } elseif (strpos($type, 'tax_') === 0) {
+                $term = $this->raw_term_for_ttid($member, substr($type, 4));
+                if (!$term || in_array((int) $term->term_id, $term_ids, true)) return null;
+                $term_ids[$member] = (int) $term->term_id;
             } else {
-                $taxonomy = substr($type, 4);
-                $term = get_term_by('term_taxonomy_id', $member, $taxonomy);
-                if (!($term instanceof WP_Term) || $term->taxonomy !== $taxonomy
-                    || (int) $term->term_taxonomy_id !== $member) {
-                    return null;
-                }
+                return null;
             }
             $ids[$member] = true;
             $langs[$lang] = true;
@@ -605,7 +635,8 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             }
         }
         return count($roots) === 1 && $roots[0][1] === $default && isset($ids[$id])
-            ? ['root' => $roots[0][0], 'trid' => $trid, 'members' => array_keys($ids)] : null;
+            ? ['root' => $roots[0][0], 'trid' => $trid, 'members' => array_keys($ids)]
+                + ($term_ids ? ['term_ids' => $term_ids] : []) : null;
     }
 
     /**
@@ -888,9 +919,8 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             $snapshots = []; $keys = []; $storage_complete = true; $term_ids = [];
             $report['state'] = 'metadata_observation_unavailable';
             foreach ($family['members'] as $member) {
-                $term = get_term_by('term_taxonomy_id', $member, substr($type, 4));
-                if (!($term instanceof WP_Term) || empty($term->term_id)
-                    || (int) $term->term_taxonomy_id !== $member) return $report;
+                $term = $this->raw_term_for_ttid($member, substr($type, 4));
+                if (!$term || (int) $term->term_id !== $family['term_ids'][$member]) return $report;
                 $rows = get_term_meta((int) $term->term_id);
                 if (!is_array($rows)) return $report;
                 $snapshots[$member] = [];

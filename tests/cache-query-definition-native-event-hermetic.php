@@ -26,7 +26,7 @@ function do_action($hook,...$args){
  foreach($rows as $items)foreach($items as [$cb,$n])
   call_user_func_array($cb,array_slice($args,0,$n));
 }
-function did_action($hook){return $GLOBALS['registry_ready']?1:0;}
+function did_action($hook){return $hook==='jet-engine/query-builder/after-queries-setup'&&$GLOBALS['registry_ready']?1:0;}
 function get_current_blog_id(){return $GLOBALS['blog'];}
 function is_serialized($s){return is_string($s)&&str_starts_with($s,'a:');}
 function maybe_serialize($v){return serialize($v);}
@@ -44,7 +44,10 @@ class DB {
  }
 }
 class Registry {
- public $rows=[],$reads=0;
+ public $rows=[],$reads=0,$table="post_types",$query_args=["status"=>"query"],$db,$count_override=null;
+ function __construct(){$this->db=$this;}
+ function count($table,$scope){return $this->count_override??count($this->rows);}
+ function query($table,$scope,$filter,$cached){check($cached===false&&$scope===["status"=>"query"],"native scoped uncached read");return $this->get_raw();}
  function reset_raw_cache(){}
  function get_raw(){++$this->reads;return $this->rows;}
 }
@@ -82,5 +85,11 @@ $blog=1;$registry_ready=false;do_action('shutdown');
 check($registry->reads===2&&$wpdb->writes===1,'unready native registry leaves durable state untouched');
 $registry_ready=true;$observer::observe();
 check($registry->reads===3&&$wpdb->writes===2,'existing periodic recovery picks up missed native request');
-echo "QUERY_DEFINITION_NATIVE_EVENT: PASS 14 cases\n";
+$registry->rows=[];$beforeDeletion=$invalidations;$registry->count_override=1;
+check($observer::observe()['state']==='registry_unavailable'&&$wpdb->writes===2&&$invalidations===$beforeDeletion,'partial empty read rejected');
+$registry->count_override=null;
+check($observer::observe()['state']==='observed'&&$wpdb->writes===3,'confirmed final deletion persisted');
+check(unserialize($wpdb->raw)['hashes']===[],'empty registry recorded');
+check($invalidations===$beforeDeletion+1,'confirmed final deletion fences native query cache generation once');
+echo "QUERY_DEFINITION_NATIVE_EVENT: PASS\n";
 }

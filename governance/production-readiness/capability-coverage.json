@@ -37218,6 +37218,120 @@
       "review_rationale": "Non-authorizing evidence health and exact live review worklist. Distinguish expired sealed history, tampering, active/consumed permit, source-reviewed missing pairs and unreviewed capabilities. Original grant and candidate-binding admission unchanged.",
       "execution_note": "Actual hermetic local regressions pass; GitHub CI and live qualification required.",
       "prior_source_blob_sha": "bb75745abecf12927bf1ea1b2bbab1bb63e395ac"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "77e53fb3a6dd873272cc7d8f225e818ed9aabacc",
+      "prior_source_blob_sha": "b903083bb24f580ff7043ce4eccb90848c4af6d5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Exact version-marker-only successor 0.4.190 to 0.4.191. Full byte comparison preserves archival evidence.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-contracts.php",
+      "source_blob_sha": "299341ddb767c59a4e7ba945904bacaaa30a4f08",
+      "prior_source_blob_sha": "a99dd074591868ebe0559e76fa970be3b0577146",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Accepts both mad4b-component-history-<id>- and mad4b-component-evidence- exact SHA-pinned evidence asset naming for refreshed 01b38652e7 Master pins while preserving all hash, signer, and file-manifest checks.",
+      "coverage_reuse_rationale": "Existing update, provenance, and runtime authorization controls remain binding; no write grant or production authorization is created.",
+      "execution_note": "first-party-package-registry-runtime.php and cross-plugin-source-matrix-contract.py passed on exact head. Independent owner attestation and final-head CI remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "03709e1c0819e90455c3c87327a7ebf64f9f69c6",
+      "prior_source_blob_sha": "199afba27f2b2df2c6cc3b6a6a881088665cb332",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "RECOVERY-01",
+        "ROLLOUT-01",
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Refreshed first-party package pins to current Master 01b38652e7 for Control Plane 0.4.191. Preserves required behavioral providers, archive hashes, and fail-closed verification.",
+      "coverage_reuse_rationale": "Existing update, integrity, and authorization controls remain binding; no site grant or production permission is created.",
+      "execution_note": "first-party-package-registry-runtime.php and cross-plugin-source-matrix-contract.py passed on exact head."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "1e67d01e359274deeb66895635689135f5afcdc5",
+      "prior_source_blob_sha": "243e476ccedf765c92be1a2ae739a46e6ee4933e",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Refreshed cross-plugin source pins to current Master 01b38652e7 for Control Plane 0.4.191 without granting deployment or production promotion.",
+      "coverage_reuse_rationale": "Existing cross-plugin source matrix controls remain binding.",
+      "execution_note": "cross-plugin-source-matrix-contract.py passed on exact head."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
+      "source_blob_sha": "ec931c8bad1254a210a8642886232b66a76f5613",
+      "prior_source_blob_sha": "add65e85d921a43bbc5fa9af979258846b34fc93",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Reviewed disposable WordPress admin test successor from master commit 2fa344af7f exercising company operations with explicit disposable actor capability.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

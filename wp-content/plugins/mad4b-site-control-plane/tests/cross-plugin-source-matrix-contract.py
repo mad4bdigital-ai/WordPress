@@ -177,16 +177,16 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
     pins={
       "mad4b-commerce": {
-        "version": "0.1.38",
-        "source": "cb0310cbf8389d465ad038b55b813a5a1975aa07",
-        "archive": "0139a77a3f1a83a0c9db5261835a28aa0c267e044093f8ce8b9d8325fb69530a",
-        "manifest": "607bcb53cd397d2c1c1e4100d75068aaee63374b0a550bd6eade47c4962166ad"
+        "version": "0.1.39",
+        "source": "01b38652e7b1a89e64cd20dbed2b9f86416d627d",
+        "archive": "221101b77056ea1d46d0139b8364441ae3d058ff4ea402b9530387e9e1f30ba1",
+        "manifest": "5ee524abbf57dc540d9292d8fe32e98851b99cad041d30b559ed914d5b84ae2d"
       },
       "mad4b-platform": {
-        "version": "0.2.66",
-        "source": "a971f92a1a04e5dcbe4979c465e333c4dbee6f6d",
-        "archive": "c3d9f5162fc90b63f94482a028a1e1d931e10b6cd482bb8d3593a3bf79d20594",
-        "manifest": "06ab65ab7d3f1ee957ae83c202935d8fb2c099ab8022136035d34e1a251be82c"
+        "version": "0.2.67",
+        "source": "01b38652e7b1a89e64cd20dbed2b9f86416d627d",
+        "archive": "c7ecd1eb72feb5d4eb0ebd44239ecd27791681e0d70f0aadb6c1d654d0faea94",
+        "manifest": "2e590748e779b4a23e5f5a097557c44edbf680246ee1b0dd2fb06ff270b087cf"
       }
     }
     pin=pins[slug]
@@ -232,22 +232,29 @@ age_previous.pop('build_contract')
 assert raw.count(row_bytes(age_current))==1
 raw=raw.replace(row_bytes(age_current),row_bytes(age_previous),1)
 previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==age_current['id'])]=age_previous
+cache_previous=dict(row)
+cache_previous['candidate_source_commit_sha']='6a00eade48dcdae1699b3bf882f10ffbea141e8b'
+cache_previous['candidate_artifact_version']='1.0.33'
+cache_previous['candidate_archive_sha256']='9463f05328abe1d168f8be3aa2f499dd99e0fdde82307e040233deed887ade4d'
+assert raw.count(row_bytes(row))==1
+raw=raw.replace(row_bytes(row),row_bytes(cache_previous),1)
+previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==row['id'])]=cache_previous
 assert json.loads(raw)==previous_registered
 assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='4db3fcc95e4dfce82fa3ba3a2877d50dd99aad58'
-suffix=(',\n'+'\n'.join('    '+line for line in json.dumps(row,indent=2).splitlines())+'\n  ]\n}\n').encode()
+suffix=(',\n'+'\n'.join('    '+line for line in json.dumps(cache_previous,indent=2).splitlines())+'\n  ]\n}\n').encode()
 assert raw.endswith(suffix)
 prior_bytes=raw[:-len(suffix)]+b'\n  ]\n}\n'
 prior_blob=hashlib.sha1(b'blob '+str(len(prior_bytes)).encode()+b'\0'+prior_bytes).hexdigest()
 assert prior_blob=='005b94e1dfd3737fcff8ad938d8fee7ecd6a3423'
 prior=json.loads(prior_bytes)
-assert previous_registered==dict(prior,sources=prior['sources']+[row])
+assert previous_registered==dict(prior,sources=prior['sources']+[cache_previous])
 assert row['repository']=='mad4bdigital-ai/WordPress'
 assert row['plugin_subdirectory']=='wp-content/plugins/mad4b-cache-lifecycle'
 assert row['plugin_file']=='mad4b-cache-lifecycle/mad4b-cache-lifecycle.php'
 assert row['provider_id']==row['id']
-assert row['candidate_source_commit_sha']=='6a00eade48dcdae1699b3bf882f10ffbea141e8b'
-assert row['candidate_artifact_version']=='1.0.33'
-assert row['candidate_archive_sha256']=='9463f05328abe1d168f8be3aa2f499dd99e0fdde82307e040233deed887ade4d'
+assert row['candidate_source_commit_sha']=='01b38652e7b1a89e64cd20dbed2b9f86416d627d'
+assert row['candidate_artifact_version']=='1.0.34'
+assert row['candidate_archive_sha256']=='5d865f0ead8861728e9f9dc87466049c0f88896ae3d3f711a225ef963f6ad554'
 assert row['build_contract']=='github-master-package.v1'
 assert row['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
 assert row['review_state']=='source_reviewed_artifact_pending' and row['package_certification']=='pending'

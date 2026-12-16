@@ -59,7 +59,7 @@ final class MAD4B_SCP_Provider_Contracts {
 		$plugin = $row['plugin_file'] ?? '';
 		if ( ! is_string( $source ) || ! preg_match( '/^[a-f0-9]{40}$/D', $source ) || ! is_string( $sha ) || ! preg_match( '/^[a-f0-9]{64}$/D', $sha ) || ! is_string( $version ) || ! preg_match( '/^[0-9]+[.][0-9]+[.][0-9]+$/D', $version ) || ! is_string( $plugin ) || ! preg_match( '#^' . preg_quote( $id, '#' ) . '/[A-Za-z0-9._-]+[.]php$#D', $plugin ) || ! is_int( $row['archive_bytes'] ?? null ) || $row['archive_bytes'] < 1 ) return false;
 		$asset = 'mad4b-component-' . $id . '-' . $source . '-' . $sha . '.zip';
-		if ( $asset !== ( $row['archive'] ?? '' ) || 'first_party_master_release:' . $source !== ( $row['certification_authority'] ?? '' ) || ! is_string( $row['evidence_asset'] ?? null ) || ! preg_match( '/^mad4b-component-history-' . preg_quote( $id, '/' ) . '-' . $source . '-[a-f0-9]{64}[.]zip$/D', $row['evidence_asset'] ) || ! is_string( $row['signer_master_sha'] ?? null ) || ! preg_match( '/^[a-f0-9]{40}$/D', $row['signer_master_sha'] ) ) return false;
+		if ( $asset !== ( $row['archive'] ?? '' ) || 'first_party_master_release:' . $source !== ( $row['certification_authority'] ?? '' ) || ! is_string( $row['evidence_asset'] ?? null ) || ! preg_match( '/^mad4b-component-(?:history-' . preg_quote( $id, '/' ) . '-|evidence-)' . $source . '-[a-f0-9]{64}[.]zip$/D', $row['evidence_asset'] ) || ! is_string( $row['signer_master_sha'] ?? null ) || ! preg_match( '/^[a-f0-9]{40}$/D', $row['signer_master_sha'] ) ) return false;
 		$files = $row['critical_files'] ?? null;
 		if ( ! is_array( $files ) || ! isset( $files[ substr( $plugin, strlen( $id ) + 1 ) ] ) ) return false;
 		foreach ( $files as $path => $digest ) {

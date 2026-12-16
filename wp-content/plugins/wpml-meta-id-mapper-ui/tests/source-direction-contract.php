@@ -9,6 +9,20 @@ class WP_Post {
     public $post_status = 'publish';
     public function __construct($type) { $this->post_type = $type; }
 }
+class WP_Term {
+    public $taxonomy = 'destinations';
+    public $term_id;
+    public $term_taxonomy_id;
+    public static function get_instance($id, $taxonomy = null) {
+        if (!in_array($id,[31,32],true) || $taxonomy !== 'destinations') return null;
+        $term = new self();
+        $term->term_id = $id;
+        $term->term_taxonomy_id = $id+100;
+        if (!empty($GLOBALS['bad_term_identity']) && $id===32) $term->term_id=31;
+        return $term;
+    }
+}
+function get_term($id,$taxonomy='') { return WP_Term::get_instance(31,$taxonomy); }
 class WP_Error {
     public $code;
     public function __construct($code) { $this->code = $code; }
@@ -58,7 +72,7 @@ function update_post_meta($id,$key,$value,$previous='') {
 }
 function home_url($path='') { return 'https://test.invalid'.$path; }
 function apply_filters($hook,$value,...$args) {
-    $lang = static function($id) { return in_array((int)$id,[1,10],true) ? 'en' : 'fr'; };
+    $lang = static function($id) { return in_array((int)$id,[1,10,131],true) ? 'en' : 'fr'; };
     if ($hook==='wpml_default_language') return 'en';
     if ($hook==='wpml_is_translated_post_type') return $GLOBALS['provider_translated']??true;
     if ($hook==='wpml_is_translated_taxonomy') return $args[0]==='destinations'?true:null;
@@ -68,13 +82,14 @@ function apply_filters($hook,$value,...$args) {
     }
     if ($hook==='wpml_element_language_details') return (object)['language_code'=>$lang($args[0]['element_id'])];
     if ($hook==='wpml_object_id') {
+        if ($args[0]==='destinations') return $args[2]==='fr'?32:31;
         if ($args[0]!=='destination') return null;
         if (!empty($GLOBALS['missing_reference'])) return null;
         return $args[2]==='fr'?20:10;
     }
-    if ($hook==='wpml_element_trid') return $args[1]==='post_destination'?200:100;
+    if ($hook==='wpml_element_trid') return $args[1]==='tax_destinations'?300:($args[1]==='post_destination'?200:100);
     if ($hook==='wpml_get_element_translations') {
-        $ids=$args[0]===200?[10,20]:[1,2];
+        $ids=$args[0]===300?[131,132]:($args[0]===200?[10,20]:[1,2]);
         return [
             (object)['element_id'=>$ids[0],'language_code'=>'en','source_language_code'=>null],
             (object)['element_id'=>$ids[1],'language_code'=>'fr','source_language_code'=>'en']
@@ -125,6 +140,13 @@ $reference->setAccessible(true);
 $got=$reference->invoke($mapper,['10','10|10','10,10'],'post','destination','fr');
 if ($got!==['ok'=>true,'value'=>['20','20|20','20,20']]) exit(1);
 echo "PASS exact typed array and delimited references\n";
+if (get_term(32,'destinations')->term_id!==31 ||
+    $reference->invoke($mapper,'31','term','destinations','fr')!==['ok'=>true,'value'=>'32']) exit(1);
+echo "PASS typed term reference verifies raw target identity despite language filtering\n";
+$GLOBALS['bad_term_identity']=true;
+if ($reference->invoke($mapper,'31','term','destinations','fr')['ok']) exit(1);
+unset($GLOBALS['bad_term_identity']);
+echo "PASS inconsistent raw target identity fails closed\n";
 $GLOBALS['missing_reference']=true;
 if ($reference->invoke($mapper,'10','post','destination','fr')['ok']) exit(1);
 echo "PASS missing translated reference is held\n";

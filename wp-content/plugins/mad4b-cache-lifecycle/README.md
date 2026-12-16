@@ -198,3 +198,17 @@ periodic observer, selective epoch plan, route CAS and independent readback
 remain unchanged. Events never certify coverage or dispatch a second purge.
 An unproven registry, first baseline, or context switch remains subject to
 the existing cron recovery and fail-closed observation rules.
+
+
+## 1.0.35 Confirmed JetEngine Query Registry Completeness
+
+The observer reads the native JetEngine Query Builder provider with
+`status=query` and `from_cache=false`, verifies its exact scoped count
+before and after, and preserves the existing CAS ledger. Only a verified
+empty registry can record the deletion of the final query; inconsistent
+counts and unavailable providers remain unknown. The existing native REST
+DELETE endpoint is observed without changing the JetEngine plugin, callback,
+return value, permissions or HTTP response. A successful provider response
+queues a read, not proof of a deletion. The existing Governor's safety
+generation is bumped only after a verified persisted removal. Cron remains
+an independent recovery path. No live deployment is implied.

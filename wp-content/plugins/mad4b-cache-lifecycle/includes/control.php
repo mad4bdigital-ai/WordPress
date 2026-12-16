@@ -12,6 +12,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   // Give deletion the same conservative immediate generation fence, without
   // replacing an existing delete owner or loading a second Governor.
   add_action('plugins_loaded',[__CLASS__,'bind_query_delete_generation'],8,0);
+  add_filter('rest_request_after_callbacks',[__CLASS__,'observe_query_rest_delete'],100,3);
   // Same existing schedule; first delivery is separate from HTTP verification.
   add_action(self::HOOK,[MAD4B_Query_Definition_Observer_V1::class,'observe'],4);
   add_action(self::HOOK,[MAD4B_Query_Definition_Epochs_V1::class,'run'],4);
@@ -40,6 +41,20 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   }
  }
 
+
+ /** Observe the native endpoint without changing its response or permissions.
+  * The provider response alone is not evidence of a successful deletion. */
+ public static function observe_query_rest_delete($response,$handler,$request){
+  if($request->get_method()!=='DELETE'||!preg_match('~^/jet-engine/v2/delete-query/[0-9]+$~D',$request->get_route())||is_wp_error($response))return $response;
+  $callback=$handler['callback']??null;
+  if(!is_array($callback)||!is_object($callback[0]??null)||!is_a($callback[0],'Jet_Engine\Query_Builder\Rest\Delete_Query')||($callback[1]??null)!=='callback')return $response;
+  $result=rest_ensure_response($response);
+  if(is_wp_error($result)||$result->get_status()>=300)return $response;
+  $data=$result->get_data();
+  if(!is_array($data)||($data['success']??false)!==true)return $response;
+  MAD4B_Query_Definition_Observer_V1::request_native_observation();
+  return $response;
+ }
 
  public static function bind_query_delete_generation():void {
   $callback='mad4b_render_query_invalidate';

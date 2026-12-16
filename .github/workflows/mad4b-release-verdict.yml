@@ -2175,11 +2175,27 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq '.object.sha')" = "$SOURCE_SHA"
           out="$RUNNER_TEMP/historical-master-components"
           mkdir -p "$out"
-          python3 -m tools.master_component_certification_intake \
+          if ! python3 -m tools.master_component_certification_intake \
             --historical-intake --historical-export-dir "$out/components" \
-            --master "$SOURCE_SHA" > "$out/intake.json"
+            --master "$SOURCE_SHA" > "$out/intake.json"; then
+            diagnostic="$RUNNER_TEMP/historical-master-intake-failure.json"
+            if jq -e '.contract == "mad4b.historical-master-component-intake.v1" and (.components | type == "object")' "$out/intake.json" >/dev/null 2>&1; then
+              jq -c '{contract: "mad4b.historical-intake-failure-diagnostic.v1", observed_master_sha, all_candidates_verified, components: (.components | with_entries(.value |= {state, phase, source_commit_sha, version, reason, deployment_authorized})), authorizing: false}' "$out/intake.json" | tee "$diagnostic"
+            else
+              jq -cn --arg requested_master_sha "$SOURCE_SHA" '{contract: "mad4b.historical-intake-failure-diagnostic.v1", $requested_master_sha, state: "STRUCTURED_RESULTS_UNAVAILABLE", authorizing: false}' | tee "$diagnostic"
+            fi
+            exit 1
+          fi
           count="$(jq -er '.components | length' "$out/intake.json")"
           echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Preserve non-authorizing historical intake failure diagnostic
+        if: failure() && steps.export.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-historical-intake-failure-${{ github.sha }}
+          path: ${{ runner.temp }}/historical-master-intake-failure.json
+          retention-days: 30
+          if-no-files-found: ignore
       - name: Attest verified historical original bytes and source receipts
         if: steps.export.outputs.count != '0'
         id: attest

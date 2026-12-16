@@ -81,3 +81,13 @@ For WordPress-local mode, the RS256 private key remains outside the WordPress we
 ## Safety boundary
 
 `mad4b-chatgpt` is read-only by construction and excludes generic filesystem/database inspection. Do not register `mad4b-read`, `mad4b-write`, `mad4b-content`, `mad4b-admin`, or `mad4b-breakglass` as the generic ChatGPT connection. Those surfaces remain governed separately through WordPress capability, NHI, exact grants, approvals, budgets, side-channel policy, and target certification.
+
+## Included skills
+
+All skills under `skills/` preserve the read-first, fail-closed, Staging-only boundary and never grant write, admin, or deployment authority:
+
+- `staging-control`: verifies Staging target identity (`https://staging.egypttourgates.com`, `staging`) and read-only MCP readiness before any check.
+- `agent-skills-source-lab`: routes advisory engineering, WordPress, WooCommerce, UI/UX, architecture, marketing, and knowledge-work tasks across 22 indexed upstream GitHub repositories (`references/catalog.md`).
+- `release-intake-diagnostics`: diagnoses historical Master intake and Release Verdict failures in read-only fail-closed mode.
+- `wpml-mapper-audit`: audits WPML Meta ID Mapper native term/TTID resolution, family integrity, and physical mapping drift.
+- `cache-lifecycle-audit`: audits Cache Lifecycle JetEngine query deletion observation, uncached DB verification, and Render Query Governor generation deltas.
