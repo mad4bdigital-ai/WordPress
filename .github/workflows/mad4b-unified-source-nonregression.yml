@@ -4,6 +4,7 @@ on:
     branches:
       - 'integration/mad4b-unified-source-*'
       - 'integration/pr814-821-source-converged-*'
+      - 'unified-mad4b-prs-*'
   pull_request:
     paths:
       - '.github/workflows/mad4b-unified-source-nonregression.yml'
