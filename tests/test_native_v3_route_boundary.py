@@ -85,4 +85,24 @@ class RouteBoundary(unittest.TestCase):
         with patch.object(sys,'argv',['root_intake','bootstrap-handoff']),patch.object(r,'firstparty_pins',return_value={}),patch.object(r,'load_history',return_value=[]),patch.object(r,'destination',return_value=dest),patch.object(r,'bootstrap_request_readback',return_value=observed),patch.object(r,'INTAKE',Path('/nonexistent-fixture-intake')),patch.object(r,'register') as register,contextlib.redirect_stdout(out):
             r.main();register.assert_not_called()
         self.assertEqual(json.loads(out.getvalue())['request_id'],request['request_id'])
+    def test_persistent_remote_catalog_and_verification_boundary(self):
+        target='sample-company:production'
+        uuid='49c562d1-8f2f-456f-b454-26816c6ba4cb'
+        dest={'company_id':'sample-company','environment':'production','site_uuid':uuid,'binding_fingerprint':'a'*64}
+        out=io.StringIO()
+        with patch.object(sys,'argv',['root_intake','intent-catalog']),patch.object(r,'firstparty_pins',return_value={}),patch.object(r,'load_history',return_value=[]),contextlib.redirect_stdout(out):
+            r.main()
+        catalog=json.loads(out.getvalue())
+        self.assertEqual(len(catalog['persistent_registration']),2)
+        for item in catalog['persistent_registration']:
+            self.assertFalse(item['authorization_conferred'])
+            self.assertFalse(item['standing_grant_verified'])
+        for operation in ('authority.persistent.activate','authority.persistent.revoke'):
+            argv=['root_intake','verify-intent','--target',target,'--site-uuid',uuid,
+                  '--operation',operation,'--review-digest','b'*64,'--receipt-sha256','c'*64]
+            with patch.object(sys,'argv',argv),patch.object(r,'firstparty_pins',return_value={}),patch.object(r,'load_history',return_value=[]),patch.object(r,'destination',return_value=dest),patch.object(r,'original_intent_readback') as readback,patch.object(r,'register_binding') as register:
+                with self.assertRaisesRegex(ValueError,'CENTRAL_DELEGATION_RECEIPT_PROVIDER_UNAVAILABLE'):
+                    r.main()
+                readback.assert_not_called()
+                register.assert_not_called()
 if __name__=='__main__':unittest.main()
