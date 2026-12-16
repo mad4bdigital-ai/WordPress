@@ -231,6 +231,7 @@ jobs:
           php tests/cache-query-definition-epochs-hermetic.php
           php tests/cache-query-definition-delivery-hermetic.php
           php tests/cache-query-definition-native-event-hermetic.php
+          php tests/cache-query-definition-rest-delete-hermetic.php
           php wp-content/plugins/mad4b-site-control-plane/tests/query-field-contract-census-hermetic.php
           # Tours.dev canonical Adaptive source; Wayfatours remains on
           # a separately reviewed 2-file release HOLD (no auto-deploy).

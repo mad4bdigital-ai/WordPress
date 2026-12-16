@@ -64,13 +64,13 @@ final class MAD4B_Query_Definition_Observer_V1 {
     }
     /** A first observation establishes a baseline, not a mutation claim.
      * Pending changes survive later scans and are not acknowledged by detection. */
-    public static function next_state(?array $previous,array $hashes):?array {
+    public static function next_state(?array $previous,array $hashes,bool $complete=false):?array {
         if($previous===null)return ['contract'=>1,'hashes'=>$hashes,'pending'=>[]];
         if(($previous['contract']??null)!==1||!is_array($previous['hashes']??null)||!is_array($previous['pending']??null))return null;
         foreach($previous['hashes'] as $id=>$sha)if(!is_int($id)||$id<1||!is_string($sha)||!preg_match('/^[a-f0-9]{64}$/D',$sha))return null;
         // Native registry returning zero after nonzero is ambiguous; never
         // treat a failed/partial read as deletion of the entire inventory.
-        if(!$hashes&&$previous['hashes'])return null;
+        if(!$hashes&&$previous['hashes']&&!$complete)return null;
         $changes=self::diff($previous['hashes'],$hashes);$pending=$previous['pending'];
         foreach($changes as $id=>$kind){
             $pending[$id]=['kind'=>$kind,'before'=>$previous['hashes'][$id]??null,'after'=>$hashes[$id]??null];
@@ -78,13 +78,16 @@ final class MAD4B_Query_Definition_Observer_V1 {
         ksort($pending,SORT_NUMERIC);
         return ['contract'=>1,'hashes'=>$hashes,'pending'=>$pending];
     }
+    private static function valid_count($value):bool {
+        return (is_int($value)&&$value>=0)||(is_string($value)&&ctype_digit($value)&&((string)(int)$value)===$value);
+    }
     public static function observe():array {
         $manager='Jet_Engine\Query_Builder\Manager';$unknown=['state'=>'registry_unavailable','coverage_complete'=>false];
         if(!class_exists($manager,false)||!did_action('jet-engine/query-builder/after-queries-setup'))return $unknown;
         global $wpdb;
         try{
             $data=$manager::instance()->data??null;
-            if(!is_object($data)||!is_callable([$data,'reset_raw_cache'])||!is_callable([$data,'get_raw']))return $unknown;
+            if(!is_object($data)||($data->table??null)!=='post_types'||($data->query_args??null)!==['status'=>'query']||!is_callable([$data->db??null,'count'])||!is_callable([$data->db??null,'query']))return $unknown;
             // Capture the authoritative baseline before the registry read.
             // A concurrent writer must win or fail the subsequent CAS, never
             // allow an older snapshot to overwrite a newly observed change.
@@ -92,10 +95,15 @@ final class MAD4B_Query_Definition_Observer_V1 {
             if($wpdb->last_error!=='')return $unknown;
             $previous=$raw===null?null:maybe_unserialize($raw);
             if($raw!==null&&!is_array($previous))return ['state'=>'baseline_invalid','coverage_complete'=>false];
-            $data->reset_raw_cache();$rows=$data->get_raw();
+            $scope=['status'=>'query'];
+            $before=$data->db->count($data->table,$scope);
+            if($wpdb->last_error!==''||!self::valid_count($before))return $unknown;
+            $rows=$data->db->query($data->table,$scope,null,false);
             if(!is_array($rows)||$wpdb->last_error!=='')return $unknown;
+            $after=$data->db->count($data->table,$scope);
+            if($wpdb->last_error!==''||!self::valid_count($after)||(int)$before!==count($rows)||(int)$after!==count($rows))return $unknown;
             $hashes=self::snapshot($rows);if($hashes===null)return $unknown;
-            $next=self::next_state($previous,$hashes);
+            $next=self::next_state($previous,$hashes,true);
             if($next===null)return ['state'=>'snapshot_unproven','coverage_complete'=>false];
             if($next!==$previous){
                 if($raw===null)$saved=add_option(self::OPTION,$next,'','no');
@@ -104,6 +112,11 @@ final class MAD4B_Query_Definition_Observer_V1 {
                 wp_cache_delete(self::OPTION,'options');
                 wp_cache_delete('notoptions','options');
             }
+            // A newly persisted removal also covers providers without a delete hook.
+            if($previous!==null&&in_array('removed',self::diff($previous['hashes'],$hashes),true)
+                &&function_exists('mad4b_render_query_invalidate')
+                &&has_action('jet-engine/query-builder/after-query-update','mad4b_render_query_invalidate')!==false)
+                mad4b_render_query_invalidate();
             $result=['state'=>$previous===null?'baseline_observed':'observed','definitions'=>count($hashes),
                 'pending_dependencies'=>array_map(static fn($id)=>'query_id:'.$id,array_keys($next['pending'])),
                 'coverage_complete'=>false,'invalidation_verified'=>false];
