@@ -9,6 +9,7 @@ on:
       - 'wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-live-acceptance-observer.php'
       - 'wp-content/plugins/mad4b-site-control-plane/tests/wpml-response-contract-runtime.php'
       - 'wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php'
+      - 'wp-content/plugins/wpml-meta-id-mapper-ui/**'
       - '.github/workflows/mad4b-wpml-response-contract.yml'
   workflow_dispatch:
 
@@ -50,6 +51,20 @@ jobs:
           php -l "$root/includes/class-mad4b-scp-live-acceptance-observer.php"
           php -l "$root/tests/wpml-response-contract-runtime.php"
           php "$root/tests/wpml-response-contract-runtime.php"
+
+      - name: Verify WPML metadata event synchronization contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          root='wp-content/plugins/wpml-meta-id-mapper-ui'
+          php -l "$root/wpml-meta-id-mapper-ui.php"
+          php -l "$root/includes/class-wpml-meta-id-mapper-event-sync.php"
+          php -l "$root/includes/class-wpml-meta-id-mapper-provider-schema.php"
+          php -l "$root/tests/event-sync-contract.php"
+          php "$root/tests/event-sync-contract.php"
+          php -l "$root/includes/class-wpml-meta-id-mapper-source-recovery.php"
+          php -l "$root/tests/source-direction-contract.php"
+          php "$root/tests/source-direction-contract.php"
 
       - name: Verify governed wiring and safe persistence
         shell: bash

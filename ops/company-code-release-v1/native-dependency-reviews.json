@@ -1025,6 +1025,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "a8bb3899f85e1fa88256416a02344d9faf8eb2bfa0e649c41cf18a6f541fdf0a": {
+    "reason": "Exact field-storage callable profile from native dependency artifact 16912335281 at 30fa04f87509350d2a70e649233962072fa52236. Repeater synchronization retains configured reference leaves, requires matching existing root rows, exact old-value updates and verified typed target references; unanchored flattened multiple rows are not rebuilt. Hermetic fixture invokes the actual method, tests target-only storage, local text preservation, idempotence, unresolved references and multi-row holds. No live runtime certification or authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/wpml-meta-id-mapper-ui/tests/source-direction-contract.php"
+    ]
+  },
   "a9a586f272b98fdae5c521296133cb6c68228cc4d618e2012ca46dc97533b580": {
     "reason": "Admin notices are limited to the pricing-capable admin screen and exact editable post, with a short-lived user/post-scoped token consumed once; output is escaped and does not alter commercial state.",
     "scope": "shared_runtime",
