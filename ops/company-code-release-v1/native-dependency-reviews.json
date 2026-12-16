@@ -630,6 +630,15 @@
       "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
     ]
   },
+  "63936dc96b93f23249b32fa580398f1be4abfee4041b1677f91996d5fab602ad": {
+    "reason": "The existing JetEngine Query Builder observer now uses the native provider table post_types with status=query and an uncached scoped read, verifies exact query-only counts before and after, rejects invalid/partial reads, and persists confirmed final deletions under the existing option CAS. Successful native REST deletion only schedules observation; independently verified removed definitions trigger the existing Governor safety generation. Hermetic tests exercise authentic provider-owned read arguments, incomplete empty counts, final deletion and unchanged/failed REST callbacks. No live deletion, authorization, deployment or complete rendering coverage is inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/cache-query-definition-observer-hermetic.php",
+      "tests/cache-query-definition-native-event-hermetic.php",
+      "tests/cache-query-definition-rest-delete-hermetic.php"
+    ]
+  },
   "6601eb7f86343c0bdfabc6ded772aa67cfb880da3ce60f257feb0a2379cfe7ad": {
     "reason": "Restored Master 1.0.1 composite inspection classifies raw gallery storage, local attachment files and external dependencies. Native-only fixture covers valid and missing IDs, local and remote paths and invalid traversal without content writes.",
     "scope": "shared_runtime",
