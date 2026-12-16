@@ -62,3 +62,20 @@ $GLOBALS['env']='production';
 $c::scheduled_inspect();
 check(count($GLOBALS['emitted'])===4,'Production inspector not broadened');
 echo "Authority inspection lifecycle: PASS (32 scheduling + 5 diagnostic cases)\n";
+
+// Real source classification helper, not a second grant policy.
+require dirname(__DIR__).'/includes/class-mad4b-scp-staging-write-grant-reconciliation-plan.php';
+class MAD4B_SCP_Staging_Write_Grant_Reconciliation {
+ public static function allowed_ability_providers(){return array('mad4b/reviewed'=>'core','mad4b/conflict'=>'other');}
+}
+$plan=array('exact_grants_existing'=>113,'write_tool_count'=>116,'candidate_binding'=>array('match'=>false),
+'exact_grants_missing'=>array(array('ability'=>'mad4b/reviewed','provider'=>'core'),array('ability'=>'mad4b/new','provider'=>'core'),array('ability'=>'mad4b/conflict','provider'=>'core')),
+'current_readiness_blockers'=>array('exact_write_grants_missing','runtime_authority_candidate_not_reconciled','audit_unavailable'));
+$d=$c::continuity_diagnostics($plan);
+check($d['state']==='observed' && count($d['worklist']['reviewed_missing_pairs'])===1 && count($d['worklist']['unreviewed_missing_pairs'])===1 && count($d['worklist']['provider_conflicts'])===1 && $d['worklist']['other_blockers']===array('audit_unavailable'),'separate review and shared blockers');
+check(!$d['authorizing'] && !$d['automatic_execution_allowed'] && !$d['worklist']['reviewed_pair_is_existing_grant_evidence'],'no grant creation or inherited permission');
+$plan['exact_grants_missing'][]=$plan['exact_grants_missing'][0];check($c::continuity_diagnostics($plan)['state']==='not_observed','duplicate rows fail diagnostic');
+// The scheduler must publish a changed evidence worklist without changing the executable plan hash.
+$GLOBALS['env']='staging';$GLOBALS['plan']=$plan;$GLOBALS['plan']['exact_grants_missing']=array_slice($plan['exact_grants_missing'],0,3);$GLOBALS['plan']['effective_ready']=false;$GLOBALS['emitted']=[];$GLOBALS['options']=[];
+$c::scheduled_inspect();$c::scheduled_inspect();check(count($GLOBALS['emitted'])===1 && $GLOBALS['emitted'][0]['continuity_diagnostics']['state']==='observed','native scheduler worklist receipt');
+echo "Authority continuity worklist: PASS\n";

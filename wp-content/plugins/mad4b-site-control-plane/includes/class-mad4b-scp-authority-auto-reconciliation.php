@@ -44,6 +44,42 @@ final class MAD4B_SCP_Authority_Auto_Reconciliation {
         return $build;
     }
 
+    /** Read-only worklist from the existing exact source allowlist. No reviewed
+     * source pair is proof of a previous grant; do not issue or recreate grants. */
+    public static function continuity_diagnostics( array $plan ) {
+        $result = array( 'contract'=>'mad4b.host-authority-continuity-diagnostics.v1',
+            'state'=>'not_observed', 'read_only'=>true, 'authorizing'=>false,
+            'mutation_performed'=>false, 'automatic_execution_allowed'=>false );
+        if ( class_exists('MAD4B_SCP_Post_Update_Continuation')
+            && is_callable(array('MAD4B_SCP_Post_Update_Continuation','continuity_evidence_status')) )
+            $result['evidence'] = MAD4B_SCP_Post_Update_Continuation::continuity_evidence_status();
+        if ( ! class_exists('MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan')
+            || ! class_exists('MAD4B_SCP_Staging_Write_Grant_Reconciliation')
+            || ! is_array($plan['exact_grants_missing']??null)
+            || ! is_int($plan['exact_grants_existing']??null)
+            || ! is_int($plan['write_tool_count']??null)
+            || ! is_bool($plan['candidate_binding']['match']??null) ) return $result;
+        $missing=array();
+        foreach ($plan['exact_grants_missing'] as $row) {
+            if (!is_array($row)||!is_string($row['ability']??null)||''===$row['ability']
+                ||!is_string($row['provider']??null)||''===$row['provider']||isset($missing[$row['ability']])) return $result;
+            $missing[$row['ability']]=$row['provider'];
+        }
+        $allowed=MAD4B_SCP_Staging_Write_Grant_Reconciliation::allowed_ability_providers();
+        if(!is_array($allowed)||!$allowed)return $result;
+        $blockers=$plan['current_readiness_blockers']??array();
+        if(!is_array($blockers))return $result;
+        foreach($blockers as $blocker)if(!is_string($blocker))return $result;
+        // Missing-grant and candidate-binding gaps are classified separately.
+        $other=array_values(array_diff($blockers,array('exact_write_grants_missing','exact_write_grants_incomplete','runtime_authority_candidate_not_reconciled')));
+        $work=MAD4B_SCP_Staging_Write_Grant_Reconciliation_Plan::continuity_review($missing,$allowed,array(),$other,$plan['candidate_binding']['match']);
+        $result['state']='observed';
+        $result['existing_exact_grants']=$plan['exact_grants_existing'];
+        $result['write_tool_count']=$plan['write_tool_count'];
+        $result['worklist']=$work;
+        return $result;
+    }
+
     public static function plan() {
         $build=self::site();
         if(is_wp_error($build))return $build;
@@ -83,6 +119,7 @@ final class MAD4B_SCP_Authority_Auto_Reconciliation {
             'subject_conflicts'=>$p['subject_preflight_blockers']??array(),
             'candidate_binding_match'=>!empty($p['candidate_binding']['match']),
             'write_ready'=>!empty($p['effective_ready']),
+            'continuity_diagnostics'=>self::continuity_diagnostics($p),
             'next_action'=>'registered_host_worker_then_native_grant_reconciliation',
             'read_only'=>true,'mutation_performed'=>false,
         );
@@ -119,6 +156,7 @@ final class MAD4B_SCP_Authority_Auto_Reconciliation {
             'site_uuid'=>$p['site_uuid'],
             'candidate_binding_match'=>$p['candidate_binding_match'],
             'write_ready'=>$p['write_ready'],
+            'continuity_diagnostics'=>$p['continuity_diagnostics'],
         ),JSON_UNESCAPED_SLASHES));
         $key='mad4b_auto_authority_last_plan';
         $previous=get_option($key,'');
