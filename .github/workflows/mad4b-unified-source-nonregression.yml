@@ -26,6 +26,7 @@ on:
       - 'tests/mad4b-primary-tour-context-hermetic.php'
       - 'tests/mad4b-gallery-source-parity-hermetic.php'
       - 'tests/uael-stage-gallery/test-native-category-labels.php'
+      - 'tests/uael-stage-gallery/test-native-gallery-cache-identity.php'
       - 'wp-content/plugins/mad4b-experience/src/presentation/modules/tour-navigation/**'
       - 'wp-content/plugins/mad4b-platform/modules/presentation/**'
       - 'wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php'
@@ -142,6 +143,8 @@ jobs:
           php tests/mad4b-primary-tour-context-hermetic.php commerce
           php tests/uael-stage-gallery/test-native-category-labels.php platform
           php tests/mad4b-gallery-source-parity-hermetic.php
+          php tests/uael-stage-gallery/test-native-gallery-cache-identity.php native
+          php tests/uael-stage-gallery/test-native-gallery-cache-identity.php legacy
           python3 -B ops/dynamic-critical-css-20261116/tests/test-health-audit.py ops/dynamic-critical-css-20261116
           python3 -B ops/dynamic-critical-css-20261116/tests/test-renderer-owner-observation.py
           php tests/mad4b-native-tour-navigation-loader-hermetic.php legacy-context

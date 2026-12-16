@@ -142,6 +142,39 @@ final class MAD4B_UAEL_Server_Defer_V1 {
            get_post_meta($tour,MAD4B_Gallery_Stage_Policy_V1::META,true)]:null
    ]));
  }
+ /**
+  * Hash the existing loaded owners, never an assumed MU/plugin path.
+  * A missing renderer cannot be served from public HTML cache.
+  */
+ private static function gallery_renderer_fingerprint():?string {
+   $sources=[];
+   foreach([self::class,'MAD4B_UAEL_Tour_Gallery_Addon_V1',
+     'MAD4B_Tour_Story_Gallery_V1'] as $owner){
+     if(!class_exists($owner,false))return null;
+     $file=(new \ReflectionClass($owner))->getFileName();
+     if(!is_string($file)||!is_file($file)||!is_readable($file))return null;
+     $digest=@hash_file('sha256',$file);
+     if(!is_string($digest)||$digest==='')return null;
+     $sources[$owner]=$digest;
+   }
+   return hash('sha256',serialize($sources));
+ }
+ private static function gallery_html_cache_key(int $tour,string $lang,int $requested,array $node):?string {
+   $renderer=self::gallery_renderer_fingerprint();
+   $widget=wp_json_encode($node);
+   if($renderer===null||!is_string($widget))return null;
+   // Keep all existing site, Tour, WPML, Program and evidence partitions.
+   $proof=(array)get_option('mad4b_watermark_visual_evidence_v1',[]);
+   $part=implode('|',[strtolower(home_url('/')),$tour,$lang,
+      $requested,self::program_content_fingerprint($tour),
+      (string)get_post_modified_time('U',true,$tour),
+      (string)get_post_modified_time('U',true,self::POPUP_ID),
+      (string)get_option('mad4b_story_gallery_media_revision_v1','1'),
+      (string)($proof['evidence_revision']??'0'),
+      (string)get_option('mad4b_uael_tour_gallery_mode','off'),
+      $renderer,hash('sha256',$widget)]);
+   return md5($part);
+ }
  public static function ajax():void {
    if($_SERVER['REQUEST_METHOD']!=='POST'){
      wp_send_json_error(['code'=>'invalid_method'],405);
@@ -186,18 +219,11 @@ final class MAD4B_UAEL_Server_Defer_V1 {
    $prior_lang=(string)apply_filters('wpml_current_language','');
    $details=apply_filters('wpml_post_language_details',null,$tour);
    $lang=is_array($details)?(string)($details['language_code']??''):'';
-   // Public gallery HTML may be reused briefly only within the same WPML
-   // tour, locale, Elementor template revision and media-evidence revision.
-   $proof=(array)get_option('mad4b_watermark_visual_evidence_v1',[]);
-   $program_fp=self::program_content_fingerprint($tour);
-   $part=implode('|',[strtolower(home_url('/')),$tour,$lang,
-      $requested,$program_fp,
-      (string)get_post_modified_time('U',true,$tour),
-      (string)get_post_modified_time('U',true,self::POPUP_ID),
-      (string)get_option('mad4b_story_gallery_media_revision_v1','1'),
-      (string)($proof['evidence_revision']??'0'),
-      (string)get_option('mad4b_uael_tour_gallery_mode','off')]);
-   $cached_key=md5($part);
+   // Use only the loaded renderer sources and the actual saved widget.
+   // A shadow MU file or direct Elementor meta edit must not retain stale HTML.
+   $cached_key=self::gallery_html_cache_key($tour,$lang,$requested,$node);
+   if($cached_key===null)
+       wp_send_json_error(['code'=>'gallery_renderer_unavailable'],503);
    if(!is_user_logged_in()){
        $cached=wp_cache_get($cached_key,'mad4b-uael-gallery-html-v1');
        if(is_string($cached)&&strlen($cached)>1000
