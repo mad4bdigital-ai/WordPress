@@ -59,4 +59,7 @@ $grid['settings']['__dynamic__']=['injection_items'=>'tag'];
 $refs=MAD4B_Elementor_Widget_CSS_Integrity_V1::document_references([$grid]);
 if(array_column($refs['references'],'id')!==[21]||$refs['unresolved']!==['injection_items'])throw new Exception('dynamic injections');
 echo "PASS injected listings, duplicates and dynamic references\n";
+$brandCss=file_get_contents(dirname(__DIR__).'/modules/presentation/assets/tour-brand.css');
+if(!preg_match('/body \\.elementor \\.mad4b-ud \\.mad4b-ud__trigger\\s*\\{([^}]+)\\}/',$brandCss,$dateRule)||strpos($dateRule[1],'background:var(--ud-bg,Canvas)!important')===false||strpos($dateRule[1],'color:var(--ud-ink,CanvasText)!important')===false)throw new Exception('native date surface and ink must be paired');
+echo "PASS native date surface and ink ownership\n";
 }
