@@ -488,6 +488,17 @@ if ($report['storage_readback']!=='api_and_storage_agree' ||
     $report['repair_candidate']!=='missing_only_native_copy_review' ||
     $report['mutation_performed'] || $report['write_qualified']) {fwrite(STDERR,json_encode($report));exit(1);}
 echo "PASS independent term storage readback supports missing-only review without authorizing writes\n";
+$wpdb->rows[11]['featured']=[null];
+$GLOBALS['term_metadata'][11]['featured']=[''];
+$nullableReport=$observer->audit_term_copy_family('tax_destinations',101);
+if (empty($nullableReport['nullable_storage_observed']) || $nullableReport['storage_readback']!=='api_and_storage_agree'
+    || $nullableReport['repair_candidate']!=='not_qualified' || isset($nullableReport['repair_preview'])) exit(1);
+$GLOBALS['term_metadata'][11]['featured']=[null];
+if ($observer->audit_term_copy_family('tax_destinations',101)['storage_readback']!=='api_and_storage_agree') exit(1);
+$GLOBALS['term_metadata'][11]['featured']=['1'];
+if ($observer->audit_term_copy_family('tax_destinations',101)['state']!=='storage_readback_conflict') exit(1);
+$wpdb->rows[11]['featured']=['1'];
+echo "PASS nullable metadata remains observation only\n";
 $wpdb->rows[13]['featured']=['0'];
 $report=$observer->audit_term_copy_family('tax_destinations',101);
 if ($report['state']!=='storage_readback_conflict' || $report['repair_candidate']!=='not_qualified') exit(1);
