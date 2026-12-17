@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../modules/presentation/mu-batch/mad4b-extra-quick-preview/quick-preview.js'),'utf8');
+const home='https://example.test';
+let timers=new Map(),next=0;
+function element(tag){
+ const e={tag,children:[],dataset:{},attrs:{},listeners:{},open:false,hidden:false,append(...c){this.children.push(...c)},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k];if(k==='src')delete this.src},addEventListener(k,fn){this.listeners[k]=fn},showModal(){this.open=true},close(){this.open=false},remove(){this.removed=true}};
+ if(tag==='iframe')e.contentDocument={URL:'about:blank'};
+ return e;
+}
+const window={addEventListener(){},setTimeout(fn){timers.set(++next,fn);return next},clearTimeout(id){timers.delete(id)}};
+const document={createElement:element,body:element('body'),addEventListener(){}};
+const ctx={window,document,location:{origin:home,href:home+'/tour/'},URL};
+vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'window.test={create,replacePreview,previewDocumentState,current:()=>dialog};})();'),ctx);
+const t=window.test;
+const url=home+'/extra/?mad4b_extra_quickview=1&mad4b_parent=7';
+const doc=(u=url,classes=['mad4b-extra-quickview-frame'],count=1)=>({URL:u,readyState:'interactive',body:{classList:{contains:c=>classes.includes(c)},childElementCount:count},querySelector:()=>null});
+const a=t.create();a.open(url);assert.equal(a.d.dataset.previewState,'loading');assert.equal(a.iframe.hidden,true);assert.equal(a.d.attrs['aria-busy'],'true');
+a.iframe.listeners.load();assert.equal(a.d.dataset.previewState,'loading','initial blank load is not failure');
+a.iframe.contentDocument=doc();a.iframe.listeners.load();assert.equal(a.d.dataset.previewState,'ready');assert.equal(a.iframe.hidden,false);assert.equal(a.d.attrs['aria-busy'],'false');
+t.replacePreview();const b=t.create();b.open(url);a.d.listeners.close();assert.equal(t.current(),b.d);assert.equal(b.d.removed,undefined);assert.equal(a.d.removed,true);
+b.iframe.contentDocument=doc(url,[]);b.iframe.listeners.load();assert.equal(b.d.dataset.previewState,'error');assert.equal(b.iframe.hidden,true);assert.equal(b.d.children[0].children[1].hidden,false);
+b.iframe.contentDocument=doc();b.iframe.listeners.load();assert.equal(b.d.dataset.previewState,'ready');
+assert.equal(t.previewDocumentState({src:url,contentDocument:doc(url.replace('parent=7','parent=8'))},'extra',true),'error');
+assert.equal(t.previewDocumentState({src:url,contentDocument:doc(url,['error404'])},'extra',true),'error');
+assert.equal(t.previewDocumentState({src:url,contentDocument:doc('https://else.test/')},'extra',true),'error');
+assert.equal(t.previewDocumentState({src:url,contentDocument:doc(url,undefined,0)},'extra',true),'error');
+const tr=home+'/transport/?mad4b_transport_quickview=1';
+assert.equal(t.previewDocumentState({src:tr,contentDocument:doc(tr,['mad4b-transport-quickview-frame'])},'transport',true),'ready');
+const unit=home+'/unit/?mad4b_unit_quickview=1';
+assert.equal(t.previewDocumentState({src:unit,contentDocument:doc(unit,[])},'unit',true),'ready');
+b.d.close();b.d.listeners.close();assert.equal(t.current(),null);assert.equal(timers.size,0);
+console.log('PASS quick preview loading, ready, error, request identity, transport, unit and stale modal lifecycle');
