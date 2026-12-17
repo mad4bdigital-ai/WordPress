@@ -28,7 +28,7 @@ final class MAD4B_Extra_Cards_Carousel_Support_V1 {
   if(is_admin()||wp_doing_ajax())return;
   global $wp_the_query;
   if(!($wp_the_query instanceof WP_Query) || !$wp_the_query->is_singular('tours-and-activities'))return;
-  $file=WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/style.css';
+  $file=(defined('WPMU_PLUGIN_DIR')&&is_readable(WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/style.css'))?WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/style.css':dirname(__DIR__,3).'/assets/bundled-mu/mad4b-extra-cards-carousel/style.css';
   if(!is_readable($file))return;
   // Keep styling scoped to the feature intro and native JetEngine slider,
   // never override the shared Cards listing's image/text/card components.
@@ -40,7 +40,7 @@ add_action('wp_head',[MAD4B_Extra_Cards_Carousel_Support_V1::class,'css'],68);
 add_action('wp_enqueue_scripts',static function(){
  global $wp_the_query;
  if(!($wp_the_query instanceof WP_Query)||!$wp_the_query->is_singular('tours-and-activities'))return;
- $file=WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/no-clones.js';
+ $file=(defined('WPMU_PLUGIN_DIR')&&is_readable(WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/no-clones.js'))?WPMU_PLUGIN_DIR.'/mad4b-extra-cards-carousel/no-clones.js':dirname(__DIR__,3).'/assets/bundled-mu/mad4b-extra-cards-carousel/no-clones.js';
  if(!is_readable($file)||!wp_script_is('jet-plugins','registered'))return;
  // Register once after JetPlugins' hooks API, before JetEngine initializes
  // its Slider. Works for lazy-loaded listing cards as well.
