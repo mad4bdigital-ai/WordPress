@@ -720,6 +720,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                     || (string) $preference !== (string) WPML_COPY_CUSTOM_FIELD) continue;
                 $report['fields_checked']++;
                 $source = get_post_meta($family['root'], $key, false);
+                if (is_string($source) && ($stored_rows[$family['root']][$key] ?? null) === [$source]) $source = [$source];
                 if (!is_array($source)) return $report;
                 if (isset($stored_rows[$family['root']]) && !$this->post_meta_values_match_storage($source, $stored_rows[$family['root']][$key] ?? [])) {
                     $report['state'] = 'storage_readback_conflict';
@@ -729,6 +730,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 foreach ($family['members'] as $member) {
                     if ($member === $family['root']) continue;
                     $target = get_post_meta($member, $key, false);
+                    if (is_string($target) && ($stored_rows[$member][$key] ?? null) === [$target]) $target = [$target];
                     if (!is_array($target)) return $report;
                     if (isset($stored_rows[$member]) && !$this->post_meta_values_match_storage($target, $stored_rows[$member][$key] ?? [])) {
                         $report['state'] = 'storage_readback_conflict';
@@ -823,7 +825,8 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
         $out = [];
         foreach ($rows as $row) {
             if (!is_string($row['meta_key'] ?? null) || $row['meta_key'] === ''
-                || !is_string($row['meta_value'] ?? null)) return null;
+                || !array_key_exists('meta_value', $row)
+                || (!is_string($row['meta_value']) && !($kind === 'term' && $row['meta_value'] === null))) return null;
             $out[$row['meta_key']][] = $row['meta_value'];
         }
         foreach ($out as &$values) sort($values, SORT_STRING);
@@ -916,7 +919,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
             }
             $factory = $sitepress->core_tm()->settings_factory();
             if (!is_object($factory) || !is_callable([$factory, 'term_meta_setting'])) return $report;
-            $snapshots = []; $keys = []; $storage_complete = true; $term_ids = [];
+            $snapshots = []; $keys = []; $storage_complete = true; $term_ids = []; $nullable = false;
             $report['state'] = 'metadata_observation_unavailable';
             foreach ($family['members'] as $member) {
                 $term = $this->raw_term_for_ttid($member, substr($type, 4));
@@ -924,9 +927,16 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $rows = get_term_meta((int) $term->term_id);
                 if (!is_array($rows)) return $report;
                 $snapshots[$member] = [];
+                $stored = $this->read_term_storage_rows((int) $term->term_id);
                 foreach ($rows as $key => $values) {
                     if (!is_string($key) || $key === '' || !is_array($values) || !$values) return $report;
-                    foreach ($values as $value) if (!is_string($value)) return $report;
+                    // Preserve a single physical SQL NULL, including WordPress's empty-string view.
+                    if (($stored[$key] ?? []) === [null] && ($values === [null] || $values === [''])) {
+                        $nullable = true;
+                        $values = [null];
+                    } else {
+                        foreach ($values as $value) if (!is_string($value)) return $report;
+                    }
                     // Meta-row order is not a Copy semantic; multiplicity is.
                     sort($values, SORT_STRING);
                     $snapshots[$member][$key] = $values;
@@ -934,7 +944,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 }
                 ksort($snapshots[$member], SORT_STRING);
                 $term_ids[$member] = (int) $term->term_id;
-                $stored = $this->read_term_storage_rows($term_ids[$member]);
+                if ($nullable) $report['nullable_storage_observed'] = true;
                 if ($stored === null) $storage_complete = false;
                 elseif ($stored !== $snapshots[$member]) {
                     $report['storage_readback'] = 'conflict';
@@ -988,7 +998,7 @@ final class WPML_Meta_ID_Mapper_Event_Sync {
                 $report['storage_readback'] = 'api_and_storage_agree';
                 // This is a family-wide native Copy review candidate only.
                 // Do not infer authority or a safe destructive operation.
-                $missing_only = !empty($report['issues']);
+                $missing_only = !$nullable && !empty($report['issues']);
                 foreach ($report['issues'] as $issue) {
                     if ($issue['state'] !== 'target_missing'
                         || count($snapshots[$family['root']][$issue['meta_key']] ?? []) !== 1) $missing_only = false;
