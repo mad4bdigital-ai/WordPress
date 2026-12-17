@@ -56,6 +56,7 @@ function get_post_meta($id,$key='',$single=true) {
             return $rows;
         }
         $rows=$GLOBALS['test_store'][$id][$key]??[];
+        if (!$single && $key==='price' && $id==1 && isset($GLOBALS['scalar_price'])) return $GLOBALS['scalar_price'];
         return $single?($rows[0]??''):$rows;
     }
     return (int)$id===1 && $key==='linked_destination' ? '10' : '';
@@ -547,6 +548,12 @@ if ($report['storage_readback']!=='api_and_storage_agree' ||
     fwrite(STDERR,json_encode($report).PHP_EOL);exit(1);
 }
 echo "PASS physical postmeta readback preserves serialized reference projection and missing-field observation\n";
+$GLOBALS['scalar_price']='50';
+if ($audit->audit_post_copy_family('post_tour',1)['issues']!==$report['issues']) exit(1);
+$GLOBALS['scalar_price']='51';
+if ($audit->audit_post_copy_family('post_tour',1)['state']!=='metadata_observation_unavailable') exit(1);
+unset($GLOBALS['scalar_price']);
+echo "PASS filtered scalar requires exact singleton storage\n";
 $wpdb->rows[2]['linked_destination']=['10'];
 $report=$audit->audit_post_copy_family('post_tour',1);
 if ($report['state']!=='storage_readback_conflict' || $report['storage_readback']!=='conflict') exit(1);

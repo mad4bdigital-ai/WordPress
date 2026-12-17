@@ -22,6 +22,11 @@ def sha(data):
 
 
 def bind(repo, package, verdict, *, slug, source, master, version, verdict_digest):
+    return _bind_snapshot(repo, package, verdict, slug=slug, source=source, master=master,
+                          version=version, verdict_digest=verdict_digest, tip=master)
+
+
+def _bind_snapshot(repo, package, verdict, *, slug, source, master, version, verdict_digest, tip):
     if (not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
             or slug in ('mad4b-site-control-plane', 'mcp-adapter', 'dynamic-filter-seo-bridge')
             or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version)
@@ -66,7 +71,9 @@ def bind(repo, package, verdict, *, slug, source, master, version, verdict_diges
         raise ValueError('exact component evidence mismatch')
     def git(*args):
         return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
-    if git('rev-parse', 'refs/remotes/origin/master') != master:
+    if (git('rev-parse', 'refs/remotes/origin/master') != tip
+            or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', master, tip],
+                              capture_output=True).returncode):
         raise ValueError('local origin/master observation changed')
     if subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', source, master],
                       capture_output=True).returncode != 0:

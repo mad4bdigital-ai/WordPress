@@ -99,7 +99,8 @@ def distribution_projection(distribution, slug, package, source_row):
     if (distribution.get('deployment_authorized') is not False
             or att.get('signature_verified') is not True
             or att.get('authorizing') is not False
-            or att.get('verified_subjects') != len(components) + 2
+            or att.get('verified_subjects') != obs.get('signed_package_count', len(components)) + 2
+            or att.get('verified_subjects') < len(components) + 2
             or obs.get('authorizing') is not False
             or obs.get('verified_original_packages') != len(components)
             or slug not in components):
@@ -181,7 +182,9 @@ def verify(repo, master):
                     ], check=True, timeout=180)
                     dist_cache[evidence] = (
                         dist_dir,
-                        inspect_distribution(repo, dist_dir / evidence, dist_dir, master=master),
+                        inspect_distribution(repo, dist_dir / evidence, dist_dir, master=master,
+                                             catalog_scope=frozenset(k for k, item in rows.items()
+                                                                     if item.get('evidence_asset') == evidence)),
                     )
                 dist_dir, checked = dist_cache[evidence]
                 expected = distribution_projection(checked, slug, dist_dir / package, pin)
