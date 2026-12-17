@@ -31,6 +31,7 @@ on:
       - 'wp-content/plugins/mad4b-platform/modules/presentation/**'
       - 'wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php'
       - 'wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php'
+      - 'wp-content/plugins/mad4b-platform/tests/native-mobile-filter-ownership-hermetic.php'
       - 'wp-content/plugins/mad4b-jetengine/modules/field-edit/**'
       - 'wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php'
       - 'tests/destination-demand-ranking/**'
@@ -158,6 +159,7 @@ jobs:
           php wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php
           php tests/destination-demand-ranking/native-index-hermetic.php
           php wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php
+          php wp-content/plugins/mad4b-platform/tests/native-mobile-filter-ownership-hermetic.php
           php wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php
           php tests/test_mad4b_company_policy_native_rate_v2.php
           MAD4B_TEST_POLICY_SELECTOR="$PWD/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php" php tests/test_mad4b_company_policy_native_rate_v2.php
