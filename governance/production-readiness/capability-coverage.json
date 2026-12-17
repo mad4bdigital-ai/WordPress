@@ -37387,6 +37387,43 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "f4c34090ea063291aa68bc578d2212705e72ee4b",
+      "prior_source_blob_sha": "03709e1c0819e90455c3c87327a7ebf64f9f69c6",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Cache Lifecycle 1.0.35 uses the original Master archive. Test exact source and digest, consistency across both registries, pending certification and absent runtime and deployment grants.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "edc14c709dbb0ff55bcedeefdde9b209e618ed5f",
+      "prior_source_blob_sha": "1e67d01e359274deeb66895635689135f5afcdc5",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Cache Lifecycle 1.0.35 uses the original Master archive. Test exact source and digest, consistency across both registries, pending certification and absent runtime and deployment grants.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

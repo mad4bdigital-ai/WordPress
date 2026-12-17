@@ -252,9 +252,9 @@ assert row['repository']=='mad4bdigital-ai/WordPress'
 assert row['plugin_subdirectory']=='wp-content/plugins/mad4b-cache-lifecycle'
 assert row['plugin_file']=='mad4b-cache-lifecycle/mad4b-cache-lifecycle.php'
 assert row['provider_id']==row['id']
-assert row['candidate_source_commit_sha']=='01b38652e7b1a89e64cd20dbed2b9f86416d627d'
-assert row['candidate_artifact_version']=='1.0.34'
-assert row['candidate_archive_sha256']=='5d865f0ead8861728e9f9dc87466049c0f88896ae3d3f711a225ef963f6ad554'
+assert row['candidate_source_commit_sha']=='4dacc783de08eeb7d86539cf36ac441589aa258c'
+assert row['candidate_artifact_version']=='1.0.35'
+assert row['candidate_archive_sha256']=='c6d0543f0329b4b6db7026f5a922653d682c45876ff4c7d55c6f7f4ae47de9d8'
 assert row['build_contract']=='github-master-package.v1'
 assert row['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
 assert row['review_state']=='source_reviewed_artifact_pending' and row['package_certification']=='pending'
@@ -262,6 +262,14 @@ assert all(not row[field] for field in ('source_commit_sha','artifact_sha256','a
 assert row['environments']==['staging','production']
 provider=json.loads((root/'wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json').read_text())
 assert row['provider_id'] not in provider['providers']
+cache_package=provider['package_only_providers'][row['id']]
+assert cache_package['source_commit_sha']==row['candidate_source_commit_sha']
+assert cache_package['signer_master_sha']==row['candidate_source_commit_sha']
+assert cache_package['version']==row['candidate_artifact_version']
+assert cache_package['archive_sha256']==row['candidate_archive_sha256']
+assert cache_package['plugin_file']==row['plugin_file']
+assert cache_package['contract_mode']=='first_party_package_only'
+assert all(cache_package[k] is False for k in ('production_authorized','site_write_authorized','runtime_capability_certified'))
 matrix=json.loads(run([sys.executable,str(select),'--manifest',str(manifest)]).stdout)
 assert row['id'] not in {r['source_id'] for r in matrix['include']}
 blocked=run([sys.executable,str(select),'--manifest',str(manifest),'--source-id',row['id']],False)
