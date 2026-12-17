@@ -33,6 +33,7 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 # Each path contains exit-on-failure assertions and a positive PASS marker.
 # Other PHP files continue to require PHPUnit; unknown paths fail closed.
 STANDALONE_PHP_REGRESSIONS = frozenset((
+    "tests/lifecycle-editorial-financial-capability-hermetic.php",
     # Exact offline native editor fixture, no live WordPress or grants.
     'tests/test-native-query-batch-preview.php',
     # Exact signed frontend probe fixture: isolated WP stubs, no live credentials.
@@ -1244,6 +1245,9 @@ def run_incremental_candidates(plan, head, timeout, maximum):
 
 
 def self_test():
+    editorial = "tests/lifecycle-editorial-financial-capability-hermetic.php"
+    assert command_for(editorial) == ["php", str(ROOT / editorial)]
+    assert editorial not in HOST_ROOT_HERMETIC_REGRESSIONS
     for name in (
         "deferred-admin-reports-runtime.php",
         "content-experience-recipe-scope-runtime.php",
