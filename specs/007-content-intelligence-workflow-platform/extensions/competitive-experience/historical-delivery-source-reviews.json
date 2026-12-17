@@ -1915,6 +1915,46 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "0e2faa16149e76d1fa20049fcf97facab38de47f",
+      "prior_source_blob_sha": "eca292174c25923bf78eb6efa5852dd72b3d619f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.191 to 0.4.192. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "767c60a8f1343b219cdc919a72368d3ec1786cb0",
+      "prior_source_blob_sha": "5bc855894d10dc1ad435b3916ad2abce26ee9b17",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.191 to 0.4.192. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ]
 }

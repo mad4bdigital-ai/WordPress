@@ -37332,6 +37332,63 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-authority-health-projection.php",
+      "source_blob_sha": "7370ea72cfc6ae4d5972478e0d0c24020360d216",
+      "prior_source_blob_sha": "a9de6e634c0bee30456dd23fa5c4647a80afa81f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/lifecycle-editorial-financial-capability-hermetic.php"
+      ],
+      "review_rationale": "Projection adds diagnostic scope fields only. Native editorial capability checks remain independent of remote mutation health and package provenance.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-cross-plugin-deployment.php",
+      "source_blob_sha": "3217bb98da4c40bd96c6c7213a72a190bf1870c7",
+      "prior_source_blob_sha": "1a225dcdb38f4a52c1298d8f9a39f6717755adc4",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php"
+      ],
+      "review_rationale": "Exact commit resolution now requests a Git object. Regression covers bounded responses, SHA mismatch and malformed truncated JSON without changing admission.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "00a16f4337683560251c48181f37d0e799025d9b",
+      "prior_source_blob_sha": "77e53fb3a6dd873272cc7d8f225e818ed9aabacc",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.191 to 0.4.192. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

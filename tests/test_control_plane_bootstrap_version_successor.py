@@ -645,4 +645,9 @@ class BootstrapVersionSuccessor(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace_version(SOURCE.read_bytes()+b'\n * Version: 0.4.139\n',b'0.4.131')
 
+    def test_release_markers_match_bootstrap(self):
+        version = version_fields(SOURCE.read_bytes())[1].group(1)
+        self.assertIn(b'release=' + version, (SOURCE.parent / 'MAD4B-RUNTIME-BUILD.txt').read_bytes().splitlines())
+        self.assertIn(b'Current plugin version: **' + version + b'**.', (SOURCE.parent / 'README.md').read_bytes().splitlines())
+
 if __name__=='__main__':unittest.main()
