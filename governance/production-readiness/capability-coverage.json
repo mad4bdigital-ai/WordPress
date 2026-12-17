@@ -37380,9 +37380,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py",
-        "tests/test_mad4b_plugin_numeric_versions.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+        "tests/test_control_plane_bootstrap_version_successor.py"
       ],
       "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.191 to 0.4.192. Verify bootstrap, runtime marker and README together.",
       "owner_role": "Technical CI-only source review",

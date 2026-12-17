@@ -543,11 +543,39 @@ def github_api(path):
         timeout=120))
 
 
-def exact_historical_run(run, source, workflow):
+def exact_verdict_run(run, source):
+    """Allow a verified verdict producer to survive its own downstream intake failure."""
+    workflow = 'mad4b-release-verdict.yml'
+    if run.get('conclusion') != 'failure':
+        return exact_historical_run(run, source, workflow)
+    run_id = exact_historical_run(run, source, workflow, expected_conclusion='failure')
+    attempt = run.get('run_attempt')
+    if type(attempt) is not int or attempt < 1:
+        raise ValueError('invalid verdict attempt')
+    pages = github_api(f'actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100')
+    jobs = [j for page in pages for j in page['jobs']]
+    if (not jobs or any(page['total_count'] != len(jobs) for page in pages)
+            or len({j['id'] for j in jobs}) != len(jobs)
+            or any(j.get('run_id') != run_id or j.get('head_sha') != source
+                   or j.get('run_attempt') != attempt or j.get('status') != 'completed'
+                   or j.get('conclusion') not in ('success', 'skipped', 'failure') for j in jobs)):
+        raise ValueError('invalid verdict job inventory')
+    failed = [j['name'] for j in jobs if j['conclusion'] == 'failure']
+    producer = [j for j in jobs if j['name'] == 'Repository release verdict']
+    if (failed != ['Bind original historical Master components to current Master']
+            or len(producer) != 1 or producer[0]['conclusion'] != 'success'):
+        raise ValueError('historical verdict producer not independently successful')
+    for name in ('Upload exact-head release verdict', 'Enforce release verdict'):
+        if [s['conclusion'] for s in producer[0]['steps'] if s['name'] == name] != ['success']:
+            raise ValueError('missing successful verdict step')
+    return run_id
+
+
+def exact_historical_run(run, source, workflow, *, expected_conclusion='success'):
     if (not isinstance(run, dict) or type(run.get('id')) is not int or run['id'] < 1
             or run.get('head_sha') != source or run.get('head_branch') != 'master'
             or run.get('event') != 'push' or run.get('status') != 'completed'
-            or run.get('conclusion') != 'success' or run.get('path') != '.github/workflows/' + workflow
+            or run.get('conclusion') != expected_conclusion or run.get('path') != '.github/workflows/' + workflow
             or (run.get('head_repository') or {}).get('full_name') != 'mad4bdigital-ai/WordPress'):
         raise ValueError('historical workflow identity mismatch')
     return run['id']
@@ -630,11 +658,11 @@ def historical_intake(repo, *, master, export_dir=None):
             try:
                 if source not in verdicts:
                     pages = github_api('actions/workflows/mad4b-release-verdict.yml/runs?head_sha='
-                                       + source + '&event=push&branch=master&status=success&per_page=100')
+                                       + source + '&event=push&branch=master&status=completed&per_page=100')
                     runs = [r for p in pages for r in p['workflow_runs']]
                     if len(runs) != 1:
                         raise ValueError('historical verdict run missing or ambiguous')
-                    run_id = exact_historical_run(runs[0], source, 'mad4b-release-verdict.yml')
+                    run_id = exact_verdict_run(runs[0], source)
                     phase = 'verdict_artifact_fetch'
                     target = root / ('verdict-' + source)
                     target.mkdir()
