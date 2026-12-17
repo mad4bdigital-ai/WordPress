@@ -18,11 +18,17 @@ class MAD4B_SCP_Site_Profile {
 function get_plugins() { return array(); }
 function wp_safe_remote_get($url,$opts) {
     ++$GLOBALS['remote_calls'];
+    $GLOBALS['remote_url']=$url;
     if (0!==strpos($url,'https://api.github.com/repos/mad4bdigital-ai/WordPress/'))
         return new WP_Error('github_origin_unexpected');
     if (($opts['redirection']??-1)!==0 || ($opts['limit_response_size']??0)>65536)
         return new WP_Error('unsafe_http_options');
-    return array('code'=>200,'body'=>json_encode($GLOBALS['remote_result']));
+    // Model GitHub's large commit details response and WordPress's byte cap.
+    $result=$GLOBALS['remote_result'];
+    if (strpos($url,'/WordPress/commits/')!==false)
+        $result['files']=array(array('patch'=>str_repeat('x',744828)));
+    $body=json_encode($result);
+    return array('code'=>200,'body'=>substr($body,0,$opts['limit_response_size']));
 }
 function wp_remote_retrieve_response_code($x) { return $x['code']; }
 function wp_remote_retrieve_body($x) { return $x['body']; }
@@ -97,7 +103,19 @@ check(!$neutral_plan['eligible'] && empty($neutral_plan['native_executor'])
     'neutral source bypassed exact artifact/reviewer gate');
 check(!$neutral_plan['mutation_performed'] && !$neutral_plan['wpcron_auto_execute'],
     'neutral plan requested automatic mutation');
-// Exact commit planning intentionally verifies the pinned commit via safe GitHub read.
+// The narrow Git object endpoint must avoid the full diff response while retaining the exact SHA fence.
+check($GLOBALS['remote_url']==='https://api.github.com/repos/mad4bdigital-ai/WordPress/git/commits/'.$sha,
+    'exact commit resolution requested the large commit details endpoint');
+check($cls::resolve_sha($neutral)===$sha,'exact SHA did not survive bounded upstream response');
+$GLOBALS['remote_result']=array('sha'=>str_repeat('b',40));
+$mismatch=$cls::resolve_sha($neutral);
+check(is_wp_error($mismatch) && $mismatch->get_error_code()==='cross_plugin_source_sha_unverified',
+    'compact Git object lookup admitted a mismatched SHA');
+$GLOBALS['remote_result']=array('sha'=>$sha,'message'=>str_repeat('x',70000));
+$truncated=$cls::resolve_sha($neutral);
+check(is_wp_error($truncated) && $truncated->get_error_code()==='cross_plugin_github_invalid_json',
+    'truncated upstream JSON must remain fail-closed');
+$GLOBALS['remote_result']=array('sha'=>$sha);
 
 $GLOBALS['wp_environment']='production';
 $env_mismatch=$cls::plan($input);
