@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../modules/presentation/mu-batch/mad4b-extra-quick-preview/quick-preview.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../../../mu-plugins/mad4b-extra-quick-preview/quick-preview.js'),'utf8');
 const home='https://example.test';
 let timers=new Map(),next=0;
 function element(tag){

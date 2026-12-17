@@ -82,3 +82,6 @@ html:has(> body > dialog.mad4b-extra-quick-preview-dialog[open]) {
    When the original Quick Preview closes, the ordinary site control returns. */
 html:has(> body > dialog.mad4b-extra-quick-preview-dialog[open])
  body #ast-scroll-top {display:none!important;}
+
+.mad4b-extra-quick-preview-status { flex:1;min-height:0;display:grid;place-content:center;padding:20px;text-align:center;color:#183d49;background:#f7faf9; }
+.mad4b-extra-quick-preview-status[hidden],.mad4b-extra-quick-preview-frame[hidden] {display:none!important;}

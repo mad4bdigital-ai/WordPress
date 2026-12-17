@@ -15,7 +15,7 @@ function current_user_can($cap,$id){return $GLOBALS['edit']&&$cap==='edit_post'&
 function wp_verify_nonce($nonce,$action){return $nonce==='valid'&&$action==='mad4b-extra-preview:7:8';}
 function add_action(...$args){}
 function add_filter(...$args){}
-require __DIR__.'/../modules/presentation/mu-batch/mad4b-extra-quick-preview-v1.php';
+require __DIR__.'/../../../mu-plugins/mad4b-extra-quick-preview-v1.php';
 function expect($actual,$expected,$label){if($actual!==$expected){fwrite(STDERR,"FAIL: $label\n");exit(1);}}
 function allowed($parent=7,$extra=8,$nonce=''){return MAD4B_Extra_Quick_Preview_V1::authorized($parent,$extra,$nonce);}
 expect(allowed(),true,'public authorized CSV child');

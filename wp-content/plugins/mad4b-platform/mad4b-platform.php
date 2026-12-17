@@ -316,7 +316,6 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-request-pay-token-visibility-
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-navigation-cache-consistency.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-navigation-cache-consistency.php';
 
 // Hash-qualified native presentation migration batch.
-if (!class_exists('MAD4B_Extra_Quick_Preview_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-extra-quick-preview-v1.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-localized-destination-route.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-gallery-identity-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
 
