@@ -22,6 +22,14 @@ class HistoricalVerdict(unittest.TestCase):
         with patch.object(intake, 'github_api', return_value=[dict(total_count=2, jobs=self.jobs)]):
             return intake.exact_verdict_run(self.run, self.sha)
 
+    def test_catalog_selects_only_matching_current_trees(self):
+        rows = {'old': {'source_tree_sha': 'changed'}, 'current': {'source_tree_sha': 'same'}}
+        with patch.object(intake.subprocess, 'check_output', return_value='same'):
+            intake._check_catalog_scope('.', self.sha, rows, frozenset(['current']))
+            for scope in (frozenset(), frozenset(['missing']), frozenset(rows)):
+                with self.assertRaises(ValueError):
+                    intake._check_catalog_scope('.', self.sha, rows, scope)
+
     def test_downstream_failure_only(self):
         self.assertEqual(self.check_run(), 7)
         with self.assertRaises(ValueError):

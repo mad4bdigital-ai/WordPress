@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 import zipfile
 
-from tools.independent_component_handoff import bind, header
+from tools.independent_component_handoff import bind, header, _bind_snapshot
 from tools.component_release_evidence import PACKAGE_CHECK, download, unique_file
 
 REVIEW = Path(__file__).with_name('mad4b-cross-plugin-certification-review.py')
@@ -129,6 +129,11 @@ def provider_identity(repo, package, handoff, *, slug, source, version):
 
 
 def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
+    return _prepare_snapshot(repo, packages_dir, verdict, master=master,
+                             verdict_digest=verdict_digest, tip=master)
+
+
+def _prepare_snapshot(repo, packages_dir, verdict, *, master, verdict_digest, tip):
     """Automatically reuse exact Master verdict evidence for every ordinary component.
 
     The verdict and origin/master must be independently retrieved by the existing
@@ -155,7 +160,7 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
     if any(not isinstance(x, str) or not re.fullmatch(r'[a-f0-9]{40}', x) for x in (source, master)):
         raise ValueError('invalid Master source identity')
     observed = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'refs/remotes/origin/master'], text=True).strip()
-    if observed != master or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', source, master], capture_output=True).returncode:
+    if observed != tip or subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', source, master], capture_output=True).returncode:
         raise ValueError('stale Master or non-Master source')
     checks = doc.get('critical_checks')
     if (not isinstance(checks, dict) or not checks or len(checks) != doc.get('critical_check_count')
@@ -189,7 +194,7 @@ def prepare_all(repo, packages_dir, verdict, *, master, verdict_digest):
             entries = z.infolist()
             if len(entries) > review.MAX_ENTRIES or sum(x.file_size for x in entries) > review.MAX_UNCOMPRESSED:
                 raise ValueError('archive inventory exceeds review budget')
-        handoff = bind(repo, package, verdict, slug=slug,
+        handoff = _bind_snapshot(repo, package, verdict, slug=slug, tip=tip,
                        source=source, master=master,
                        version=version, verdict_digest=verdict_digest)
         handoff['provider_identity'] = provider_identity(repo, package, handoff, slug=slug, source=source, version=version)
@@ -305,7 +310,7 @@ def match_native_update_plan(identity, plan):
             'deployment_authorized': False, 'authorizing': False, 'mutation_performed': False}
 
 
-def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, bundle, *, master, verdict_digest):
+def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, bundle, *, master, verdict_digest, catalog_scope=None):
     """Authenticate canonical Master evidence before comparing native plans.
 
     GitHub's verifier uses its own trust root and a fixed signer workflow,
@@ -338,7 +343,14 @@ def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, 
     if subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', observed, master],
                       capture_output=True).returncode:
         raise ValueError('signed Master observation is not current Master ancestry')
-    actual = prepare_all(repo, packages_dir, verdict, master=master, verdict_digest=verdict_digest)
+    if catalog_scope is None:
+        actual = prepare_all(repo, packages_dir, verdict, master=master, verdict_digest=verdict_digest)
+    else:
+        # Reconstruct every signed subject at its original observation. Only the
+        # requested current trees can leave this catalog-only verification.
+        actual = _prepare_snapshot(repo, packages_dir, verdict, master=observed,
+                                   verdict_digest=verdict_digest, tip=master)
+        _check_catalog_scope(repo, master, actual['components'], catalog_scope)
     # An unrelated Master advance does not invalidate an unchanged plugin tree.
     expected = json.loads(json.dumps(actual))
     expected['observed_master_sha'] = observed
@@ -360,7 +372,20 @@ def verify_attested_master_evidence(repo, packages_dir, verdict, evidence_path, 
         'source_commit_sha': source, 'verified_subjects': len(actual['components']) + 2,
         'authorizing': False, 'deployment_authorized': False,
     }
+    if catalog_scope is not None:
+        actual['components'] = {s: actual['components'][s] for s in sorted(catalog_scope)}
+        actual['attestation_observation']['catalog_subset'] = True
     return actual
+
+
+def _check_catalog_scope(repo, master, components, scope):
+    if not isinstance(scope, frozenset) or not scope or not scope.issubset(components):
+        raise ValueError('missing or invalid catalog scope')
+    for slug in sorted(scope):
+        tree = subprocess.check_output(['git', '-C', str(repo), 'rev-parse',
+                                        master + ':wp-content/plugins/' + slug], text=True).strip()
+        if tree != components[slug]['source_tree_sha']:
+            raise ValueError('component source changed on Master: ' + slug)
 
 
 def prepare_distribution(repo, packages_dir, verdict, evidence_path, bundle, destination, *, master, verdict_digest):
@@ -431,7 +456,7 @@ def prepare_distribution(repo, packages_dir, verdict, evidence_path, bundle, des
                 'authorizing': False, 'mutation_performed': False}
 
 
-def inspect_distribution(repo, evidence_asset, assets_dir, *, master):
+def inspect_distribution(repo, evidence_asset, assets_dir, *, master, catalog_scope=None):
     """Consume an immutable published asset set without registering an offer.
 
     Reuse the same signature and Git parity verifier as publication. The outer
@@ -491,11 +516,12 @@ def inspect_distribution(repo, evidence_asset, assets_dir, *, master):
             if hashlib.sha256(target.read_bytes()).hexdigest() != sha:
                 raise ValueError('published original package digest mismatch')
         checked = verify_attested_master_evidence(repo, packages, v, e, b, master=master,
-                                                    verdict_digest=hashlib.sha256(v.read_bytes()).hexdigest())
+                                                    verdict_digest=hashlib.sha256(v.read_bytes()).hexdigest(), catalog_scope=catalog_scope)
         checked['distribution_observation'] = {
             'contract': 'mad4b.master-component-distribution-observation.v1',
             'evidence_asset': evidence_asset.name, 'evidence_sha256': digest,
             'verified_original_packages': len(checked['components']),
+            'signed_package_count': len(set(rows) - specialized),
             'source_commit_sha': source, 'native_offer_registration_performed': False,
             'authorizing': False, 'deployment_authorized': False,
         }
