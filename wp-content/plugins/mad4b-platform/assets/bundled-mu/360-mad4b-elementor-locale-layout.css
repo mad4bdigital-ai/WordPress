@@ -1,13 +1,13 @@
 /* Staging ETG: width parity for the shared Elementor header, all WPML languages. */
-.elementor-location-header .elementor-element.elementor-element-e9d5787 {
+.elementor-location-header .elementor-widget-wpml-language-switcher {
   --width: 100%;
   --content-width: 100%;
   width: 100% !important;
   max-width: 100% !important;
 }
-.elementor-location-archive:is(.elementor-30875,.elementor-40485,.elementor-36452,.elementor-36454,.elementor-35430,.elementor-40128)
+.elementor-location-archive
 > .e-con > .elementor-widget-heading:first-child,
-.elementor-location-archive:is(.elementor-30875,.elementor-40485,.elementor-36452,.elementor-36454,.elementor-35430,.elementor-40128)
+.elementor-location-archive
 > .e-con > .elementor-widget-heading:first-child .elementor-heading-title {
   width: 100%;
   text-align: center !important;

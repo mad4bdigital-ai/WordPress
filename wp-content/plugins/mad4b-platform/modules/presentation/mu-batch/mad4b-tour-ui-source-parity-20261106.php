@@ -34,9 +34,9 @@ add_action('wp_enqueue_scripts', static function (): void {
         wp_add_inline_script('mad4b-tour-estimate-caption',
             'window.MAD4BTourUiSourceParityV1='.wp_json_encode(['caption'=>$caption],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';','before');
     }
-    // Wayfatours uses the same Elementor Rate structures but does not have
+    // Tenant sites using the shared Elementor Rate structures without
     // the original source-owned inline Rate-selection UI script/styles.
-    if (strpos((string)home_url('/'),'wayfatours.com') === false) return;
+    if (!apply_filters('mad4b_tour_ui_source_parity_enabled', false)) return;
     $rate_css = $resolve('mad4b-source-rate-actions-20261106.css');
     $rate_js = $resolve('mad4b-source-rate-actions-20261106.js');
     if ($rate_css !== null) wp_enqueue_style('mad4b-source-rate-actions', $rate_css[1], ['mad4b-tour-ui-source-parity'], (string)filemtime($rate_css[0]));

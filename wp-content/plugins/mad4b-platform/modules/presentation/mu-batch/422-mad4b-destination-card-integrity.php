@@ -69,13 +69,13 @@ add_filter('elementor/widget/render_content',static function($content,$widget){
     $lang=mad4b_card_integrity_locale();
     $base=untrailingslashit((string)get_option('home',''));
     $host=(string)wp_parse_url($base,PHP_URL_HOST);
-    if($id==='357dc71'&&$lang!=='en'&&in_array($host,['tours.dev.mad4b.com','wayfatours.com'],true)){
+    if($id==='357dc71'&&$lang!=='en'&&apply_filters('mad4b_destination_card_localized_title_fix',true,$host,$lang)){
         $source=$base.'/tours-and-activities/';
         $translated=$base.'/'.$lang.'/tours-and-activities/';
         $content=mad4b_card_integrity_replace_href($content,$source,$translated);
         return mad4b_card_integrity_replace_href($content,'/tours-and-activities/',$translated);
     }
-    if($id==='1db1ac0'&&in_array($lang,['en','es'],true)&&$host==='wayfatours.com'){
+    if($id==='1db1ac0'&&in_array($lang,['en','es'],true)&&apply_filters('mad4b_destination_card_secondary_title_fix',false,$host,$lang)){
         // No /attractions archive is registered. Route to the existing Egypt
         // destination, using accurate text instead of claiming an all-site archive.
         $target_id=(int)apply_filters('wpml_object_id',665,'destinations',false,$lang);
@@ -150,29 +150,29 @@ add_action('wp_enqueue_scripts',static function(){
     wp_enqueue_style('mad4b-destination-card-integrity-v1');
     wp_add_inline_style('mad4b-destination-card-integrity-v1',
     '/* Keep original Brand Kit text colour and Elementor typography; support predictable contrast on varying image pixels. */
-    .jet-listing-grid__item .elementor-element-1b772ff .jet-listing-dynamic-field__content,
-    .jet-listing-grid__item .elementor-element-cafdfd6 .jet-listing-dynamic-field__content{
+    .jet-listing-grid__item .mad4b-card-badge-primary .jet-listing-dynamic-field__content,
+    .jet-listing-grid__item .mad4b-card-meta-pill .jet-listing-dynamic-field__content{
       background-color:rgba(10,29,35,.96)!important;
       padding:.14em .48em;border-radius:var(--mad4b-card-radius,.35rem);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
     }
-    .jet-listing-grid__item .elementor-element-402c8ca .jet-listing-dynamic-field__content{
+    .jet-listing-grid__item .mad4b-card-duration-pill .jet-listing-dynamic-field__content{
       background-color:rgba(10,29,35,.96)!important;
       padding:.14em .48em;border-radius:var(--mad4b-card-radius,.35rem);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
     }
-    .jet-listing-grid__item .elementor-element-70d47b9 .jet-listing-dynamic-field__content{
+    .jet-listing-grid__item .mad4b-card-location-pill .jet-listing-dynamic-field__content{
       background-color:rgba(255,255,255,.96)!important;
       padding:.14em .4em;border-radius:var(--mad4b-card-radius,.35rem);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
     }
-    .jet-listing-grid__item .elementor-element-3b68b75 .jet-listing-dynamic-link__link,
-    .jet-listing-grid__item .elementor-element-f7cb621 .elementor-heading-title>a{
+    .jet-listing-grid__item .mad4b-card-cta-link .jet-listing-dynamic-link__link,
+    .jet-listing-grid__item .mad4b-card-title-heading .elementor-heading-title>a{
       background-color:rgba(10,29,35,.80);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
       padding:.1em .25em;border-radius:var(--mad4b-card-radius,.35rem);
     }
-    .jet-listing-grid__item .elementor-element-3f2b785 .jet-listing-dynamic-field__content{
+    .jet-listing-grid__item .mad4b-card-tag-pill .jet-listing-dynamic-field__content{
       background-color:rgba(10,29,35,.92)!important;
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
       padding:.12em .28em;border-radius:var(--mad4b-card-radius,.35rem);

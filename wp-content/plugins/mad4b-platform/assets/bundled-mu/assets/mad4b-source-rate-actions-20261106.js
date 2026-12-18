@@ -72,7 +72,7 @@
  );
  function positionRateActions(root) {
   root.querySelectorAll('.tour-native-package-tier').forEach(card=>{
-   const dates=card.querySelector('.elementor-element-f4afb2e');
+   const dates=card.querySelector('[data-mad4b-rate-dates], .mad4b-rate-dates');
    const actions=card.querySelector('.tour-rate-native-actions');
    if(!dates||!actions||!dates.parentElement)return;
    // Preserve the same source-authored node; never clone a booking action.

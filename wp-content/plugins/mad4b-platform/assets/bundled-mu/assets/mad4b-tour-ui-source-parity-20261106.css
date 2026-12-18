@@ -38,31 +38,31 @@ body.single-tours-and-activities .shared-fluent-server-quote .shared-price-note 
   font-weight:400!important;line-height:1.45!important;margin:0!important;
 }
 /* Original source Rate header buttons must not inherit transparent button resets. */
-body.single-tours-and-activities .elementor-48317 .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select {
+body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select {
   background:#fffdf8!important;color:#326993!important;border:2px solid #5686b0!important;
 }
-body.single-tours-and-activities .elementor-48317 .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select[data-rate-tier="gold"] {
+body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select[data-rate-tier="gold"] {
   background:#af7b08 linear-gradient(95deg,#af7b08,#c59818)!important;
   color:#fff!important;border:2px solid #b5850c!important;
 }
-body.single-tours-and-activities .elementor-48317 .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select:hover:not(:disabled) {
+body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select:hover:not(:disabled) {
   filter:brightness(.95);
 }
-body.single-tours-and-activities .elementor-48317 .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select:focus-visible {
+body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > button.mad4b-rate-header-select:focus-visible {
   outline:3px solid #1a659b!important;outline-offset:2px!important;
 }
 /* Sticky inquiry: body overflow-x:hidden created a scroll ancestor and broke sticky. */
 @media(min-width:1025px){
  body.single-tours-and-activities{overflow-x:clip!important;overflow-y:visible!important;}
- body.single-tours-and-activities .elementor-24784 .elementor-element-0ac9e6b {
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel {
   position:sticky!important;top:24px!important;align-self:flex-start!important;
   max-height:calc(100dvh - 48px)!important;overflow-x:hidden!important;overflow-y:auto!important;
   scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#b48a46 #f5f3ef;
   overscroll-behavior-y:contain;
  }
- body.single-tours-and-activities .elementor-24784 .elementor-element-0ac9e6b::-webkit-scrollbar{width:8px;}
- body.single-tours-and-activities .elementor-24784 .elementor-element-0ac9e6b::-webkit-scrollbar-track{background:#f5f3ef;border-radius:8px;}
- body.single-tours-and-activities .elementor-24784 .elementor-element-0ac9e6b::-webkit-scrollbar-thumb{background:#b48a46;border-radius:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar{width:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-track{background:#f5f3ef;border-radius:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-thumb{background:#b48a46;border-radius:8px;}
 }
 @media(prefers-reduced-motion:reduce){
  body.single-tours-and-activities .mad4b-rate-header-select{transition:none!important;}

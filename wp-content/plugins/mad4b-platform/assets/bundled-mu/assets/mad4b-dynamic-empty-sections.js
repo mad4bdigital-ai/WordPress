@@ -3,9 +3,9 @@
 (() => {
   'use strict';
   const groups = [
-    '.elementor-48366 .elementor-element-3da417e', // Tour Governorates
-    '.elementor-48366 .elementor-element-c73392f', // Tour Countries
-    '.elementor-45774 .elementor-element-0e795e8'  // Destination recommended tours
+    'body.single-tours-and-activities [data-mad4b-dynamic-empty="governorates"]', // Tour Governorates
+    'body.single-tours-and-activities [data-mad4b-dynamic-empty="countries"]', // Tour Countries
+    'body.tax-destinations [data-mad4b-dynamic-empty="recommended-tours"]'  // Destination recommended tours
   ];
   const done = g => {
     if (g.classList.contains('jet-listing-grid-loading') ||
