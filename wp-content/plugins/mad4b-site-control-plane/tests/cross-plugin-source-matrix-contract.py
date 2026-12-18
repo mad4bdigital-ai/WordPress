@@ -221,6 +221,15 @@ for slug, old_version in (('mad4b-platform','0.2.62'),('mad4b-commerce','0.1.35'
     assert raw.count(row_bytes(current))==1
     raw=raw.replace(row_bytes(current),row_bytes(old),1)
     previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==slug)]=old
+# Restore the original Booking Experience review-only pin when verifying the immutable historical snapshot.
+be_current=actual['booking-experience']
+be_previous=dict(be_current)
+be_previous['candidate_source_commit_sha']='c4634250e0570aa8f98ab0c7424d2df47e6525ef'
+be_previous['candidate_archive_sha256']='0a819e3f284ae70b813a946b78ad4fac80f21f916804de1bc88b4ba321521ece'
+be_previous['candidate_archive_manifest_sha256']='3252ed99a22236994a01593df691697157960b07f8363c547848c40353de4945'
+assert raw.count(row_bytes(be_current))==1
+raw=raw.replace(row_bytes(be_current),row_bytes(be_previous),1)
+previous_registered['sources'][next(i for i,x in enumerate(previous_registered['sources']) if x['id']==be_current['id'])]=be_previous
 # Restore the original Age Occupancy review-only pin when verifying the immutable historical snapshot.
 age_current=actual['mad4b-age-occupancy-registry']
 age_previous=dict(age_current)
