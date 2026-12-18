@@ -54,15 +54,23 @@ body.single-tours-and-activities .jet-toggle.mad4b-rate-header-action-enabled > 
 /* Sticky inquiry: body overflow-x:hidden created a scroll ancestor and broke sticky. */
 @media(min-width:1025px){
  body.single-tours-and-activities{overflow-x:clip!important;overflow-y:visible!important;}
- body.single-tours-and-activities .mad4b-tour-rate-scroll-panel {
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel,
+ body.single-tours-and-activities .e-con:has(> .elementor-widget-fluentform),
+ body.single-tours-and-activities .e-con:has(.shared-fluent-server-quote) {
   position:sticky!important;top:24px!important;align-self:flex-start!important;
   max-height:calc(100dvh - 48px)!important;overflow-x:hidden!important;overflow-y:auto!important;
   scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#b48a46 #f5f3ef;
   overscroll-behavior-y:contain;
  }
- body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar{width:8px;}
- body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-track{background:#f5f3ef;border-radius:8px;}
- body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-thumb{background:#b48a46;border-radius:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar,
+ body.single-tours-and-activities .e-con:has(> .elementor-widget-fluentform)::-webkit-scrollbar,
+ body.single-tours-and-activities .e-con:has(.shared-fluent-server-quote)::-webkit-scrollbar{width:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-track,
+ body.single-tours-and-activities .e-con:has(> .elementor-widget-fluentform)::-webkit-scrollbar-track,
+ body.single-tours-and-activities .e-con:has(.shared-fluent-server-quote)::-webkit-scrollbar-track{background:#f5f3ef;border-radius:8px;}
+ body.single-tours-and-activities .mad4b-tour-rate-scroll-panel::-webkit-scrollbar-thumb,
+ body.single-tours-and-activities .e-con:has(> .elementor-widget-fluentform)::-webkit-scrollbar-thumb,
+ body.single-tours-and-activities .e-con:has(.shared-fluent-server-quote)::-webkit-scrollbar-thumb{background:#b48a46;border-radius:8px;}
 }
 @media(prefers-reduced-motion:reduce){
  body.single-tours-and-activities .mad4b-rate-header-select{transition:none!important;}

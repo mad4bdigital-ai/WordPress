@@ -36,7 +36,7 @@ add_action('wp_enqueue_scripts', static function (): void {
     }
     // Tenant sites using the shared Elementor Rate structures without
     // the original source-owned inline Rate-selection UI script/styles.
-    if (!apply_filters('mad4b_tour_ui_source_parity_enabled', false)) return;
+    if (!apply_filters('mad4b_tour_ui_source_parity_enabled', true)) return;
     $rate_css = $resolve('mad4b-source-rate-actions-20261106.css');
     $rate_js = $resolve('mad4b-source-rate-actions-20261106.js');
     if ($rate_css !== null) wp_enqueue_style('mad4b-source-rate-actions', $rate_css[1], ['mad4b-tour-ui-source-parity'], (string)filemtime($rate_css[0]));

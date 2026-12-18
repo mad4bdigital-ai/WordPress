@@ -65,17 +65,22 @@ add_filter('elementor/widget/render_content',static function($content,$widget){
     if(!is_string($content)||!is_object($widget)||!method_exists($widget,'get_id'))return $content;
     $id=(string)$widget->get_id();
     if($id==='402c8ca'||$id==='70d47b9')return mad4b_card_integrity_count($content,$id);
-    if(!in_array($id,['357dc71','1db1ac0','f7cb621'],true))return $content;
+    $has_tours_link=strpos($content,'/tours-and-activities/')!==false;
+    $has_attractions_link=strpos($content,'/attractions')!==false;
+    $is_known_widget=in_array($id,['357dc71','1db1ac0','f7cb621'],true);
+    if(!$is_known_widget&&!$has_tours_link&&!$has_attractions_link)return $content;
     $lang=mad4b_card_integrity_locale();
     $base=untrailingslashit((string)get_option('home',''));
     $host=(string)wp_parse_url($base,PHP_URL_HOST);
-    if($id==='357dc71'&&$lang!=='en'&&apply_filters('mad4b_destination_card_localized_title_fix',true,$host,$lang)){
+    if(($id==='357dc71'||$has_tours_link)&&$lang!=='en'&&apply_filters('mad4b_destination_card_localized_title_fix',true,$host,$lang)){
         $source=$base.'/tours-and-activities/';
         $translated=$base.'/'.$lang.'/tours-and-activities/';
         $content=mad4b_card_integrity_replace_href($content,$source,$translated);
-        return mad4b_card_integrity_replace_href($content,'/tours-and-activities/',$translated);
+        $content=mad4b_card_integrity_replace_href($content,'/tours-and-activities/',$translated);
+        if($id==='357dc71')return $content;
     }
-    if($id==='1db1ac0'&&in_array($lang,['en','es'],true)&&apply_filters('mad4b_destination_card_secondary_title_fix',false,$host,$lang)){
+    $attractions_missing=!post_type_exists('attractions')&&!taxonomy_exists('attractions');
+    if(($id==='1db1ac0'||$has_attractions_link)&&in_array($lang,['en','es'],true)&&apply_filters('mad4b_destination_card_secondary_title_fix',$attractions_missing,$host,$lang)){
         // No /attractions archive is registered. Route to the existing Egypt
         // destination, using accurate text instead of claiming an all-site archive.
         $target_id=(int)apply_filters('wpml_object_id',665,'destinations',false,$lang);
@@ -151,7 +156,8 @@ add_action('wp_enqueue_scripts',static function(){
     wp_add_inline_style('mad4b-destination-card-integrity-v1',
     '/* Keep original Brand Kit text colour and Elementor typography; support predictable contrast on varying image pixels. */
     .jet-listing-grid__item .mad4b-card-badge-primary .jet-listing-dynamic-field__content,
-    .jet-listing-grid__item .mad4b-card-meta-pill .jet-listing-dynamic-field__content{
+    .jet-listing-grid__item .mad4b-card-meta-pill .jet-listing-dynamic-field__content,
+    .jet-listing-grid__item .elementor-widget-jet-listing-dynamic-field.elementor-absolute .jet-listing-dynamic-field__content{
       background-color:rgba(10,29,35,.96)!important;
       padding:.14em .48em;border-radius:var(--mad4b-card-radius,.35rem);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
@@ -167,7 +173,9 @@ add_action('wp_enqueue_scripts',static function(){
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
     }
     .jet-listing-grid__item .mad4b-card-cta-link .jet-listing-dynamic-link__link,
-    .jet-listing-grid__item .mad4b-card-title-heading .elementor-heading-title>a{
+    .jet-listing-grid__item .mad4b-card-title-heading .elementor-heading-title>a,
+    .jet-listing-grid__item .elementor-widget-jet-listing-dynamic-link.elementor-absolute .jet-listing-dynamic-link__link,
+    .jet-listing-grid__item .elementor-widget-heading.elementor-absolute .elementor-heading-title>a{
       background-color:rgba(10,29,35,.80);
       box-decoration-break:clone;-webkit-box-decoration-break:clone;
       padding:.1em .25em;border-radius:var(--mad4b-card-radius,.35rem);

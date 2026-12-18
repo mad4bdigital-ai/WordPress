@@ -72,7 +72,7 @@
  );
  function positionRateActions(root) {
   root.querySelectorAll('.tour-native-package-tier').forEach(card=>{
-   const dates=card.querySelector('[data-mad4b-rate-dates], .mad4b-rate-dates');
+   const dates=card.querySelector('[data-mad4b-rate-dates], .mad4b-rate-dates, .tour-rate-dates, .elementor-widget-jet-listing-dynamic-field:has(.mad4b-unified-date-root), .jet-listing-dynamic-field:has(.mad4b-unified-date-root)');
    const actions=card.querySelector('.tour-rate-native-actions');
    if(!dates||!actions||!dates.parentElement)return;
    // Preserve the same source-authored node; never clone a booking action.

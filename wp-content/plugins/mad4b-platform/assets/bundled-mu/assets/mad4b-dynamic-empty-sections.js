@@ -5,7 +5,11 @@
   const groups = [
     'body.single-tours-and-activities [data-mad4b-dynamic-empty="governorates"]', // Tour Governorates
     'body.single-tours-and-activities [data-mad4b-dynamic-empty="countries"]', // Tour Countries
-    'body.tax-destinations [data-mad4b-dynamic-empty="recommended-tours"]'  // Destination recommended tours
+    'body.tax-destinations [data-mad4b-dynamic-empty="recommended-tours"]', // Destination recommended tours
+    'body.single-tours-and-activities .mad4b-hide-when-empty',
+    'body.tax-destinations .mad4b-hide-when-empty',
+    'body.single-tours-and-activities .e-con:has(> .elementor-widget-jet-listing-grid .jet-listing-not-found)',
+    'body.tax-destinations .e-con:has(> .elementor-widget-jet-listing-grid .jet-listing-not-found)'
   ];
   const done = g => {
     if (g.classList.contains('jet-listing-grid-loading') ||
