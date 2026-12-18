@@ -109,6 +109,10 @@
       controller?.abort();
       clearTimeout(timer);
       dropdown.hidden=true;
+      box.classList.remove('is-open');
+      dropdown.classList.remove('mad4b-passport-open-up');
+      window.removeEventListener('resize',positionDropdown);
+      window.removeEventListener('scroll',positionDropdown,true);
       trigger.setAttribute('aria-expanded','false');
       search.setAttribute('aria-expanded','false');
       search.removeAttribute('aria-activedescendant');
@@ -198,16 +202,46 @@
       status.textContent='…';
       timer=setTimeout(searchServer,90);
     }
+    function findScrollBounds(el) {
+      let top = 12, bottom = window.innerHeight - 12;
+      let node = el.parentElement;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const cs = getComputedStyle(node);
+        if (/(auto|scroll|clip|hidden)/.test(cs.overflowY) && node.clientHeight < node.scrollHeight + 4) {
+          const nr = node.getBoundingClientRect();
+          if (nr.height > 120) {
+            top = Math.max(top, nr.top + 8);
+            bottom = Math.min(bottom, nr.bottom - 8);
+          }
+        }
+        node = node.parentElement;
+      }
+      return { top, bottom };
+    }
+    function positionDropdown() {
+      if (dropdown.hidden) return;
+      const rect = trigger.getBoundingClientRect();
+      const bounds = findScrollBounds(box);
+      const needed = Math.min(Math.max(dropdown.offsetHeight || 0, 260), 340);
+      const spaceBelow = bounds.bottom - rect.bottom;
+      const spaceAbove = rect.top - bounds.top;
+      const openUp = spaceBelow < needed && spaceAbove > spaceBelow;
+      dropdown.classList.toggle('mad4b-passport-open-up', openUp);
+    }
     function open() {
       if(!dropdown.hidden) {close(true);return;}
       document.querySelectorAll('.mad4b-passport-inline').forEach(other=>{
         if(other!==box)other.dispatchEvent(new Event('mad4b-passport-close'));
       });
+      box.classList.add('is-open');
       dropdown.hidden=false;
       trigger.setAttribute('aria-expanded','true');
       search.setAttribute('aria-expanded','true');
       search.value='';
       searchInstantly();
+      positionDropdown();
+      window.addEventListener('resize',positionDropdown,{passive:true});
+      window.addEventListener('scroll',positionDropdown,{passive:true,capture:true});
       search.focus({preventScroll:true});
     }
     trigger.addEventListener('click',open);
