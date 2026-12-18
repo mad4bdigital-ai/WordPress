@@ -2,15 +2,14 @@
    or reserve the original 32% inquiry column at any breakpoint.
    The normal Tour Single remains untouched. */
 body.mad4b-extra-quickview-frame .mad4b-tour-inquiry-column,
-body.mad4b-extra-quickview-frame .elementor-element-c064aeb,
 body.mad4b-extra-quickview-frame .tour-booking-form { display:none!important; }
-body.mad4b-extra-quickview-frame .elementor-element-e11446e {
+body.mad4b-extra-quickview-frame .mad4b-preview-content-root {
  --content-width:100%!important; width:100%!important; max-width:100%!important; gap:0!important;
 }
-body.mad4b-extra-quickview-frame .elementor-element-e11446e > .e-con-inner {
+body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner {
  width:100%!important; max-width:100%!important; min-width:0!important; gap:0!important;
 }
-body.mad4b-extra-quickview-frame .elementor-element-e11446e > .e-con-inner > .elementor-element-fd7e73a {
+body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner > .mad4b-preview-primary-content {
  --width:100%!important; flex:0 0 100%!important; width:100%!important;
  max-width:100%!important; min-width:0!important; box-sizing:border-box!important;
  padding-inline:clamp(10px,2vw,20px)!important;
@@ -52,11 +51,6 @@ body.single-tours-and-activities .shared-extra-feature-carousel .shared-extra-ac
 /* Quick View presentation keeps Elementor native buttons inside the
    source Single template. The same dialog and iframe are reused; no footer
    or duplicate CTA exists outside the iframe. */
-body.mad4b-transport-quickview-frame .elementor-element-55314bb,
-body.mad4b-transport-quickview-frame .elementor-element-55314bb ~ .elementor-element,
-body.mad4b-transport-quickview-frame .elementor-element-5131633 ~ .elementor-element{
- display:none!important;
-}
 
 /* One visual gallery surface inside the existing authorised Quick Preview.
    Preserve the child Elementor popup: only remove the outer toolbar while
