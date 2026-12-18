@@ -96,8 +96,8 @@ namespace {
     $reader=new MAD4B_SCP_DFSB_Adapter();
     $writer=new MAD4B_SCP_DFSB_Write_Adapter();
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.27'),'current exact release supported');
-    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'prior supported release retained');
-    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.23'),'previous supported release retained');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.25'),'prior supported release retained');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'previous supported release retained');
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.19'),'previous supported release retained');
     assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.26'),'unknown release denied');
     if(!in_array(DFSB_VERSION,array('0.4.19','0.4.24','0.4.25','0.4.27'),true)){

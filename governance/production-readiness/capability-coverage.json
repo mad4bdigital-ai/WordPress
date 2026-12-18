@@ -37464,6 +37464,24 @@
       "needs_new_control": false,
       "review_rationale": "Align exact neutral DFSB supported version constant to 0.4.27 while retaining 0.4.25, 0.4.24 and 0.4.19 in the reviewed compatibility set; read and mutation certification policies remain unchanged.",
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e1e1e640ec4a342ac5ee10da35d3c5791adbe1c3",
+      "prior_source_blob_sha": "00a16f4337683560251c48181f37d0e799025d9b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.192 to 0.4.194. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
