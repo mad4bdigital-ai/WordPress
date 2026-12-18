@@ -541,6 +541,13 @@
       "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
+  "53051c471102c7d12a0ab7c199c143ffa7e5f0ee4f405321214a61dd46beeb8d": {
+    "scope": "shared_runtime",
+    "reason": "Site-neutralized destination card integrity presentation helper reads site configuration, post meta, and WPML term translations read-only without tenant-specific host literals or write authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
   "5424c193d1720d58a231e3b3b48dbf8440b6b6227bdfe3039a0ec43fb898da66": {
     "reason": "Original entrance save uses actor, canonical scope, normalized draft/reference rows and lock/revision/readback. Fixture covers denial, lock, stale revision and exact noncommercial draft tariff write. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
