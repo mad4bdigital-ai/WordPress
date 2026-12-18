@@ -37475,13 +37475,36 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "tests/test_control_plane_bootstrap_version_successor.py"
+        "tests/test_tour_highlights_source_delta.py"
       ],
       "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.192 to 0.4.194. Verify bootstrap, runtime marker and README together.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "6dd6bc5fb2e1247879e93c7645bac4c86cc38ff7",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "MAD4B first-party Journey Elementor/JetEngine presentation reviewer \u2014 CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
+      "review_rationale": "Additive CSS width/flex expansion for .jet-listing-dynamic-field__inline-wrap and .tour-journey-content-editor in commit 31adee18a6920abd21e4ab57344679b653bae7a6; bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests.",
+      "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86"
     }
   ],
   "code_change_rules": {

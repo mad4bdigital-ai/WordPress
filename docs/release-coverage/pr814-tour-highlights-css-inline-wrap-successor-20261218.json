@@ -1,0 +1,21 @@
+{
+  "contract": "mad4b.journey-css-inline-wrap-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+  "historical_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86",
+  "historical_manifest_sha256": "1015b2848b3fedfac763e03f0eaf5ad01b5540a04fbd0727a9c173fc69d38284",
+  "successor_source_commit": "31adee18a6920abd21e4ab57344679b653bae7a6",
+  "current_source_blob_sha": "6dd6bc5fb2e1247879e93c7645bac4c86cc38ff7",
+  "current_source_sha256": "caeec56afa1a46d78a5f7d4ac3958bd3fe10fa90847e12ded8f6e30301e7d4b3",
+  "current_source_bytes": 30104,
+  "authorizing": false,
+  "production_authorized": false,
+  "original313_signed_receipts_issued": false,
+  "live_evidence_required": true,
+  "no_editorial_source_mutation": true,
+  "regression_tests": [
+    "tests/journey-asset-bootstrap-runtime.js",
+    "tests/test_journey_successor_no_regression.py",
+    "tests/test_tour_highlights_source_delta.py"
+  ],
+  "review_summary": "Expands .jet-listing-dynamic-field__inline-wrap and .tour-journey-content-editor width/flex rules for Tour Highlights cards in mad4b-site-control-plane 0.4.194; CI-only non-authorizing exact-source review."
+}

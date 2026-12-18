@@ -41,6 +41,29 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         observed_sha=hashlib.sha256(actual).hexdigest()
         expected=(row['bytes'],row['sha256'],row['git_blob_sha'])
         if blob!=row['git_blob_sha']:
+            if path.endswith('/assets/tour-highlights-v1.css'):
+                proof=json.loads((ROOT/'docs/release-coverage/'
+                    'pr814-tour-highlights-css-inline-wrap-successor-20261218.json').read_text())
+                historical=(ROOT/'docs/release-coverage/'
+                    'pr814-journey-source-successors-20261115.json').read_bytes()
+                self.assertEqual(proof['contract'],
+                    'mad4b.journey-css-inline-wrap-successor-exact-source-review.v1')
+                self.assertEqual(proof['source_path'],path)
+                self.assertEqual(proof['historical_source_blob_sha'],row['git_blob_sha'])
+                self.assertEqual(proof['historical_manifest_sha256'],
+                    hashlib.sha256(historical).hexdigest())
+                self.assertEqual(proof['successor_source_commit'],
+                    '31adee18a6920abd21e4ab57344679b653bae7a6')
+                self.assertEqual(actual,self.git_source(proof['successor_source_commit'],path))
+                self.assertEqual(proof['current_source_blob_sha'],blob)
+                self.assertEqual(proof['current_source_sha256'],observed_sha)
+                self.assertEqual(proof['current_source_bytes'],len(actual))
+                for key,value in (('authorizing',False),('production_authorized',False),
+                                  ('original313_signed_receipts_issued',False),
+                                  ('live_evidence_required',True),
+                                  ('no_editorial_source_mutation',True)):
+                    self.assertIs(proof[key],value)
+                return
             # The frozen PR813/814 successor manifest remains immutable.
             # Only the exact newer Unicode-whitespace presenter receives an
             # additive second certificate, with independent source/QA proof.
