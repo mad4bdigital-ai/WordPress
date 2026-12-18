@@ -5,12 +5,17 @@
 
 /* Frame an archive-root gallery inside its actual Hero child, not the
    parent container that also wraps thousands of pixels of tour listings. */
+:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) {
+    background-image: none !important;
+}
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child {
     position: relative;
     isolation: isolate;
-    background-image: var(--dfsb-first-frame, none) !important;
     background-size: cover;
     background-position: center center;
+}
+:is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child)[data-dfsb-has-frame="1"] > :first-child {
+    background-image: var(--dfsb-first-frame) !important;
 }
 :is(.dfsb-dynamic-background--frame-first_child, .etg-dfsb-dynamic-background--frame-first_child) > :first-child > :is(.dfsb-background-stage, .etg-dfsb-background-stage) {
     z-index: 0;

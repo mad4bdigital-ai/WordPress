@@ -450,6 +450,9 @@ final class ContainerDynamicBackground {
             if(preg_match('~^(?:/[^/]|https://)~i',$first)) {
                 $first=esc_url_raw($first);
                 $safeCss='url('.wp_json_encode($first,JSON_UNESCAPED_SLASHES).')';
+                if ($frameScope === 'first_child') {
+                    $element->add_render_attribute('_wrapper', 'data-dfsb-has-frame', '1');
+                }
                 $element->add_render_attribute('_wrapper','style',
                     $frameScope==='first_child'
                         ? '--dfsb-first-frame:'.$safeCss.';background-image:none'
