@@ -25,6 +25,11 @@ final class MAD4B_SCP_Site_Policy_Operations
         'age-occupancy-product-types' => 'mad4b_age_occupancy_policy_product_types_v1',
         'brand-surface' => 'mad4b_brand_surface_policy_v1',
         'market-targeting' => 'mad4b_scp_market_targeting_policy_v1',
+        'pricing-registry' => 'mad4b_company_policy_registry_v2',
+        'commerce-policy-registry' => 'commerce_company_policy_registry_v1',
+        'smart-seo-registry' => 'mad4b_smart_seo_policy_registry_v1',
+        'readiness-email-policy' => 'mad4b_readiness_email_policy_v1',
+        'company-operations-policy' => 'company-operations-policies',
     ];
 
     public static function boot(): void

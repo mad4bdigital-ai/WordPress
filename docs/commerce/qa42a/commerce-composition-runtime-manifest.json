@@ -2,7 +2,7 @@
   "schema": "mad4b.commerce-composition.release-snapshot.v1",
   "release_state": "lab_source_snapshot_not_production_authorized",
   "plugin_slug": "commerce-composition",
-  "source_count": 73,
+  "source_count": 74,
   "source_files": [
     {
       "path": "bin/process-workflow-queue.php",
@@ -16,8 +16,8 @@
     },
     {
       "path": "composition.php",
-      "sha256": "13abb669f2f1914638b91b45781cc904f76ed91361d57d8e74c23c286f86d416",
-      "bytes": 10520
+      "sha256": "3ef368f4dfd256e66893407ca1a146817ec7b249dc5f2a9e000bfafbec46992b",
+      "bytes": 10688
     },
     {
       "path": "includes/Admin.php",
@@ -113,6 +113,11 @@
       "path": "includes/CompanyManagementRest.php",
       "sha256": "c4034f2dad6146d23f12e6b491e20a0d22f5820b5bbe833f0f57d07dc57a3b5b",
       "bytes": 38825
+    },
+    {
+      "path": "includes/CompanyPolicyLibraryRest.php",
+      "bytes": 10248,
+      "sha256": "6f346d7e034aebb9a8925032806cb7c1c0872ce1bd3404d48feebc1a1c778c01"
     },
     {
       "path": "includes/Composer.php",

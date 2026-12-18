@@ -256,7 +256,6 @@ if ( ! class_exists( 'MAD4B_SCP_Company_Operations_Policy', false ) ) {
     }
     unset( $mad4b_company_portfolio_active, $mad4b_company_policy_path );
 }
-require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-policy-operations.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-source-hub.php';
 // Read-only JetEngine REST consumer governance; runtime admission requires server proofs.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-hub-jetengine-consumer-governance.php';

@@ -17,8 +17,8 @@
     {
       "path": "composition.php",
       "bytes": 10688,
-      "sha256": "bf03b23a4898027a1227851d8f076f4d926391f12415ef52948ccdae0de36189",
-      "git_blob_sha": "31cd1128e8e6bed122d8a754a26f3107db55abc9"
+      "sha256": "3ef368f4dfd256e66893407ca1a146817ec7b249dc5f2a9e000bfafbec46992b",
+      "git_blob_sha": "f4ebac6719d08c0d85b7adda29b8867f79f2826f"
     },
     {
       "path": "includes/AccommodationPolicyComponent.php",

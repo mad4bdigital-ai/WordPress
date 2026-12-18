@@ -218,8 +218,8 @@
     ]
   },
   "1ebad71291deb719723c14cd9a5ef22ff4c2bede9050bc21c7591ebe2c0dc200": {
-    "scope": "shared_runtime",
     "reason": "Tracked consent receipts policy snapshot reads privacy policy option and WPML object translation read-only to record immutable policy provenance without altering runtime authority.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-google-measurement-bridge/tests/gtm-portfolio-consent-contract.php"
     ]
@@ -542,8 +542,8 @@
     ]
   },
   "53051c471102c7d12a0ab7c199c143ffa7e5f0ee4f405321214a61dd46beeb8d": {
-    "scope": "shared_runtime",
     "reason": "Site-neutralized destination card integrity presentation helper reads site configuration, post meta, and WPML term translations read-only without tenant-specific host literals or write authority.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
@@ -603,8 +603,8 @@
     ]
   },
   "57d57387280cdec1a3f36aad8472d683086f444f147cd9a625f081a88b7afc07": {
-    "scope": "shared_runtime",
     "reason": "Widened site-neutral destination card integrity presentation helper reads site configuration, post type/taxonomy registration, post meta, and WPML term translations read-only without tenant-specific host literals or write authority.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
@@ -668,8 +668,8 @@
     ]
   },
   "658ea272c150ed2102d34cc11b2dcb06635c3d16af463c8f98cbbce227b2313a": {
-    "scope": "shared_runtime",
     "reason": "Tracked consent receipts installer creates table and daily purge cron idempotently with bounded retention options; non-authorizing consent contract fixture verifies fail-closed consent governance.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-google-measurement-bridge/tests/gtm-portfolio-consent-contract.php"
     ]
@@ -682,8 +682,8 @@
     ]
   },
   "664bc541de338de771d730098c92b9af7914cd918aa9c51df9d03db2825df311": {
-    "scope": "shared_runtime",
     "reason": "Form 6 submission mode redirect settings save checks admin capability context and stores explicit site option; Form 6 readonly hermetic fixture verifies booking presentation boundaries without checkout authority.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-booking-v2-form6-readonly-hermetic.php"
     ]
@@ -743,8 +743,8 @@
     ]
   },
   "707acfc79c2d212773b98b141338c4c6e0f6b79eb80f021a56d19c5b9b70216e": {
-    "scope": "shared_runtime",
     "reason": "Neutral dynamic-filter-seo-bridge entrypoint registers hooks and configuration version constants aligned with 0.4.27; hermetic PHP fixture verifies environment policy and unified read contract.",
+    "scope": "shared_runtime",
     "tests": [
       "tests/dfsb-environment-policy-original-hermetic.php"
     ]
@@ -1037,8 +1037,8 @@
     ]
   },
   "a327b2b63945dcc4fe8874f70dc033468be414174d3ab5fa17eca570076779bc": {
-    "scope": "shared_runtime",
     "reason": "Destination card integrity module reads listing fields, WPML translation context, and presentation hooks read-only; native migrated dependency fixture exercises bounded presentation behavior.",
+    "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
@@ -1228,6 +1228,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "bf74502440d93186b993361212705e0ee648c630426d4ce8f3b7e98e04ed9b71": {
+    "reason": "MAD4B_SCP_Site_Policy_Operations governs allowlisted site option pages and 11 domain policy registries via REST and WP Abilities with manage_options gating, secret-key denylist, MySQL advisory lock, optimistic revision CAS, dry-run, and bounded audit trail. Hermetic fixture verifies allowlists, secret rejection, revision conflict, persistence, and REST/MCP ability registration. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+    ]
+  },
   "bfb351a6ecb61b56fab7616402b0053b9b96970bed6ec4f6e698ae8ad6df0a30": {
     "reason": "DFSB 0.4.24 changes only the plugin version and asset-version constants in the existing bootstrap. Existing native hook registration and boot authority remain unchanged. Existing isolated boot and binding fixtures verify fail-closed behavior and exact release identity. No live or installation authorization.",
     "scope": "shared_runtime",
@@ -1327,6 +1334,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
+  "d16a62649fa163ee5b7d209d90c2c9175581a060d55cfb6074de7220acb4dacc": {
+    "reason": "CompanyPolicyLibraryRest governs mad4b-company-policy-library via allowlisted keys, strict cancellation band bounds, MySQL advisory lock, optimistic revision checks, manage_options capability gating, and bounded audit logging. Hermetic fixture verifies key allowlist, dry-run, revision conflict rejection, persistence, audit log, and REST/MCP ability registration. Source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/commerce-composition/tests/company-policy-library-rest-hermetic.php"
     ]
   },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
