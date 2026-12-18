@@ -5,7 +5,6 @@
  * Version: 1.1.0
  */
 defined('ABSPATH')||exit;
-if (class_exists('MAD4B_Optional_Excursion_Schedule_V1', false)) return;
 final class MAD4B_Optional_Excursion_Schedule_V1 {
   private const META='_mad4b_optional_extras_schedule_v1';
   private const SOURCES='_mad4b_optional_sharm_reference_20261122';

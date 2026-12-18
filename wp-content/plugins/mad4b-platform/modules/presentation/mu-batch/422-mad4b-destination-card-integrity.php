@@ -6,7 +6,6 @@
  * Design: Preserves Elementor/JetEngine query/typography/brand text colours.
  */
 defined('ABSPATH') || exit;
-if (function_exists('mad4b_card_integrity_locale')) return;
 
 /** A single native locale read, only for the handful of managed card widgets. */
 function mad4b_card_integrity_locale(): string {

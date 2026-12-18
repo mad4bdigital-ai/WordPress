@@ -5,7 +5,6 @@
  * Version: 1.3.0
  */
 defined('ABSPATH') || exit;
-if (class_exists('MAD4B_Tour_Form6_Submission_Mode_V1', false)) return;
 final class MAD4B_Tour_Form6_Submission_Mode_V1 {
  private const LANG=['en','ar','fr','de','es','it'];
  private const REDIRECT_OPTION='mad4b_form6_thankyou_redirect_v1';
