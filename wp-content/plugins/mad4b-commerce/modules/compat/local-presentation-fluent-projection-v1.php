@@ -8,6 +8,8 @@ $commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_EN
 $presentation=defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED===true;
 require_once dirname(__DIR__).'/presentation/company-runtime-capability-contract-v1.php';
 if($commerce) MAD4B_Company_Runtime_Capability_Contract_V1::load_form6_stay_provider(true);
+$sourceContextFile=dirname(__DIR__,2).'/legacy-mu-tree/shared-product-core/adapters/presentation-form6-source-context-v1.php';
+if(is_readable($sourceContextFile)&&!function_exists('shared_form6_source_context_v1')) require_once $sourceContextFile;
 // The locally configured Tour Content owner, not source-site numeric IDs,
 // defines the permitted Form 6 widget surfaces. No global Form 6 fallback.
 function mad4b_form6_tour_scope_selector_v1():string {
@@ -350,6 +352,7 @@ add_action('wp_enqueue_scripts',static function():void {
       'it'=>'Scegli una tariffa per stimare il prezzo nella data scelta'
     ][(string)apply_filters('wpml_current_language','en')]??'Select a tour rate for an estimate'),
     'quoteEndpoint'=>rest_url('shared-product/v1/tour-form-price-preview'),
+    'sourceContextEndpoint'=>rest_url('shared-product/v1/tour-form-source-context'),
     'indicativeEndpoint'=>str_starts_with((string)get_post_meta($tour,
        '_booking_experience_qa_pricing_fixture',true),'cart-lab-')
          ?rest_url('shared-product/v1/tour-form-indicative-qa-preview'):null,

@@ -8,7 +8,7 @@
     !document.body.classList.contains('single-tours-and-activities')||
     !cfg.formScopeSelector)return;
  const language=String(document.documentElement.lang||'en').split(/[-_]/)[0].toLowerCase();
- const messages={"en":{"estimate":"Estimated price","adults":"Adult subtotal: ","unpriced":"Adults only · child/infant prices are not included · final total on request","calcAdults":"Calculating adult price…","final":"Final price to confirm","priceOnRequest":"Price on request","calculating":"Calculating…","chooseDate":"Select travel date","chooseRoom":"Select date & occupancy","room":"Room occupancy ","chooseOccupancy":"Choose occupancy","single":"Single","double":"Double","triple":"Triple","noPayment":"No payment required","extras":"Extra activities","transport":"Transport options","from":"From ","tourEstimate":"Tour estimate · subject to confirmation","estimateAvailability":"Estimate · subject to availability","included":"Included","inPackage":"In package","extraToConfirm":"Extras to confirm"},"fr":{"estimate":"Prix estimé","adults":"Sous-total adultes : ","unpriced":"Adultes uniquement · tarifs enfants/bébés non inclus · total définitif sur demande","calcAdults":"Calcul du prix adultes…","final":"Prix final à confirmer","priceOnRequest":"Prix sur demande","calculating":"Calcul en cours…","chooseDate":"Choisissez la date de voyage","chooseRoom":"Choisissez la date et l’occupation","room":"Occupation ","chooseOccupancy":"Choisir l’occupation","single":"Individuelle","double":"Double","triple":"Triple","noPayment":"Aucun paiement requis","extras":"Activités supplémentaires","transport":"Transports","from":"À partir de ","tourEstimate":"Prix indicatif du circuit · à confirmer","estimateAvailability":"Estimation · sous réserve de disponibilité","included":"Inclus","inPackage":"Dans le forfait","extraToConfirm":"Extras à confirmer"},"de":{"estimate":"Geschätzter Preis","adults":"Zwischensumme Erwachsene: ","unpriced":"Nur Erwachsene · Kinder-/Babypreise nicht enthalten · Endpreis auf Anfrage","calcAdults":"Erwachsenenpreis wird berechnet…","final":"Endpreis muss bestätigt werden","priceOnRequest":"Preis auf Anfrage","calculating":"Berechnung läuft…","chooseDate":"Reisedatum wählen","chooseRoom":"Datum und Belegung wählen","room":"Zimmerbelegung ","chooseOccupancy":"Belegung wählen","single":"Einzel","double":"Doppel","triple":"Dreibett","noPayment":"Keine Zahlung erforderlich","extras":"Zusatzaktivitäten","transport":"Transportoptionen","from":"Ab ","tourEstimate":"Unverbindlicher Reisepreis · Bestätigung erforderlich","estimateAvailability":"Schätzung · vorbehaltlich Verfügbarkeit","included":"Inklusive","inPackage":"Im Paket","extraToConfirm":"Extras noch zu bestätigen"},"es":{"estimate":"Precio estimado","adults":"Subtotal de adultos: ","unpriced":"Solo adultos · no incluye precios de niños/bebés · total final a consultar","calcAdults":"Calculando precio de adultos…","final":"Precio final por confirmar","priceOnRequest":"Precio a consultar","calculating":"Calculando…","chooseDate":"Elige la fecha del viaje","chooseRoom":"Elige fecha y ocupación","room":"Ocupación ","chooseOccupancy":"Elegir ocupación","single":"Individual","double":"Doble","triple":"Triple","noPayment":"No se requiere pago","extras":"Actividades adicionales","transport":"Opciones de transporte","from":"Desde ","tourEstimate":"Precio orientativo · sujeto a confirmación","estimateAvailability":"Estimación · sujeta a disponibilidad","included":"Incluido","inPackage":"En el paquete","extraToConfirm":"Extras por confirmar"},"it":{"estimate":"Prezzo stimato","adults":"Subtotale adulti: ","unpriced":"Solo adulti · prezzi bambini/neonati esclusi · totale finale su richiesta","calcAdults":"Calcolo del prezzo adulti…","final":"Prezzo finale da confermare","priceOnRequest":"Prezzo su richiesta","calculating":"Calcolo in corso…","chooseDate":"Seleziona la data di viaggio","chooseRoom":"Seleziona data e occupazione","room":"Occupazione ","chooseOccupancy":"Scegli occupazione","single":"Singola","double":"Doppia","triple":"Tripla","noPayment":"Nessun pagamento richiesto","extras":"Attività extra","transport":"Opzioni di trasporto","from":"Da ","tourEstimate":"Prezzo indicativo · soggetto a conferma","estimateAvailability":"Stima · soggetta a disponibilità","included":"Incluso","inPackage":"Nel pacchetto","extraToConfirm":"Extra da confermare"},"ar":{"estimate":"السعر التقديري","adults":"إجمالي البالغين المرجعي: ","unpriced":"البالغون فقط · أسعار الأطفال والرضع غير مشمولة · الإجمالي النهائي عند التأكيد","calcAdults":"جارٍ حساب سعر البالغين…","final":"السعر النهائي يحتاج تأكيدًا","priceOnRequest":"السعر عند الطلب","calculating":"جارٍ الحساب…","chooseDate":"اختر تاريخ الرحلة","chooseRoom":"اختر التاريخ والإشغال","room":"إشغال الغرفة ","chooseOccupancy":"اختر الإشغال","single":"فردية","double":"مزدوجة","triple":"ثلاثية","noPayment":"لا يلزم الدفع الآن","extras":"الأنشطة الإضافية","transport":"خيارات النقل","from":"يبدأ من ","tourEstimate":"سعر الرحلة تقديري ويحتاج تأكيدًا","estimateAvailability":"سعر تقديري حسب التوفر","included":"مشمول","inPackage":"ضمن الباقة","extraToConfirm":"إضافات تحتاج تأكيدًا"}};
+ const messages={"en":{"estimate":"Estimated price","adults":"Adult subtotal: ","unpriced":"Adults only · child/infant prices are not included · final total on request","calcAdults":"Calculating adult price…","final":"Final price to confirm","priceOnRequest":"Price on request","calculating":"Calculating…","chooseDate":"Select travel date","chooseRoom":"Select date & occupancy","room":"Room occupancy ","chooseOccupancy":"Choose occupancy","single":"Single","double":"Double","triple":"Triple","noPayment":"No payment required","extras":"Extra activities","transport":"Transport options","from":"From ","tourEstimate":"Tour estimate · subject to confirmation","estimateAvailability":"Estimate · subject to availability","included":"Included","inPackage":"In package","extraToConfirm":"Extras to confirm","noMatchingRates":"No matching rate for this selection · Price on request"},"fr":{"estimate":"Prix estimé","adults":"Sous-total adultes : ","unpriced":"Adultes uniquement · tarifs enfants/bébés non inclus · total définitif sur demande","calcAdults":"Calcul du prix adultes…","final":"Prix final à confirmer","priceOnRequest":"Prix sur demande","calculating":"Calcul en cours…","chooseDate":"Choisissez la date de voyage","chooseRoom":"Choisissez la date et l’occupation","room":"Occupation ","chooseOccupancy":"Choisir l’occupation","single":"Individuelle","double":"Double","triple":"Triple","noPayment":"Aucun paiement requis","extras":"Activités supplémentaires","transport":"Transports","from":"À partir de ","tourEstimate":"Prix indicatif du circuit · à confirmer","estimateAvailability":"Estimation · sous réserve de disponibilité","included":"Inclus","inPackage":"Dans le forfait","extraToConfirm":"Extras à confirmer","noMatchingRates":"Aucun tarif correspondant · Prix sur demande"},"de":{"estimate":"Geschätzter Preis","adults":"Zwischensumme Erwachsene: ","unpriced":"Nur Erwachsene · Kinder-/Babypreise nicht enthalten · Endpreis auf Anfrage","calcAdults":"Erwachsenenpreis wird berechnet…","final":"Endpreis muss bestätigt werden","priceOnRequest":"Preis auf Anfrage","calculating":"Berechnung läuft…","chooseDate":"Reisedatum wählen","chooseRoom":"Datum und Belegung wählen","room":"Zimmerbelegung ","chooseOccupancy":"Belegung wählen","single":"Einzel","double":"Doppel","triple":"Dreibett","noPayment":"Keine Zahlung erforderlich","extras":"Zusatzaktivitäten","transport":"Transportoptionen","from":"Ab ","tourEstimate":"Unverbindlicher Reisepreis · Bestätigung erforderlich","estimateAvailability":"Schätzung · vorbehaltlich Verfügbarkeit","included":"Inklusive","inPackage":"Im Paket","extraToConfirm":"Extras noch zu bestätigen","noMatchingRates":"Kein passender Tarif für diese Auswahl · Preis auf Anfrage"},"es":{"estimate":"Precio estimado","adults":"Subtotal de adultos: ","unpriced":"Solo adultos · no incluye precios de niños/bebés · total final a consultar","calcAdults":"Calculando precio de adultos…","final":"Precio final por confirmar","priceOnRequest":"Precio a consultar","calculating":"Calculando…","chooseDate":"Elige la fecha del viaje","chooseRoom":"Elige fecha y ocupación","room":"Ocupación ","chooseOccupancy":"Elegir ocupación","single":"Individual","double":"Doble","triple":"Triple","noPayment":"No se requiere pago","extras":"Actividades adicionales","transport":"Opciones de transporte","from":"Desde ","tourEstimate":"Precio orientativo · sujeto a confirmación","estimateAvailability":"Estimación · sujeta a disponibilidad","included":"Incluido","inPackage":"En el paquete","extraToConfirm":"Extras por confirmar","noMatchingRates":"No hay tarifa disponible para esta selección · Precio a consultar"},"it":{"estimate":"Prezzo stimato","adults":"Subtotale adulti: ","unpriced":"Solo adulti · prezzi bambini/neonati esclusi · totale finale su richiesta","calcAdults":"Calcolo del prezzo adulti…","final":"Prezzo finale da confermare","priceOnRequest":"Prezzo su richiesta","calculating":"Calcolo in corso…","chooseDate":"Seleziona la data di viaggio","chooseRoom":"Seleziona data e occupazione","room":"Occupazione ","chooseOccupancy":"Scegli occupazione","single":"Singola","double":"Doppia","triple":"Tripla","noPayment":"Nessun pagamento richiesto","extras":"Attività extra","transport":"Opzioni di trasporto","from":"Da ","tourEstimate":"Prezzo indicativo · soggetto a conferma","estimateAvailability":"Stima · soggetta a disponibilità","included":"Incluso","inPackage":"Nel pacchetto","extraToConfirm":"Extra da confermare","noMatchingRates":"Nessuna tariffa disponibile per questa selezione · Prezzo su richiesta"},"ar":{"estimate":"السعر التقديري","adults":"إجمالي البالغين المرجعي: ","unpriced":"البالغون فقط · أسعار الأطفال والرضع غير مشمولة · الإجمالي النهائي عند التأكيد","calcAdults":"جارٍ حساب سعر البالغين…","final":"السعر النهائي يحتاج تأكيدًا","priceOnRequest":"السعر عند الطلب","calculating":"جارٍ الحساب…","chooseDate":"اختر تاريخ الرحلة","chooseRoom":"اختر التاريخ والإشغال","room":"إشغال الغرفة ","chooseOccupancy":"اختر الإشغال","single":"فردية","double":"مزدوجة","triple":"ثلاثية","noPayment":"لا يلزم الدفع الآن","extras":"الأنشطة الإضافية","transport":"خيارات النقل","from":"يبدأ من ","tourEstimate":"سعر الرحلة تقديري ويحتاج تأكيدًا","estimateAvailability":"سعر تقديري حسب التوفر","included":"مشمول","inPackage":"ضمن الباقة","extraToConfirm":"إضافات تحتاج تأكيدًا","noMatchingRates":"لا يوجد سعر مطابق للاختيار الحالي · السعر عند الطلب"}};
  const ageEstimateLabels={
    en:'Age-adjusted estimate · subject to confirmation',
    ar:'سعر تقديري يشمل قواعد أعمار الأطفال · يحتاج تأكيدًا',
@@ -248,6 +248,55 @@
     Boolean(intent.from)&&iso(form.querySelector('[name="datetime"]')?.value)===intent.from;
  }
 
+ // Read the live JetEngine tour-rates query result rendered in the DOM
+ // (#tour_rates_accordion or #tour_rates) so Form #6 rate options reflect the
+ // actual filtered query result (Date/Package/Season/0-result) rather than a
+ // static PHP list. Never treat an unhydrated lazy-load placeholder as 0 results.
+ function readLiveRateQueryState(){
+  if(typeof document.querySelector!=='function')
+   return {present:false,hydrated:false,noData:false,ids:null};
+  const region=document.querySelector(rateCardSelector);
+  if(!region)return {present:false,hydrated:false,noData:false,ids:null};
+  const ids=[];
+  const seen=new Set();
+  const addId=raw=>{
+   const id=asRateId(raw);
+   if(id&&!seen.has(id)){seen.add(id);ids.push(id);}
+  };
+  for(const node of region.querySelectorAll(
+   '[data-rate-actions],.mad4b-rate-header-select[data-rate-id],'
+   +'.rate-select-actions[data-rate-id],.jet-listing-grid__item[data-post-id]'
+  )){
+   addId(node.dataset?.rateActions||node.dataset?.rateId||node.dataset?.postId);
+  }
+  const explicitEmpty=Boolean(region.querySelector(
+   '.jet-listing-not-found,.jet-listing-grid__no-results'
+  ))||/no data was found/i.test(region.textContent||'');
+  const lazyPending=Boolean(region.querySelector(
+   '.jet-listing-grid--lazy-load:not(.jet-listing-grid--lazy-load-completed)'
+  ));
+  if(lazyPending&&!ids.length&&!explicitEmpty){
+   return {present:true,hydrated:false,noData:false,ids:null};
+  }
+  if(!ids.length&&!explicitEmpty){
+   const itemsWrap=region.querySelector('.jet-listing-grid__items');
+   if(!itemsWrap)return {present:true,hydrated:false,noData:false,ids:null};
+   return {present:true,hydrated:true,noData:true,ids:[]};
+  }
+  return {present:true,hydrated:true,noData:ids.length===0,ids};
+ }
+ function resolveAllowedRateIds(state,sourceMode,queryState){
+  if(sourceMode!=='existing_rates')return new Set();
+  const liveAllowed=queryState?.hydrated
+   ?new Set((queryState.noData?[]:(queryState.ids||[])).map(String)):null;
+  const serverAllowed=state?.sourceContext
+   ?new Set((state.sourceContext.eligible_rate_ids||[]).map(String)):null;
+  if(liveAllowed&&serverAllowed)
+   return new Set([...liveAllowed].filter(id=>serverAllowed.has(id)));
+  if(liveAllowed)return liveAllowed;
+  if(serverAllowed)return serverAllowed;
+  return null;
+ }
  // Server source context is date-scoped and nonfinancial. It does not
  // replace the original price quote or authorize checkout.
  function effectivePricingMode(state){
@@ -350,6 +399,8 @@
   if(st.sourceContext?.source==='rate'&&
      (!rate||!st.sourceContext.eligible_rate_ids.some(id=>Number(id)===rate)))return null;
   if(st.sourceContext?.source==='direct'&&rate)return null;
+  const liveQuery=readLiveRateQueryState();
+  if(rate&&liveQuery.hydrated&&!liveQuery.ids.includes(rate))return null;
   if(adults===null||adults<1||adults>100||children===null||infants===null)return null;
   const travelDate=iso(n('datetime'));if(!travelDate)return null;
   const extras=[...snap.extras].map(id=>{
@@ -839,36 +890,40 @@
   syncSourceContext(form,state);
   const snapshot=broker.getSnapshot();
   const sourceMode=effectivePricingMode(state);
+  const queryState=readLiveRateQueryState();
+  const allowedRates=resolveAllowedRateIds(state,sourceMode,queryState);
   const currentRate=asRateId(snapshot.selectedRateId);
-  if(!state.sourcePending && state.sourceContext && currentRate &&
+  if(!state.sourcePending && currentRate &&
      (sourceMode!=='existing_rates'||
-      !(state.sourceContext.eligible_rate_ids||[])
-       .some(id=>Number(id)===currentRate))){
+      (allowedRates!==null && !allowedRates.has(String(currentRate))))){
     document.dispatchEvent(new CustomEvent('rate-selection-request',{
       detail:{tourId:Number(cfg.tourId),rateId:currentRate,remove:true}
     }));
     return;
   }
+  let enabledRateCount=0;
+  if(state.rateSelect){
+   for(const option of state.rateSelect.options){
+    if(!option.value)continue;
+    const enabled=sourceMode==='existing_rates'&&(allowedRates===null||allowedRates.has(option.value));
+    option.disabled=!enabled;
+    option.hidden=!enabled;
+    if(enabled)enabledRateCount++;
+   }
+  }
   if(state.rateRow) {
     // The original Select Rate action owns Rate selection when available.
-    // Keep the form selector as a fallback for lazy/absent native cards.
+    // Keep the form selector as a fallback for lazy/absent native cards,
+    // and hide it whenever the live query or source context yields 0 rates.
     state.rateRow.hidden=state.sourcePending||
-      sourceMode!=='existing_rates'||state.rateSelect.options.length<=1||
+      sourceMode!=='existing_rates'||enabledRateCount===0||
       (appliedDateReadyForQuote(form)&&nativeRateButtonsCover(state));
     if(state.rateRow.hidden)state.rateRow.style.setProperty('display','none','important');
     else state.rateRow.style.removeProperty('display');
   }
-  if(state.rateSelect && state.sourceContext){
-   const allowed=new Set((state.sourceContext.eligible_rate_ids||[]).map(String));
-   for(const option of state.rateSelect.options){
-    if(!option.value)continue;
-    option.disabled=sourceMode!=='existing_rates'||!allowed.has(option.value);
-    option.hidden=option.disabled;
-   }
-  }
   if(state.rateSelect){
    const selected=asRateId(snapshot.selectedRateId);
-   const displayed=selected&&[...state.rateSelect.options].some(o=>o.value===String(selected))
+   const displayed=selected&&[...state.rateSelect.options].some(o=>o.value===String(selected)&&!o.disabled)
      ?String(selected):'';
    if(state.rateSelect.value!==displayed)state.rateSelect.value=displayed;
   }
@@ -1001,9 +1056,15 @@
    state.seq++;state.controller?.abort();state.controller=null;
    state.activePriceSignature=null;state.lastSettledPriceSignature=null;
    state.inFlightPriceSignature=null;state.intent.value='';
-   state.panel.dataset.priceScope='rate_selection_required';
-   state.output.textContent=(Array.isArray(cfg.rateChoices)&&cfg.rateChoices.length)
-     ?(cfg.rateSelectionPrompt||'Select a tour rate to see an estimate'):t('priceOnRequest');
+   if(enabledRateCount===0&&(allowedRates!==null||!Array.isArray(cfg.rateChoices)||!cfg.rateChoices.length)){
+    state.occupancyLabel.hidden=true;state.occupancy.disabled=true;
+    state.panel.dataset.priceScope='no_matching_rates';
+    state.output.textContent=t('noMatchingRates');
+   }else{
+    state.panel.dataset.priceScope='rate_selection_required';
+    state.output.textContent=(Array.isArray(cfg.rateChoices)&&cfg.rateChoices.length)
+      ?(cfg.rateSelectionPrompt||'Select a tour rate to see an estimate'):t('priceOnRequest');
+   }
    resetExtraPrices(state);return;
   }
   const payload=selected(form);
@@ -1364,6 +1425,18 @@
  };
  window.addEventListener('visitor-market:changed',refreshMarketQuotes);
  document.addEventListener('visitor-preferences:saved',refreshMarketQuotes);
+ const refreshFromRateQuery=()=>{for(const form of forms)schedule(form);};
+ document.addEventListener('mad4b-rate-query-results-updated',refreshFromRateQuery);
+ const observedRateRegions=new WeakSet();
+ const watchRateRegions=()=>{
+  if(typeof MutationObserver!=='function'||typeof document.querySelectorAll!=='function')return;
+  for(const region of document.querySelectorAll(rateCardSelector)){
+   if(observedRateRegions.has(region))continue;
+   observedRateRegions.add(region);
+   new MutationObserver(refreshFromRateQuery).observe(region,{childList:true,subtree:true});
+  }
+ };
+ watchRateRegions();
  initialize();
  new MutationObserver(()=>initialize()).observe(document.body,{subtree:true,childList:true});
  window.SharedPresentationFluentQuoteV1=Object.freeze({version:'1.0.0',readOnly:true,getPayload:selected});
