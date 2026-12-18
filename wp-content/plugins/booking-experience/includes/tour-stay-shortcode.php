@@ -3,7 +3,7 @@ namespace BookingExperience;
 if(!defined('ABSPATH'))return;
 /** Elementor Shortcode widget; does not change existing transportation template. */
 add_shortcode('booking_tour_stay_options',static function($attrs){
- $attrs=shortcode_atts(['tour_id'=>0,'rate_id'=>0,'context'=>'tour'],$attrs,'booking_tour_stay_options');
+ $attrs=shortcode_atts(['tour_id'=>0,'rate_id'=>0,'context'=>'tour','display'=>'full'],$attrs,'booking_tour_stay_options');
  $scope=(string)$attrs['context'];
  if(!in_array($scope,['tour','rate'],true))return '';
  $tour=absint($attrs['tour_id']);
@@ -50,6 +50,55 @@ add_shortcode('booking_tour_stay_options',static function($attrs){
  $discoveryConfig=$discover?discovery_settings():[];
  $destinations=$discover?destination_source_terms($tour):[];
  $discovery_url=rest_url('booking-experience/v1/destination-discovery');
+ if($attrs['display']==='discovery'){
+  if(!$destinations||($discoveryConfig['date_policy']??'optional')==='future_required')return '';
+  ob_start();?>
+  <div id="<?php echo esc_attr($key); ?>" data-tour="<?php echo (int)$tour; ?>">
+  <div class="booking-follow-on-discovery" data-follow-on-discovery data-api="<?php echo esc_url($discovery_url); ?>">
+   <h3><?php esc_html_e('Explore the destination after your tour','woocommerce'); ?></h3>
+   <label><?php esc_html_e('Destination','woocommerce'); ?>
+    <select data-follow-on-destination><option value=""><?php esc_html_e("Choose a destination","woocommerce"); ?></option><?php foreach($destinations as $location): ?>
+     <option value="<?php echo (int)$location['id']; ?>"><?php echo esc_html($location['name']); ?></option>
+    <?php endforeach; ?></select></label>
+   <div data-follow-on-result aria-live="polite"></div>
+   <p><small><?php esc_html_e('Suggestions are based on destination. Departure dates, prices and availability require confirmation.','woocommerce'); ?></small></p>
+  </div>
+  </div>
+ <script>(function(){
+  const root=document.getElementById(<?php echo wp_json_encode($key); ?>);
+  const box=root?.querySelector('[data-follow-on-discovery]');if(!box)return;
+  const button=box.querySelector('[data-follow-on-destination]'),result=box.querySelector('[data-follow-on-result]');
+  const make=(tag,value)=>{const e=document.createElement(tag);if(value)e.textContent=value;return e};
+  button.addEventListener('change',async()=>{if(!button.value){result.replaceChildren();return;}
+   result.replaceChildren(make('p','Finding services and experiences…'));button.disabled=true;
+   const url=new URL(box.dataset.api,window.location.href);
+   url.searchParams.set('source_type','tour');url.searchParams.set('source_id',root.dataset.tour);
+   url.searchParams.set('destination_id',box.querySelector('[data-follow-on-destination]').value);
+   // Results limit is owned by the JetEngine option page.
+   try{const response=await fetch(url.href,{credentials:'same-origin'});const payload=await response.json();
+    if(!response.ok)throw Error(payload.code||'destination_unavailable');
+    result.replaceChildren();
+    for(const [field,heading] of [['properties','Stay options'],['transportations','Transport options'],['tours','Tours to explore next'],['supplier_offers','Licensed partner experiences']]){
+     if(!Array.isArray(payload[field])||!payload[field].length)continue;
+     result.append(make('h4',heading));const list=make('ul');
+     for(const row of payload[field]){
+      const li=make('li');
+      if(row.url){const a=make('a',row.title);const href=new URL(row.url,window.location.href);if(href.origin===window.location.origin){a.href=href.href;li.append(a)}else li.append(make('span',row.title));}
+      else li.append(make('span',row.title));
+      li.append(make('small',row.relation==='explicit_tour_rate_relation'?' · Linked by Tour Rate':
+       field==='tours'?' · Departure unconfirmed':' · Details and price on request'));
+      if(field==='supplier_offers')li.append(make('small',' · Operated by '+row.supplier_name));
+      list.append(li);
+     }
+     result.append(list);
+    }
+    if(!result.children.length)result.append(make('p','No verified destination matches. Request a customized option.'));
+   }catch(e){result.replaceChildren(make('p','Destination suggestions could not be loaded.'))}
+   finally{button.disabled=false;}
+  });
+ })();</script>
+ <?php return ob_get_clean();
+ }
  $boards=[];$terms=get_terms(['taxonomy'=>'board-type','hide_empty'=>false]);
  if(!is_wp_error($terms))foreach($terms as $t)$boards[$t->term_id]=$t->name;
  $endpoints=['options'=>rest_url('booking-experience/v1/tour-stay-options'),
