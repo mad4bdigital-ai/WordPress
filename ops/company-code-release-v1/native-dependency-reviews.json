@@ -1,4 +1,11 @@
 {
+  "0042afbc54952bf56706c9e1f9a003ae152c6164cbf4e127f0a9419983ad06d7": {
+    "reason": "Reviewed native pricing admin module mad4b-rate-naming-and-note-v1.php (mad4b_rate_naming_and_note_v1::register_tour_fields) ported in commit 4047521728 with dependency classes [actor_context, configuration, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "00755b9ca3b613dc83133da001e7f7ea8b6bc593a6355715d7cee056a264281d": {
     "reason": "Existing story gallery build retains prior media provenance, WPML, taxonomy and cache dependencies; restored legacy stop/day and logistics distinction and distinct day count. Source parity and behavior fixture exercises itinerary interpretation, nonpublished/unrelated object rejection and revision-sensitive cached presentation. Full uncached real-site provider behavior remains pending.",
     "scope": "shared_runtime",
@@ -108,6 +115,13 @@
     "tests": [
       "tests/cache-market-key-isolation-hermetic.php",
       "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "0a940a5eb63a797bc910c0be06898c223cbfc3fbde4cf93c2d38ae08e203d02b": {
+    "reason": "Reviewed native pricing admin module mad4b-pricing-rules-visibility-v1.php (mad4b_pricing_rules_visibility_v1::snapshot) ported in commit 4047521728 with dependency classes [configuration, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "0bbf8332033d78a406f444ccf228f4a718c026930c6dbdade922ca75d0289914": {
@@ -296,6 +310,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
+  "2fe9b41e78a7aa44142aac8f2e28fcc93ebae370e59b622a65ce71b31d559ad0": {
+    "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_weight_policies_v1::inventory) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "3073443f4e57c6279889a0f65fab55276610e56cad991ce2d1a2c8509d76e657": {
     "reason": "Original package coverage intake requires actor, exact digest and cooperating lock; fresh native evidence, signed statement, CAS and independent readback remain required. Fixture tests denied actor, malformed digest and lock denial without mutation; positive signed intake not certified. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
@@ -455,6 +476,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
     ]
   },
+  "44dee5a908903371de99190f0ddcea3d9c0da2344fdffef4bd9dc9b55f8d4b1c": {
+    "reason": "Reviewed native pricing admin module mad4b-company-policy-rest-v2.php (mad4b_company_policy_rest_v2::company_defaults_patch) ported in commit 4047521728 with dependency classes [configuration, hook]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "4572b1b5c4d73e15673fbd9515ca2ed8864e0e145c30acf13bf98d907db9342f": {
     "reason": "Technical source self-review of queue_renderer_origin on 4f873302e9719b9256377260cc2cb6d657126180. The only option initialization uses the existing Cache Lifecycle OPTION; the local match closure checks exact URL, reason, revision and predecessor. Native mutate_route_ledger owns SELECT FOR UPDATE, commit and rollback; replay performs authoritative readback and does not dispatch a provider. Hermetic fixture exercises exact replay, stale and competing intents, active or unknown delivery states, invalid revisions and foreign URL, external transaction preservation and commit failure. Separate disposable WordPress/InnoDB concurrency fixture passed 16 checks on VPS; this declaration runs the tracked hermetic fixture only and conveys no live certification or caller authorization.",
     "scope": "trusted_cli",
@@ -525,6 +553,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
+    ]
+  },
+  "5038c30d062f80b177ef59d9ae53e2661ed7352ef8c2466bae67e5d7a4e847ff": {
+    "reason": "Reviewed native pricing admin module mad4b-rate-program-policy-v1.php (mad4b_rate_program_policy_v1::cli) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "5161092603557549632bbc7d6dab5f285624f1da0cf5bd3a545d30974c95612f": {
@@ -607,6 +642,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
+  "58ef2baaeb8c08f6dd37fd6ced054120c9a9c61756fa0dfd8ee6ac35d93e402f": {
+    "reason": "Reviewed native pricing admin module mad4b-rate-program-policy-v1.php (mad4b_rate_program_policy_v1::reconcile_on_save) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "5a0ca373b1192433f2c4f4285018f1fac02cf47e0222a04efd79ddb545582207": {
@@ -702,6 +744,13 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/database-transaction-guard-runtime.php"
+    ]
+  },
+  "695e6cbc1192124e2e985a5473e2cd547d158fb2b64b85293e05a34eeba5ec8c": {
+    "reason": "Reviewed native pricing admin module mad4b-company-policy-rest-v2.php (mad4b_company_policy_rest_v2::mutate) ported in commit 4047521728 with dependency classes [actor_context, configuration, hook]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "6af53781a7058940cb3fada0ee3396e9e02c7443fb4120e32202ff4cc79e055d": {
@@ -837,6 +886,13 @@
       "tests/group-plugins/integration/native-price-provider.php"
     ]
   },
+  "84f95b4a15da44860e661ee55aee5aa910b8bf1e4ce080cc0a5f0e66ac66e508": {
+    "reason": "Reviewed native pricing admin module 007-mad4b-stay-price-layers-admin.php (mad4b_stay_layers_admin_v1::save_rate) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "86ede1a08dd21455b91d83eff0d5085cef96dc278764e53dac5b180831dae57c": {
     "reason": "Existing story gallery hook and revision writes remain identical to original legacy source apart from native asset path. Exact source parity fixture exercises single metadata revision callback per event, unrelated metadata no-op and relevant media invalidation; no live certification.",
     "scope": "shared_runtime",
@@ -887,6 +943,13 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "8dab8b7c0179bdb818725feca133c1285c0db692b69a12cef01c4d1755e28b0a": {
+    "reason": "Reviewed native pricing admin module 007-mad4b-stay-price-layers-admin.php (mad4b_stay_layers_admin_v1::save_direct) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "8e2974222b5c747951a315f6fec5f2e8670a8e50cf1d9d8cbbe36d125ebb7ea4": {
@@ -1134,6 +1197,34 @@
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-sitemap-continuity-smoke.php"
+    ]
+  },
+  "ac017d696b90c8442dc5c84d282ebf306eca78b00a61015b096dda7d2e546d64": {
+    "reason": "Reviewed native pricing admin module mad4b-package-hotel-stage-cost-preview-v1.php (mad4b_package_hotel_stage_cost_preview_v1::extendreport) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "b04f0fe152843de4736609950e4248b21d288798c4f8598a6f8297c0bc61f1c7": {
+    "reason": "Reviewed native pricing admin module 009-mad4b-stay-secondary-supplier.php (mad4b_stay_secondary_self_supplier_v1::resolve) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "b377ec38cfc9e44cdecdc0d395b4660a1443ef2e1de47c77f44a9debd692375b": {
+    "reason": "Reviewed native pricing admin module mad4b-company-policy-broker-bridge.php (mad4b_company_policy_broker_bridge::plan) ported in commit 4047521728 with dependency classes [configuration, hook]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "b40306ef7c6c50bd25f98f5362b1225f12d7851430fee921d1820a8bc763d111": {
+    "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_stay_margin_v1::inventory) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "b44c7e5935b1c41ed17a676f868a59421b8f2005dbaf5bdbde8300de4a44587e": {
@@ -1396,6 +1487,20 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
     ]
   },
+  "dcb9f7b536211cb8876bffc2c1bc72f660f4cc3044f89d702f10f18ff953a009": {
+    "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_weight_policies_v1::save) ported in commit 4047521728 with dependency classes [configuration, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "df35c72c7a7fc7eb91de913d516914fd3db84d2a69604137c3e5d1609272fc44": {
+    "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_rate_source_preview_v1::inspect) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
     "reason": "Exact native_destinations_sale_term_index callable reads service-activation and destination-activation, applies the existing public sale product filter, and reads is_public. The SQL candidate is a SELECT of published unprotected product destination relationships with existing visibility exclusions; no mutation is added. Complete selected ancestry is validated by the existing native activation provider before promotion; persisted destination taxonomy, public veto and cycle checks remain in the ancestor walk. The hermetic fixture verifies 15 positive and negative cases, including inactive countries, governorates, services, public vetoes, wrong taxonomy, translation and product policy. This is source and fixture evidence only, not live authorization or certification.",
     "scope": "shared_runtime",
@@ -1474,6 +1579,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-restart-barrier-runtime.php"
     ]
   },
+  "e83d7d5829e692dc4df767e361f28c45c3f7da83a6638e443a081a353ec19dcc": {
+    "reason": "Reviewed native pricing admin module 008-mad4b-stay-pricing-controls-panel.php (mad4b_stay_pricing_controls_panel_v1::units) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch, field_storage, taxonomy]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "e957661663b85c06929230d4ccce7ec50f267cf302154d15026fbdadce96770b": {
     "reason": "Native listing media does not consume the historical Central-specific browser readback. Receipt reconciliation remains inert without qualified evidence; fixture verifies absence of any option write. No transferred receipt or live acceptance inferred.",
     "scope": "shared_runtime",
@@ -1521,6 +1633,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
+  "efade4238d8a988b37ae647f533d44453498b811a0d57647ce76511171453955": {
+    "reason": "Reviewed native pricing admin module mad4b-rate-naming-and-note-v1.php (mad4b_rate_naming_and_note_v1::rate_editor_save) ported in commit 4047521728 with dependency classes [actor_context, field_storage, translation]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "f23f57ef71bbd25ec3017014dce71140a5cf114e6ab820a8988ea9bbf0a2ce68": {
@@ -1579,6 +1698,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
+  "fcd32d89bb740067382222a35e9a2e8c395ef2677753ee48023f07f5d251ba54": {
+    "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_stay_margin_v1::save) ported in commit 4047521728 with dependency classes [configuration, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "fd49f4e7785b9290b2595866565c34c0e95d238a57e10b49827c0d5fc507137d": {
