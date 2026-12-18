@@ -86,8 +86,12 @@ $expected=array(
  'mad4b/v1/admin/company-sender-policy'=>array('GET','PATCH'),
  'mad4b/v1/admin/company-sender-policy/preview'=>array('POST'),
  'mad4b/v1/admin/company-policies'=>array('GET','PATCH'),
+ 'mad4b/v1/admin/site-options'=>array('GET'),
+ 'mad4b/v1/admin/site-options/(?P<page>[a-z0-9_-]+)'=>array('GET','PATCH'),
+ 'mad4b/v1/admin/domain-policies'=>array('GET'),
+ 'mad4b/v1/admin/domain-policies/(?P<policy>[a-z0-9_-]+)'=>array('GET','PATCH'),
 );
-check_company_rest(count($GLOBALS['tenant_routes'])===7,
+check_company_rest(count($GLOBALS['tenant_routes'])===11,
  'Unexpected dynamic native company endpoint count');
 foreach($expected as $route=>$methods){
  $roots=$GLOBALS['tenant_routes'][$route]??array();

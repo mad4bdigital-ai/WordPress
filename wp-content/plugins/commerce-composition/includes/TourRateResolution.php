@@ -17,7 +17,7 @@ final class TourRateResolution
 
         $candidates=get_posts([
             'post_type'=>'tour-rates','post_status'=>'publish',
-            'posts_per_page'=>101,'fields'=>'ids',
+            'posts_per_page'=>1000,'no_found_rows'=>true,'fields'=>'ids',
             'meta_key'=>'related_tour_id','meta_value'=>(string)$tourId,
             'orderby'=>'ID','order'=>'ASC','suppress_filters'=>true
         ]);

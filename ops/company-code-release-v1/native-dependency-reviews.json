@@ -79,6 +79,13 @@
       "tests/supplier-document-trust-registry-runtime.php"
     ]
   },
+  "05fe32471d8d5c5de2b92a3f5b4df9c01db17426dfc44bf1bd0f86dbdb086236": {
+    "reason": "Reviewed native module mad4b-self-rate-supersession-v1.php (mad4b_self_rate_supersession_v1::run) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "076bea6a79180d0c53cd27feaa53dbe640f2aa4cabbf3d0ad62dbad3e12ced42": {
     "reason": "Presentation discovery groups Elementor metadata by distinct document ID and refuses ambiguous duplicate rows, nonmonotonic pagination or database read errors before publishing a replacement observation or acknowledging dirty state. Existing site identity, planning-only semantics, compare-and-set dirty acknowledgement and refresh scheduling remain unchanged. Fixtures verify normal scan, concurrent revision, duplicate metadata and failed reads preserving prior evidence; no tenant mutation authority or runtime certification is conferred.",
     "scope": "shared_runtime",
@@ -166,11 +173,25 @@
       "tests/native-package-commercial-relocation-hermetic.php"
     ]
   },
+  "164f88627a16d459f45f95d57d8cfe6e560655fe9ccc03288af91fb3d0f550ba": {
+    "reason": "Reviewed native module mad4b-pricing-cache-inheritance.php (mad4b_pricing_cache_inheritance_v1::save_admin) with dependency classes [actor_context, configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "167b2b996ea2be4a6ee648fe1d91f423e7c13ffd3c498c82cf191acf648f0945": {
     "reason": "Adaptive observer retains current lease, event and identity fences; current local Skill inspection can suppress redundant installation, while failed or unverified inspection retains guarded handoff and readback. Fixture exercises actual observe, no-op, drift and corrupt event handling. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-runtime-convergence-runtime.php"
+    ]
+  },
+  "186668382b42375d9dc7d28a04753e082ebdb8f16ca89cd568ce45d32979073e": {
+    "reason": "Reviewed native module class-field-modes.php (mad4b_jetengine_field_modes_v1::pages) with dependency classes [provider_configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/dynamic-field-mapping-rest-hermetic.php"
     ]
   },
   "192aca3a6236a493a3bc333dfffa7e4485fe832de7b2ee199ee3ca49706dc86f": {
@@ -229,6 +250,13 @@
     "tests": [
       "tests/dfsb-release-boot-authority.php",
       "tests/dfsb-first-party-runtime-binding.php"
+    ]
+  },
+  "1d54c9c6353de7b50c5b84ce109e957d60fd4bac97a0cd557e43a0b0730cdf45": {
+    "reason": "Reviewed native module 488-mad4b-property-intake-review-bridge-v1.php (mad4b_property_intake_review_bridge_v1::create_locked) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "1ea05df51a8bb77ada8b5dfe7f98dec981cb9c91da2480599bdf29d96a808883": {
@@ -441,6 +469,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
     ]
   },
+  "3c1e83ab6812faae67a411b216143d661656c83aa1b9dbfcfc5432d0af2c9753": {
+    "reason": "Reviewed native module destination-discovery.php (@file-or-unattributed) with dependency classes [configuration, entrypoint, field_storage, hook, translation]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "3deecef684fada968413c6b12c75dbb40300b87b978fc51cd90d13118042b8b7": {
     "reason": "Subject-specific media pool uses a prepared SELECT, verified local origins and review-only candidates; fixture verifies hint validation and failed-query behavior.",
     "scope": "shared_runtime",
@@ -481,6 +516,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
+  },
+  "43801bc3080329941b2a40038b448e7df942b19296254f8d17e029ca91005af9": {
+    "reason": "Reviewed native module mad4b-cruise-operations-workspace-v1.php (mad4b_cruise_operations_workspace_v1::unitmap) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "44dee5a908903371de99190f0ddcea3d9c0da2344fdffef4bd9dc9b55f8d4b1c": {
@@ -651,8 +693,22 @@
       "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
     ]
   },
+  "5850b7013dcca74b582a399b12ade84691ace31b590456829a6d47ecaf1af75b": {
+    "reason": "Reviewed native module 277-mad4b-pricing-booking-date-policy.php (@file-or-unattributed) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "58ef2baaeb8c08f6dd37fd6ced054120c9a9c61756fa0dfd8ee6ac35d93e402f": {
     "reason": "Reviewed native pricing admin module mad4b-rate-program-policy-v1.php (mad4b_rate_program_policy_v1::reconcile_on_save) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "594402c97f1a3486f80f0e9d3b85b011a59fbe64970627e6c459c0460358b0c9": {
+    "reason": "Reviewed native module mad4b-nile-board-property-inheritance-v1.php (mad4b_nile_board_property_inheritance_v1::invalidate) with dependency classes [field_storage, hook]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
@@ -878,6 +934,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
+  "7d06f1c31f13f8e9d8d5b2c7b28278f6bbd495cae6cd60b54b41c781efeb7a78": {
+    "reason": "Reviewed native module tour-stay-catalog.php (bookingexperience\\tour_stay_property_units) with dependency classes [dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "7d51c3163c40f25ac129063cc72005a50a7c1f9233d79b15ba01b4c66028bbff": {
     "reason": "Qualification scanning is bounded to 50 keyset pages of 100 records, records unresolved translation identities and publication blockers, and writes only a scan receipt. It does not publish rates, alter prices or authorize checkout.",
     "scope": "shared_runtime",
@@ -905,6 +968,20 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-gallery-source-parity-hermetic.php"
+    ]
+  },
+  "871dbb1a4895adacd1c14d7b3ef3004f59cb935551e78a7a9cc638cf1b4f077f": {
+    "reason": "Reviewed native module mad4b-age-policy-integrity-v1.php (mad4b_age_policy_integrity_v1::audit) with dependency classes [configuration, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "8851e5fc7329c3a107f1587ab732ed9ca6071a45f4d85bebfecd44c8891698d8": {
+    "reason": "Reviewed native module mad4b-itinerary-overnight-source-v1.php (mad4b_itinerary_overnight_source_v1::reconcile) with dependency classes [dynamic_dispatch, field_storage, translation]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
@@ -1070,6 +1147,13 @@
       "wp-content/plugins/mad4b-commerce/tests/commercial-admin-automation-hermetic.php"
     ]
   },
+  "9fe5922b62b90368a0febfa9153ad268649ed58cbaba0463921333c9b343ca25": {
+    "reason": "Reviewed native module transport-rate-cpt.php (@file-or-unattributed) with dependency classes [actor_context, field_storage, hook, translation]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a03f228b658667c6dd0b9bf63960f2f892f155bac4c3b1edd91a350575f95214": {
     "reason": "Native gallery advisory reads published tour gallery hashes under the readiness policy; fixture verifies translation-family deduplication, unrelated policy rejection and incomplete scan evidence without content writes.",
     "scope": "shared_runtime",
@@ -1141,6 +1225,20 @@
       "wp-content/plugins/mad4b-platform/tests/tour-woo-gallery-admission-hermetic.php"
     ]
   },
+  "a500b4f5c0345e0cb888e58957cd1670a3163ae82e7f11868ac9546566980bb0": {
+    "reason": "Reviewed native module mad4b-dynamic-field-mapping-rest-v1.php (mad4b_dynamic_field_mapping_rest_v1::write_mapped_fields) with dependency classes [actor_context, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/dynamic-field-mapping-rest-hermetic.php"
+    ]
+  },
+  "a515579ab5f5d00c9c5c6ae437061e32cb11fd4d2bed8f05df7664b81a37d634": {
+    "reason": "Reviewed native module 996-mad4b-source-components-v1.php (mad4b_source_components_v1::tick) with dependency classes [actor_context, configuration, field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a5d825a56745b2740f32fe5fa9adcd18ef490633af645eda0991fb67087c9ad4": {
     "reason": "FX refresh retains existing tenant binding, freshness check, file lock, required EUR/EGP/GBP validation and atomic snapshot/state persistence. Extended non-ISO provider symbols are excluded; invalid required rates still reject and preserve the previous snapshot. Isolated mocked provider fixture tests both outcomes and confirms the reader uses the writer path. No live execution authority.",
     "scope": "shared_runtime",
@@ -1162,6 +1260,13 @@
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
+  "a76a01c4f9ba64c7386af004a28d48838fa8fa49bb19fe3dccde5b11fd2881ee": {
+    "reason": "Reviewed native module 488-mad4b-property-intake-review-bridge-v1.php (mad4b_property_intake_review_bridge_v1::decide_locked) with dependency classes [actor_context, configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a7798083507071e2ddd504b19a348202e8ec41bc4191cabbc2da8e7162eace1c": {
     "reason": "Native topology cron uses a connection-scoped DB mutex and non-autoload derived checkpoint and completed snapshot options; partial records are never eligible for fallback binding. Fixture proves exact resumable accumulator, runtime no synchronous document scan, competing worker exclusion, failed option write preservation, promotion, generation invalidation and live query fingerprint. No commercial content or profile mutations. CI evidence only.",
     "scope": "shared_runtime",
@@ -1174,6 +1279,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-platform/tests/event-schema-executor-hermetic.php"
+    ]
+  },
+  "a7cc66a082624e0dd69be87bd781e04dd07dd6ed880e1de949d129412906e53a": {
+    "reason": "Reviewed native module 277-mad4b-pricing-booking-date-policy.php (mad4b_pricing_booking_date_policy_v1::publish_global) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "a8236948578742ad07028180f288b277fe49c715b588816eac34b01247b93a9f": {
@@ -1190,6 +1302,13 @@
       "wp-content/plugins/wpml-meta-id-mapper-ui/tests/source-direction-contract.php"
     ]
   },
+  "a90472b6d5c8c5b54dcda23c87fc30c4cb3e22a400e817708bd07d63256b2071": {
+    "reason": "Reviewed native module mad4b-fluent-woo-age-context-v1.php (mad4b_fluent_woo_age_context_v1::created) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "a9a586f272b98fdae5c521296133cb6c68228cc4d618e2012ca46dc97533b580": {
     "reason": "Admin notices are limited to the pricing-capable admin screen and exact editable post, with a short-lived user/post-scoped token consumed once; output is escaped and does not alter commercial state.",
     "scope": "shared_runtime",
@@ -1203,6 +1322,13 @@
     "tests": [
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
+    ]
+  },
+  "aaa261733a3c7d3eee446b195e856eb143c498660164c2ac3b19ea2657d17268": {
+    "reason": "Reviewed native module 996-mad4b-source-components-v1.php (mad4b_source_components_v1::plan) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "abeb1bcc3747f0ea708722cc8c65eb563224d83b3fc97bc6efb24852c9763a77": {
@@ -1370,6 +1496,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "c5b755818843c756896c4344387f5d661a9cde2432d851ee2d8f9feb5f222010": {
+    "reason": "Reviewed native module mad4b-dynamic-field-mapping-rest-v1.php (mad4b_dynamic_field_mapping_rest_v1::mutate_registry) with dependency classes [configuration, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/dynamic-field-mapping-rest-hermetic.php"
+    ]
+  },
   "c64d778525d9bd849a37772440993640a69ad43bb628bebd0c86d423d63729fb": {
     "reason": "Topology worker reuses native non-autoload options and its existing connection mutex, advancing only the checkpoint manifest after successful chunk persistence. Fixture verifies bounded incremental writes, failed part/manifest writes, replay, invalidation, and final snapshot promotion. Derived state only; no content or profile writes. CI evidence only.",
     "scope": "shared_runtime",
@@ -1448,6 +1581,13 @@
       "wp-content/plugins/commerce-composition/tests/company-policy-library-rest-hermetic.php"
     ]
   },
+  "d228a3b96297fb4bd68a686f8d17c7491646b8007a98e5f5a2cd35f793cba026": {
+    "reason": "Reviewed native module 997-mad4b-source-component-options-v1.php (mad4b_source_component_options_v1::apply) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
     "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
     "scope": "shared_runtime",
@@ -1477,6 +1617,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "d68d14115caa6008340aa60c8e7922a794688c7f5b4a56c66fc53b866d52c6c8": {
+    "reason": "Reviewed native module 487-mad4b-property-intake-admin-v1.php (mad4b_property_intake_admin_v1::submit) with dependency classes [actor_context, configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "d6b26bf45fdf0609bea7313f31b90c38db15c895d5ee7dd16a8521842bddaf95": {
     "reason": "Exact source review of the entrypoint signature from PR #1147 CI artifact 16362780165. The entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.21 to 0.4.22; hooks, lifecycle and permissions are unchanged. Exact-head native boot lifecycle, first-party runtime binding and isolated build identity fixtures passed. The separately tested count adapter isolates synthetic URI evidence from ambient requests without changing live or explicit AJAX count paths. Source/fixture review only, not owner attestation, runtime certification or release authorization.",
     "scope": "shared_runtime",
@@ -1485,6 +1632,13 @@
       "tests/dfsb-first-party-runtime-binding.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
+    ]
+  },
+  "d86efb6a9e5eccdfcd2a9b3951c9b7d444d374f422b355f260637acdf2883114": {
+    "reason": "Reviewed native module mad4b-native-pricing-save-proof-v1.php (mad4b_native_pricing_save_proof_v1::append) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "d9368d024f7d3d25f3acd1ed1b8f1266fe881c2737c153b88d51def833fe3920": {
@@ -1499,6 +1653,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/unified-agent-connection-user-routing-runtime.php"
+    ]
+  },
+  "dc8bfe3317d9788543f67108e5bfa3b7a480aac221bba93306817c11dbf9bf69": {
+    "reason": "Reviewed native module mad4b-cruise-operations-workspace-v1.php (mad4b_cruise_operations_workspace_v1::daily) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "dcb9f7b536211cb8876bffc2c1bc72f660f4cc3044f89d702f10f18ff953a009": {
@@ -1614,11 +1775,25 @@
       "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
     ]
   },
+  "eb5b9eea060980a7d5b7fb8d23240f5eab90cf8d6d7c4f25a7320da555c134a1": {
+    "reason": "Reviewed native module mad4b-property-rate-scope-ui-v1.php (mad4b_property_rate_scope_ui_v1::createdraft) with dependency classes [actor_context, field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "ec255e7db69968963d48bff602d3281699bf6553a6b245fb25f29da7dac5812d": {
     "reason": "Technical source review of exact migrated Property Cruise Runs applySchema scope. Original manage_options check, exact preimage digest, private backup, native JetEngine schema anchor, advisory lock, CAS update and independent readback retained. Fixture tests denial, stale preimage, backup path, lock contention, CAS failure, readback mismatch, exact schema insertion and duplicate denial. No automatic schema mutation, live authorization or runtime certification inferred.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-property-cruise-schema-hermetic.php"
+    ]
+  },
+  "ec688c91c0f9843f7f0e497eb410cf96ee897cc9e084a351f8ff12a826e7abbe": {
+    "reason": "Reviewed native module 996-mad4b-source-components-v1.php (mad4b_source_components_v1::apply) with dependency classes [actor_context, field_storage, taxonomy]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "ed441f4e13ba0d74f5f6b211fb3c0e0d7fb7cdabe2093467a199185106b568e3": {
@@ -1726,6 +1901,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/contract.php"
+    ]
+  },
+  "fdecb8db7a5e473dde0cd8fae9ce2b887835a144ec52822aa46b972934b0e7cf": {
+    "reason": "Reviewed native module mad4b-itinerary-overnight-source-v1.php (mad4b_itinerary_overnight_source_v1::mirrorspanish) with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "fdf0f6ba35e7fb4935ec7bef5bd8e5a5fb8d8230085693858b347024e5e4300d": {

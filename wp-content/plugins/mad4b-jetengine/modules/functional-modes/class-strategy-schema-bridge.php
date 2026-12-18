@@ -24,7 +24,7 @@ final class MAD4B_JetEngine_Strategy_Schema_Bridge_V1 {
         global $wpdb;
         $table = $wpdb->prefix.'jet_post_types';
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT id,labels,meta_fields FROM {$table} WHERE status=%s ORDER BY id DESC LIMIT 80",
+            "SELECT id,labels,meta_fields FROM {$table} WHERE status=%s ORDER BY id DESC LIMIT 500",
             'glossary'
         ), ARRAY_A);
         $out = [];

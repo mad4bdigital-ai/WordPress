@@ -55,6 +55,22 @@ final class MAD4B_Native_Pricing_Admin_Loader_V1 {
             'MAD4B_Unified_Pricing_Policy_Registry_V1' => 'mad4b-unified-pricing-policy-registry-v1.php',
             'MAD4B_Pricing_Rules_Visibility_V1' => 'mad4b-pricing-rules-visibility-v1.php',
             'MAD4B_Tenant_Pricing_Options_Parity_V1' => 'mad4b-tenant-pricing-options-parity-v1.php',
+            'MAD4B_Cruise_Operations_Workspace_V1' => 'mad4b-cruise-operations-workspace-v1.php',
+            'MAD4B_Nile_Cruise_Readiness_Native_V1' => 'mad4b-nile-cruise-readiness-native-v1.php',
+            'MAD4B_Nile_Board_Property_Inheritance_V1' => 'mad4b-nile-board-property-inheritance-v1.php',
+            'MAD4B_Nile_Intelligent_Inheritance_V1' => 'mad4b-nile-intelligent-inheritance-v1.php',
+            'MAD4B_Nile_Cruise_Hero_Preview_Bridge_V1' => 'mad4b-nile-cruise-hero-and-preview-bridge-v1.php',
+            'MAD4B_Nile_Tour_Facts_Minimum_V1' => 'mad4b-nile-tour-facts-minimum-v1.php',
+            'MAD4B_OTA_Provider_Source_Profiles_V1' => '485-mad4b-ota-provider-source-profiles-v1.php',
+            'MAD4B_Property_Source_Intake_V1' => '486-mad4b-property-source-intake-v1.php',
+            'MAD4B_Property_Intake_Admin_V1' => '487-mad4b-property-intake-admin-v1.php',
+            'MAD4B_Property_Intake_Review_Bridge_V1' => '488-mad4b-property-intake-review-bridge-v1.php',
+            'MAD4B_Property_Unit_Quickview_Bridge_V1' => 'mad4b-property-unit-quickview-bridge-v1.php',
+            'MAD4B_Itinerary_Overnight_Source_V1' => 'mad4b-itinerary-overnight-source-v1.php',
+            'MAD4B_Smart_Itinerary_Choices_V1' => 'mad4b-smart-itinerary-choices-v1.php',
+            'MAD4B_Indirect_Route_Relations_Fallback_V1' => 'mad4b-indirect-route-relations-fallback-v1.php',
+            'MAD4B_Extra_Form6_Preferences_V1' => 'mad4b-extra-form6-preferences-v1.php',
+            'MAD4B_Fluent_Woo_Age_Context_V1' => 'mad4b-fluent-woo-age-context-v1.php',
         ];
     }
 
@@ -72,7 +88,7 @@ final class MAD4B_Native_Pricing_Admin_Loader_V1 {
         }
         $base = __DIR__ . '/native-pricing-admin/';
         $results = [];
-        foreach (['002-mad4b-accommodation-policy.php', '484-mad4b-component-shadow.php'] as $procedural) {
+        foreach (['002-mad4b-accommodation-policy.php', '484-mad4b-component-shadow.php', 'mad4b-property-units-preview.php'] as $procedural) {
             $p = $base . $procedural;
             if (is_readable($p)) {
                 require_once $p;

@@ -62,7 +62,7 @@ final class MAD4B_JetEngine_Field_Modes_V1 {
         global $wpdb;
         $table = $wpdb->prefix . 'jet_post_types';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) return self::$pageCache = [];
-        $rows = $wpdb->get_results("SELECT slug, meta_fields, labels FROM {$table} WHERE status='page' ORDER BY slug ASC LIMIT 100", ARRAY_A);
+        $rows = $wpdb->get_results("SELECT slug, meta_fields, labels FROM {$table} WHERE status='page' ORDER BY slug ASC LIMIT 500", ARRAY_A);
         $pages = [];
         foreach ((array)$rows as $row) {
             $slug = (string)$row['slug'];

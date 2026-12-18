@@ -35,7 +35,7 @@ add_shortcode('booking_tour_stay_options',static function($attrs){
   $rates=[$ratePost]; // each accordion item owns only its own selected Rate
  }else{
   if(!$tour){$queried=get_queried_object_id();$tour=get_post_type($queried)==='tours-and-activities'?$queried:absint(get_the_ID());}
-  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>100,
+  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>1000,'no_found_rows'=>true,
    'meta_key'=>'related_tour_id','meta_value'=>$tour,'orderby'=>'menu_order ID','order'=>'ASC']);
   $rates=array_values(array_filter($rates,static function($rate){return elementor_eligible_rate($rate)!==null;}));
   if(!$rates)return '';
