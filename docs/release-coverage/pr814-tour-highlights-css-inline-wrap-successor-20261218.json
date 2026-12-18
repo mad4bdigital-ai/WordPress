@@ -3,10 +3,10 @@
   "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
   "historical_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86",
   "historical_manifest_sha256": "1015b2848b3fedfac763e03f0eaf5ad01b5540a04fbd0727a9c173fc69d38284",
-  "successor_source_commit": "31adee18a6920abd21e4ab57344679b653bae7a6",
-  "current_source_blob_sha": "6dd6bc5fb2e1247879e93c7645bac4c86cc38ff7",
-  "current_source_sha256": "caeec56afa1a46d78a5f7d4ac3958bd3fe10fa90847e12ded8f6e30301e7d4b3",
-  "current_source_bytes": 30104,
+  "successor_source_commit": "7ca3f3455deb63ff843db75aa79379cf6d83344d",
+  "current_source_blob_sha": "1cde9de83c85fbc71ffeff94b576ab7b752c92e8",
+  "current_source_sha256": "9f78ba7f9696ea7fef86b40d8806c68ce22cf7638da2854435fade10343fb817",
+  "current_source_bytes": 30091,
   "authorizing": false,
   "production_authorized": false,
   "original313_signed_receipts_issued": false,
@@ -17,5 +17,5 @@
     "tests/test_journey_successor_no_regression.py",
     "tests/test_tour_highlights_source_delta.py"
   ],
-  "review_summary": "Expands .jet-listing-dynamic-field__inline-wrap and .tour-journey-content-editor width/flex rules for Tour Highlights cards in mad4b-site-control-plane 0.4.194; CI-only non-authorizing exact-source review."
+  "review_summary": "Expands site-neutral .tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap and __content width/flex rules for Tour Highlights cards in mad4b-site-control-plane 0.4.195 while keeping historical Elementor selector lines untouched; CI-only non-authorizing exact-source review."
 }

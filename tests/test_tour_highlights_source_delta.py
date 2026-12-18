@@ -53,7 +53,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
                 self.assertEqual(proof['historical_manifest_sha256'],
                     hashlib.sha256(historical).hexdigest())
                 self.assertEqual(proof['successor_source_commit'],
-                    '31adee18a6920abd21e4ab57344679b653bae7a6')
+                    '7ca3f3455deb63ff843db75aa79379cf6d83344d')
                 self.assertEqual(actual,self.git_source(proof['successor_source_commit'],path))
                 self.assertEqual(proof['current_source_blob_sha'],blob)
                 self.assertEqual(proof['current_source_sha256'],observed_sha)

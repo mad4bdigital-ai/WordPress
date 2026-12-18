@@ -37505,6 +37505,47 @@
       "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
       "review_rationale": "Additive CSS width/flex expansion for .jet-listing-dynamic-field__inline-wrap and .tour-journey-content-editor in commit 31adee18a6920abd21e4ab57344679b653bae7a6; bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests.",
       "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "5e5c0cefb73f9ceb2e1c0ab4feb087b9cfd0997b",
+      "prior_source_blob_sha": "00a16f4337683560251c48181f37d0e799025d9b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.192 to 0.4.195. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "1cde9de83c85fbc71ffeff94b576ab7b752c92e8",
+      "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "MAD4B first-party Journey Elementor/JetEngine presentation reviewer \u2014 CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
+      "review_rationale": "Site-neutral CSS width/flex expansion for .tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap and __content in commit 7ca3f3455deb63ff843db75aa79379cf6d83344d (0.4.195); bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests."
     }
   ],
   "code_change_rules": {
