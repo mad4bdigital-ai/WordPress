@@ -236,6 +236,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-nile-program-first-editor-v1.php',
             'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-rate-template-class-compat-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php',

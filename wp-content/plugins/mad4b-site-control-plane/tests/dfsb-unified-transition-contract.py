@@ -25,7 +25,7 @@ def resolve_versions(match):
     return [version_constants.get(name.removeprefix('self::')) for name in names]
 gate_versions = resolve_versions(gate)
 status_versions = resolve_versions(advertised)
-reviewed_versions = ['0.4.25', '0.4.24', '0.4.23', '0.4.19']
+reviewed_versions = ['0.4.27', '0.4.25', '0.4.24', '0.4.19']
 checks = {
     'exact supported successor and predecessors': gate_versions == reviewed_versions,
     'advertised versions match strict compatibility gate': status_versions == gate_versions,
