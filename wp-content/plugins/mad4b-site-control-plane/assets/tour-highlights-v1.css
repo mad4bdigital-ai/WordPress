@@ -20,7 +20,13 @@
 }
 .elementor-element-d90c3d1 .elementor-element-975121c,
 .elementor-element-d90c3d1 .jet-listing-dynamic-field,
-.elementor-element-d90c3d1 .jet-listing-dynamic-field__content { width: 100%; min-width: 0; }
+.elementor-element-d90c3d1 .jet-listing-dynamic-field__inline-wrap,
+.elementor-element-d90c3d1 .jet-listing-dynamic-field__content,
+.tour-journey-content-editor .jet-listing-dynamic-field,
+.tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap,
+.tour-journey-content-editor .jet-listing-dynamic-field__content { width: 100%; min-width: 0; }
+.elementor-element-d90c3d1 .jet-listing-dynamic-field__inline-wrap,
+.tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap { flex: 1 1 100%; }
 .elementor-element-d90c3d1 .tour-hl-ui {
   width:100%;
   min-width:0;
