@@ -16,9 +16,9 @@
     },
     {
       "path": "composition.php",
-      "bytes": 10520,
-      "sha256": "13abb669f2f1914638b91b45781cc904f76ed91361d57d8e74c23c286f86d416",
-      "git_blob_sha": "2c99eb8aff37b3d579d80cd9bb58f9691209b243"
+      "bytes": 10688,
+      "sha256": "bf03b23a4898027a1227851d8f076f4d926391f12415ef52948ccdae0de36189",
+      "git_blob_sha": "31cd1128e8e6bed122d8a754a26f3107db55abc9"
     },
     {
       "path": "includes/AccommodationPolicyComponent.php",
@@ -157,6 +157,12 @@
       "bytes": 30451,
       "sha256": "2004cd6e8ae4832c59ed507fddf17483d953c90fb7d31077e51efb4a8028dbe8",
       "git_blob_sha": "4c15b7880fb91ea4618b4f94ab473fbb8cb3db3f"
+    },
+    {
+      "path": "includes/CompanyPolicyLibraryRest.php",
+      "bytes": 10248,
+      "sha256": "6f346d7e034aebb9a8925032806cb7c1c0872ce1bd3404d48feebc1a1c778c01",
+      "git_blob_sha": "106399e8c2a70e9fcdb7e9c281d4e21272dfcad6"
     },
     {
       "path": "includes/Composer.php",
@@ -501,6 +507,6 @@
       "git_blob_sha": "cf097849b31426b2ccf9eb9c2b049329a82d071f"
     }
   ],
-  "file_count": 83,
-  "total_bytes": 859453
+  "file_count": 84,
+  "total_bytes": 869869
 }

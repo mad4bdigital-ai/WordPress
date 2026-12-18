@@ -16,6 +16,7 @@
     "mad4b-portability.json",
     "includes/CompanyManagementRest.php",
     "includes/CompanyCommercePolicy.php",
-    "includes/CompanyCommercePolicyRest.php"
+    "includes/CompanyCommercePolicyRest.php",
+    "includes/CompanyPolicyLibraryRest.php"
   ]
 }
