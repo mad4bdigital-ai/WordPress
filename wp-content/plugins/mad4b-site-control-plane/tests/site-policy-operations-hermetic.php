@@ -58,14 +58,39 @@ $assert = static function (bool $cond, string $msg): void {
 };
 
 $opts = MAD4B_SCP_Site_Policy_Operations::list_site_options();
-$assert(count($opts['pages'] ?? []) >= 7, 'expected 7 site option pages');
+$optPages = array_keys($opts['pages'] ?? []);
+$assert(count($optPages) === 10, 'expected 10 site option pages');
+foreach (['destination-activation', 'etg-dynamic-pricing-controls'] as $reqPage) {
+    $assert(in_array($reqPage, $optPages, true), "missing site option page: {$reqPage}");
+}
+
+$etgRead = MAD4B_SCP_Site_Policy_Operations::read_site_option('etg-dynamic-pricing-controls');
+$assert(!is_wp_error($etgRead) && ($etgRead['storage'] ?? '') === 'flat_prefix' && (int) ($etgRead['total_keys'] ?? 0) === 36, 'etg flat_prefix must expose 36 keys');
+$etgBadKey = MAD4B_SCP_Site_Policy_Operations::update_site_option('etg-dynamic-pricing-controls', ['unlisted_key' => 'x'], 0, false);
+$assert(is_wp_error($etgBadKey) && $etgBadKey->get_error_code() === 'unknown_key', 'flat_prefix must reject unknown keys');
+$etgDry = MAD4B_SCP_Site_Policy_Operations::update_site_option('etg-dynamic-pricing-controls', ['default_currency' => 'USD'], 0, true);
+$assert(!is_wp_error($etgDry) && !empty($etgDry['dry_run']) && ($etgDry['changed_count'] ?? 0) === 1, 'flat_prefix dry run must succeed');
+$etgWrite = MAD4B_SCP_Site_Policy_Operations::update_site_option('etg-dynamic-pricing-controls', ['default_currency' => 'USD', 'tax_percent' => '14'], 0, false);
+$assert(!is_wp_error($etgWrite) && (int) ($etgWrite['revision'] ?? 0) === 1, 'flat_prefix write must bump revision');
+$assert(get_option('etg-dynamic-pricing-controls_default_currency') === 'USD', 'flat_prefix must persist prefixed option');
+$etgConflict = MAD4B_SCP_Site_Policy_Operations::update_site_option('etg-dynamic-pricing-controls', ['tax_percent' => '15'], 0, false);
+$assert(is_wp_error($etgConflict) && $etgConflict->get_error_code() === 'revision_conflict', 'flat_prefix must enforce CAS revision');
 
 $pols = MAD4B_SCP_Site_Policy_Operations::list_domain_policies();
 $polSlugs = array_keys($pols['policies'] ?? []);
-$assert(count($polSlugs) === 11, 'expected 11 domain policies');
-foreach (['pricing-registry', 'commerce-policy-registry', 'smart-seo-registry', 'readiness-email-policy', 'company-operations-policy'] as $extra) {
+$assert(count($polSlugs) === 32, 'expected 32 domain policies');
+foreach ([
+    'pricing-registry', 'commerce-policy-registry', 'smart-seo-registry', 'readiness-email-policy', 'company-operations-policy',
+    'booking-experience-market-defaults', 'booking-experience-market-price-rules', 'booking-experience-additional-post-types',
+    'age-collection-policy', 'age-occupancy-fluent-forms', 'component-pricing-defaults', 'cost-source-registry',
+    'guide-daily-base-cost', 'ground-provider-profiles', 'stay-supplier-precedence', 'transport-self-pricing-controls', 'unified-date-policy',
+    'commerce-advance-accounting', 'commerce-intake-routing', 'commerce-request-lifecycle', 'commerce-request-review-board',
+    'commerce-management-companies', 'commerce-contact-bridge-sources', 'commerce-crm-metadata-projection', 'commerce-event-bridge', 'commerce-composition-rate-relations',
+] as $extra) {
     $assert(in_array($extra, $polSlugs, true), "missing expanded registry: {$extra}");
 }
+$commOk = MAD4B_SCP_Site_Policy_Operations::update_domain_policy('commerce-intake-routing', ['default_queue' => 'sales'], 0, false);
+$assert(!is_wp_error($commOk) && (int) ($commOk['revision'] ?? 0) === 1 && ($commOk['values']['default_queue'] ?? '') === 'sales', 'commerce-intake-routing update must persist');
 
 $assert(MAD4B_SCP_Site_Policy_Operations::can_manage() === true, 'admin should manage');
 $GLOBALS['__scp_test_can_manage'] = false;
@@ -90,7 +115,7 @@ $assert(!is_wp_error($ok) && (int) ($ok['revision'] ?? 0) === 1, 'pricing-regist
 $read = MAD4B_SCP_Site_Policy_Operations::read_domain_policy('pricing-registry');
 $assert(($read['values']['currency'] ?? '') === 'USD', 'pricing-registry value must persist');
 $audit = get_option(MAD4B_SCP_Site_Policy_Operations::AUDIT_OPTION, []);
-$assert(is_array($audit) && count($audit) === 1, 'audit log must record 1 entry');
+$assert(is_array($audit) && count($audit) === 3, 'audit log must record 1 entry');
 
 MAD4B_SCP_Site_Policy_Operations::routes();
 MAD4B_SCP_Site_Policy_Operations::register_abilities();

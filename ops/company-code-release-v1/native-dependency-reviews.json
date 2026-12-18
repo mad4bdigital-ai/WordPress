@@ -966,6 +966,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
+  "9305200170be9a4316c0c33759661e703389051cb9b24b129eb599cacce9aab3": {
+    "reason": "Wave 23: expanded MAD4B_SCP_Site_Policy_Operations::apply_flat_patch to govern flat-prefix etg-dynamic-pricing-controls (36 allowlisted keys), destination-activation, and 21 booking/pricing/commerce domain policy registries with DB lock, CAS revision check, secret-key rejection, readback verification, and audit logging. Verified by hermetic site-policy-operations fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+    ]
+  },
   "933ac4866c9a5b7c8a45e686b02b3b24f4d89a96e21c8acc6eeff14f35220d99": {
     "reason": "Existing bound rate CSS refresh uses the shared native compiler, source revision and atomic publisher. Existing site binding and scheduled entry retained; real caller fixture exercises native external readback and fallback suppression only when native delivery observed.",
     "scope": "shared_runtime",

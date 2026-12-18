@@ -7,6 +7,20 @@ final class MAD4B_SCP_Site_Policy_Operations
     public const REV_PREFIX = 'mad4b_scp_policy_op_rev_';
     public const AUDIT_OPTION = 'mad4b_scp_site_policy_ops_audit_v1';
 
+    private const ETG_DYNAMIC_PRICING_KEYS = [
+        'allow_manual_overrides','booking_enabled','booking_fulfillment_mode','default_currency',
+        'minimum_booking_lead_hours','price_formula_version','pricing_engine_enabled','property_formula',
+        'property_standard_rate_mode','quote_ttl_minutes','require_availability','service_fee_percent',
+        'shared_financial_rules_json','shared_gateway_availability_rows','shared_group_tier_pricing_rows',
+        'shared_mode_policies_json','shared_mode_policy_rows','shared_package_pricing_rows',
+        'shared_payment_fee_rows','shared_payment_policies_tab','shared_price_card_date_mode',
+        'shared_price_source_direct_weight','shared_price_source_fallback','shared_price_source_mode_rows',
+        'shared_price_source_rate_weight','shared_price_source_tie_break','shared_price_source_visibility',
+        'shared_promotion_rows','shared_tour_pricing_tab','shared_tour_pricing_tab_tab',
+        'shared_visa_policies_tab','shared_visa_policy_notes','stop_sale_global','tax_percent',
+        'tour_formula','transport_formula',
+    ];
+
     private const SITE_OPTIONS = [
         'look-and-feel' => ['option' => 'look-and-feel', 'clear_elementor' => true],
         'contact-and-help-info' => ['option' => 'contact-and-help-info', 'clear_elementor' => true],
@@ -16,6 +30,8 @@ final class MAD4B_SCP_Site_Policy_Operations
         'abk-selling-options' => ['option' => 'abk-selling-options', 'clear_elementor' => false],
         'global-offers' => ['option' => 'global-offers', 'clear_elementor' => true],
         'company-communication-operations' => ['option' => 'company-communication-operations', 'clear_elementor' => false],
+        'destination-activation' => ['option' => 'destination-activation', 'clear_elementor' => true],
+        'etg-dynamic-pricing-controls' => ['option' => 'etg-dynamic-pricing-controls', 'storage' => 'flat_prefix', 'prefix' => 'etg-dynamic-pricing-controls_', 'clear_elementor' => true],
     ];
 
     private const DOMAIN_POLICIES = [
@@ -30,6 +46,27 @@ final class MAD4B_SCP_Site_Policy_Operations
         'smart-seo-registry' => 'mad4b_smart_seo_policy_registry_v1',
         'readiness-email-policy' => 'mad4b_readiness_email_policy_v1',
         'company-operations-policy' => 'company-operations-policies',
+        'booking-experience-market-defaults' => 'booking_experience_market_default_profiles_v1',
+        'booking-experience-market-price-rules' => 'booking_experience_market_price_rules_v1',
+        'booking-experience-additional-post-types' => 'booking_experience_additional_post_types',
+        'age-collection-policy' => 'mad4b_age_collection_policy_v1',
+        'age-occupancy-fluent-forms' => 'mad4b_age_occupancy_fluent_forms_v1',
+        'component-pricing-defaults' => 'mad4b_company_component_pricing_defaults_v1',
+        'cost-source-registry' => 'mad4b_cost_source_registry_v1',
+        'guide-daily-base-cost' => 'mad4b_guide_daily_base_cost_v1',
+        'ground-provider-profiles' => 'mad4b_ground_provider_profiles_v1',
+        'stay-supplier-precedence' => 'mad4b_stay_supplier_precedence_v1',
+        'transport-self-pricing-controls' => 'mad4b_transport_self_pricing_controls_v1',
+        'unified-date-policy' => 'mad4b_unified_date_policy',
+        'commerce-advance-accounting' => 'commerce_advance_accounting_v1',
+        'commerce-intake-routing' => 'commerce_intake_routing_policy_v1',
+        'commerce-request-lifecycle' => 'commerce_request_lifecycle_v1',
+        'commerce-request-review-board' => 'commerce_request_review_board',
+        'commerce-management-companies' => 'commerce_management_company_definitions_v1',
+        'commerce-contact-bridge-sources' => 'commerce_contact_bridge_sources_v1',
+        'commerce-crm-metadata-projection' => 'commerce_crm_metadata_projection_v1',
+        'commerce-event-bridge' => 'commerce_event_bridge_v2',
+        'commerce-composition-rate-relations' => 'commerce_composition_rate_relations',
     ];
 
     public static function boot(): void
@@ -50,16 +87,33 @@ final class MAD4B_SCP_Site_Policy_Operations
     {
         if (!is_array($val)) return 0;
         $n = 0;
-        foreach ($val as $v) if (is_array($v) ? !empty($v) : ($v !== '' && $v !== null)) $n++;
+        foreach ($val as $v) if (is_array($v) ? !empty($v) : ($v !== '' && $v !== null && $v !== false)) $n++;
         return $n;
     }
 
-    private static function check_keys(array $patch)
+    private static function flat_keys_for(string $page): array
+    {
+        return $page === 'etg-dynamic-pricing-controls' ? self::ETG_DYNAMIC_PRICING_KEYS : [];
+    }
+
+    private static function read_flat_values(string $page, string $prefix): array
+    {
+        $out = [];
+        foreach (self::flat_keys_for($page) as $k) {
+            $v = get_option($prefix . $k, '');
+            $out[$k] = ($v === false) ? '' : $v;
+        }
+        return $out;
+    }
+
+    private static function check_keys(array $patch, ?array $allowed = null)
     {
         foreach (array_keys($patch) as $k) {
             if (!is_string($k) || trim($k) === '') return new WP_Error('invalid_key', 'Keys must be non-empty strings.', ['status' => 422]);
             if (preg_match('/(password|passwd|secret|api_key|private_key|oauth_token|access_token|refresh_token)/i', $k))
                 return new WP_Error('secret_key_rejected', "Credential key '$k' rejected.", ['status' => 422]);
+            if ($allowed !== null && !in_array($k, $allowed, true))
+                return new WP_Error('unknown_key', "Key '$k' is not allowlisted.", ['status' => 422]);
         }
         return true;
     }
@@ -68,6 +122,12 @@ final class MAD4B_SCP_Site_Policy_Operations
     {
         $items = [];
         foreach (self::SITE_OPTIONS as $slug => $m) {
+            if (($m['storage'] ?? '') === 'flat_prefix') {
+                $raw = self::read_flat_values($slug, (string)$m['prefix']);
+                $ne = self::count_non_empty($raw);
+                $items[$slug] = ['option' => $m['option'], 'storage' => 'flat_prefix', 'exists' => $ne > 0, 'total_keys' => count($raw), 'non_empty_keys' => $ne, 'revision' => self::get_rev($m['option'])];
+                continue;
+            }
             $raw = get_option($m['option'], null);
             $items[$slug] = ['option' => $m['option'], 'exists' => is_array($raw), 'total_keys' => is_array($raw) ? count($raw) : 0, 'non_empty_keys' => self::count_non_empty($raw), 'revision' => self::get_rev($m['option'])];
         }
@@ -77,7 +137,12 @@ final class MAD4B_SCP_Site_Policy_Operations
     public static function read_site_option(string $page)
     {
         if (!isset(self::SITE_OPTIONS[$page])) return new WP_Error('not_allowed', "Site option '$page' not allowlisted.", ['status' => 404]);
-        $opt = self::SITE_OPTIONS[$page]['option'];
+        $m = self::SITE_OPTIONS[$page]; $opt = $m['option'];
+        if (($m['storage'] ?? '') === 'flat_prefix') {
+            $raw = self::read_flat_values($page, (string)$m['prefix']);
+            $ne = self::count_non_empty($raw);
+            return ['contract' => 'mad4b.site-options.v1', 'page' => $page, 'option' => $opt, 'storage' => 'flat_prefix', 'exists' => $ne > 0, 'revision' => self::get_rev($opt), 'total_keys' => count($raw), 'non_empty_keys' => $ne, 'values' => $raw];
+        }
         $raw = get_option($opt, []);
         $exists = is_array($raw) && $raw !== [];
         if (!is_array($raw)) $raw = [];
@@ -87,9 +152,44 @@ final class MAD4B_SCP_Site_Policy_Operations
     public static function update_site_option(string $page, array $patch, ?int $rev = null, bool $dry = false)
     {
         if (!isset(self::SITE_OPTIONS[$page])) return new WP_Error('not_allowed', "Site option '$page' not allowlisted.", ['status' => 404]);
-        $c = self::check_keys($patch); if (is_wp_error($c)) return $c;
         $m = self::SITE_OPTIONS[$page];
+        $allowed = (($m['storage'] ?? '') === 'flat_prefix') ? self::flat_keys_for($page) : null;
+        $c = self::check_keys($patch, $allowed); if (is_wp_error($c)) return $c;
+        if (($m['storage'] ?? '') === 'flat_prefix')
+            return self::apply_flat_patch($page, $m['option'], (string)$m['prefix'], $patch, $rev, $dry, (bool)$m['clear_elementor']);
         return self::apply_patch('site-option', $page, $m['option'], $patch, $rev, $dry, (bool)$m['clear_elementor']);
+    }
+
+    private static function apply_flat_patch(string $slug, string $opt, string $prefix, array $patch, ?int $expRev, bool $dry, bool $clearEl)
+    {
+        global $wpdb;
+        if (empty($patch)) return new WP_Error('empty_patch', 'Provide a non-empty values object.', ['status' => 422]);
+        $lock = 'mad4b:policy-op:' . get_current_blog_id() . ':' . md5($opt);
+        if ((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 5)', $lock)) !== 1)
+            return new WP_Error('busy', 'Concurrent policy update in progress.', ['status' => 423]);
+        try {
+            $rev = self::get_rev($opt);
+            if ($expRev !== null && $expRev !== $rev) return new WP_Error('revision_conflict', "Expected $expRev, current $rev.", ['status' => 409]);
+            $existing = self::read_flat_values($slug, $prefix);
+            $changed = [];
+            foreach ($patch as $k => $v) if (($existing[$k] ?? null) !== $v) $changed[] = $k;
+            if ($dry) return ['family' => 'site-option', 'slug' => $slug, 'option' => $opt, 'storage' => 'flat_prefix', 'dry_run' => true, 'revision' => $rev, 'changed_keys' => $changed, 'changed_count' => count($changed)];
+            foreach ($patch as $k => $v) {
+                update_option($prefix . $k, $v, false);
+                if (get_option($prefix . $k, null) !== $v) return new WP_Error('readback_mismatch', "Readback mismatch for {$prefix}{$k}.", ['status' => 502]);
+            }
+            $newRev = $rev + 1;
+            update_option(self::rev_key($opt), $newRev, false);
+            $audit = get_option(self::AUDIT_OPTION, []); if (!is_array($audit)) $audit = [];
+            $audit[] = ['at' => current_time('mysql', true), 'actor' => get_current_user_id(), 'family' => 'site-option', 'slug' => $slug, 'option' => $opt, 'revision' => $newRev, 'changed_keys' => $changed];
+            update_option(self::AUDIT_OPTION, array_slice($audit, -200), false);
+            if ($clearEl) { $wpdb->query("DELETE FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_element_cache'"); do_action('litespeed_purge_all'); }
+            $out = self::read_site_option($slug);
+            $out['changed_keys'] = $changed; $out['changed_count'] = count($changed);
+            return $out;
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
     }
 
     public static function list_domain_policies(): array
