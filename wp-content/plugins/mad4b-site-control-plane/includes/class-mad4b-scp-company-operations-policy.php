@@ -112,3 +112,4 @@ final class MAD4B_SCP_Company_Operations_Policy {
 }
 MAD4B_SCP_Company_Operations_Policy::boot();
 if (is_readable(__DIR__ . '/class-mad4b-scp-site-policy-operations.php')) { require_once __DIR__ . '/class-mad4b-scp-site-policy-operations.php'; }
+if (is_readable(__DIR__ . '/class-mad4b-scp-options-retention-operations.php')) { require_once __DIR__ . '/class-mad4b-scp-options-retention-operations.php'; }

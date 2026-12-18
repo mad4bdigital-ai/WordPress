@@ -202,6 +202,13 @@
       "wp-content/plugins/mad4b-platform/tests/theme-builder-style-graph-hermetic.php"
     ]
   },
+  "1a376bc02ff4bf9169f961963ad158e1b53a4de57ec18ffe5043ffb3a6f02779": {
+    "reason": "Wave 25: added MAD4B_SCP_Options_Retention_Operations governing allowlisted wp_options bloat retention with dry_run default, keep_latest protection, DB lock, bounded batch delete, and audit logging. Verified by hermetic options-retention fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+    ]
+  },
   "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
     "reason": "Original checkpoint retirement is limited to an obsolete self-update manual resume record, version supersession, no conflicting lease, archive before binary compare-and-delete and clearing only its own scheduled resume. Standalone memory fixture covers all four environments, version and lease denials, archive failure, replacement races and idempotence. No replay or runtime authority.",
     "scope": "shared_runtime",
