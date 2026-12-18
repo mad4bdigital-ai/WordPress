@@ -78,7 +78,7 @@ $assert(is_wp_error($etgConflict) && $etgConflict->get_error_code() === 'revisio
 
 $pols = MAD4B_SCP_Site_Policy_Operations::list_domain_policies();
 $polSlugs = array_keys($pols['policies'] ?? []);
-$assert(count($polSlugs) === 32, 'expected 32 domain policies');
+$assert(count($polSlugs) === 63, 'expected 63 domain policies');
 foreach ([
     'pricing-registry', 'commerce-policy-registry', 'smart-seo-registry', 'readiness-email-policy', 'company-operations-policy',
     'booking-experience-market-defaults', 'booking-experience-market-price-rules', 'booking-experience-additional-post-types',
@@ -86,11 +86,21 @@ foreach ([
     'guide-daily-base-cost', 'ground-provider-profiles', 'stay-supplier-precedence', 'transport-self-pricing-controls', 'unified-date-policy',
     'commerce-advance-accounting', 'commerce-intake-routing', 'commerce-request-lifecycle', 'commerce-request-review-board',
     'commerce-management-companies', 'commerce-contact-bridge-sources', 'commerce-crm-metadata-projection', 'commerce-event-bridge', 'commerce-composition-rate-relations',
+    'brand-asset-bundles', 'destination-path-aliases', 'media-governance-policy', 'term-media-quarantine',
+    'company-legal-pages', 'legal-reference-sources', 'licensed-media-credits', 'media-review-central-default',
+    'content-completeness-rules', 'content-readiness-rules', 'content-readiness-workflow', 'content-experience-profiles',
+    'translation-execution-policy', 'translation-governance-activation', 'wpml-auto-qualification-policy',
+    'serp-presentation-policy', 'tour-visibility-recovery-policy', 'dfsb-settings', 'dfsb-environment-modes',
+    'distribution-channels', 'hub-auto-distribute', 'hub-nile-publication', 'hub-workflow-triggers',
+    'hub-execution-router', 'hub-adaptive-budget', 'jetengine-field-modes', 'jetengine-module-flags',
+    'contact-builder', 'tour-css-delivery-policy', 'tour-css-segments-policy', 'cwv-settings',
 ] as $extra) {
     $assert(in_array($extra, $polSlugs, true), "missing expanded registry: {$extra}");
 }
 $commOk = MAD4B_SCP_Site_Policy_Operations::update_domain_policy('commerce-intake-routing', ['default_queue' => 'sales'], 0, false);
 $assert(!is_wp_error($commOk) && (int) ($commOk['revision'] ?? 0) === 1 && ($commOk['values']['default_queue'] ?? '') === 'sales', 'commerce-intake-routing update must persist');
+$seoOk = MAD4B_SCP_Site_Policy_Operations::update_domain_policy('dfsb-settings', ['canonical_mode' => 'strict'], 0, false);
+$assert(!is_wp_error($seoOk) && (int) ($seoOk['revision'] ?? 0) === 1 && ($seoOk['values']['canonical_mode'] ?? '') === 'strict', 'dfsb-settings update must persist');
 
 $assert(MAD4B_SCP_Site_Policy_Operations::can_manage() === true, 'admin should manage');
 $GLOBALS['__scp_test_can_manage'] = false;
@@ -115,7 +125,7 @@ $assert(!is_wp_error($ok) && (int) ($ok['revision'] ?? 0) === 1, 'pricing-regist
 $read = MAD4B_SCP_Site_Policy_Operations::read_domain_policy('pricing-registry');
 $assert(($read['values']['currency'] ?? '') === 'USD', 'pricing-registry value must persist');
 $audit = get_option(MAD4B_SCP_Site_Policy_Operations::AUDIT_OPTION, []);
-$assert(is_array($audit) && count($audit) === 3, 'audit log must record 1 entry');
+$assert(is_array($audit) && count($audit) === 4, 'audit log must record 1 entry');
 
 MAD4B_SCP_Site_Policy_Operations::routes();
 MAD4B_SCP_Site_Policy_Operations::register_abilities();
