@@ -319,6 +319,14 @@ final class MAD4B_Native_Presentation_Loader_V1 {
         $file=dirname(__DIR__).'/modules/presentation/destination-hierarchy-dynamic-tags.php';
         if (is_readable($file)) require_once $file;
     }
+    public static function boot_destination_presentation_ui(): void {
+        if (function_exists('shared_destination_presentation_context') || class_exists('MAD4B_MU_File_Resolver_V1',false)
+            || did_action('init')) return;
+        if (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED
+            || !class_exists('Shared_Product_Destination_Term_Presentation_v1',false)) return;
+        $file=dirname(__DIR__).'/modules/operations/registry-destination-presentation-ui.php';
+        if (is_readable($file)) require_once $file;
+    }
     public static function boot_taxonomy_archive_tag(): void {
         if (function_exists('shared_archive_presentation_current') || class_exists('Shared_Taxonomy_Archive_Dynamic_Tag',false)
             || class_exists('MAD4B_MU_File_Resolver_V1',false)) return;
