@@ -19,11 +19,11 @@ final class MAD4B_JetEngine_Recipe_Workspace_V2 {
    $all['cpt'][$slug]=$type->labels->name??$slug;
   }
   $jfb=get_posts(['post_type'=>'jet-form-builder','post_status'=>['publish','draft','private'],
-    'posts_per_page'=>150,'orderby'=>'title','order'=>'ASC','suppress_filters'=>true]);
+    'posts_per_page'=>500,'no_found_rows'=>true,'orderby'=>'title','order'=>'ASC','suppress_filters'=>true]);
   foreach($jfb as $post)$all['jetform'][(string)$post->ID]=get_the_title($post->ID).' (#'.$post->ID.')';
   // Native JetEngine legacy forms use a separate CPT or built-in Forms module.
   foreach(get_posts(['post_type'=>'jet-engine-form','post_status'=>['publish','draft'],
-       'posts_per_page'=>150,'suppress_filters'=>true]) as $post)
+       'posts_per_page'=>500,'no_found_rows'=>true,'suppress_filters'=>true]) as $post)
    $all['form'][(string)$post->ID]=get_the_title($post->ID).' (#'.$post->ID.')';
   return $all;
  }
@@ -40,7 +40,7 @@ final class MAD4B_JetEngine_Recipe_Workspace_V2 {
   // JetFormBuilder field names come from its canonical Gutenberg blocks.
   // No form submission or render-time API calls are needed to discover them.
   foreach(get_posts(['post_type'=>'jet-form-builder','post_status'=>['publish','draft','private'],
-       'posts_per_page'=>150,'suppress_filters'=>true]) as $post) {
+       'posts_per_page'=>500,'no_found_rows'=>true,'suppress_filters'=>true]) as $post) {
    $walk=function(array $blocks) use (&$walk,&$fields,$post):void {
     foreach($blocks as $block) {
      $attrs=$block['attrs']??[];
