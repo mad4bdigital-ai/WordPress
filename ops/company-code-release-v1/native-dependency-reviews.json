@@ -602,6 +602,13 @@
       "tests/group-plugins/integration/native-package-lab.php"
     ]
   },
+  "57d57387280cdec1a3f36aad8472d683086f444f147cd9a625f081a88b7afc07": {
+    "scope": "shared_runtime",
+    "reason": "Widened site-neutral destination card integrity presentation helper reads site configuration, post type/taxonomy registration, post meta, and WPML term translations read-only without tenant-specific host literals or write authority.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-remaining-dependencies-hermetic.php"
+    ]
+  },
   "5a0ca373b1192433f2c4f4285018f1fac02cf47e0222a04efd79ddb545582207": {
     "reason": "Native topology scheduling registers the WordPress init callback with zero accepted arguments, preserving the typed delay default and existing derived-state boundaries. Exact-head automatic-publication fixture verifies the native empty init argument is not forwarded. Isolated WordPress 7.1.3, PHP 8.5.12 and MariaDB 11.8.9 execution on source e99d76b7be967cf4eba254d4dcff2f31993ab7c5 also verified automatic boot, actual JetEngine query identity, 105 Elementor documents across two batches, scoped binding, discovery index and deactivation cleanup. This is a source review and isolated test observation, not production certification or deployment authority.",
     "scope": "shared_runtime",

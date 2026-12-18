@@ -37526,7 +37526,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
-      "source_blob_sha": "1cde9de83c85fbc71ffeff94b576ab7b752c92e8",
+      "source_blob_sha": "0a44e6328d3dad175af11ce38ffaf4b3c5d2c3ab",
       "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86",
       "control_ids": [
         "ADMIN-01",
@@ -37545,7 +37545,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
-      "review_rationale": "Site-neutral CSS width/flex expansion for .tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap and __content in commit 7ca3f3455deb63ff843db75aa79379cf6d83344d (0.4.195); bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests."
+      "review_rationale": "Site-neutral CSS width/flex expansion for .tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap and __content in commit 084778ec1dd6248ead88969280fbd1eb08218921 (0.4.195); bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests."
     }
   ],
   "code_change_rules": {
