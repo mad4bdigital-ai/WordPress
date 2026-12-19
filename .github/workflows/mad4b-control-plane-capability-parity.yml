@@ -47,7 +47,9 @@ jobs:
           for f in \
             wp-content/mu-plugins/mad4b-jsf-destination-activation-v1.php \
             wp-content/plugins/mad4b-wpml-taxonomy-parity/mad4b-wpml-taxonomy-parity.php \
-            wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-taxonomy-ancestor-closure-v1.php; do
+            wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-taxonomy-ancestor-closure-v1.php \
+            wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php \
+            wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-card-integrity-guard-v1.php; do
             php -l "$f"
           done
           while IFS= read -r f; do
@@ -62,6 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           php wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php
+          php wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php
           php wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php
           php tests/mad4b-jsf-destination-activation-hermetic.php
           php tests/mad4b-taxonomy-ancestor-closure-hermetic.php

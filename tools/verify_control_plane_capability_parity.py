@@ -92,6 +92,44 @@ def check_runtime_invariants(root: Path, errors: list) -> None:
     if not anc_main.is_file() or "class-mad4b-taxonomy-ancestor-closure-v1.php" not in anc_main.read_text(encoding="utf-8", errors="ignore"):
         errors.append("mad4b-wpml-taxonomy-parity.php must load class-mad4b-taxonomy-ancestor-closure-v1.php")
 
+    tci_scanner = root / "wp-content" / "plugins" / "mad4b-site-control-plane" / "includes" / "class-mad4b-scp-tour-card-integrity.php"
+    tci_trait = root / "wp-content" / "plugins" / "mad4b-site-control-plane" / "includes" / "trait-mad4b-scp-content-readiness-scanning.php"
+    if not tci_scanner.is_file():
+        errors.append("missing wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php")
+    else:
+        ts = tci_scanner.read_text(encoding="utf-8", errors="ignore")
+        for token in (
+            "MAD4B_SCP_Tour_Card_Integrity",
+            "tour_card_destinations_missing",
+            "tour_card_destination_unpublished",
+            "tour_card_duration_missing",
+            "tour_card_price_missing",
+            "tour_card_query_taxonomy_drift",
+        ):
+            if token not in ts:
+                errors.append(f"class-mad4b-scp-tour-card-integrity.php missing required alert code/token: {token}")
+    if not tci_trait.is_file() or "tour_card_integrity" not in tci_trait.read_text(encoding="utf-8", errors="ignore"):
+        errors.append("trait-mad4b-scp-content-readiness-scanning.php must wire tour_card_integrity scope")
+
+    guard = root / "wp-content" / "plugins" / "mad4b-commerce" / "modules" / "commerce" / "mad4b-tour-card-integrity-guard-v1.php"
+    commerce_main = root / "wp-content" / "plugins" / "mad4b-commerce" / "mad4b-commerce.php"
+    if not guard.is_file():
+        errors.append("missing wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-card-integrity-guard-v1.php")
+    else:
+        gs = guard.read_text(encoding="utf-8", errors="ignore")
+        for token in ("MAD4B_Tour_Card_Integrity_Guard_V1", "destination_public_status", "duration-options", "set_object_terms", "save_post_tours-and-activities"):
+            if token not in gs:
+                errors.append(f"mad4b-tour-card-integrity-guard-v1.php missing required invariant token: {token}")
+    if not commerce_main.is_file() or "mad4b-tour-card-integrity-guard-v1.php" not in commerce_main.read_text(encoding="utf-8", errors="ignore"):
+        errors.append("mad4b-commerce.php must load mad4b-tour-card-integrity-guard-v1.php")
+
+    cat_ops = root / "wp-content" / "plugins" / "mad4b-commerce" / "modules" / "commerce" / "mad4b-catalog-operations-control-v1.php"
+    if cat_ops.is_file():
+        cs = cat_ops.read_text(encoding="utf-8", errors="ignore")
+        for token in ("audit_tour_card_integrity", "/catalog-ops/tour-card-integrity", "mad4b/audit-tour-card-integrity", "mad4b/repair-tour-card-integrity", "tour-card-integrity"):
+            if token not in cs:
+                errors.append(f"mad4b-catalog-operations-control-v1.php missing required tour-card-integrity surface token: {token}")
+
 
 def audit_repo(root: Path) -> dict:
     discovered = discover_modules(root)

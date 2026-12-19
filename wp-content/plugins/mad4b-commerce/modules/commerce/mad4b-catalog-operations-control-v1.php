@@ -259,6 +259,180 @@ final class MAD4B_Catalog_Operations_Control_V1 {
         return ['ok' => empty($gaps) || ($repair && !$dry && $repaired === count($gaps)), 'dry_run' => $dry, 'repair' => $repair, 'post_type' => $pt, 'taxonomy' => $tax, 'scanned' => count($ids), 'gap_count' => count($gaps), 'repaired_count' => $repaired, 'gaps' => array_slice($gaps, 0, 50)];
     }
 
+    public static function audit_tour_card_integrity(array $in = []): array {
+        $pt = sanitize_key($in['post_type'] ?? 'tours-and-activities');
+        $repair = !empty($in['repair']);
+        $dry = array_key_exists('dry_run', $in) ? !empty($in['dry_run']) : true;
+
+        $ids = get_posts([
+            'post_type'        => $pt,
+            'post_status'      => 'publish',
+            'posts_per_page'   => -1,
+            'fields'           => 'ids',
+            'no_found_rows'    => true,
+            'suppress_filters' => true,
+        ]);
+        if (!is_array($ids)) {
+            $ids = [];
+        }
+
+        $has_dest = !function_exists('taxonomy_exists') || taxonomy_exists('destinations');
+        $has_dur  = !function_exists('taxonomy_exists') || taxonomy_exists('duration-options');
+        $missing_dest = [];
+        $missing_dur  = [];
+        $missing_price = [];
+        $unpub_terms = [];
+        $term_pub_cache = [];
+        $repaired = [
+            'destinations_synced'      => 0,
+            'durations_synced'         => 0,
+            'destinations_activated'   => 0,
+            'queries_cleaned'          => 0,
+        ];
+
+        foreach ($ids as $tid) {
+            $tid = (int) $tid;
+            if ($tid < 1) { continue; }
+
+            if ($has_dest && function_exists('wp_get_object_terms')) {
+                $dests = wp_get_object_terms($tid, 'destinations', ['fields' => 'ids']);
+                if (!is_array($dests) || empty($dests)) {
+                    $synced = [];
+                    if ($repair && !$dry && class_exists('MAD4B_Tour_Card_Integrity_Guard_V1', false)) {
+                        $synced = MAD4B_Tour_Card_Integrity_Guard_V1::inherit_missing_terms_from_wpml_source($tid, 'destinations');
+                        if (!empty($synced)) {
+                            $repaired['destinations_synced']++;
+                            $dests = $synced;
+                        }
+                    }
+                    if (empty($synced)) {
+                        $missing_dest[] = $tid;
+                    }
+                }
+                if (is_array($dests) && !empty($dests) && function_exists('get_term_meta')) {
+                    foreach ($dests as $term_id) {
+                        $term_id = (int) $term_id;
+                        if ($term_id < 1) { continue; }
+                        if (!array_key_exists($term_id, $term_pub_cache)) {
+                            $term_pub_cache[$term_id] = (string) get_term_meta($term_id, 'destination_public_status', true);
+                        }
+                        if ($term_pub_cache[$term_id] !== '1') {
+                            $unpub_terms[$term_id] = ($unpub_terms[$term_id] ?? 0) + 1;
+                        }
+                    }
+                }
+            }
+
+            if ($has_dur && function_exists('wp_get_object_terms')) {
+                $durs = wp_get_object_terms($tid, 'duration-options', ['fields' => 'ids']);
+                if (!is_array($durs) || empty($durs)) {
+                    $synced = [];
+                    if ($repair && !$dry && class_exists('MAD4B_Tour_Card_Integrity_Guard_V1', false)) {
+                        $synced = MAD4B_Tour_Card_Integrity_Guard_V1::inherit_missing_terms_from_wpml_source($tid, 'duration-options');
+                        if (!empty($synced)) {
+                            $repaired['durations_synced']++;
+                        }
+                    }
+                    if (empty($synced)) {
+                        $missing_dur[] = $tid;
+                    }
+                }
+            }
+
+            $price = trim((string) get_post_meta($tid, 'start_price', true));
+            if ($price === '' || !is_numeric($price) || (float) $price <= 0.0) {
+                $missing_price[] = $tid;
+            }
+        }
+
+        ksort($unpub_terms);
+        $unpub_ids = array_keys($unpub_terms);
+        if ($repair && !$dry && !empty($unpub_ids)) {
+            if (class_exists('MAD4B_Tour_Card_Integrity_Guard_V1', false)) {
+                $act = MAD4B_Tour_Card_Integrity_Guard_V1::ensure_destination_terms_published($unpub_ids);
+                $repaired['destinations_activated'] = count($act);
+            } elseif (function_exists('update_term_meta')) {
+                foreach ($unpub_ids as $utid) {
+                    update_term_meta($utid, 'destination_public_status', '1');
+                    $repaired['destinations_activated']++;
+                }
+            }
+            $unpub_ids = [];
+        }
+
+        // JetEngine terms-query taxonomy drift (e.g. stray durations in tour_related_gov)
+        $query_drift = [];
+        global $wpdb;
+        if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->prefix) && method_exists($wpdb, 'get_results')) {
+            $tbl = $wpdb->prefix . 'jet_post_types';
+            $exists = method_exists($wpdb, 'get_var') ? $wpdb->get_var("SHOW TABLES LIKE '" . (function_exists('esc_sql') ? esc_sql($tbl) : addslashes($tbl)) . "'") : $tbl;
+            if ($exists === $tbl) {
+                $rows = $wpdb->get_results("SELECT id, slug, args FROM {$tbl} WHERE status = 'query'");
+                if (is_array($rows)) {
+                    foreach ($rows as $row) {
+                        $qid = isset($row->id) ? (int) $row->id : 0;
+                        if ($qid < 1) { continue; }
+                        $raw = isset($row->args) ? $row->args : '';
+                        $args = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : null);
+                        $is_json = is_array($args);
+                        if (!$is_json && is_string($raw) && function_exists('maybe_unserialize')) {
+                            $args = @maybe_unserialize($raw);
+                        }
+                        if (!is_array($args) || (($args['query_type'] ?? '') !== 'terms')) { continue; }
+                        $key_path = isset($args['terms']['taxonomy']) && is_array($args['terms']['taxonomy']) ? 'nested' : ((isset($args['taxonomy']) && is_array($args['taxonomy'])) ? 'top' : '');
+                        if ($key_path === '') { continue; }
+                        $taxes = $key_path === 'nested' ? $args['terms']['taxonomy'] : $args['taxonomy'];
+                        $taxes = array_values(array_filter(array_map('strval', $taxes)));
+                        if (in_array('destinations', $taxes, true) && count($taxes) > 1) {
+                            $stray = array_values(array_diff($taxes, ['destinations']));
+                            if ($repair && !$dry && method_exists($wpdb, 'update')) {
+                                if ($key_path === 'nested') {
+                                    $args['terms']['taxonomy'] = ['destinations'];
+                                } else {
+                                    $args['taxonomy'] = ['destinations'];
+                                }
+                                $encoded = $is_json ? json_encode($args) : serialize($args);
+                                $wpdb->update($tbl, ['args' => $encoded], ['id' => $qid], ['%s'], ['%d']);
+                                $repaired['queries_cleaned']++;
+                            } else {
+                                $query_drift[] = ['query_id' => $qid, 'slug' => (string) ($row->slug ?? ''), 'stray' => $stray];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $total_repaired = array_sum($repaired);
+        if ($repair && !$dry && $total_repaired > 0) {
+            self::invalidate_caches();
+        }
+
+        $structural_gaps = count($missing_dest) + count($unpub_ids) + count($missing_dur) + count($query_drift);
+        return [
+            'ok'       => $structural_gaps === 0,
+            'dry_run'  => $dry,
+            'repair'   => $repair,
+            'post_type'=> $pt,
+            'scanned'  => count($ids),
+            'counts'   => [
+                'missing_destinations'         => count($missing_dest),
+                'unpublished_used_destinations'=> count($unpub_ids),
+                'missing_durations'            => count($missing_dur),
+                'missing_prices'               => count($missing_price),
+                'query_taxonomy_drift'         => count($query_drift),
+            ],
+            'repaired' => $repaired,
+            'samples'  => [
+                'missing_destinations'          => array_slice($missing_dest, 0, 50),
+                'unpublished_used_destinations' => array_slice($unpub_ids, 0, 50),
+                'missing_durations'             => array_slice($missing_dur, 0, 50),
+                'missing_prices'                => array_slice($missing_price, 0, 50),
+                'query_taxonomy_drift'          => array_slice($query_drift, 0, 20),
+            ],
+        ];
+    }
+
     public static function register_rest_routes(): void {
         if (!function_exists('register_rest_route')) { return; }
         $perm = [self::class, 'manageable'];
@@ -285,6 +459,10 @@ final class MAD4B_Catalog_Operations_Control_V1 {
             ['methods' => 'GET',  'callback' => static fn($r) => rest_ensure_response(self::audit_taxonomy_ancestor_closure((array) $r->get_params())), 'permission_callback' => $perm],
             ['methods' => 'POST', 'callback' => static function ($r) { $p = (array) $r->get_json_params(); $p['repair'] = true; return rest_ensure_response(self::audit_taxonomy_ancestor_closure($p)); }, 'permission_callback' => $perm],
         ]);
+        register_rest_route(self::NS, '/catalog-ops/tour-card-integrity', [
+            ['methods' => 'GET',  'callback' => static fn($r) => rest_ensure_response(self::audit_tour_card_integrity((array) $r->get_params())), 'permission_callback' => $perm],
+            ['methods' => 'POST', 'callback' => static function ($r) { $p = (array) $r->get_json_params(); $p['repair'] = true; return rest_ensure_response(self::audit_tour_card_integrity($p)); }, 'permission_callback' => $perm],
+        ]);
     }
 
     public static function register_ability_category(): void {
@@ -310,6 +488,8 @@ final class MAD4B_Catalog_Operations_Control_V1 {
             'mad4b/repair-jsf-destination-filters'   => ['Repair JSF Destination Filters', static fn($in = []) => self::audit_jsf_destination_filters(true, array_key_exists('dry_run', (array) $in) ? !empty($in['dry_run']) : true)],
             'mad4b/audit-taxonomy-ancestor-closure'  => ['Audit Taxonomy Ancestor Closure', static fn($in = []) => self::audit_taxonomy_ancestor_closure((array) $in)],
             'mad4b/repair-taxonomy-ancestor-closure' => ['Repair Taxonomy Ancestor Closure', static fn($in = []) => self::audit_taxonomy_ancestor_closure(array_merge((array) $in, ['repair' => true]))],
+            'mad4b/audit-tour-card-integrity'        => ['Audit Tour Card Integrity', static fn($in = []) => self::audit_tour_card_integrity((array) $in)],
+            'mad4b/repair-tour-card-integrity'       => ['Repair Tour Card Integrity', static fn($in = []) => self::audit_tour_card_integrity(array_merge((array) $in, ['repair' => true]))],
         ];
         foreach ($abilities as $name => $spec) {
             wp_register_ability($name, ['label' => $spec[0], 'category' => 'mad4b-catalog-ops', 'execute_callback' => $spec[1], 'permission_callback' => [self::class, 'manageable']]);
@@ -327,6 +507,7 @@ final class MAD4B_Catalog_Operations_Control_V1 {
         $s = self::get_service_activation();
         $j = self::audit_jsf_destination_filters(false, true);
         $i = self::audit_featured_images(['post_types' => ['tours-and-activities']]);
+        $c = self::audit_tour_card_integrity(['repair' => false, 'dry_run' => true]);
         echo '<div class="wrap"><h1>MAD4B Catalog &amp; Operations Control</h1><table class="widefat striped"><thead><tr><th>Subsystem</th><th>Status</th><th>Details</th></tr></thead><tbody>';
         echo '<tr><td>Destination Activation</td><td>Active</td><td>Continents: ' . count($d['active_continents']) . ', Countries: ' . count($d['active_countries']) . ', Governorates: ' . count($d['active_governorates']) . '</td></tr>';
         echo '<tr><td>Service Activation</td><td>Active</td><td>Services: ' . esc_html(implode(', ', $s['active_services'])) . '</td></tr>';
@@ -356,8 +537,10 @@ final class MAD4B_Catalog_Operations_Control_V1 {
             $res = self::audit_jsf_destination_filters(isset($assoc['repair']), $dry);
         } elseif ($sub === 'ancestor-closure') {
             $res = self::audit_taxonomy_ancestor_closure(['post_type' => $assoc['post-type'] ?? 'tours-and-activities', 'taxonomy' => $assoc['taxonomy'] ?? self::ALLOWED_JSF_TAX, 'repair' => isset($assoc['repair']), 'dry_run' => $dry]);
+        } elseif ($sub === 'tour-card-integrity') {
+            $res = self::audit_tour_card_integrity(['post_type' => $assoc['post-type'] ?? 'tours-and-activities', 'repair' => isset($assoc['repair']), 'dry_run' => $dry]);
         } else {
-            $res = ['destination_activation' => self::get_destination_activation(), 'service_activation' => self::get_service_activation(), 'jsf_filters' => self::audit_jsf_destination_filters(false, true), 'featured_images' => self::audit_featured_images(['post_types' => ['tours-and-activities']])];
+            $res = ['destination_activation' => self::get_destination_activation(), 'service_activation' => self::get_service_activation(), 'jsf_filters' => self::audit_jsf_destination_filters(false, true), 'featured_images' => self::audit_featured_images(['post_types' => ['tours-and-activities']]), 'tour_card_integrity' => self::audit_tour_card_integrity(['repair' => false, 'dry_run' => true])];
         }
         if (is_wp_error($res)) { WP_CLI::error($res->get_error_message()); }
         WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

@@ -19,6 +19,20 @@ def _seed_minimal_valid_repo(root: Path) -> None:
     (root / "wp-content/plugins/mad4b-wpml-taxonomy-parity/mad4b-wpml-taxonomy-parity.php").write_text(
         "<?php if (is_readable(__DIR__.'/includes/class-mad4b-taxonomy-ancestor-closure-v1.php')) { require_once __DIR__.'/includes/class-mad4b-taxonomy-ancestor-closure-v1.php'; }\n"
     )
+    (root / "wp-content/plugins/mad4b-site-control-plane/includes").mkdir(parents=True, exist_ok=True)
+    (root / "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php").write_text(
+        "<?php class MAD4B_SCP_Tour_Card_Integrity { const C=['tour_card_destinations_missing','tour_card_destination_unpublished','tour_card_duration_missing','tour_card_price_missing','tour_card_query_taxonomy_drift']; }\n"
+    )
+    (root / "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php").write_text(
+        "<?php $scope_rows['tour_card_integrity']=[];\n"
+    )
+    (root / "wp-content/plugins/mad4b-commerce/modules/commerce").mkdir(parents=True, exist_ok=True)
+    (root / "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-card-integrity-guard-v1.php").write_text(
+        "<?php class MAD4B_Tour_Card_Integrity_Guard_V1 { public static function boot(){ add_action('set_object_terms',[]); add_action('save_post_tours-and-activities',[]); $m='destination_public_status'; $t='duration-options'; } }\n"
+    )
+    (root / "wp-content/plugins/mad4b-commerce/mad4b-commerce.php").write_text(
+        "<?php if (is_readable(__DIR__.'/modules/commerce/mad4b-tour-card-integrity-guard-v1.php')) { require_once __DIR__.'/modules/commerce/mad4b-tour-card-integrity-guard-v1.php'; }\n"
+    )
 
 
 class ControlPlaneParityTests(unittest.TestCase):
@@ -63,6 +77,8 @@ class ControlPlaneParityTests(unittest.TestCase):
             joined = "\n".join(res["errors"])
             self.assertIn("mad4b-jsf-destination-activation-v1.php", joined)
             self.assertIn("class-mad4b-taxonomy-ancestor-closure-v1.php", joined)
+            self.assertIn("class-mad4b-scp-tour-card-integrity.php", joined)
+            self.assertIn("mad4b-tour-card-integrity-guard-v1.php", joined)
 
 
 if __name__ == "__main__":
