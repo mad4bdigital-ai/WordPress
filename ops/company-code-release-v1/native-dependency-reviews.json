@@ -1260,6 +1260,13 @@
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
     ]
   },
+  "a6fac8c6f0f4a37621517f25e9b31483bd7d57c316072bce8583f56acf2b0166": {
+    "reason": "Wave 26: expanded MAD4B_SCP_Options_Retention_Operations with wpml-design-backups and 4 exact expired_unix_ts (>24h) broker nonce categories preserving fresh nonces and active signing keys. Verified by hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+    ]
+  },
   "a76a01c4f9ba64c7386af004a28d48838fa8fa49bb19fe3dccde5b11fd2881ee": {
     "reason": "Reviewed native module 488-mad4b-property-intake-review-bridge-v1.php (mad4b_property_intake_review_bridge_v1::decide_locked) with dependency classes [actor_context, configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",

@@ -16,6 +16,11 @@ final class MAD4B_SCP_Options_Retention_Operations
         'asi-events' => ['prefix' => 'mad4b_asi_', 'keep_latest' => 50, 'mode' => 'prefix'],
         'wpallimport-sessions' => ['prefix' => '_wpallimport_session_', 'keep_latest' => 2, 'mode' => 'prefix'],
         'expired-transients' => ['prefix' => '_transient_timeout_', 'keep_latest' => 0, 'mode' => 'expired_transients'],
+        'wpml-design-backups' => ['prefix' => 'mad4b_wpml_design_backup_', 'keep_latest' => 10, 'mode' => 'prefix'],
+        'broker-registry-ssh-nonces' => ['prefix' => 'mad4b_broker_registry_ssh_status_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
+        'central-broker-heartbeat-nonces' => ['prefix' => 'mad4b_central_broker_heartbeat_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
+        'broker-exact-preflight-nonces' => ['prefix' => 'mad4b_broker_exact_ssh_preflight_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
+        'vps-broker-journal-nonces' => ['prefix' => 'mad4b_vps_broker_host_journal_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
     ];
 
     public static function boot(): void
@@ -50,6 +55,19 @@ final class MAD4B_SCP_Options_Retention_Operations
             $bytes = 0; $names = [];
             foreach ($rows as $r) { $bytes += (int)$r->bytes; if (count($names) < 5) $names[] = (string)$r->option_name; }
             return ['category' => $slug, 'mode' => 'expired_transients', 'keep_latest' => 0, 'total_rows' => count($rows), 'prune_count' => count($rows), 'prune_bytes' => $bytes, 'sample_names' => $names];
+        }
+        if ($cfg['mode'] === 'expired_unix_ts') {
+            $cutoff = time() - (int)($cfg['ttl_seconds'] ?? 86400);
+            $like = self::like_prefix($cfg['prefix']);
+            $total = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $like));
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT option_id, option_name, LENGTH(option_value) AS bytes FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value REGEXP '^[0-9]{10}$' AND CAST(option_value AS UNSIGNED) > 0 AND CAST(option_value AS UNSIGNED) < %d ORDER BY option_id ASC",
+                $like, $cutoff
+            ));
+            $rows = is_array($rows) ? $rows : [];
+            $bytes = 0; $names = [];
+            foreach ($rows as $r) { $bytes += (int)$r->bytes; if (count($names) < 5) $names[] = (string)$r->option_name; }
+            return ['category' => $slug, 'mode' => 'expired_unix_ts', 'prefix' => $cfg['prefix'], 'keep_latest' => 0, 'ttl_seconds' => (int)($cfg['ttl_seconds'] ?? 86400), 'total_rows' => $total, 'prune_count' => count($rows), 'prune_bytes' => $bytes, 'sample_names' => $names];
         }
         $like = self::like_prefix($cfg['prefix']);
         $rows = $wpdb->get_results($wpdb->prepare(
@@ -132,6 +150,20 @@ final class MAD4B_SCP_Options_Retention_Operations
                         $vName = '_transient_' . substr($tName, strlen('_transient_timeout_'));
                         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name IN (%s, %s)", $tName, $vName));
                         $del++; $rec += (int)$r->bytes; $remaining--;
+                    }
+                } elseif ($cfg['mode'] === 'expired_unix_ts') {
+                    $cutoff = time() - (int)($cfg['ttl_seconds'] ?? 86400);
+                    $rows = $wpdb->get_results($wpdb->prepare(
+                        "SELECT option_id, option_name, LENGTH(option_value) AS bytes FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value REGEXP '^[0-9]{10}$' AND CAST(option_value AS UNSIGNED) > 0 AND CAST(option_value AS UNSIGNED) < %d ORDER BY option_id ASC LIMIT %d",
+                        self::like_prefix($cfg['prefix']), $cutoff, $remaining
+                    ));
+                    $victims = is_array($rows) ? $rows : [];
+                    if (!empty($victims)) {
+                        $ids = [];
+                        foreach ($victims as $v) { $ids[] = (int)$v->option_id; $rec += (int)$v->bytes; }
+                        $idSql = implode(',', $ids);
+                        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_id IN ($idSql)");
+                        $del = count($ids); $remaining -= $del;
                     }
                 } else {
                     $rows = $wpdb->get_results($wpdb->prepare(
