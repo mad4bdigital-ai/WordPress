@@ -90,8 +90,10 @@ $expected=array(
  'mad4b/v1/admin/site-options/(?P<page>[a-z0-9_-]+)'=>array('GET','PATCH'),
  'mad4b/v1/admin/domain-policies'=>array('GET'),
  'mad4b/v1/admin/domain-policies/(?P<policy>[a-z0-9_-]+)'=>array('GET','PATCH'),
+ 'mad4b/v1/admin/options-retention'=>array('GET'),
+ 'mad4b/v1/admin/options-retention/prune'=>array('POST'),
 );
-check_company_rest(count($GLOBALS['tenant_routes'])===11,
+check_company_rest(count($GLOBALS['tenant_routes'])===13,
  'Unexpected dynamic native company endpoint count');
 foreach($expected as $route=>$methods){
  $roots=$GLOBALS['tenant_routes'][$route]??array();

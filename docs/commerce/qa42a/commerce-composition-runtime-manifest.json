@@ -2,77 +2,87 @@
   "schema": "mad4b.commerce-composition.release-snapshot.v1",
   "release_state": "lab_source_snapshot_not_production_authorized",
   "plugin_slug": "commerce-composition",
-  "source_count": 74,
+  "source_count": 84,
   "source_files": [
     {
-      "path": "bin/process-workflow-queue.php",
-      "sha256": "23f2e8032a3adf7f7ecb90e22b3e302051ad5ed3e26cf3e9fa9cbdd1893efd08",
-      "bytes": 878
+      "path": "CHANGELOG.md",
+      "bytes": 30925,
+      "sha256": "b6aaf91f8308f6934b4fa583fb72387f093fbe26536a082993308c63cbd2e4b9"
     },
     {
-      "path": "CHANGELOG.md",
-      "sha256": "b6aaf91f8308f6934b4fa583fb72387f093fbe26536a082993308c63cbd2e4b9",
-      "bytes": 30925
+      "path": "README.md",
+      "bytes": 41975,
+      "sha256": "996b6af40313c5dace6f7c95bd0eef111638d971495a82b06fae177ecec505c3"
+    },
+    {
+      "path": "bin/process-workflow-queue.php",
+      "bytes": 878,
+      "sha256": "23f2e8032a3adf7f7ecb90e22b3e302051ad5ed3e26cf3e9fa9cbdd1893efd08"
     },
     {
       "path": "composition.php",
-      "sha256": "3ef368f4dfd256e66893407ca1a146817ec7b249dc5f2a9e000bfafbec46992b",
-      "bytes": 10688
+      "bytes": 10688,
+      "sha256": "07f8d9288d4b9766f4e55fe3a52ea03c8520c7250b00cc89701a6f28010ad9c5"
+    },
+    {
+      "path": "includes/AccommodationPolicyComponent.php",
+      "bytes": 6834,
+      "sha256": "31579e4feede785d7e90a983d94dbbb1168eca491c8ac880c35de9ac987fe529"
     },
     {
       "path": "includes/Admin.php",
-      "sha256": "4c10395aef7187b968a874dc32d36b4dc8a81d21956844264a4a77441aac963b",
-      "bytes": 10352
+      "bytes": 10352,
+      "sha256": "4c10395aef7187b968a874dc32d36b4dc8a81d21956844264a4a77441aac963b"
     },
     {
       "path": "includes/Api.php",
-      "sha256": "b23a7c0ec4c41083f236515fc316ab9f67fd00a0fc4211a01228c1e1bcf9e557",
-      "bytes": 2435
+      "bytes": 2435,
+      "sha256": "b23a7c0ec4c41083f236515fc316ab9f67fd00a0fc4211a01228c1e1bcf9e557"
     },
     {
       "path": "includes/AutomationEvents.php",
-      "sha256": "d068e8263cd89f650bfe679a5ffcb86b35365e01dd270836ee9b8b0cd392d790",
-      "bytes": 8976
+      "bytes": 8976,
+      "sha256": "d068e8263cd89f650bfe679a5ffcb86b35365e01dd270836ee9b8b0cd392d790"
     },
     {
       "path": "includes/BindingStore.php",
-      "sha256": "06b1bfdb99aceee08741660f74d9f6ff00567a5c6e7cf56f0d3bb9dad94760c9",
-      "bytes": 5748
+      "bytes": 5748,
+      "sha256": "06b1bfdb99aceee08741660f74d9f6ff00567a5c6e7cf56f0d3bb9dad94760c9"
     },
     {
       "path": "includes/Channels.php",
-      "sha256": "f715c91f37d535423adcef4c072ccc5645c23a5b5884ba501e54f972134f49d4",
-      "bytes": 3537
+      "bytes": 3537,
+      "sha256": "f715c91f37d535423adcef4c072ccc5645c23a5b5884ba501e54f972134f49d4"
     },
     {
       "path": "includes/ClaimLedger.php",
-      "sha256": "c1d9e7a0a9c6e326dd9f8dca9360a6396eb2835c2cc6056d1034ffa5d7366001",
-      "bytes": 11205
+      "bytes": 11205,
+      "sha256": "c1d9e7a0a9c6e326dd9f8dca9360a6396eb2835c2cc6056d1034ffa5d7366001"
     },
     {
       "path": "includes/Classification.php",
-      "sha256": "a92a07a77aad55794673fbbecda4e2dbaaff334cc17cb66d9bbe8bf6f10b68a6",
-      "bytes": 5699
+      "bytes": 5699,
+      "sha256": "a92a07a77aad55794673fbbecda4e2dbaaff334cc17cb66d9bbe8bf6f10b68a6"
     },
     {
       "path": "includes/CommerceEngineDashboard.php",
-      "sha256": "3c4ee699c5d2c058617ff7277f181c25384440bf439c6a25e48fdd8c09f72b93",
-      "bytes": 8414
+      "bytes": 8414,
+      "sha256": "3c4ee699c5d2c058617ff7277f181c25384440bf439c6a25e48fdd8c09f72b93"
     },
     {
       "path": "includes/CommerceEngineInspector.php",
-      "sha256": "1ce55690cd1b11a7855e569f565c016b10b7d31bf346f845bfb3f7a34ada0530",
-      "bytes": 11136
+      "bytes": 11136,
+      "sha256": "1ce55690cd1b11a7855e569f565c016b10b7d31bf346f845bfb3f7a34ada0530"
     },
     {
       "path": "includes/CommerceTenantBindingAudit.php",
-      "sha256": "7635d2c7b8e3e89356e501577a04ad9d03e2ea223014d869c940b99b75e3752d",
-      "bytes": 4907
+      "bytes": 4907,
+      "sha256": "7635d2c7b8e3e89356e501577a04ad9d03e2ea223014d869c940b99b75e3752d"
     },
     {
       "path": "includes/CommercialExecutionPreflight.php",
-      "sha256": "b9fbb328d08c294b6e17a8eca12954552333b491f241df618bb484d8dfd945be",
-      "bytes": 10784
+      "bytes": 10784,
+      "sha256": "b9fbb328d08c294b6e17a8eca12954552333b491f241df618bb484d8dfd945be"
     },
     {
       "path": "includes/CommercialExternalChargeGate.php",
@@ -81,38 +91,53 @@
     },
     {
       "path": "includes/CommercialFinalQuoteLifecycle.php",
-      "sha256": "867d045a48cab78bcfa4f323362cbfe6965f8b31f3cef7b4d7c653692deab62e",
-      "bytes": 22305
+      "bytes": 22305,
+      "sha256": "867d045a48cab78bcfa4f323362cbfe6965f8b31f3cef7b4d7c653692deab62e"
     },
     {
       "path": "includes/CommercialQuoteEvidenceProbe.php",
-      "sha256": "81d322251ea3d334136f65f7bc6d94229c4a142a75783a1f8884e40416ee0d78",
-      "bytes": 12561
+      "bytes": 12561,
+      "sha256": "81d322251ea3d334136f65f7bc6d94229c4a142a75783a1f8884e40416ee0d78"
     },
     {
       "path": "includes/CommercialQuotePlan.php",
-      "sha256": "1b20431e1dd4c9100b7a0fe9c0f18121ada2bfeb8a8d671508086906153973e6",
-      "bytes": 10656
+      "bytes": 10656,
+      "sha256": "1b20431e1dd4c9100b7a0fe9c0f18121ada2bfeb8a8d671508086906153973e6"
     },
     {
       "path": "includes/CommercialQuoteReadiness.php",
-      "sha256": "df1be2720c1ddcd9aca52aad62a3b1d4ed3fdf80bb64d8faa44ade4d560e6bda",
-      "bytes": 14551
+      "bytes": 14551,
+      "sha256": "df1be2720c1ddcd9aca52aad62a3b1d4ed3fdf80bb64d8faa44ade4d560e6bda"
     },
     {
       "path": "includes/CompanyCommercePolicy.php",
-      "sha256": "13899011bc1aad470e5b017b82ac4692550016e120f8bef02d55cc7c50bcd33d",
-      "bytes": 25873
+      "bytes": 25873,
+      "sha256": "13899011bc1aad470e5b017b82ac4692550016e120f8bef02d55cc7c50bcd33d"
     },
     {
       "path": "includes/CompanyCommercePolicyRest.php",
-      "sha256": "6405ae154fc1ec623ec15be85507fa87cdd711b4281de8eec27d5d8a2fc29d24",
-      "bytes": 5243
+      "bytes": 5243,
+      "sha256": "6405ae154fc1ec623ec15be85507fa87cdd711b4281de8eec27d5d8a2fc29d24"
+    },
+    {
+      "path": "includes/CompanyLegalRules.php",
+      "bytes": 9896,
+      "sha256": "1e3f27f75e1625ff8e879554b72027f839329420aa07a29c9be7045fc9fbf0ce"
     },
     {
       "path": "includes/CompanyManagementRest.php",
-      "sha256": "c4034f2dad6146d23f12e6b491e20a0d22f5820b5bbe833f0f57d07dc57a3b5b",
-      "bytes": 38825
+      "bytes": 38825,
+      "sha256": "c4034f2dad6146d23f12e6b491e20a0d22f5820b5bbe833f0f57d07dc57a3b5b"
+    },
+    {
+      "path": "includes/CompanyPolicyLibrary.php",
+      "bytes": 218,
+      "sha256": "71fcce37e1b3978f91205c524e6b1a9aba8cbee69d5ea39e3f4a8b5809930698"
+    },
+    {
+      "path": "includes/CompanyPolicyLibraryCore.php",
+      "bytes": 30451,
+      "sha256": "2004cd6e8ae4832c59ed507fddf17483d953c90fb7d31077e51efb4a8028dbe8"
     },
     {
       "path": "includes/CompanyPolicyLibraryRest.php",
@@ -121,133 +146,138 @@
     },
     {
       "path": "includes/Composer.php",
-      "sha256": "09da25bff788f7f1e9c1fc5e387edf8da783ecc857fcb18a699bc424bc9010de",
-      "bytes": 9486
+      "bytes": 9486,
+      "sha256": "09da25bff788f7f1e9c1fc5e387edf8da783ecc857fcb18a699bc424bc9010de"
     },
     {
       "path": "includes/ConsentPolicySource.php",
-      "sha256": "6f5c0623ffff1e616741a3d51b4331b1f6f117b81db86530c3a54d62566b8096",
-      "bytes": 799
+      "bytes": 799,
+      "sha256": "6f5c0623ffff1e616741a3d51b4331b1f6f117b81db86530c3a54d62566b8096"
     },
     {
       "path": "includes/ContactBridge.php",
-      "sha256": "47dc506631783d14bf4a6160121d457d5c23a3fc5161c12aef650cac7d567c8d",
-      "bytes": 10744
+      "bytes": 10744,
+      "sha256": "47dc506631783d14bf4a6160121d457d5c23a3fc5161c12aef650cac7d567c8d"
     },
     {
       "path": "includes/ContactBridgeAdmin.php",
-      "sha256": "a1e875e2c9e8749d1453ad333a0ac16c8f2d7283168d4dfb6af80b844527101b",
-      "bytes": 4510
+      "bytes": 4510,
+      "sha256": "a1e875e2c9e8749d1453ad333a0ac16c8f2d7283168d4dfb6af80b844527101b"
     },
     {
       "path": "includes/ContactBridgeUi.php",
-      "sha256": "fdb9b415867b5ee3e74fa09797977dd35f0adf40c7e1de907a29d6525c4309c3",
-      "bytes": 4720
+      "bytes": 4720,
+      "sha256": "fdb9b415867b5ee3e74fa09797977dd35f0adf40c7e1de907a29d6525c4309c3"
     },
     {
       "path": "includes/FluentBinding.php",
-      "sha256": "88ebbb0889656ea5f5ddc2fe2a87d55c8a4527e10778afd69876f7e98af0b242",
-      "bytes": 5105
+      "bytes": 5105,
+      "sha256": "88ebbb0889656ea5f5ddc2fe2a87d55c8a4527e10778afd69876f7e98af0b242"
     },
     {
       "path": "includes/FluentBoardsTaskBridge.php",
-      "sha256": "7743fef0c5d3935ced517d473c8fe40df2020581923f06542f252d72af076c96",
-      "bytes": 17134
+      "bytes": 17134,
+      "sha256": "7743fef0c5d3935ced517d473c8fe40df2020581923f06542f252d72af076c96"
     },
     {
       "path": "includes/FluentCrmFeedBridge.php",
-      "sha256": "226d1cd7b91a7fb96fa18522315365f4b0424137d73139b2ba1690508d5476af",
-      "bytes": 6037
+      "bytes": 6037,
+      "sha256": "226d1cd7b91a7fb96fa18522315365f4b0424137d73139b2ba1690508d5476af"
     },
     {
       "path": "includes/FluentSubmissionAdapter.php",
-      "sha256": "bbd276b5817b231ad25738f676b028ca982ef4c462b28c91a369e35a495a93d1",
-      "bytes": 7930
+      "bytes": 7930,
+      "sha256": "bbd276b5817b231ad25738f676b028ca982ef4c462b28c91a369e35a495a93d1"
     },
     {
       "path": "includes/FormIntent.php",
-      "sha256": "c37f2120416c61f88b54e8e5574a2c341903946f8bf2e9d99d09fe43e1009c02",
-      "bytes": 2326
+      "bytes": 2326,
+      "sha256": "c37f2120416c61f88b54e8e5574a2c341903946f8bf2e9d99d09fe43e1009c02"
     },
     {
       "path": "includes/FormRouter.php",
-      "sha256": "2e8a50f78fe2d375de858476f735e463fc468ca0312342f636dd9eb46d8c45fa",
-      "bytes": 5841
+      "bytes": 5841,
+      "sha256": "2e8a50f78fe2d375de858476f735e463fc468ca0312342f636dd9eb46d8c45fa"
     },
     {
       "path": "includes/FormSchema.php",
-      "sha256": "ddfc8b2601575826f5df4708422cd7108b94303eda9e6a22f32fa2c5c560f4fc",
-      "bytes": 3568
+      "bytes": 3568,
+      "sha256": "ddfc8b2601575826f5df4708422cd7108b94303eda9e6a22f32fa2c5c560f4fc"
     },
     {
       "path": "includes/GuestConsentConfirmPage.php",
-      "sha256": "33ab180f37bac865380b116870ad6c3a950b1ad3c77b69378d324f5e60280f37",
-      "bytes": 4595
+      "bytes": 4595,
+      "sha256": "33ab180f37bac865380b116870ad6c3a950b1ad3c77b69378d324f5e60280f37"
     },
     {
       "path": "includes/GuestConsentProof.php",
-      "sha256": "ce704c84424707e32a1d0aa2427e82c3cb6084acb46a62add83c24c26d106089",
-      "bytes": 17466
+      "bytes": 17466,
+      "sha256": "ce704c84424707e32a1d0aa2427e82c3cb6084acb46a62add83c24c26d106089"
     },
     {
       "path": "includes/InquiryQualification.php",
-      "sha256": "1bab280d788e07250333f462d327366d1de6ce522f377e71f1fbb746213c134e",
-      "bytes": 13607
+      "bytes": 13607,
+      "sha256": "1bab280d788e07250333f462d327366d1de6ce522f377e71f1fbb746213c134e"
     },
     {
       "path": "includes/IntakeCaseApi.php",
-      "sha256": "f3988b860b42a76dcc82ca4c180f70e4cec988d3f489ec619f29c40bbbe7a9f7",
-      "bytes": 3760
+      "bytes": 3760,
+      "sha256": "f3988b860b42a76dcc82ca4c180f70e4cec988d3f489ec619f29c40bbbe7a9f7"
     },
     {
       "path": "includes/IntakeCaseRegistry.php",
-      "sha256": "365bcf221e41d27bbc5d0f2b1eec785f43c869df6a43642e94b4c7dc4b5e2b8a",
-      "bytes": 7930
+      "bytes": 7930,
+      "sha256": "365bcf221e41d27bbc5d0f2b1eec785f43c869df6a43642e94b4c7dc4b5e2b8a"
     },
     {
       "path": "includes/IntakeModePolicy.php",
-      "sha256": "7b61dc50c2d44b8298c8999f912f30159ede3e271fd7cb3888d44d7106a09bb4",
-      "bytes": 2833
+      "bytes": 2833,
+      "sha256": "7b61dc50c2d44b8298c8999f912f30159ede3e271fd7cb3888d44d7106a09bb4"
     },
     {
       "path": "includes/IntakeOrderDraft.php",
-      "sha256": "1977c8ad0fdfed2be31eb6f8a85fe3309892cea875e4b15136ef355db196c0b2",
-      "bytes": 8370
+      "bytes": 8370,
+      "sha256": "1977c8ad0fdfed2be31eb6f8a85fe3309892cea875e4b15136ef355db196c0b2"
     },
     {
       "path": "includes/Integration.php",
-      "sha256": "408a0126719b5f2f9e9e13b07df787236606a9cbfa6d421eb836923350b57960",
-      "bytes": 7824
+      "bytes": 7824,
+      "sha256": "408a0126719b5f2f9e9e13b07df787236606a9cbfa6d421eb836923350b57960"
+    },
+    {
+      "path": "includes/LifecycleAccess.php",
+      "bytes": 794,
+      "sha256": "00d5d24022c6899dd91b15c81f2e7ccc188286f63d4272d0bed1b4b1fbc1ba11"
     },
     {
       "path": "includes/LifecycleReadiness.php",
-      "sha256": "d83cd1344261f85826efad45b7a2f64f7aec1a880bacc26271af71c6ee48f854",
-      "bytes": 12084
+      "bytes": 12084,
+      "sha256": "d83cd1344261f85826efad45b7a2f64f7aec1a880bacc26271af71c6ee48f854"
     },
     {
       "path": "includes/MarketingConsentField.php",
-      "sha256": "cade2ff7c03d0294ce10192e7fe736b20a66eebbeeb0207f902f8c979281db03",
-      "bytes": 5439
+      "bytes": 5439,
+      "sha256": "cade2ff7c03d0294ce10192e7fe736b20a66eebbeeb0207f902f8c979281db03"
     },
     {
       "path": "includes/MarketingConsentTranslations.php",
-      "sha256": "4da979aae64d46cf24a929ffef9b9355d531dfc86d4c5b0ed6c3876529ef06b4",
-      "bytes": 2824
+      "bytes": 2824,
+      "sha256": "4da979aae64d46cf24a929ffef9b9355d531dfc86d4c5b0ed6c3876529ef06b4"
     },
     {
       "path": "includes/NativeCptOrderItemIdentity.php",
-      "sha256": "aaa6c785dde55af335efa706cd1c645da4093d40dd4a8ca44ed1710d8c981bcc",
-      "bytes": 3193
+      "bytes": 3193,
+      "sha256": "aaa6c785dde55af335efa706cd1c645da4093d40dd4a8ca44ed1710d8c981bcc"
     },
     {
       "path": "includes/NativeOrderItemIdentityResolver.php",
-      "sha256": "dce6fd931867ba50e466f3a1fb3d9ef4b11f57a976fc7225a2fdd9545439affa",
-      "bytes": 10181
+      "bytes": 10181,
+      "sha256": "dce6fd931867ba50e466f3a1fb3d9ef4b11f57a976fc7225a2fdd9545439affa"
     },
     {
       "path": "includes/PolicyStore.php",
-      "sha256": "7c9760dafd31981500e87fd52a5c1f07e33088cf516ae49bbad03b29fa0abe96",
-      "bytes": 4386
+      "bytes": 4386,
+      "sha256": "7c9760dafd31981500e87fd52a5c1f07e33088cf516ae49bbad03b29fa0abe96"
     },
     {
       "path": "includes/PropertyUnitSourceCertification.php",
@@ -256,123 +286,143 @@
     },
     {
       "path": "includes/RateProvenance.php",
-      "sha256": "232cf4d053c1945cd15072693b24e99f290096b362c20f65f86a3c87218458c3",
-      "bytes": 2768
+      "bytes": 2768,
+      "sha256": "232cf4d053c1945cd15072693b24e99f290096b362c20f65f86a3c87218458c3"
     },
     {
       "path": "includes/RelationProvenance.php",
-      "sha256": "b9b488c602b9ae043ecf083c6a5fc76962e70ce0abb2fecd2858a4363185d711",
-      "bytes": 3435
+      "bytes": 3435,
+      "sha256": "b9b488c602b9ae043ecf083c6a5fc76962e70ce0abb2fecd2858a4363185d711"
+    },
+    {
+      "path": "includes/RequestAdvanceAccounting.php",
+      "bytes": 5683,
+      "sha256": "a614945d36986318321b92bc43ba271c3ef19c4b25db5d1cb6475d7c656ac1c3"
+    },
+    {
+      "path": "includes/RequestAdvancePayments.php",
+      "bytes": 76253,
+      "sha256": "682e59d2711979c66ed93c56cb08eec5d683492fead4b5681634fa7c82eb770c"
     },
     {
       "path": "includes/RequestBasket.php",
-      "sha256": "0862084bc19fd9a8f6cfc4e9eae23f5db4a433f9c21990213092b2d567aa9b0e",
-      "bytes": 5020
+      "bytes": 5020,
+      "sha256": "0862084bc19fd9a8f6cfc4e9eae23f5db4a433f9c21990213092b2d567aa9b0e"
     },
     {
       "path": "includes/RequestBasketView.php",
-      "sha256": "ceacc2bd366275cf82f116c400ffcac4df9fddf9ddf51be99d86da9e9f96e9b8",
-      "bytes": 4468
+      "bytes": 4468,
+      "sha256": "ceacc2bd366275cf82f116c400ffcac4df9fddf9ddf51be99d86da9e9f96e9b8"
     },
     {
       "path": "includes/RequestCheckout.php",
-      "sha256": "517467b36894cdf229bdf483bd996aa893fa62553c66a488059839863b41eb35",
-      "bytes": 14335
+      "bytes": 14335,
+      "sha256": "517467b36894cdf229bdf483bd996aa893fa62553c66a488059839863b41eb35"
     },
     {
       "path": "includes/RequestCheckoutController.php",
-      "sha256": "5511018793f781440e2aa1024f2b49cc40825bb7a8b1408060b19b577dd63a62",
-      "bytes": 5312
+      "bytes": 5312,
+      "sha256": "5511018793f781440e2aa1024f2b49cc40825bb7a8b1408060b19b577dd63a62"
     },
     {
       "path": "includes/RequestContactEvidence.php",
-      "sha256": "19ff71b65399b32400682eac7c5ad9cef6693605ae310c8666da96ca5e19c827",
-      "bytes": 5483
+      "bytes": 5483,
+      "sha256": "19ff71b65399b32400682eac7c5ad9cef6693605ae310c8666da96ca5e19c827"
     },
     {
       "path": "includes/RequestIntake.php",
-      "sha256": "64a2821830fe9f76fcc5adf0218ba4c3768e92c46ad4faa5be3de08f97fd4cb3",
-      "bytes": 6549
+      "bytes": 6549,
+      "sha256": "64a2821830fe9f76fcc5adf0218ba4c3768e92c46ad4faa5be3de08f97fd4cb3"
+    },
+    {
+      "path": "includes/RequestLifecycle.php",
+      "bytes": 48512,
+      "sha256": "aba3ac7e44f766751c74f002b8756d5c0d91ec8ba285a8f432838aa20abb9b77"
     },
     {
       "path": "includes/RequestReview.php",
-      "sha256": "4f118279ab4558b6f1b0e894eae7e34a0784c47371d18b722a765f1b9776aee7",
-      "bytes": 13597
+      "bytes": 13597,
+      "sha256": "4f118279ab4558b6f1b0e894eae7e34a0784c47371d18b722a765f1b9776aee7"
     },
     {
       "path": "includes/RequestReviewAdmin.php",
-      "sha256": "feafc43b35454a246efd7fa01014c6670f71eadefc728c751b0858cc7726fe52",
-      "bytes": 18695
+      "bytes": 18718,
+      "sha256": "d2f5d7e3d005d9c3f0888bba1fccb112fbc7043f62d66d975bd0a9c8fb1d5325"
     },
     {
       "path": "includes/RequestReviewApi.php",
-      "sha256": "898ec4c42da906481b6b16654c3e91083ccfd4799a13ba5811c2c82c6d80ad3d",
-      "bytes": 6875
+      "bytes": 6875,
+      "sha256": "898ec4c42da906481b6b16654c3e91083ccfd4799a13ba5811c2c82c6d80ad3d"
+    },
+    {
+      "path": "includes/RequestSharingProjection.php",
+      "bytes": 17279,
+      "sha256": "b15f76d15846b32dcec78ed817280dfec5e0a5fecf6911cda950e37a159dc34e"
     },
     {
       "path": "includes/RequestSupplierReadiness.php",
-      "sha256": "b7f9bba7f5efea066fd1c726eaa9541d72ed27639e63707df8611f094fc9a776",
-      "bytes": 7027
+      "bytes": 7027,
+      "sha256": "b7f9bba7f5efea066fd1c726eaa9541d72ed27639e63707df8611f094fc9a776"
     },
     {
       "path": "includes/ServiceProductIdentity.php",
-      "sha256": "b286a8bd517794101c257907a772cffb15032c7397d29683c098ca098b209508",
-      "bytes": 7020
+      "bytes": 7020,
+      "sha256": "b286a8bd517794101c257907a772cffb15032c7397d29683c098ca098b209508"
+    },
+    {
+      "path": "includes/SingleFluentPaymentRouter.php",
+      "bytes": 28242,
+      "sha256": "2b44d40109e5e2c2dae44c3df1c0c9c6875ce5bc82e9f7b15bc5db416dbff02a"
     },
     {
       "path": "includes/SourceClassifier.php",
-      "sha256": "7956a2dceb3d1fa7c48ad5c7b20c4bc0dca8304c90a65c1e3356fcec7caf04a6",
-      "bytes": 2496
+      "bytes": 2496,
+      "sha256": "7956a2dceb3d1fa7c48ad5c7b20c4bc0dca8304c90a65c1e3356fcec7caf04a6"
     },
     {
       "path": "includes/SubmissionContext.php",
-      "sha256": "190a11ec21561b0fb5d293817e28b6cb2d918575d2fa3e86d517ce3938e94aaf",
-      "bytes": 6127
+      "bytes": 6127,
+      "sha256": "190a11ec21561b0fb5d293817e28b6cb2d918575d2fa3e86d517ce3938e94aaf"
     },
     {
       "path": "includes/SubmissionProvenance.php",
-      "sha256": "64d9214e3bcbbdb6fb22e66de5d3fd30aca9e1bb05d5d7c8c58242b7e056bf06",
-      "bytes": 1447
+      "bytes": 1447,
+      "sha256": "64d9214e3bcbbdb6fb22e66de5d3fd30aca9e1bb05d5d7c8c58242b7e056bf06"
     },
     {
       "path": "includes/TourRateEligibility.php",
-      "sha256": "cf2afc9837d6fd216fcc00e29d0e9d9178dbbd6b6d65408d58d19365fbc05741",
-      "bytes": 6017
+      "bytes": 6017,
+      "sha256": "cf2afc9837d6fd216fcc00e29d0e9d9178dbbd6b6d65408d58d19365fbc05741"
     },
     {
       "path": "includes/TourRateResolution.php",
-      "sha256": "60bc692dba7f9a3048dab40543bb8bd9b5bd76b8c88f41510fe84ec11464173f",
-      "bytes": 2808
+      "bytes": 2831,
+      "sha256": "e1ee7e461f3d1344448b7c38b5ed3361bc60059ecf75b06e19a639672605013d"
     },
     {
       "path": "includes/WordPressMailTransport.php",
-      "sha256": "a682954828e9bd682d39373e3f6c229ea08a9fb542a875cb376c83b0f9734fb8",
-      "bytes": 2590
+      "bytes": 2590,
+      "sha256": "a682954828e9bd682d39373e3f6c229ea08a9fb542a875cb376c83b0f9734fb8"
     },
     {
       "path": "includes/WorkflowActions.php",
-      "sha256": "e3ae0b28c5a6cf6c2785e13514a91e28cd5589d1e32832070ec54f71ac901b8b",
-      "bytes": 6218
+      "bytes": 6218,
+      "sha256": "e3ae0b28c5a6cf6c2785e13514a91e28cd5589d1e32832070ec54f71ac901b8b"
     },
     {
       "path": "includes/WorkflowApi.php",
-      "sha256": "490c1bc19db4caba8e4a78439b0368622c6a55abbc27a6ee239e158210e70c73",
-      "bytes": 1984
+      "bytes": 1984,
+      "sha256": "490c1bc19db4caba8e4a78439b0368622c6a55abbc27a6ee239e158210e70c73"
     },
     {
       "path": "includes/WorkflowJobs.php",
-      "sha256": "ce5b94da5dde6018583f9755c0a613f5b0d25b9b29b03cafc6d6a61085209dd5",
-      "bytes": 14481
+      "bytes": 14481,
+      "sha256": "ce5b94da5dde6018583f9755c0a613f5b0d25b9b29b03cafc6d6a61085209dd5"
     },
     {
       "path": "includes/WorkflowJobsApi.php",
-      "sha256": "5b8ca74cb58a7a1a436a5b94bf52085852c602f5827c5fc8bb909ac7286a7d62",
-      "bytes": 3764
-    },
-    {
-      "path": "README.md",
-      "sha256": "996b6af40313c5dace6f7c95bd0eef111638d971495a82b06fae177ecec505c3",
-      "bytes": 41975
+      "bytes": 3764,
+      "sha256": "5b8ca74cb58a7a1a436a5b94bf52085852c602f5827c5fc8bb909ac7286a7d62"
     }
   ],
   "evidence": "QA42A VPS PHP + GitHub SHA match",
