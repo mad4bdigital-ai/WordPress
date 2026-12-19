@@ -206,7 +206,7 @@ add_action('plugins_loaded',[MAD4B_Native_Cruise_Commercial_Dependencies_Loader_
 // Full commercial providers retain their original actor, receipt and source checks.
 require_once __DIR__.'/modules/commerce/native-package-commercial-loader-v1.php';
 add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'bootPolicy'],8);
-require_once __DIR__.'/modules/commerce/native-pricing-admin-loader-v1.php';
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php'; }
 add_action('plugins_loaded',[MAD4B_Native_Pricing_Admin_Loader_V1::class,'boot'],11);
 add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'boot'],33);
 
@@ -214,7 +214,7 @@ add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'b
 require_once __DIR__.'/modules/presentation/tour-widget-controls.php';
 
 // Site-neutral JetEngine tour-rates listing wrapper class compatibility.
-require_once __DIR__.'/modules/presentation/shared-tour-rate-template-class-compat-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/shared-tour-rate-template-class-compat-v1.php')) { require_once __DIR__ . '/modules/presentation/shared-tour-rate-template-class-compat-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) {
     require_once __DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php';
 }
