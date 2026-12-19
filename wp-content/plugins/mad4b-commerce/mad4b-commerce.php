@@ -47,7 +47,7 @@ add_action('plugins_loaded', static function (): void {
 
 // Recover missing shortcode owners even when a partial legacy MU router exists.
 if (is_readable(__DIR__ . '/modules/commerce/native-seasonal-offer-loader.php')) { require_once __DIR__ . '/modules/commerce/native-seasonal-offer-loader.php'; }
-add_action('plugins_loaded', 'mad4b_commerce_load_native_offer_shortcode_components', 8);
+if (function_exists('mad4b_commerce_load_native_offer_shortcode_components')) { add_action('plugins_loaded', 'mad4b_commerce_load_native_offer_shortcode_components', 8); }
 if (class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) { add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class, 'load_adaptive_policy_projection'], 9); }
 // Request-local presentation owner, without requiring the legacy MU bootstrap.
 if (class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) { add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class, 'load_tour_css_stability'], 15); }
