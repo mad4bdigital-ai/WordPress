@@ -115,4 +115,10 @@ $GLOBALS['_meta'][12] = [];
 $r3 = shared_lab_tour_price_resolve_uncached(12, '2026-12-19');
 assert($r3['status'] === 'unavailable', 'Case 3 expected unavailable');
 
+// Case 4: Fail-closed when company profit policy is inactive/missing => never expose raw cost
+$GLOBALS['_profit_policy'] = new WP_Error('global_profit_requires_exactly_one_active_company_policy');
+$GLOBALS['_meta'][13] = ['tour_start_cost' => '100', 'tour_cost_currency' => 'USD', 'tour_cost_basis' => 'per_person'];
+$r4 = shared_lab_tour_price_resolve_uncached(13, '2026-12-19');
+assert($r4['status'] === 'unavailable', 'Case 4 expected fail-closed unavailable when profit policy missing');
+
 echo "TOUR_COST_DYNAMIC_PRICING_HERMETIC_OK\n";

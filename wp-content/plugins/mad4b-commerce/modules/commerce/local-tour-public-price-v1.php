@@ -60,24 +60,20 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
  if ($basis === '') $basis = (string)($mapping['basis'] ?? 'per_person');
 
  // Step 1: Apply tenant-wide company profit policy (MAD4B_Company_Global_Profit_V1).
- $after_profit = $cost;
- $profit_meta = ['applied' => false, 'kind' => 'none', 'percent' => 0];
- if (class_exists('MAD4B_Company_Global_Profit_V1', false)) {
-  $policy = MAD4B_Company_Global_Profit_V1::current();
-  if (!is_wp_error($policy) && is_array($policy)) {
-   $minor = (int)round($cost * 100);
-   $preview = MAD4B_Company_Global_Profit_V1::preview($minor, $cost_currency);
-   if (!is_wp_error($preview) && !empty($preview['indicative_selling_price_minor'])) {
-    $after_profit = round(((int)$preview['indicative_selling_price_minor']) / 100, 2);
-    $profit_meta = [
-     'applied' => true,
-     'kind' => (string)($policy['kind'] ?? ''),
-     'percent' => (int)($policy['percent'] ?? 0),
-     'rule_id' => (string)($policy['rule_id'] ?? ''),
-    ];
-   }
-  }
- }
+ // Fail-closed: never expose raw tour_start_cost if no active company profit policy is configured.
+ if (!class_exists('MAD4B_Company_Global_Profit_V1', false)) return null;
+ $policy = MAD4B_Company_Global_Profit_V1::current();
+ if (is_wp_error($policy) || !is_array($policy)) return null;
+ $minor = (int)round($cost * 100);
+ $preview = MAD4B_Company_Global_Profit_V1::preview($minor, $cost_currency);
+ if (is_wp_error($preview) || empty($preview['indicative_selling_price_minor'])) return null;
+ $after_profit = round(((int)$preview['indicative_selling_price_minor']) / 100, 2);
+ $profit_meta = [
+  'applied' => true,
+  'kind' => (string)($policy['kind'] ?? ''),
+  'percent' => (int)($policy['percent'] ?? 0),
+  'rule_id' => (string)($policy['rule_id'] ?? ''),
+ ];
 
  // Step 2: Apply enabled dynamic dimensions (tour_type + package_level) according to company settings.
  $selling = $after_profit;
