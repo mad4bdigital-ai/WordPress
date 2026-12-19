@@ -215,3 +215,6 @@ require_once __DIR__.'/modules/presentation/tour-widget-controls.php';
 
 // Site-neutral JetEngine tour-rates listing wrapper class compatibility.
 require_once __DIR__.'/modules/presentation/shared-tour-rate-template-class-compat-v1.php';
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) {
+    require_once __DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php';
+}

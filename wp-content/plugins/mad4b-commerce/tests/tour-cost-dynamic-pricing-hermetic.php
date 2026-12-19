@@ -121,4 +121,15 @@ $GLOBALS['_meta'][13] = ['tour_start_cost' => '100', 'tour_cost_currency' => 'US
 $r4 = shared_lab_tour_price_resolve_uncached(13, '2026-12-19');
 assert($r4['status'] === 'unavailable', 'Case 4 expected fail-closed unavailable when profit policy missing');
 
+// Case 5: Per-tour profit override (markup 35%) supersedes company policy
+$GLOBALS['_opts']['mad4b_dynamic_dimension_markup_v1'] = [];
+$GLOBALS['_meta'][14] = [
+    'tour_start_cost' => '100', 'tour_cost_currency' => 'USD', 'tour_cost_basis' => 'per_person',
+    'tour_profit_override_mode' => 'markup_percent', 'tour_profit_override_percent' => '35',
+];
+$r5 = shared_lab_tour_price_resolve_uncached(14, '2026-12-19');
+assert($r5['status'] === 'available' && $r5['source'] === 'dynamic_cost_mapping', 'Case 5 status/source');
+assert(abs($r5['best']['final'] - 135.00) < 0.001, 'Case 5 expected 135.00');
+assert(($r5['best']['profit_policy']['scope'] ?? '') === 'tour', 'Case 5 expected tour scope');
+
 echo "TOUR_COST_DYNAMIC_PRICING_HERMETIC_OK\n";

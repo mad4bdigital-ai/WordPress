@@ -38,6 +38,25 @@ function mad4b_tour_cost_active_mapping_v1(): ?array {
  * Compute dynamic selling price from the mapped tour start cost + company profit policy + enabled dynamic dimensions.
  * Read-only; returns null when the tour has no valid mapped cost so legacy start_price fallback stays intact.
  */
+
+function mad4b_tour_profit_policy_resolve_v1(int $tour_id): ?array {
+ $mode = trim((string)get_post_meta($tour_id, 'tour_profit_override_mode', true));
+ $raw_pct = get_post_meta($tour_id, 'tour_profit_override_percent', true);
+ if (in_array($mode, ['target_margin_percent', 'markup_percent'], true) && is_numeric($raw_pct)) {
+  $pct = (int)round((float)$raw_pct);
+  if ($pct >= 0 && $pct <= 80) {
+   return ['scope' => 'tour', 'kind' => $mode, 'percent' => $pct, 'rule_id' => 'tour-override:' . $tour_id];
+  }
+ }
+ if (!class_exists('MAD4B_Company_Global_Profit_V1', false)) return null;
+ $policy = MAD4B_Company_Global_Profit_V1::current();
+ if (is_wp_error($policy) || !is_array($policy)) return null;
+ $kind = (string)($policy['kind'] ?? '');
+ $pct = $policy['percent'] ?? null;
+ if (!in_array($kind, ['target_margin_percent', 'markup_percent'], true) || !is_int($pct) || $pct < 0 || $pct > 80) return null;
+ return ['scope' => 'company', 'kind' => $kind, 'percent' => $pct, 'rule_id' => (string)($policy['rule_id'] ?? 'company-global-profit-v1')];
+}
+
 function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_term_id = null): ?array {
  $mapping = mad4b_tour_cost_active_mapping_v1();
  if (!$mapping) return null;
@@ -59,20 +78,24 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
  $basis = $basis_field !== '' ? trim((string)get_post_meta($tour_id, $basis_field, true)) : '';
  if ($basis === '') $basis = (string)($mapping['basis'] ?? 'per_person');
 
- // Step 1: Apply tenant-wide company profit policy (MAD4B_Company_Global_Profit_V1).
- // Fail-closed: never expose raw tour_start_cost if no active company profit policy is configured.
- if (!class_exists('MAD4B_Company_Global_Profit_V1', false)) return null;
- $policy = MAD4B_Company_Global_Profit_V1::current();
- if (is_wp_error($policy) || !is_array($policy)) return null;
+ // Step 1: Apply effective profit policy (per-tour override > company global > fail-closed).
+ $policy = mad4b_tour_profit_policy_resolve_v1($tour_id);
+ if ($policy === null) return null;
  $minor = (int)round($cost * 100);
- $preview = MAD4B_Company_Global_Profit_V1::preview($minor, $cost_currency);
- if (is_wp_error($preview) || empty($preview['indicative_selling_price_minor'])) return null;
- $after_profit = round(((int)$preview['indicative_selling_price_minor']) / 100, 2);
+ $pct = (int)$policy['percent'];
+ $kind = (string)$policy['kind'];
+ $den = $kind === 'target_margin_percent' ? (100 - $pct) : 100;
+ if ($den <= 0) return null;
+ $num = $minor * ($kind === 'target_margin_percent' ? 100 : (100 + $pct));
+ $after_profit_minor = intdiv($num + $den - 1, $den);
+ if ($after_profit_minor <= 0) return null;
+ $after_profit = round($after_profit_minor / 100, 2);
  $profit_meta = [
   'applied' => true,
-  'kind' => (string)($policy['kind'] ?? ''),
-  'percent' => (int)($policy['percent'] ?? 0),
-  'rule_id' => (string)($policy['rule_id'] ?? ''),
+  'scope' => (string)$policy['scope'],
+  'kind' => $kind,
+  'percent' => $pct,
+  'rule_id' => (string)$policy['rule_id'],
  ];
 
  // Step 2: Apply enabled dynamic dimensions (tour_type + package_level) according to company settings.
