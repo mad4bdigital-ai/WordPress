@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.75
+ * Version: 0.2.76
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -365,6 +365,8 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-rates-native-lazy.php'))
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-optional-excursion-schedule-v1.php') && !class_exists('MAD4B_Optional_Excursion_Schedule_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-optional-excursion-schedule-v1.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('422-mad4b-destination-card-integrity.php') && !function_exists('mad4b_card_integrity_locale')) require_once __DIR__.'/modules/presentation/mu-batch/422-mad4b-destination-card-integrity.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-ui-source-parity-20261106.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-ui-source-parity-20261106.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-responsive-presentation.php')) require_once __DIR__.'/modules/services/mad4b-responsive-presentation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('199-mad4b-client-header-and-tour-toc.php')) require_once __DIR__.'/modules/compat/199-mad4b-client-header-and-tour-toc.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('header-control-appearance.php')) require_once __DIR__.'/modules/compat/header-control-appearance.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-form6-submission-mode-v1.php') && !class_exists('MAD4B_Tour_Form6_Submission_Mode_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-form6-submission-mode-v1.php';
 
