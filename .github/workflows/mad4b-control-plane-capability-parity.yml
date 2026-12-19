@@ -1,0 +1,74 @@
+name: MAD4B Control Plane & Capability Parity Gate
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-*/**'
+      - 'wp-content/mu-plugins/mad4b-jsf-destination-activation-v1.php'
+      - 'tools/verify_control_plane_capability_parity.py'
+      - 'tools/test_verify_control_plane_capability_parity.py'
+      - 'tests/mad4b-jsf-destination-activation-hermetic.php'
+      - 'tests/mad4b-taxonomy-ancestor-closure-hermetic.php'
+      - '.github/workflows/mad4b-control-plane-capability-parity.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  control-plane-capability-parity:
+    name: Control Plane Capability Parity (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: PHP syntax lint across control planes, bridges, and destination/taxonomy runtime
+        run: |
+          set -euo pipefail
+          for f in \
+            wp-content/mu-plugins/mad4b-jsf-destination-activation-v1.php \
+            wp-content/plugins/mad4b-wpml-taxonomy-parity/mad4b-wpml-taxonomy-parity.php \
+            wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-taxonomy-ancestor-closure-v1.php; do
+            php -l "$f"
+          done
+          while IFS= read -r f; do
+            php -l "$f"
+          done < <(find wp-content/plugins -maxdepth 4 \( -name '*-control-v*.php' -o -name '*-control-bridge.php' -o -name '*-abilities.php' \) ! -path '*/tests/*' | sort)
+      - name: Enforce preventive control-plane surface, permission, loader, and runtime invariants
+        run: |
+          set -euo pipefail
+          python3 tools/verify_control_plane_capability_parity.py --strict --report /tmp/mad4b-control-plane-parity.json
+          python3 -m unittest tools/test_verify_control_plane_capability_parity.py -v
+      - name: Run hermetic PHP contracts for control planes, JSF activation, and ancestor closure
+        run: |
+          set -euo pipefail
+          php wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php
+          php wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php
+          php tests/mad4b-jsf-destination-activation-hermetic.php
+          php tests/mad4b-taxonomy-ancestor-closure-hermetic.php
+      - name: Upload control-plane parity report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mad4b-control-plane-parity-php${{ matrix.php }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: /tmp/mad4b-control-plane-parity.json
+          if-no-files-found: error
