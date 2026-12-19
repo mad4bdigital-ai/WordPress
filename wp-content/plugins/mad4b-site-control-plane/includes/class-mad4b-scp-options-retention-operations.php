@@ -42,6 +42,14 @@ final class MAD4B_SCP_Options_Retention_Operations
         return current_user_can('mad4b_manage_company_operations') || current_user_can('manage_options');
     }
 
+    private static function purge_wp_option_cache(array $names): void
+    {
+        if (!function_exists('wp_cache_delete') || empty($names)) return;
+        foreach ($names as $n) wp_cache_delete((string)$n, 'options');
+        wp_cache_delete('alloptions', 'options');
+        wp_cache_delete('notoptions', 'options');
+    }
+
     private static function like_prefix(string $prefix): string
     {
         global $wpdb;
@@ -161,6 +169,7 @@ final class MAD4B_SCP_Options_Retention_Operations
                         $tName = (string)$r->option_name;
                         $vName = '_transient_' . substr($tName, strlen('_transient_timeout_'));
                         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name IN (%s, %s)", $tName, $vName));
+                        self::purge_wp_option_cache([$tName, $vName]);
                         $del++; $rec += (int)$r->bytes; $remaining--;
                     }
                 } elseif ($cfg['mode'] === 'expired_unix_ts') {
@@ -171,10 +180,11 @@ final class MAD4B_SCP_Options_Retention_Operations
                     ));
                     $victims = is_array($rows) ? $rows : [];
                     if (!empty($victims)) {
-                        $ids = [];
-                        foreach ($victims as $v) { $ids[] = (int)$v->option_id; $rec += (int)$v->bytes; }
+                        $ids = []; $vNames = [];
+                        foreach ($victims as $v) { $ids[] = (int)$v->option_id; $vNames[] = (string)$v->option_name; $rec += (int)$v->bytes; }
                         $idSql = implode(',', $ids);
                         $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_id IN ($idSql)");
+                        self::purge_wp_option_cache($vNames);
                         $del = count($ids); $remaining -= $del;
                     }
                 } else {
@@ -189,10 +199,11 @@ final class MAD4B_SCP_Options_Retention_Operations
                     }
                     $victims = array_slice($rows, $keep, $remaining);
                     if (!empty($victims)) {
-                        $ids = [];
-                        foreach ($victims as $v) { $ids[] = (int)$v->option_id; $rec += (int)$v->bytes; }
+                        $ids = []; $vNames = [];
+                        foreach ($victims as $v) { $ids[] = (int)$v->option_id; $vNames[] = (string)$v->option_name; $rec += (int)$v->bytes; }
                         $idSql = implode(',', $ids);
                         $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_id IN ($idSql)");
+                        self::purge_wp_option_cache($vNames);
                         $del = count($ids); $remaining -= $del;
                     }
                 }

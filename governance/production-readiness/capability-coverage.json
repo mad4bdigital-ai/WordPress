@@ -10812,6 +10812,63 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "coverage_reuse_rationale": "Existing WordPress governance, platform option safety, and security capability controls apply; no live site authority is granted."
+    },
+    {
+      "id": "ability:mad4b/large-option-store-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only large-option-store status ability enforcing mad4b_manage_company_operations capability and inspecting allowlisted managed options with zero writes. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and read-only inspection controls apply; no secret exposure or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/large-option-store-migrate",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed large-option-store migration ability enforcing mad4b_manage_company_operations capability, dry-run default, strict allowlisted option list, DB GET_LOCK, SHA-256 readback verification, and Redis/object-cache invalidation. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and bounded execution controls apply; no arbitrary option deletion or production authorization is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-large-option-store-operations.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed MAD4B_SCP_Large_Option_Store_Operations service providing transparent InnoDB large-option offload, native read/write/remove API, added_option offload guard, table-missing fail-safe, and object-cache invalidation under mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress governance, platform option safety, and security capability controls apply; no live site authority is granted."
     }
   ],
   "lifecycle": [],
@@ -37810,6 +37867,69 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
       "review_rationale": "Expanded allowlisted domain policy registries for flat-prefix dynamic pricing, destination activation, brand/media/legal, content/SEO, and hub/performance policies under existing capability and validation gates. Verified by hermetic PHP test; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php",
+      "source_blob_sha": "f06da6563797e9fd50a995c32d717c1feba83bd4",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/company-communication-policy-rest-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Appended additive boot wiring for MAD4B_SCP_Large_Option_Store_Operations alongside existing company operations policy services without weakening permission checks. Verified by hermetic PHP tests; CI source review only.",
+      "prior_source_blob_sha": "662c5b9e2586bf82f6e555185fb017838f5fb34c"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "source_blob_sha": "24e4c2a7f7fd944a70f52ffecad7190c0ee3157c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Expanded allowlisted wp_options retention categories to 20 with contains-filter guard and Redis/object-cache invalidation after bounded prune deletes. Verified by hermetic PHP test; CI source review only.",
+      "prior_source_blob_sha": "d0f8ffd41e5cd43b2f03bc3efb6f8b3731bc98a4"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-large-option-store-operations.php",
+      "source_blob_sha": "6ab4c1f24e0f0f24a17319581a05a45d92b8c8a0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Added MAD4B_SCP_Large_Option_Store_Operations managing 22 verified raw_sql_hits=0 operational options in dedicated InnoDB table with SHA-256 readback, added_option guard, table-missing fail-safe, native read/write/remove API, and Redis/object-cache invalidation. Verified by hermetic PHP test; CI source review only."
     }
   ],
   "code_change_rules": {

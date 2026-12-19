@@ -86,14 +86,24 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         else unset(self::$cache[$opt]);
     }
 
+    private static function purge_wp_option_cache(string $opt): void
+    {
+        if (!function_exists('wp_cache_delete')) return;
+        wp_cache_delete($opt, 'options');
+        wp_cache_delete('alloptions', 'options');
+        wp_cache_delete('notoptions', 'options');
+    }
+
     public static function intercept_get($pre, string $opt)
     {
         if ($pre !== false || !self::is_ready()) return $pre;
         if (array_key_exists($opt, self::$cache)) return self::$cache[$opt];
         global $wpdb;
         $table = self::table_name();
+        $prevSup = method_exists($wpdb, 'suppress_errors') ? $wpdb->suppress_errors(true) : null;
         $raw = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM `{$table}` WHERE option_name = %s LIMIT 1", $opt));
-        if ($raw === null) return $pre;
+        if ($prevSup !== null) $wpdb->suppress_errors($prevSup);
+        if ($raw === null || !empty($wpdb->last_error)) return $pre;
         $val = maybe_unserialize($raw);
         self::$cache[$opt] = $val;
         return $val;
@@ -115,6 +125,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         if ($ok === false) return $value;
         self::$cache[$opt] = $value;
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        self::purge_wp_option_cache($opt);
         return $oldValue;
     }
 
@@ -160,6 +171,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         if ($ok === false) return false;
         self::$cache[$opt] = $value;
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        self::purge_wp_option_cache($opt);
         return true;
     }
 
@@ -172,6 +184,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
             $wpdb->query($wpdb->prepare("DELETE FROM `{$table}` WHERE option_name = %s", $opt));
         }
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        self::purge_wp_option_cache($opt);
         unset(self::$cache[$opt]);
         return true;
     }
@@ -243,6 +256,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
                 self::$cache[$opt] = maybe_unserialize($verifyRaw);
                 if ($deleteFromWpOptions) {
                     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        self::purge_wp_option_cache($opt);
                     $reclaimed += $bytes;
                 }
                 $migrated++;

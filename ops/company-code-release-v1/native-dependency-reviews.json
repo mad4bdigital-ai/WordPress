@@ -397,6 +397,15 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/browser-page-receipt-runtime.php"
     ]
   },
+  "328c56b312b8231b85504dd7f275797bbe8d37e0f116222fa82edacadf4a989f": {
+    "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+      "tests/company-communication-policy-rest-hermetic.php"
+    ]
+  },
   "343c1ecc2075a33fd306a147a2d89cf32874f1c2b09ee4103639f1d315c7ffc6": {
     "reason": "Original guide taxonomy save retains pricing and per-term permission, canonical identity, exact hash and revision. Fixture exercises denied actor and denied object edit; positive taxonomy certification remains pending. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
@@ -552,6 +561,15 @@
     "scope": "trusted_cli",
     "tests": [
       "tests/group-plugins/cache-lifecycle/test-ledger-transaction.php"
+    ]
+  },
+  "45ac01f5860ab0409b29021861ac5d5ca1810ed6a16da91779e8639cf1c6d018": {
+    "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+      "tests/company-communication-policy-rest-hermetic.php"
     ]
   },
   "465dc12a129b63de4b944cc01ad5e9663ef5a2e20775127eee774cd9f4b19b17": {
@@ -1560,6 +1578,15 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "c96da0378b6132247ab6e8d498c6b268765ae8ca77d1a29a3ffac681154ee35e": {
+    "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+      "tests/company-communication-policy-rest-hermetic.php"
+    ]
+  },
   "c9ae1de96963fc4ddb63b611af080d2c02638b71945ed3c47ec47650475640d0": {
     "reason": "Original cost review ledger record requires per-object actor, source fingerprint review and cooperating lock. Fixture executes unauthorized writer denial without field mutation; positive native ledger integration remains pending. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
@@ -1601,6 +1628,15 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/page-dependency-dynamic-discovery-hermetic.php"
+    ]
+  },
+  "cf2b57392f341ee5adae1bff61c9ddb7a22b869011947ad0ebf6bfa6d8ba1039": {
+    "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+      "tests/company-communication-policy-rest-hermetic.php"
     ]
   },
   "d16a62649fa163ee5b7d209d90c2c9175581a060d55cfb6074de7220acb4dacc": {
