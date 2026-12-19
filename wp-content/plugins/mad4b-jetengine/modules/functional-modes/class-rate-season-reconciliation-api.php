@@ -143,12 +143,60 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
         }
         $affected = [];
         foreach (array_keys($tours) as $tid) {
-            $sc = function_exists('shared_tour_presentation_scenario_v2') ? shared_tour_presentation_scenario_v2((int)$tid) : null;
+            $st_tour = self::resolve_tour_state((int)$tid);
+            $sc = $st_tour['scenario_data'];
             $fb = is_array($sc) && (($sc['scenario'] ?? '') !== 'rates');
             if ($fb) $sum['tours_in_fallback_count']++;
-            $affected[] = ['tour_id' => (int)$tid, 'slug' => (string)get_post_field('post_name', (int)$tid), 'scenario' => $sc['scenario'] ?? 'unknown', 'source' => $sc['source'] ?? 'unknown', 'in_fallback' => $fb];
+            $affected[] = ['tour_id' => (int)$tid, 'lang' => $st_tour['lang'], 'slug' => (string)get_post_field('post_name', (int)$tid), 'scenario' => $sc['scenario'] ?? 'unknown', 'source' => $sc['source'] ?? 'unknown', 'in_fallback' => $fb];
         }
-        return ['contract' => self::CONTRACT_AUDIT, 'plan_sha256' => hash('sha256', wp_json_encode(['origin' => home_url(), 'pairs' => $pairs])), 'summary' => $sum, 'affected_tours' => $affected, 'items' => $items];
+        $gaps = self::collect_health_gaps($items, $p);
+        $sum['missing_related_tour_count'] = count($gaps['missing_related_tour_ids']);
+        $sum['missing_package_term_count'] = count($gaps['missing_package_term_ids']);
+        $sum['tours_missing_rates_in_language_count'] = count($gaps['tours_missing_rates_in_language']);
+        return ['contract' => self::CONTRACT_AUDIT, 'plan_sha256' => hash('sha256', wp_json_encode(['origin' => home_url(), 'pairs' => $pairs])), 'summary' => $sum, 'health_gaps' => $gaps, 'affected_tours' => $affected, 'items' => $items];
+    }
+
+    private static function resolve_tour_state(int $tid): array {
+        $prev = apply_filters('wpml_current_language', null);
+        $det = apply_filters('wpml_post_language_details', null, $tid);
+        $lang = (is_array($det) && !empty($det['language_code'])) ? (string)$det['language_code'] : '';
+        if ($lang !== '' && $prev && $lang !== $prev) do_action('wpml_switch_language', $lang);
+        $sc = function_exists('shared_tour_presentation_scenario_v2') ? shared_tour_presentation_scenario_v2($tid) : null;
+        $q = function_exists('shared_lab_tour_price_resolve_uncached') ? shared_lab_tour_price_resolve_uncached($tid) : null;
+        if ($lang !== '' && $prev && $lang !== $prev) do_action('wpml_switch_language', $prev);
+        return ['lang' => $lang, 'scenario_data' => $sc, 'price_data' => $q];
+    }
+
+    private static function collect_health_gaps(array $items, array $p): array {
+        global $wpdb;
+        $miss_tour = []; $miss_pkg = [];
+        foreach ($items as $it) {
+            $rid = (int)$it['rate_id'];
+            $tid = (int)$it['tour_id'];
+            if ($tid <= 0 || get_post_status($tid) !== 'publish') $miss_tour[] = $rid;
+            if ((int)get_post_meta($rid, 'related_package_term_id', true) <= 0) $miss_pkg[] = $rid;
+        }
+        $missing_in_lang = [];
+        $scope_tid = absint($p['tour_id'] ?? 0);
+        if (empty($p['rate_ids'])) {
+            $sql = "SELECT DISTINCT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type='tours-and-activities' AND p.post_status='publish' AND pm.meta_key='tour_rates_status' AND pm.meta_value='1'";
+            $tour_ids = $scope_tid > 0 ? [$scope_tid] : array_map('intval', $wpdb->get_col($sql . " ORDER BY p.ID ASC LIMIT 500"));
+            $linked_counts = [];
+            $rows = $wpdb->get_results("SELECT pm.meta_value AS tid, COUNT(DISTINCT p.ID) AS cnt FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type='tour-rates' AND p.post_status='publish' AND pm.meta_key='related_tour_id' GROUP BY pm.meta_value", ARRAY_A);
+            foreach (is_array($rows) ? $rows : [] as $r) $linked_counts[(int)$r['tid']] = (int)$r['cnt'];
+            $def_lang = (string)(apply_filters('wpml_default_language', null) ?: 'en');
+            foreach ($tour_ids as $tid) {
+                if (($linked_counts[$tid] ?? 0) > 0) continue;
+                $det = apply_filters('wpml_post_language_details', null, $tid);
+                $lang = (is_array($det) && !empty($det['language_code'])) ? (string)$det['language_code'] : $def_lang;
+                $src_id = (int)apply_filters('wpml_object_id', $tid, 'tours-and-activities', false, $def_lang);
+                $src_rates = $src_id > 0 ? ($linked_counts[$src_id] ?? 0) : 0;
+                if ($src_rates > 0 || (string)get_post_meta($tid, 'start_price', true) === '') {
+                    $missing_in_lang[] = ['tour_id' => $tid, 'lang' => $lang, 'slug' => (string)get_post_field('post_name', $tid), 'source_tour_id' => $src_id ?: null, 'source_rate_count' => $src_rates];
+                }
+            }
+        }
+        return ['missing_related_tour_ids' => $miss_tour, 'missing_package_term_ids' => $miss_pkg, 'tours_missing_rates_in_language' => $missing_in_lang];
     }
 
     public static function reconcile(array $p = []) {
@@ -171,9 +219,9 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
         }
         $verified = [];
         foreach (array_keys($touched) as $tid) {
-            $sc = function_exists('shared_tour_presentation_scenario_v2') ? shared_tour_presentation_scenario_v2((int)$tid) : null;
-            $q = function_exists('shared_lab_tour_price_resolve_uncached') ? shared_lab_tour_price_resolve_uncached((int)$tid) : null;
-            $verified[] = ['tour_id' => (int)$tid, 'slug' => (string)get_post_field('post_name', (int)$tid), 'scenario' => $sc['scenario'] ?? 'unknown', 'source' => $q['source'] ?? ($sc['source'] ?? 'unknown'), 'best_final' => $q['best']['final'] ?? null, 'currency' => $q['currency'] ?? null];
+            $st_tour = self::resolve_tour_state((int)$tid);
+            $sc = $st_tour['scenario_data']; $q = $st_tour['price_data'];
+            $verified[] = ['tour_id' => (int)$tid, 'lang' => $st_tour['lang'], 'slug' => (string)get_post_field('post_name', (int)$tid), 'scenario' => $sc['scenario'] ?? 'unknown', 'source' => $q['source'] ?? ($sc['source'] ?? 'unknown'), 'best_final' => $q['best']['final'] ?? null, 'currency' => $q['currency'] ?? null];
         }
         return ['contract' => self::CONTRACT_RECONCILE, 'applied' => true, 'rollback_owned' => $rb, 'plan_sha256' => $audit['plan_sha256'], 'counts' => $counts, 'results' => $results, 'verified_tours' => $verified];
     }
