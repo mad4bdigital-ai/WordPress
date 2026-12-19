@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 12
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      # WPML contract probes use Central Staging; MCP/OAuth hotpath probes remain ETG-specific below.
+      # WPML contract and MCP/OAuth hotpath probes target Central Staging (tours.dev.mad4b.com).
       WPML_URL_BASE: https://tours.dev.mad4b.com/wp-json/wpml/v1/rest/status?test_get_parameter=1
       REST_INDEX_URL: https://tours.dev.mad4b.com/wp-json/
     steps:
@@ -273,7 +273,7 @@ jobs:
           set -euo pipefail
           out=/tmp/mad4b-wpml-external/mcp-hotpath
           mkdir -p "$out"
-          origin='https://staging.egypttourgates.com'
+          origin='https://tours.dev.mad4b.com'
 
           probe() {
             local name="$1" url="$2" attempt metrics curl_exit
@@ -286,8 +286,8 @@ jobs:
               set +e
               metrics="$(
                 curl --silent --show-error --compressed \
-                  --max-time 12 \
-                  --connect-timeout 5 \
+                  --max-time 20 \
+                  --connect-timeout 10 \
                   --header 'Accept: application/json' \
                   --header 'Cache-Control: no-cache, no-store, max-age=0' \
                   --header 'Pragma: no-cache' \
@@ -324,7 +324,7 @@ jobs:
           from pathlib import Path
 
           root = Path('/tmp/mad4b-wpml-external/mcp-hotpath')
-          origin = 'https://staging.egypttourgates.com'
+          origin = 'https://tours.dev.mad4b.com'
           targets = {
               'runtime-build': origin + '/wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt',
               'build-provenance': origin + '/wp-content/plugins/mad4b-site-control-plane/MAD4B-BUILD-PROVENANCE.json',
@@ -497,7 +497,7 @@ jobs:
           const hotpathOut = path.join(out, 'mcp-hotpath');
           fs.mkdirSync(hotpathOut, { recursive: true });
           const sourceSha = String(process.env.SOURCE_SHA || '');
-          const origin = 'https://staging.egypttourgates.com';
+          const origin = 'https://tours.dev.mad4b.com';
           const wpmlUrl = String(process.env.WPML_URL_BASE || '') + '&mad4b_probe=' + encodeURIComponent(sourceSha) + '&mad4b_transport=browser';
           const restUrl = String(process.env.REST_INDEX_URL || '') + '?mad4b_probe=' + encodeURIComponent(sourceSha) + '&mad4b_transport=browser';
 
@@ -526,8 +526,8 @@ jobs:
           if ([wpmlUrl, restUrl].some(url => !/^https:\/\/tours\.dev\.mad4b\.com\//.test(url))) {
             throw new Error('browser_fallback_target_outside_fixed_central_staging_origin');
           }
-          if (Object.values(hotpathTargets).some(url => !/^https:\/\/staging\.egypttourgates\.com\//.test(url))) {
-            throw new Error('browser_fallback_target_outside_fixed_etg_staging_origin');
+          if (Object.values(hotpathTargets).some(url => !/^https:\/\/tours\.dev\.mad4b\.com\//.test(url))) {
+            throw new Error('browser_fallback_target_outside_fixed_central_staging_origin');
           }
 
           const browser = await chromium.launch({ headless: true });
@@ -810,7 +810,7 @@ jobs:
           if not isinstance(resource, dict):
               failures.append('oauth-protected-resource:json_missing')
           else:
-              if resource.get('resource') != 'https://staging.egypttourgates.com/wp-json/mcp/mad4b-chatgpt':
+              if resource.get('resource') != 'https://tours.dev.mad4b.com/wp-json/mcp/mad4b-chatgpt':
                   failures.append('oauth-protected-resource:resource_identity_mismatch')
               servers = resource.get('authorization_servers')
               if not isinstance(servers, list) or not servers:
@@ -820,9 +820,9 @@ jobs:
           if not isinstance(metadata, dict):
               failures.append('oauth-authorization-server:json_missing')
           else:
-              if metadata.get('issuer') != 'https://staging.egypttourgates.com/oauth/mcp':
+              if metadata.get('issuer') != 'https://tours.dev.mad4b.com/oauth/mcp':
                   failures.append('oauth-authorization-server:issuer_mismatch')
-              if metadata.get('jwks_uri') != 'https://staging.egypttourgates.com/oauth/mcp/jwks':
+              if metadata.get('jwks_uri') != 'https://tours.dev.mad4b.com/oauth/mcp/jwks':
                   failures.append('oauth-authorization-server:jwks_uri_mismatch')
 
           jwks = (targets.get('oauth-jwks') or {}).get('json_payload')
