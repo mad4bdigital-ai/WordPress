@@ -1025,3 +1025,55 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-soci
   bottom: auto;
   top: 100%;
 }
+/* MAD4B Footer Logo Standardization v1: unified bounding box & light SVG rendering */
+.elementor-location-footer .mad4b-footer-brand > a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+.elementor-location-footer .mad4b-footer-logo-image,
+.elementor-location-footer .mad4b-footer-brand > a > svg {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: min(170px, 100%) !important;
+  max-height: 56px !important;
+  object-fit: contain !important;
+  object-position: left center !important;
+}
+html[dir="rtl"] .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+html[dir="rtl"] .elementor-location-footer .mad4b-footer-logo-image {
+  object-position: right center !important;
+}
+.elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-svg,
+.elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src$=".svg" i],
+.elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src*=".svg?" i],
+.elementor-location-footer .mad4b-footer-logo-image[src$=".svg" i],
+.elementor-location-footer .mad4b-footer-logo-image[src*=".svg?" i] {
+  height: 44px !important;
+  max-width: min(170px, 100%) !important;
+  max-height: 56px !important;
+  filter: brightness(0) invert(1) !important;
+}
+.elementor-location-footer .mad4b-footer-brand > a > svg,
+.elementor-location-footer .mad4b-footer-brand > a > svg :is(path, circle, rect, polygon, polyline, ellipse, line, text) {
+  color: #FFFFFF !important;
+  fill: #FFFFFF !important;
+}
+.elementor-location-footer .mad4b-footer-brand > a > svg [stroke]:not([stroke="none"]) {
+  stroke: #FFFFFF !important;
+}
+@media (max-width: 767px) {
+  .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+  .elementor-location-footer .mad4b-footer-logo-image,
+  .elementor-location-footer .mad4b-footer-brand > a > svg {
+    max-width: min(150px, 100%) !important;
+    max-height: 48px !important;
+  }
+  .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-svg,
+  .elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src$=".svg" i],
+  .elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src*=".svg?" i] {
+    height: 38px !important;
+  }
+}
