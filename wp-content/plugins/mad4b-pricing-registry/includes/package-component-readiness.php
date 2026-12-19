@@ -49,7 +49,7 @@ final class MAD4B_Package_Component_Readiness_V1 {
   if(($scope['status']??'')!=='mapped'||empty($scope['accepted_term_ids']))
    return ['status'=>'stage_destination_unmapped','candidates'=>[],'total'=>0];
   $all=get_posts(['post_type'=>'properties','post_status'=>'publish',
-   'fields'=>'ids','posts_per_page'=>150,'suppress_filters'=>true,
+   'fields'=>'ids','posts_per_page'=>1000,'suppress_filters'=>true,
    'orderby'=>'title','order'=>'ASC','no_found_rows'=>true,
    'tax_query'=>['relation'=>'AND',
       ['taxonomy'=>'destinations','field'=>'term_id','terms'=>$scope['accepted_term_ids']],
@@ -154,7 +154,7 @@ final class MAD4B_Package_Component_Readiness_V1 {
   $first=$checkin->format('Y-m-d');
   $last=$lastNight->format('Y-m-d');
   $rates=get_posts(['post_type'=>'property-rates','post_status'=>'draft',
-    'fields'=>'ids','posts_per_page'=>100,'suppress_filters'=>true,
+    'fields'=>'ids','posts_per_page'=>1000,'no_found_rows'=>true,'suppress_filters'=>true,
     'meta_query'=>['relation'=>'AND',
       ['key'=>'prop_related_property_id','value'=>(string)$property,'compare'=>'='],
       ['key'=>'_mad4b_supplier_sheet_import_key_v1','compare'=>'EXISTS']]]);
@@ -287,9 +287,9 @@ final class MAD4B_Package_Component_Readiness_V1 {
    return new WP_Error('supplier_evidence_queue_forbidden');
   $ids=get_posts(['post_type'=>'property-rates',
     'post_status'=>['draft','publish','private','pending'],
-    'fields'=>'ids','posts_per_page'=>150,'suppress_filters'=>true,
+    'fields'=>'ids','posts_per_page'=>1000,'suppress_filters'=>true,
     'meta_query'=>[['key'=>'_mad4b_supplier_sheet_import_key_v1','compare'=>'EXISTS']]]);
-  if(count($ids)>=150)return new WP_Error('supplier_evidence_queue_limit');
+  if(count($ids)>=1000)return new WP_Error('supplier_evidence_queue_limit');
   $groups=[];
   foreach($ids as $id){
    $id=(int)$id;$pid=(int)get_post_meta($id,'prop_related_property_id',true);

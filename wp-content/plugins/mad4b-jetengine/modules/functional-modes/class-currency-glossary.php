@@ -33,7 +33,7 @@ final class MAD4B_JetEngine_Currency_Glossary_V1 {
             // Company IDs can vary after provisioning: locate the named
             // native glossary, but do not invent or silently copy another.
             $rows=$wpdb->get_results($wpdb->prepare(
-                "SELECT id,labels,meta_fields FROM {$table} WHERE status=%s ORDER BY id ASC LIMIT 120",
+                "SELECT id,labels,meta_fields FROM {$table} WHERE status=%s ORDER BY id ASC LIMIT 500",
                 'glossary'
             ),ARRAY_A);
             $row=null;

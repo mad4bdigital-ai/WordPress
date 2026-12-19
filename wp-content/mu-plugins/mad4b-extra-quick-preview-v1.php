@@ -263,20 +263,14 @@ final class MAD4B_Extra_Quick_Preview_V1 {
     .'body.mad4b-extra-quickview-frame #colophon,'
     .'body.mad4b-extra-quickview-frame .ast-header-break-point .main-header-bar,'
     .'body.mad4b-extra-quickview-frame .mad4b-tour-inquiry-column,'
-    .'body.mad4b-extra-quickview-frame .elementor-element-c064aeb,'
     .'body.mad4b-extra-quickview-frame .tour-booking-form,'
     .'body.mad4b-extra-quickview-frame .shared-extra-feature-carousel,'
     .'body.mad4b-extra-quickview-frame .shared-extra-standard-listing{display:none!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-711a0ab ~ .elementor-element,'
-    .'body.mad4b-extra-quickview-frame .elementor-element-e11446e ~ .elementor-element,'
-    .'body.mad4b-extra-quickview-frame .elementor-element-5131633 ~ .elementor-element,'
-    .'body.mad4b-transport-quickview-frame .elementor-element-55314bb,'
-    .'body.mad4b-transport-quickview-frame .elementor-element-55314bb ~ .elementor-element{display:none!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-e11446e{--content-width:100%!important;width:100%!important;max-width:100%!important;gap:0!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-e11446e > .e-con-inner{width:100%!important;max-width:100%!important;min-width:0!important;gap:0!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-e11446e > .e-con-inner > .elementor-element-fd7e73a{--width:100%!important;flex:0 0 100%!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding-inline:clamp(10px,2vw,20px)!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-711a0ab{padding-bottom:clamp(20px,3vw,34px)!important}'
-    .'body.mad4b-extra-quickview-frame .elementor-element-711a0ab .elementor-element-02fb620{margin-top:clamp(16px,3vw,32px)!important}'
+    .'body.mad4b-extra-quickview-frame .mad4b-preview-content-root{--content-width:100%!important;width:100%!important;max-width:100%!important;gap:0!important}'
+    .'body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner{width:100%!important;max-width:100%!important;min-width:0!important;gap:0!important}'
+    .'body.mad4b-extra-quickview-frame .mad4b-preview-content-root > .e-con-inner > .mad4b-preview-primary-content{--width:100%!important;flex:0 0 100%!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding-inline:clamp(10px,2vw,20px)!important}'
+    .'body.mad4b-extra-quickview-frame .mad4b-tour-consult-cta{padding-bottom:clamp(20px,3vw,34px)!important}'
+    .'body.mad4b-extra-quickview-frame .mad4b-tour-consult-cta .mad4b-tour-consult-heading{margin-top:clamp(16px,3vw,32px)!important}'
     .'body.mad4b-extra-quickview-frame .mad4b-extra-preview-cta-action{display:flex;flex-direction:column;align-items:flex-start;gap:9px;margin-top:18px;max-width:100%}'
     .'body.mad4b-extra-quickview-frame .mad4b-extra-preview-cta-add{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;max-width:100%;padding:12px 22px;background:#164a53;color:#fff;border:1px solid #164a53;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;white-space:normal;text-align:center}'
     .'body.mad4b-extra-quickview-frame .mad4b-extra-preview-cta-add:hover{background:#21646b;color:#fff}'
@@ -310,46 +304,76 @@ final class MAD4B_Extra_Quick_Preview_V1 {
  // On authorized quickview only, preserve the original Tour Soft CTA
  // ("Ready to experience this journey?") as the last content section.
  // Everything following it is pruned through each enclosing layout.
- private static function preview_document_ids(int $base):array {
-  $ids=[$base];
-  $trid=apply_filters('wpml_element_trid',null,$base,'post_elementor_library');
-  if($trid){
-   $translations=apply_filters('wpml_get_element_translations',[],$trid,'post_elementor_library');
-   if(is_array($translations))foreach($translations as $translation){
-    $id=is_object($translation)?(int)($translation->element_id??0):0;
-    if($id>0)$ids[]=$id;
-   }
-  }
-  return array_values(array_unique($ids));
+ private static function has_role(array $node,string $role):bool {
+  $classes=preg_split('/\s+/',trim((string)($node['settings']['_css_classes']??'')));
+  return in_array($role,$classes,true);
  }
- private static function contains_tour_content_reference(array $node,array $ids):bool {
-  if(($node['widgetType']??'')==='template'
-    &&in_array(absint($node['settings']['template_id']??0),$ids,true))return true;
-  $short=(string)($node['settings']['shortcode']??'');
-  if($short!=='' && preg_match('/\[elementor-template\s+id=[\x22\x27]?(\d+)/i',$short,$m)
-    &&in_array((int)$m[1],$ids,true))return true;
-  foreach(($node['elements']??[]) as $child)if(is_array($child)
-    &&self::contains_tour_content_reference($child,$ids))return true;
-  return false;
+ private static function title(array $node):string {
+  return strtolower(trim((string)($node['settings']['_title']??'')));
  }
- // Reuse the original Elementor Button from Transportation Content's
- // mobile CTA. Only the approved iframe's in-memory Elementor tree is
- // modified; its saved template, responsive rules and public page remain intact.
- private static function find_transport_native_button(array $nodes):?array {
+ private static function anchor(array $node,bool $transport):bool {
+  if(($node['elType']??'')!=='container')return false;
+  return $transport
+   ?self::has_role($node,'mad4b-preview-transport-tags')||self::title($node)==='tags'
+   :self::has_role($node,'mad4b-tour-consult-cta')||self::title($node)==='soft cta';
+ }
+ private static function matching_nodes(array $nodes,callable $match):array {
+  $found=[];
   foreach($nodes as $node){
    if(!is_array($node))continue;
-   if(($node['id']??'')==='968898c' &&($node['widgetType']??'')==='button')return $node;
-   if(($node['elType']??'')==='container'
-     &&strtolower(trim((string)($node['settings']['_title']??'')))==='button mobile'){
-    $buttons=self::collect_native_buttons($node['elements']??[]);
-    if(count($buttons)===1)return $buttons[0];
-   }
-   if(is_array($node['elements']??null)){
-    $match=self::find_transport_native_button($node['elements']);
-    if($match!==null)return $match;
+   if($match($node))$found[]=$node;
+   foreach(self::matching_nodes((array)($node['elements']??[]),$match) as $child)$found[]=$child;
+  }
+  return $found;
+ }
+ // Match the authored layout roles and unique native boundary, never a site ID.
+ private static function content_shape(array $data,bool $transport):?array {
+  $matches=[];
+  $match=static fn(array $node):bool=>self::anchor($node,$transport);
+  foreach($data as $rootKey=>$root){
+   if(!is_array($root)||($root['elType']??'')!=='container')continue;
+   $role=$transport?'transportation content':'tour content';
+   if(self::title($root)!==$role&&!self::has_role($root,'mad4b-preview-content-root'))continue;
+   if(count(self::matching_nodes((array)($root['elements']??[]),$match))!==1)continue;
+   foreach((array)($root['elements']??[]) as $primaryKey=>$primary){
+    if(!is_array($primary)||($primary['elType']??'')!=='container')continue;
+    if(count(self::matching_nodes((array)($primary['elements']??[]),$match))===1)
+     $matches[]=[$rootKey,$primaryKey];
    }
   }
-  return null;
+  return count($matches)===1?$matches[0]:null;
+ }
+ private static function add_role(array &$node,string $role):void {
+  if(!self::has_role($node,$role))
+   $node['settings']['_css_classes']=trim((string)($node['settings']['_css_classes']??'').' '.$role);
+ }
+ private static function referenced_content(int $id,bool $transport):bool {
+  static $cache=[];
+  $key=$id.':'.(int)$transport;
+  if(array_key_exists($key,$cache))return $cache[$key];
+  $cache[$key]=false;
+  if(!$id||get_post_type($id)!=='elementor_library'||get_post_status($id)!=='publish')return false;
+  $raw=get_post_meta($id,'_elementor_data',true);
+  $data=is_array($raw)?$raw:json_decode((string)$raw,true);
+  return $cache[$key]=is_array($data)&&self::content_shape($data,$transport)!==null;
+ }
+ private static function contains_tour_content_reference(array $node,bool $transport):bool {
+  if(($node['widgetType']??'')==='template'
+    &&self::referenced_content(absint($node['settings']['template_id']??0),$transport))return true;
+  $short=(string)($node['settings']['shortcode']??'');
+  if($short!=='' && preg_match('/\[elementor-template\s+id=[\x22\x27]?(\d+)/i',$short,$m)
+    &&self::referenced_content((int)$m[1],$transport))return true;
+  foreach(($node['elements']??[]) as $child)if(is_array($child)
+    &&self::contains_tour_content_reference($child,$transport))return true;
+  return false;
+ }
+ // Reuse the unique authored mobile button, not a local widget identifier.
+ private static function find_transport_native_button(array $nodes):?array {
+  $containers=self::matching_nodes($nodes,static fn(array $node):bool=>
+   ($node['elType']??'')==='container'&&(self::title($node)==='button mobile'||self::has_role($node,'mad4b-preview-transport-mobile-cta')));
+  if(count($containers)!==1)return null;
+  $buttons=self::collect_native_buttons((array)($containers[0]['elements']??[]));
+  return count($buttons)===1?$buttons[0]:null;
  }
  private static function collect_native_buttons(array $nodes):array {
   $out=[];
@@ -393,12 +417,19 @@ final class MAD4B_Extra_Quick_Preview_V1 {
   $isTransport=$transport&&is_singular('transportations')&&$current===$transport;
   $isExtra=$extra&&is_singular('tours-and-activities')&&$current===$extra;
   if(!$isExtra&&!$isTransport)return $data;
-  $content_ids=self::preview_document_ids($isTransport?39689:24784);
+  return self::project_document($data,(bool)$isTransport);
+ }
+ private static function project_document(array $data,bool $isTransport):array {
+  $shape=self::content_shape($data,$isTransport);
   $found=false;
-  if(in_array((int)$document_id,$content_ids,true)){
+  if($shape!==null){
+   [$root,$primary]=$shape;
+   $original=$data;
+   self::add_role($data[$root],'mad4b-preview-content-root');
+   self::add_role($data[$root]['elements'][$primary],'mad4b-preview-primary-content');
    if($isTransport){
     $native=self::find_transport_native_button($data);
-    if(!is_array($native)||($native['widgetType']??'')!=='button')return $data;
+    if(!is_array($native)||($native['widgetType']??'')!=='button')return $original;
     $settings=(array)($native['settings']??[]);
     // Remove the original mobile popup/submit and visibility bindings: this
     // preview-only native Elementor Button must never open the old popup.
@@ -410,27 +441,19 @@ final class MAD4B_Extra_Quick_Preview_V1 {
     $settings['align']='left';
     $settings['align_mobile']='justify';
     $native['settings']=$settings;
-    $anchor=static function(array $node):bool {
-     return ($node['elType']??'')==='container'
-       &&(($node['id']??'')==='55314bb'
-         ||strtolower(trim((string)($node['settings']['_title']??'')))==='tags');
-    };
+    $anchor=static fn(array $node):bool=>self::anchor($node,true);
     $result=self::truncate_before_anchor_with_button($data,$anchor,$found,$native);
-    return $found?$result:$data;
+    return $found?$result:$original;
    }
-   $anchor=static function(array $node):bool {
-    if(($node['elType']??'')!=='container')return false;
-    $title=strtolower(trim((string)($node['settings']['_title']??'')));
-    return ($node['id']??'')==='711a0ab'||$title==='soft cta';
-   };
+   $anchor=static fn(array $node):bool=>self::anchor($node,false);
    $result=self::truncate_after_anchor($data,$anchor,$found);
-   return $found?$result:$data;
+   return $found?$result:$original;
   }
   // Discover the main Tour Content boundary through its native Elementor
   // Template reference, not an independently-maintained operation/section list.
-  $anchor=static function(array $node)use($content_ids):bool {
+  $anchor=static function(array $node)use($isTransport):bool {
    return ($node['elType']??'')==='container'
-    &&self::contains_tour_content_reference($node,$content_ids);
+    &&self::contains_tour_content_reference($node,$isTransport);
   };
   $result=self::truncate_after_anchor($data,$anchor,$found);
   return $found?$result:$data;
@@ -439,21 +462,20 @@ final class MAD4B_Extra_Quick_Preview_V1 {
  // same-origin Extras Quick View. No form markup/handlers in the iframe.
  // The original Tour Single and all six Elementor translations stay unchanged.
  public static function suppress_inquiry_sidebar($should_render,$element){
-  if(!$should_render||!is_object($element)||!method_exists($element,'get_id')||!method_exists($element,'get_settings'))return $should_render;
+  if(!$should_render||!is_object($element)||!method_exists($element,'get_settings'))return $should_render;
   $extra=self::authorized_request();$transport=self::authorized_transport_request();
   $current=(int)get_queried_object_id();
   if((!$extra||!is_singular('tours-and-activities')||$current!==$extra)
     &&(!$transport||!is_singular('transportations')||$current!==$transport))return $should_render;
-  $element_id=(string)$element->get_id();
   $title=strtolower(trim((string)$element->get_settings('_title')));
-  if($element_id==='c064aeb'||in_array($title,['side inquery form','side inquiry form'],true))return false;
+  if(in_array($title,['side inquery form','side inquiry form'],true)||self::has_role(['settings'=>['_css_classes'=>$element->get_settings('_css_classes')]],'mad4b-tour-inquiry-column'))return false;
   return $should_render;
  }
  // Attach a selection affordance to the EXISTING Elementor Soft CTA heading.
  // This is preview-only markup; selections remain owned by the native card.
  public static function cta_select_markup($html,$widget){
-  if(!is_string($html)||!is_object($widget)||!method_exists($widget,'get_id')||
-     (string)$widget->get_id()!=='02fb620')return $html;
+  if(!is_string($html)||!is_object($widget)||!method_exists($widget,'get_name')||!method_exists($widget,'get_settings')||$widget->get_name()!=='heading'||
+     !self::has_role(['settings'=>['_css_classes'=>$widget->get_settings('_css_classes')]],'mad4b-tour-consult-heading'))return $html;
   [$parent,$extra]=self::request();
   if(!$parent||!$extra||self::authorized_request()!==$extra||
      !is_singular('tours-and-activities')||(int)get_queried_object_id()!==$extra)return $html;
@@ -517,6 +539,7 @@ final class MAD4B_Extra_Quick_Preview_V1 {
   $parent=absint($wp_the_query->get_queried_object_id());
   $ids=get_post_meta($parent,'tour_optional_extras',true);
   if(is_string($ids))$ids=maybe_unserialize($ids);
+  if(is_string($ids))$ids=explode(',',$ids);
   $has=false;
   if(is_array($ids))foreach(array_slice($ids,0,self::MAX_RELATIONS) as $id){
    if(is_scalar($id)&&ctype_digit(trim((string)$id))&&self::url($parent,(int)$id)!==''){$has=true;break;}

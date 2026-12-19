@@ -20,6 +20,18 @@ final class AjaxFilterStateParser {
         $this->allowedTaxonomies = array_values( array_unique( array_filter( array_map( 'sanitize_key', $allowedTaxonomies ) ) ) );
     }
 
+    /** WordPress registered public query variables, never arbitrary URL keys. */
+    public static function publicTaxonomyQueryVars(): array {
+        if ( ! function_exists( 'get_taxonomies' ) ) { return array(); }
+        $vars = array();
+        foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
+            if ( ! empty( $taxonomy->publicly_queryable ) && is_string( $taxonomy->query_var ) && preg_match( '/^[A-Za-z0-9_-]+$/D', $taxonomy->query_var ) ) {
+                $vars[] = $taxonomy->query_var;
+            }
+        }
+        return array_values( array_unique( $vars ) );
+    }
+
     public function parse( array $payload ): array {
         $this->nodeCount = 0;
         $this->limitReasons = array();
@@ -43,6 +55,12 @@ final class AjaxFilterStateParser {
         $requestUri = (string) ( $payload['request_path'] ?? '' );
         $dateParams = array();
         parse_str( (string) parse_url( $requestUri, PHP_URL_QUERY ), $dateParams );
+        // Native taxonomy archives can carry query variables independent of JSF.
+        // Without a native provider observation proving the full intersection,
+        // never label a replay of just the JSF facets authoritative.
+        foreach ( self::publicTaxonomyQueryVars() as $queryVar ) {
+            if ( array_key_exists( $queryVar, $dateParams ) ) { $unsupported[] = 'native_url_taxonomy_unqualified'; break; }
+        }
         foreach ( array( 'mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date' ) as $dateKey ) {
             if ( array_key_exists( $dateKey, $dateParams ) ) { $unsupported[] = 'commerce_date_intent_unqualified'; break; }
         }

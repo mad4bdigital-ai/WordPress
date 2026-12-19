@@ -12,7 +12,7 @@ function tour_stay_property_units($property_id){
   return new \WP_Error('stay_property_not_published');
  global $wpdb;$table=$wpdb->prefix.$map['relation_table_suffix'];
  $rows=$wpdb->get_col($wpdb->prepare(
-  "SELECT child_object_id FROM `$table` WHERE rel_id=%d AND parent_object_id=%d LIMIT 101",
+  "SELECT child_object_id FROM `$table` WHERE rel_id=%d AND parent_object_id=%d LIMIT 1000",
   (int)$map['relation_id'],$id));
  if(count($rows)>100)return new \WP_Error('stay_unit_relation_limit');
  $units=[];

@@ -815,6 +815,12 @@
       ||(ids.size===0 && /^\s*(?:No data|No data was found|No results)\s*$/i.test(region.textContent||''));
     if(ids.size>0) syncQueryCount(310,ids.size);
     else if(noData) syncQueryCount(310,0);
+    if(ids.size>0||noData){
+      document.dispatchEvent(new CustomEvent('mad4b-rate-query-results-updated',{
+        detail:{ids:[...ids].map(Number).filter(n=>Number.isSafeInteger(n)&&n>0),
+          noData,found:Number.isSafeInteger(serverFound)?serverFound:null}
+      }));
+    }
     if(Number.isSafeInteger(serverFound) && serverFound!==ids.size && (ids.size>0||noData)){
       document.dispatchEvent(new CustomEvent('mad4b-date-rate-readback-mismatch',{
         detail:{query_id:310,server_found:serverFound,rendered:ids.size}

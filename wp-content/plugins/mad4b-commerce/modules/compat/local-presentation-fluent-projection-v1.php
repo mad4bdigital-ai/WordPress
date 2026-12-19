@@ -350,6 +350,7 @@ add_action('wp_enqueue_scripts',static function():void {
       'it'=>'Scegli una tariffa per stimare il prezzo nella data scelta'
     ][(string)apply_filters('wpml_current_language','en')]??'Select a tour rate for an estimate'),
     'quoteEndpoint'=>rest_url('shared-product/v1/tour-form-price-preview'),
+    'sourceContextEndpoint'=>rest_url('shared-product/v1/tour-form-source-context'),
     'indicativeEndpoint'=>str_starts_with((string)get_post_meta($tour,
        '_booking_experience_qa_pricing_fixture',true),'cart-lab-')
          ?rest_url('shared-product/v1/tour-form-indicative-qa-preview'):null,

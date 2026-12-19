@@ -1,0 +1,5 @@
+/* Result-dependent visibility: never hide an uninitialized/lazy grid. */
+body.single-tours-and-activities .mad4b-dynamic-empty,
+body.tax-destinations .mad4b-dynamic-empty {
+ display:none!important;
+}

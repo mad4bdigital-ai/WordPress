@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.39
+ * Version: 0.1.43
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -24,6 +24,9 @@ add_action('plugins_loaded', static function (): void {
     if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
     if (did_action('init') || did_action('rest_api_init')) return;
     require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+    if (!function_exists('shared_product_verified_presentation_tour_id') && is_readable(__DIR__.'/modules/commerce/096-verified-tour-render-context.php')) {
+        require_once __DIR__.'/modules/commerce/096-verified-tour-render-context.php';
+    }
     // Restore the complete original offer owner only when no legacy symbols exist.
     if (!function_exists('global_offer_integrated_types')
         && !function_exists('global_offer_excluded')
@@ -163,7 +166,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.39';
+ public const VERSION='0.1.43';
  public static function installed():bool {return true;}
 }
 
@@ -203,7 +206,12 @@ add_action('plugins_loaded',[MAD4B_Native_Cruise_Commercial_Dependencies_Loader_
 // Full commercial providers retain their original actor, receipt and source checks.
 require_once __DIR__.'/modules/commerce/native-package-commercial-loader-v1.php';
 add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'bootPolicy'],8);
+require_once __DIR__.'/modules/commerce/native-pricing-admin-loader-v1.php';
+add_action('plugins_loaded',[MAD4B_Native_Pricing_Admin_Loader_V1::class,'boot'],11);
 add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'boot'],33);
 
 // Preserve the live native tour presentation controls in the release package.
 require_once __DIR__.'/modules/presentation/tour-widget-controls.php';
+
+// Site-neutral JetEngine tour-rates listing wrapper class compatibility.
+require_once __DIR__.'/modules/presentation/shared-tour-rate-template-class-compat-v1.php';

@@ -27,7 +27,9 @@ body .elementor :is(.mad4b-tour-facet-nav button,.mad4b-tour-facet-nav a,.mad4b-
 }
 body .elementor .mad4b-ud {--ud-ink:var(--e-global-color-primary,CanvasText);--ud-gold:var(--e-global-color-accent,Highlight)}
 body .elementor .mad4b-ud .mad4b-ud__trigger {
- color:var(--e-global-color-primary,CanvasText)!important;
+ /* Keep the native date surface and its ink paired; the Kit button background is not its owner. */
+ background:var(--ud-bg,Canvas)!important;
+ color:var(--ud-ink,CanvasText)!important;
  border-color:var(--e-global-color-secondary,currentColor)!important;
 }
 

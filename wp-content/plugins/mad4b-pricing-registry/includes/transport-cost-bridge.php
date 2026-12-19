@@ -137,7 +137,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   $lines=$g::transportation_lines($source);if(is_wp_error($lines))return $lines;
   $segments=[];foreach($lines as $line){if($line['mode']!=='rail')continue;$seg=$g::transportation_segment($source,$line['line_id'],['kind'=>'station','id'=>$boarding],['kind'=>'station','id'=>$arrival]);if(!is_wp_error($seg))$segments[$seg['canonical_line_id']]=$seg;}
   if(!$segments)return new WP_Error('rail_sector_not_linked');
-  $ids=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source]]]);
+  $ids=get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>1000,'no_found_rows'=>true,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source]]]);
   if(count($ids)>100)return new WP_Error('rail_rate_scope_requires_review');
   $mixed=!empty($minors);$matches=[];foreach($ids as $id){$id=(int)$id;if(!self::verified_rate($id,$source)||get_post_status($id)!=='publish')continue;
    $m=static fn($k)=>get_post_meta($id,$k,true);$line=$n::exact_reference_id($m($g::RATE_LINE_FIELD));$canonical=$g::canonical_line_id($line);$seg=$segments[$canonical]??null;
@@ -191,7 +191,7 @@ final class MAD4B_Transport_Cost_Bridge_V1 {
   if(!class_exists('MAD4B_Transport_Tour_Rate_Routing_V1',false))return ['status'=>'native_route_identity_provider_missing'];
   $fromSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($from);$toSlug=MAD4B_Transport_Tour_Rate_Routing_V1::slug_from_term($to);
   if(!$fromSlug||!$toSlug||(!$segment&&$fromSlug===$toSlug))return ['status'=>'native_rate_endpoints_required'];
-  $ids=$explicit&&!$segment?[$explicit]:get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>101,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source],['key'=>'trans_vehicle_category_key','value'=>$vehicle]]]);
+  $ids=$explicit&&!$segment?[$explicit]:get_posts(['post_type'=>'transport-rates','post_status'=>'publish','fields'=>'ids','posts_per_page'=>1000,'no_found_rows'=>true,'suppress_filters'=>true,'meta_query'=>[['key'=>'source_post_id','value'=>$source],['key'=>'trans_vehicle_category_key','value'=>$vehicle]]]);
   if(count($ids)>100)return new WP_Error('transport_native_rate_scope_requires_review');
   if($explicit&&!in_array($explicit,array_map('intval',$ids),true))$ids[]=$explicit;
   $matches=[];

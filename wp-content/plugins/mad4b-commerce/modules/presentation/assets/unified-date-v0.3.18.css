@@ -588,3 +588,11 @@ body .mad4b-ud__panel .mad4b-ud__modes button.is-active{
  background:var(--m4-tour-active,var(--e-global-color-accent,Highlight))!important;
  color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
 }
+
+/* MAD4B Unified Date v0.3.18+: hide unstyled jQuery UI #ui-datepicker-div below footer */
+#ui-datepicker-div.ui-datepicker {
+  display: none;
+}
+body.single-tours-and-activities > #ui-datepicker-div.ui-datepicker:not([class*="jet-smart-filters-datepicker-"]) {
+  display: none !important;
+}

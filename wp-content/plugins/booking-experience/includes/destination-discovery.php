@@ -48,7 +48,7 @@ function discovery_location_matches($assigned,$target,$policy='exact_locality'){
 function destination_candidate_ids($post_type,$destination_id,$limit=65){
  if(!in_array($post_type,['tours-and-activities','properties','transportations'],true))return [];
  $policy=discovery_settings()['location_policy'];
- $posts=get_posts(['post_type'=>$post_type,'post_status'=>'publish','posts_per_page'=>min($limit,80),
+ $posts=get_posts(['post_type'=>$post_type,'post_status'=>'publish','posts_per_page'=>min($limit,500),
   'fields'=>'ids','suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC',
   'tax_query'=>[['taxonomy'=>'destinations','field'=>'term_id','terms'=>[$destination_id],
    'include_children'=>$policy==='locality_and_subareas']]]);
@@ -73,7 +73,7 @@ function destination_candidate_ids($post_type,$destination_id,$limit=65){
  return $ids;
 }
 function destination_rate_coverage($tour_id,$travel_day=null){
- $rate_ids=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>60,
+ $rate_ids=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>1000,'no_found_rows'=>true,
   'fields'=>'ids','meta_key'=>'related_tour_id','meta_value'=>absint($tour_id),
   'suppress_filters'=>false]);
  $after=$travel_day?strtotime($travel_day.' 00:00:00 UTC'):time();
@@ -117,7 +117,7 @@ function destination_direct_tour_links($source_type,$source_id,$tour_ids){
  $map=[];
  // Rate metadata is authoritative. Do not create reverse meta or copy data.
  foreach(array_slice($tour_ids,0,65) as $tour_id){
-  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>65,
+  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>1000,'no_found_rows'=>true,
    'fields'=>'ids','meta_key'=>'related_tour_id','meta_value'=>$tour_id,
    'suppress_filters'=>true]);
   foreach($rates as $rate_id){
@@ -268,7 +268,7 @@ function destination_discovery($args=[]){
  destination_sort_recommendations($tours,$settings);
  $direct_services=['property'=>[],'transportation'=>[]];
  if($source_type==='tour'){
-  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>90,
+  $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish','posts_per_page'=>1000,'no_found_rows'=>true,
     'fields'=>'ids','meta_key'=>'related_tour_id','meta_value'=>$source_id,'suppress_filters'=>true]);
   foreach($rates as $rate_id){
    if(!destination_post_public($rate_id,'tour-rates')||(int)get_post_meta($rate_id,'related_tour_id',true)!==$source_id)continue;
