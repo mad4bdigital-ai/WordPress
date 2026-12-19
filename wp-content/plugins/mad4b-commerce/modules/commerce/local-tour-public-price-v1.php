@@ -126,7 +126,9 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    if(!in_array($rid,$upcoming_native_ids[$start_day],true))continue;
   }
   $terms=wp_get_object_terms($rid,'season',['fields'=>'ids']);
-  if(is_wp_error($terms)||count($terms)!==1)continue;
+  if(is_wp_error($terms))continue;
+  $terms=array_values(array_unique(array_map('intval',$terms)));
+  if(count($terms)!==1)continue;
   if(!class_exists('Travel_Season_Calendar')&&!class_exists('ETG_Season_Calendar'))continue;
   $seasonCalendar=(class_exists('Travel_Season_Calendar',false)?Travel_Season_Calendar::class:ETG_Season_Calendar::class);
   $season=$seasonCalendar::get_config((int)$terms[0]);
