@@ -96,7 +96,7 @@ require_once dirname(__DIR__) . '/includes/class-mad4b-scp-large-option-store-op
 $assert = static function (bool $c, string $m): void { if (!$c) { fwrite(STDERR, "FAIL: $m\n"); exit(1); } };
 
 $st = MAD4B_SCP_Large_Option_Store_Operations::status();
-$assert($st['managed_count'] === 21 && $st['migrated_count'] === 0, 'initial status must report 21 managed, 0 migrated');
+$assert($st['managed_count'] === 22 && $st['migrated_count'] === 0, 'initial status must report 22 managed, 0 migrated');
 
 $bad = MAD4B_SCP_Large_Option_Store_Operations::migrate(['not_managed_opt'], true, true);
 $assert(is_wp_error($bad) && $bad->get_error_code() === 'unknown_option', 'unknown option must fail');
@@ -129,7 +129,22 @@ foreach (['mad4b/large-option-store-status', 'mad4b/large-option-store-migrate']
     $assert(in_array($ab, $GLOBALS['__los_abilities'], true), "missing ability: $ab");
 }
 
-assert(count(MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS) === 21);
+assert(count(MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS) === 22);
 assert(in_array("mad4b_live_render_blocking_v1", MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS, true));
 assert(in_array("mad4b_wpml_frontend_visibility_v1", MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS, true));
+
+// Wave 29: native read/write/remove + added_option intercept + 22nd option
+assert(in_array('company_media_governance_recovery_history_v1', MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS, true));
+$wOk = MAD4B_SCP_Large_Option_Store_Operations::write('company_media_governance_recovery_history_v1', ['rev' => 29]);
+$assert($wOk === true, 'native write must succeed');
+MAD4B_SCP_Large_Option_Store_Operations::clear_runtime_cache('company_media_governance_recovery_history_v1');
+$rVal = MAD4B_SCP_Large_Option_Store_Operations::read('company_media_governance_recovery_history_v1', []);
+$assert(is_array($rVal) && ($rVal['rev'] ?? 0) === 29, 'native read must return stored payload');
+$assert(!isset($GLOBALS['__los_wp_options']['company_media_governance_recovery_history_v1']), 'native write must not leave row in wp_options');
+$GLOBALS['__los_wp_options']['mad4b_seo_opportunities_v1'] = serialize(['added' => true]);
+MAD4B_SCP_Large_Option_Store_Operations::intercept_added('mad4b_seo_opportunities_v1', ['added' => true]);
+$assert(!isset($GLOBALS['__los_wp_options']['mad4b_seo_opportunities_v1']), 'intercept_added must remove row from wp_options');
+$assert(isset($GLOBALS['__los_store']['mad4b_seo_opportunities_v1']), 'intercept_added must persist row in store');
+MAD4B_SCP_Large_Option_Store_Operations::remove('company_media_governance_recovery_history_v1');
+$assert(!isset($GLOBALS['__los_store']['company_media_governance_recovery_history_v1']), 'native remove must delete from store');
 echo "PASS: large-option-store-operations-hermetic\n";

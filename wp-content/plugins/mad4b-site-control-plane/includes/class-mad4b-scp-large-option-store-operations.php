@@ -29,6 +29,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         'mad4b_seo_opportunities_v1',
         'mad4b_scp_context_assets_v1',
         'mad4b_wpml_frontend_visibility_v1',
+        'company_media_governance_recovery_history_v1',
     ];
 
     private static array $cache = [];
@@ -52,6 +53,7 @@ final class MAD4B_SCP_Large_Option_Store_Operations
             add_filter('pre_option_' . $opt, static fn($pre, $name = null) => self::intercept_get($pre, $opt), 5, 2);
             add_filter('pre_update_option_' . $opt, static fn($val, $old = null, $name = null) => self::intercept_update($val, $old, $opt), 5, 3);
         }
+        add_action('added_option', [__CLASS__, 'intercept_added'], 5, 2);
         add_action('delete_option', [__CLASS__, 'intercept_delete'], 5, 1);
     }
 
@@ -116,6 +118,12 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         return $oldValue;
     }
 
+    public static function intercept_added(string $opt, $value): void
+    {
+        if (!in_array($opt, self::MANAGED_OPTIONS, true) || !self::is_ready()) return;
+        self::write($opt, $value);
+    }
+
     public static function intercept_delete(string $opt): void
     {
         if (!in_array($opt, self::MANAGED_OPTIONS, true) || !self::is_ready()) return;
@@ -123,6 +131,49 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         $table = self::table_name();
         $wpdb->query($wpdb->prepare("DELETE FROM `{$table}` WHERE option_name = %s", $opt));
         unset(self::$cache[$opt]);
+    }
+
+    public static function read(string $opt, $default = false)
+    {
+        if (!in_array($opt, self::MANAGED_OPTIONS, true)) return get_option($opt, $default);
+        if (self::is_ready()) {
+            $hit = self::intercept_get(false, $opt);
+            if ($hit !== false) return $hit;
+        }
+        return get_option($opt, $default);
+    }
+
+    public static function write(string $opt, $value): bool
+    {
+        if (!in_array($opt, self::MANAGED_OPTIONS, true)) return update_option($opt, $value, false);
+        if (!self::is_ready()) self::ensure_table();
+        global $wpdb;
+        $table = self::table_name();
+        $raw = maybe_serialize($value);
+        $bytes = strlen((string)$raw);
+        $sha = hash('sha256', (string)$raw);
+        $now = current_time('mysql', true);
+        $ok = $wpdb->query($wpdb->prepare(
+            "INSERT INTO `{$table}` (option_name, option_value, payload_bytes, payload_sha256, updated_at) VALUES (%s, %s, %d, %s, %s) ON DUPLICATE KEY UPDATE option_value = VALUES(option_value), payload_bytes = VALUES(payload_bytes), payload_sha256 = VALUES(payload_sha256), updated_at = VALUES(updated_at)",
+            $opt, (string)$raw, $bytes, $sha, $now
+        ));
+        if ($ok === false) return false;
+        self::$cache[$opt] = $value;
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        return true;
+    }
+
+    public static function remove(string $opt): bool
+    {
+        if (!in_array($opt, self::MANAGED_OPTIONS, true)) return delete_option($opt);
+        global $wpdb;
+        if (self::is_ready()) {
+            $table = self::table_name();
+            $wpdb->query($wpdb->prepare("DELETE FROM `{$table}` WHERE option_name = %s", $opt));
+        }
+        $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $opt));
+        unset(self::$cache[$opt]);
+        return true;
     }
 
     public static function status(): array

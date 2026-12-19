@@ -1368,6 +1368,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "adea88f76306b3217bfd71d58926484d341d7e7a599c90804caa62cf1e17f930": {
+    "reason": "Wave 29 large-option-store native read/write/remove API, added_option offload guard, and 22nd managed option (company_media_governance_recovery_history_v1).",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+    ]
+  },
   "b04f0fe152843de4736609950e4248b21d288798c4f8598a6f8297c0bc61f1c7": {
     "reason": "Reviewed native pricing admin module 009-mad4b-stay-secondary-supplier.php (mad4b_stay_secondary_self_supplier_v1::resolve) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1661,6 +1668,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "d8f53af73fb6edf5c66be873cdcf82e9dbc861d03ce46d097adbf69139e5fd63": {
+    "reason": "Wave 29 large-option-store native read/write/remove API, added_option offload guard, and 22nd managed option (company_media_governance_recovery_history_v1).",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
     ]
   },
   "d9368d024f7d3d25f3acd1ed1b8f1266fe881c2737c153b88d51def833fe3920": {
