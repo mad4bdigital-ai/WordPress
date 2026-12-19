@@ -1,0 +1,83 @@
+/* Native Elementor Tour Optional Experiences: legible introduction + shared Cards. */
+body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 {
+  /* Container sizing must be enforced even if Elementor's generated CSS is
+     temporarily stale. The old desktop widget used a -120px margin. */
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:nowrap!important;
+  align-items:stretch;
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  gap:clamp(16px,1.5vw,26px);
+}
+body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-intro {
+  flex:0 0 22%;
+  width:22%;
+  max-width:22%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:clamp(20px,2vw,32px);
+  justify-content:center;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-collection {
+  flex:1 1 0;
+  width:auto;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  overflow:hidden;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-title,
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-title * {
+  color:#fff!important;
+  font-size:clamp(21px,1.6vw,29px);
+  font-weight:700;
+  line-height:1.25;
+  opacity:1;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-description,
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-description * {
+  color:#d8e8eb!important;
+  font-size:clamp(13px,0.95vw,15px);
+  line-height:1.65;
+  opacity:1;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-link a {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:10px 17px;
+  border-radius:10px;
+  background:#1d6666;
+  color:#fff;
+  font-weight:650;
+  text-decoration:none;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-link a:hover,
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-intro-link a:focus-visible {
+  background:#277d78;
+  color:#fff;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-cards-carousel,
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-cards-carousel .jet-listing-grid {min-width:0;width:100%;}
+/* Each native vertical Card is a clipping/stacking boundary: otherwise
+ * Elementor's Featured absolute dynamic field can overlay the adjacent card
+ * and steal pointer events from Select/Remove controls. Keep badge visible
+ * inside its own card, but not interactive (it is decorative content). */
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-cards-carousel .jet-listing-grid__item {
+  min-width:0;position:relative;overflow:hidden;isolation:isolate;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-cards-carousel .elementor-widget-jet-listing-dynamic-field.elementor-absolute {
+  pointer-events:none!important;
+}
+body.single-tours-and-activities .shared-extra-feature-carousel .mad4b-extra-cards-carousel .jet-listing-grid__items {
+  max-width:100%;min-width:0;margin-inline:0!important;
+}
+@media (max-width:1024px) {
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 {flex-direction:column!important;}
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-intro,
+  body.single-tours-and-activities .shared-extra-feature-carousel.mad4b-extra-feature-cards-v1 > .mad4b-extra-feature-collection {flex:0 1 auto;width:100%;max-width:100%;}
+}

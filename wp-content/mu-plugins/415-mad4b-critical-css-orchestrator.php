@@ -70,18 +70,27 @@ final class MAD4B_Verified_Critical_CSS_V1 {
      * automatically falls back to the original render-blocking stylesheet.
      */
     private static function native_mobile_breakpoint(): ?int {
-        $owner='MAD4B_SCP_Browser_Context_Coverage';
-        if (!is_callable([$owner,'native_mobile_critical_css_plan'])) return null;
-        $plan=$owner::native_mobile_critical_css_plan();
-        $native=$plan['native_mobile_breakpoint']??null;
-        return is_int($native) && $native>=480 && $native<=1100 ? $native : null;
+        if (!class_exists('\Elementor\Plugin',false)) return null;
+        $instance=\Elementor\Plugin::$instance ?? null;
+        $manager=is_object($instance)?($instance->breakpoints??null):null;
+        if (!is_object($manager) || !method_exists($manager,'get_breakpoints'))
+            return null;
+        $all=$manager->get_breakpoints();
+        if (!is_array($all)) return null;
+        $mobile=$all['mobile']??null;
+        if (!is_object($mobile) || !method_exists($mobile,'get_value'))
+            return null;
+        $raw=$mobile->get_value();
+        if ((!is_int($raw) && !(is_string($raw) && ctype_digit($raw)))
+            || (int)$raw<480 || (int)$raw>1100) return null;
+        return (int)$raw;
     }
 
     /**
      * A performance-qualified sub-mobile first-paint cap may be narrower
      * than Elementor's actual mobile breakpoint. This is NOT a change to
      * Elementor templates, its media queries or the device classifier:
-     * Widths above the cap receive native render-blocking LiteSpeed CSS.
+     * >=cap+1 receives native render-blocking LiteSpeed CSS.
      *
      * A narrower cap requires its own complete Chromium proof at the
      * cap/cap+1 edge AND the actual Elementor mobile/mobile+1 edge.
@@ -131,15 +140,6 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             || (int)($variant['css_epoch']??-1)!==(int)get_option('mad4b_css_ai_epoch_v1',0)
             || !is_string($variant['elementor_doc_fingerprint']??null)
             || !preg_match('/^[a-f0-9]{64}$/D',$variant['elementor_doc_fingerprint'])) return null;
-        // Optional exact route graph observation augments, never replaces,
-        // the original epoch, source bytes, Elementor and performance proof.
-        if (array_key_exists('route_graph_revision',$variant)) {
-            $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
-            $context=['path'=>$path,'language'=>$locale,
-                'host'=>strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)),
-                'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
-            if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($variant,$context))return null;
-        }
         // The v2 manifest is immutable per actual CSS SHA, route and locale.
         // An adaptive-width certificate cannot be upgraded to full-width CSS.
         // A separately enrolled native runtime is mandatory for publication;
@@ -193,15 +193,40 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             if (!preg_match('~^/wp-content/litespeed/css/([a-f0-9]{32}\.css)$~D', $path, $name)) continue;
             $tags[] = [$tag, $position, $href[1], $name[1]];
         }
-        // Don't mutate pages with multiple optimizer bundles or ambiguous stylesheets.
-        if (count($tags) !== 1) return $buffer;
-        [$tag, $pos, $url, $filename] = $tags[0];
-        $original = WP_CONTENT_DIR . '/litespeed/css/' . $filename;
-        if (!is_file($original) || is_link($original)) {
-            $original = WP_CONTENT_DIR . '/litespeed/.mad4b-asset-retention/css/' . $filename;
+        if (empty($tags)) return $buffer;
+        $isMulti = count($tags) > 1;
+        if (!$isMulti) {
+            [$tag, $pos, $url, $filename] = $tags[0];
+            $original = WP_CONTENT_DIR . '/litespeed/css/' . $filename;
+            if (!is_file($original) || is_link($original)) {
+                $original = WP_CONTENT_DIR . '/litespeed/.mad4b-asset-retention/css/' . $filename;
+            }
+            if (!is_file($original) || is_link($original) || @filesize($original) > 6291456) return $buffer;
+            $sha = hash_file('sha256', $original);
+        } else {
+            $ctx = hash_init('sha256');
+            $seenNames = [];
+            $resolvedCount = 0;
+            foreach ($tags as $tRow) {
+                $tName = $tRow[3];
+                if (isset($seenNames[$tName])) continue;
+                $seenNames[$tName] = true;
+                $orig = WP_CONTENT_DIR . '/litespeed/css/' . $tName;
+                if (!is_file($orig) || is_link($orig)) {
+                    $orig = WP_CONTENT_DIR . '/litespeed/.mad4b-asset-retention/css/' . $tName;
+                }
+                if (!is_file($orig) || is_link($orig) || @filesize($orig) <= 0 || @filesize($orig) > 6291456) continue;
+                $fSha = hash_file('sha256', $orig);
+                if (!is_string($fSha)) continue;
+                hash_update($ctx, 'litespeed:' . $tName . ':' . $fSha . "
+");
+                $resolvedCount++;
+            }
+            if ($resolvedCount === 0) return $buffer;
+            $sha = hash_final($ctx);
+            $filename = substr($sha, 0, 32) . '.css';
+            [$tag, $pos, $url] = $tags[0];
         }
-        if (!is_file($original) || is_link($original) || @filesize($original) > 6291456) return $buffer;
-        $sha = hash_file('sha256', $original);
         $manifest = self::entries();
         $entries = (array)($manifest['entries']??[]);
         if (!is_string($sha) || !is_array($entries[$sha] ?? null)) return $buffer;
@@ -226,7 +251,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
         $safeUrl = esc_url($url);
         $adaptive=(int)($meta['css_critical_mobile_breakpoint']??0);
         $criticalMedia=$adaptive>0?' media="(max-width:'.$adaptive.'px)"':'';
-        $fullMedia=$adaptive>0?'not all and (max-width:'.$adaptive.'px)':'print';
+        $fullMedia=$adaptive>0?'(min-width:'.($adaptive+1).'px)':'print';
         $markup = '<style id="mad4b-critical-css-v1"'.$criticalMedia.'>' . $critical . '</style>';
         if (($meta['css_full_preload']??false)===true) {
             // Only preload the full stylesheet when Critical CSS is active.
@@ -251,7 +276,28 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             // contract has not yet been provisioned or is intentionally off.
             $markup .= '<script data-no-optimize="1">(function(){var e=document.getElementById("mad4b-css-rest-v1");if(!e)return;window.addEventListener("load",function(){if(e.media!=="all")e.media="all"},{once:true});setTimeout(function(){if(e.media!=="all")e.media="all"},6500)})()</script>';
         }
-        $result=substr_replace($buffer, $markup, $pos, strlen($tag));
+        if (!$isMulti) {
+            $result=substr_replace($buffer, $markup, $pos, strlen($tag));
+        } else {
+            $result = $buffer;
+            $restoreAll = '<script data-no-optimize="1">(function(){function r(){document.querySelectorAll("link[data-mad4b-css-rest=\"1\"]").forEach(function(e){if(e.media!=="all")e.media="all";});}window.addEventListener("load",r,{once:true});setTimeout(r,6500);})()</script>';
+            $lastIdx = count($tags) - 1;
+            for ($i = $lastIdx; $i >= 0; $i--) {
+                [$tTag, $tPos, $tUrl] = $tags[$i];
+                $tSafe = esc_url($tUrl);
+                $idAttr = $i === 0 ? ' id="mad4b-css-rest-v1"' : '';
+                $piece = '';
+                if ($i === 0) {
+                    $piece .= '<style id="mad4b-critical-css-v1"' . $criticalMedia . '>' . $critical . '</style>';
+                }
+                $piece .= '<link' . $idAttr . ' data-mad4b-css-rest="1" rel="stylesheet" href="' . $tSafe . '" media="' . $fullMedia . '" fetchpriority="' . $fullPriority . '" onload="this.onload=null;this.media=&#39;all&#39;" />';
+                $piece .= '<noscript>' . $tTag . '</noscript>';
+                if ($i === $lastIdx) {
+                    $piece .= $restoreAll;
+                }
+                $result = substr_replace($result, $piece, $tPos, strlen($tTag));
+            }
+        }
         $native=self::native_mobile_breakpoint();
         if ($adaptive>0 && $native!==null && $adaptive<$native) {
             // Final-header admission is request-local; a LiteSpeed hit that
@@ -287,8 +333,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             if ($adaptive<480 || $adaptive>1100
                 || ($native!==$adaptive && !$requestProof)
                 || !str_contains($html,'id="mad4b-css-rest-v1"')
-                || !preg_match('~<link\b[^>]*\bid="mad4b-css-rest-v1"[^>]*>~',$html,$rest)
-                || !str_contains($rest[0],'media="not all and (max-width:'.$adaptive.'px)"')
+                || !str_contains($html,'media="(min-width:'.($adaptive+1).'px)"')
                 || str_contains($html,'data-mad4b-first-city=')) return false;
         }
         $end=strpos($html,'</style>',$start);
@@ -479,8 +524,9 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
         $policy=$manifest['routes'][$path.'|'.$locale]??null;
         if (!is_array($policy) || ($policy['page_id']??null)!==$id
             || (!$probe && ($policy['css_epoch']??null)!==(int)get_option('mad4b_css_ai_epoch_v1',0))) return null;
-        // Discovery scans remain outside ordinary public requests. Read the
-        // company-scoped stored snapshot; never initiate a scan during render.
+        // Discovery runs in the admin/CLI control plane. Its class is not
+        // present on ordinary public requests. Read the company-scoped, stored
+        // discovery snapshot directly, with the same freshness checks as status().
         $discovery=get_option('mad4b_adaptive_presentation_discovery_v1',[]);
         $brand=get_option('mad4b_scp_brand_context_profile_v1',[]);
         $host=(string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST);
@@ -578,21 +624,6 @@ final class MAD4B_Predictive_CSS_Plan_V2 {
                 (string)($policy['elementor_doc_fingerprint']??''),$criticalHash,
                 (string)(int)($policy['css_epoch']??-1)]));
             $rule=is_array($rec)?($rec['policies'][$fingerprint]??null):null;
-            // A bundle-specific legacy plan cannot erase a graph binding
-            // required by the enclosing route/device plan.
-            $basePlan=$policy['devices'][$device];
-            $hasBaseGraph=array_key_exists('route_graph_revision',$basePlan);
-            $hasPlanGraph=array_key_exists('route_graph_revision',$plan);
-            $hasReceiptGraph=is_array($rule)&&array_key_exists('route_graph_revision',$rule);
-            if ($hasBaseGraph||$hasPlanGraph||$hasReceiptGraph) {
-                if (!$hasReceiptGraph||($hasBaseGraph&&$basePlan['route_graph_revision']!==$rule['route_graph_revision'])
-                    ||($hasPlanGraph&&$plan['route_graph_revision']!==$rule['route_graph_revision']))return $html;
-                $owner='MAD4B_Public_Critical_CSS_Runtime_V1';
-                $ctx=['host'=>$host,'path'=>(string)($policy['path']??''),
-                    'language'=>(string)apply_filters('wpml_current_language',''),
-                    'css_epoch'=>(int)get_option('mad4b_css_ai_epoch_v1',0)];
-                if (!is_callable([$owner,'route_graph_matches'])||!$owner::route_graph_matches($rule,$ctx,$device))return $html;
-            }
             if (!is_array($rec) || ($rec['contract']??'')!=='mad4b.css-runtime-policy.v2'
                 || ($rec['site_host']??'')!==$host
                 || ($rec['environment']??'')!==wp_get_environment_type()
