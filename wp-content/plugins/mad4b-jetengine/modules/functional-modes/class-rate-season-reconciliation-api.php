@@ -325,7 +325,12 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                     if ($mapped > 0) $tr_seasons[] = $mapped;
                 }
             }
-            if (!empty($tr_seasons)) wp_set_object_terms($new_rid, array_values(array_unique($tr_seasons)), 'season', false);
+            if (!empty($tr_seasons)) {
+                $prev_l = apply_filters('wpml_current_language', null);
+                if ($prev_l && $prev_l !== $lang) do_action('wpml_switch_language', $lang);
+                wp_set_object_terms($new_rid, array_values(array_unique($tr_seasons)), 'season', false);
+                if ($prev_l && $prev_l !== $lang) do_action('wpml_switch_language', $prev_l);
+            }
             update_post_meta($new_rid, self::SYNC_OWNED_META, ['source_rate_id' => $src_rid, 'target_tour_id' => $target_tid, 'lang' => $lang, 'synced_at' => gmdate('c')]);
             clean_post_cache($new_rid);
             $created[] = ['rate_id' => $new_rid, 'source_rate_id' => $src_rid, 'target_tour_id' => $target_tid, 'lang' => $lang, 'package_term_id' => $tr_pkg ?: null, 'season_term_ids' => $tr_seasons];
