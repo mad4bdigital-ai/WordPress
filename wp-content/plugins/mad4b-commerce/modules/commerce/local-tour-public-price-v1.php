@@ -254,10 +254,23 @@ body.single-tours-and-activities .elementor-location-single .etg-price-native{co
  .etg-price-native .etg-price-icon svg{width:19px;height:19px}
  .etg-price-native .etg-price-prefix{font-size:9px}
 }
+/* MAD4B Inquiry Price Header Standardization v1 */
+.etg-price-migrated .tour-price-inquiry,
+body.single-tours-and-activities .elementor-location-single .tour-price-inquiry,
+.etg-price-migrated .price-on-request,
+.etg-price-migrated .price-unavailable{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0!important;padding:0;max-width:100%;font-size:14px;line-height:1.25;font-weight:600;letter-spacing:.01em;color:#fff;background:transparent!important}
+.etg-price-migrated .tour-price-inquiry::before,
+body.single-tours-and-activities .elementor-location-single .tour-price-inquiry::before{content:"";display:inline-block;width:18px;height:18px;flex:0 0 18px;background-color:#d5ae75;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat}
+@media(max-width:600px){
+ .etg-price-migrated .tour-price-inquiry,
+ body.single-tours-and-activities .elementor-location-single .tour-price-inquiry{font-size:13px}
+ .etg-price-migrated .tour-price-inquiry::before,
+ body.single-tours-and-activities .elementor-location-single .tour-price-inquiry::before{width:16px;height:16px;flex-basis:16px}
+}
 </style>
  <?php
 },45);
 add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){
  if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
- echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon{color:#315e86}</style>';
+ echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon{color:#315e86}.jet-listing-grid__item .tour-price-inquiry{margin:0!important;color:#294d6f;font-size:13px;font-weight:600}.jet-listing-grid__item .tour-price-inquiry::before{background-color:#315e86}</style>';
 },46);
