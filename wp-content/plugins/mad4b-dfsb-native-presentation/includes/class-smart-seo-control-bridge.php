@@ -51,17 +51,17 @@ final class MAD4B_Smart_SEO_Control_Bridge_V1 {
         if ($prev === 0) { $a = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']); if (!empty($a[0])) { wp_set_current_user((int)$a[0]); $sw = true; } }
         try {
             $id = preg_replace('/[^0-9a-f]/', '', (string)($args[1] ?? ''));
-            $res = match ($sub) {
-                'status' => self::call_rest('GET', '/mad4b/v1/seo-intelligence/status', $assoc),
-                'discover' => self::call_rest('GET', '/mad4b/v1/seo-intelligence/discover', $assoc),
-                'registry' => self::call_rest('GET', '/mad4b/v1/seo-intelligence/registry', $assoc),
-                'policies' => self::call_rest('GET', '/mad4b/v1/seo-intelligence/policies', $assoc),
-                'proposals' => self::call_rest('GET', '/mad4b/v1/seo-intelligence/proposals', $assoc),
-                'generate' => self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/generate', $assoc),
-                'reconcile' => self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/' . $id . '/reconcile', $assoc),
-                'stage' => self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/' . $id . '/stage', $assoc),
-                default => new WP_Error('usage', 'Usage: wp mad4b seo-intelligence <status|discover|registry|policies|proposals|generate|reconcile|stage>'),
-            };
+            switch ($sub) {
+                case 'status': $res = self::call_rest('GET', '/mad4b/v1/seo-intelligence/status', $assoc); break;
+                case 'discover': $res = self::call_rest('GET', '/mad4b/v1/seo-intelligence/discover', $assoc); break;
+                case 'registry': $res = self::call_rest('GET', '/mad4b/v1/seo-intelligence/registry', $assoc); break;
+                case 'policies': $res = self::call_rest('GET', '/mad4b/v1/seo-intelligence/policies', $assoc); break;
+                case 'proposals': $res = self::call_rest('GET', '/mad4b/v1/seo-intelligence/proposals', $assoc); break;
+                case 'generate': $res = self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/generate', $assoc); break;
+                case 'reconcile': $res = self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/' . $id . '/reconcile', $assoc); break;
+                case 'stage': $res = self::call_rest('POST', '/mad4b/v1/seo-intelligence/proposals/' . $id . '/stage', $assoc); break;
+                default: $res = new WP_Error('usage', 'Usage: wp mad4b seo-intelligence <status|discover|registry|policies|proposals|generate|reconcile|stage>'); break;
+            }
             if (is_wp_error($res)) { WP_CLI::error($res->get_error_code() . ': ' . $res->get_error_message()); return; }
             WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         } finally { if ($sw) wp_set_current_user($prev); }

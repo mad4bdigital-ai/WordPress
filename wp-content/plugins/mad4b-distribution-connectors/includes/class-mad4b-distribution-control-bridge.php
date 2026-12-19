@@ -58,14 +58,14 @@ final class MAD4B_Distribution_Control_Bridge_V1 {
         $sub = $args[0] ?? ''; $prev = get_current_user_id(); $sw = false;
         if ($prev === 0) { $a = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']); if (!empty($a[0])) { wp_set_current_user((int)$a[0]); $sw = true; } }
         try {
-            $res = match ($sub) {
-                'channels' => self::call_rest('GET', '/mad4b-distribution/v1/channels'),
-                'channel' => self::call_rest('GET', '/mad4b-distribution/v1/channels/' . sanitize_key((string)($args[1] ?? ''))),
-                'catalog-profiles' => self::call_rest('GET', '/mad4b-distribution/v1/catalog-profiles'),
-                'catalog-preview' => self::call_rest('GET', '/mad4b-distribution/v1/catalog-preview/' . sanitize_title((string)($args[1] ?? ''))),
-                'catalog-provision' => self::call_rest('POST', '/mad4b-distribution/v1/catalog-profiles/provision', $assoc),
-                default => new WP_Error('usage', 'Usage: wp mad4b distribution <channels|channel|catalog-profiles|catalog-preview|catalog-provision>'),
-            };
+            switch ($sub) {
+                case 'channels': $res = self::call_rest('GET', '/mad4b-distribution/v1/channels'); break;
+                case 'channel': $res = self::call_rest('GET', '/mad4b-distribution/v1/channels/' . sanitize_key((string)($args[1] ?? ''))); break;
+                case 'catalog-profiles': $res = self::call_rest('GET', '/mad4b-distribution/v1/catalog-profiles'); break;
+                case 'catalog-preview': $res = self::call_rest('GET', '/mad4b-distribution/v1/catalog-preview/' . sanitize_title((string)($args[1] ?? ''))); break;
+                case 'catalog-provision': $res = self::call_rest('POST', '/mad4b-distribution/v1/catalog-profiles/provision', $assoc); break;
+                default: $res = new WP_Error('usage', 'Usage: wp mad4b distribution <channels|channel|catalog-profiles|catalog-preview|catalog-provision>'); break;
+            }
             if (is_wp_error($res)) { WP_CLI::error($res->get_error_code() . ': ' . $res->get_error_message()); return; }
             WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         } finally { if ($sw) wp_set_current_user($prev); }
