@@ -75,12 +75,32 @@ final class MAD4B_Visible_Listing_Backgrounds_V1 {
   else init();
 })();
 </script>
-<style id="mad4b-card-bg-lazy-css" data-no-optimize="1">
-html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(.elementor-element-035c060,.elementor-element-46370df3,.elementor-element-1bc9269,.elementor-element-85bc6bc),
-html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(.elementor-element-035c060,.elementor-element-46370df3,.elementor-element-1bc9269,.elementor-element-85bc6bc) > .elementor-motion-effects-container > .elementor-motion-effects-layer
-{background-image:none!important}
-</style>
 HTML;
+        $raw_selectors = get_option('mad4b_perf_card_bg_lazy_selectors_v1', []);
+        if (!is_array($raw_selectors)) {
+            $raw_selectors = [];
+        }
+        $raw_selectors = apply_filters('mad4b/perf/card_bg_lazy_selectors', $raw_selectors);
+        $safe_selectors = ['[data-mad4b-card-bg-target]'];
+        if (is_array($raw_selectors)) {
+            foreach ($raw_selectors as $sel) {
+                $sel = trim((string) $sel);
+                if ($sel !== '' && preg_match('/^[.#a-zA-Z0-9_-]+$/', $sel)) {
+                    $safe_selectors[] = $sel;
+                }
+            }
+        }
+        $selector_list = implode(',', array_values(array_unique($safe_selectors)));
+        echo '<style id="mad4b-card-bg-lazy-css" data-no-optimize="1">' . "
+"
+            . 'html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(' . $selector_list . '),' . "
+"
+            . 'html.mad4b-card-bg-lazy .jet-listing-grid__item:not([data-mad4b-card-bg-ready]) :is(' . $selector_list . ') > .elementor-motion-effects-container > .elementor-motion-effects-layer' . "
+"
+            . '{background-image:none!important}' . "
+"
+            . "</style>
+";
     }
 
     /**

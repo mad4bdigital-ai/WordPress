@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.43
+ * Version: 0.1.44
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -33,7 +33,7 @@ add_action('plugins_loaded', static function (): void {
         && !function_exists('global_offer_product_eligible')) {
         if (is_readable(__DIR__ . '/modules/commerce/099-global-offer-product-eligibility.php')) { require_once __DIR__ . '/modules/commerce/099-global-offer-product-eligibility.php'; }
     }
-    if (is_readable(__DIR__ . '/modules/commerce/100-global-offers-lab.php')) { require_once __DIR__ . '/modules/commerce/100-global-offers-lab.php'; }
+    if (is_readable(__DIR__.'/modules/commerce/100-global-offers-lab.php')) { require_once __DIR__.'/modules/commerce/100-global-offers-lab.php'; }
     if (function_exists('global_offer_resolved')
         && function_exists('global_offer_product_eligible')
         && !function_exists('shared_global_offer_product_badge')
@@ -166,7 +166,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.43';
+ public const VERSION='0.1.44';
  public static function installed():bool {return true;}
 }
 
@@ -220,3 +220,5 @@ if (is_readable(__DIR__ . '/modules/presentation/shared-tour-rate-template-class
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) {
     if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php'; }
 }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php'; }
+
