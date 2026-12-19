@@ -103,14 +103,31 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         }
         if (count($matching) !== 1)
             return new WP_Error(count($matching) ? 'dimension_type_ambiguous' : 'dimension_tour_type_not_priced');
-        $price = get_post_meta($tour,'start_price',true);
-        $currency = (string)get_post_meta($tour,'tour_base_currency',true);
-        $unit = (string)get_post_meta($tour,'tour_price_unit',true);
-        if (!is_numeric($price) || !is_finite((float)$price) || (float)$price <= 0
-            || !preg_match('/^[A-Z]{3}$/D',$currency) || $unit !== 'per_person')
-            return new WP_Error('dimension_base_price_unavailable');
-
-        $base = round((float)$price,2);
+        $price_source = 'tour_start_price';
+        $cost_breakdown = null;
+        $mapped = function_exists('mad4b_tour_cost_mapped_selling_price_v1')
+            ? mad4b_tour_cost_mapped_selling_price_v1($tour, $package) : null;
+        if (is_array($mapped) && ($mapped['status'] ?? '') === 'available') {
+            $base = round((float)$mapped['after_profit'], 2);
+            $currency = (string)$mapped['cost_currency'];
+            $unit = (string)$mapped['basis'];
+            $price_source = 'dynamic_cost_mapping';
+            $cost_breakdown = [
+                'mapping_key' => $mapped['mapping_key'],
+                'cost' => $mapped['cost'],
+                'cost_currency' => $mapped['cost_currency'],
+                'profit_policy' => $mapped['profit_policy'],
+                'after_profit' => $mapped['after_profit'],
+            ];
+        } else {
+            $price = get_post_meta($tour,'start_price',true);
+            $currency = (string)get_post_meta($tour,'tour_base_currency',true);
+            $unit = (string)get_post_meta($tour,'tour_price_unit',true);
+            if (!is_numeric($price) || !is_finite((float)$price) || (float)$price <= 0
+                || !preg_match('/^[A-Z]{3}$/D',$currency) || $unit !== 'per_person')
+                return new WP_Error('dimension_base_price_unavailable');
+            $base = round((float)$price,2);
+        }
         $type = $matching[0];
         $classified = round($base * (1+$type['increase_percent']/100),2);
         if (!function_exists('shared_product_package_level_preview'))
@@ -135,7 +152,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
             'package_term_id'=>$package,'requested_package_term_id'=>$requestedPackage,
             'term_translation_resolved'=>$package !== $requestedPackage,
             'language'=>$language,
-            'source'=>'tour_start_price','currency'=>$currency,'price_unit'=>$unit,
+            'source'=>$price_source,'cost_source'=>$cost_breakdown,'currency'=>$currency,'price_unit'=>$unit,
             'base_price'=>$base,'classification'=>[
                 'term_id'=>$type['term_id'],'label'=>$type['label'],
                 'increase_percent'=>$type['increase_percent'],'price_after'=>$classified
