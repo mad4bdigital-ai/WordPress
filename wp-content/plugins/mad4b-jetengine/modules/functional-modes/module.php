@@ -38,6 +38,7 @@ return [
         require_once __DIR__ . '/class-hybrid-rate-generator-bridge.php';
         require_once __DIR__ . '/class-pricing-lab.php';
         require_once __DIR__ . '/class-rate-season-term-matcher.php';
+        require_once __DIR__ . '/class-rate-season-reconciliation-api.php';
         require_once __DIR__ . '/class-rate-title-override.php';
         MAD4B_JetEngine_Affected_Tour_Strategy_V1::boot();
         MAD4B_Pricing_Workspace_V1::boot();
@@ -53,6 +54,7 @@ return [
         MAD4B_Hybrid_Pricing_Admin_V1::boot();
         MAD4B_Hybrid_Rate_Generator_Bridge_V1::boot();
         MAD4B_JetEngine_Rate_Season_Term_Matcher_V1::boot();
+        MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1::boot();
         MAD4B_JetEngine_Rate_Title_Override_V1::boot();
         MAD4B_JetEngine_Price_Group_Controller_V1::boot();
         MAD4B_JetEngine_Published_Tours_Preview_V1::boot();
