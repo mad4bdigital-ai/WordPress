@@ -27,6 +27,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/native-runtime-phase-diagnostics.php"
     ]
   },
+  "0279a86b5b2a67987a2b2fabe56590f7f8234e244512ae15ee7e2bc8380bfa81": {
+    "reason": "Wave 28 options hardening: expanded large-option-store to 21 verified raw_sql_hits=0 options and options-retention to 20 allowlisted backup/pilot categories with contains-filter safety.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+      "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+    ]
+  },
   "02e97c52b7a956fab8d19a87e404a9e9de5a9840233a4e282632900db8ff1ce0": {
     "reason": "Photo scan batch selects published tours and persists only cursor and alert state; fixture checks empty scan and exact option writes.",
     "scope": "shared_runtime",

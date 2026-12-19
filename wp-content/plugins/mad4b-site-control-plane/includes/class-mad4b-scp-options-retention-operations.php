@@ -21,6 +21,14 @@ final class MAD4B_SCP_Options_Retention_Operations
         'central-broker-heartbeat-nonces' => ['prefix' => 'mad4b_central_broker_heartbeat_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
         'broker-exact-preflight-nonces' => ['prefix' => 'mad4b_broker_exact_ssh_preflight_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
         'vps-broker-journal-nonces' => ['prefix' => 'mad4b_vps_broker_host_journal_nonce_v1_', 'keep_latest' => 0, 'mode' => 'expired_unix_ts', 'ttl_seconds' => 86400],
+        'dfsb-before-backups' => ['prefix' => 'mad4b_dfsb_', 'contains' => 'before', 'keep_latest' => 0, 'mode' => 'prefix'],
+        'css-reconcile-backups' => ['prefix' => 'mad4b_css_reconcile_backup_', 'keep_latest' => 2, 'mode' => 'prefix'],
+        'css-dedupe-backups' => ['prefix' => 'mad4b_css_dedupe_backup_', 'keep_latest' => 0, 'mode' => 'prefix'],
+        'css-dedupe-pilots' => ['prefix' => 'mad4b_css_dedupe_pilot_', 'keep_latest' => 0, 'mode' => 'prefix'],
+        'media-apply-backups' => ['prefix' => 'mad4b_media_apply_backup_', 'keep_latest' => 2, 'mode' => 'prefix'],
+        'style-parity-backups' => ['prefix' => 'mad4b_style_parity_backup_', 'keep_latest' => 2, 'mode' => 'prefix'],
+        'wpml-neutral-backups' => ['prefix' => 'mad4b_wpml_neutral_backup_', 'keep_latest' => 2, 'mode' => 'prefix'],
+        'localization-publish-backups' => ['prefix' => 'mad4b_localization_publish_backup_', 'keep_latest' => 2, 'mode' => 'prefix'],
     ];
 
     public static function boot(): void
@@ -75,6 +83,10 @@ final class MAD4B_SCP_Options_Retention_Operations
             $like
         ));
         $rows = is_array($rows) ? $rows : [];
+        if (!empty($cfg['contains'])) {
+            $needle = (string)$cfg['contains'];
+            $rows = array_values(array_filter($rows, static fn($row) => strpos((string)$row->option_name, $needle) !== false));
+        }
         $total = count($rows); $totalBytes = 0; $pruneBytes = 0; $pruneCount = 0; $samples = [];
         foreach ($rows as $idx => $r) {
             $b = (int)$r->bytes; $totalBytes += $b;
@@ -170,7 +182,12 @@ final class MAD4B_SCP_Options_Retention_Operations
                         "SELECT option_id, option_name, LENGTH(option_value) AS bytes FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC",
                         self::like_prefix($cfg['prefix'])
                     ));
-                    $victims = array_slice(is_array($rows) ? $rows : [], $keep, $remaining);
+                    $rows = is_array($rows) ? $rows : [];
+                    if (!empty($cfg['contains'])) {
+                        $needle = (string)$cfg['contains'];
+                        $rows = array_values(array_filter($rows, static fn($row) => strpos((string)$row->option_name, $needle) !== false));
+                    }
+                    $victims = array_slice($rows, $keep, $remaining);
                     if (!empty($victims)) {
                         $ids = [];
                         foreach ($victims as $v) { $ids[] = (int)$v->option_id; $rec += (int)$v->bytes; }

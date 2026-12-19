@@ -94,7 +94,7 @@ require_once dirname(__DIR__) . '/includes/class-mad4b-scp-options-retention-ope
 $assert = static function (bool $c, string $m): void { if (!$c) { fwrite(STDERR, "FAIL: $m\n"); exit(1); } };
 
 $st = MAD4B_SCP_Options_Retention_Operations::status(['layout-backups' => 1]);
-$assert(count($st['categories']) === 12, 'expected 12 retention categories');
+$assert(count($st['categories']) === 20, 'expected 20 retention categories');
 $assert($st['categories']['layout-backups']['prune_count'] === 2, 'expected 2 layout backups eligible');
 $assert($st['categories']['expired-transients']['prune_count'] === 1, 'expected 1 expired transient eligible');
 
@@ -133,4 +133,6 @@ $assert(in_array('mad4b_central_broker_heartbeat_nonce_v1_fresh', $rem2, true), 
 $assert(!in_array('mad4b_central_broker_heartbeat_nonce_v1_old', $rem2, true), 'expired >24h broker nonce must be pruned');
 $assert(in_array('mad4b_central_broker_signing_public_v1', $rem2, true), 'active signing key must NEVER be touched');
 
+$st28 = MAD4B_SCP_Options_Retention_Operations::status();
+assert(isset($st28["categories"]["dfsb-before-backups"]) && isset($st28["categories"]["css-reconcile-backups"]));
 echo "PASS: options-retention-operations-hermetic\n";

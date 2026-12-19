@@ -18,6 +18,17 @@ final class MAD4B_SCP_Large_Option_Store_Operations
         'mad4b_elementor_localization_outbox_v1',
         'mad4b_wpml_section_jobs_outbox_v1',
         'mad4b_nile_source_reference_v1',
+        'mad4b_live_render_blocking_v1',
+        'mad4b_tour_photo_quality_alerts_v1',
+        'mad4b_configuration_alerts_v1',
+        'mad4b_content_readiness_events_v1',
+        'mad4b_supplier_quote_sheet_reference_v1',
+        'mad4b_content_readiness_audit_v1',
+        'mad4b_native_page_modes_changes_v1',
+        'mad4b_scp_remote_work_queue_v1',
+        'mad4b_seo_opportunities_v1',
+        'mad4b_scp_context_assets_v1',
+        'mad4b_wpml_frontend_visibility_v1',
     ];
 
     private static array $cache = [];

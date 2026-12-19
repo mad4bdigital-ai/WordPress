@@ -86,8 +86,8 @@ if (!function_exists('current_user_can')) { function current_user_can(string $c)
 if (!function_exists('get_current_user_id')) { function get_current_user_id(): int { return 7; } }
 if (!function_exists('get_current_blog_id')) { function get_current_blog_id(): int { return 1; } }
 if (!function_exists('current_time')) { function current_time(string $t = 'mysql', $g = 0): string { return gmdate('Y-m-d H:i:s'); } }
-if (!function_exists('add_action')) { function add_action(string $h, $cb, int $p = 10, int $a = 1): void {} }
-if (!function_exists('add_filter')) { function add_filter(string $h, $cb, int $p = 10, int $a = 1): void {} }
+if (!function_exists('add_action')) { function add_action(string $h, $cb, int $p = 21, int $a = 1): void {} }
+if (!function_exists('add_filter')) { function add_filter(string $h, $cb, int $p = 21, int $a = 1): void {} }
 if (!function_exists('register_rest_route')) { function register_rest_route(string $ns, string $r, array $a): void { $GLOBALS['__los_routes'][] = $ns . $r; } }
 if (!function_exists('wp_register_ability')) { function wp_register_ability(string $n, array $a): void { $GLOBALS['__los_abilities'][] = $n; } }
 
@@ -96,7 +96,7 @@ require_once dirname(__DIR__) . '/includes/class-mad4b-scp-large-option-store-op
 $assert = static function (bool $c, string $m): void { if (!$c) { fwrite(STDERR, "FAIL: $m\n"); exit(1); } };
 
 $st = MAD4B_SCP_Large_Option_Store_Operations::status();
-$assert($st['managed_count'] === 10 && $st['migrated_count'] === 0, 'initial status must report 10 managed, 0 migrated');
+$assert($st['managed_count'] === 21 && $st['migrated_count'] === 0, 'initial status must report 21 managed, 0 migrated');
 
 $bad = MAD4B_SCP_Large_Option_Store_Operations::migrate(['not_managed_opt'], true, true);
 $assert(is_wp_error($bad) && $bad->get_error_code() === 'unknown_option', 'unknown option must fail');
@@ -113,11 +113,11 @@ MAD4B_SCP_Large_Option_Store_Operations::clear_runtime_cache();
 $readBack = MAD4B_SCP_Large_Option_Store_Operations::intercept_get(false, 'mad4b_cache_query_definition_observation_v1');
 $assert(is_array($readBack) && ($readBack['routes'] ?? 0) === 42, 'transparent intercept_get must read migrated array');
 
-$retOld = MAD4B_SCP_Large_Option_Store_Operations::intercept_update(['issues' => [9, 10]], ['issues' => [1, 2, 3]], 'mad4b_content_readiness_issues_v1');
+$retOld = MAD4B_SCP_Large_Option_Store_Operations::intercept_update(['issues' => [9, 21]], ['issues' => [1, 2, 3]], 'mad4b_content_readiness_issues_v1');
 $assert($retOld === ['issues' => [1, 2, 3]], 'intercept_update must return oldValue to skip wp_options write');
 MAD4B_SCP_Large_Option_Store_Operations::clear_runtime_cache();
 $updated = MAD4B_SCP_Large_Option_Store_Operations::intercept_get(false, 'mad4b_content_readiness_issues_v1');
-$assert(($updated['issues'] ?? []) === [9, 10], 'updated value must persist in custom store');
+$assert(($updated['issues'] ?? []) === [9, 21], 'updated value must persist in custom store');
 
 MAD4B_SCP_Large_Option_Store_Operations::intercept_delete('mad4b_content_readiness_issues_v1');
 $assert(MAD4B_SCP_Large_Option_Store_Operations::intercept_get(false, 'mad4b_content_readiness_issues_v1') === false, 'deleted option must return false');
@@ -129,4 +129,7 @@ foreach (['mad4b/large-option-store-status', 'mad4b/large-option-store-migrate']
     $assert(in_array($ab, $GLOBALS['__los_abilities'], true), "missing ability: $ab");
 }
 
+assert(count(MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS) === 21);
+assert(in_array("mad4b_live_render_blocking_v1", MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS, true));
+assert(in_array("mad4b_wpml_frontend_visibility_v1", MAD4B_SCP_Large_Option_Store_Operations::MANAGED_OPTIONS, true));
 echo "PASS: large-option-store-operations-hermetic\n";
