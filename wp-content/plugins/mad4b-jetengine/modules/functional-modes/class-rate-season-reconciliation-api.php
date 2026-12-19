@@ -5,8 +5,11 @@ defined('ABSPATH') || exit;
 final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
     public const CONTRACT_AUDIT = 'mad4b.tour-rate-season-audit.v1';
     public const CONTRACT_RECONCILE = 'mad4b.tour-rate-season-reconcile.v1';
+    public const CONTRACT_SYNC_TRANSLATIONS = 'mad4b.tour-rate-translations-sync.v1';
     public const ABILITY_AUDIT = 'mad4b/tour-rate-season-audit';
     public const ABILITY_RECONCILE = 'mad4b/tour-rate-season-reconcile';
+    public const ABILITY_SYNC_TRANSLATIONS = 'mad4b/tour-rate-translations-sync';
+    public const SYNC_OWNED_META = '_mad4b_rate_translation_sync_owned';
 
     public static function boot(): void {
         add_action('rest_api_init', [__CLASS__, 'register_rest_routes'], 25);
@@ -43,6 +46,13 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                 $res = self::reconcile(is_array($body) ? $body : []);
                 return is_wp_error($res) ? $res : rest_ensure_response($res);
             },
+        ]);        register_rest_route('mad4b/v1', '/tour-rate-seasons/sync-translations', [
+            'methods' => 'POST', 'permission_callback' => [__CLASS__, 'can_write'],
+            'callback' => static function (WP_REST_Request $r) {
+                $body = $r->get_json_params();
+                $res = self::sync_translations(is_array($body) ? $body : []);
+                return is_wp_error($res) ? $res : rest_ensure_response($res);
+            },
         ]);
     }
 
@@ -76,6 +86,21 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                 'execute_callback' => static fn($in) => $w ? self::reconcile(is_array($in) ? $in : []) : self::audit(is_array($in) ? $in : []),
                 'meta' => ['show_in_rest' => true, 'mcp' => ['public' => false, 'type' => 'tool', 'surface' => $w ? 'write' : 'read'], 'annotations' => ['readonly' => !$w, 'destructive' => false, 'idempotent' => true]],
             ]);
+        }        if (!function_exists('wp_has_ability') || !wp_has_ability(self::ABILITY_SYNC_TRANSLATIONS)) {
+            wp_register_ability(self::ABILITY_SYNC_TRANSLATIONS, [
+                'label' => 'Sync Missing Translated Tour Rates (WPML)',
+                'description' => 'Preview or create missing WPML-linked tour-rates translations for translated tours with tour_rates_status=1 whose source-language tour has active rates, binding translated tour/package/season IDs. Requires expected_plan_sha256 to apply.',
+                'category' => 'mad4b-write',
+                'input_schema' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+                    'lang' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 10],
+                    'tour_id' => ['type' => 'integer', 'minimum' => 0],
+                    'expected_plan_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                ]],
+                'output_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'permission_callback' => [__CLASS__, 'can_write'],
+                'execute_callback' => static fn($in) => self::sync_translations(is_array($in) ? $in : []),
+                'meta' => ['show_in_rest' => true, 'mcp' => ['public' => false, 'type' => 'tool', 'surface' => 'write'], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+            ]);
         }
     }
 
@@ -90,6 +115,16 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
                 'remote_ability' => $ab, 'authority_surface' => $w ? 'mad4b-write' : 'mad4b-read', 'executor' => 'wordpress_native',
                 'remote_mode' => $w ? 'reviewed_native_season_binding' : 'native_read_only', 'remote_caller_role' => $w ? 'owner' : 'operator',
                 'production_policy' => $w ? 'deny' : 'allow', 'human_decision_required' => $w, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine',
+            ];
+        }
+        if (wp_has_ability(self::ABILITY_SYNC_TRANSLATIONS) && !isset($rows['tour-rate-translations-sync'])) {
+            $rows['tour-rate-translations-sync'] = [
+                'feature_id' => 'pricing-management', 'capability_tags' => ['pricing', 'tour-rate', 'wpml', 'translations', 'sync', 'write'],
+                'provider' => 'mad4b-jetengine', 'status_ability' => self::ABILITY_AUDIT,
+                'local_surface' => 'REST:mad4b/v1/tour-rate-seasons/sync-translations; WP-CLI:mad4b tour-rate-seasons sync-translations',
+                'remote_ability' => self::ABILITY_SYNC_TRANSLATIONS, 'authority_surface' => 'mad4b-write', 'executor' => 'wordpress_native',
+                'remote_mode' => 'reviewed_native_rate_translation_sync', 'remote_caller_role' => 'owner',
+                'production_policy' => 'deny', 'human_decision_required' => true, 'registrar_id' => 'mad4b-jetengine', 'source_plugin' => 'mad4b-jetengine',
             ];
         }
         return $rows;
@@ -226,21 +261,111 @@ final class MAD4B_JetEngine_Rate_Season_Reconciliation_API_V1 {
         return ['contract' => self::CONTRACT_RECONCILE, 'applied' => true, 'rollback_owned' => $rb, 'plan_sha256' => $audit['plan_sha256'], 'counts' => $counts, 'results' => $results, 'verified_tours' => $verified];
     }
 
+    private static function plan_missing_translations(array $p): array {
+        global $wpdb;
+        $filter_lang = !empty($p['lang']) ? sanitize_key((string)$p['lang']) : '';
+        $scope_tid = absint($p['tour_id'] ?? 0);
+        $def_lang = (string)(apply_filters('wpml_default_language', null) ?: 'en');
+        $sql = "SELECT DISTINCT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type='tours-and-activities' AND p.post_status='publish' AND pm.meta_key='tour_rates_status' AND pm.meta_value='1'";
+        $tour_ids = $scope_tid > 0 ? [$scope_tid] : array_map('intval', $wpdb->get_col($sql . " ORDER BY p.ID ASC LIMIT 500"));
+        $planned = [];
+        foreach ($tour_ids as $tid) {
+            $det = apply_filters('wpml_post_language_details', null, $tid);
+            $lang = (is_array($det) && !empty($det['language_code'])) ? (string)$det['language_code'] : '';
+            if ($lang === '' || $lang === $def_lang) continue;
+            if ($filter_lang !== '' && $lang !== $filter_lang) continue;
+            $src_tid = (int)apply_filters('wpml_object_id', $tid, 'tours-and-activities', false, $def_lang);
+            if ($src_tid <= 0 || $src_tid === $tid) continue;
+            $src_rates = array_map('intval', $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type='tour-rates' AND p.post_status='publish' AND pm.meta_key='related_tour_id' AND pm.meta_value=%s ORDER BY p.ID ASC",
+                (string)$src_tid
+            )));
+            foreach ($src_rates as $src_rid) {
+                $existing = (int)apply_filters('wpml_object_id', $src_rid, 'tour-rates', false, $lang);
+                if ($existing > 0 && get_post_status($existing) === 'publish') continue;
+                $planned[] = ['source_rate_id' => $src_rid, 'source_tour_id' => $src_tid, 'target_tour_id' => $tid, 'lang' => $lang];
+            }
+        }
+        return ['plan_sha256' => hash('sha256', wp_json_encode(['origin' => home_url(), 'planned' => $planned])), 'planned' => $planned];
+    }
+
+    public static function sync_translations(array $p = []) {
+        if (!self::can_write()) return new WP_Error('forbidden', 'Insufficient permissions.', ['status' => 403]);
+        global $sitepress;
+        if (!is_object($sitepress) || !method_exists($sitepress, 'make_duplicate')) {
+            return new WP_Error('wpml_unavailable', 'WPML make_duplicate is not available.', ['status' => 501]);
+        }
+        $plan = self::plan_missing_translations($p);
+        $exp = isset($p['expected_plan_sha256']) ? (string)$p['expected_plan_sha256'] : '';
+        if ($exp === '') {
+            return ['contract' => self::CONTRACT_SYNC_TRANSLATIONS, 'applied' => false, 'preview_only' => true, 'plan_sha256' => $plan['plan_sha256'], 'planned_count' => count($plan['planned']), 'planned' => $plan['planned']];
+        }
+        if (!hash_equals($plan['plan_sha256'], $exp)) {
+            return new WP_Error('plan_changed_reaudit_required', 'Plan digest mismatch; preview again first.', ['status' => 409, 'current_plan_sha256' => $plan['plan_sha256']]);
+        }
+        $created = []; $errors = []; $touched_tours = [];
+        foreach ($plan['planned'] as $row) {
+            $src_rid = (int)$row['source_rate_id'];
+            $target_tid = (int)$row['target_tour_id'];
+            $lang = (string)$row['lang'];
+            $new_rid = (int)$sitepress->make_duplicate($src_rid, $lang);
+            if ($new_rid <= 0 || is_wp_error($new_rid)) {
+                $errors[] = ['source_rate_id' => $src_rid, 'target_tour_id' => $target_tid, 'lang' => $lang, 'error' => 'duplicate_failed'];
+                continue;
+            }
+            update_post_meta($new_rid, 'related_tour_id', (string)$target_tid);
+            $src_pkg = (int)get_post_meta($src_rid, 'related_package_term_id', true);
+            $tr_pkg = $src_pkg > 0 ? (int)apply_filters('wpml_object_id', $src_pkg, 'package_levels', true, $lang) : 0;
+            if ($tr_pkg > 0) update_post_meta($new_rid, 'related_package_term_id', (string)$tr_pkg);
+            $src_seasons = wp_get_object_terms($src_rid, 'season', ['fields' => 'ids']);
+            $tr_seasons = [];
+            if (!is_wp_error($src_seasons) && is_array($src_seasons)) {
+                foreach ($src_seasons as $st_id) {
+                    $mapped = (int)apply_filters('wpml_object_id', (int)$st_id, 'season', true, $lang);
+                    if ($mapped > 0) $tr_seasons[] = $mapped;
+                }
+            }
+            if (!empty($tr_seasons)) wp_set_object_terms($new_rid, array_values(array_unique($tr_seasons)), 'season', false);
+            update_post_meta($new_rid, self::SYNC_OWNED_META, ['source_rate_id' => $src_rid, 'target_tour_id' => $target_tid, 'lang' => $lang, 'synced_at' => gmdate('c')]);
+            clean_post_cache($new_rid);
+            $created[] = ['rate_id' => $new_rid, 'source_rate_id' => $src_rid, 'target_tour_id' => $target_tid, 'lang' => $lang, 'package_term_id' => $tr_pkg ?: null, 'season_term_ids' => $tr_seasons];
+            $touched_tours[$target_tid] = true;
+        }
+        $verified = [];
+        foreach (array_keys($touched_tours) as $tid) {
+            clean_post_cache((int)$tid);
+            $st_tour = self::resolve_tour_state((int)$tid);
+            $sc = $st_tour['scenario_data']; $q = $st_tour['price_data'];
+            $verified[] = ['tour_id' => (int)$tid, 'lang' => $st_tour['lang'], 'slug' => (string)get_post_field('post_name', (int)$tid), 'scenario' => $sc['scenario'] ?? 'unknown', 'source' => $q['source'] ?? ($sc['source'] ?? 'unknown'), 'best_final' => $q['best']['final'] ?? null, 'currency' => $q['currency'] ?? null];
+        }
+        return ['contract' => self::CONTRACT_SYNC_TRANSLATIONS, 'applied' => true, 'plan_sha256' => $plan['plan_sha256'], 'created_count' => count($created), 'error_count' => count($errors), 'created' => $created, 'errors' => $errors, 'verified_tours' => $verified];
+    }
+
     public static function cli(array $args, array $assoc): void {
         $act = $args[0] ?? 'audit';
         $p = ['tour_id' => isset($assoc['tour_id']) ? absint($assoc['tour_id']) : 0, 'include_expired' => isset($assoc['include_expired']) ? (bool)(int)$assoc['include_expired'] : true, 'limit' => isset($assoc['limit']) ? absint($assoc['limit']) : 200];
         if ($act === 'audit') { WP_CLI::line(wp_json_encode(self::audit($p), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)); return; }
+        $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+        if ($admins) wp_set_current_user((int)$admins[0]);
         if ($act === 'reconcile') {
             if (!empty($assoc['expected_plan_sha256'])) $p['expected_plan_sha256'] = (string)$assoc['expected_plan_sha256'];
             elseif (!empty($assoc['apply'])) $p['expected_plan_sha256'] = self::audit($p)['plan_sha256'];
             if (!empty($assoc['rollback_owned'])) $p['rollback_owned'] = true;
-            $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
-            if ($admins) wp_set_current_user((int)$admins[0]);
             $res = self::reconcile($p);
             if (is_wp_error($res)) WP_CLI::error($res->get_error_message());
             WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
             return;
         }
-        WP_CLI::error('Usage: wp mad4b tour-rate-seasons <audit|reconcile> [--tour_id=<id>] [--expected_plan_sha256=<sha256>] [--apply]');
+        if ($act === 'sync-translations') {
+            $sp = ['tour_id' => $p['tour_id']];
+            if (!empty($assoc['lang'])) $sp['lang'] = sanitize_key((string)$assoc['lang']);
+            if (!empty($assoc['expected_plan_sha256'])) $sp['expected_plan_sha256'] = (string)$assoc['expected_plan_sha256'];
+            elseif (!empty($assoc['apply'])) { $pre = self::sync_translations($sp); if (is_wp_error($pre)) WP_CLI::error($pre->get_error_message()); $sp['expected_plan_sha256'] = $pre['plan_sha256']; }
+            $res = self::sync_translations($sp);
+            if (is_wp_error($res)) WP_CLI::error($res->get_error_message());
+            WP_CLI::line(wp_json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            return;
+        }
+        WP_CLI::error('Usage: wp mad4b tour-rate-seasons <audit|reconcile|sync-translations> [--tour_id=<id>] [--lang=<code>] [--expected_plan_sha256=<sha256>] [--apply]');
     }
 }
