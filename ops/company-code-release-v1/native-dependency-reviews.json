@@ -359,6 +359,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
+  "309a7dd391b777ce9feefe4d053e9f3b32bdc18353e005ac07f65479dfeb65c6": {
+    "reason": "Wave 27 large-option-store transparent InnoDB offload bridge (wp_mad4b_large_option_store) wired from site-control-plane company operations policy with SHA-256 readback, REST routes, and MCP abilities.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+    ]
+  },
   "315a38d03e7c44500ff611f7e3413d167836d3e1a574ee990916a3fb6e435cc0": {
     "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
     "scope": "shared_runtime",
@@ -1829,6 +1836,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
+    ]
+  },
+  "efa849c9fb0ff70fe880e9afd0f0b17707ed30de05387a285f32919fecc4faf3": {
+    "reason": "Wave 27 large-option-store transparent InnoDB offload bridge (wp_mad4b_large_option_store) wired from site-control-plane company operations policy with SHA-256 readback, REST routes, and MCP abilities.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
     ]
   },
   "efade4238d8a988b37ae647f533d44453498b811a0d57647ce76511171453955": {
