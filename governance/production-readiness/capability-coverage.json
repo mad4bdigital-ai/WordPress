@@ -10755,6 +10755,63 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/options-retention-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only wp_options retention status ability enforcing mad4b_manage_company_operations capability and allowlisted backup/readiness prefix inspection with zero writes. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and read-only inspection controls apply; no secret exposure or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/options-retention-prune",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed wp_options retention prune ability enforcing mad4b_manage_company_operations capability, dry-run default, strict allowlisted backup prefix patterns, and explicit confirmation guard. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and bounded execution controls apply; no arbitrary option deletion or production authorization is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed MAD4B_SCP_Options_Retention_Operations service providing read-only option bloat diagnostics and allowlisted backup retention pruning under mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress governance, platform option safety, and security capability controls apply; no live site authority is granted."
     }
   ],
   "lifecycle": [],
@@ -37692,6 +37749,67 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
       "review_rationale": "New governed REST and WP Abilities (MCP) service for allowlisted site options and 11 domain policy registries with manage_options gating, secret-key denylist, optimistic revision CAS, dry-run, and audit log. Verified by hermetic PHP tests; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php",
+      "source_blob_sha": "662c5b9e2586bf82f6e555185fb017838f5fb34c",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Appended additive boot wiring for MAD4B_SCP_Options_Retention_Operations alongside MAD4B_SCP_Site_Policy_Operations without weakening existing company operations policy or permission checks. Verified by hermetic PHP tests; CI source review only.",
+      "prior_source_blob_sha": "e1f54fa453577d1cdcabed53637dd46ffb4b9ca7"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "source_blob_sha": "d0f8ffd41e5cd43b2f03bc3efb6f8b3731bc98a4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Added governed wp_options retention status and allowlisted dry-run-by-default prune REST/WP Abilities service gated by mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "eff626716245309c8cb3dbe93303be5690e92cbc",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Expanded allowlisted domain policy registries for flat-prefix dynamic pricing, destination activation, brand/media/legal, content/SEO, and hub/performance policies under existing capability and validation gates. Verified by hermetic PHP test; CI source review only."
     }
   ],
   "code_change_rules": {
