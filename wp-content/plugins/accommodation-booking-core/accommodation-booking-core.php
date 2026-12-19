@@ -2,11 +2,11 @@
 /**
  * Plugin Name: Accommodation Booking Core
  * Description: Brand-neutral booking, inventory and WooCommerce adapters. Commercial mutation disabled pending certified authority.
- * Version: 0.1.44
+ * Version: 0.1.45
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) exit;
-if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '0.1.44');
+if (!defined('ABK_CORE_VERSION')) define('ABK_CORE_VERSION', '0.1.45');
 require_once __DIR__ . '/includes/099-entity-map.php';
 require_once __DIR__ . '/includes/098-price-unit-margin.php';
 require_once __DIR__ . '/includes/093-selling-basis-policy.php';
