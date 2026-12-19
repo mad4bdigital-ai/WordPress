@@ -12,7 +12,8 @@ final class MAD4B_Tour_Pricing_Control_V1 {
 
     public static function boot(): void {
         add_action('rest_api_init', [self::class, 'register_rest_routes']);
-        add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
+        add_action('wp_abilities_api_categories_init', [self::class, 'register_ability_category']);
+        add_action('wp_abilities_api_init', [self::class, 'register_abilities'], 45);
         add_action('add_meta_boxes', [self::class, 'register_admin_meta_box']);
         if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
             WP_CLI::add_command('mad4b tour-pricing', [self::class, 'cli_dispatch']);
@@ -20,7 +21,6 @@ final class MAD4B_Tour_Pricing_Control_V1 {
     }
 
     public static function manageable(): bool {
-        if (defined('WP_CLI') && WP_CLI) return true;
         return current_user_can('commerce_manage_pricing')
             || current_user_can('manage_woocommerce')
             || current_user_can('manage_options');
@@ -234,19 +234,41 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         ]);
     }
 
+    public static function register_ability_category(): void {
+        if (function_exists('wp_register_ability_category')) {
+            if (!function_exists('wp_has_ability_category') || !wp_has_ability_category('mad4b-pricing')) {
+                wp_register_ability_category('mad4b-pricing', [
+                    'label' => 'MAD4B Pricing Control',
+                    'description' => 'Tour cost input and company/tour profit policy controls.',
+                ]);
+            }
+        }
+    }
+
     public static function register_abilities(): void {
         if (!function_exists('wp_register_ability')) return;
-        $abilities = [
-            'mad4b/set-tour-cost' => ['Set Tour Start Cost', static fn(array $in = []) => self::set_tour_cost($in)],
-            'mad4b/preview-tour-price' => ['Preview Tour Dynamic Selling Price', static fn(array $in = []) => self::preview_tour_price((int)($in['tour_id'] ?? 0))],
-            'mad4b/get-profit-policy' => ['Get Company or Tour Profit Policy', static fn(array $in = []) => self::get_profit_policy((int)($in['tour_id'] ?? 0))],
-            'mad4b/set-profit-policy' => ['Set Company or Tour Profit Policy', static fn(array $in = []) => self::set_profit_policy($in)],
+        self::register_ability_category();
+        $defs = [
+            'mad4b/set-tour-cost' => ['Set Tour Start Cost', 'Set private tour start cost, currency, and basis with optional dry_run preview.', false, static fn($in = []) => self::set_tour_cost(is_array($in) ? $in : [])],
+            'mad4b/preview-tour-price' => ['Preview Tour Dynamic Selling Price', 'Preview computed selling price, active profit policy, and dynamic dimensions for a tour.', true, static fn($in = []) => self::preview_tour_price((int)((is_array($in) ? $in['tour_id'] ?? 0 : 0)))],
+            'mad4b/get-profit-policy' => ['Get Company or Tour Profit Policy', 'Read active company global profit policy and optional per-tour override.', true, static fn($in = []) => self::get_profit_policy((int)((is_array($in) ? $in['tour_id'] ?? 0 : 0)))],
+            'mad4b/set-profit-policy' => ['Set Company or Tour Profit Policy', 'Update company global profit policy or per-tour profit override with optional dry_run.', false, static fn($in = []) => self::set_profit_policy(is_array($in) ? $in : [])],
         ];
-        foreach ($abilities as $name => [$label, $cb]) {
+        foreach ($defs as $name => [$label, $desc, $ro, $cb]) {
+            if (function_exists('wp_has_ability') && wp_has_ability($name)) continue;
             wp_register_ability($name, [
                 'label' => $label,
+                'description' => $desc,
+                'category' => 'mad4b-pricing',
+                'input_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'output_schema' => ['type' => 'object', 'additionalProperties' => true],
                 'execute_callback' => $cb,
                 'permission_callback' => [self::class, 'manageable'],
+                'meta' => [
+                    'show_in_rest' => true,
+                    'mcp' => ['public' => false, 'type' => 'tool', 'surface' => $ro ? 'read' : 'write'],
+                    'annotations' => ['readonly' => $ro, 'destructive' => false, 'idempotent' => $ro],
+                ],
             ]);
         }
     }
