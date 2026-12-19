@@ -37,3 +37,5 @@ add_action('init',static function () {
         MAD4B_Meta_Catalog_Adapter_V1::provision();
     }
 },99);
+
+if (is_readable(__DIR__ . '/includes/class-mad4b-distribution-control-bridge.php')) { require_once __DIR__ . '/includes/class-mad4b-distribution-control-bridge.php'; }

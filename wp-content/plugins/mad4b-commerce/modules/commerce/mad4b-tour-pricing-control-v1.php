@@ -9,6 +9,12 @@ final class MAD4B_Tour_Pricing_Control_V1 {
     public const NS = 'mad4b-commerce/v1';
     public const ALLOWED_BASIS = ['per_person', 'per_booking', 'per_group'];
     public const ALLOWED_METHODS = ['target_margin_percent', 'markup_percent'];
+    public const PRODUCT_COST_META = [
+        'tours-and-activities' => ['cost' => 'tour_start_cost', 'currency' => 'tour_cost_currency', 'basis' => 'tour_cost_basis'],
+        'properties'           => ['cost' => 'property_start_cost', 'currency' => 'property_cost_currency', 'basis' => 'property_cost_basis'],
+        'units'                => ['cost' => 'unit_start_cost', 'currency' => 'unit_cost_currency', 'basis' => 'unit_cost_basis'],
+        'transportations'      => ['cost' => 'transport_start_cost', 'currency' => 'transport_cost_currency', 'basis' => 'transport_cost_basis'],
+    ];
 
     public static function boot(): void {
         add_action('rest_api_init', [self::class, 'register_rest_routes']);
@@ -276,6 +282,124 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         ];
     }
 
+    public static function set_product_cost(array $in) {
+        $post_id = (int)($in['post_id'] ?? ($in['tour_id'] ?? 0));
+        $pt = $post_id > 0 ? (string)get_post_type($post_id) : '';
+        if ($post_id <= 0 || !isset(self::PRODUCT_COST_META[$pt])) {
+            return new WP_Error('invalid_product_id', 'Valid post ID of tours-and-activities, properties, units, or transportations required.', ['status' => 400]);
+        }
+        if ($pt === 'tours-and-activities') {
+            $in['tour_id'] = $post_id;
+            return self::set_tour_cost($in);
+        }
+        if (!isset($in['cost']) || !is_numeric($in['cost']) || (float)$in['cost'] <= 0) {
+            return new WP_Error('invalid_cost', 'Cost must be a positive number.', ['status' => 400]);
+        }
+        $cost = round((float)$in['cost'], 2);
+        $currency = strtoupper(trim((string)($in['currency'] ?? 'USD')));
+        if (!preg_match('/^[A-Z]{3}$/', $currency)) {
+            return new WP_Error('invalid_currency', 'Currency must be a 3-letter ISO code.', ['status' => 400]);
+        }
+        $basis = trim((string)($in['basis'] ?? 'per_unit'));
+        $dry_run = !empty($in['dry_run']);
+        $keys = self::PRODUCT_COST_META[$pt];
+        $before = [
+            $keys['cost'] => get_post_meta($post_id, $keys['cost'], true),
+            $keys['currency'] => get_post_meta($post_id, $keys['currency'], true),
+            $keys['basis'] => get_post_meta($post_id, $keys['basis'], true),
+        ];
+        $after = [
+            $keys['cost'] => (string)$cost,
+            $keys['currency'] => $currency,
+            $keys['basis'] => $basis,
+        ];
+        if (!$dry_run) {
+            foreach ($after as $k => $v) update_post_meta($post_id, $k, $v);
+            self::invalidate_tour_caches($post_id);
+        }
+        return [
+            'ok' => true,
+            'dry_run' => $dry_run,
+            'post_id' => $post_id,
+            'post_type' => $pt,
+            'before' => $before,
+            'after' => $after,
+            'company_policy' => self::get_profit_policy()['company'] ?? null,
+        ];
+    }
+
+    public static function bulk_set_product_cost(array $in) {
+        $raw_ids = $in['post_ids'] ?? ($in['ids'] ?? ($in['tour_ids'] ?? []));
+        if (is_string($raw_ids)) {
+            $raw_ids = array_filter(array_map('trim', explode(',', $raw_ids)), static fn($v) => $v !== '');
+        }
+        if (!is_array($raw_ids) || empty($raw_ids)) {
+            return new WP_Error('invalid_product_ids', 'Non-empty ids list required.', ['status' => 400]);
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $raw_ids), static fn($v) => $v > 0)));
+        if (empty($ids) || count($ids) > 100) {
+            return new WP_Error('invalid_product_ids', 'Provide between 1 and 100 valid positive IDs.', ['status' => 400]);
+        }
+        $has_cost = isset($in['cost']) && $in['cost'] !== '' && is_numeric($in['cost']);
+        $has_delta = isset($in['percent_delta']) && $in['percent_delta'] !== '' && is_numeric($in['percent_delta']);
+        if (!$has_cost && !$has_delta) {
+            return new WP_Error('missing_cost_or_delta', 'Provide either cost or percent_delta.', ['status' => 400]);
+        }
+        $dry_run = !empty($in['dry_run']);
+        $currency_in = isset($in['currency']) && trim((string)$in['currency']) !== '' ? strtoupper(trim((string)$in['currency'])) : '';
+        $basis_in = isset($in['basis']) && trim((string)$in['basis']) !== '' ? trim((string)$in['basis']) : '';
+        $updated = 0; $skipped = 0; $errors = 0; $items = [];
+        foreach ($ids as $pid) {
+            $pt = (string)get_post_type($pid);
+            if (!isset(self::PRODUCT_COST_META[$pt])) {
+                $errors++;
+                $items[] = ['post_id' => $pid, 'ok' => false, 'error' => 'invalid_product_id'];
+                continue;
+            }
+            $keys = self::PRODUCT_COST_META[$pt];
+            $cur_cost = get_post_meta($pid, $keys['cost'], true);
+            $cur_curr = (string)get_post_meta($pid, $keys['currency'], true);
+            $cur_basis = (string)get_post_meta($pid, $keys['basis'], true);
+            if ($has_cost) {
+                $new_cost = round((float)$in['cost'], 2);
+            } else {
+                if (!is_numeric($cur_cost) || (float)$cur_cost <= 0) {
+                    $skipped++;
+                    $items[] = ['post_id' => $pid, 'post_type' => $pt, 'ok' => false, 'skipped' => true, 'reason' => 'missing_existing_cost'];
+                    continue;
+                }
+                $new_cost = round((float)$cur_cost * (1.0 + ((float)$in['percent_delta'] / 100.0)), 2);
+            }
+            $res = self::set_product_cost([
+                'post_id' => $pid,
+                'cost' => $new_cost,
+                'currency' => $currency_in !== '' ? $currency_in : ($cur_curr !== '' ? $cur_curr : 'USD'),
+                'basis' => $basis_in !== '' ? $basis_in : ($cur_basis !== '' ? $cur_basis : ($pt === 'tours-and-activities' ? 'per_person' : 'per_unit')),
+                'dry_run' => $dry_run,
+            ]);
+            if (is_wp_error($res)) {
+                $errors++;
+                $items[] = ['post_id' => $pid, 'post_type' => $pt, 'ok' => false, 'error' => $res->get_error_code()];
+            } else {
+                $updated++;
+                $items[] = [
+                    'post_id' => $pid,
+                    'post_type' => $pt,
+                    'ok' => true,
+                    'before_cost' => $res['before'][$keys['cost']] ?? '',
+                    'after_cost' => $res['after'][$keys['cost']] ?? '',
+                    'currency' => $res['after'][$keys['currency']] ?? 'USD',
+                ];
+            }
+        }
+        return [
+            'ok' => $errors === 0,
+            'dry_run' => $dry_run,
+            'summary' => ['processed' => count($ids), 'updated' => $updated, 'skipped' => $skipped, 'errors' => $errors],
+            'items' => $items,
+        ];
+    }
+
     public static function audit_pricing_gaps(array $in = []): array {
         $allowed_cpts = ['tours-and-activities', 'properties', 'units', 'transportations'];
         $raw_types = $in['post_types'] ?? $allowed_cpts;
@@ -290,9 +414,9 @@ final class MAD4B_Tour_Pricing_Control_V1 {
 
         $price_keys_by_cpt = [
             'tours-and-activities' => ['tour_start_cost', 'start_price', '_start_price', 'starting_price', 'base_price'],
-            'properties' => ['start_price', '_start_price', 'property_start_price', 'nightly_rate', 'base_price', 'price'],
-            'units' => ['unit_base_price', 'start_price', '_start_price', 'nightly_rate', 'base_price', 'price'],
-            'transportations' => ['transport_start_price', 'start_price', '_start_price', 'base_price', 'price'],
+            'properties' => ['property_start_cost', 'start_price', '_start_price', 'property_start_price', 'nightly_rate', 'base_price', 'price'],
+            'units' => ['unit_start_cost', 'unit_base_price', 'start_price', '_start_price', 'nightly_rate', 'base_price', 'price'],
+            'transportations' => ['transport_start_cost', 'transport_start_price', 'start_price', '_start_price', 'base_price', 'price'],
         ];
 
         $by_cpt = [];
@@ -417,6 +541,27 @@ final class MAD4B_Tour_Pricing_Control_V1 {
                 return is_wp_error($res) ? $res : rest_ensure_response($res);
             },
         ]);
+        register_rest_route(self::NS, '/products/(?P<id>\d+)/cost', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'manageable'],
+            'callback' => static function(WP_REST_Request $req) {
+                $body = $req->get_json_params();
+                if (!is_array($body)) $body = $req->get_params();
+                $body['post_id'] = (int)$req['id'];
+                $res = self::set_product_cost($body);
+                return is_wp_error($res) ? $res : rest_ensure_response($res);
+            },
+        ]);
+        register_rest_route(self::NS, '/products/bulk-cost', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'permission_callback' => [self::class, 'manageable'],
+            'callback' => static function(WP_REST_Request $req) {
+                $body = $req->get_json_params();
+                if (!is_array($body)) $body = $req->get_params();
+                $res = self::bulk_set_product_cost($body);
+                return is_wp_error($res) ? $res : rest_ensure_response($res);
+            },
+        ]);
         register_rest_route(self::NS, '/pricing-audit', [
             'methods' => WP_REST_Server::READABLE,
             'permission_callback' => [self::class, 'manageable'],
@@ -453,6 +598,8 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             'mad4b/clear-tour-profit-override' => ['Clear Tour Profit Override', 'Reset a tour profit override back to the company global profit policy with optional dry_run.', false, static fn($in = []) => self::clear_profit_override((int)(is_array($in) ? ($in['tour_id'] ?? 0) : 0), !empty(is_array($in) ? ($in['dry_run'] ?? false) : false))],
             'mad4b/bulk-set-tour-cost' => ['Bulk Set Tour Start Cost', 'Batch update tour_start_cost by fixed value or percent_delta with dry_run preview.', false, static fn($in = []) => self::bulk_set_cost(is_array($in) ? $in : [])],
             'mad4b/audit-pricing-gaps' => ['Audit Product Pricing Gaps & Overrides', 'Audit missing cost/start prices and custom profit overrides across tours, properties, units, and transportations.', true, static fn($in = []) => self::audit_pricing_gaps(is_array($in) ? $in : [])],
+            'mad4b/set-product-cost' => ['Set Product Start Cost (Multi-CPT)', 'Set start cost and currency for tours-and-activities, properties, units, or transportations with optional dry_run.', false, static fn($in = []) => self::set_product_cost(is_array($in) ? $in : [])],
+            'mad4b/bulk-set-product-cost' => ['Bulk Set Product Start Cost (Multi-CPT)', 'Batch update start cost across tours, properties, units, and transportations by fixed value or percent_delta with dry_run.', false, static fn($in = []) => self::bulk_set_product_cost(is_array($in) ? $in : [])],
         ];
         foreach ($defs as $name => [$label, $desc, $ro, $cb]) {
             if (function_exists('wp_has_ability') && wp_has_ability($name)) continue;
@@ -621,6 +768,25 @@ final class MAD4B_Tour_Pricing_Control_V1 {
                     break;
                 case 'bulk-set-cost':
                     $res = self::bulk_set_cost([
+                        'ids' => $assoc['ids'] ?? '',
+                        'cost' => $assoc['cost'] ?? null,
+                        'percent_delta' => $assoc['percent-delta'] ?? null,
+                        'currency' => $assoc['currency'] ?? '',
+                        'basis' => $assoc['basis'] ?? '',
+                        'dry_run' => isset($assoc['dry-run']),
+                    ]);
+                    break;
+                case 'set-product-cost':
+                    $res = self::set_product_cost([
+                        'post_id' => (int)($args[1] ?? ($assoc['post-id'] ?? 0)),
+                        'cost' => $assoc['cost'] ?? null,
+                        'currency' => $assoc['currency'] ?? 'USD',
+                        'basis' => $assoc['basis'] ?? 'per_unit',
+                        'dry_run' => isset($assoc['dry-run']),
+                    ]);
+                    break;
+                case 'bulk-set-product-cost':
+                    $res = self::bulk_set_product_cost([
                         'ids' => $assoc['ids'] ?? '',
                         'cost' => $assoc['cost'] ?? null,
                         'percent_delta' => $assoc['percent-delta'] ?? null,
