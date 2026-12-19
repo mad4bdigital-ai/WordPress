@@ -24,6 +24,9 @@ add_action('plugins_loaded', static function (): void {
     if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
     if (did_action('init') || did_action('rest_api_init')) return;
     require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+    if (!function_exists('shared_product_verified_presentation_tour_id') && is_readable(__DIR__.'/modules/commerce/096-verified-tour-render-context.php')) {
+        require_once __DIR__.'/modules/commerce/096-verified-tour-render-context.php';
+    }
     // Restore the complete original offer owner only when no legacy symbols exist.
     if (!function_exists('global_offer_integrated_types')
         && !function_exists('global_offer_excluded')
