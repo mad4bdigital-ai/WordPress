@@ -120,3 +120,4 @@ final class MAD4B_Commerce_Suite {
 }
 
 MAD4B_Commerce_Suite::boot();
+require_once __DIR__ . '/includes/class-mad4b-commerce-suite-bridge.php';

@@ -386,4 +386,4 @@ add_action('update_option_look-and-feel','mad4b_brand_hero_options_changed_v1',3
 // execution policy; JetEngine receives these on every Look & Feel page load.
 add_filter('jet-engine/options-pages/raw-fields',['MAD4B_Delayed_Hero_YT','fields'],80,2);
 add_action('init',['MAD4B_Delayed_Hero_YT','boot'],11);
-
+require_once __DIR__ . '/includes/class-mad4b-hero-youtube-bridge.php';

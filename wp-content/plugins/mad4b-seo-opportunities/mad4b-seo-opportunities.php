@@ -342,3 +342,4 @@ register_deactivation_hook(__FILE__,static function():void{
     wp_clear_scheduled_hook('mad4b_seo_opportunities_daily');
     wp_clear_scheduled_hook('mad4b_seo_opportunities_refresh');
 });
+require_once __DIR__ . '/includes/class-mad4b-seo-opportunities-abilities.php';

@@ -116,3 +116,4 @@ final class MAD4B_LiteSpeed_Local_Bridge {
  }
 }
 add_action('plugins_loaded',['MAD4B_LiteSpeed_Local_Bridge','boot'],120);
+require_once __DIR__ . '/includes/class-mad4b-litespeed-bridge-control.php';

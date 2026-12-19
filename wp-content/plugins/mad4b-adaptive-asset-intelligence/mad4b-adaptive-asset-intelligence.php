@@ -23,3 +23,4 @@ add_action('plugins_loaded',static function() {
  if (!class_exists('MAD4B_SCP_Admin_Route_Registry',false)) return;
  MAD4B_SCP_Adaptive_Asset_Intelligence::boot();
 },100);
+require_once __DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php';
