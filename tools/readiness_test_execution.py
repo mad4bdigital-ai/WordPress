@@ -78,6 +78,9 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     'wp-content/plugins/mad4b-site-control-plane/tests/wpcli-passive-gate-contract.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/write-authority-hotpath-projection-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/bootstrap-policy-projection-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php',
+    'wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php',
     'wp-content/plugins/mad4b-site-control-plane/tests/mcp-peer-uael-admin-contract-hermetic.php',
     # Exact offline peer-inventory fixture: exercises 517 accepted and 1200
     # rejected before reads/bindings; no WordPress bootstrap or external access.
