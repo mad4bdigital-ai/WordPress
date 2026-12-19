@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Adaptive Asset Intelligence
  * Description: Native WordPress management and notification bridge for autonomous asset optimization.
- * Version: 0.2.9
+ * Version: 0.2.10
  * Requires PHP: 7.4
  * Requires Plugins: mad4b-site-control-plane
  * Author: MAD4B
@@ -23,4 +23,6 @@ add_action('plugins_loaded',static function() {
  if (!class_exists('MAD4B_SCP_Admin_Route_Registry',false)) return;
  MAD4B_SCP_Adaptive_Asset_Intelligence::boot();
 },100);
-require_once __DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php';
+if (is_readable(__DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php';
+}

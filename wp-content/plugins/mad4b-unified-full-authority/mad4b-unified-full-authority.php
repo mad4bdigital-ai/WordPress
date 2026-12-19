@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Unified Full Authority
  * Description: Environment-neutral Full Authority discovery, planning, and native owner handoff for Staging and Production.
- * Version: 0.1.3
+ * Version: 0.1.4
  * Author: MAD4B
  * Text Domain: mad4b-unified-full-authority
  */
@@ -217,3 +217,6 @@ final class MAD4B_Unified_Full_Authority {
     }
 }
 add_action('plugins_loaded',array('MAD4B_Unified_Full_Authority','boot'),25);
+if (is_readable(__DIR__ . '/includes/class-mad4b-unified-authority-abilities.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-unified-authority-abilities.php';
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Execution Reports
  * Description: Read-only Company Management view of live local Hub Queue receipts, no report sync timer.
- * Version: 0.4.0
+ * Version: 0.4.1
  */
 defined( 'ABSPATH' ) || exit;
 final class MAD4B_Company_Execution_Reports_V1 {
@@ -167,3 +167,6 @@ final class MAD4B_Company_Execution_Reports_V1 {
     }
 }
 add_action( 'admin_menu', array( 'MAD4B_Company_Execution_Reports_V1', 'admin_menu' ), 90 );
+if (is_readable(__DIR__ . '/includes/class-mad4b-execution-reports-bridge.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-execution-reports-bridge.php';
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Marketplace Sequential Runner
  * Description: Local-only governed sequential Spec Kit state controller; fail closed until a certified executor proves actual acceptance.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires Plugins: mad4b-site-control-plane
  * Text Domain: mad4b-marketplace-runner
  */
@@ -156,3 +156,6 @@ final class MAD4B_Marketplace_Sequential_Runner {
  }
 }
 MAD4B_Marketplace_Sequential_Runner::boot();
+if (is_readable(__DIR__ . '/includes/class-mad4b-sequential-runner-cli.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-sequential-runner-cli.php';
+}

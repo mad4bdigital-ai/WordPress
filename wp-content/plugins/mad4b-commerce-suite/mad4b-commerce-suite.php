@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce Suite
  * Description: Governed company module inventory and enrollment for existing WooCommerce commerce engines.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires PHP: 8.1
  * Requires at least: 6.4
  * Text Domain: mad4b-commerce-suite
@@ -120,4 +120,6 @@ final class MAD4B_Commerce_Suite {
 }
 
 MAD4B_Commerce_Suite::boot();
-require_once __DIR__ . '/includes/class-mad4b-commerce-suite-bridge.php';
+if (is_readable(__DIR__ . '/includes/class-mad4b-commerce-suite-bridge.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-commerce-suite-bridge.php';
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Persistent Site Shell
  * Description: Portable, same-origin progressive navigation preserving the header and footer for compatible public pages.
- * Version: 0.5.1
+ * Version: 0.5.2
  * Requires PHP: 7.4
  * Text Domain: mad4b-persistent-site-shell
  */
@@ -508,3 +508,6 @@ final class MAD4B_Persistent_Site_Shell {
     }
 }
 MAD4B_Persistent_Site_Shell::boot();
+if (is_readable(__DIR__ . '/includes/class-mad4b-persistent-shell-abilities.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-persistent-shell-abilities.php';
+}

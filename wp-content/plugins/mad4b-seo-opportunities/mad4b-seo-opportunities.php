@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B SEO Opportunities
  * Description: Site-wide review-only SEO opportunity intelligence. No automatic content jobs or publication.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires PHP: 8.0
  */
 defined('ABSPATH') || exit;
@@ -342,4 +342,6 @@ register_deactivation_hook(__FILE__,static function():void{
     wp_clear_scheduled_hook('mad4b_seo_opportunities_daily');
     wp_clear_scheduled_hook('mad4b_seo_opportunities_refresh');
 });
-require_once __DIR__ . '/includes/class-mad4b-seo-opportunities-abilities.php';
+if (is_readable(__DIR__ . '/includes/class-mad4b-seo-opportunities-abilities.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-seo-opportunities-abilities.php';
+}
