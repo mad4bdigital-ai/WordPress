@@ -183,3 +183,5 @@ final class MAD4B_Tenant_Sync {
     }
 }
 MAD4B_Tenant_Sync::boot();
+
+if (is_readable(__DIR__ . '/includes/class-mad4b-tenant-sync-abilities.php')) { require_once __DIR__ . '/includes/class-mad4b-tenant-sync-abilities.php'; }
