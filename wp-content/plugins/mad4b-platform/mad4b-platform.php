@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.74
+ * Version: 0.2.75
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.74';
+ public const VERSION='0.2.75';
  public static function installed():bool {return true;}
 }
 
@@ -373,3 +373,7 @@ require_once __DIR__.'/modules/presentation/tour-brand-controls.php';
 
 // Preserve the configured portable Gallery and Itinerary presentation owners.
 require_once __DIR__.'/modules/presentation/tour-sections/loader.php';
+
+// Native Elementor template integrity & cross-language drift audit/reconcile.
+require_once __DIR__.'/modules/operations/class-mad4b-elementor-template-integrity-v1.php';
+MAD4B_Elementor_Template_Integrity_V1::boot();

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: MAD4B Reviews Gallery Layout & Resolution Contract
- * Description: Preserves full traveler photos in a consistent responsive UAEL carousel while the shared Elementor templates use Large image derivatives.
- * Version: 1.0.0
+ * Description: Preserves full traveler photos in a consistent responsive UAEL carousel and enforces unified column collapse/expansion behavior for sibling reviews containers when dynamic visibility hides the gallery.
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
@@ -12,6 +12,24 @@ add_action('wp_head', static function():void {
     // Rules do not select any other Elementor gallery or product image.
 ?>
 <style id="mad4b-reviews-gallery-layout-v1" data-no-optimize="1">
+.mad4b-role-reviews-section {
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  gap:24px!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.mad4b-role-reviews-section > .e-con,
+.mad4b-role-reviews-section > .e-con-inner > .e-con {
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  flex:1 1 100%!important;
+}
+.mad4b-role-reviews-section .mad4b-role-reviews-gallery-container:empty {
+  display:none!important;
+}
 .mad4b-role-reviews-section .mad4b-role-reviews-gallery-container {
   width:100%!important;
   min-width:0!important;
