@@ -35,6 +35,7 @@ HOST_ROOT_HERMETIC_REGRESSIONS = frozenset((
 STANDALONE_PHP_REGRESSIONS = frozenset((
     # Isolated site-neutral tour card integrity discovery and save-guard fixture.
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php",
+    "tests/mad4b-critical-plugin-health-guard-hermetic.php",
     "tests/lifecycle-editorial-financial-capability-hermetic.php",
     # Exact offline native editor fixture, no live WordPress or grants.
     'tests/test-native-query-batch-preview.php',
@@ -839,6 +840,7 @@ ASSERTION_REQUIRED_PHP_REGRESSIONS = frozenset((
 
 EXACT_STANDALONE_RECEIPTS = {
     "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php": ("TOUR_CARD_INTEGRITY_HERMETIC_OK",),
+    "tests/mad4b-critical-plugin-health-guard-hermetic.php": ("PASS: mad4b-critical-plugin-health-guard-hermetic (4/4 assertions passed)",),
     "wp-content/plugins/mad4b-site-control-plane/tests/first-party-package-registry-runtime.php": ("FIRST_PARTY_PACKAGE_ONLY_REGISTRY: PASS",),
     "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-deployment-runtime.php": ("CROSS_PLUGIN_DEPLOYMENT: PASS",),
     'tests/test-native-query-batch-preview.php': ("PASS two control candidate", "PASS local policy preserved", "PASS no mutation or authority", "PASS public digest only", "PASS duplicate rejected", "PASS unregistered rejected", "PASS stale definition rejected", "PASS stale schema rejected", "PASS complex value rejected", "PASS permission preserved", "PASS batch read catalog", "PASS private nonauthorizing registration", "PASS dynamic strict input schema", "PASS registered callback digest only", "PASS dynamic batch exceeds former cap", "PASS one schema discovery with final readback", "PASS batch readback drift rejected", "PASS registered callback denies nonadmin"),
