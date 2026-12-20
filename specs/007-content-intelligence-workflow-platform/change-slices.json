@@ -11997,7 +11997,18 @@
         "wp-content/mu-plugins/mad4b-smart-tour-recommendations-v1.php",
         "wp-content/mu-plugins/mad4b-tour-rates-native-lazy.php",
         "wp-content/mu-plugins/mad4b-uael-home-selective/builder.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/395-mad4b-static-delivery.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/mu-compat/412-mad4b-lazy-jet-backgrounds.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mu-compat/mad4b-tour-rates-native-lazy.php",
         "wp-content/plugins/mad4b-experience/includes/class-mad4b-smart-tour-recommendations-v1.php",
+        "wp-content/plugins/mad4b-experience/includes/mu-compat/378-mad4b-tour-single-css-stability.php",
+        "wp-content/plugins/mad4b-experience/includes/mu-compat/394-mad4b-uael-home-selective.php",
+        "wp-content/plugins/mad4b-experience/includes/mu-compat/mad4b-extra-cards-carousel-support-v1.php",
+        "wp-content/plugins/mad4b-experience/includes/mu-compat/mad4b-jsf-destination-activation-v1.php",
+        "wp-content/plugins/mad4b-experience/includes/mu-compat/mad4b-uael-home-selective-builder.php",
+        "wp-content/plugins/mad4b-platform/includes/consent/mad4b-consent-gateway.php",
+        "wp-content/plugins/mad4b-platform/includes/consent/mad4b-consent-receipts.php",
+        "wp-content/plugins/mad4b-platform/includes/consent/mad4b-consent-settings.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
         "wp-content/plugins/mad4b-tenant-sync/includes/class-mad4b-fleet-termmeta-sync-v1.php"
       ]
