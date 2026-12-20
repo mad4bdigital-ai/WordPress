@@ -58,6 +58,66 @@ final class PresentationResolver {
         }
         return $sections?'<div class="dfsb-editorial-cards">'.implode('',$sections).'</div>':'';
     }
+    private function termDescriptiveMetaSections(int $termId,array $term,string $role,string $primaryBody):string {
+        $catalog=array(
+            'highlights'=>'Highlights',
+            'best_time_to_visit'=>'Best Time to Visit',
+            'characteristics'=>'Key Characteristics',
+            'benefits'=>'Benefits',
+            'selling_points'=>'Key Selling Points',
+            'intro'=>'Overview',
+            'excerpt'=>'Summary',
+            'exerpt'=>'Summary',
+        );
+        if(function_exists('apply_filters')){
+            $filtered=apply_filters('dfsb_term_descriptive_meta_sections',$catalog,$termId,$role,$term);
+            if(is_array($filtered)){$catalog=$filtered;}
+        }
+        $inlineMeta=isset($term['meta'])&&is_array($term['meta'])?$term['meta']:array();
+        $hasWpMeta=function_exists('get_term_meta')&&!(class_exists('\DynamicFilterSEOBridge\Runtime\BootGuard')&&\DynamicFilterSEOBridge\Runtime\BootGuard::shouldHold());
+        $normPrimary=strtolower(preg_replace('/\s+/',' ',trim($primaryBody)));
+        $items=array();$seenLabels=array();
+        foreach($catalog as $metaKey=>$sectionLabel){
+            if(count($items)>=4){break;}
+            $key=FieldKey::normalize((string)$metaKey);
+            $label=is_scalar($sectionLabel)?trim(wp_strip_all_tags((string)$sectionLabel)):'';
+            if($key===''||$label===''||isset($seenLabels[strtolower($label)])){continue;}
+            $raw=null;
+            if(array_key_exists($key,$inlineMeta)){$raw=$inlineMeta[$key];}
+            elseif(array_key_exists($key,$term)){$raw=$term[$key];}
+            elseif($hasWpMeta){$raw=get_term_meta($termId,$key,true);}
+            if(is_string($raw)&&function_exists('maybe_unserialize')){$un=maybe_unserialize($raw);if($un!==$raw){$raw=$un;}}
+            if(is_string($raw)&&$raw!==''&&($raw[0]==='['||$raw[0]==='{')){$decoded=json_decode($raw,true);if(JSON_ERROR_NONE===json_last_error()){$raw=$decoded;}}
+            $valueHtml='';
+            if(is_array($raw)){
+                $bullets=array();
+                foreach(array_slice($raw,0,6) as $entry){
+                    if(is_array($entry)){
+                        $parts=array();
+                        foreach($entry as $sub){if(is_scalar($sub)&&''!==trim((string)$sub)){$parts[]=trim(wp_strip_all_tags((string)$sub));}}
+                        $entry=implode(' — ',$parts);
+                    }
+                    if(!is_scalar($entry)){continue;}
+                    $clean=trim(wp_strip_all_tags((string)$entry));
+                    if($clean===''){continue;}
+                    $clean=function_exists('mb_substr')?mb_substr($clean,0,220):substr($clean,0,220);
+                    $bullets[]='<li>'.esc_html($clean).'</li>';
+                }
+                if($bullets){$valueHtml='<ul class="dfsb-term-detail__meta-list">'.implode('',$bullets).'</ul>';}
+            }elseif(is_scalar($raw)){
+                $clean=trim(wp_strip_all_tags((string)$raw));
+                if($clean===''){continue;}
+                $normClean=strtolower(preg_replace('/\s+/',' ',$clean));
+                if($normPrimary!==''&&($normClean===$normPrimary||0===strpos($normPrimary,$normClean))){continue;}
+                $clean=function_exists('mb_substr')?mb_substr($clean,0,420):substr($clean,0,420);
+                $valueHtml='<p>'.esc_html($clean).'</p>';
+            }
+            if($valueHtml===''){continue;}
+            $seenLabels[strtolower($label)]=true;
+            $items[]='<div class="dfsb-term-detail__meta-item" data-meta-key="'.esc_attr($key).'"><strong class="dfsb-term-detail__meta-label">'.esc_html($label).'</strong><div class="dfsb-term-detail__meta-value">'.$valueHtml.'</div></div>';
+        }
+        return $items?'<div class="dfsb-term-detail__meta">'.implode('',$items).'</div>':'';
+    }
     private function termSetSections(array $set,string $role):string {
         $out=array();$seen=array();$records=array();
         foreach(array_slice($set,0,20) as $term){
@@ -69,11 +129,13 @@ final class PresentationResolver {
             $body=is_scalar($term['short_description']??null)?trim(wp_strip_all_tags((string)$term['short_description'])):'';
             if($body==='')$body=is_scalar($term['description']??null)?trim(wp_strip_all_tags((string)$term['description'])):'';
             $body=function_exists('mb_substr')?mb_substr($body,0,360):substr($body,0,360);
-            $records[]=array($id,esc_html($name),$body!==''?'<p>'.esc_html($body).'</p>':'');
+            $metaHtml=$this->termDescriptiveMetaSections($id,$term,$role,$body);
+            $content=($body!==''?'<p>'.esc_html($body).'</p>':'').$metaHtml;
+            $records[]=array($id,esc_html($name),$content);
         }
         foreach($records as list($id,$label,$body)){
             if(count($records)>1){$out[]='<details class="dfsb-term-detail" data-term-id="'.$id.'"><summary>'.$label.'</summary><div class="dfsb-term-detail__body">'.$body.'</div></details>';}
-            else{$out[]='<article class="dfsb-term-detail dfsb-term-detail--single" data-term-id="'.$id.'"><h3>'.$label.'</h3>'.$body.'</article>';}
+            else{$out[]='<article class="dfsb-term-detail dfsb-term-detail--single" data-term-id="'.$id.'"><h3>'.$label.'</h3>'.($body!==''?'<div class="dfsb-term-detail__body">'.$body.'</div>':'').'</article>';}
         }
         return $out?'<div class="dfsb-term-set" data-dfsb-role="'.esc_attr($role).'">'.implode('',$out).'</div>':'';
     }

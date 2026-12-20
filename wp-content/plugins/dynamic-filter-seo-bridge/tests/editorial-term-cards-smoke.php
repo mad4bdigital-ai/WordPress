@@ -29,5 +29,9 @@ require $root.'/includes/Elementor/DynamicTags/DynamicTagRuntime.php';
 \DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::configure($r,$slots,static fn()=>$catalog);
 check(isset(\DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::slotOptionsByTypes(['html'])['editorial_cards']),'Elementor HTML selector');
 check(!isset(\DynamicFilterSEOBridge\Elementor\DynamicTags\DynamicTagRuntime::slotOptionsByTypes(['image'])['editorial_cards']),'not an image slot');
+$metaOne=['term_id'=>11,'name'=>'Rich Term','description'=>'Main copy.','meta'=>['highlights'=>'<style>x{}</style>Iconic landmarks','best_time_to_visit'=>'Oct to Apr','benefits'=>['Expert guides','Flexible pacing']]];
+$metaCtx=$c;$metaCtx['term_sets']['place']=[$metaOne];$metaCtx['terms']['place']=$metaOne;
+$metaHtml=$r->value('terms:place:sections',$metaCtx);
+check(str_contains($metaHtml,'dfsb-term-detail__meta')&&str_contains($metaHtml,'Iconic landmarks')&&str_contains($metaHtml,'Oct to Apr')&&str_contains($metaHtml,'Expert guides')&&!str_contains($metaHtml,'<style>'),'multi-section descriptive term metadata');
 echo "PASS: opt-in cards, declared roles, escaping, duplicates, single/multi, verified AJAX and catalog parity\n";
 }
