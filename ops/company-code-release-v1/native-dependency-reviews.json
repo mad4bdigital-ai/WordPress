@@ -160,6 +160,14 @@
       "tests/company-executor-time-cas-offline.php"
     ]
   },
+  "0f20115fe91033cabc4bda8f658ef1a6c5301f6d4d291c5d3fe6de9effc66a50": {
+    "reason": "Reviewed byte-identical native Platform destination-demand-rank-engine.php visible_term_index (dynamic_dispatch, translation) synced with canonical MU owner. Honors Service Activation active catalog post types and WPML language. Verified by hermetic index and owner fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/destination-demand-ranking/native-index-hermetic.php",
+      "tests/destination-demand-ranking/native-owner-hermetic.php"
+    ]
+  },
   "10f8ad1cb1d78c0212366a551e887dae4704a0fa8c75ac0eec9d912a5c085e96": {
     "reason": "Source review of original exact grant apply: linked ticket approver must retain WordPress manage_options capability. Browser owner, exact plan, ticket claim, deny-first registry, audit and readback remain mandatory. Hermetic loopback web SAPI exercises revoked and wrong approver, pending and mismatched tickets, non-admin caller and successful bounded fixture grant; CLI is denied. No live authority is granted.",
     "scope": "web_only",
@@ -252,6 +260,14 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "1c678b94f79a86ebce2240d4ae80079209e0466555fa7cd5e4ff1263fdd0638b": {
+    "reason": "Reviewed shared_lab_tour_price_resolve_uncached in local-tour-public-price-v1.php (dynamic_dispatch, field_storage, taxonomy, translation). Read-only uncached tour price resolver preserving owner precedence; verified by hermetic fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php",
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "1c80daa1d30f69538531cd553995c0ef1b4f53e01cb4dab1aee471a9d32592cd": {
     "reason": "BootGuard now uses exact installed identity/content/provenance consistency for runtime readiness, separate from the unchanged signed release distribution verifier. The existing manage_options and nonce checks protect manual retry; same-build faults and operator holds persist, invalid local content is denied, legacy forced boot cannot bypass faults, healthy requests do not rewrite identical state. Hermetic lifecycle, first-party binding and real extracted-package tamper tests passed; CI evidence only, no live or deployment authority.",
     "scope": "shared_runtime",
@@ -265,6 +281,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "1e537900dda6e0b00bd81621ad20287318dccb236a2bba21d76af32ae433d7d4": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::bulk_set_tour_visibility (dynamic_dispatch, field_storage). Admin-capability-gated bulk visibility update with explicit scope validation; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
     ]
   },
   "1ea05df51a8bb77ada8b5dfe7f98dec981cb9c91da2480599bdf29d96a808883": {
@@ -288,6 +311,20 @@
       "wp-content/plugins/mad4b-platform/tests/tour-mega-tree-cache-projection-hermetic.php"
     ]
   },
+  "22ac06130b9f8e69320d8cf9e9be1339514f60ef21688ceaf4d3e4dc48dc9491": {
+    "reason": "Reviewed ContentSlotRegistry.php configuration defaults for multi-term editorial presentation slots. Read-only configuration registration with no unguarded writes. Verified by editorial term cards smoke fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/editorial-term-cards-smoke.php"
+    ]
+  },
+  "233e5dd1a9426269ab1890d3452cbc26c07190ca8ba670fa4fda01f1b7a2d7ab": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::set_service_activation (configuration, dynamic_dispatch). Admin-capability-gated service activation option update and cache invalidation; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
+    ]
+  },
   "2363d5b7251fd4d9da35bed9b90db3a2b656546a459917f3cf6fc36cd33bc98e": {
     "reason": "Read-only provider selection status distinguishes configured choice, available local adapters and actual selection on either environment. Hermetic fixture tests both capabilities on one site, explicit selection, invalid and unavailable choices, real local socket detection and unchanged native enqueue evidence. Transitional owners retain byte and hook parity. No live provider receipt or deployment authority is claimed.",
     "scope": "shared_runtime",
@@ -301,6 +338,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-wcml-preference-actor-hermetic.php"
+    ]
+  },
+  "278b9ab6a75d1c2b97878c6d99f7b83b0e1a9eabd4cd790bee99cac1890e56a1": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::audit_tour_card_integrity (field_storage, taxonomy). Read-only tour card integrity audit gated by admin capability; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
     ]
   },
   "27a3a6109a822e951067399f6ebd8678751ddb4f0ec2ae13b6200c4d79bd39b8": {
@@ -406,6 +450,13 @@
       "tests/company-communication-policy-rest-hermetic.php"
     ]
   },
+  "3335b1446359b1ad5d1fa6b5ded1418b062e0ea9fd5d9b2a4fa2dd51cce88d4d": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::audit_taxonomy_ancestor_closure (taxonomy). Read-only ancestor closure audit gated by admin capability; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
+    ]
+  },
   "343c1ecc2075a33fd306a147a2d89cf32874f1c2b09ee4103639f1d315c7ffc6": {
     "reason": "Original guide taxonomy save retains pricing and per-term permission, canonical identity, exact hash and revision. Fixture exercises denied actor and denied object edit; positive taxonomy certification remains pending. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
@@ -498,6 +549,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "3c456598aa2b3e772ef97b7262280ca42341af7165f5b7961dbe1bd7b10dd860": {
+    "reason": "Reviewed selective UAEL home tree invalidation hook mad4b_uael_home_select_v1::mark_tree_changed (configuration, hook). Scoped cache/version bump only; no unguarded public writes. Verified by hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-uael-home-selective-hermetic.php"
     ]
   },
   "3deecef684fada968413c6b12c75dbb40300b87b978fc51cd90d13118042b8b7": {
@@ -614,6 +672,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/presentation-browser-evidence-local-import-hermetic.php"
+    ]
+  },
+  "4d70be55b4bf85741c4c04703706c35e7b135aff91eb181cd58624bc9952c12a": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::set_destination_activation (configuration). Admin-capability-gated destination activation option update; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
     ]
   },
   "4e243b2e1825f48f736d0cf5ce3c25cea09005599784a4dd894fa72aa71e607f": {
@@ -775,6 +840,13 @@
       "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
+  "5f558c849b39165b2ad73e76cdf484ee0f449dce59e555cde8c7ed2f79f662b2": {
+    "reason": "Reviewed mad4b_tour_pricing_control_v1::set_profit_policy (dynamic_dispatch, field_storage). Admin-capability-gated profit policy update and cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
   "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
     "reason": "Exact migrated meal save preserves mapped post identity, edit_post, object-bound nonce, supported board validation and explicit override storage. Fixture tests denied actor, bad nonce, foreign object, invalid board and authorized one-field update. Source/fixture evidence only; no runtime authorization inferred.",
     "scope": "web_only",
@@ -803,6 +875,13 @@
       "tests/cache-query-definition-observer-hermetic.php",
       "tests/cache-query-definition-native-event-hermetic.php",
       "tests/cache-query-definition-rest-delete-hermetic.php"
+    ]
+  },
+  "65099c6f1e60f8cb7476d0f631573c274b3e78f73d9d2d4068a0008974175a87": {
+    "reason": "Reviewed mad4b-seo-opportunities.php bootstrap entry (actor_context, entrypoint, hook, scheduler). Registers admin/cron hooks with capability guards and no unguarded GET writes; verified by bootstrap hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-seo-opportunities-bootstrap-hermetic.php"
     ]
   },
   "658ea272c150ed2102d34cc11b2dcb06635c3d16af463c8f98cbbce227b2313a": {
@@ -923,6 +1002,13 @@
       "tests/page-dependency-schema-lifecycle-hermetic.php"
     ]
   },
+  "776208fbcaaf962b4abdbb11abd77620f717cead36b5ac6509f1fa9c2e6d743f": {
+    "reason": "Reviewed mad4b_tour_pricing_control_v1::set_tour_cost (dynamic_dispatch, field_storage). Admin-capability-gated tour cost update and cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
   "77a0d5a0517e644c7a01a2ef1fa1442fd00ac58e0ac66a20ee1316d7239f0e47": {
     "reason": "Observation cache reports the native transient write result, preserving revision/epoch identity, expiry validation and independent observation storage. The runtime only acknowledges a correlated origin visit after successful evidence persistence; a failed write, invalid token, wrong candidate, cached HTTP 200 or previous receipt cannot satisfy a new visit. The automatic publication fixture tests the storage result, matching receipt, expiry and invalidation; no publication authority granted by the transport. CI evidence only.",
     "scope": "shared_runtime",
@@ -1010,6 +1096,14 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "8726cd081b92970ba5682907d8976dbcb53fce02a29eac317262c901b82f3d8f": {
+    "reason": "Reviewed destination demand ranker visible_term_index in MU owner (dynamic_dispatch, translation). Honors Service Activation active catalog post types and WPML current language with fail-closed fallback. Verified by hermetic index and owner fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/destination-demand-ranking/native-index-hermetic.php",
+      "tests/destination-demand-ranking/native-owner-hermetic.php"
+    ]
+  },
   "8851e5fc7329c3a107f1587ab732ed9ca6071a45f4d85bebfecd44c8891698d8": {
     "reason": "Reviewed native module mad4b-itinerary-overnight-source-v1.php (mad4b_itinerary_overnight_source_v1::reconcile) with dependency classes [dynamic_dispatch, field_storage, translation]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1074,6 +1168,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
+    ]
+  },
+  "8f529391b4a488dc80876a3845d4bb7c960f2fdec444b7fa4a628bcf1ecb169f": {
+    "reason": "Reviewed mad4b_tour_cost_mapped_selling_price_v1 in local-tour-public-price-v1.php (configuration, field_storage, translation). Read-only selling price derivation from tour cost and profit policy; verified by hermetic dynamic pricing and parity fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php",
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "921dceea4aeb8f09300d99fd2fa0e7e82a479b3b0dac8ffb93587578dc9df13b": {
@@ -1141,6 +1243,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/mad4b-native-seasonal-offer-loader-hermetic.php"
+    ]
+  },
+  "9b9d6ca6f588358eebfa8a6675ced074b8aabd2259bb69249dd88e3c339460a8": {
+    "reason": "Reviewed mad4b_scp_tour_card_integrity::discover (field_storage, native_schema, taxonomy). Strictly read-only site-neutral tour card integrity scanner; verified by tour card integrity hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
     ]
   },
   "9c06840170ca932a8b535d88414fd08eeecd83930b464eb659add8971fefd50b": {
@@ -1435,11 +1544,25 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "b5554c42b25d4d84185ed4e1cae0d717479a3bebabbb8089e2c130b6649c6e1a": {
+    "reason": "Reviewed mad4b_scp_content_readiness_scanning_trait::discover (configuration, dynamic_dispatch, field_storage, hook, native_schema, taxonomy, translation). Read-only discovery invoking optional site-neutral tour card integrity scanner; verified by tour card integrity hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+    ]
+  },
   "b7077aabd2a216d1f23fb0730241be011983eeb3884da24ce2d1c854dbeee13a": {
     "reason": "Original transport role save requires per-object edit and both pricing capabilities, valid mode, stored amount/currency/unit for cost role, lock and revision/readback. Fixture rejects denied actor, busy lock and stale revision; no commercial grant inferred. Source and isolated boundary evidence only, not runtime certification.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "b73e6b5b37c25e042304dad85cfe5d93577220065868b8427b6ea87149d6b984": {
+    "reason": "Reviewed mad4b_elementor_template_integrity_v1::reconcile (field_storage). Bounded Elementor template metadata reconciliation; verified by elementor template integrity hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/elementor-template-integrity-hermetic.php"
     ]
   },
   "b75b963175f8677f28b41ff5ea45689c8e7f4c3aede9d6453de4d89b975bd21c": {
@@ -1615,12 +1738,26 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
+  "cd9751e87ee9b2575e32a4f427ae0090d605f7a87e8ea1b72df8cc4083994454": {
+    "reason": "Reviewed mad4b_tour_card_integrity_guard_v1::ensure_destination_terms_published (field_storage). Save-time guard ensuring linked destination terms are published; verified by tour card integrity hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+    ]
+  },
   "cde704621f29a94fc16c9884e257f3e049d7a0de90cbdd6247091d4773d21bba": {
     "reason": "Technical source self-review of the exact run_safe_phases profile on 4347581d0761e6d9576ecd0a0f99b5344d6c769d. Added final nonauthorizing worklist projection before the existing checkpoint write. No new configuration key, callback dispatch or execution capability. Existing lease/ticket checks and write scope unchanged. Guided convergence fixture checks final disposition and rejects duplicate/contradictory/authority-bearing evidence; G8 fixture checks generation fencing. CI-only evidence, no live certification.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/g8-cron-generation-guard.php"
+    ]
+  },
+  "cde7f516a2830a2fb7eface0c93aff3ea4175e954c34d0aedbbb2a0c7a848d1e": {
+    "reason": "Reviewed mad4b_catalog_operations_control_v1::audit_jsf_destination_filters (field_storage). Read-only JetSmartFilters destination filter audit gated by admin capability; verified by catalog operations control hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
     ]
   },
   "ce0becf5a635133ea782abe954d0cc332d3aad33c1c79c3c311591b9e6e068f1": {
@@ -1637,6 +1774,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
       "tests/company-communication-policy-rest-hermetic.php"
+    ]
+  },
+  "cf674190b6c6d095d7997188dcb2bf9cfe76972143c6266070bc6b53b502dbc5": {
+    "reason": "Reviewed mad4b_tour_card_integrity_guard_v1::inherit_missing_terms_from_wpml_source (taxonomy, translation). Save-time WPML term inheritance guard for translated tours; verified by tour card integrity hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
     ]
   },
   "d16a62649fa163ee5b7d209d90c2c9175581a060d55cfb6074de7220acb4dacc": {
@@ -1882,6 +2026,13 @@
       "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
+  "eea5cd92abd5569f92fce86efc9e23e8ebf8c4b490159667a5d5364afee05dc4": {
+    "reason": "Reviewed mad4b_taxonomy_ancestor_closure_v1::on_set_object_terms (taxonomy, translation). Ensures hierarchical destination term ancestor closure on term assignment; verified by taxonomy ancestor closure hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-taxonomy-ancestor-closure-hermetic.php"
+    ]
+  },
   "eec66d3f6dcbae8af916b45d1e7188ac556401a52b611106fa051df6727f9c4d": {
     "reason": "Native composite signal collection aggregates distinct WPML gallery families and marks database read failures incomplete. Native-only fixture tests translated-family collapse, distinct-family advisory and query failure; no content mutation.",
     "scope": "shared_runtime",
@@ -1908,6 +2059,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "f0b9ce60013af635ba14d4035fb87c7c7f6745a442a8cbbc62873388120d9ca6": {
+    "reason": "Reviewed mad4b_tour_pricing_control_v1::set_product_cost (dynamic_dispatch, field_storage). Admin-capability-gated product cost write and price cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
     ]
   },
   "f23f57ef71bbd25ec3017014dce71140a5cf114e6ab820a8988ea9bbf0a2ce68": {

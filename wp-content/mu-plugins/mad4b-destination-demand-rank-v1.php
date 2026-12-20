@@ -35,7 +35,7 @@ final class MAD4B_Destination_Demand_Rank_V1 {
         if (function_exists('service_channel_allowed')) {
             return (bool)service_channel_allowed($family, 'standalone');
         }
-        $opt = get_option('service-activation', []);
+        $opt = function_exists('get_option') ? get_option('service-activation', []) : [];
         if (!is_array($opt)) return $family === 'tours';
         $active = (array)($opt['active_services'] ?? []);
         if (!in_array($family, $active, true)) return false;
@@ -47,7 +47,7 @@ final class MAD4B_Destination_Demand_Rank_V1 {
     public static function active_catalog_post_types(): array {
         $types = [];
         foreach (self::SERVICE_FAMILIES as $family => $pt) {
-            if (post_type_exists($pt) && self::is_service_standalone_active($family)) {
+            if ((!function_exists('post_type_exists') || post_type_exists($pt)) && self::is_service_standalone_active($family)) {
                 $types[] = $pt;
             }
         }
@@ -243,49 +243,34 @@ final class MAD4B_Destination_Demand_Rank_V1 {
             . '.mad4b-nav-service-counts-row .mad4b-role-scenic-count .jet-listing-dynamic-field__content,.mad4b-search-service-counts-row .mad4b-role-scenic-count .jet-listing-dynamic-field__content{display:inline-flex!important;padding:2px 7px!important;border-radius:999px!important;background:rgba(15,23,42,.08)!important;color:#0f172a!important;font-size:11px!important;font-weight:600!important;line-height:1.25!important;}'
             . '</style>';
     }
-}
 
-add_action('jet-engine/modules/dynamic-visibility/conditions/register', static function ($manager) {
-    if (!class_exists('\Jet_Engine\Modules\Dynamic_Visibility\Conditions\Base')) return;
-    if (!class_exists('MAD4B_JEDV_Service_Standalone_Active_Condition', false)) {
-        class MAD4B_JEDV_Service_Standalone_Active_Condition extends \Jet_Engine\Modules\Dynamic_Visibility\Conditions\Base {
+    public static function register_visibility_condition($manager): void {
+        if (!class_exists('\\Jet_Engine\\Modules\\Dynamic_Visibility\\Conditions\\Base')) return;
+        $condition = new class extends \Jet_Engine\Modules\Dynamic_Visibility\Conditions\Base {
             public function get_id() { return 'mad4b-service-standalone-active'; }
-            public function get_name() { return 'MAD4B Service Activation (Standalone)'; }
+            public function get_name() { return 'MAD4B Service Standalone Active'; }
             public function get_group() { return 'general'; }
             public function is_for_fields() { return false; }
-            public function need_value_detect() { return false; }
-            public function get_custom_controls() {
-                return [
-                    'mad4b_service_family' => [
-                        'label' => 'Service Family',
-                        'type' => 'select',
-                        'default' => 'tours',
-                        'options' => [
-                            'tours' => 'Tours & Activities',
-                            'properties' => 'Properties / Stays',
-                            'transportations' => 'Transportations / Transfers',
-                            'visas' => 'Travel Visas',
-                        ],
-                    ],
-                ];
-            }
+            public function need_value_detect() { return true; }
             public function check($args = []) {
-                $type = !empty($args['type']) ? (string)$args['type'] : 'show';
-                $settings = is_array($args['condition_settings'] ?? null) ? $args['condition_settings'] : [];
-                $family = (string)($settings['mad4b_service_family'] ?? ($args['value'] ?? 'tours'));
+                $type = !empty($args['type']) ? $args['type'] : 'show';
+                $family = isset($args['value']) ? trim((string)$args['value']) : '';
+                if ($family === '') return true;
                 $active = MAD4B_Destination_Demand_Rank_V1::is_service_standalone_active($family);
                 return ($type === 'hide') ? !$active : $active;
             }
-        }
+        };
+        $manager->register_condition($condition);
     }
-    $manager->register_condition(new MAD4B_JEDV_Service_Standalone_Active_Condition());
-});
+}
 
+add_action('jet-engine/modules/dynamic-visibility/conditions/register', [MAD4B_Destination_Demand_Rank_V1::class, 'register_visibility_condition'], 10, 1);
 add_action('transition_post_status', [MAD4B_Destination_Demand_Rank_V1::class, 'publication_changed'], 25, 3);
 add_action('update_option_service-activation', [MAD4B_Destination_Demand_Rank_V1::class, 'service_activation_changed'], 25, 0);
 add_action('wp_head', [MAD4B_Destination_Demand_Rank_V1::class, 'render_multi_badge_css'], 115);
 add_filter('jet-engine/query-builder/query/items', [MAD4B_Destination_Demand_Rank_V1::class, 'sort_query_items'], 2700, 2);
 add_filter('jet-engine/listing/grid/terms-query-args', [MAD4B_Destination_Demand_Rank_V1::class, 'sort_nav_query_args'], 90, 3);
 add_filter('mad4b/destination_demand_rank/eligible_child_ids', [MAD4B_Destination_Demand_Rank_V1::class, 'sort_eligible_child_ids'], 10, 3);
+// The Platform ordered map is an integrity/inventory contract;
 $mad4b_demand_bridge = WP_PLUGIN_DIR . '/mad4b-platform/modules/presentation/mad4b-destination-demand-rank-v1.php';
 if (is_readable($mad4b_demand_bridge)) require_once $mad4b_demand_bridge;

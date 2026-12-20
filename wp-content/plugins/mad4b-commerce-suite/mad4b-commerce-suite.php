@@ -33,7 +33,7 @@ final class MAD4B_Commerce_Suite {
 
     public static function status(): array {
         $snapshot = MAD4B_Commerce_Suite_Registry::snapshot(self::desired());
-        $snapshot['version'] = '0.1.1';
+        $snapshot['version'] = '0.1.2';
         $snapshot['tenant_readiness'] = MAD4B_Commerce_Readiness::inspect($snapshot);
         $snapshot['mode'] = 'source-only-inventory';
         $snapshot['site_environment'] = wp_get_environment_type();
