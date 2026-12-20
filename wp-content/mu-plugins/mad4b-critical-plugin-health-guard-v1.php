@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.0.0';
+        public const VERSION = '1.1.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -146,8 +146,48 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             echo '<div class="notice notice-error"><p><strong>MAD4B Control Plane Alert:</strong> Critical plugin health issue detected: ' . implode(', ', $items) . '.</p></div>';
         }
 
+        public static function can_manage(): bool
+        {
+            return function_exists('current_user_can') && current_user_can('manage_options');
+        }
+
+        public static function audit_payload(): array
+        {
+            $alerts = self::collect_alerts();
+            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'alerts' => $alerts];
+        }
+
+        public static function register_rest_routes(): void
+        {
+            if (!function_exists('register_rest_route')) { return; }
+            register_rest_route('mad4b/v1', '/plugin-health/audit', [
+                'methods' => 'GET',
+                'permission_callback' => [self::class, 'can_manage'],
+                'callback' => static fn(): array => self::audit_payload(),
+            ]);
+        }
+
+        public static function register_abilities(): void
+        {
+            if (!function_exists('wp_register_ability') || (function_exists('wp_has_ability') && wp_has_ability('mad4b/plugin-health-audit'))) { return; }
+            wp_register_ability('mad4b/plugin-health-audit', [
+                'label' => 'Critical Plugin Health Audit',
+                'description' => 'Read-only audit checking whether required MAD4B runtime plugins are active and present.',
+                'category' => 'mad4b-read',
+                'permission_callback' => [self::class, 'can_manage'],
+                'execute_callback' => static fn(): array => self::audit_payload(),
+                'input_schema' => ['type' => 'object', 'properties' => (object) [], 'additionalProperties' => false],
+                'output_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'meta' => ['public' => false, 'show_in_rest' => true, 'mcp' => ['public' => false, 'type' => 'tool', 'surface' => 'read', 'production_mutation_allowed' => false], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            ]);
+        }
+
         public static function boot(): void
         {
+            if (function_exists('add_action')) {
+                add_action('rest_api_init', [self::class, 'register_rest_routes']);
+                add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
+            }
             if (function_exists('add_filter')) {
                 add_filter('mad4b_scp_discovered_alerts', [self::class, 'merge_control_plane_alerts'], 20, 1);
             }

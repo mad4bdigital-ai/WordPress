@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Smart_Tour_Recommendations_V1')) {
     final class Mad4b_Smart_Tour_Recommendations_V1
     {
-        public const VERSION = '1.0.0';
+        public const VERSION = '1.1.0';
         public const TARGET_QUERY_SLUG = 'single_tour_upsell';
         public const TARGET_QUERY_ID = 58;
         public const RELATION_ID = 57;
@@ -328,8 +328,50 @@ if (!class_exists('Mad4b_Smart_Tour_Recommendations_V1')) {
             return $args;
         }
 
+        public static function can_manage(): bool
+        {
+            return function_exists('current_user_can') && current_user_can('manage_options');
+        }
+
+        public static function preview_payload(int $tour_id, int $limit = self::DEFAULT_LIMIT): array
+        {
+            $safe = max(1, min(24, $limit > 0 ? $limit : self::DEFAULT_LIMIT));
+            $rows = $tour_id > 0 ? self::resolve_for_tour($tour_id, $safe) : [];
+            return ['ok' => true, 'version' => self::VERSION, 'tour_id' => $tour_id, 'limit' => $safe, 'count' => count($rows), 'items' => $rows];
+        }
+
+        public static function register_rest_routes(): void
+        {
+            if (!function_exists('register_rest_route')) { return; }
+            register_rest_route('mad4b/v1', '/recommendations/preview', [
+                'methods' => 'GET',
+                'permission_callback' => [self::class, 'can_manage'],
+                'callback' => static fn($req): array => self::preview_payload((int) $req->get_param('post_id'), (int) ($req->get_param('limit') ?: self::DEFAULT_LIMIT)),
+                'args' => ['post_id' => ['required' => true, 'type' => 'integer'], 'limit' => ['required' => false, 'type' => 'integer']],
+            ]);
+        }
+
+        public static function register_abilities(): void
+        {
+            if (!function_exists('wp_register_ability') || (function_exists('wp_has_ability') && wp_has_ability('mad4b/tour-recommendations-preview'))) { return; }
+            wp_register_ability('mad4b/tour-recommendations-preview', [
+                'label' => 'Preview Smart Tour Recommendations',
+                'description' => 'Read-only ranked tour recommendations using shared taxonomies, price proximity, and manual overrides.',
+                'category' => 'mad4b-read',
+                'permission_callback' => [self::class, 'can_manage'],
+                'execute_callback' => static fn(array $in = []): array => self::preview_payload((int) ($in['post_id'] ?? 0), (int) ($in['limit'] ?? self::DEFAULT_LIMIT)),
+                'input_schema' => ['type' => 'object', 'properties' => ['post_id' => ['type' => 'integer', 'minimum' => 1], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 24]], 'required' => ['post_id'], 'additionalProperties' => false],
+                'output_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'meta' => ['public' => false, 'show_in_rest' => true, 'mcp' => ['public' => false, 'type' => 'tool', 'surface' => 'read', 'production_mutation_allowed' => false], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            ]);
+        }
+
         public static function boot(): void
         {
+            if (function_exists('add_action')) {
+                add_action('rest_api_init', [self::class, 'register_rest_routes']);
+                add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
+            }
             if (function_exists('add_filter')) {
                 add_filter('jet-engine/query-builder/query/args', [self::class, 'filter_jet_query_args'], 20, 2);
             }
