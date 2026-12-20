@@ -1016,6 +1016,14 @@
       "tests/page-dependency-schema-lifecycle-hermetic.php"
     ]
   },
+  "76b99b676df637a8e8b4f2aa670104fcfcc3062b584d0cce52bf3dd5ca4294b8": {
+    "reason": "Source review of mad4b_destination_taxonomy_query_fix: the parameterized read-only taxonomy lookup returns raw term and term-taxonomy IDs; WPML locale qualification precedes term hydration, and identity remaps, ambiguous matches and unrelated ancestor paths are rejected. No new mutation, route owner, or authorization surface. Existing fixture tests cover raw identity, ambiguity, all supported encoding and shared-slug paths. Exact-head CI must execute the declared tests; this review is not live runtime certification or deployment authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/localized-destination-route-identity-hermetic.php",
+      "tests/mad4b-destination-route-normalization-hermetic.php"
+    ]
+  },
   "776208fbcaaf962b4abdbb11abd77620f717cead36b5ac6509f1fa9c2e6d743f": {
     "reason": "Reviewed mad4b_tour_pricing_control_v1::set_tour_cost (dynamic_dispatch, field_storage). Admin-capability-gated tour cost update and cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
