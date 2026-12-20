@@ -266,26 +266,44 @@ jobs:
           test "$master" = "$BASE_SHA"
           root="$(mktemp -d)"
           trap 'rm -rf "$root"' EXIT
-          gh release download mad4b-site-control-plane-update-channel --repo "$GITHUB_REPOSITORY" \
+          evidence_master="$master"
+          if ! gh release download mad4b-site-control-plane-update-channel --repo "$GITHUB_REPOSITORY" \
             --pattern "mad4b-component-evidence-$master-*.zip" \
-            --pattern "mad4b-component-*-$master-*.zip" --dir "$root"
+            --pattern "mad4b-component-*-$master-*.zip" --dir "$root" 2>/dev/null; then
+            assets_list="$(gh release view mad4b-site-control-plane-update-channel --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            evidence_master=""
+            while IFS= read -r candidate; do
+              if printf '%s\n' "$assets_list" | grep -q "^mad4b-component-evidence-${candidate}-[a-f0-9]\{64\}\.zip$"; then
+                git diff --quiet "$candidate" "$master" -- wp-content/plugins || {
+                  echo "Component plugins changed between $candidate and $master without published Master evidence" >&2
+                  exit 1
+                }
+                evidence_master="$candidate"
+                break
+              fi
+            done < <(git rev-list --first-parent -n 50 "$master")
+            test -n "$evidence_master"
+            gh release download mad4b-site-control-plane-update-channel --repo "$GITHUB_REPOSITORY" \
+              --pattern "mad4b-component-evidence-$evidence_master-*.zip" \
+              --pattern "mad4b-component-*-$evidence_master-*.zip" --dir "$root"
+          fi
           shopt -s nullglob
-          evidence=("$root"/mad4b-component-evidence-"$master"-*.zip)
+          evidence=("$root"/mad4b-component-evidence-"$evidence_master"-*.zip)
           test "${#evidence[@]}" -eq 1
           python3 -m tools.master_component_certification_intake --master "$master" \
             --published-evidence "${evidence[0]}" --published-assets-dir "$root" > "$root/inspection.json"
-          python3 - "$root" "$master" "$RUNNER_TEMP/master-package-reconciliation.json" <<'PY'
+          python3 - "$root" "$master" "$RUNNER_TEMP/master-package-reconciliation.json" "$evidence_master" <<'PY'
           import hashlib, json, subprocess, sys, zipfile
           from pathlib import Path
-          root, master, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+          root, master, out, evidence_master = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4]
           checked = json.loads((root / 'inspection.json').read_text())
           att = checked['attestation_observation']
           dist = checked['distribution_observation']
           components = checked['components']
           if (checked['observed_master_sha'] != master or checked['deployment_authorized'] is not False
-                  or att['signature_verified'] is not True or att['source_commit_sha'] != master
+                  or att['signature_verified'] is not True or att['source_commit_sha'] != evidence_master
                   or att['verified_subjects'] != len(components) + 2 or att['authorizing'] is not False
-                  or dist['source_commit_sha'] != master or dist['authorizing'] is not False
+                  or dist['source_commit_sha'] != evidence_master or dist['authorizing'] is not False
                   or dist['verified_original_packages'] != len(components)):
               raise ValueError('exact non-authorizing current Master inspection required')
           registry = 'wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json'
@@ -307,11 +325,11 @@ jobs:
                   continue
               identity = components[slug]['provider_identity']
               sha = identity['archive_sha256']
-              if (identity['source_commit_sha'] != master or identity['provider_id'] != slug
+              if (identity['source_commit_sha'] != evidence_master or identity['provider_id'] != slug
                       or identity['source_tree_sha'] != current_tree or identity['plugin_file'] != pin['plugin_file']
                       or identity['authorizing'] is not False or identity['provider_certificate_issued'] is not False):
                   raise ValueError('current component identity mismatch: ' + slug)
-              name = f'mad4b-component-{slug}-{master}-{sha}.zip'
+              name = f'mad4b-component-{slug}-{evidence_master}-{sha}.zip'
               path = root / name
               if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
                   raise ValueError('original package changed after verification')
@@ -325,7 +343,8 @@ jobs:
                                  'previous_pin': pin, 'provider_identity': identity,
                                  'package_asset': name, 'critical_files': files}
           result = {'contract': 'mad4b.current-master-package-reconciliation-proposal.v1',
-                    'observed_master_sha': master, 'registry_sha256': hashlib.sha256(raw).hexdigest(),
+                    'observed_master_sha': master, 'evidence_master_sha': evidence_master,
+                    'registry_sha256': hashlib.sha256(raw).hexdigest(),
                     'attestation_observation': att, 'distribution_observation': dist,
                     'proposals': proposals, 'authorizing': False, 'deployment_authorized': False,
                     'registry_mutation_performed': False}
