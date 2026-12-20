@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Age-Aware Occupancy Registry
  * Description: Brand-neutral, read-only age bands and occupancy policy resolution; legacy booking prices remain authoritative.
- * Version: 0.2.2
+ * Version: 0.2.3
  * Requires PHP: 8.1
  */
 if (!defined('ABSPATH')) exit;
@@ -122,3 +122,6 @@ require_once __DIR__ . '/includes/age-aware-stay.php';
 require_once __DIR__ . '/includes/fluent-age-policy.php';
 if (is_admin()) require_once __DIR__ . '/includes/admin.php';
 if (class_exists('MAD4B_Age_Occupancy_Registry')) require_once __DIR__ . '/includes/fluent-forms.php';
+if (is_readable(__DIR__ . '/includes/class-mad4b-age-occupancy-bridge.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-age-occupancy-bridge.php';
+}

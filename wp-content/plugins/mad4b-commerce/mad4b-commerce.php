@@ -2,12 +2,12 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.39
+ * Version: 0.1.45
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 // Read-only company capability inventory; never a booking/payment grant.
-require_once __DIR__.'/modules/presentation/company-runtime-capability-contract-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php')) { require_once __DIR__ . '/modules/presentation/company-runtime-capability-contract-v1.php'; }
 // Commercial qualification and decisions are owned by MAD4B Commerce.
 add_action('plugins_loaded', static function (): void {
     if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
@@ -23,45 +23,48 @@ add_action('plugins_loaded', static function (): void {
     if (MAD4B_Company_Runtime_Capability_Contract_V1::runtime_mode() !== 'commerce') return;
     if (class_exists('MAD4B_MU_File_Resolver_V1', false)) return;
     if (did_action('init') || did_action('rest_api_init')) return;
-    require_once __DIR__.'/modules/compat/shared-product-core-loader.php';
+    if (is_readable(__DIR__ . '/modules/compat/shared-product-core-loader.php')) { require_once __DIR__ . '/modules/compat/shared-product-core-loader.php'; }
+    if (!function_exists('shared_product_verified_presentation_tour_id') && is_readable(__DIR__.'/modules/commerce/096-verified-tour-render-context.php')) {
+        if (is_readable(__DIR__ . '/modules/commerce/096-verified-tour-render-context.php')) { require_once __DIR__ . '/modules/commerce/096-verified-tour-render-context.php'; }
+    }
     // Restore the complete original offer owner only when no legacy symbols exist.
     if (!function_exists('global_offer_integrated_types')
         && !function_exists('global_offer_excluded')
         && !function_exists('global_offer_product_eligible')) {
-        require_once __DIR__.'/modules/commerce/099-global-offer-product-eligibility.php';
+        if (is_readable(__DIR__ . '/modules/commerce/099-global-offer-product-eligibility.php')) { require_once __DIR__ . '/modules/commerce/099-global-offer-product-eligibility.php'; }
     }
-    require_once __DIR__.'/modules/commerce/100-global-offers-lab.php';
+    if (is_readable(__DIR__.'/modules/commerce/100-global-offers-lab.php')) { require_once __DIR__.'/modules/commerce/100-global-offers-lab.php'; }
     if (function_exists('global_offer_resolved')
         && function_exists('global_offer_product_eligible')
         && !function_exists('shared_global_offer_product_badge')
         && !shortcode_exists('global_offer_product_badge')) {
-        require_once __DIR__.'/modules/commerce/103-global-offer-product-badge.php';
+        if (is_readable(__DIR__ . '/modules/commerce/103-global-offer-product-badge.php')) { require_once __DIR__ . '/modules/commerce/103-global-offer-product-badge.php'; }
     }
     // Restore the original seasonal offer group after the native offer owner.
-    require_once __DIR__.'/modules/commerce/native-seasonal-offer-loader.php';
+    if (is_readable(__DIR__ . '/modules/commerce/native-seasonal-offer-loader.php')) { require_once __DIR__ . '/modules/commerce/native-seasonal-offer-loader.php'; }
     mad4b_commerce_load_native_seasonal_offer_group();
 }, 7);
 
 // Recover missing shortcode owners even when a partial legacy MU router exists.
-require_once __DIR__.'/modules/commerce/native-seasonal-offer-loader.php';
-add_action('plugins_loaded', 'mad4b_commerce_load_native_offer_shortcode_components', 8);
-add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_adaptive_policy_projection'], 9);
+if (is_readable(__DIR__ . '/modules/commerce/native-seasonal-offer-loader.php')) { require_once __DIR__ . '/modules/commerce/native-seasonal-offer-loader.php'; }
+if (function_exists('mad4b_commerce_load_native_offer_shortcode_components')) { add_action('plugins_loaded', 'mad4b_commerce_load_native_offer_shortcode_components', 8); }
+if (class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) { add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class, 'load_adaptive_policy_projection'], 9); }
 // Request-local presentation owner, without requiring the legacy MU bootstrap.
-add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class,'load_tour_css_stability'], 15);
-require_once __DIR__.'/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php';
+if (class_exists('MAD4B_Company_Runtime_Capability_Contract_V1', false)) { add_action('plugins_loaded', [MAD4B_Company_Runtime_Capability_Contract_V1::class, 'load_tour_css_stability'], 15); }
+if (is_readable(__DIR__ . '/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php')) { require_once __DIR__ . '/modules/presentation/company-booking-v2-readonly-bootstrap-v1.php'; }
 // Shared read-only price card recovery for both Commerce and Presentation.
-require_once __DIR__.'/modules/presentation/shared-tour-card-price-recovery-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/shared-tour-card-price-recovery-v1.php')) { require_once __DIR__ . '/modules/presentation/shared-tour-card-price-recovery-v1.php'; }
 // The original MU bootstrap and native plugin lane share one phase loader.
 // Both preserve existing runtime mode and inter-module dependencies.
 // Source must not rely on the central MU Router for tenant UI parity.
 // The following first-party adapter only restores original *read-only*
 // native Rate price tags and Rate selection controls on Presentation-only
 // companies. It cannot provide payment or a second booking implementation.
-require_once __DIR__.'/modules/presentation/native-rate-runtime-owner-v1.php';
-require_once __DIR__.'/modules/presentation/native-package-context-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-runtime-owner-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/native-package-context-v1.php')) { require_once __DIR__ . '/modules/presentation/native-package-context-v1.php'; }
 // Rate locale policy is independent of the optional Ordered MU Router.
-require_once __DIR__.'/modules/presentation/native-rate-language-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Rate_Language_Loader_V1::class,'boot'],8);
+if (is_readable(__DIR__ . '/modules/presentation/native-rate-language-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-rate-language-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Rate_Language_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Rate_Language_Loader_V1::class, 'boot'],8); }
 // Native owner for shared last-minute policy; keep the original MU source
 // and its priority while allowing the compatibility loader to be retired.
 add_action('plugins_loaded', static function (): void {
@@ -95,19 +98,19 @@ add_action('plugins_loaded', static function (): void {
     foreach ($pending as $provider) require_once $root . $provider['file'];
 }, 10);
 
-require_once __DIR__ . '/modules/presentation/extra-selection-ui.php';
-require_once __DIR__ . '/modules/presentation/company-top-cities-eligibility.php';
-require_once __DIR__ . '/modules/presentation/company-listing-card-actions.php';
-require_once __DIR__ . '/modules/presentation/company-global-offer-empty-wrapper.php';
-require_once __DIR__ . '/modules/presentation/company-responsive-source-visual-v1.php';
-require_once __DIR__ . '/modules/presentation/extra-quote-readonly-runtime-v1.php';
-require_once __DIR__ . '/modules/presentation/company-presentation-form6-price-readonly-v1.php';
-require_once __DIR__ . '/modules/presentation/unified-date-presentation-v1.php';
-require_once __DIR__ . '/modules/compat/local-presentation-fluent-projection-v1.php';
-require_once __DIR__ . '/modules/presentation/company-price-preview-reconcile-provider-v1.php';
-require_once __DIR__ . '/modules/presentation/company-system-appearance-v1.php';
-require_once __DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php';
-require_once __DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/extra-selection-ui.php')) { require_once __DIR__ . '/modules/presentation/extra-selection-ui.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-top-cities-eligibility.php')) { require_once __DIR__ . '/modules/presentation/company-top-cities-eligibility.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-listing-card-actions.php')) { require_once __DIR__ . '/modules/presentation/company-listing-card-actions.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-global-offer-empty-wrapper.php')) { require_once __DIR__ . '/modules/presentation/company-global-offer-empty-wrapper.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-responsive-source-visual-v1.php')) { require_once __DIR__ . '/modules/presentation/company-responsive-source-visual-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/extra-quote-readonly-runtime-v1.php')) { require_once __DIR__ . '/modules/presentation/extra-quote-readonly-runtime-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-presentation-form6-price-readonly-v1.php')) { require_once __DIR__ . '/modules/presentation/company-presentation-form6-price-readonly-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/unified-date-presentation-v1.php')) { require_once __DIR__ . '/modules/presentation/unified-date-presentation-v1.php'; }
+if (is_readable(__DIR__ . '/modules/compat/local-presentation-fluent-projection-v1.php')) { require_once __DIR__ . '/modules/compat/local-presentation-fluent-projection-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-price-preview-reconcile-provider-v1.php')) { require_once __DIR__ . '/modules/presentation/company-price-preview-reconcile-provider-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-system-appearance-v1.php')) { require_once __DIR__ . '/modules/presentation/company-system-appearance-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php')) { require_once __DIR__ . '/modules/presentation/company-admin-ui-translation-contentjobs-v1.php'; }
+if (is_readable(__DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php')) { require_once __DIR__ . '/modules/presentation/local-presentation-selection-registry-v1.php'; }
 add_action('plugins_loaded', static function (): void {
     MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_projection_group();
     MAD4B_Company_Runtime_Capability_Contract_V1::load_presentation_preview_group();
@@ -137,7 +140,7 @@ add_action('plugins_loaded', static function (): void {
 add_action('plugins_loaded', static function (): void {
     if (class_exists('MAD4B_Rail_Woo_Settings_V1', false)) return;
     if (!MAD4B_Company_Runtime_Capability_Contract_V1::operational_provider_fallback_enabled()) return;
-    require_once __DIR__ . '/modules/commerce/374-mad4b-rail-woocommerce-settings.php';
+    if (is_readable(__DIR__ . '/modules/commerce/374-mad4b-rail-woocommerce-settings.php')) { require_once __DIR__ . '/modules/commerce/374-mad4b-rail-woocommerce-settings.php'; }
 }, 14);
 
 // Source Commerce may already own this module; require_once preserves it.
@@ -146,7 +149,7 @@ add_action('plugins_loaded', static function (): void {
 add_action('plugins_loaded', static function (): void {
     if (function_exists('mad4b_fx_snapshot_file')) return;
     if (!MAD4B_Company_Runtime_Capability_Contract_V1::operational_provider_fallback_enabled()) return;
-    require_once __DIR__ . '/modules/compat/pricing-fx-auto-refresh.php';
+    if (is_readable(__DIR__ . '/modules/compat/pricing-fx-auto-refresh.php')) { require_once __DIR__ . '/modules/compat/pricing-fx-auto-refresh.php'; }
 }, 14);
 
 // Currency rendering is presentation functionality: independent of checkout.
@@ -163,14 +166,14 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.39';
+ public const VERSION='0.1.45';
  public static function installed():bool {return true;}
 }
 
-require_once __DIR__.'/modules/presentation/company-mode-pricing-defaults-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/company-mode-pricing-defaults-v1.php')) { require_once __DIR__ . '/modules/presentation/company-mode-pricing-defaults-v1.php'; }
 
-require_once __DIR__.'/modules/presentation/native-component-price-loader.php';
-add_action('plugins_loaded', [MAD4B_Native_Component_Price_Loader_V1::class,'boot'], 26);
+if (is_readable(__DIR__ . '/modules/presentation/native-component-price-loader.php')) { require_once __DIR__ . '/modules/presentation/native-component-price-loader.php'; }
+if (class_exists('MAD4B_Native_Component_Price_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Component_Price_Loader_V1::class, 'boot'], 26); }
 
 // Tour Layout owns local presentation controls, not booking or pricing.
 add_action('plugins_loaded',static function():void{
@@ -181,29 +184,42 @@ add_action('plugins_loaded',static function():void{
 },27);
 
 // Preserve the original tour-origin callback and its edit_post guard.
-require_once __DIR__.'/modules/presentation/native-tour-origin-loader.php';
-add_action('plugins_loaded',[MAD4B_Native_Tour_Origin_Loader_V1::class,'boot'],28);
+if (is_readable(__DIR__ . '/modules/presentation/native-tour-origin-loader.php')) { require_once __DIR__ . '/modules/presentation/native-tour-origin-loader.php'; }
+if (class_exists('MAD4B_Native_Tour_Origin_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Tour_Origin_Loader_V1::class, 'boot'],28); }
 
 // Native Extra display preserves the existing Commerce-mode presentation owner.
-require_once __DIR__.'/modules/presentation/native-extra-display-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Extra_Display_Loader_V1::class,'boot'],29);
+if (is_readable(__DIR__ . '/modules/presentation/native-extra-display-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-extra-display-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Extra_Display_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Extra_Display_Loader_V1::class, 'boot'],29); }
 
 // Shared Cruise Property editor and REST owner; preserve any original MU owner.
-require_once __DIR__.'/modules/presentation/native-cruise-property-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Cruise_Property_Loader_V1::class,'boot'],30);
+if (is_readable(__DIR__ . '/modules/presentation/native-cruise-property-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-cruise-property-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Cruise_Property_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Cruise_Property_Loader_V1::class, 'boot'],30); }
 
 // Shared vessel-owned sailing schedules; retain any live legacy owner until cutover.
-require_once __DIR__.'/modules/presentation/native-property-cruise-runs-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Property_Cruise_Runs_Loader_V1::class,'boot'],31);
+if (is_readable(__DIR__ . '/modules/presentation/native-property-cruise-runs-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-property-cruise-runs-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Property_Cruise_Runs_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Property_Cruise_Runs_Loader_V1::class, 'boot'],31); }
 
 // Shared cruise program, vessel pricing and package source qualification providers.
-require_once __DIR__.'/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1::class,'boot'],32);
+if (is_readable(__DIR__ . '/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php')) { require_once __DIR__ . '/modules/presentation/native-cruise-commercial-dependencies-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Cruise_Commercial_Dependencies_Loader_V1::class, 'boot'],32); }
 
 // Full commercial providers retain their original actor, receipt and source checks.
-require_once __DIR__.'/modules/commerce/native-package-commercial-loader-v1.php';
-add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'bootPolicy'],8);
-add_action('plugins_loaded',[MAD4B_Native_Package_Commercial_Loader_V1::class,'boot'],33);
+if (is_readable(__DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-package-commercial-loader-v1.php'; }
+if (class_exists('MAD4B_Native_Package_Commercial_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Package_Commercial_Loader_V1::class, 'bootPolicy'],8); }
+if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) {
+    if (is_readable(__DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php')) { require_once __DIR__ . '/modules/commerce/native-pricing-admin-loader-v1.php'; }
+    if (class_exists('MAD4B_Native_Pricing_Admin_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Pricing_Admin_Loader_V1::class, 'boot'],11); }
+}
+if (class_exists('MAD4B_Native_Package_Commercial_Loader_V1', false)) { add_action('plugins_loaded', [MAD4B_Native_Package_Commercial_Loader_V1::class, 'boot'],33); }
 
 // Preserve the live native tour presentation controls in the release package.
-require_once __DIR__.'/modules/presentation/tour-widget-controls.php';
+if (is_readable(__DIR__ . '/modules/presentation/tour-widget-controls.php')) { require_once __DIR__ . '/modules/presentation/tour-widget-controls.php'; }
+
+// Site-neutral JetEngine tour-rates listing wrapper class compatibility.
+if (is_readable(__DIR__ . '/modules/presentation/shared-tour-rate-template-class-compat-v1.php')) { require_once __DIR__ . '/modules/presentation/shared-tour-rate-template-class-compat-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) {
+    if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php'; }
+}
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-card-integrity-guard-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-card-integrity-guard-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php'; }
+

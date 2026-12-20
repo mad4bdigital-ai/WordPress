@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Distribution Connectors
  * Description: Portable company-local channel and marketplace connection registry, plus Meta Catalog adapter. No external sending until approved by provider and company.
- * Version: 1.6.2
+ * Version: 1.6.3
  */
 if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/includes/class-mad4b-distribution-local-credentials.php';
@@ -37,3 +37,5 @@ add_action('init',static function () {
         MAD4B_Meta_Catalog_Adapter_V1::provision();
     }
 },99);
+
+if (is_readable(__DIR__ . '/includes/class-mad4b-distribution-control-bridge.php')) { require_once __DIR__ . '/includes/class-mad4b-distribution-control-bridge.php'; }

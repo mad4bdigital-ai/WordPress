@@ -37,6 +37,7 @@ function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
 function wp_is_uuid($v){return is_string($v)&&preg_match('/^[0-9a-f-]{36}$/D',$v)===1;}
 function is_preview(){return false;}
 function is_post_type_archive($type){return $type==='tours-and-activities';}
+function is_singular($types=''){return false;}
 function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES);}
 function get_post_status($id){return 'publish';}
 function get_post($id){

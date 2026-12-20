@@ -3,22 +3,28 @@
   "source": "etg-woo-lab-2026-10-28",
   "files": [
     {
-      "path": "bin/process-workflow-queue.php",
-      "bytes": 878,
-      "sha256": "23f2e8032a3adf7f7ecb90e22b3e302051ad5ed3e26cf3e9fa9cbdd1893efd08",
-      "git_blob_sha": "5705f910bb950f2497e2afec843840bb1357e9e1"
-    },
-    {
       "path": "CHANGELOG.md",
       "bytes": 30925,
       "sha256": "b6aaf91f8308f6934b4fa583fb72387f093fbe26536a082993308c63cbd2e4b9",
       "git_blob_sha": "fdd4d5366ce8ec9ccf3dbec521f0fee439045ee4"
     },
     {
+      "path": "README.md",
+      "bytes": 41975,
+      "sha256": "996b6af40313c5dace6f7c95bd0eef111638d971495a82b06fae177ecec505c3",
+      "git_blob_sha": "cf097849b31426b2ccf9eb9c2b049329a82d071f"
+    },
+    {
+      "path": "bin/process-workflow-queue.php",
+      "bytes": 878,
+      "sha256": "23f2e8032a3adf7f7ecb90e22b3e302051ad5ed3e26cf3e9fa9cbdd1893efd08",
+      "git_blob_sha": "5705f910bb950f2497e2afec843840bb1357e9e1"
+    },
+    {
       "path": "composition.php",
-      "bytes": 10520,
-      "sha256": "13abb669f2f1914638b91b45781cc904f76ed91361d57d8e74c23c286f86d416",
-      "git_blob_sha": "2c99eb8aff37b3d579d80cd9bb58f9691209b243"
+      "bytes": 10688,
+      "sha256": "07f8d9288d4b9766f4e55fe3a52ea03c8520c7250b00cc89701a6f28010ad9c5",
+      "git_blob_sha": "c93d95147c4b400f0d93ed29e799b709e642c288"
     },
     {
       "path": "includes/AccommodationPolicyComponent.php",
@@ -157,6 +163,12 @@
       "bytes": 30451,
       "sha256": "2004cd6e8ae4832c59ed507fddf17483d953c90fb7d31077e51efb4a8028dbe8",
       "git_blob_sha": "4c15b7880fb91ea4618b4f94ab473fbb8cb3db3f"
+    },
+    {
+      "path": "includes/CompanyPolicyLibraryRest.php",
+      "bytes": 10248,
+      "sha256": "6f346d7e034aebb9a8925032806cb7c1c0872ce1bd3404d48feebc1a1c778c01",
+      "git_blob_sha": "106399e8c2a70e9fcdb7e9c281d4e21272dfcad6"
     },
     {
       "path": "includes/Composer.php",
@@ -400,9 +412,9 @@
     },
     {
       "path": "includes/RequestReviewAdmin.php",
-      "bytes": 18695,
-      "sha256": "feafc43b35454a246efd7fa01014c6670f71eadefc728c751b0858cc7726fe52",
-      "git_blob_sha": "a9b32cf174b679a0e9bc465af9dcf807ad2343dc"
+      "bytes": 18718,
+      "sha256": "d2f5d7e3d005d9c3f0888bba1fccb112fbc7043f62d66d975bd0a9c8fb1d5325",
+      "git_blob_sha": "6799a2661721678b75b6774914c6ca43fb7ea23a"
     },
     {
       "path": "includes/RequestReviewApi.php",
@@ -430,9 +442,9 @@
     },
     {
       "path": "includes/SingleFluentPaymentRouter.php",
-      "bytes": 28219,
-      "sha256": "175d07940d1ad46cc1fc55f2b8902211d61f7e511200c61cf9a8693301dd90b9",
-      "git_blob_sha": "362563663c5d8d178c3493d40d80f5491aa31361"
+      "bytes": 28242,
+      "sha256": "2b44d40109e5e2c2dae44c3df1c0c9c6875ce5bc82e9f7b15bc5db416dbff02a",
+      "git_blob_sha": "3cc07c9c5dd5a09f2d29612e8b44f25877c88a93"
     },
     {
       "path": "includes/SourceClassifier.php",
@@ -460,9 +472,9 @@
     },
     {
       "path": "includes/TourRateResolution.php",
-      "bytes": 2808,
-      "sha256": "60bc692dba7f9a3048dab40543bb8bd9b5bd76b8c88f41510fe84ec11464173f",
-      "git_blob_sha": "9aaf5add35a61d619f155497bf72df6a19e932e2"
+      "bytes": 2831,
+      "sha256": "e1ee7e461f3d1344448b7c38b5ed3361bc60059ecf75b06e19a639672605013d",
+      "git_blob_sha": "d0e419d6617e10af08732446a1f83f50c351c5d6"
     },
     {
       "path": "includes/WordPressMailTransport.php",
@@ -493,14 +505,8 @@
       "bytes": 3764,
       "sha256": "5b8ca74cb58a7a1a436a5b94bf52085852c602f5827c5fc8bb909ac7286a7d62",
       "git_blob_sha": "e00345279b94c7f04d83380f85463d9403e0e6c1"
-    },
-    {
-      "path": "README.md",
-      "bytes": 41975,
-      "sha256": "996b6af40313c5dace6f7c95bd0eef111638d971495a82b06fae177ecec505c3",
-      "git_blob_sha": "cf097849b31426b2ccf9eb9c2b049329a82d071f"
     }
   ],
-  "file_count": 83,
-  "total_bytes": 859453
+  "file_count": 84,
+  "total_bytes": 869938
 }

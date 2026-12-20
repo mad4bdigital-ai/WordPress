@@ -344,7 +344,7 @@
         // Only manage inline first-frame styling for an explicitly template-bound gallery.
         if (backgroundAttribute(el, 'template-gallery') !== null && el.style) {
             var firstFrame = items.length ? safeBackgroundUrl(items[0].url) : 'none';
-            if (backgroundAttribute(el, 'frame-scope') === 'first_child') { el.style.setProperty('--dfsb-first-frame', firstFrame); }
+            if (backgroundAttribute(el, 'frame-scope') === 'first_child') { el.style.setProperty('--dfsb-first-frame', firstFrame); if (items.length && el.setAttribute) { el.setAttribute('data-dfsb-has-frame', '1'); } else if (el.removeAttribute) { el.removeAttribute('data-dfsb-has-frame'); } }
             else { el.style.backgroundImage = firstFrame; }
         }
         if (!items.length) {

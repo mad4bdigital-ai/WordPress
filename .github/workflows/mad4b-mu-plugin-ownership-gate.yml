@@ -1,0 +1,46 @@
+name: MAD4B MU-Plugin Ownership & Admin API Gate
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master, 'integration/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mu-plugin-ownership-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Lint canonical plugin files and thin MU loaders
+        run: |
+          php -l wp-content/plugins/mad4b-experience/includes/class-mad4b-smart-tour-recommendations-v1.php
+          php -l wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php
+          php -l wp-content/plugins/mad4b-tenant-sync/includes/class-mad4b-fleet-termmeta-sync-v1.php
+          php -l wp-content/mu-plugins/mad4b-smart-tour-recommendations-v1.php
+          php -l wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php
+          php -l wp-content/mu-plugins/mad4b-fleet-termmeta-sync-v1.php
+
+      - name: Run hermetic PHP tests
+        run: |
+          php tests/mad4b-smart-tour-recommendations-hermetic.php
+          php tests/mad4b-critical-plugin-health-guard-hermetic.php
+          php tests/mad4b-fleet-termmeta-sync-hermetic.php
+
+      - name: Enforce MU-plugin ownership & CLI/REST/MCP parity gate
+        run: python3 tests/test_mad4b_mu_plugin_ownership_gate.py

@@ -267,6 +267,14 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
         $scope_rows['presentation_integrity']=array('complete'=>($presentation['complete']??false)===true,
             'issues'=>$presentation['issues']??null,
             'reason'=>$presentation['reason']??$presentation['error']??'');
+        // First-party, read-only tour card data integrity alerts (missing destinations,
+        // unpublished used destination terms, missing durations, missing start_price, query drift).
+        $tourCard=class_exists('MAD4B_SCP_Tour_Card_Integrity',false)
+            ? MAD4B_SCP_Tour_Card_Integrity::discover($cfg)
+            : array('complete'=>false,'issues'=>null,'reason'=>'tour_card_integrity_unavailable');
+        $scope_rows['tour_card_integrity']=array('complete'=>($tourCard['complete']??false)===true,
+            'issues'=>$tourCard['issues']??null,
+            'reason'=>$tourCard['reason']??$tourCard['error']??'');
         $scope_rows['content_completeness']['closure_covered']=
             ($completeness['skipped_unknown']??0)===0;
         $scope_rows['locale_experience']['closure_covered']=($localeAudit['fresh']??false)===true;

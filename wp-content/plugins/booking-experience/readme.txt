@@ -62,3 +62,5 @@ Optional Pricing Presets v0.5: editable factory recipes, Save as New, Reset to D
 0.7.13 review candidate: original tour-stay overlay checks public source and exact IDs, verifies stage-derived dates, marks missing stages/occupancy and inquiry transport as unresolved; all-traveler stages cannot overlap subgroups. Included components never add a charge. No financial authority.
 
 0.7.14 review candidate: native approved Transport Rate quote uses the stage service date, exact Rate preset scope, strict explicit quantities and protected source rejection. No new transport supplier or checkout authority.
+
+0.7.15 review candidate: supports display=discovery mode in booking_tour_stay_options shortcode.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B DFSB Native Presentation
  * Description: Read-only native Elementor and shortcode output from published WordPress context. Does not start DFSB SEO publication.
- * Version: 0.6.7
+ * Version: 0.6.8
  * Requires PHP: 8.1
  * Text Domain: mad4b-dfsb-native-presentation
  */
@@ -194,3 +194,5 @@ function register_tags($manager): void {
 }
 add_action('elementor/dynamic_tags/register',__NAMESPACE__.'\\register_tags',95);
 
+
+if (is_readable(__DIR__ . '/includes/class-smart-seo-control-bridge.php')) { require_once __DIR__ . '/includes/class-smart-seo-control-bridge.php'; }

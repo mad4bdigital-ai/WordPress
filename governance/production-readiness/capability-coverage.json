@@ -2882,11 +2882,16 @@
       "control_ids": [
         "MCP-01",
         "PROVIDERS-01",
-        "EXECUTION-01"
+        "EXECUTION-01",
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
       ],
       "status": "reviewed_for_ci_only",
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
       ],
       "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
       "review_rationale": "Reviewed original bounded checkpoint broker source (actor/site/revision, expiry, no secret storage, typed CSO01 validation and no write replay), 34 original-class positive/negative PHP assertions on both PHP 7.4/8.3, including missing-provider protection and closed Staging/Production pilot. No live certification or credential exchange.",
@@ -10650,6 +10655,299 @@
       "execution_note": "12 local PHP behavioral harnesses passed; actual final-head CI and live runtime evidence remain required.",
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-runtime-callback-ownership.php",
       "review_rationale": "Explicit opt-in reflection of already-loaded callback definitions and included-file counts. Tests cover unknown/internal, no autoload, no invocation, preserved hook identity, sanitized output, no causal timing or authority."
+    },
+    {
+      "id": "ability:mad4b/domain-policies-read",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only MCP ability mad4b/domain-policies-read across 11 allowlisted domain policy registries with manage_options gating and hermetic PHP assertions. CI source/fixture review only; no live production certification.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/domain-policies-update",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed MCP ability mad4b/domain-policies-update across 11 allowlisted domain policy registries with secret-key denylist, optimistic revision CAS, dry-run, and audit log verified in hermetic PHP tests. CI source/fixture review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/site-options-read",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only MCP ability mad4b/site-options-read across allowlisted site option pages with manage_options gating and hermetic PHP assertions. CI source/fixture review only; no live production certification.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/site-options-update",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed MCP ability mad4b/site-options-update across allowlisted site option pages with secret-key denylist, optimistic revision CAS, dry-run, and audit log verified in hermetic PHP tests. CI source/fixture review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed MAD4B_SCP_Site_Policy_Operations REST and MCP ability service for allowlisted site options and 11 domain policy registries with manage_options gating, secret-key denylist, revision CAS, and audit logging. Hermetic PHP tests pass; CI only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/options-retention-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only wp_options retention status ability enforcing mad4b_manage_company_operations capability and allowlisted backup/readiness prefix inspection with zero writes. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and read-only inspection controls apply; no secret exposure or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/options-retention-prune",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed wp_options retention prune ability enforcing mad4b_manage_company_operations capability, dry-run default, strict allowlisted backup prefix patterns, and explicit confirmation guard. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and bounded execution controls apply; no arbitrary option deletion or production authorization is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed MAD4B_SCP_Options_Retention_Operations service providing read-only option bloat diagnostics and allowlisted backup retention pruning under mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress governance, platform option safety, and security capability controls apply; no live site authority is granted."
+    },
+    {
+      "id": "ability:mad4b/large-option-store-status",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed read-only large-option-store status ability enforcing mad4b_manage_company_operations capability and inspecting allowlisted managed options with zero writes. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and read-only inspection controls apply; no secret exposure or production write authority is granted."
+    },
+    {
+      "id": "ability:mad4b/large-option-store-migrate",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed governed large-option-store migration ability enforcing mad4b_manage_company_operations capability, dry-run default, strict allowlisted option list, DB GET_LOCK, SHA-256 readback verification, and Redis/object-cache invalidation. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, MCP identity, and bounded execution controls apply; no arbitrary option deletion or production authorization is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-large-option-store-operations.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "status": "reviewed_for_ci_only",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "review_rationale": "Reviewed MAD4B_SCP_Large_Option_Store_Operations service providing transparent InnoDB large-option offload, native read/write/remove API, added_option offload guard, table-missing fail-safe, and object-cache invalidation under mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only.",
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "coverage_reuse_rationale": "Existing WordPress governance, platform option safety, and security capability controls apply; no live site authority is granted."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only site-neutral tour card integrity discovery reuses existing Governance, Platform, and Security controls without adding mutation authority.",
+      "review_rationale": "Reviewed class-mad4b-scp-tour-card-integrity.php read-only discovery logic using schema filters and taxonomy/meta inspection; verified by tour-card-integrity-hermetic.php. CI source review only; no live runtime certification."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only critical plugin health detection reuses existing Governance, Platform, and Security controls without adding mutation authority.",
+      "review_rationale": "Reviewed class-mad4b-critical-plugin-health-guard-v1.php read-only detection and structured alert emission; verified by tests/mad4b-critical-plugin-health-guard-hermetic.php. CI source review only; no live runtime certification."
+    },
+    {
+      "id": "ability:mad4b/plugin-health-audit",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "MCP-05",
+        "PLATFORM-01",
+        "PLATFORM-10",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only ability exposing critical plugin health audit status; reuses existing Governance, Platform, and Security controls without adding mutation authority.",
+      "review_rationale": "Reviewed ability:mad4b/plugin-health-audit read-only audit surface in class-mad4b-critical-plugin-health-guard-v1.php; verified by tests/mad4b-critical-plugin-health-guard-hermetic.php. CI source review only."
+    },
+    {
+      "id": "rest:mad4b/v1/plugin-health/audit",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only REST endpoint exposing critical plugin health audit status; reuses existing Governance, Platform, and Security controls without adding mutation authority.",
+      "review_rationale": "Reviewed rest:mad4b/v1/plugin-health/audit read-only audit surface in class-mad4b-critical-plugin-health-guard-v1.php; verified by tests/mad4b-critical-plugin-health-guard-hermetic.php. CI source review only."
     }
   ],
   "lifecycle": [],
@@ -37424,6 +37722,391 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "8219e7d746df7744deeab839443f3555d4761911",
+      "prior_source_blob_sha": "edc14c709dbb0ff55bcedeefdde9b209e618ed5f",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Updated cross-plugin source descriptor metadata on PR 1304; source matrix contract validates exact digest, registry consistency, and absent runtime or deployment authorization.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "771c418f8d69d36fa6706834f7abfd419038be10",
+      "prior_source_blob_sha": "e71d616a8dae4c2e9cc0988b48e31c33f5fe9f21",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Align exact neutral DFSB supported version constant to 0.4.27 while retaining 0.4.25, 0.4.24 and 0.4.19 in the reviewed compatibility set; read and mutation certification policies remain unchanged.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "e1e1e640ec4a342ac5ee10da35d3c5791adbe1c3",
+      "prior_source_blob_sha": "00a16f4337683560251c48181f37d0e799025d9b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.192 to 0.4.194. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "6dd6bc5fb2e1247879e93c7645bac4c86cc38ff7",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "MAD4B first-party Journey Elementor/JetEngine presentation reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
+      "review_rationale": "Additive CSS width/flex expansion for .jet-listing-dynamic-field__inline-wrap and .tour-journey-content-editor in commit 31adee18a6920abd21e4ab57344679b653bae7a6; bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests.",
+      "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "5e5c0cefb73f9ceb2e1c0ab4feb087b9cfd0997b",
+      "prior_source_blob_sha": "00a16f4337683560251c48181f37d0e799025d9b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "review_rationale": "Compared full file against master. Only the release markers advance from 0.4.192 to 0.4.195. Verify bootstrap, runtime marker and README together.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "0a44e6328d3dad175af11ce38ffaf4b3c5d2c3ab",
+      "prior_source_blob_sha": "f25325cf43a7b724d6642df00d332c572f3ebe86",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_source_delta.py"
+      ],
+      "owner_role": "MAD4B first-party Journey Elementor/JetEngine presentation reviewer — CI only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The original Elementor/JetEngine Journey presentation shares existing WordPress Admin, Browser and security controls; no independent write service, ability or bypass is added.",
+      "review_rationale": "Site-neutral CSS width/flex expansion for .tour-journey-content-editor .jet-listing-dynamic-field__inline-wrap and __content in commit 084778ec1dd6248ead88969280fbd1eb08218921 (0.4.195); bound to additive exact-source certificate pr814-tour-highlights-css-inline-wrap-successor-20261218.json without altering historical PR813/814 manifests."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php",
+      "source_blob_sha": "88313dd63a3d5cf45fd231c5aeb8290f9dedd22e",
+      "prior_source_blob_sha": "e1f54fa453577d1cdcabed53637dd46ffb4b9ca7",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Appended additive require_once and boot wiring for MAD4B_SCP_Site_Policy_Operations without altering existing company operations policy behavior or frozen plugin entrypoint. Verified by hermetic PHP tests; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "d959709e9dc7da925b47e313acd7111bc6ea5308",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "New governed REST and WP Abilities (MCP) service for allowlisted site options and 11 domain policy registries with manage_options gating, secret-key denylist, optimistic revision CAS, dry-run, and audit log. Verified by hermetic PHP tests; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php",
+      "source_blob_sha": "662c5b9e2586bf82f6e555185fb017838f5fb34c",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Appended additive boot wiring for MAD4B_SCP_Options_Retention_Operations alongside MAD4B_SCP_Site_Policy_Operations without weakening existing company operations policy or permission checks. Verified by hermetic PHP tests; CI source review only.",
+      "prior_source_blob_sha": "e1f54fa453577d1cdcabed53637dd46ffb4b9ca7"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "source_blob_sha": "d0f8ffd41e5cd43b2f03bc3efb6f8b3731bc98a4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Added governed wp_options retention status and allowlisted dry-run-by-default prune REST/WP Abilities service gated by mad4b_manage_company_operations. Verified by hermetic PHP test; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "eff626716245309c8cb3dbe93303be5690e92cbc",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Expanded allowlisted domain policy registries for flat-prefix dynamic pricing, destination activation, brand/media/legal, content/SEO, and hub/performance policies under existing capability and validation gates. Verified by hermetic PHP test; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-company-operations-policy.php",
+      "source_blob_sha": "f06da6563797e9fd50a995c32d717c1feba83bd4",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/company-communication-policy-rest-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Appended additive boot wiring for MAD4B_SCP_Large_Option_Store_Operations alongside existing company operations policy services without weakening permission checks. Verified by hermetic PHP tests; CI source review only.",
+      "prior_source_blob_sha": "662c5b9e2586bf82f6e555185fb017838f5fb34c"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-options-retention-operations.php",
+      "source_blob_sha": "24e4c2a7f7fd944a70f52ffecad7190c0ee3157c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Expanded allowlisted wp_options retention categories to 20 with contains-filter guard and Redis/object-cache invalidation after bounded prune deletes. Verified by hermetic PHP test; CI source review only.",
+      "prior_source_blob_sha": "d0f8ffd41e5cd43b2f03bc3efb6f8b3731bc98a4"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-large-option-store-operations.php",
+      "source_blob_sha": "6ab4c1f24e0f0f24a17319581a05a45d92b8c8a0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing WordPress capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
+      "review_rationale": "Added MAD4B_SCP_Large_Option_Store_Operations managing 22 verified raw_sql_hits=0 operational options in dedicated InnoDB table with SHA-256 readback, added_option guard, table-missing fail-safe, native read/write/remove API, and Redis/object-cache invalidation. Verified by hermetic PHP test; CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php",
+      "source_blob_sha": "e3e6e86faf5db6a05a5147338916b79f0702beaa",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Read-only site-neutral tour card integrity scanner reuses Governance, Platform, and Security controls without introducing write authority.",
+      "review_rationale": "Exact-source review for site-neutral tour card integrity discovery; verified by tour-card-integrity-hermetic.php. CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "1d4141c0bbab752bd6e2d079d65a4a36136624d1",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/test_content_readiness_browser_extraction.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Adds guarded require_once for optional read-only tour card integrity class without altering existing readiness write/REST boundaries.",
+      "review_rationale": "Exact-source review for guarded require_once of class-mad4b-scp-tour-card-integrity.php; verified by browser extraction byte-parity test and tour-card-integrity-hermetic.php. CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-content-readiness-scanning.php",
+      "source_blob_sha": "d816312249d193903775a3faa07c9510563181fd",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Extends read-only readiness scanning discovery to collect optional tour card integrity findings under existing AI/localization/provider controls.",
+      "review_rationale": "Exact-source review for read-only discovery integration with MAD4B_SCP_Tour_Card_Integrity::discover; verified by tour-card-integrity-hermetic.php. CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
+      "source_blob_sha": "21dfd782568b3c5aee31dd4cec8aade96ed3efa7",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Canonical plugin relocation of read-only critical plugin health guard under existing Governance, Platform, and Security controls.",
+      "review_rationale": "Exact-source review for class-mad4b-critical-plugin-health-guard-v1.php with Plugin Name header stripped for clean plugin ZIP packaging; verified by tests/mad4b-critical-plugin-health-guard-hermetic.php. CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "c696c8abb02995e7873bcd3b81b1cb280771f879",
+      "prior_source_blob_sha": "771c418f8d69d36fa6706834f7abfd419038be10",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Align exact neutral DFSB supported version constant to 0.4.28 while retaining 0.4.25, 0.4.24 and 0.4.19 in the reviewed compatibility set; read and mutation certification policies remain unchanged.",
+      "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission."
     }
   ],
   "code_change_rules": {

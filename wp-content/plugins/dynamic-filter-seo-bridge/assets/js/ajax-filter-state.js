@@ -207,7 +207,7 @@
         // until a live filter event is seen; after that, JSF's observed query
         // replaces the URL snapshot. Backend scope checks remain authoritative.
         if (!eventSeenKeys[key] && state.valid && state.group === key && queryHasSemanticFilters(state.query)) {
-            return state.query;
+            return Object.assign({}, currentQuery, state.query);
         }
         return currentQuery;
     }
@@ -407,11 +407,13 @@
     }
     function presentationPayload(provider, queryId, query, b) {
         var path = window.location.pathname || '/';
-        // Carry only the public date state into the presentation request.
-        // This also binds prepared-response reuse to the date selection.
+        // Retain registered public taxonomy query variables and date state.
+        // Unknown marketing/query parameters are not sent. A native taxonomy
+        // constraint is not proof of a qualified provider count.
         var params = new URLSearchParams(window.location.search || '');
         var date = new URLSearchParams();
-        ['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'].forEach(function(key){
+        var queryVars = ['mad4b_date_mode','mad4b_date_from','mad4b_date_to','travel_date'].concat(Array.isArray(cfg.taxonomyQueryVars) ? cfg.taxonomyQueryVars : []);
+        queryVars.filter(function(key,index){return queryVars.indexOf(key)===index;}).forEach(function(key){
             params.getAll(key).forEach(function(value){ date.append(key,value); });
         });
         if (date.toString()) path += '?' + date.toString();

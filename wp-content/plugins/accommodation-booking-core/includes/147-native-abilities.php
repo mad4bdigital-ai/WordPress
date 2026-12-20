@@ -3,7 +3,7 @@
  * registry, public endpoint, role grant or mutation admission. */
 if(!defined('ABSPATH'))return;
 require_once __DIR__.'/125-sharing-workspace-admin.php';
-function abk_sharing_simulator_source(int $rate,string $start,string $end):array|WP_Error {
+function abk_sharing_simulator_source(int $rate,string $start,string $end) {
  if(!current_user_can('manage_options')||!current_user_can('edit_post',$rate))
   return new WP_Error('sharing_simulator_access_denied');
  $offer=get_post_meta($rate,'_abk_shared_rate_offer_v1',true);
@@ -22,7 +22,7 @@ function abk_sharing_simulator_source(int $rate,string $start,string $end):array
   'reference_digest'=>$q['reference_digest'],'policy_source'=>$q['policy']['source'],'unmatched_policy'=>$q['unmatched_policy']];
 }
 
-function abk_operation_scope(array $in):array|WP_Error {
+function abk_operation_scope(array $in) {
  $s=abk_sharing_simulator_source($in['rate_id'],$in['checkin'],$in['checkout']);
  if(is_wp_error($s))return $s;
  global $wpdb;$map=abk_entity_map();if(is_wp_error($map))return $map;
@@ -32,7 +32,7 @@ function abk_operation_scope(array $in):array|WP_Error {
  if(!is_array($parents)||!empty($wpdb->last_error)||count($parents)!==1||(int)$parents[0]!==$s['property_id'])return new WP_Error('accommodation_operation_scope_invalid');
  return $s+['checkin'=>$in['checkin'],'checkout'=>$in['checkout']];
 }
-function abk_operation_request(array $scope,int $id):array|WP_Error {
+function abk_operation_request(array $scope,int $id) {
  if(!class_exists('Commerce\Composition\RequestSharingProjection')||!is_callable(['Commerce\Composition\RequestSharingProjection','read']))return new WP_Error('accommodation_request_provider_unavailable');
  $q=\Commerce\Composition\RequestSharingProjection::read($id);
  if(is_wp_error($q))return $q;

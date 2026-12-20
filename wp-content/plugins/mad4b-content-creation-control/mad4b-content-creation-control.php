@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Content Creation Control Bridge
  * Description: Central ContentJob inspection, governed first-party intake, native company assignment and event-scoped review backlog.
- * Version: 0.2.9
+ * Version: 0.2.10
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -602,3 +602,6 @@ if (class_exists('MAD4B_SEO_Content_Lifecycle', false)) add_action('plugins_load
 if (class_exists('MAD4B_SEO_Cycle_Admin', false)) add_action('plugins_loaded', ['MAD4B_SEO_Cycle_Admin','boot'], 111);
 if (class_exists('MAD4B_SEO_Image_Lifecycle', false)) add_action('plugins_loaded', ['MAD4B_SEO_Image_Lifecycle','boot'], 112);
 if (class_exists('MAD4B_SEO_Render_Audit', false)) add_action('plugins_loaded', ['MAD4B_SEO_Render_Audit','boot'], 113);
+if (is_readable(__DIR__ . '/includes/class-mad4b-content-creation-cli.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-content-creation-cli.php';
+}

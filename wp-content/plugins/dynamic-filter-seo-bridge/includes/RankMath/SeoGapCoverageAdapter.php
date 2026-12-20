@@ -79,8 +79,62 @@ final class SeoGapCoverageAdapter {
         return self::isFaceted()?array():$this->identityInfo();
     }
     public function title($original) {
+        $raw=(string)$original;
+        if($raw!=='' && preg_match('/%(?:term|title|page|sep|sitename|sitedesc|currentyear|excerpt|pt_plural|pt_single|search_query)%/i',$raw)){
+            $raw=$this->resolveRawTitleTokens($raw);
+        }
         $info=$this->info();
-        return $info && SiteSeoSources::plain((string)$original)===''?$info['title']:$original;
+        return $info && SiteSeoSources::plain($raw)===''?$info['title']:$raw;
+    }
+    private function resolveRawTitleTokens(string $title): string {
+        $resolved=$title;
+        if(class_exists('\RankMath\Helper') && method_exists('\RankMath\Helper','replace_vars')){
+            $try=\RankMath\Helper::replace_vars($resolved);
+            if(is_string($try) && trim($try)!==''){$resolved=$try;}
+        }
+        if(strpos($resolved,'%')===false){return trim($resolved);}
+        $rank=(array)get_option('rank-math-options-titles',array());
+        $sep=isset($rank['title_separator']) && is_string($rank['title_separator']) && trim($rank['title_separator'])!=='' ? trim($rank['title_separator']) : '|';
+        $site=trim((string)get_bloginfo('name'));
+        $paged=function_exists('get_query_var') ? max(0,(int)get_query_var('paged')) : 0;
+        $pageStr=$paged>1 ? sprintf('Page %d',$paged) : '';
+        $termName='';
+        if(function_exists('is_tax') && (is_tax() || is_category() || is_tag())){
+            $obj=get_queried_object();
+            if(is_object($obj) && !empty($obj->name)){$termName=trim((string)$obj->name);}
+        }
+        $archiveTitle='';
+        $pt=self::postType();
+        if($pt!==''){
+            $pto=get_post_type_object($pt);
+            if(is_object($pto) && !empty($pto->labels->name)){$archiveTitle=trim((string)$pto->labels->name);}
+        }
+        $replacements=array(
+            '%sep%' => $sep,
+            '%sitename%' => $site,
+            '%sitedesc%' => trim((string)get_bloginfo('description')),
+            '%page%' => $pageStr,
+            '%currentyear%' => gmdate('Y'),
+            '%term%' => $termName!=='' ? $termName : $archiveTitle,
+            '%title%' => $termName!=='' ? $termName : $archiveTitle,
+            '%pt_plural%' => $archiveTitle,
+            '%pt_single%' => $archiveTitle,
+            '%excerpt%' => '',
+            '%search_query%' => function_exists('get_search_query') ? trim((string)get_search_query()) : '',
+        );
+        $resolved=str_ireplace(array_keys($replacements),array_values($replacements),$resolved);
+        // Remove stray "Archives" if it only followed an empty/fallback token before separator
+        $resolved=preg_replace('/\s*\bArchives\b\s*(?=[\|\-–—]|$)/i',' ',$resolved);
+        $resolved=preg_replace('/\s+/',' ',trim((string)$resolved));
+        $sepEsc=preg_quote($sep,'/');
+        // Collapse repeated separators and duplicate trailing site name
+        $resolved=preg_replace('/(?:\s*'.$sepEsc.'\s*){2,}/',' '.$sep.' ',(string)$resolved);
+        $resolved=preg_replace('/(?:^\s*'.$sepEsc.'\s*|\s*'.$sepEsc.'\s*$)/','',(string)$resolved);
+        if($site!==''){
+            $siteEsc=preg_quote($site,'/');
+            $resolved=preg_replace('/('.$siteEsc.')\s*[\|\-–—]\s*\1$/i','$1',(string)$resolved);
+        }
+        return trim((string)$resolved);
     }
     public function description($original) {
         $info=$this->info();

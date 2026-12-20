@@ -301,7 +301,7 @@ final class MAD4B_Provider_Price_Sources_V1 {
                 'amount'=>(float)$direct,'currency'=>$cc,'evidence'=>'tour_start_price'];
         }
         $ids=$rate?[$rate]:get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
-            'fields'=>'ids','posts_per_page'=>80,'suppress_filters'=>true,
+            'fields'=>'ids','posts_per_page'=>1000,'no_found_rows'=>true,'suppress_filters'=>true,
             'meta_query'=>[['key'=>'related_tour_id','value'=>(string)$tour]]]);
         foreach($ids as $rid) {
             $rid=(int)$rid;
@@ -377,7 +377,7 @@ final class MAD4B_Provider_Price_Sources_V1 {
         }
         $tours=get_posts(['post_type'=>'tours-and-activities',
             'post_status'=>'publish','fields'=>'ids',
-            'posts_per_page'=>80,'orderby'=>'title','order'=>'ASC']);
+            'posts_per_page'=>1000,'no_found_rows'=>true,'orderby'=>'title','order'=>'ASC']);
         return [
             'revision'=>$current['revision'],'providers'=>$current['providers'],
             'rules'=>$current['rules'],'available_providers'=>array_values(self::providers($current)),

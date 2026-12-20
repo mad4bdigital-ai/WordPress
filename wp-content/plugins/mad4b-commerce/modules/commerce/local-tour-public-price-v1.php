@@ -15,6 +15,177 @@ foreach(['clean_post_cache','added_post_meta','updated_post_meta','deleted_post_
  add_action($mad4b_price_event,static function(){ $GLOBALS['mad4b_pricing_request_revision_v1']=(int)($GLOBALS['mad4b_pricing_request_revision_v1']??0)+1; },1);
 }
 
+
+/**
+ * Resolve active dynamic cost mapping for tours-and-activities from MAD4B_Cost_Source_Registry_V1.
+ * Read-only; never mutates posts, meta, rates, or options.
+ */
+function mad4b_tour_cost_active_mapping_v1(): ?array {
+ if (!class_exists('MAD4B_Cost_Source_Registry_V1', false)) return null;
+ $mappings = MAD4B_Cost_Source_Registry_V1::mappings();
+ $fallback = null;
+ foreach ($mappings as $key => $m) {
+  if (!is_array($m) || ($m['kind'] ?? '') !== 'post_type' || ($m['slug'] ?? '') !== 'tours-and-activities') continue;
+  if (empty($m['amount_field']) || !is_string($m['amount_field'])) continue;
+  $entry = $m + ['mapping_key' => (string)$key];
+  if (($m['component_key'] ?? '') === 'tour_start_cost') return $entry;
+  if ($fallback === null) $fallback = $entry;
+ }
+ return $fallback;
+}
+
+/**
+ * Compute dynamic selling price from the mapped tour start cost + company profit policy + enabled dynamic dimensions.
+ * Read-only; returns null when the tour has no valid mapped cost so legacy start_price fallback stays intact.
+ */
+
+function mad4b_tour_profit_policy_resolve_v1(int $tour_id): ?array {
+ $mode = trim((string)get_post_meta($tour_id, 'tour_profit_override_mode', true));
+ $raw_pct = get_post_meta($tour_id, 'tour_profit_override_percent', true);
+ if (in_array($mode, ['target_margin_percent', 'markup_percent'], true) && is_numeric($raw_pct)) {
+  $pct = (int)round((float)$raw_pct);
+  if ($pct >= 0 && $pct <= 80) {
+   return ['scope' => 'tour', 'kind' => $mode, 'percent' => $pct, 'rule_id' => 'tour-override:' . $tour_id];
+  }
+ }
+ if (!class_exists('MAD4B_Company_Global_Profit_V1', false)) return null;
+ $policy = MAD4B_Company_Global_Profit_V1::current();
+ if (is_wp_error($policy) || !is_array($policy)) return null;
+ $kind = (string)($policy['kind'] ?? '');
+ $pct = $policy['percent'] ?? null;
+ if (!in_array($kind, ['target_margin_percent', 'markup_percent'], true) || !is_int($pct) || $pct < 0 || $pct > 80) return null;
+ return ['scope' => 'company', 'kind' => $kind, 'percent' => $pct, 'rule_id' => (string)($policy['rule_id'] ?? 'company-global-profit-v1')];
+}
+
+function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_term_id = null): ?array {
+ $mapping = mad4b_tour_cost_active_mapping_v1();
+ if (!$mapping) return null;
+ $amount_field = (string)$mapping['amount_field'];
+ $currency_field = (string)($mapping['currency_field'] ?? '');
+ $basis_field = (string)($mapping['basis_field'] ?? '');
+
+ $raw_cost = get_post_meta($tour_id, $amount_field, true);
+ if (!is_numeric($raw_cost) || !is_finite((float)$raw_cost) || (float)$raw_cost <= 0) return null;
+ $cost = round((float)$raw_cost, 2);
+
+ $cost_currency = $currency_field !== '' ? strtoupper(trim((string)get_post_meta($tour_id, $currency_field, true))) : '';
+ if ($cost_currency === '' || !preg_match('/^[A-Z]{3}$/D', $cost_currency)) {
+  $cost_currency = strtoupper(trim((string)($mapping['currency'] ?? 'USD')));
+ }
+ if (!preg_match('/^[A-Z]{3}$/D', $cost_currency)) return null;
+ if (function_exists('get_woocommerce_currencies') && !array_key_exists($cost_currency, get_woocommerce_currencies())) return null;
+
+ $basis = $basis_field !== '' ? trim((string)get_post_meta($tour_id, $basis_field, true)) : '';
+ if ($basis === '') $basis = (string)($mapping['basis'] ?? 'per_person');
+
+ // Step 1: Apply effective profit policy (per-tour override > company global > fail-closed).
+ $policy = mad4b_tour_profit_policy_resolve_v1($tour_id);
+ if ($policy === null) return null;
+ $minor = (int)round($cost * 100);
+ $pct = (int)$policy['percent'];
+ $kind = (string)$policy['kind'];
+ $den = $kind === 'target_margin_percent' ? (100 - $pct) : 100;
+ if ($den <= 0) return null;
+ $num = $minor * ($kind === 'target_margin_percent' ? 100 : (100 + $pct));
+ $after_profit_minor = intdiv($num + $den - 1, $den);
+ if ($after_profit_minor <= 0) return null;
+ $after_profit = round($after_profit_minor / 100, 2);
+ $profit_meta = [
+  'applied' => true,
+  'scope' => (string)$policy['scope'],
+  'kind' => $kind,
+  'percent' => $pct,
+  'rule_id' => (string)$policy['rule_id'],
+ ];
+
+ // Step 2: Apply enabled dynamic dimensions (tour_type + package_level) according to company settings.
+ $selling = $after_profit;
+ $dimensions = ['enabled' => false, 'tour_type' => null, 'package_level' => null];
+ $dim_opt = get_option('mad4b_dynamic_dimension_markup_v1', []);
+ if (is_array($dim_opt) && ($dim_opt['schema'] ?? '') === 'mad4b.dynamic-dimensions.v1' && ($dim_opt['enabled'] ?? null) === true) {
+  $dimensions['enabled'] = true;
+  $rules_by_term = [];
+  foreach ((array)($dim_opt['type_rules'] ?? []) as $r) {
+   $tid = (int)($r['term_id'] ?? 0);
+   $pct = $r['increase_percent'] ?? null;
+   if ($tid > 0 && !empty($r['enabled']) && is_numeric($pct) && (float)$pct >= 0 && (float)$pct <= 300) {
+    $rules_by_term[$tid] = ['term_id' => $tid, 'increase_percent' => (float)$pct, 'label' => (string)($r['label'] ?? '')];
+   }
+  }
+  if ($rules_by_term) {
+   global $wpdb;
+   $tour_terms = array_values(array_unique(array_map('intval', (array)$wpdb->get_col($wpdb->prepare(
+    "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id=tt.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy='tour-types' ORDER BY tt.term_id",
+    $tour_id
+   )))));
+   $matched = [];
+   foreach ($tour_terms as $ttid) {
+    if (isset($rules_by_term[$ttid])) {
+     $matched[$ttid] = $rules_by_term[$ttid];
+    } else {
+     $en_tid = apply_filters('wpml_object_id', $ttid, 'tour-types', false, 'en');
+     if (is_numeric($en_tid) && isset($rules_by_term[(int)$en_tid])) {
+      $matched[(int)$en_tid] = $rules_by_term[(int)$en_tid];
+     }
+    }
+   }
+   if (count($matched) === 1) {
+    $rule = reset($matched);
+    $selling = round($selling * (1 + $rule['increase_percent'] / 100), 2);
+    $dimensions['tour_type'] = $rule + ['price_after' => $selling];
+   }
+  }
+  if (function_exists('shared_product_package_level_preview')) {
+   $pkg_candidates = [];
+   if ($package_term_id !== null && $package_term_id > 0) {
+    $pkg_candidates = [$package_term_id];
+   } else {
+    global $wpdb;
+    $pkg_candidates = array_values(array_unique(array_map('intval', (array)$wpdb->get_col($wpdb->prepare(
+     "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id=tt.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy='package_levels' ORDER BY tt.term_id",
+     $tour_id
+    )))));
+   }
+   $best_pkg = null;
+   $before_lang = (string)apply_filters('wpml_current_language', null);
+   $post_lang_details = apply_filters('wpml_post_language_details', null, $tour_id);
+   $post_lang = is_array($post_lang_details) ? (string)($post_lang_details['language_code'] ?? '') : '';
+   try {
+    if ($post_lang && $post_lang !== $before_lang) do_action('wpml_switch_language', $post_lang);
+    foreach ($pkg_candidates as $pid) {
+     $native = shared_product_package_level_preview($tour_id, null, $pid, $selling);
+     if (is_wp_error($native) || !is_array($native)) continue;
+     $adj = round((float)($native['adjusted_amount'] ?? 0), 2);
+     if ($adj <= 0) continue;
+     if ($best_pkg === null || $adj < $best_pkg['adjusted_amount']) {
+      $best_pkg = ['term_id' => $pid, 'factor_percent' => (float)($native['percent'] ?? 100), 'adjusted_amount' => $adj];
+     }
+    }
+   } finally {
+    if ($post_lang && $post_lang !== $before_lang && $before_lang) do_action('wpml_switch_language', $before_lang);
+   }
+   if ($best_pkg !== null) {
+    $selling = $best_pkg['adjusted_amount'];
+    $dimensions['package_level'] = $best_pkg;
+   }
+  }
+ }
+
+ return [
+  'status' => 'available',
+  'source' => 'dynamic_cost_mapping',
+  'mapping_key' => (string)$mapping['mapping_key'],
+  'cost' => $cost,
+  'cost_currency' => $cost_currency,
+  'basis' => $basis,
+  'after_profit' => $after_profit,
+  'profit_policy' => $profit_meta,
+  'dimensions' => $dimensions,
+  'selling_amount' => $selling,
+  'selling_currency' => $cost_currency,
+ ];
+}
+
 function shared_lab_tour_price_resolve(int $tour_id, ?string $day = null): array {
  // The source resolver is read-only for a fixed tour/date/currency/language.
  // Memoization is request-local; no persisted prices, market rates or Orders.
@@ -45,6 +216,23 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return ['status'=>'unavailable','reason'=>'retail_source_unavailable'];
  $rateDisplay=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class);
  $authority=$rateDisplay::resolve($tour_id,$day);
+ // When no active tour-rates plan governs this tour, evaluate the dynamically mapped
+ // tour start cost with the company's profit margin and enabled dynamic dimensions.
+ if(is_wp_error($authority)||($authority['source']??'')!=='tour-rates'){
+  $dyn=mad4b_tour_cost_mapped_selling_price_v1($tour_id);
+  if(is_array($dyn)&&($dyn['status']??'')==='available'){
+   $target_dyn=function_exists('pricing_display_currency')?pricing_display_currency():get_woocommerce_currency();
+   $converted=pricing_currency_convert($dyn['selling_amount'],$dyn['selling_currency'],$target_dyn);
+   if($converted!==null){
+    return ['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'dynamic_cost','currency'=>$target_dyn,
+      'best'=>['rate_id'=>0,'regular'=>$converted,'final'=>$converted,'currency'=>$target_dyn,
+        'source_currency'=>$dyn['selling_currency'],'cost'=>$dyn['cost'],'cost_currency'=>$dyn['cost_currency'],
+        'basis'=>$dyn['basis'],'mapping_key'=>$dyn['mapping_key'],'profit_policy'=>$dyn['profit_policy'],
+        'dimensions'=>$dyn['dimensions']],
+      'rate_count'=>0];
+   }
+  }
+ }
  // An explicit strict-source rejection is never a license for a direct price.
  // A currency-only recovery is permissible only under the existing fallback policy.
  if(is_wp_error($authority)&&$authority->get_error_code()==='etg_price_unavailable'
@@ -126,7 +314,9 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    if(!in_array($rid,$upcoming_native_ids[$start_day],true))continue;
   }
   $terms=wp_get_object_terms($rid,'season',['fields'=>'ids']);
-  if(is_wp_error($terms)||count($terms)!==1)continue;
+  if(is_wp_error($terms))continue;
+  $terms=array_values(array_unique(array_map('intval',$terms)));
+  if(count($terms)!==1)continue;
   if(!class_exists('Travel_Season_Calendar')&&!class_exists('ETG_Season_Calendar'))continue;
   $seasonCalendar=(class_exists('Travel_Season_Calendar',false)?Travel_Season_Calendar::class:ETG_Season_Calendar::class);
   $season=$seasonCalendar::get_config((int)$terms[0]);
@@ -254,10 +444,27 @@ body.single-tours-and-activities .elementor-location-single .etg-price-native{co
  .etg-price-native .etg-price-icon svg{width:19px;height:19px}
  .etg-price-native .etg-price-prefix{font-size:9px}
 }
+/* MAD4B Inquiry Price Header Standardization v1 */
+.etg-price-migrated .tour-price-inquiry,
+body.single-tours-and-activities .elementor-location-single .tour-price-inquiry,
+.etg-price-migrated .price-on-request,
+.etg-price-migrated .price-unavailable{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0!important;padding:0;max-width:100%;font-size:14px;line-height:1.25;font-weight:600;letter-spacing:.01em;color:#fff;background:transparent!important}
+.etg-price-migrated .tour-price-inquiry::before,
+body.single-tours-and-activities .elementor-location-single .tour-price-inquiry::before{content:"";display:inline-block;width:18px;height:18px;flex:0 0 18px;background-color:#d5ae75;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat}
+@media(max-width:600px){
+ .etg-price-migrated .tour-price-inquiry,
+ body.single-tours-and-activities .elementor-location-single .tour-price-inquiry{font-size:13px}
+ .etg-price-migrated .tour-price-inquiry::before,
+ body.single-tours-and-activities .elementor-location-single .tour-price-inquiry::before{width:16px;height:16px;flex-basis:16px}
+}
 </style>
  <?php
 },45);
 add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){
  if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
- echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon{color:#315e86}</style>';
+ echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native,body.single-tours-and-activities .elementor-location-single .etg-price-native[data-price-surface="light"],.etg-price-native[data-price-surface="light"]{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number,.etg-price-native[data-price-surface="light"] .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code,.etg-price-native[data-price-surface="light"] .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon,.etg-price-native[data-price-surface="light"] .etg-price-icon{color:#315e86}.jet-listing-grid__item .tour-price-inquiry{margin:0!important;color:#294d6f;font-size:13px;font-weight:600}.jet-listing-grid__item .tour-price-inquiry::before{background-color:#315e86}body.single-tours-and-activities .elementor-location-single .etg-price-native[data-price-surface="dark"],.etg-price-native[data-price-surface="dark"]{color:#edf5fc}.etg-price-native[data-price-surface="dark"] .etg-price-number{color:#fff}.etg-price-native[data-price-surface="dark"] .etg-price-code{color:#e2c18d}.etg-price-native[data-price-surface="dark"] .etg-price-icon{color:#d5ae75}</style>';
 },46);
+add_action('wp_footer',static function() use ($mad4b_public_price_owns_shortcode){
+ if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
+ echo '<script id="lab-tour-price-dynamic-contrast">(function(){var t=null;function p(c){var m=/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i.exec(c||"");if(!m)return null;var a=m[4]===undefined?1:parseFloat(m[4]);return a<0.15?null:[+m[1],+m[2],+m[3]];}function s(el){var cur=el,rgb=null;while(cur&&cur.nodeType===1){rgb=p(getComputedStyle(cur).backgroundColor);if(rgb)break;cur=cur.parentElement;}if(!rgb)rgb=[255,255,255];var y=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000;var v=y>=150?"light":"dark";if(el.getAttribute("data-price-surface")!==v)el.setAttribute("data-price-surface",v);}function run(){document.querySelectorAll(".etg-price-native").forEach(s);}function sched(){if(t)return;t=setTimeout(function(){t=null;run();},60);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run,{once:true});}else{run();}window.addEventListener("load",run,{once:true});document.addEventListener("jet-filter-content-rendered",sched);if(typeof MutationObserver==="function"&&document.documentElement){new MutationObserver(sched).observe(document.documentElement,{childList:true,subtree:true});}})();</script>';
+},95);

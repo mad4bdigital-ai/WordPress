@@ -57,7 +57,7 @@ const cardButton={tagName:'BUTTON',disabled:false,
 const parentDocument={body:{append(){}},createElement:makeElement,
  addEventListener:(name,fn)=>{parentEvents[name]=fn;},querySelectorAll:()=>[]};
 const origin='https://tours.dev.mad4b.com';
-const parentWindow={location:{origin,protocol:'https:'},
+const parentWindow={location:{origin,protocol:'https:'},setTimeout:()=>1,clearTimeout:()=>{},
  addEventListener:(name,fn)=>{if(name==='message')parentMessageListeners.push(fn);else parentEvents['window-'+name]=fn;}};
 vm.runInNewContext(fs.readFileSync(path.join(src,'quick-preview.js'),'utf8'),
  {window:parentWindow,document:parentDocument,location:parentWindow.location,

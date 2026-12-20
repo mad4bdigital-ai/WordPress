@@ -33,7 +33,7 @@ function transport_rate_candidates($transport_id,$include_drafts=false){
   apply_filters('transport/qa/allow_draft_discovery',false,$source_parent)===true;
  $posts=get_posts(['post_type'=>'transport-rates',
   'post_status'=>($include_drafts||$qaDiscover)?['publish','draft','pending','private']:'publish',
-  'posts_per_page'=>150,'meta_key'=>'source_post_id','meta_value'=>$source_parent,'suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC']);
+  'posts_per_page'=>1000,'no_found_rows'=>true,'meta_key'=>'source_post_id','meta_value'=>$source_parent,'suppress_filters'=>true,'orderby'=>'ID','order'=>'ASC']);
  $filtered=array_values(array_filter($posts,static fn($r)=>
   (int)get_post_meta($r->ID,'source_post_id',true)===$source_parent&&
   ($include_drafts||$r->post_status==='publish'||

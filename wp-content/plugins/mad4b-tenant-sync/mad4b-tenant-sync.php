@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Tenant Sync & Pricing
  * Description: Tenant-owned content mapping and explicitly scoped pricing preview; no live WooCommerce repricing.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -183,3 +183,5 @@ final class MAD4B_Tenant_Sync {
     }
 }
 MAD4B_Tenant_Sync::boot();
+
+if (is_readable(__DIR__ . '/includes/class-mad4b-tenant-sync-abilities.php')) { require_once __DIR__ . '/includes/class-mad4b-tenant-sync-abilities.php'; }

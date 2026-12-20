@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.67
+ * Version: 0.2.77
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.67';
+ public const VERSION='0.2.77';
  public static function installed():bool {return true;}
 }
 
@@ -65,6 +65,7 @@ add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_compatibility_admin'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_shared_providers'], 8);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_hierarchy_tags'], 9);
+add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_destination_presentation_ui'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_taxonomy_archive_tag'], 9);
 add_action('plugins_loaded', [MAD4B_Native_Presentation_Loader_V1::class, 'boot_brand_tags'], 111);
 // The original Commerce selection view owner is not a checkout grant.
@@ -360,8 +361,21 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-elementor-wpml-schema-guard.p
 // Hash-qualified native presentation migration batch.
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-rates-native-lazy.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-rates-native-lazy.php';
 
+// Self-contained UI parity modules (guarded against legacy MU owners).
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-optional-excursion-schedule-v1.php') && !class_exists('MAD4B_Optional_Excursion_Schedule_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-optional-excursion-schedule-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('422-mad4b-destination-card-integrity.php') && !function_exists('mad4b_card_integrity_locale')) require_once __DIR__.'/modules/presentation/mu-batch/422-mad4b-destination-card-integrity.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-ui-source-parity-20261106.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-ui-source-parity-20261106.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-responsive-presentation.php')) require_once __DIR__.'/modules/services/mad4b-responsive-presentation.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('199-mad4b-client-header-and-tour-toc.php')) require_once __DIR__.'/modules/compat/199-mad4b-client-header-and-tour-toc.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('header-control-appearance.php')) require_once __DIR__.'/modules/compat/header-control-appearance.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-form6-submission-mode-v1.php') && !class_exists('MAD4B_Tour_Form6_Submission_Mode_V1', false)) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-form6-submission-mode-v1.php';
+
 // Native tour presentation controls inherit the tenant's Elementor kit.
 require_once __DIR__.'/modules/presentation/tour-brand-controls.php';
 
 // Preserve the configured portable Gallery and Itinerary presentation owners.
 require_once __DIR__.'/modules/presentation/tour-sections/loader.php';
+
+// Native Elementor template integrity & cross-language drift audit/reconcile.
+require_once __DIR__.'/modules/operations/class-mad4b-elementor-template-integrity-v1.php';
+MAD4B_Elementor_Template_Integrity_V1::boot();

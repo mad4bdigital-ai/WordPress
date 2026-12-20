@@ -69,7 +69,8 @@ class AdaptiveSourceOwnership(unittest.TestCase):
     old_requires=b"unset($mad4b_req,$mad4b_rest);\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-asset-intelligence.php';\nrequire_once __DIR__.'/includes/class-mad4b-scp-adaptive-presentation-discovery.php';"
     self.assertEqual(current.count(old),1)
     self.assertEqual(current.count(old_requires),1)
-    successor_main=current.replace(old,new,1).replace(old_requires,b"unset($mad4b_req,$mad4b_rest);",1)
+    bridge_tail=b"if (is_readable(__DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php')) {\n    require_once __DIR__ . '/includes/class-mad4b-adaptive-assets-bridge.php';\n}\n"
+    successor_main=current.replace(old,new,1).replace(old_requires,b"unset($mad4b_req,$mad4b_rest);",1)+bridge_tail
     self.assertEqual(re.sub(pattern,rb'\g<1>VERSION',installed),re.sub(pattern,rb'\g<1>VERSION',successor_main))
     fixture=ROOT/'wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/public-graph-bootstrap.php'
     for mode in ('public','production','admin','cli','rest','cron','unsupported'):

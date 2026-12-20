@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B LiteSpeed Local VPI Bridge
  * Description: Portable local VPI compatibility, delegating CSS ownership to MU336. No cloud dependency or vendor file changes.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires PHP: 7.4
  * Author: MAD4B
  */
@@ -116,3 +116,6 @@ final class MAD4B_LiteSpeed_Local_Bridge {
  }
 }
 add_action('plugins_loaded',['MAD4B_LiteSpeed_Local_Bridge','boot'],120);
+if (is_readable(__DIR__ . '/includes/class-mad4b-litespeed-bridge-control.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-litespeed-bridge-control.php';
+}

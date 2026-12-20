@@ -24,7 +24,20 @@ async function main() {
     assert.equal(JSON.parse(dateBody).request_path,'/tours/?mad4b_date_mode=fixed&mad4b_date_from=2026-12-20');
     window.location.search='?mad4b_date_mode=fixed&mad4b_date_from=2026-12-21';
     assert.notEqual(c.presentationPayload('jet-engine','tours',{s:'Cairo'},{tokens:['title'],slots:[]}),dateBody,'changed date invalidates exact prepared payload');
+    c.cfg.taxonomyQueryVars=['tour_categories','destination'];
+    window.location.search='?tour_categories=mixed&unrelated=ignore';
+    assert.equal(JSON.parse(c.presentationPayload('jet-engine','tours',{}, {tokens:['title'],slots:[]})).request_path,'/tours/?tour_categories=mixed');
+    const nativeBody=c.presentationPayload('jet-engine','tours',{}, {tokens:['title'],slots:[]});
+    window.location.search='?tour_categories=single';
+    assert.notEqual(c.presentationPayload('jet-engine','tours',{}, {tokens:['title'],slots:[]}),nativeBody);
     window.location.search='';
+    const hydration={eventSeenKeys:{},prettyPathState:()=>({valid:true,group:key,query:{_tax_query_destinations:'egypt,saudi-arabia'}}),queryHasSemanticFilters:()=>true};
+    vm.createContext(hydration);
+    vm.runInContext(source.slice(source.indexOf('    function effectiveCurrentQuery'),source.indexOf('    // The historic value wins')),hydration);
+    const nativeQuery={_tax_query_destinations:'egypt',s:'Cairo',tour_categories:'mixed'};
+    assert.deepEqual(JSON.parse(JSON.stringify(hydration.effectiveCurrentQuery(key,{currentQuery:nativeQuery}))),{_tax_query_destinations:'egypt,saudi-arabia',s:'Cairo',tour_categories:'mixed'});
+    hydration.eventSeenKeys[key]=true;
+    assert.equal(hydration.effectiveCurrentQuery(key,{currentQuery:nativeQuery}),nativeQuery);
 
     c.send('jet-engine','tours');await drain();
     assert.equal(events[0].name,'dfsb/ajax-presentation-start');

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Google Measurement Bridge (Discovery)
  * Description: Read-only Brand Authority capability discovery for GA4/GTM and GTM4WP.
- * Version: 0.1.3
+ * Version: 0.1.4
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
@@ -183,3 +183,6 @@ require_once __DIR__ . '/includes/class-mad4b-keyword-serp.php';
 require_once __DIR__ . '/includes/class-mad4b-keyword-search-bridge.php';
 require_once __DIR__ . '/includes/class-mad4b-keyword-market-topology.php';
 add_action('plugins_loaded', array('MAD4B_Google_Measurement_Bridge','boot'), 20);
+if (is_readable(__DIR__ . '/includes/class-mad4b-measurement-cli.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-measurement-cli.php';
+}

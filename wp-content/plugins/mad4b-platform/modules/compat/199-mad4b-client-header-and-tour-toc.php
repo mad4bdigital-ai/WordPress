@@ -10,6 +10,8 @@
  */
 
 defined('ABSPATH') || exit;
+if (defined('MAD4B_CLIENT_HEADER_TOUR_TOC_V1_LOADED')) return;
+define('MAD4B_CLIENT_HEADER_TOUR_TOC_V1_LOADED', true);
 
 if (!function_exists('mad4b_customer_header_passport_label')) {
     function mad4b_customer_header_passport_label($locale = null) {
@@ -61,28 +63,38 @@ add_filter('elementor/widget/render_content', static function ($html, $widget) {
 }, 55, 2);
 
 add_action('wp_enqueue_scripts', static function () {
-    $base_url = content_url('mu-plugins/assets/');
-    $base_path = WPMU_PLUGIN_DIR . '/assets/';
+    $plugin_root = dirname(__DIR__, 2);
+    $resolve = static function (string $file) use ($plugin_root): ?array {
+        $candidates = [
+            [WPMU_PLUGIN_DIR . '/assets/' . $file, content_url('mu-plugins/assets/' . $file)],
+            [$plugin_root . '/legacy-mu-tree/assets/' . $file, plugins_url('legacy-mu-tree/assets/' . $file, $plugin_root . '/mad4b-platform.php')],
+            [$plugin_root . '/assets/bundled-mu/assets/' . $file, plugins_url('assets/bundled-mu/assets/' . $file, $plugin_root . '/mad4b-platform.php')],
+        ];
+        foreach ($candidates as $c) {
+            if (is_readable($c[0])) return $c;
+        }
+        return null;
+    };
 
-    $main_css = $base_path . 'mad4b-header-tour-ux.css';
-    if (is_readable($main_css)) {
+    $main_css = $resolve('mad4b-header-tour-ux.css');
+    if ($main_css !== null) {
         wp_enqueue_style(
             'mad4b-header-tour-ux',
-            $base_url . 'mad4b-header-tour-ux.css',
+            $main_css[1],
             [],
-            (string)filemtime($main_css)
+            (string)filemtime($main_css[0])
         );
     }
 
     // Never load/execute mobile TOC code on other content types or archives.
     if (is_singular('tours-and-activities')) {
-        $js = $base_path . 'mad4b-mobile-tour-toc.js';
-        if (is_readable($js)) {
+        $js = $resolve('mad4b-mobile-tour-toc.js');
+        if ($js !== null) {
             wp_enqueue_script(
                 'mad4b-mobile-tour-toc',
-                $base_url . 'mad4b-mobile-tour-toc.js',
+                $js[1],
                 [],
-                (string)filemtime($js),
+                (string)filemtime($js[0]),
                 true
             );
         }

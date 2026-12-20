@@ -108,7 +108,7 @@ final class MAD4B_JetEngine_Recipe_Field_Matrix_V1 {
         // Read only: discover actual JFB usage from published and draft
         // Gutenberg block definitions, including nested block types.
         $posts=get_posts(['post_type'=>'jet-form-builder',
-            'post_status'=>['publish','draft','private'],'posts_per_page'=>200,
+            'post_status'=>['publish','draft','private'],'posts_per_page'=>500,'no_found_rows'=>true,
             'fields'=>'ids','suppress_filters'=>true]);
         $walk=static function(array $blocks) use (&$walk,$add):void {
             foreach($blocks as $block){

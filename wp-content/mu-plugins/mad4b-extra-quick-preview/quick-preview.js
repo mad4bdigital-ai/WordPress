@@ -11,13 +11,42 @@
  function close(){
    if(dialog?.open)dialog.close();
  }
- function clear(){
-   if(!dialog)return;
+ function clear(closed=dialog){
+   // A delayed close event for a previous modal must not clear its replacement.
+   if(!dialog||closed!==dialog)return;
    frame?.removeAttribute('src');
    dialog.remove();dialog=null;frame=null;
    try{trigger?.focus({preventScroll:true});}catch(_){/* focus target may have been re-rendered */}
    trigger=null;currentExtra=0;currentParent=0;committing=false;
    currentKind='extra';currentTransport=0;currentTransportGroup='';currentUnit=0;currentUnitProperty=0;currentUnitRate=0;
+ }
+ function replacePreview(){
+   if(!dialog)return;
+   const previous=dialog;
+   close();
+   clear(previous);
+ }
+ // Wait for useful, same-origin native content, not for every image or asset.
+ function previewDocumentState(iframe,kind,loaded){
+   try{
+     const doc=iframe.contentDocument;
+     if(!doc)return loaded?'error':'loading';
+     if(doc.URL==='about:blank')return 'loading';
+     const expected=new URL(iframe.src,location.href),actual=new URL(doc.URL,location.href);
+     if(actual.origin!==location.origin)return 'error';
+     const key=kind==='transport'?'mad4b_transport_quickview':kind==='unit'?'mad4b_unit_quickview':'mad4b_extra_quickview';
+     if(actual.searchParams.get(key)!=='1')return loaded?'error':'loading';
+     // Preserve the exact request's parent, component and any editor nonce.
+     for(const [name,value] of expected.searchParams){
+       if(name.startsWith('mad4b_')&&actual.searchParams.get(name)!==value)
+         return loaded?'error':'loading';
+     }
+     if(doc.readyState==='loading'||!doc.body)return 'loading';
+     if(doc.body.classList.contains('error404')||doc.querySelector('#error-page'))return 'error';
+     if(kind!=='unit' && !doc.body.classList.contains(kind==='transport'?'mad4b-transport-quickview-frame':'mad4b-extra-quickview-frame'))
+       return loaded?'error':'loading';
+     return doc.body.childElementCount>0?'ready':loaded?'error':'loading';
+   }catch(_){return loaded?'error':'loading';}
  }
  function create(kind='extra'){
    const d=document.createElement('dialog');d.className='mad4b-extra-quick-preview-dialog';
@@ -37,13 +66,29 @@
    iframe.setAttribute('sandbox','allow-scripts allow-same-origin');
    // Transportation and Activities both own their CTA inside the original
    // Elementor Single iframe, not in a second footer outside that template.
-   iframe.addEventListener('load',sendTransportState);
-   wrap.append(header,iframe);d.append(wrap);
+   const status=document.createElement('div');status.className='mad4b-extra-quick-preview-status';
+   status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+   status.textContent='Loading preview…';iframe.hidden=true;d.setAttribute('aria-busy','true');
+   let timer=null;
+   function observe(loaded=false){
+     if(timer!==null){window.clearTimeout(timer);timer=null;}
+     if(dialog!==d||!d.open)return;
+     const state=previewDocumentState(iframe,kind,loaded);
+     d.dataset.previewState=state;
+     d.setAttribute('aria-busy',String(state==='loading'));
+     iframe.hidden=state!=='ready';
+     status.hidden=state==='ready';
+     if(state==='error')status.textContent='Preview could not load. Close and try again.';
+     else if(state==='loading'){status.textContent='Loading preview…';timer=window.setTimeout(()=>observe(false),150);}
+     else sendTransportState();
+   }
+   iframe.addEventListener('load',()=>observe(true));
+   wrap.append(header,status,iframe);d.append(wrap);
    exit.addEventListener('click',close);
-   d.addEventListener('close',clear);
+   d.addEventListener('close',()=>{if(timer!==null)window.clearTimeout(timer);clear(d);});
    d.addEventListener('click',e=>{if(e.target===d)close();});
    document.body.append(d);
-   dialog=d;frame=iframe;return {d,title,iframe};
+   dialog=d;frame=iframe;return {d,title,iframe,open(url){iframe.src=url;d.showModal();observe(false);}};
  }
  // Transport choices are tour-scoped native preferences, even when a Tour
  // has no Rate. Verify in both the shared selection broker and the original
@@ -185,14 +230,14 @@
      if(!Number.isSafeInteger(id)||id<=0||!Number.isSafeInteger(parent)||parent<=0||
        !/^transport-(vehicles|train|air)$/.test(group))return;
      event.preventDefault();event.stopPropagation();
-     if(dialog)close();
+     replacePreview();
      trigger=transportLink;currentKind='transport';currentTransport=id;
      currentTransportGroup=group;currentParent=parent;
      const active=create('transport');
      const card=transportLink.closest('.jet-listing-grid__item[data-post-id]');
      const name=card?.querySelector('.elementor-heading-title, .jet-listing-dynamic-field__content')?.textContent;
      if(name?.trim())active.title.textContent=name.trim().slice(0,130);
-     active.iframe.src=url.href;active.d.showModal();
+     active.open(url.href);
      sendTransportState();return;
    }
    let button=event.target.closest?.('.shared-extra-feature-carousel [data-mad4b-extra-preview-url]');
@@ -220,7 +265,7 @@
    let url;try{url=new URL(raw,location.href);}catch(_){return;}
    if(url.origin!==location.origin||url.protocol!==location.protocol||url.searchParams.get('mad4b_extra_quickview')!=='1')return;
    event.preventDefault();event.stopPropagation();
-   if(dialog)close();
+   replacePreview();
    trigger=focusSource;
    const active=create();
    const card=button.closest('.jet-listing-grid__item');
@@ -230,8 +275,7 @@
    // Use the source-owned translated tour title, never a listing badge.
    const name=button.getAttribute('data-mad4b-extra-preview-title');
    if(name?.trim())active.title.textContent=name.trim().slice(0,130);
-   active.iframe.src=url.href;
-   active.d.showModal();
+   active.open(url.href);
  },true);
  // Reuse this same original Quick View dialog/iframe for the native Unit Listing.
  document.addEventListener('mad4b-unit-quickview-open',event=>{
@@ -244,13 +288,13 @@
    try{url=new URL(String(d.url||''),location.href);}catch(_){return;}
    if(url.origin!==location.origin||url.protocol!==location.protocol||
      url.searchParams.get('mad4b_unit_quickview')!=='1')return;
-   if(dialog)close();
+   replacePreview();
    trigger=d.trigger;currentKind='unit';currentParent=Number(d.tourId);
    currentUnit=Number(d.unitId);currentUnitProperty=Number(d.propertyId);
    currentUnitRate=Number(d.rateId);
    const active=create('unit');
    active.title.textContent=String(d.title||'Room & Cabin').slice(0,130);
-   active.iframe.src=url.href;active.d.showModal();
+   active.open(url.href);
  });
  window.addEventListener('message',event=>{
    if(!dialog?.open||currentKind!=='unit'||!frame||event.source!==frame.contentWindow||

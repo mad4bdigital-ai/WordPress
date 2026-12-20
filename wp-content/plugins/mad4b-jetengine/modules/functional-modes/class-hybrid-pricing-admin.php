@@ -125,7 +125,7 @@ final class MAD4B_Hybrid_Pricing_Admin_V1 {
                 $type=$scope==='tour'?'tours-and-activities':'tour-rates';
                 $posts=get_posts(['post_type'=>$type,
                     'post_status'=>['publish','draft','private','pending'],
-                    'posts_per_page'=>35,'s'=>$query,'suppress_filters'=>true]);
+                    'posts_per_page'=>200,'no_found_rows'=>true,'s'=>$query,'suppress_filters'=>true]);
                 foreach($posts as $post)$options[]=['id'=>(int)$post->ID,
                     'label'=>$post->post_title.' ('.$post->ID.')'];
             }else wp_send_json_error(['message'=>'Unsupported search scope'],400);

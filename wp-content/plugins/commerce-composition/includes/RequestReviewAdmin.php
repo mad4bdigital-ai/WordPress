@@ -217,7 +217,7 @@ final class RequestReviewAdmin
     private static function qualificationForm(int $form,int $submission):void
     {
         $tours=get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish',
-            'posts_per_page'=>350,'orderby'=>'title','order'=>'ASC','fields'=>'ids',
+            'posts_per_page'=>1000,'no_found_rows'=>true,'orderby'=>'title','order'=>'ASC','fields'=>'ids',
             'suppress_filters'=>true]);
         $rates=get_posts(['post_type'=>'tour-rates','post_status'=>'publish',
             'posts_per_page'=>900,'fields'=>'ids','suppress_filters'=>true]);

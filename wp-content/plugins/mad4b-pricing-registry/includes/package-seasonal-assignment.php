@@ -158,7 +158,7 @@ final class MAD4B_Package_Seasonal_Assignment_V1 {
   if(!current_user_can('manage_options'))return new WP_Error('seasonal_assignment_forbidden');
   $ids=get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish',
    'meta_key'=>MAD4B_Package_Stage_Rate_Guard_V1::SOURCE,'fields'=>'ids',
-   'posts_per_page'=>80,'suppress_filters'=>true]);
+   'posts_per_page'=>500,'no_found_rows'=>true,'suppress_filters'=>true]);
   $rows=[];
   foreach($ids as $id){
    $id=(int)$id;

@@ -159,15 +159,17 @@ add_action('wp_head',static function(){
  display:flex;justify-content:center;align-items:center;gap:10px;
  width:calc(100% - 24px);min-height:44px;margin:8px 12px 12px;
  padding:9px 14px;box-sizing:border-box;
- border:2px solid #5686b0;border-radius:10px;background:#fffdf8;color:#326993;
+ border:2px solid var(--e-global-color-primary,#326993);border-radius:10px;background:Canvas;color:var(--e-global-color-primary,CanvasText);
  font-family:var(--rate-lab-button-font-family,inherit);font-weight:650;
  font-size:clamp(14px,1.15vw,16px);line-height:1.25;
  position:relative;z-index:4;cursor:pointer;
 }
 :where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select[data-rate-tier="gold"]{
- border-color:#b5850c;background:linear-gradient(95deg,#af7b08,#c59818);color:#fff
+ border-color:var(--e-global-color-accent,#b5850c);background:Canvas;color:var(--e-global-color-primary,CanvasText)
 }
 :where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select[aria-pressed="true"]{
+ background:var(--m4-tour-active,var(--e-global-color-accent,Highlight));
+ color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText));
  box-shadow:inset 0 0 0 2px currentColor
 }
 :where(#tour_rates_accordion) .jet-toggle.mad4b-rate-header-action-enabled > .mad4b-rate-header-select:focus-visible{

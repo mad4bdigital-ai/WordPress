@@ -15,7 +15,7 @@ check(!js.includes('46259')&&!js.includes('7631225e'),'no_fixed_filter_or_widget
 check(!css.includes('7631225e')&&css.includes('[data-mad4b-travel-date-search]'),'semantic_search_css');
 check(js.includes('[data-mad4b-travel-date-search]')&&marker.includes("get_settings_for_display()")&&marker.includes("['mad4b_travel_date_enabled']")&&marker.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
 check(controls.includes('mad4b_date_role')&&controls.includes('data-mad4b-date-role'),'date_role_owner');
-check(php.includes("'0.3.18.1'")&&php.includes("'0.4.8.3'"),'asset_cache_versions');
+check(php.includes("'0.3.18.2'")&&php.includes("'0.4.8.3'"),'asset_cache_versions');
 check(css.includes('--e-global-color-primary')&&css.includes('--e-global-color-accent'),'local_kit_colors');
 check(js.includes('...selects.slice(0,2)')&&js.includes('mad4bSelectCount'),'optional_filter_controls');
 const match=js.match(/  function rateDateControl\(\) \{[\s\S]*?\n  \}/);

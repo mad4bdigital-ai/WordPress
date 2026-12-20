@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Lifecycle Orchestrator
  * Description: Tenant-bound central lifecycle coordination using verified controller identity; never grants provider write permissions.
- * Version: 0.4.1
+ * Version: 0.4.2
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -810,3 +810,6 @@ require_once __DIR__ . '/class-mad4b-unified-governed-lifecycle-policy.php';
 require_once __DIR__ . '/class-mad4b-lifecycle-native-receipt.php';
 add_action('plugins_loaded',['MAD4B_Lifecycle_Native_Receipt','boot'],121);
 add_action('plugins_loaded',['MAD4B_Lifecycle_Orchestrator','boot'],120);
+if (is_readable(__DIR__ . '/includes/class-mad4b-lifecycle-cli.php')) {
+    require_once __DIR__ . '/includes/class-mad4b-lifecycle-cli.php';
+}

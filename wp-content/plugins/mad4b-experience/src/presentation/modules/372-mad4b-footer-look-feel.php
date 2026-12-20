@@ -45,7 +45,7 @@ final class MAD4B_Footer_LookFeel {
         $add = [
             ['name'=>'mad4b_footer_layout_start','title'=>'Footer Metadata','object_type'=>'endpoint'],
             ['name'=>'mad4b_footer_metadata_tab','title'=>'Footer metadata','object_type'=>'tab','tab_layout'=>'horizontal'],
-            ['name'=>'footer_logo_inverse','title'=>'White / inverse brand logo','type'=>'media','object_type'=>'field','value_format'=>'id','allowed_mime_types'=>['image/png','image/jpeg','image/webp'],'description'=>'Use a white logo for dark backgrounds. Blank inherits the existing inverse Brand Kit logo; no demo/company logo is imposed.'],
+            ['name'=>'footer_logo_inverse','title'=>'White / inverse brand logo','type'=>'media','object_type'=>'field','value_format'=>'id','allowed_mime_types'=>['image/png','image/jpeg','image/webp','image/svg+xml'],'description'=>'Use a white logo for dark backgrounds. Blank inherits the existing inverse Brand Kit logo; no demo/company logo is imposed.'],
             ['name'=>'footer_heading_legal','title'=>'Legal links heading (WPML)','type'=>'text','object_type'=>'field','description'=>'Translate using WPML String Translation, domain mad4b-footer.'],
             ['name'=>'footer_heading_payments','title'=>'Payment methods heading (WPML)','type'=>'text','object_type'=>'field'],
             ['name'=>'footer_heading_languages','title'=>'Languages heading (WPML)','type'=>'text','object_type'=>'field'],
@@ -281,7 +281,8 @@ final class MAD4B_Footer_LookFeel {
             $fallback=(bool)$id;
         }
         $name=(string)get_bloginfo('name');
-        $logo=$id?wp_get_attachment_image($id,'full',false,['class'=>'mad4b-footer-logo-image'.($fallback?' mad4b-footer-logo-monochrome':''),'alt'=>$name,'loading'=>'lazy']):'';
+        $is_svg=$id && get_post_mime_type($id)==='image/svg+xml';
+        $logo=$id?wp_get_attachment_image($id,'full',false,['class'=>'mad4b-footer-logo-image'.($fallback?' mad4b-footer-logo-monochrome':'').($is_svg?' mad4b-footer-logo-svg':''),'alt'=>$name,'loading'=>'lazy']):'';
         $rendered_logo_image=(bool)$logo;
         if (!$logo) $logo='<span class="mad4b-footer-wordmark">'.esc_html($name).'</span>';
         // Elementor Site Settings / Active Kit is the authoritative

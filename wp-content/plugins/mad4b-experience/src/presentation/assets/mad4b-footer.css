@@ -971,3 +971,109 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-soci
     padding-block-start: 22px !important;
   }
 }
+/* MAD4B Footer WPML v8: floating direction-aware & viewport-responsive dropdown */
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social > .mad4b-footer-languages,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .elementor-widget-wpml-language-switcher,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-elementor-ls,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown > ul,
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown > ul > li {
+  overflow: visible !important;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language {
+  position: relative !important;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language > .wpml-ls-sub-menu {
+  position: absolute !important;
+  inset-inline-start: 0 !important;
+  inset-inline-end: auto !important;
+  bottom: calc(100% + 6px) !important;
+  top: auto !important;
+  width: 100% !important;
+  min-width: 220px !important;
+  max-width: min(260px, calc(100vw - 32px)) !important;
+  max-height: min(320px, 50dvh) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  margin: 0 !important;
+  z-index: 9999 !important;
+  background: #F9F7F5 !important;
+  box-shadow: 0 12px 28px rgba(16, 45, 64, .28) !important;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language.mad4b-footer-wpml-open-down > .wpml-ls-sub-menu {
+  top: calc(100% + 6px) !important;
+  bottom: auto !important;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language.mad4b-footer-wpml-open-up > .wpml-ls-sub-menu {
+  bottom: calc(100% + 6px) !important;
+  top: auto !important;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language.mad4b-footer-wpml-align-end > .wpml-ls-sub-menu {
+  inset-inline-start: auto !important;
+  inset-inline-end: 0 !important;
+}
+/* Invisible hover bridge across the 6px gap so pointer movement never drops :hover */
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language:is(:hover,:focus-within)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 10px;
+}
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-current-language.mad4b-footer-wpml-open-down:is(:hover,:focus-within)::after {
+  bottom: auto;
+  top: 100%;
+}
+/* MAD4B Footer Logo Standardization v1: unified bounding box & light SVG rendering */
+.elementor-location-footer .mad4b-footer-brand > a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+.elementor-location-footer .mad4b-footer-logo-image,
+.elementor-location-footer .mad4b-footer-brand > a > svg {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: min(170px, 100%) !important;
+  max-height: 56px !important;
+  object-fit: contain !important;
+  object-position: left center !important;
+}
+html[dir="rtl"] .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+html[dir="rtl"] .elementor-location-footer .mad4b-footer-logo-image {
+  object-position: right center !important;
+}
+.elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-svg,
+.elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src$=".svg" i],
+.elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src*=".svg?" i],
+.elementor-location-footer .mad4b-footer-logo-image[src$=".svg" i],
+.elementor-location-footer .mad4b-footer-logo-image[src*=".svg?" i] {
+  height: 44px !important;
+  max-width: min(170px, 100%) !important;
+  max-height: 56px !important;
+  filter: brightness(0) invert(1) !important;
+}
+.elementor-location-footer .mad4b-footer-brand > a > svg,
+.elementor-location-footer .mad4b-footer-brand > a > svg :is(path, circle, rect, polygon, polyline, ellipse, line, text) {
+  color: #FFFFFF !important;
+  fill: #FFFFFF !important;
+}
+.elementor-location-footer .mad4b-footer-brand > a > svg [stroke]:not([stroke="none"]) {
+  stroke: #FFFFFF !important;
+}
+@media (max-width: 767px) {
+  .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-image,
+  .elementor-location-footer .mad4b-footer-logo-image,
+  .elementor-location-footer .mad4b-footer-brand > a > svg {
+    max-width: min(150px, 100%) !important;
+    max-height: 48px !important;
+  }
+  .elementor-location-footer .mad4b-footer-brand .mad4b-footer-logo-svg,
+  .elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src$=".svg" i],
+  .elementor-location-footer .mad4b-footer-brand img.mad4b-footer-logo-image[src*=".svg?" i] {
+    height: 38px !important;
+  }
+}

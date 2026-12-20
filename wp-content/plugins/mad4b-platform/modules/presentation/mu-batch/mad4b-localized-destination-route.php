@@ -54,6 +54,9 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
             foreach ($ids as $candidate_id) {
                 $candidate = get_term((int)$candidate_id, 'destinations');
                 if (!$candidate || is_wp_error($candidate)) continue;
+                // WPML can remap get_term($id) to the active locale. An alias
+                // of another row is not a second candidate for this exact ID.
+                if ((int)$candidate->term_id !== (int)$candidate_id) continue;
                 if ($language && has_filter('wpml_element_language_code')) {
                     $candidate_language = apply_filters('wpml_element_language_code', null, [
                         'element_id' => $candidate->term_taxonomy_id,

@@ -236,6 +236,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-nile-program-first-editor-v1.php',
             'wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-card-price-recovery-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/presentation/shared-tour-rate-template-class-compat-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-pricing-bridge-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/company-adaptive-listing-policy-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/presentation/native-component-price-loader.php',
@@ -259,6 +260,16 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/110-seasonal-dynamic-topbar.php',
             # Original targeting owner now reachable from the native seasonal loader.
             'wp-content/plugins/mad4b-commerce/modules/commerce/111-woo-offer-shared-targeting.php',
+            # Native Pricing, Cruise, Property Intake & Itinerary Admin loader (commerce mode only).
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin-loader-v1.php',
+            # Verified tour render context required by tour_only service channel visibility.
+            'wp-content/plugins/mad4b-commerce/modules/commerce/096-verified-tour-render-context.php',
+            # Unified tour cost & profit policy control plane (CLI, REST, WP Abilities, Admin UI).
+            'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-pricing-control-v1.php',
+            # Unified catalog & operations control plane (destination/service activation, visibility, JSF, ancestor closure).
+            'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-catalog-operations-control-v1.php',
+            # Tour card integrity save-time guard (WPML term inheritance & destination publish check).
+            'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-card-integrity-guard-v1.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)

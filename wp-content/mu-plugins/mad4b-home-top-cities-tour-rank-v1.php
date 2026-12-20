@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Home Top Cities — Published Tour Ranking
  * Description: Sorts the existing JetEngine Query 288 home carousel by distinct published tours in the active WPML language.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 

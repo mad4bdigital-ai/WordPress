@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Commerce Composition
  * Description: Channel-aware, policy-driven product and package composition. No product or order replacement.
- * Version: 0.16.15
+ * Version: 0.16.17
  * Requires PHP: 8.1
  */
 defined('ABSPATH') || exit;
@@ -59,6 +59,7 @@ require_once __DIR__ . '/includes/CommerceEngineInspector.php';
 require_once __DIR__ . '/includes/CommerceEngineDashboard.php';
 require_once __DIR__ . '/includes/CompanyCommercePolicy.php';
 require_once __DIR__ . '/includes/CompanyCommercePolicyRest.php';
+require_once __DIR__ . '/includes/CompanyPolicyLibraryRest.php';
 require_once __DIR__ . '/includes/CommercialExecutionPreflight.php';
 require_once __DIR__ . '/includes/CommercialQuotePlan.php';
 require_once __DIR__ . '/includes/CommercialQuoteReadiness.php';
@@ -119,6 +120,7 @@ add_action('plugins_loaded', [Commerce\Composition\CompanyManagementRest::class,
 add_action('plugins_loaded', [Commerce\Composition\CommerceEngineInspector::class, 'bootstrap'], 53);
 add_action('plugins_loaded', [Commerce\Composition\CommerceEngineDashboard::class, 'bootstrap'], 54);
 add_action('plugins_loaded', [Commerce\Composition\CompanyCommercePolicyRest::class, 'bootstrap'], 55);
+add_action('plugins_loaded', [Commerce\Composition\CompanyPolicyLibraryRest::class, 'bootstrap'], 56);
 add_action('plugins_loaded', [Commerce\Composition\CommercialExecutionPreflight::class, 'bootstrap'], 56);
 add_action('plugins_loaded', [Commerce\Composition\CommercialQuotePlan::class, 'bootstrap'], 58);
 add_action('plugins_loaded', [Commerce\Composition\CommercialQuoteReadiness::class, 'bootstrap'], 59);

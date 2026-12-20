@@ -7,27 +7,29 @@ body .elementor .mad4b-extra-feature-cards-v1 .mad4b-extra-feature-intro {
 body .elementor .mad4b-tour-facet-nav :is(.mad4b-tour-tree-link,.mad4b-tour-query-all,.mad4b-tour-tree-label) {
  color:var(--m4-tour-link,white)!important;
 }
-body .elementor :is(.mad4b-tour-facet-tab,.mad4b-rate-header-select,.rate-select-actions button,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-ud-rate-apply,.mad4b-ud__apply,.mad4b-extra-feature-cards-v1 .elementor-button,.mad4b-extra-feature-cards-v1 button[data-mad4b-extra-select]) {
+body .elementor :is(.mad4b-tour-facet-tab,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-ud-rate-apply,.mad4b-ud__apply,.mad4b-extra-feature-cards-v1 .elementor-button,.mad4b-extra-feature-cards-v1 button[data-mad4b-extra-select]) {
  background:var(--m4-tour-base,var(--e-global-color-primary,CanvasText))!important;
  color:var(--m4-tour-ink,white)!important;
  border-color:var(--e-global-color-accent,currentColor)!important;
 }
-body .elementor :is(.mad4b-tour-facet-tab,.mad4b-rate-header-select,.rate-select-actions button,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-ud-rate-apply,.mad4b-ud__apply,.mad4b-extra-feature-cards-v1 .elementor-button):hover {
+body .elementor :is(.mad4b-tour-facet-tab,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-ud-rate-apply,.mad4b-ud__apply,.mad4b-extra-feature-cards-v1 .elementor-button):hover {
  background:var(--m4-tour-over,var(--e-global-color-accent,Highlight))!important;
  color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
 }
-body .elementor :is(.mad4b-tour-facet-tab,.mad4b-rate-header-select,.rate-select-actions button,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-extra-feature-cards-v1 .elementor-button):is([aria-selected=true],[aria-pressed=true]) {
+body .elementor :is(.mad4b-tour-facet-tab,.mad4b-extra-select-all-button,.mad4b-extra-preview-open,.mad4b-extra-preview-cta-add,.mad4b-extra-feature-cards-v1 .elementor-button):is([aria-selected=true],[aria-pressed=true]) {
  background:var(--m4-tour-active,var(--e-global-color-accent,Highlight))!important;
  color:var(--m4-tour-contrast,var(--m4-auto-contrast,HighlightText))!important;
 }
-body .elementor :is(.mad4b-tour-facet-nav button,.mad4b-tour-facet-nav a,.mad4b-rate-header-select,.rate-select-actions button,.mad4b-extra-feature-cards-v1 button,.mad4b-ud button,.mad4b-ud-rate-apply):focus-visible {
+body .elementor :is(.mad4b-tour-facet-nav button,.mad4b-tour-facet-nav a,.mad4b-extra-feature-cards-v1 button,.mad4b-ud button,.mad4b-ud-rate-apply):focus-visible {
  outline:3px solid var(--m4-tour-focus,var(--e-global-color-accent,Highlight))!important;
  outline-offset:3px;
  box-shadow:0 0 0 3px Canvas!important;
 }
 body .elementor .mad4b-ud {--ud-ink:var(--e-global-color-primary,CanvasText);--ud-gold:var(--e-global-color-accent,Highlight)}
-body .elementor .mad4b-ud .mad4b-ud__trigger {
- color:var(--e-global-color-primary,CanvasText)!important;
+body .elementor .mad4b-ud:not(.mad4b-ud--rates) .mad4b-ud__trigger {
+ /* Keep the native date surface and its ink paired; the Kit button background is not its owner. */
+ background:var(--ud-bg,Canvas)!important;
+ color:var(--ud-ink,CanvasText)!important;
  border-color:var(--e-global-color-secondary,currentColor)!important;
 }
 

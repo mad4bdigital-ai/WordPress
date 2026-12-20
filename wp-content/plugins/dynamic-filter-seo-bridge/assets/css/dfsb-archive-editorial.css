@@ -46,15 +46,78 @@
   .dfsb-archive-editorial .seo-readmore-content-wrap { transition: none !important; }
 }
 
-/* Opt-in selected-term cards; inherit the active site's global tokens. */
+/* Opt-in selected-term cards; inherit the active site's global tokens on a readable light surface. */
 .dfsb-archive-editorial .dfsb-editorial-cards,
 .dfsb-archive-editorial .dfsb-term-set { display: grid; gap: 12px; min-width: 0; width: 100%; }
 .dfsb-archive-editorial .dfsb-term-set { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
-.dfsb-archive-editorial .dfsb-term-detail { min-width: 0; margin: 0; padding: 0; border: 1px solid var(--dfsb-editorial-border, #edf0f3); border-inline-start: 3px solid var(--e-global-color-accent, currentColor); border-radius: var(--dfsb-editorial-field-radius, 12px); background: var(--dfsb-editorial-surface, #fff); overflow-wrap: anywhere; }
-.dfsb-archive-editorial .dfsb-term-detail :is(summary, h3) { padding: 12px 14px; margin: 0; color: var(--e-global-color-primary, inherit); }
-.dfsb-archive-editorial .dfsb-term-detail summary { cursor: pointer; }
-.dfsb-archive-editorial .dfsb-term-detail summary:focus-visible { outline: 3px solid var(--e-global-color-accent, currentColor); outline-offset: -3px; }
-.dfsb-archive-editorial .dfsb-term-detail > p, .dfsb-archive-editorial .dfsb-term-detail__body { padding: 0 14px 14px; margin: 0; }
+.dfsb-archive-editorial .dfsb-term-detail,
+.dfsb-archive-editorial .etg-filter-term-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--dfsb-editorial-border, #edf0f3);
+  border-inline-start: 3px solid var(--e-global-color-accent, currentColor);
+  border-radius: var(--dfsb-editorial-field-radius, 12px);
+  background: var(--dfsb-editorial-surface, #fff);
+  color: var(--e-global-color-text, #334a5d);
+  overflow-wrap: anywhere;
+}
+.dfsb-archive-editorial .etg-filter-term-section { padding: 14px 16px; }
+.dfsb-archive-editorial .dfsb-term-detail :is(summary, h3),
+.dfsb-archive-editorial .etg-filter-term-section h2 {
+  padding: 12px 14px;
+  margin: 0;
+  color: var(--e-global-color-primary, #102d40);
+  font-weight: 600;
+}
+.dfsb-archive-editorial .etg-filter-term-section h2 { padding: 0 0 8px; }
+.dfsb-archive-editorial .dfsb-term-detail summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+.dfsb-archive-editorial .dfsb-term-detail summary:focus-visible {
+  outline: 3px solid var(--e-global-color-accent, currentColor);
+  outline-offset: -3px;
+}
+.dfsb-archive-editorial .dfsb-term-detail > p,
+.dfsb-archive-editorial .dfsb-term-detail__body {
+  padding: 0 14px 14px;
+  margin: 0;
+  color: var(--e-global-color-text, #334a5d);
+}
+.dfsb-archive-editorial .dfsb-term-detail__body > p { margin: 0 0 10px; }
+.dfsb-archive-editorial .dfsb-term-detail__body > p:last-child { margin-bottom: 0; }
+.dfsb-archive-editorial .dfsb-term-detail__meta {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dfsb-editorial-border, #edf0f3);
+}
+.dfsb-archive-editorial .dfsb-term-detail__meta-item {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.dfsb-archive-editorial .dfsb-term-detail__meta-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--e-global-color-primary, #102d40);
+}
+.dfsb-archive-editorial .dfsb-term-detail__meta-value {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--e-global-color-text, #334a5d);
+}
+.dfsb-archive-editorial .dfsb-term-detail__meta-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 4px;
+}
 @media (max-width: 767px) { .dfsb-archive-editorial .dfsb-term-set { grid-template-columns: minmax(0, 1fr); } }
 
 .dfsb-archive-editorial .dfsb-term-detail[hidden] { display: none !important; }
@@ -109,7 +172,7 @@
 }
 .dfsb-archive-editorial:where(:not(.dfsb-editorial-native-layout)) .e-con:has(> .elementor-widget-jet-listing-dynamic-field) > .elementor-widget-jet-listing-dynamic-field {
     border: 1px solid var(--dfsb-editorial-border, #edf0f3);
-    background: var(--e-global-color-secondary, #fafbfd);
+    background: var(--dfsb-editorial-card-surface, #fafbfd);
     border-radius: var(--dfsb-editorial-field-radius, 12px);
     padding: 14px;
     text-align: start !important;
@@ -120,4 +183,26 @@
 .dfsb-archive-editorial:where(:not(.dfsb-editorial-native-layout)) .jet-listing-dynamic-field.display-inline {
     display: block !important;
     width: 100% !important;
+}
+
+.dfsb-archive-editorial .dfsb-term-detail__faq-item {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #edf0f3;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-item:first-of-type {
+    margin-top: 4px;
+    padding-top: 0;
+    border-top: 0;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-q {
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 3px;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-a {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    opacity: .9;
 }

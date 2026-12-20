@@ -9,6 +9,8 @@
  * Safe: style-only; no queries, pricing, company settings or template mutations.
  */
 defined('ABSPATH') || exit;
+if (defined('MAD4B_RESPONSIVE_PRESENTATION_V1_LOADED')) return;
+define('MAD4B_RESPONSIVE_PRESENTATION_V1_LOADED', true);
 if (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABLED) return;
 
 add_action('wp_head', static function () {
