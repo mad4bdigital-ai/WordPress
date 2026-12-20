@@ -2,9 +2,9 @@
 define('ABSPATH', __DIR__ . '/');
 
 $_posts = array(
-    101 => (object) array('ID' => 101, 'post_type' => 'tours-and-activities', 'post_status' => 'publish'),
-    102 => (object) array('ID' => 102, 'post_type' => 'tours-and-activities', 'post_status' => 'publish'),
-    103 => (object) array('ID' => 103, 'post_type' => 'tours-and-activities', 'post_status' => 'publish'),
+    101 => (object) array('ID' => 101, 'post_type' => 'catalog_item', 'post_status' => 'publish'),
+    102 => (object) array('ID' => 102, 'post_type' => 'catalog_item', 'post_status' => 'publish'),
+    103 => (object) array('ID' => 103, 'post_type' => 'catalog_item', 'post_status' => 'publish'),
 );
 $_post_meta = array(
     101 => array('start_price' => '120'),
@@ -45,7 +45,8 @@ $wpdb->rows = array(
 
 function get_current_blog_id() { return 1; }
 function is_wp_error($x) { return false; }
-function post_type_exists($pt) { return $pt === 'tours-and-activities'; }
+function post_type_exists($pt) { return $pt === 'catalog_item'; }
+function get_taxonomy($tx) { return (object) array('object_type' => array('catalog_item')); }
 function taxonomy_exists($tx) { return in_array($tx, array('destinations', 'duration-options'), true); }
 function get_posts($args) { global $_posts; return array_keys($_posts); }
 function get_post_meta($id, $k, $s = false) { global $_post_meta; return isset($_post_meta[$id][$k]) ? $_post_meta[$id][$k] : ''; }

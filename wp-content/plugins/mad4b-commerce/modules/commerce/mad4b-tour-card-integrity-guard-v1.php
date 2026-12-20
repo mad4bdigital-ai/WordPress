@@ -20,6 +20,9 @@ final class MAD4B_Tour_Card_Integrity_Guard_V1 {
     public static function boot() {
         add_action('set_object_terms', array(self::class, 'on_set_object_terms'), 25, 6);
         add_action('save_post_tours-and-activities', array(self::class, 'on_save_tour'), 30, 3);
+        if (function_exists('add_filter')) {
+            add_filter('mad4b_scp_card_integrity_schema', array(self::class, 'provide_scp_schema'), 10, 2);
+        }
     }
 
     /**
@@ -30,6 +33,23 @@ final class MAD4B_Tour_Card_Integrity_Guard_V1 {
      * @param int[] $term_ids
      * @return int[] Term IDs updated.
      */
+
+    public static function provide_scp_schema($schema, $cfg = array()) {
+        if (!is_array($schema)) {
+            $schema = array();
+        }
+        $pts = isset($schema['post_types']) && is_array($schema['post_types']) ? $schema['post_types'] : array();
+        if (!in_array(self::POST_TYPE, $pts, true)) {
+            $pts[] = self::POST_TYPE;
+        }
+        $schema['post_types']              = $pts;
+        $schema['destination_taxonomy']    = self::DEST_TAX;
+        $schema['duration_taxonomy']       = self::DUR_TAX;
+        $schema['price_meta']              = 'start_price';
+        $schema['destination_public_meta'] = self::DEST_PUB_META;
+        return $schema;
+    }
+
     public static function ensure_destination_terms_published(array $term_ids) {
         if (!function_exists('get_term_meta') || !function_exists('update_term_meta')) {
             return array();
