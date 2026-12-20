@@ -1,0 +1,30 @@
+name: HTTP header guard
+on:
+  pull_request:
+    paths:
+      - 'ops/http-header-guard-v1/**'
+      - '.github/workflows/http-header-guard-v1.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'ops/http-header-guard-v1/**'
+      - '.github/workflows/http-header-guard-v1.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate monitor
+        run: |
+          python3 -m py_compile ops/http-header-guard-v1/guard.py
+          python3 ops/http-header-guard-v1/guard.py --self-test
+      - name: Validate FastCGI settings
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path("ops/http-header-guard-v1/fastcgi-headers.conf").read_text()
+          for directive in ("fastcgi_buffer_size 32k;", "fastcgi_buffers 8 32k;", "fastcgi_busy_buffers_size 64k;"):
+              assert directive in text, directive
+          PY
