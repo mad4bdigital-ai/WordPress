@@ -11988,7 +11988,8 @@
         "wp-content/mu-plugins/assets/mad4b-navigation-lazy-listings.js",
         "wp-content/mu-plugins/assets/mad4b-scrolltop-hero-parity.css",
         "wp-content/mu-plugins/assets/mad4b-secondary-inner-native-v1.js",
-        "wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php"
+        "wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php",
+        "tests/mad4b-consent-receipts-hermetic.php"
       ]
     },
     {

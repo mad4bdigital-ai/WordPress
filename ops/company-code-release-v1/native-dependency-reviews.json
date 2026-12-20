@@ -936,6 +936,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-single-owner-hermetic.php"
     ]
   },
+  "6bfea9c151b73bfd64bf19db1d7028011b4970cba352efa283fe5cf7ac3a550c": {
+    "reason": "Reviewed canonical plugin relocation of mad4b_uael_home_select_v1::mark_tree_changed (configuration, hook). Scoped cache/version bump only; no unguarded public writes. Verified by hermetic fixture; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-uael-home-selective-hermetic.php"
+    ]
+  },
   "6c0367a2a860e9fb2eacdea44fe4eddcbe73d4b8ff4ebc9cd01f6b77c7062955": {
     "reason": "Unchanged native admin lifecycle moved to Platform. Existing is_admin, manage_options, non-AJAX and cooldown gates preserved. Fixture tests guest, unprivileged admin and AJAX denial, existing privileged admin success, and single registration. No new authority.",
     "scope": "shared_runtime",
@@ -1014,6 +1021,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "77f38dafb3674c3c4eb6885e35764e914137e3b1fb104bfb447729ab35231fcd": {
+    "reason": "Reviewed canonical plugin relocation of mad4b_consent_receipts::snapshotpolicy (configuration, translation). Read-only policy snapshot for consent receipts; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-consent-receipts-hermetic.php"
     ]
   },
   "78b914a6693336ed36155799f752965c3bb3184007b1add4270d559bfad7a193": {
@@ -1102,6 +1116,13 @@
     "tests": [
       "tests/destination-demand-ranking/native-index-hermetic.php",
       "tests/destination-demand-ranking/native-owner-hermetic.php"
+    ]
+  },
+  "87cd30c8c1d7dc6ae44bb266c20517e51487644e08d50a7f5b59ac35bb4751a1": {
+    "reason": "Reviewed canonical plugin relocation of mad4b_fleet_termmeta_sync_v1::apply_payload (taxonomy, translation). Guarded CLI/REST/MCP fleet termmeta sync with hermetic verification; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-fleet-termmeta-sync-hermetic.php"
     ]
   },
   "8851e5fc7329c3a107f1587ab732ed9ca6071a45f4d85bebfecd44c8891698d8": {
@@ -1549,6 +1570,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
+    ]
+  },
+  "b6fe2606366e72704d0417377efc188ede9790757eb52408cbe0a5c18c8d6eab": {
+    "reason": "Reviewed canonical plugin relocation of mad4b_consent_receipts::install (configuration, scheduler). Registers schema/cron only under guarded plugin lifecycle; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-consent-receipts-hermetic.php"
     ]
   },
   "b7077aabd2a216d1f23fb0730241be011983eeb3884da24ce2d1c854dbeee13a": {

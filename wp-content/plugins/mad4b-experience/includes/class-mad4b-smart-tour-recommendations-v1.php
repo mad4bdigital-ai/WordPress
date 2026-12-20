@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Smart Tour Recommendations V1
+ * Module: MAD4B Smart Tour Recommendations V1
  * Description: Smart dynamic recommendation engine for JetEngine query `single_tour_upsell` (id=58). Prioritizes manually selected post/relation items, then ranks published tours by weighted shared taxonomies and price proximity.
  * Version: 1.0.0
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Fleet Termmeta Sync V1
+ * Module: MAD4B Fleet Termmeta Sync V1
  * Description: Insert-only CLI, REST, MCP/Abilities, and PHP API for FAQ, geo, and vehicle termmeta synchronization across sites.
  * Version: 1.0.0
  */

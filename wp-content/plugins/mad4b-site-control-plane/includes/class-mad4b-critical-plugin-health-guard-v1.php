@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Critical Plugin Health Guard V1
+ * Module: MAD4B Critical Plugin Health Guard V1
  * Description: Read-only detection of deactivated critical filter/SEO plugins and structured Control Plane alert emission. Never mutates active_plugins during GET or admin_init.
  * Version: 1.0.0
  */

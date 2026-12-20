@@ -71,7 +71,9 @@ def check_bootstrap_guard(path: Path, root: Path, errors: list) -> None:
 
 
 def check_runtime_invariants(root: Path, errors: list) -> None:
-    jsf = root / "wp-content" / "mu-plugins" / "mad4b-jsf-destination-activation-v1.php"
+    jsf = root / "wp-content" / "plugins" / "mad4b-experience" / "includes" / "mu-compat" / "mad4b-jsf-destination-activation-v1.php"
+    if not jsf.is_file():
+        jsf = root / "wp-content" / "mu-plugins" / "mad4b-jsf-destination-activation-v1.php"
     if not jsf.is_file():
         errors.append("missing wp-content/mu-plugins/mad4b-jsf-destination-activation-v1.php")
     else:
