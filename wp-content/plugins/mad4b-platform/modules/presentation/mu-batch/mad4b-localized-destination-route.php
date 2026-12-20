@@ -46,24 +46,27 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
         ));
         if ($slug_count > 1) {
             $language = apply_filters('wpml_current_language', null);
-            $ids = $wpdb->get_col($wpdb->prepare(
-                "SELECT t.term_id FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s",
+            $ids = $wpdb->get_results($wpdb->prepare(
+                "SELECT t.term_id, tt.term_taxonomy_id FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.slug=%s AND tt.taxonomy=%s",
                 $slug, 'destinations'
-            ));
+            ), ARRAY_A);
             $matches = [];
-            foreach ($ids as $candidate_id) {
-                $candidate = get_term((int)$candidate_id, 'destinations');
-                if (!$candidate || is_wp_error($candidate)) continue;
-                // WPML can remap get_term($id) to the active locale. An alias
-                // of another row is not a second candidate for this exact ID.
-                if ((int)$candidate->term_id !== (int)$candidate_id) continue;
+            foreach ($ids as $identity) {
+                $candidate_id = (int)$identity['term_id'];
+                $candidate_tt = (int)$identity['term_taxonomy_id'];
+                // Resolve language from the raw row before WPML localizes get_term().
+                // Reject any alias of a different term or taxonomy identity.
                 if ($language && has_filter('wpml_element_language_code')) {
                     $candidate_language = apply_filters('wpml_element_language_code', null, [
-                        'element_id' => $candidate->term_taxonomy_id,
+                        'element_id' => $candidate_tt,
                         'element_type' => 'tax_destinations',
                     ]);
                     if ($candidate_language !== $language) continue;
                 }
+                $candidate = get_term($candidate_id, 'destinations');
+                if (!$candidate || is_wp_error($candidate)
+                    || (int)$candidate->term_id !== $candidate_id
+                    || (int)$candidate->term_taxonomy_id !== $candidate_tt) continue;
                 $candidate_ancestors = array_reverse(get_ancestors($candidate->term_id, 'destinations', 'taxonomy'));
                 $candidate_parts = [];
                 foreach ($candidate_ancestors as $candidate_ancestor_id) {
@@ -73,14 +76,14 @@ if (!function_exists('mad4b_destination_taxonomy_query_fix')) {
                 }
                 $candidate_parts[] = $candidate->slug;
                 $candidate_path = implode('/', $candidate_parts);
-                if ($matches_path($candidate_path)) $matches[] = $candidate;
+                if ($matches_path($candidate_path)) $matches[$candidate_tt] = $candidate;
             }
             if (count($matches) !== 1) {
                 unset($vars['destination']);
                 $vars['error'] = '404';
                 return $vars;
             }
-            $term = $matches[0];
+            $term = reset($matches);
         }
         // Preserve hierarchical destination URLs; do not map a mismatched parent path.
         if (strpos($path, '/') !== false && function_exists('get_term_parents_list')) {

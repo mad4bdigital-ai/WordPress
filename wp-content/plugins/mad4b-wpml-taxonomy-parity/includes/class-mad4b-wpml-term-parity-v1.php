@@ -16,7 +16,8 @@ final class MAD4B_WPML_Term_Parity_V1 {
  }
  public static function pairs():array {
   $c=apply_filters('mad4b/wpml-taxonomy-parity/pairs',[
-   ['post_type'=>'tours-and-activities','taxonomy'=>'tour-types']
+   ['post_type'=>'tours-and-activities','taxonomy'=>'tour-types'],
+   ['post_type'=>'tour-rates','taxonomy'=>'season']
   ]);
   $result=[];
   foreach(array_slice(is_array($c)?$c:[],0,20) as $p){

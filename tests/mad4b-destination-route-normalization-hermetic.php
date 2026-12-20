@@ -1,6 +1,7 @@
 <?php
 /** Hermetic regression for native destination route encoding and locale identity. */
 define('ABSPATH', __DIR__);
+define('ARRAY_A','ARRAY_A');
 function taxonomy_exists($t){return $t==='destinations';}
 function sanitize_title($s){return strtolower(rawurlencode(rawurldecode($s)));}
 function is_wp_error($v){return false;}
@@ -16,6 +17,7 @@ class FakeDB {
     public $term_taxonomy='tt';
     public function prepare($q,...$a){return [$q,$a];}
     public function get_col($q){global $terms;return array_values(array_map(fn($r)=>$r->term_id,array_filter($terms,fn($x)=>$x->slug===$q[1][0])));}
+    public function get_results($q,$mode){global $terms;return array_values(array_map(fn($r)=>['term_id'=>$r->term_id,'term_taxonomy_id'=>$r->term_taxonomy_id],array_filter($terms,fn($x)=>$x->slug===$q[1][0])));}
     public function get_var($q){return count($this->get_col($q));}
 }
 $wpdb=new FakeDB();
