@@ -4,8 +4,8 @@
   "reviewed_base_sha": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 295,
-  "changed_paths_sha256": "aeede17d18c1704005e9390cd348900bd1885377632deae39bec7bef7b3b4a38",
+  "changed_file_count": 709,
+  "changed_paths_sha256": "a0b5dc07970429f657a1627b7a9a437dca83b5d7964dde3f95613b639390015f",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -12019,6 +12019,6 @@
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2831,
-  "source_cohort_added_slice_count": 177
+  "source_cohort_added_path_count": 2771,
+  "source_cohort_added_slice_count": 174
 }
