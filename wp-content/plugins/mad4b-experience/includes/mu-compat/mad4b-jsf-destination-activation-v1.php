@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B JetSmartFilters Destination Activation Sync V1
- * Description: Filters JetSmartFilters taxonomy options (including Hierarchical Select) for `destinations` and public `tours-and-activities` archive/listing queries against `destination-activation` settings (WPML-aware).
+ * Description: Filters JetSmartFilters taxonomy options (including Hierarchical Select) for `destinations`, public `tours-and-activities` archive/listing queries, and single-country home Featured Destinations sections against `destination-activation` settings (WPML-aware).
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -60,6 +60,101 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
 
         $cache[$term_id] = $allowed;
         return $allowed;
+    }
+
+    /**
+     * Returns true when `destination-activation` is configured with exactly ONE
+     * active country-type destination (single-country site mode).
+     */
+    function mad4b_dest_activation_is_single_country_mode_v1(): bool {
+        $da = get_option('destination-activation', []);
+        if (!is_array($da)) {
+            return false;
+        }
+        $active_countries = array_values(array_unique(array_filter(array_map('intval', (array) ($da['active_countries'] ?? [])))));
+        return count($active_countries) === 1;
+    }
+
+    /**
+     * Returns numeric JetEngine Query Builder IDs whose semantic `query_id` is
+     * `mad4b_home_active_countries` (home Featured Destinations countries grid).
+     */
+    function mad4b_dest_activation_home_countries_query_ids_v1(): array {
+        static $memo = null;
+        if ($memo !== null) {
+            return $memo;
+        }
+        $ids = [];
+        if (class_exists('\Jet_Engine\Query_Builder\Manager')) {
+            $manager = \Jet_Engine\Query_Builder\Manager::instance();
+            if ($manager && method_exists($manager, 'get_queries')) {
+                foreach ((array) $manager->get_queries() as $q) {
+                    if (!is_object($q)) {
+                        continue;
+                    }
+                    if (($q->query_type ?? '') === 'terms' && ($q->query_id ?? '') === 'mad4b_home_active_countries') {
+                        $qid = (int) ($q->id ?? 0);
+                        if ($qid > 0) {
+                            $ids[] = $qid;
+                        }
+                    }
+                }
+            }
+        }
+        return $memo = array_values(array_unique($ids));
+    }
+
+    /**
+     * Checks whether an Elementor node tree contains a JetEngine Listing Grid
+     * bound to one of the `mad4b_home_active_countries` query IDs.
+     */
+    function mad4b_dest_activation_node_has_home_countries_grid_v1(array $node, array $query_ids): bool {
+        if (empty($query_ids)) {
+            return false;
+        }
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+        if (($node['widgetType'] ?? '') === 'jet-listing-grid') {
+            $qid = (int) ($settings['custom_query_id'] ?? ($settings['query_id'] ?? 0));
+            if ($qid > 0 && in_array($qid, $query_ids, true)) {
+                return true;
+            }
+        }
+        if (!empty($node['elements']) && is_array($node['elements'])) {
+            foreach ($node['elements'] as $child) {
+                if (is_array($child) && mad4b_dest_activation_node_has_home_countries_grid_v1($child, $query_ids)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether an Elementor Library template post contains the
+     * `mad4b_home_active_countries` grid (memoized per template ID).
+     */
+    function mad4b_dest_activation_template_is_home_countries_v1(int $template_id, array $query_ids): bool {
+        static $tpl_cache = [];
+        if ($template_id <= 0 || empty($query_ids)) {
+            return false;
+        }
+        if (array_key_exists($template_id, $tpl_cache)) {
+            return $tpl_cache[$template_id];
+        }
+        $raw = get_post_meta($template_id, '_elementor_data', true);
+        if (!is_string($raw) || $raw === '') {
+            return $tpl_cache[$template_id] = false;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return $tpl_cache[$template_id] = false;
+        }
+        foreach ($decoded as $root_node) {
+            if (is_array($root_node) && mad4b_dest_activation_node_has_home_countries_grid_v1($root_node, $query_ids)) {
+                return $tpl_cache[$template_id] = true;
+            }
+        }
+        return $tpl_cache[$template_id] = false;
     }
 
     /**
@@ -335,4 +430,83 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
         $args['_mad4b_da_enforced'] = 1;
         return $args;
     }, 2550, 2);
+
+    // Hide the Home "Featured Destinations" Countries section/template when only 1 country is active.
+    // Remains visible and editable inside Elementor editor / preview mode.
+    add_filter('elementor/frontend/builder_content_data', static function ($nodes, $post_id) {
+        if (!is_array($nodes) || empty($nodes)) {
+            return $nodes;
+        }
+        if (is_admin() || (class_exists('\Elementor\Plugin') && \Elementor\Plugin::$instance && \Elementor\Plugin::$instance->preview && \Elementor\Plugin::$instance->preview->is_preview_mode())) {
+            return $nodes;
+        }
+        if (!mad4b_dest_activation_is_single_country_mode_v1()) {
+            return $nodes;
+        }
+        $query_ids = mad4b_dest_activation_home_countries_query_ids_v1();
+        if (empty($query_ids)) {
+            return $nodes;
+        }
+
+        $walk = static function (array $items) use (&$walk, $query_ids): array {
+            $out = [];
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    $out[] = $item;
+                    continue;
+                }
+                $el_type = (string) ($item['elType'] ?? '');
+                $widget_type = (string) ($item['widgetType'] ?? '');
+                $settings = is_array($item['settings'] ?? null) ? $item['settings'] : [];
+
+                // Prune any Elementor Template widget embedding the Countries section template.
+                if ($widget_type === 'template') {
+                    $tpl_id = (int) ($settings['template_id'] ?? 0);
+                    if ($tpl_id > 0 && mad4b_dest_activation_template_is_home_countries_v1($tpl_id, $query_ids)) {
+                        continue;
+                    }
+                }
+
+                // Prune any direct section/container that owns the `mad4b_home_active_countries` grid.
+                if (($el_type === 'container' || $el_type === 'section')
+                    && mad4b_dest_activation_node_has_home_countries_grid_v1($item, $query_ids)) {
+                    // Only prune at the narrowest container that contains the heading + grid (no unrelated sibling templates/sections).
+                    $has_other_templates = false;
+                    foreach ((array) ($item['elements'] ?? []) as $ch) {
+                        if (is_array($ch) && ($ch['widgetType'] ?? '') === 'shortcode') {
+                            $has_other_templates = true;
+                            break;
+                        }
+                    }
+                    if (!$has_other_templates) {
+                        continue;
+                    }
+                }
+
+                if (!empty($item['elements']) && is_array($item['elements'])) {
+                    $item['elements'] = $walk($item['elements']);
+                }
+                $out[] = $item;
+            }
+            return $out;
+        };
+
+        return $walk($nodes);
+    }, 106, 2);
+
+    // Defense-in-depth: also empty `mad4b_home_active_countries` terms query in single-country public mode.
+    add_action('jet-engine/query-builder/query/after-query-setup', static function ($q): void {
+        if (!is_object($q) || ($q->query_type ?? '') !== 'terms' || ($q->query_id ?? '') !== 'mad4b_home_active_countries') {
+            return;
+        }
+        if (is_admin() || (class_exists('\Elementor\Plugin') && \Elementor\Plugin::$instance && \Elementor\Plugin::$instance->preview && \Elementor\Plugin::$instance->preview->is_preview_mode())) {
+            return;
+        }
+        if (!mad4b_dest_activation_is_single_country_mode_v1()) {
+            return;
+        }
+        if (is_array($q->final_query ?? null)) {
+            $q->final_query['include'] = [0];
+        }
+    }, 1150);
 }
