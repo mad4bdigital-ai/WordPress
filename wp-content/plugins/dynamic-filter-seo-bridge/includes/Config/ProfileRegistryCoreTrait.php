@@ -81,6 +81,32 @@ trait ProfileRegistryCoreTrait {
 		return $this->resolution( true, true, $allowDisabled && empty( $profile['enabled'] ) ? 'profile_matched_for_evidence' : 'profile_matched', $profile );
 	}
 
+	/** Only recover root JSF links when there is exactly one registered native route.
+	 * This is a navigation repair, not permission for a root archive REST scope.
+	 */
+	public function canonicalRootArchivePath( array $parsed ): string {
+		if ( empty( $parsed['active'] ) || '' !== trim( (string) ( $parsed['archive_path'] ?? '' ), '/' )
+			|| ! empty( $parsed['malformed'] ) || ! empty( $parsed['unknown_filters'] ) || ! empty( $parsed['duplicates'] ) ) { return ''; }
+		$provider = sanitize_key( (string) ( $parsed['provider'] ?? '' ) );
+		$queryId = $this->normalizeQueryIdValue( $parsed['query_id'] ?? '' );
+		if ( '' === $provider || '' === $queryId ) { return ''; }
+		$profiles = $this->all();
+		if ( $this->normalizationErrors ) { return ''; }
+		$matches = array();
+		foreach ( $profiles as $profile ) {
+			if ( empty( $profile['enabled'] ) || ! $this->profileSupportsRoute( $profile, $provider, $queryId ) ) { continue; }
+			foreach ( (array) ( $profile['archive_paths'] ?? array() ) as $path ) {
+				$path = $this->normalizeArchivePath( (string) $path );
+				if ( '' === trim( $path, '/' ) || ! preg_match( '#^/[\p{L}\p{N}_\-]+(?:/[\p{L}\p{N}_\-]+)*/$#uD', $path ) ) { continue; }
+				$candidate = $parsed;
+				$candidate['archive_path'] = $path;
+				$result = $this->resolve( $candidate );
+				if ( ! empty( $result['scope_valid'] ) && $result['profile_id'] === $profile['id'] ) { $matches[$path] = true; }
+			}
+		}
+		return 1 === count( $matches ) ? (string) key( $matches ) : '';
+	}
+
 	public function validationErrors(): array {
 		$profiles = $this->all();
 		$errors = (array) $this->normalizationErrors;

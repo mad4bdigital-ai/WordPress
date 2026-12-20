@@ -130,6 +130,19 @@ final class Bootstrap {
         },10);
         $managedResolver=static function(string$uri)use(&$managedRoutes):?string{return$managedRoutes?$managedRoutes->technicalUriFor($uri):null;};
         $parser=new FilterUrlParser($parserTaxonomies,(array)$this->config->get('allowed_query_params',array()),(array)$this->config->get('tracking_query_params',array()),$managedResolver);
+        // Recover legacy root /jsf/ links using the exact configured archive.
+        // Keep the REST scope strict: the browser must navigate to the real archive.
+        if($globalRuntimeEnabled && $needsJetSmartFilters){
+            add_action('template_redirect',static function()use($parser,$profiles):void{
+                if(is_admin()||wp_doing_ajax()||is_feed()||is_preview()|| (defined('REST_REQUEST')&&REST_REQUEST)
+                    || 'GET'!==($_SERVER['REQUEST_METHOD']??''))return;
+                $uri=isset($_SERVER['REQUEST_URI'])?wp_unslash((string)$_SERVER['REQUEST_URI']):'';
+                if(0!==strpos($uri,'/jsf/')||preg_match('/[\x00-\x20\x7f\\\\]/',$uri))return;
+                $archive=$profiles->canonicalRootArchivePath($parser->parse($uri));
+                if(''===$archive)return;
+                if(wp_safe_redirect(rtrim($archive,'/').$uri,302,'DFSB native archive recovery'))exit;
+            },1);
+        }
         $ajaxParser=new AjaxFilterStateParser($parserTaxonomies);
         $combinations=new CombinationRegistry($this->config);
         $this->builder=new FilterContextBuilder($parser,$languages,new TermMetaReader($mediaRegistry),$content,$scope,$resultCounts,$this->readiness,$combinations,new ContentReadiness($this->config),new PostTypeObserver($queryBindingResolver),$ajaxParser);

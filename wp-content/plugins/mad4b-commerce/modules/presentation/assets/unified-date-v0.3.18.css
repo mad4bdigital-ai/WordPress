@@ -3,6 +3,9 @@
 .mad4b-ud *{box-sizing:border-box}
 .mad4b-ud__trigger{width:100%;display:flex;align-items:center;gap:9px;justify-content:space-between;text-align:start;min-height:42px;background:var(--ud-bg);border:1px solid var(--ud-line);border-radius:11px;padding:8px 11px;color:var(--ud-ink);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .mad4b-ud__trigger:hover,.mad4b-ud__trigger[aria-expanded=true]{border-color:var(--ud-gold)}
+/* Rate date picker owns its native input surface, independently of Kit button states. */
+body.single-tours-and-activities .mad4b-ud.mad4b-ud--rates button.mad4b-ud__trigger{background:var(--ud-bg,#fff)!important;color:var(--ud-ink,CanvasText)!important;border-color:var(--ud-line,#dce4e7)!important}
+body.single-tours-and-activities .mad4b-ud.mad4b-ud--rates button.mad4b-ud__trigger:is(:hover,:focus-visible,[aria-expanded=true]){border-color:var(--ud-gold,Highlight)!important}
 .mad4b-ud__summary{overflow:hidden;text-overflow:ellipsis;flex:1}
 .mad4b-ud__icon{font-size:20px;line-height:1;color:var(--ud-ink)}
 .mad4b-ud__panel{position:absolute;z-index:10010;right:0;top:calc(100% + 9px);width:min(350px,calc(100vw - 30px));max-width:none;padding:17px;background:var(--ud-bg);border:1px solid var(--ud-line);border-radius:18px;box-shadow:0 16px 40px rgba(14,40,50,.18);font:inherit}

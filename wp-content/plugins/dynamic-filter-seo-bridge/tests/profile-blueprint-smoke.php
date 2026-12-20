@@ -178,3 +178,15 @@ expect_same([], $ajaxParser->parse($conflict)['commerce_date_params'],'reject ad
 $conflict=$legacyPayload;$conflict['request_path'].='?mad4b_date_mode=fixed&mad4b_date_from=2026-12-20';
 expect_same([], $ajaxParser->parse($conflict)['commerce_date_params'],'reject simultaneous canonical and legacy date');
 fwrite(STDOUT,"Legacy date AJAX state regression passed.\n");
+
+/* Root JSF navigation must not admit an unregistered archive scope. */
+$rootRegistry = new ProfileRegistry(new Configuration());
+$property = new ReflectionProperty(ProfileRegistry::class, 'profiles');
+$property->setValue($rootRegistry, array('tours'=>array('id'=>'tours','enabled'=>true,'routes'=>array(array('provider'=>'jet-engine','provider_query_id'=>'tours_query_archive')),'archive_paths'=>array('/tours-and-activities/'),'taxonomy_rules'=>array('destinations'=>array()))));
+$root = array('active'=>true,'archive_path'=>'//','provider'=>'jet-engine','query_id'=>'tours_query_archive','filters'=>array('destinations'=>'egypt'));
+expect_same('/tours-and-activities/',$rootRegistry->canonicalRootArchivePath($root),'unique native root route');
+expect_same(false,$rootRegistry->resolve($root)['scope_valid'],'root REST authority remains denied');
+expect_same('',$rootRegistry->canonicalRootArchivePath(array_replace($root,array('query_id'=>'other'))),'foreign query not recovered');
+expect_same('',$rootRegistry->canonicalRootArchivePath(array_replace($root,array('archive_path'=>'/other/'))),'unrelated path not recovered');
+expect_same('',$rootRegistry->canonicalRootArchivePath(array_replace($root,array('unknown_filters'=>array('foreign')))),'unknown filter not recovered');
+fwrite(STDOUT,"Native root archive recovery tests passed.\n");

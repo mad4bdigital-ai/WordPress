@@ -95,7 +95,7 @@ final class MAD4B_Consent_Gateway {
                 && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce']??'')),'mad4b_consent_preview'),
         ];
         $json=wp_json_encode($config,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_HEX_APOS);
-        $script=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway-head.js';
+        $script=dirname(__DIR__, 2) . '/legacy-mu-tree/assets/mad4b-consent-gateway-head.js';
         if(!$json || !is_file($script))return;
         echo "\n<script id=\"mad4b-consent-gate-head\" data-no-optimize=\"1\">\n";
         echo 'window.MAD4BConsentConfig='.$json.";\n";
@@ -133,7 +133,7 @@ final class MAD4B_Consent_Gateway {
         echo '</div>';
         // Consent choices cannot be delayed until user interaction by page optimizers:
         // the first banner must be available without a scroll or click.
-        $ui=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway.js';
+        $ui=dirname(__DIR__, 2) . '/legacy-mu-tree/assets/mad4b-consent-gateway.js';
         if(is_file($ui)) {
             echo '<script id="mad4b-consent-ui" data-no-optimize="1">';
             readfile($ui);
@@ -190,9 +190,8 @@ final class MAD4B_Consent_Gateway {
     }
     public static function assets():void {
         if(is_admin()||!self::id())return;
-        $css=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway.css';
-        $js=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway.js';
-        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',(defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('mu-plugins')) . '/assets/mad4b-consent-gateway.css',[],(string)filemtime($css));
+        $css=dirname(__DIR__, 2) . '/legacy-mu-tree/assets/mad4b-consent-gateway.css';
+        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',plugins_url('legacy-mu-tree/assets/mad4b-consent-gateway.css', dirname(__DIR__, 2) . '/mad4b-platform.php'),[],(string)filemtime($css));
 
     }
     public static function boot():void {
