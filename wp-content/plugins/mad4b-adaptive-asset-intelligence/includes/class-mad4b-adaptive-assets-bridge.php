@@ -5,7 +5,7 @@ final class MAD4B_Adaptive_Assets_Bridge {
     public static function boot(): void {
         add_action('wp_abilities_api_categories_init', [__CLASS__, 'register_category']);
         add_action('wp_abilities_api_init', [__CLASS__, 'register_abilities']);
-        if (defined('WP_CLI') && WP_CLI) {
+        if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
             WP_CLI::add_command('mad4b adaptive-assets summary', [__CLASS__, 'cli_summary']);
         }
     }

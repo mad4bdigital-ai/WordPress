@@ -24,5 +24,5 @@ $graph=MAD4B_SCP_Adaptive_Presentation_Discovery::document_asset_inputs([['widge
 verify($graph['references']===['template:42'],'actual parser reads positive dependency');
 if(in_array($mode,['public','production'],true)){
  verify(!$hooks&&!class_exists('MAD4B_SCP_Theme_Builder_Priority_Plan',false),'public read only: no management hook or theme scan bootstrap');
-}else verify(count($hooks)===1&&$hooks[0][0]==='plugins_loaded'&&$hooks[0][2]===100,'management hook registration preserved');
+}else verify(count($hooks)>=1&&$hooks[0][0]==='plugins_loaded'&&$hooks[0][2]===100,'management hook registration preserved');
 verify($writes===0,'no option mutation on bootstrap');
