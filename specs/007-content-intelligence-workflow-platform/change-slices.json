@@ -11988,7 +11988,17 @@
         "wp-content/mu-plugins/assets/mad4b-navigation-lazy-listings.js",
         "wp-content/mu-plugins/assets/mad4b-scrolltop-hero-parity.css",
         "wp-content/mu-plugins/assets/mad4b-secondary-inner-native-v1.js",
-        "wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php",
+        "wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php"
+      ]
+    },
+    {
+      "id": "pr1304-mu-plugins-frontend-and-hermetic-tests-part-2",
+      "semantic_unit": "PR #1304 mu-plugin runtime guards, lazy presentation assets, and standalone hermetic test fixtures (part 2)",
+      "revert_boundary": "Revert pr1304-mu-plugins-frontend-and-hermetic-tests-part-2 slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
         "wp-content/mu-plugins/mad4b-extra-cards-carousel-support-v1.php",
         "wp-content/mu-plugins/mad4b-extra-cards-carousel/no-clones.js",
         "wp-content/mu-plugins/mad4b-extra-cards-carousel/style.css",
