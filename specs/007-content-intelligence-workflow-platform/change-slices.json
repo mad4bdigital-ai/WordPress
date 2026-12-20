@@ -4,8 +4,8 @@
   "reviewed_base_sha": "a20ddb28fe4bf8b454cd0fe43c59bb839f8e1da3",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 709,
-  "changed_paths_sha256": "a0b5dc07970429f657a1627b7a9a437dca83b5d7964dde3f95613b639390015f",
+  "changed_file_count": 295,
+  "changed_paths_sha256": "aeede17d18c1704005e9390cd348900bd1885377632deae39bec7bef7b3b4a38",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -11926,9 +11926,99 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
       ]
+    },
+    {
+      "id": "pr1304-control-plane-capability-bridges-and-parity",
+      "semantic_unit": "PR #1304 control-plane capability parity workflow, matrix documentation, and plugin bridge/CLI/abilities registrations",
+      "revert_boundary": "Revert pr1304-control-plane-capability-bridges-and-parity slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/mad4b-control-plane-capability-parity.yml",
+        "docs/MAD4B_PLUGIN_CAPABILITY_MATRIX.md",
+        "tools/test_verify_control_plane_capability_parity.py",
+        "tools/verify_control_plane_capability_parity.py",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/includes/class-mad4b-adaptive-assets-bridge.php",
+        "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/public-graph-bootstrap.php",
+        "wp-content/plugins/mad4b-age-occupancy-registry/includes/class-mad4b-age-occupancy-bridge.php",
+        "wp-content/plugins/mad4b-commerce-suite/includes/class-mad4b-commerce-suite-bridge.php",
+        "wp-content/plugins/mad4b-company-execution-reports/includes/class-mad4b-execution-reports-bridge.php",
+        "wp-content/plugins/mad4b-content-creation-control/includes/class-mad4b-content-creation-cli.php",
+        "wp-content/plugins/mad4b-delayed-hero-youtube/includes/class-mad4b-hero-youtube-bridge.php",
+        "wp-content/plugins/mad4b-dfsb-native-presentation/includes/class-smart-seo-control-bridge.php",
+        "wp-content/plugins/mad4b-distribution-connectors/includes/class-mad4b-distribution-control-bridge.php",
+        "wp-content/plugins/mad4b-experience/includes/class-mad4b-experience-abilities.php",
+        "wp-content/plugins/mad4b-google-measurement-bridge/includes/class-mad4b-measurement-cli.php",
+        "wp-content/plugins/mad4b-lifecycle-orchestrator/includes/class-mad4b-lifecycle-cli.php",
+        "wp-content/plugins/mad4b-litespeed-local-bridge/includes/class-mad4b-litespeed-bridge-control.php",
+        "wp-content/plugins/mad4b-marketplace-sequential-runner/includes/class-mad4b-sequential-runner-cli.php",
+        "wp-content/plugins/mad4b-persistent-site-shell/includes/class-mad4b-persistent-shell-abilities.php",
+        "wp-content/plugins/mad4b-seo-opportunities/includes/class-mad4b-seo-opportunities-abilities.php",
+        "wp-content/plugins/mad4b-tenant-sync/includes/class-mad4b-tenant-sync-abilities.php",
+        "wp-content/plugins/mad4b-unified-full-authority/includes/class-mad4b-unified-authority-abilities.php",
+        "wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-wpml-parity-bridge.php"
+      ]
+    },
+    {
+      "id": "pr1304-mu-plugins-frontend-and-hermetic-tests",
+      "semantic_unit": "PR #1304 mu-plugin runtime guards, lazy presentation assets, and standalone hermetic test fixtures",
+      "revert_boundary": "Revert pr1304-mu-plugins-frontend-and-hermetic-tests slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "tests/destination-demand-ranking/native-owner-hermetic.php",
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php",
+        "tests/mad4b-jsf-destination-activation-hermetic.php",
+        "tests/mad4b-seo-opportunities-bootstrap-hermetic.php",
+        "tests/mad4b-smart-tour-recommendations-hermetic.php",
+        "tests/mad4b-taxonomy-ancestor-closure-hermetic.php",
+        "tests/mad4b-uael-home-selective-hermetic.php",
+        "wp-content/mu-plugins/378-mad4b-tour-single-css-stability.php",
+        "wp-content/mu-plugins/394-mad4b-uael-home-selective.php",
+        "wp-content/mu-plugins/395-mad4b-static-delivery.php",
+        "wp-content/mu-plugins/410-mad4b-tour-rate-lazy-footprint.php",
+        "wp-content/mu-plugins/412-mad4b-lazy-jet-backgrounds.php",
+        "wp-content/mu-plugins/445-mad4b-header-select-lazy.php",
+        "wp-content/mu-plugins/assets/mad4b-navigation-lazy-listings.js",
+        "wp-content/mu-plugins/assets/mad4b-scrolltop-hero-parity.css",
+        "wp-content/mu-plugins/assets/mad4b-secondary-inner-native-v1.js",
+        "wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php",
+        "wp-content/mu-plugins/mad4b-extra-cards-carousel-support-v1.php",
+        "wp-content/mu-plugins/mad4b-extra-cards-carousel/no-clones.js",
+        "wp-content/mu-plugins/mad4b-extra-cards-carousel/style.css",
+        "wp-content/mu-plugins/mad4b-jsf-destination-activation-v1.php",
+        "wp-content/mu-plugins/mad4b-smart-tour-recommendations-v1.php",
+        "wp-content/mu-plugins/mad4b-tour-rates-native-lazy.php",
+        "wp-content/mu-plugins/mad4b-uael-home-selective/builder.php"
+      ]
+    },
+    {
+      "id": "pr1304-commerce-platform-editorial-and-taxonomy-closure",
+      "semantic_unit": "PR #1304 commerce pricing/card integrity, editorial presentation, taxonomy ancestor closure, and control-plane tests",
+      "revert_boundary": "Revert pr1304-commerce-platform-editorial-and-taxonomy-closure slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/css/dfsb-archive-editorial.css",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Presentation/ContentSlotRegistry.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/editorial-term-cards-smoke.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-catalog-operations-control-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-card-integrity-guard-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-pricing-control-v1.php",
+        "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php",
+        "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php",
+        "wp-content/plugins/mad4b-platform/modules/operations/class-mad4b-elementor-template-integrity-v1.php",
+        "wp-content/plugins/mad4b-platform/tests/elementor-template-integrity-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php",
+        "wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-taxonomy-ancestor-closure-v1.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2771,
-  "source_cohort_added_slice_count": 174
+  "source_cohort_added_path_count": 2831,
+  "source_cohort_added_slice_count": 177
 }
