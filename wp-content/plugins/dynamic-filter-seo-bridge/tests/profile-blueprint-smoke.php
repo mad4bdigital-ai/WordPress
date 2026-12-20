@@ -15,7 +15,7 @@ function get_taxonomies($args=array(),$output='names'){return array(
  'brand'=>(object)array('label'=>'Brands','object_type'=>array('product')),
 );}
 function expect_same($expected,$actual,string $message):void{if($expected!==$actual){fwrite(STDERR,"FAILED: {$message}\nExpected: ".var_export($expected,true)."\nActual: ".var_export($actual,true)."\n");exit(1);}}
-$base=dirname(__DIR__);require_once $base.'/includes/Config/Configuration.php';require_once $base.'/includes/Config/ProfileRegistry.php';
+$base=dirname(__DIR__);require_once $base.'/includes/Runtime/LegacyOptionMirror.php';require_once $base.'/includes/Config/Configuration.php';require_once $base.'/includes/Config/ProfileRegistry.php';
 use DynamicFilterSEOBridge\Config\Configuration;use DynamicFilterSEOBridge\Config\ProfileRegistry;
 $registry=new ProfileRegistry(new Configuration());
 $draft=$registry->blueprint('property',array('property_city','property_type','brand'));

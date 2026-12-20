@@ -12059,7 +12059,8 @@
         "ops/http-header-guard-v1/fastcgi-headers.conf",
         "ops/http-header-guard-v1/guard.py",
         "wp-content/plugins/dynamic-filter-seo-bridge/includes/RankMath/SeoGapCoverageAdapter.php",
-        "wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-rate-season-reconciliation-api.php"
+        "wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-rate-season-reconciliation-api.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Config/ProfileRegistryCoreTrait.php"
       ]
     }
   ],
