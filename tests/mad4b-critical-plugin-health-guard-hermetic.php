@@ -27,7 +27,7 @@ function apply_filters(string $hook, $value)
 }
 function esc_html(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
-require_once __DIR__ . '/../wp-content/mu-plugins/mad4b-critical-plugin-health-guard-v1.php';
+require_once __DIR__ . '/../wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php';
 
 function assert_same($expected, $actual, string $msg): void
 {

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('ABSPATH', __DIR__ . '/../');
-require_once __DIR__ . '/../wp-content/mu-plugins/mad4b-smart-tour-recommendations-v1.php';
+require_once __DIR__ . '/../wp-content/plugins/mad4b-experience/includes/class-mad4b-smart-tour-recommendations-v1.php';
 
 function assert_same($expected, $actual, string $msg): void
 {
