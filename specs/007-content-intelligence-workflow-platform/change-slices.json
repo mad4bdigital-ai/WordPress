@@ -8186,8 +8186,7 @@
       "path_globs": [
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/LiveAcceptanceProvider.php",
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/VerdictReducer.php",
-        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-live-acceptance-provider-smoke.php",
-        "wp-content/plugins/dynamic-filter-seo-bridge/includes/RankMath/SeoGapCoverageAdapter.php"
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-live-acceptance-provider-smoke.php"
       ]
     },
     {
@@ -12046,6 +12045,21 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-tour-card-integrity.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php",
         "wp-content/plugins/mad4b-wpml-taxonomy-parity/includes/class-mad4b-taxonomy-ancestor-closure-v1.php"
+      ]
+    },
+    {
+      "id": "pr1304-merge-1306-1308-slice",
+      "semantic_unit": "PR #1304 integration of PR #1306 pricing contrast/rate reconciliation, PR #1308 HTTP header guard, and DFSB RankMath adapter",
+      "revert_boundary": "Revert pr1304-commerce-platform-editorial-and-taxonomy-closure slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/http-header-guard-v1.yml",
+        "ops/http-header-guard-v1/fastcgi-headers.conf",
+        "ops/http-header-guard-v1/guard.py",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/RankMath/SeoGapCoverageAdapter.php",
+        "wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-rate-season-reconciliation-api.php"
       ]
     }
   ],
