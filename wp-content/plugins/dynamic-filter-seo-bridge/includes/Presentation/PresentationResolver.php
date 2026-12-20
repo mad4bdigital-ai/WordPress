@@ -61,7 +61,9 @@ final class PresentationResolver {
     private function termDescriptiveMetaSections(int $termId,array $term,string $role,string $primaryBody):string {
         $catalog=array(
             'highlights'=>'Highlights',
+            'why_visit'=>'Why Visit',
             'best_time_to_visit'=>'Best Time to Visit',
+            'travel_tips'=>'Travel Tips',
             'characteristics'=>'Key Characteristics',
             'benefits'=>'Benefits',
             'selling_points'=>'Key Selling Points',
@@ -78,7 +80,7 @@ final class PresentationResolver {
         $normPrimary=strtolower(preg_replace('/\s+/',' ',trim($primaryBody)));
         $items=array();$seenLabels=array();
         foreach($catalog as $metaKey=>$sectionLabel){
-            if(count($items)>=4){break;}
+            if(count($items)>=5){break;}
             $key=FieldKey::normalize((string)$metaKey);
             $label=is_scalar($sectionLabel)?trim(wp_strip_all_tags((string)$sectionLabel)):'';
             if($key===''||$label===''||isset($seenLabels[strtolower($label)])){continue;}
