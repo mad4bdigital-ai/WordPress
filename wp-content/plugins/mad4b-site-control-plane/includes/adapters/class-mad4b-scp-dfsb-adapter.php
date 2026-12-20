@@ -16,7 +16,7 @@ if ( ! class_exists( 'MAD4B_SCP_Object_Cache_Diagnostics' ) ) {
 
 final class MAD4B_SCP_DFSB_Adapter extends MAD4B_SCP_Adapter_Base {
 	const CONTRACT = 'mad4b.etg-dfsb-read-adapter.v1';
-	const SUPPORTED_VERSION = '0.4.27';
+	const SUPPORTED_VERSION = '0.4.28';
 	const PRIOR_SUPPORTED_VERSION = '0.4.25';
 	const PREVIOUS_SUPPORTED_VERSION = '0.4.24';
 	const HISTORICAL_SUPPORTED_VERSION = '0.4.19';

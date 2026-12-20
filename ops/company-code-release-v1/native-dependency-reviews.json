@@ -397,6 +397,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
+  "2f63e1e761a1ad925d294003cbf6177a4832a07ad43961f39089939548760d57": {
+    "reason": "Reviewed admin-guarded termmeta sync payload applier mad4b_fleet_termmeta_sync_v1::apply_payload in mad4b-tenant-sync with taxonomy and translation dependencies. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-tenant-sync/tests/supplier-cost-estimate-contract.php"
+    ]
+  },
   "2fe9b41e78a7aa44142aac8f2e28fcc93ebae370e59b622a65ce71b31d559ad0": {
     "reason": "Reviewed native pricing admin module mad4b-accommodation-weight-policies-v1.php (mad4b_accommodation_weight_policies_v1::inventory) ported in commit 4047521728 with dependency classes [actor_context, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1037,6 +1044,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "78d0b5f541f73751bc0031249557f9b29e06e876acca697f773fed5826cf7b26": {
+    "reason": "Reviewed read-only health gap collector mad4b_jetengine_rate_season_reconciliation_api_v1::collect_health_gaps in mad4b-jetengine with field_storage and translation dependencies. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/rate-season-language-context.php"
+    ]
+  },
   "78fbaefa8b5c8c62ee50ee60f635f8faa30b583f3b548a8beafaea4b4172a54d": {
     "reason": "Source review of native impact invalidation: existing schema and dependency normalization retained; bounded prepared SQL keyset reads enumerate positive matches before node epoch updates, deduplicate across dependency batches, reject inconsistent cursors/read failures/resource pressure with existing emergency guard. Unknown page coverage retains legacy fallback; provider acknowledgements remain independent. Hermetic fixtures exercise 193 dependencies, 241 nodes, failed reads, resource pressure and provider routing. No complete runtime coverage or deployment authority claimed.",
     "scope": "shared_runtime",
@@ -1137,6 +1151,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "8acbde6c26f7b73ff678c63379a25fa4a7d0802d5e8f19b64fee04de6631bf4b": {
+    "reason": "Reviewed read-only translation planner mad4b_jetengine_rate_season_reconciliation_api_v1::plan_missing_translations in mad4b-jetengine with translation dependency. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/rate-season-language-context.php"
     ]
   },
   "8afe8445b74a19276b78b070c34f639dbb271793564ec89b9bfe993ea4da69c6": {
@@ -1686,6 +1707,14 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "c35fd9205a131c212a20591f84193d6013e995ee432e9f98a21a86cd799beb6a": {
+    "reason": "Neutral dynamic-filter-seo-bridge entrypoint registers hooks and configuration version constants aligned with 0.4.28; hermetic PHP fixtures verify environment policy, profile blueprint smoke, and unified read contract. CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-environment-policy-original-hermetic.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/profile-blueprint-smoke.php"
+    ]
+  },
   "c3886a1c4b167e12715e944ea123905d375de97f9881218aa2a041d943e6d319": {
     "reason": "Runtime Convergence presents environment-specific capability discovery while keeping Staging write actions scoped; a verified completed zero-delta continuation avoids redundant approved-grant recovery without authorizing new grants. The admitted guided-convergence and post-update continuation PHP fixtures cover completed/no-op and changed-state recovery boundaries. Review is source/fixture evidence only, not production authorization.",
     "scope": "shared_runtime",
@@ -1918,6 +1947,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "df77c122da6a8b2967e664b7a5c09f95d5cf2fe7746427bc550020e9658f28e4": {
+    "reason": "Reviewed admin-guarded translation sync method mad4b_jetengine_rate_season_reconciliation_api_v1::sync_translations in mad4b-jetengine with dynamic_dispatch, field_storage, taxonomy, and translation dependencies. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-jetengine/tests/rate-season-language-context.php"
     ]
   },
   "e0be6f053829918767ecb6c196a3f2721597d5593059ff64efceafd6b7409436": {
