@@ -184,3 +184,25 @@
     display: block !important;
     width: 100% !important;
 }
+
+.dfsb-archive-editorial .dfsb-term-detail__faq-item {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #edf0f3;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-item:first-of-type {
+    margin-top: 4px;
+    padding-top: 0;
+    border-top: 0;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-q {
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 3px;
+}
+.dfsb-archive-editorial .dfsb-term-detail__faq-a {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    opacity: .9;
+}

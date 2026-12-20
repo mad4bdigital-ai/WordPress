@@ -118,7 +118,47 @@ final class PresentationResolver {
             $seenLabels[strtolower($label)]=true;
             $items[]='<div class="dfsb-term-detail__meta-item" data-meta-key="'.esc_attr($key).'"><strong class="dfsb-term-detail__meta-label">'.esc_html($label).'</strong><div class="dfsb-term-detail__meta-value">'.$valueHtml.'</div></div>';
         }
+        $faqHtml=$this->termFaqSection($termId,$term,$inlineMeta,$hasWpMeta);
+        if($faqHtml!==''){$items[]=$faqHtml;}
         return $items?'<div class="dfsb-term-detail__meta">'.implode('',$items).'</div>':'';
+    }
+    private function termFaqSection(int $termId,array $term,array $inlineMeta,bool $hasWpMeta):string {
+        $raw=null;
+        foreach(array('mad4b_term_faq_items','faq','faqs') as $k){
+            if(array_key_exists($k,$inlineMeta)&&!empty($inlineMeta[$k])){$raw=$inlineMeta[$k];break;}
+            if(array_key_exists($k,$term)&&!empty($term[$k])){$raw=$term[$k];break;}
+            if($hasWpMeta){$val=get_term_meta($termId,$k,true);if(!empty($val)){$raw=$val;break;}}
+        }
+        if(is_string($raw)&&function_exists('maybe_unserialize')){$un=maybe_unserialize($raw);if($un!==$raw){$raw=$un;}}
+        if(is_string($raw)&&$raw!==''&&($raw[0]==='['||$raw[0]==='{')){$decoded=json_decode($raw,true);if(JSON_ERROR_NONE===json_last_error()){$raw=$decoded;}}
+        if(!is_array($raw)||!$raw){return'';}
+        $rows=array();$seen=array();
+        foreach($raw as $idx=>$entry){
+            if(!is_array($entry)){continue;}
+            if(array_key_exists('faq_enabled',$entry)&&(string)$entry['faq_enabled']==='0'){continue;}
+            if(array_key_exists('faq_review',$entry)&&''!==trim((string)$entry['faq_review'])&&strtolower(trim((string)$entry['faq_review']))!=='approved'){continue;}
+            $q='';
+            foreach(array('faq_question','faq_title','question','title') as $qk){
+                if(!empty($entry[$qk])&&is_scalar($entry[$qk])){$q=trim(wp_strip_all_tags((string)$entry[$qk]));break;}
+            }
+            $a='';
+            foreach(array('faq_answer','answer','content','description') as $ak){
+                if(!empty($entry[$ak])&&is_scalar($entry[$ak])){$a=trim(wp_strip_all_tags((string)$entry[$ak]));break;}
+            }
+            if($q===''||$a===''){continue;}
+            $nq=strtolower(preg_replace('/\s+/',' ',$q));
+            if(isset($seen[$nq])){continue;}
+            $seen[$nq]=true;
+            $prio=isset($entry['faq_priority'])&&is_numeric($entry['faq_priority'])?(int)$entry['faq_priority']:(is_numeric($idx)?(int)$idx:999);
+            $rows[]=array('p'=>$prio,'q'=>$q,'a'=>function_exists('mb_substr')?mb_substr($a,0,360):substr($a,0,360));
+        }
+        if(!$rows){return'';}
+        usort($rows,function($x,$y){return $x['p']<=>$y['p'];});
+        $html=array();
+        foreach(array_slice($rows,0,6) as $row){
+            $html[]='<div class="dfsb-term-detail__faq-item"><div class="dfsb-term-detail__faq-q"><strong>'.esc_html($row['q']).'</strong></div><p class="dfsb-term-detail__faq-a">'.esc_html($row['a']).'</p></div>';
+        }
+        return '<div class="dfsb-term-detail__meta-item dfsb-term-detail__faq" data-meta-key="faqs"><strong class="dfsb-term-detail__meta-label">FAQs</strong>'.implode('',$html).'</div>';
     }
     private function termSetSections(array $set,string $role):string {
         $out=array();$seen=array();$records=array();
