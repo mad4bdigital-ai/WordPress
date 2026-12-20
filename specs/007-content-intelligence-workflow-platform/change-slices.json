@@ -8186,7 +8186,8 @@
       "path_globs": [
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/LiveAcceptanceProvider.php",
         "wp-content/plugins/etg-dynamic-filter-seo-bridge/includes/Acceptance/VerdictReducer.php",
-        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-live-acceptance-provider-smoke.php"
+        "wp-content/plugins/etg-dynamic-filter-seo-bridge/tests/alpha13-live-acceptance-provider-smoke.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/RankMath/SeoGapCoverageAdapter.php"
       ]
     },
     {

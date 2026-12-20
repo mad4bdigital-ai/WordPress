@@ -192,7 +192,7 @@ final class MAD4B_Consent_Gateway {
         if(is_admin()||!self::id())return;
         $css=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway.css';
         $js=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : dirname(__DIR__, 4) . '/mu-plugins') . '/assets/mad4b-consent-gateway.js';
-        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',plugins_url('assets/mad4b-consent-gateway.css',__FILE__),[],(string)filemtime($css));
+        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',(defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('mu-plugins')) . '/assets/mad4b-consent-gateway.css',[],(string)filemtime($css));
 
     }
     public static function boot():void {
