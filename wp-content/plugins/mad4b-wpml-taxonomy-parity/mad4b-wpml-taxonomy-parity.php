@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B WPML Taxonomy Parity
  * Description: Native WPML TRID-based translated term reconciliation for supported JetEngine post types, governed by MAD4B runtime policy.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires Plugins: sitepress-multilingual-cms
  * Requires PHP: 8.0
  * Text Domain: mad4b-wpml-taxonomy-parity
