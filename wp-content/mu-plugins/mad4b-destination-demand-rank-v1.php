@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Destination Demand Order — Shared Presentation Policy
  * Description: Service-Activation-aware, WPML-aware destination demand ranking and native JetEngine Dynamic Visibility condition for standalone service activation.
- * Version: 1.4.0
+ * Version: 1.4.1
  */
 defined('ABSPATH') || exit;
 
@@ -239,6 +239,8 @@ final class MAD4B_Destination_Demand_Rank_V1 {
             . 'body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-counts-row{justify-content:flex-start!important;gap:5px!important;}'
             . '.mad4b-role-scenic-counts-row .mad4b-role-scenic-count{width:max-content!important;max-width:100%!important;margin:0!important;flex:0 0 auto!important;}'
             . '.mad4b-role-scenic-counts-row .mad4b-role-scenic-count .jet-listing-dynamic-field__content{white-space:nowrap;}'
+            . '.mad4b-nav-service-counts-row,.mad4b-search-service-counts-row{justify-content:flex-start!important;gap:4px!important;margin-top:4px!important;}'
+            . '.mad4b-nav-service-counts-row .mad4b-role-scenic-count .jet-listing-dynamic-field__content,.mad4b-search-service-counts-row .mad4b-role-scenic-count .jet-listing-dynamic-field__content{display:inline-flex!important;padding:2px 7px!important;border-radius:999px!important;background:rgba(15,23,42,.08)!important;color:#0f172a!important;font-size:11px!important;font-weight:600!important;line-height:1.25!important;}'
             . '</style>';
     }
 }
