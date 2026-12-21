@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class InventoryUrlTag extends \Elementor\Core\DynamicTags\Tag {
+class InventoryUrlTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
 
     public function get_name(){ return 'etg-inventory-url'; }

@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class ContentSlotGalleryTag extends \Elementor\Core\DynamicTags\Data_Tag {
+class ContentSlotGalleryTag extends \Elementor\Core\DynamicTags\Data_Tag {
     use PreviewContextTrait;
 
     public function get_name(){return'etg-content-slot-gallery';}
