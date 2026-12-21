@@ -164,27 +164,33 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
      * 2. When fewer than 2 countries are active, also exclude `combined-tours`
      *    in `tour-types` (across all WPML translations) to enforce single-country policy.
      */
+    function mad4b_dest_activation_active_countries_v1(): array {
+        $da = get_option('destination-activation', []);
+        if (!is_array($da)) {
+            return [];
+        }
+        return array_values(array_unique(array_filter(array_map('intval', (array) ($da['active_countries'] ?? [])))));
+    }
+
+    function mad4b_dest_activation_default_language_v1(): string {
+        $default_lang = function_exists('has_filter') && has_filter('wpml_default_language')
+            ? (string) apply_filters('wpml_default_language', 'en')
+            : 'en';
+        return $default_lang !== '' ? $default_lang : 'en';
+    }
+
     function mad4b_dest_activation_tour_exclusion_clauses_v1(): array {
         static $memo = null;
         if ($memo !== null) {
             return $memo;
         }
-        $da = get_option('destination-activation', []);
-        if (!is_array($da)) {
-            return $memo = [];
-        }
-        $active_countries = array_values(array_unique(array_filter(array_map('intval', (array) ($da['active_countries'] ?? [])))));
+        $active_countries = mad4b_dest_activation_active_countries_v1();
         if (empty($active_countries)) {
             return $memo = [];
         }
 
         global $wpdb;
-        $default_lang = has_filter('wpml_default_language')
-            ? (string) apply_filters('wpml_default_language', 'en')
-            : 'en';
-        if ($default_lang === '') {
-            $default_lang = 'en';
-        }
+        $default_lang = mad4b_dest_activation_default_language_v1();
 
         $clauses = [];
 
@@ -380,6 +386,7 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
     }, 900, 3);
 
     // Enforce Destination Activation country & single-country combined-tour policy on public `tours-and-activities` WP_Query.
+    if (function_exists('add_action')) {
     add_action('pre_get_posts', static function ($query): void {
         if (!$query instanceof WP_Query) {
             return;
@@ -410,6 +417,7 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
         $query->set('tax_query', mad4b_dest_activation_merge_tax_query_v1($query->get('tax_query'), $clauses));
         $query->set('_mad4b_da_enforced', 1);
     }, 105);
+    }
 
     // Also attach exclusion clauses to JetEngine Query Builder posts queries targeting `tours-and-activities`.
     add_filter('jet-engine/query-builder/types/posts-query/args', static function ($args, $query) {
@@ -495,6 +503,7 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
     }, 106, 2);
 
     // Defense-in-depth: also empty `mad4b_home_active_countries` terms query in single-country public mode.
+    if (function_exists('add_action')) {
     add_action('jet-engine/query-builder/query/after-query-setup', static function ($q): void {
         if (!is_object($q) || ($q->query_type ?? '') !== 'terms' || ($q->query_id ?? '') !== 'mad4b_home_active_countries') {
             return;
@@ -509,4 +518,5 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
             $q->final_query['include'] = [0];
         }
     }, 1150);
+    }
 }

@@ -1862,6 +1862,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "d3f3b93d38d13a94820ea5ae81d4317208389928ac7fd5dd248e8ef728bba561": {
+    "reason": "Reviewed mad4b_dest_activation_tour_exclusion_clauses_v1 in wp-content/plugins/mad4b-experience/includes/mu-compat/mad4b-jsf-destination-activation-v1.php with dependency class [taxonomy]. Checks taxonomy_exists('tour-types') before building read-only NOT IN tax_query clauses for inactive countries and single-country combined-tours exclusion without mutating terms or options. Verified by hermetic destination activation exclusion fixture.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-experience/tests/destination-activation-tour-exclusion-hermetic.php"
+    ]
+  },
   "d40bd652f5a122319bca05ce7de947c22b6afcb126db53679dc4052480b6e3c4": {
     "reason": "Published Rate index performs a mapped bounded SELECT and reads only published Rate metadata, excluding QA fixtures and requiring cost kind before counting. The native package lab verifies mapped Rate type, reference discovery and separation from checkout/pricing authority using a deterministic database fixture.",
     "scope": "shared_runtime",
