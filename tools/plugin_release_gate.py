@@ -377,7 +377,9 @@ def assess(base, head):
         directory = str(ROOT / slug)
         old, _ = version(base, directory)
         new, main = version(head, directory)
-        if not git("ls-tree", "-r", "--name-only", head, "--", directory).strip():
+        ls = subprocess.run(["git", "ls-tree", "-r", "--name-only", head, "--", directory],
+                            capture_output=True, text=True, check=False)
+        if ls.returncode == 0 and not ls.stdout.strip():
             continue
         compatibility = legacy_compatibility(base, head, slug)
         if compatibility:
