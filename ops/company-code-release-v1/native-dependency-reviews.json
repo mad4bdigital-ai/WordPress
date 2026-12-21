@@ -1126,6 +1126,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "862160f1ccc3d805dd7e5307f66fbcd468bf926bc22cedb277c06d4df7e6e964": {
+    "reason": "CI-only source dependency review: the Elementor catalog projection reuses the same generation/build/query fingerprint and checksum-validated checkpoint without full filter/graph materialization or new option writes. The hermetic fixture runs the actual native multi-part checkpoint reader, checks normalized bindings and fails closed on corrupt, incomplete, stale-query and changing-generation evidence. No runtime authority or live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-catalog-checkpoint-hermetic.php"
+    ]
+  },
   "86ede1a08dd21455b91d83eff0d5085cef96dc278764e53dac5b180831dae57c": {
     "reason": "Existing story gallery hook and revision writes remain identical to original legacy source apart from native asset path. Exact source parity fixture exercises single metadata revision callback per event, unrelated metadata no-op and relevant media invalidation; no live certification.",
     "scope": "shared_runtime",
@@ -1751,6 +1758,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "c7b8d1e44e342fa4e4d235e90d62fe78030d2230ad356db2e89f3160b000cd26": {
+    "reason": "CI-only source dependency review: adaptive verifier retains the site advisory lock, native safe URL and revision CAS, persists only its non-autoload last-run receipt, respects budget and leaves deferred or undelivered rows unchanged. The hermetic fixture exercises actual drain success, transport retry, stale revision, budget deferral, busy lock and exception release. No live certification or new authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/cache-verification-drain-hermetic.php"
     ]
   },
   "c7d3c45d822e6aee78c5f9b62417a8b82453a059ee2c58098ff00796ad1f1fab": {
