@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class InventoryValueTag extends \Elementor\Core\DynamicTags\Tag {
+class InventoryValueTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
     use LiveBindingTrait;
 

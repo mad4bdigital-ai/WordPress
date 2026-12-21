@@ -5,7 +5,7 @@ require_once dirname( __DIR__, 2 ) . '/Presentation/MediaAssetValidator.php';
 
 use DynamicFilterSEOBridge\Presentation\MediaAssetValidator;
 
-final class FilterImageTag extends \Elementor\Core\DynamicTags\Data_Tag {
+class FilterImageTag extends \Elementor\Core\DynamicTags\Data_Tag {
     use PreviewContextTrait;
 
     public function get_name(){ return 'etg-filter-image'; }
