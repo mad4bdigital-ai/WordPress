@@ -478,6 +478,14 @@
       "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
     ]
   },
+  "34a995263443bfd437181ed1ed1fc0e47038e551a99a95f7da312ce2855fa27e": {
+    "reason": "Exact native dependency profile in CI artifact 17448855006 at f1bd0c6c9b914617e9f8296e4db99cf780a82924. Diff against master changes only DFSB plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.28 to 0.4.29; existing hook registration, deactivation, guarded boot and authority checks are byte-identical. Both native runtime lifecycle and first-party runtime binding fixtures passed on this exact source in the DFSB neutral exact source contract job 156852481025; tests rerun on the final checkout. Source-only review; no live or package certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
+    ]
+  },
   "34e4b3439e94232ca659cdb4b2611e6ac59fa4afafff93149218cc80ee8eca1d": {
     "reason": "Provider status observes actual socket capability or registered native LiteSpeed owner. Both transitional owners have identical source; hermetic fixture exercises absent provider, Arabic URL routing, unsafe paths and no synthetic generation or freshness evidence.",
     "scope": "shared_runtime",
@@ -1118,6 +1126,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "862160f1ccc3d805dd7e5307f66fbcd468bf926bc22cedb277c06d4df7e6e964": {
+    "reason": "CI-only source dependency review: the Elementor catalog projection reuses the same generation/build/query fingerprint and checksum-validated checkpoint without full filter/graph materialization or new option writes. The hermetic fixture runs the actual native multi-part checkpoint reader, checks normalized bindings and fails closed on corrupt, incomplete, stale-query and changing-generation evidence. No runtime authority or live certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-catalog-checkpoint-hermetic.php"
+    ]
+  },
   "86ede1a08dd21455b91d83eff0d5085cef96dc278764e53dac5b180831dae57c": {
     "reason": "Existing story gallery hook and revision writes remain identical to original legacy source apart from native asset path. Exact source parity fixture exercises single metadata revision callback per event, unrelated metadata no-op and relevant media invalidation; no live certification.",
     "scope": "shared_runtime",
@@ -1745,6 +1760,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "c7b8d1e44e342fa4e4d235e90d62fe78030d2230ad356db2e89f3160b000cd26": {
+    "reason": "CI-only source dependency review: adaptive verifier retains the site advisory lock, native safe URL and revision CAS, persists only its non-autoload last-run receipt, respects budget and leaves deferred or undelivered rows unchanged. The hermetic fixture exercises actual drain success, transport retry, stale revision, budget deferral, busy lock and exception release. No live certification or new authority.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/group-plugins/cache-lifecycle/cache-verification-drain-hermetic.php"
+    ]
+  },
   "c7d3c45d822e6aee78c5f9b62417a8b82453a059ee2c58098ff00796ad1f1fab": {
     "reason": "Provisioning only proceeds for a missing exact provider-owned table; existing incompatible tables are routed to migration review. It requires manage_options, an autocommit non-transactional session, and full schema/index readback after DDL; uncertain outcomes fail closed.",
     "scope": "shared_runtime",
@@ -1913,6 +1935,13 @@
       "tests/dfsb-first-party-runtime-binding.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
+    ]
+  },
+  "d7192f8c379df842ffaef01b997827dc3fb101dc729b4bd2694f1beb1a9e0c47": {
+    "reason": "Reviewed native module wp-content/plugins/mad4b-platform/modules/presentation/recommended-tours-personalization.php with dependency classes [hook, provider_configuration]. Presentation-only personalization module gated by existing native loader boundaries with no unguarded public writes or booking authority. CI source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
     ]
   },
   "d86efb6a9e5eccdfcd2a9b3951c9b7d444d374f422b355f260637acdf2883114": {
@@ -2103,6 +2132,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "ee4761b4aa0f7e954edc5592b9f1f96276810538bd1bb54a372a1b744c05c789": {
+    "reason": "Reviewed mad4b-experience header-context asset module and its Elementor configuration boundary: the eight semantic slot values are allowlisted, the control registration is idempotent, render attributes are emitted only for saved allowed values, and missing saved configuration fails closed. The hermetic fixture covers the control options, hook priority, prior-control preservation, all eight rendered slots, invalid/missing values, native REST script dependencies, and explicit asset disable. CI source review only; no live Elementor settings or runtime certification inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
     ]
   },
   "eea5cd92abd5569f92fce86efc9e23e8ebf8c4b490159667a5d5364afee05dc4": {

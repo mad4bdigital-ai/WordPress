@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.79
+ * Version: 0.2.80
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.79';
+ public const VERSION='0.2.80';
  public static function installed():bool {return true;}
 }
 
@@ -50,6 +50,7 @@ require_once __DIR__.'/modules/presentation/mad4b-destination-demand-rank-v1.php
 require_once __DIR__.'/modules/presentation/secondary-listing-delivery-guard.php';
 require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';
 require_once __DIR__.'/modules/presentation/elementor-sticky-lifecycle.php';
+require_once __DIR__.'/modules/presentation/tenant-runtime-guards.php';
 // Preserve the existing early MU owner, but cover ordinary plugin deployments.
 add_action('plugins_loaded', static function (): void {
     if (!function_exists('jet_engine') || function_exists('mad4b_secondary_grid_lazy_eligible')) return;
@@ -379,3 +380,9 @@ require_once __DIR__.'/modules/presentation/tour-sections/loader.php';
 // Native Elementor template integrity & cross-language drift audit/reconcile.
 require_once __DIR__.'/modules/operations/class-mad4b-elementor-template-integrity-v1.php';
 MAD4B_Elementor_Template_Integrity_V1::boot();
+
+// Native personalized Recommended Tours glue for JetEngine Data Stores, search intent & service-activation.
+require_once __DIR__.'/modules/presentation/recommended-tours-personalization.php';
+
+// Native owner for dynamic homepage section visibility (replaces 393-wayfa-dynamic-visibility.php).
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('393-wayfa-dynamic-visibility.php')) require_once __DIR__.'/modules/presentation/dynamic-home-visibility.php';

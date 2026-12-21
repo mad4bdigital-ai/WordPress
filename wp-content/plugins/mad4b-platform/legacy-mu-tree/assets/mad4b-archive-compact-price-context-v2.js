@@ -1,4 +1,4 @@
-/* MAD4B archive min-price conversion CTA: filter-aware public price evidence. */
+/* MAD4B archive min-price conversion CTA: filter-aware public price evidence with DFSB compatibility. */
 (function(){
  'use strict';
  var key='jet-engine/tours_query_archive';
@@ -10,22 +10,38 @@
   if(safe.origin!==location.origin||safe.protocol!==location.protocol)return;
   endpoint=safe.href;
  }catch(error){return;}
- var sequence=0, timer=null, controller=null, loading=false, subscribed=false;
+ var sequence=0, timer=null, controller=null, loading=false, subscribed=false, dfsbSubscribed=false;
  var lastSignature='', lastSlot=null;
  function group(){
   return window.JetSmartFilters&&window.JetSmartFilters.filterGroups?
     window.JetSmartFilters.filterGroups[key]:null;
  }
+ function hasPathScope(){
+  if(location.pathname.indexOf('/jsf/')!==-1)return true;
+  try{var p=new URLSearchParams(location.search);return p.has('jsf');}catch(e){return false;}
+ }
  function currentQuery(){
   var g=group();
-  // Deep-link filters may not be hydrated yet: never briefly advertise the
-  // unfiltered amount until JetSmartFilters has established the real query.
-  if(!g)return null;
+  if(!g){
+   // DFSB or deep-link /jsf/... routes can already be resolved server-side from path
+   // even before JetSmartFilters hydrates filterGroups.
+   return hasPathScope()?'{}':null;
+  }
   var q=g.currentQuery&&typeof g.currentQuery==='object'?g.currentQuery:{};
   if(!q||Array.isArray(q))return '{}';
   var sorted={};
   Object.keys(q).sort().forEach(function(k){sorted[k]=q[k]});
-  try{return JSON.stringify(sorted)}catch(e){return null}
+  try{return JSON.stringify(sorted)}catch(e){return hasPathScope()?'{}':null}
+ }
+ function effectivePath(){
+  var path=location.pathname;
+  try{
+   var params=new URLSearchParams(location.search);
+   if(params.has('jsf')&&params.has('tax'))
+    path+='?jsf='+encodeURIComponent(params.get('jsf'))+
+      '&tax='+encodeURIComponent(params.get('tax'));
+  }catch(e){}
+  return path;
  }
  function priceWidget(){
   var slots=document.querySelectorAll('.mad4b-archive-price-value');
@@ -56,13 +72,7 @@
  function render(){
   if(loading)return;
   var query=currentQuery();
-  // Marketing query params (utm_, gclid, etc.) are NOT catalog constraints.
-  // CurrentQuery remains the authoritative native filter state.
-  var path=location.pathname;
-  var params=new URLSearchParams(location.search);
-  if(params.has('jsf')&&params.has('tax'))
-   path+='?jsf='+encodeURIComponent(params.get('jsf'))+
-     '&tax='+encodeURIComponent(params.get('tax'));
+  var path=effectivePath();
   var sig=path+'|'+query;
   var dom=priceWidget();
   var existingSlot=dom&&dom.querySelector('.mad4b-archive-price-value');
@@ -78,6 +88,7 @@
   lastSignature=sig;
   lastSlot=requestSlot;
   var request=sequence;
+  var reqPath=path;
   var url=endpoint+(endpoint.includes('?')?'&':'?')+'path='+encodeURIComponent(path)
     +'&query='+encodeURIComponent(query);
   controller=new AbortController();
@@ -88,7 +99,7 @@
    return response.json();
   })
   .then(function(data){
-   if(request!==sequence||loading||currentQuery()!==query)return;
+   if(request!==sequence||loading||effectivePath()!==reqPath||currentQuery()!==query)return;
    if(!data||data.status!=='available'||!data.amount||!data.currency)return;
    if(!Number.isFinite(Number(String(data.amount).replace(/,/g,'')))||
      Number(String(data.amount).replace(/,/g,''))<=0||
@@ -119,7 +130,25 @@
  function isMain(provider,queryId){
   return provider==='jet-engine' && queryId==='tours_query_archive';
  }
+ function isMainDFSB(ev){
+  var d=ev&&ev.detail;
+  if(!d||!d.group)return true;
+  return d.group===key;
+ }
  function bindEvents(){
+  if(!dfsbSubscribed){
+   dfsbSubscribed=true;
+   document.addEventListener('dfsb/ajax-presentation-start',function(ev){
+    if(!isMainDFSB(ev))return;
+    loading=true;lastSignature='';cancelPending();
+   });
+   ['dfsb/ajax-presentation-updated','dfsb/ajax-presentation-reset','dfsb/ajax-presentation-blocked'].forEach(function(name){
+    document.addEventListener(name,function(ev){
+     if(!isMainDFSB(ev))return;
+     loading=false;lastSignature='';schedule(80);
+    });
+   });
+  }
   if(subscribed)return;
   var jsf=window.JetSmartFilters;
   if(!jsf||!jsf.events||typeof jsf.events.subscribe!=='function')return;
@@ -142,7 +171,7 @@
   lastSignature='';
   schedule(120);
  }
- // Bootstrap even when Elementor JS or JSF initializes after document ready.
+ // Bootstrap even when Elementor JS, DFSB, or JSF initializes after document ready.
  if(document.readyState==='loading')
   document.addEventListener('DOMContentLoaded',refresh,{once:true});
  else refresh();

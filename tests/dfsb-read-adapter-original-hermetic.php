@@ -45,7 +45,8 @@ namespace DynamicFilterSEOBridge\Presentation {
 }
 namespace {
  define('ABSPATH',__DIR__.'/');
- define('DFSB_VERSION','0.4.19');
+ $fixtureVersion=$argv[1]??'0.4.19';
+ define('DFSB_VERSION',$fixtureVersion);
  define('ETG_DFSB_VERSION','0.4.0-alpha.13');
  class WP_Error{
   private $code;
@@ -118,6 +119,13 @@ namespace {
   &&count($names['admin'])===0,
   'DFSB exposes only read abilities, never independent Brand/SEO/Elementor writes');
  $status=$a->status();
+ $reviewedVersions=['0.4.29','0.4.28','0.4.25','0.4.24','0.4.19'];
+ dfsb_check($status['supported_neutral_versions']===$reviewedVersions,'status retains exact reviewed version set');
+ foreach($reviewedVersions as $version)
+  dfsb_check($c::supports_neutral_version($version),'reviewed exact version '.$version.' retained');
+ foreach(['0.4.26','0.4.27','0.4.30','0.4.29-dev','',null] as $version)
+  dfsb_check(!$c::supports_neutral_version($version),'unreviewed version not admitted: '.(string)$version);
+
  dfsb_check($status['authority_mode']==='read_only_non_authorizing'
   &&$status['mutation_exposed']===false
   &&$status['profile_mutation_exposed']===false

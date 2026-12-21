@@ -212,3 +212,7 @@ return value, permissions or HTTP response. A successful provider response
 queues a read, not proof of a deletion. The existing Governor's safety
 generation is bumped only after a verified persisted removal. Cron remains
 an independent recovery path. No live deployment is implied.
+
+## 1.0.37 Adaptive HTTP verification
+
+The existing verifier selects all due route revisions in fair order; actual execution is constrained by the observed execution window rather than a fixed route count. Cron reserves capacity for subsequent business hooks, using remaining PHP and Cron lock time. Explicit WP-CLI drain supports `--budget-seconds` and uses observed successful request latency and per-route retry history. Routes that cannot receive an adequate timeout are deferred unchanged. No purge is reissued; the existing revision-bound ledger acknowledgement remains authoritative. This is source behavior, not proof of live cache freshness or site performance.

@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class ContentSlotUrlTag extends \Elementor\Core\DynamicTags\Tag {
+class ContentSlotUrlTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
 
     public function get_name(){ return 'etg-content-slot-url'; }

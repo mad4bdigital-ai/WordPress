@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+define('ABSPATH', __DIR__ . '/');
+
 /**
  * Hermetic test for Destination Activation tour exclusion clauses and
  * standalone (no add_action) load compatibility.
@@ -49,6 +51,19 @@ if (!function_exists('wp_doing_ajax')) {
         return false;
     }
 }
+
+if (!function_exists('get_post_meta')) {
+    function get_post_meta($post_id, $key, $single) {
+        return json_encode($GLOBALS['__mad4b_test_templates'][$post_id] ?? []);
+    }
+}
+class Mad4bTestDestinationQueryManager {
+    public static function instance() { return new self(); }
+    public function get_queries(): array {
+        return [(object) ['query_type' => 'terms', 'query_id' => 'mad4b_home_active_countries', 'id' => 123]];
+    }
+}
+class_alias(Mad4bTestDestinationQueryManager::class, 'Jet_Engine\\Query_Builder\\Manager');
 
 class Mad4bTestWpdb {
     public string $prefix = 'wp_';
@@ -122,6 +137,50 @@ function mad4b_assert_same($expected, $actual, string $label): void {
     }
 }
 
+function mad4b_test_destination_widget(string $id, string $type, array $settings = []): array {
+    return ['id' => $id, 'elType' => 'widget', 'widgetType' => $type, 'settings' => $settings, 'elements' => []];
+}
+function mad4b_test_destination_container(string $id, array $children): array {
+    return ['id' => $id, 'elType' => 'container', 'elements' => $children];
+}
+function mad4b_test_destination_ids(array $nodes): array {
+    $ids = [];
+    foreach ($nodes as $node) {
+        $ids[] = $node['id'];
+        $ids = array_merge($ids, mad4b_test_destination_ids($node['elements'] ?? []));
+    }
+    return $ids;
+}
+function mad4b_test_destination_home_ownership(string $mode): void {
+    $grid = mad4b_test_destination_widget('countries', 'jet-listing-grid', ['custom_query_id' => 123]);
+    $hero = mad4b_test_destination_widget('hero', 'image');
+    $section = mad4b_test_destination_container('country-section', [mad4b_test_destination_widget('heading', 'heading'), $grid]);
+    $mixed = mad4b_test_destination_container('mixed', [$hero, $grid]);
+    $hero_section = mad4b_test_destination_container('hero-section', [$hero]);
+    $GLOBALS['__mad4b_test_templates'] = [1 => [$section], 2 => [$section, $hero_section]];
+    $callbacks = $GLOBALS['__mad4b_test_filters']['elementor/frontend/builder_content_data'] ?? [];
+    mad4b_assert_same(1, count($callbacks), 'native Elementor filter registered exactly once');
+    $callback = $callbacks[0];
+    $cases = [
+        'nested parent keeps sibling' => [[mad4b_test_destination_container('outer', [$section, $hero_section])], ['outer', 'hero-section', 'hero']],
+        'isolated section removed' => [[$section], []],
+        'mixed container keeps unrelated widget' => [[$mixed], ['mixed', 'hero']],
+        'mixed template preserved' => [[mad4b_test_destination_widget('embedded', 'template', ['template_id' => 2])], ['embedded']],
+        'isolated template removed' => [[mad4b_test_destination_widget('embedded', 'template', ['template_id' => 1])], []],
+        'different grid untouched' => [[mad4b_test_destination_widget('other', 'jet-listing-grid', ['custom_query_id' => 999])], ['other']],
+    ];
+    foreach ($cases as $label => [$nodes, $expected]) {
+        $actual = $callback($nodes, 456);
+        if ($mode === 'multi') {
+            mad4b_assert_same($nodes, $actual, 'multi-country unchanged: ' . $label);
+        } else {
+            mad4b_assert_same($expected, mad4b_test_destination_ids($actual), 'single-country: ' . $label);
+        }
+    }
+}
+
+mad4b_test_destination_home_ownership($mode);
+
 $clauses = mad4b_dest_activation_tour_exclusion_clauses_v1();
 
 if ($mode === 'single') {
@@ -145,7 +204,7 @@ if ($mode === 'single') {
         fwrite(STDERR, "FAIL: multi-country sub-check exited {$rc}: " . implode("\n", $out) . "\n");
         exit(1);
     }
-    echo "PASS destination-activation-tour-exclusion-hermetic (single + multi + no-add_action)\n";
+    echo "PASS destination-activation-tour-exclusion-hermetic (single + multi + no-add_action + Elementor ownership)\n";
     exit(0);
 }
 

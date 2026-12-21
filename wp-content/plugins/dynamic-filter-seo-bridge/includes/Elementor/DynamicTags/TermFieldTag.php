@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class TermFieldTag extends \Elementor\Core\DynamicTags\Tag {
+class TermFieldTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
     use LiveBindingTrait;
 

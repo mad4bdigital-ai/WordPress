@@ -163,3 +163,19 @@ add_filter('jet-engine/query-builder/query/items',static function($items,$query)
  }
  return $result;
 },1500,2);
+
+// Semantic CSS safety net for disabled services so cached or translated markup
+// never relies on tenant-specific hardcoded Elementor element IDs.
+add_action('wp_head', static function () {
+ if (is_admin() || wp_doing_ajax()) return;
+ if (class_exists('Elementor\\Plugin') && \Elementor\Plugin::$instance->preview->is_preview_mode()) return;
+ $rules = [];
+ foreach (['tours', 'properties', 'transportations', 'visas'] as $service) {
+  if (!service_visible_in_current_page($service)) {
+   $rules[] = '[data-service-key="' . esc_attr($service) . '"]{display:none!important}';
+  }
+ }
+ if ($rules) {
+  echo '<style id="mad4b-service-visibility-guard">' . implode('', $rules) . '</style>' . "\n";
+ }
+}, 90);

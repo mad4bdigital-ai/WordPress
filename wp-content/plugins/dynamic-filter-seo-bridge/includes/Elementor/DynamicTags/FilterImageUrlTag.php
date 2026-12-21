@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class FilterImageUrlTag extends \Elementor\Core\DynamicTags\Tag {
+class FilterImageUrlTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
 
     public function get_name(){ return 'etg-filter-image-url'; }

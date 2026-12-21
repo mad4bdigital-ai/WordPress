@@ -250,6 +250,28 @@ final class RuntimeTopologyDiscoverer {
             'query_fingerprint'=>$pointer['query_fingerprint'],'scan_state'=>'complete','bindings'=>$record['bindings']??[],'query_surfaces'=>$record['query_surfaces']??[]];
     }
 
+    /** The control catalog consumes only normalized provider bindings.
+     * Read the same complete, checksum-validated checkpoint and current
+     * JetEngine query fingerprint without materializing filter reports,
+     * listing documents, reference graphs or provider drift. */
+    public function readCatalogBindings():array{
+        if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];
+        $p=$this->currentPointer();
+        if(!$p)return $this->pendingResult();
+        $state=TopologyCheckpoint::load($p['checkpoint'],false,['bindings','scanQueue']);
+        if(!$state||$state['queueIndex']!==count($state['scanQueue'])
+            ||empty($state['includeFilters'])||empty($state['templates']['available'])
+            ||!empty($state['templates']['truncated'])||!empty($state['truncated'])
+            ||!empty($state['templateReferencesTruncated'])
+            ||($state['fingerprint']??null)!==($p['query_fingerprint']??null)
+            ||!$this->pointerStillCurrent($p))return $this->pendingResult();
+        $bindings=$this->normalizeBindings($state['bindings']);
+        if(!$this->pointerStillCurrent($p))return $this->pendingResult();
+        return ['contract'=>self::CONTRACT,'available'=>true,'truncated'=>false,
+            'scan_state'=>'complete','bindings'=>$bindings,'query_fingerprint'=>$p['query_fingerprint'],
+            'authorizing'=>false,'read_only'=>true,'profile_mutation'=>false];
+    }
+
     /** Read-only complete report, on demand. */
     public function readInventorySnapshot():array{
         if(!$this->nativeWorkerAvailable()||!class_exists('\\Jet_Engine\\Query_Builder\\Manager'))return [];

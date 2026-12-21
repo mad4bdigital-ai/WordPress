@@ -12062,6 +12062,58 @@
         "wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-rate-season-reconciliation-api.php",
         "wp-content/plugins/dynamic-filter-seo-bridge/includes/Config/ProfileRegistryCoreTrait.php"
       ]
+    },
+    {
+      "id": "pr1311-dfsb-neutral-tags-and-counter-slice",
+      "semantic_unit": "PR #1311 DFSB neutral dfsb-* dynamic tag aliases, unfiltered archive result_summary counter fix, and CI workflow guards",
+      "revert_boundary": "Revert pr1311-dfsb-neutral-tags-and-counter-slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/indexflow-foundation-ci.yml",
+        "tests/dfsb-catalog-checkpoint-hermetic.php",
+        "tests/dfsb-consumer-readiness-regression.py",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Diagnostics/RuntimeInventory.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTagRegistrar.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/ContentSlotGalleryTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/ContentSlotImageTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/ContentSlotTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/ContentSlotUrlTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/FilterGalleryTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/FilterImageTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/FilterImageUrlTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/FilterSlideshowTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/FilterValueTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/InventoryUrlTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/InventoryValueTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/NeutralAliasTags.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/TermFieldTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/TermMetaTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Elementor/DynamicTags/TermSectionTag.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Runtime/RuntimeTopologyDiscoverer.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/tests/runtime-inventory-smoke.php"
+      ]
+    },
+    {
+      "id": "pr1311-release-coverage-and-runtime-guards-slice",
+      "semantic_unit": "PR #1311 release coverage manifests, tour highlights CSS slot tests, experience/platform runtime guards, and certified provider config",
+      "revert_boundary": "Revert pr1311-release-coverage-and-runtime-guards-slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "docs/release-coverage/pr1311-tour-highlights-css-portability-successor-20261221.json",
+        "docs/release-coverage/pr814-tour-highlights-css-semantic-slots-successor-20261221.json",
+        "tests/group-plugins/cache-lifecycle/cache-verification-drain-hermetic.php",
+        "tests/test_tour_highlights_css_semantic_slots.py",
+        "wp-content/plugins/mad4b-experience/src/presentation/modules/379-mad4b-template-widget-controls.php",
+        "wp-content/plugins/mad4b-experience/tests/destination-activation-tour-exclusion-hermetic.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/dynamic-home-visibility.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/recommended-tours-personalization.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/tenant-runtime-guards.php",
+        "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

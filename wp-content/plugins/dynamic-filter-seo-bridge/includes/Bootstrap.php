@@ -158,7 +158,15 @@ final class Bootstrap {
         // Diagnostics are read-only: bypass persistent topology cache for both
         // operational and catalog inventory surfaces.
         $runtimeInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(true,false);});
-        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){return$topology->readInventorySnapshot()?:$topology->discover(false,false);});
+        $catalogInventory=new RuntimeInventory(null,null,function()use($topology){
+            $snapshot=$topology->readCatalogBindings();
+            // A native pending snapshot remains fail-closed. Explicit editor,
+            // admin and CLI contexts may use the existing diagnostic fallback
+            // only when a native checkpoint worker is unavailable.
+            if($snapshot)return $snapshot;
+            if(is_admin()||(defined('WP_CLI')&&WP_CLI))return $topology->discover(false,false);
+            return ['available'=>false,'truncated'=>true,'scan_state'=>'pending','bindings'=>[]];
+        });
         $reconciler=new InventoryReconciler();
         $profilePlanner=new InventoryProfilePlanner();
 
@@ -189,7 +197,7 @@ final class Bootstrap {
         $publicCatalogCache=new \DynamicFilterSEOBridge\Presentation\PublicCatalogCache();
         $publicCatalogCache->registerInvalidationHooks();
         $catalogProvider=function()use($catalog,$catalogInventory,$profiles,$publicCatalogCache):array{
-            return $publicCatalogCache->get($profiles->all(),function()use($catalogInventory){return $catalogInventory->collect();},$catalog);
+            return $publicCatalogCache->get($profiles->all(),function()use($catalogInventory){return $catalogInventory->collectPresentationCatalog();},$catalog);
         };
         $previewContextProvider=function(string$previewUrl):array{return$this->previewEvidenceContext($previewUrl);};
 

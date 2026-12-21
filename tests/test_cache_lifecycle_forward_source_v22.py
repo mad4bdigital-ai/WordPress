@@ -153,6 +153,27 @@ class CacheForwardParity(unittest.TestCase):
                 for mode in ('native','legacy'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+            elif new_version.group(1) in (b'1.0.36',b'1.0.37'):
+                # Exact merged PR #1312 runtime is the 1.0.35 source baseline;
+                # 1.0.36 may advance only the release marker. The merged source
+                # remains non-authorizing and its renderer CAS behavior is
+                # exercised by the disposable transaction fixture.
+                merged_ref='2b52b24f899001053f16e9da2c743f2b7372cb2e:'+str(REL)
+                merged=subprocess.check_output(['git','show',merged_ref],cwd=ROOT)
+                self.assertEqual(subprocess.check_output(['git','rev-parse',merged_ref],cwd=ROOT,text=True).strip(),
+                                 '7ace9e711c0bd984e34414e7043eb734f254f604')
+                self.assertIn(b"const VERSION='1.0.35';",merged)
+                if new_version.group(1)==b'1.0.36':
+                    self.assertEqual(actual_blob,'970e5dcfad2e0458c6631a449ba9d2293da76367')
+                else:
+                    # 1.0.37 changes the verifier/control module, not the runtime.
+                    result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-cache-lifecycle-cron-budget.php'),str(ROOT/REL.parent/'control.php')],cwd=ROOT,capture_output=True,text=True,timeout=45)
+                    self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
+                self.assertEqual(merged.count(b"const VERSION='1.0.35';"),1)
+                self.assertEqual(raw,merged.replace(b"const VERSION='1.0.35';",new_version.group(0),1))
+                result=subprocess.run(['php',str(ROOT/'tests/group-plugins/cache-lifecycle/test-ledger-transaction.php')],
+                                      cwd=ROOT,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
             else:
                 self.assertEqual(raw,current_review.replace(previous_version,new_version.group(0),1))
             for fixture in ('page-dependency-home-impact-hermetic.php','page-dependency-presentation-metadata-hermetic.php'):
@@ -207,7 +228,7 @@ class CacheForwardParity(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         payload=json.loads(result.stdout)
         self.assertEqual(payload['state'],'PASS')
-        self.assertEqual(payload['count'],13)
+        self.assertEqual(payload['count'],15)
         self.assertFalse(payload['staging_modified'])
         self.assertFalse(payload['wordpress_database_modified'])
 

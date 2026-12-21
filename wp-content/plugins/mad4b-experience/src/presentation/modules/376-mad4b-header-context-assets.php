@@ -50,3 +50,50 @@ add_action('wp_enqueue_scripts', static function (): void {
         }
     }
 }, 30);
+
+// Local Elementor semantic header slot control replacing hardcoded element IDs
+// in header-context-controls.css and mobile-native-navigation.css.
+add_action('elementor/element/after_section_end', static function ($element): void {
+    static $seen_header;
+    if (!is_object($element) || !method_exists($element, 'start_controls_section')) return;
+    $seen_header ??= new \WeakMap();
+    if (isset($seen_header[$element])) return;
+    if (method_exists($element, 'get_controls') && array_key_exists('mad4b_header_slot', (array) $element->get_controls())) return;
+    $seen_header[$element] = true;
+    $element->start_controls_section('mad4b_header_slot_section', [
+        'label' => __('Header semantic slot', 'mad4b-presentation-experience'),
+        'tab' => \Elementor\Controls_Manager::TAB_ADVANCED,
+    ]);
+    $element->add_control('mad4b_header_slot', [
+        'label' => __('Header slot role', 'mad4b-presentation-experience'),
+        'type' => \Elementor\Controls_Manager::SELECT,
+        'default' => '',
+        'options' => [
+            '' => __('None', 'mad4b-presentation-experience'),
+            'topbar' => __('Top bar container', 'mad4b-presentation-experience'),
+            'topbar_inner' => __('Top bar inner wrapper', 'mad4b-presentation-experience'),
+            'controls_group' => __('Utility controls group', 'mad4b-presentation-experience'),
+            'social_icons' => __('Social icon list', 'mad4b-presentation-experience'),
+            'currency_switcher' => __('Currency switcher', 'mad4b-presentation-experience'),
+            'language_switcher' => __('Language switcher (WPML)', 'mad4b-presentation-experience'),
+            'primary_nav' => __('Primary / mobile navigation', 'mad4b-presentation-experience'),
+            'main_row' => __('Main header row', 'mad4b-presentation-experience'),
+        ],
+        'description' => __('Bind header layout and mobile navigation styles semantically without relying on Elementor element IDs.', 'mad4b-presentation-experience'),
+    ]);
+    $element->end_controls_section();
+}, 27);
+
+add_action('elementor/frontend/before_render', static function ($element): void {
+    if (!method_exists($element, 'get_settings') || !method_exists($element, 'add_render_attribute')) return;
+    if (method_exists($element, 'get_data')) {
+        $raw = $element->get_data();
+        if (is_array($raw) && isset($raw['settings']) && is_array($raw['settings'])
+            && !array_key_exists('mad4b_header_slot', $raw['settings'])) return;
+    }
+    $allowed = ['topbar', 'topbar_inner', 'controls_group', 'social_icons', 'currency_switcher', 'language_switcher', 'primary_nav', 'main_row'];
+    $slot = (string) $element->get_settings('mad4b_header_slot');
+    if (in_array($slot, $allowed, true)) {
+        $element->add_render_attribute('_wrapper', 'data-mad4b-header-slot', $slot);
+    }
+}, 105);

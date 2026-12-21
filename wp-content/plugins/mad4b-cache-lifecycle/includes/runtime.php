@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__.'/generation-identity.php';
 if(!class_exists('MAD4B_Cache_Lifecycle_V1',false)){
 final class MAD4B_Cache_Lifecycle_V1 {
- const VERSION='1.0.35';
+ const VERSION='1.0.37';
  const OPTION='mad4b_cache_lifecycle_routes_v1';
  private static $posts=[];
  private static $terms=[];
@@ -272,7 +272,11 @@ final class MAD4B_Cache_Lifecycle_V1 {
   $newIds=array_values(array_unique(array_map('intval',(array)$tt_ids)));
   $oldIds=array_values(array_unique(array_map('intval',(array)$old_tt_ids)));
   sort($newIds,SORT_NUMERIC);sort($oldIds,SORT_NUMERIC);
-  if($newIds!==$oldIds)self::$taxonomy_change=true;
+  // In replacement mode the complete old/new membership is supplied by
+  // WordPress. An identical set is not a public-content mutation. Append
+  // mode does not supply a complete old snapshot, so retain conservative invalidation.
+  if(!$append && is_array($tt_ids) && is_array($old_tt_ids) && $newIds===$oldIds)return;
+  if($append || $newIds!==$oldIds)self::$taxonomy_change=true;
   self::post($id);
  }
  public static function removed($id){self::post($id,true);if(get_post_type((int)$id)==='tour-rates')return;$url=get_permalink($id);if(self::safe_url($url))self::$removed[self::key($url)]=true;}
@@ -1423,14 +1427,33 @@ final class MAD4B_Cache_Lifecycle_V1 {
   */
  public static function deliver_page_dependency_web():array {
   if(!self::page_dependency_web_delivery_available())return ['state'=>'WEB_DELIVERY_UNAVAILABLE'];
+  // CLI mutations can enqueue content/query revisions without a web-only
+  // LiteSpeed provider. Recover the actually requested public route first,
+  // not an unrelated backlog of purges on the visitor hot path.
+  $routeKey=null;
+  if(($_SERVER['REQUEST_METHOD']??'')==='GET'&&empty($_SERVER['QUERY_STRING'])
+     &&!self::context()&&!is_user_logged_in()){
+   $path=wp_parse_url((string)($_SERVER['REQUEST_URI']??'/'),PHP_URL_PATH);
+   if(is_string($path)&&str_starts_with($path,'/')){
+    $url='https://'.wp_parse_url(get_option('home'),PHP_URL_HOST).$path;
+    if(self::safe_url($url))$routeKey=self::key($url);
+   }
+  }
   $hint=get_option(self::OPTION,[]);
-  $pending=false;
-  foreach((array)$hint as $row)if(is_array($row)&&($row['reason']??null)==='page_dependency_origin'&&($row['delivery_state']??null)==='READY'){$pending=true;break;}
-  if(!$pending)return ['state'=>'NO_PENDING_WEB_DELIVERY'];
+  if(!self::web_delivery_candidates((array)$hint,$routeKey))return ['state'=>'NO_PENDING_WEB_DELIVERY'];
   $rows=self::read_route_ledger();
   if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE'];
-  $rows=array_filter($rows,static fn($r)=>is_array($r)&&($r['reason']??null)==='page_dependency_origin');
+  $rows=self::web_delivery_candidates($rows,$routeKey);
   return ['state'=>'WEB_DELIVERY_SCAN']+self::deliver_ready_rows($rows,12);
+ }
+ /** Read-only selection: never replay ENTERED or returned provider calls. */
+ public static function web_delivery_candidates(array $rows,?string $routeKey):array {
+  $ready=static fn($r)=>is_array($r)&&($r['delivery_state']??null)==='READY'
+     &&($r['state']??null)==='PENDING_INVALIDATION';
+  if($routeKey!==null&&isset($rows[$routeKey])&&$ready($rows[$routeKey])
+     &&in_array($rows[$routeKey]['reason']??null,['content_change','query_definition_change'],true))
+   return [$routeKey=>$rows[$routeKey]];
+  return array_filter($rows,static fn($r)=>$ready($r)&&($r['reason']??null)==='page_dependency_origin');
  }
  private static function deliver_ready_rows(array $rows,int $limit):array {
   $out=['entered'=>0,'returned'=>0,'uncertain'=>0,'skipped'=>0,'provider_available'=>(bool)has_action('litespeed_purge_url')];

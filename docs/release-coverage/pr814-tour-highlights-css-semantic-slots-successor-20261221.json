@@ -1,0 +1,22 @@
+{
+  "contract": "mad4b.journey-css-semantic-slots-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+  "historical_source_blob_sha": "0a44e6328d3dad175af11ce38ffaf4b3c5d2c3ab",
+  "historical_source_review": "docs/release-coverage/pr814-tour-highlights-css-inline-wrap-successor-20261218.json",
+  "historical_source_review_sha256": "47ada21ecbd86012c0d81fbb03a284e5a9261d842465e51969f491ae196ee33b",
+  "successor_source_commit": "0db95950a8c6521f820c83a39ef4947d471a51e2",
+  "current_source_blob_sha": "401abb40348c332f9f2a2d62ea4ba042fb5e4259",
+  "current_source_sha256": "cea2ffecdad12f8b660a40d845b375122eea4d47dcbfaafa722fca90e7f0c316",
+  "current_source_bytes": 32820,
+  "authorizing": false,
+  "production_authorized": false,
+  "original313_signed_receipts_issued": false,
+  "live_evidence_required": true,
+  "no_editorial_source_mutation": true,
+  "regression_tests": [
+    "tests/test_tour_highlights_css_semantic_slots.py",
+    "tests/test_tour_highlights_source_delta.py",
+    "tests/test_journey_successor_no_regression.py"
+  ],
+  "review_summary": "Exact CI-only source successor from 0.4.195: adds semantic root/heading/content/related class alternatives to the existing Tour Highlights CSS selectors while retaining legacy Elementor ID fallbacks. The source-level test binds roles to the existing renderer/migration producers. Saved Elementor settings and visual/live acceptance remain unverified; this record is not production or owner authorization."
+}

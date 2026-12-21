@@ -1,7 +1,7 @@
 <?php
 namespace DynamicFilterSEOBridge\Elementor\DynamicTags;
 
-final class ContentSlotTag extends \Elementor\Core\DynamicTags\Tag {
+class ContentSlotTag extends \Elementor\Core\DynamicTags\Tag {
     use PreviewContextTrait;
     use LiveBindingTrait;
 

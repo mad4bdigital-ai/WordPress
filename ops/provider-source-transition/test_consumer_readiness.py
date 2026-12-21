@@ -49,6 +49,20 @@ class ConsumerReadinessTests(unittest.TestCase):
         self.assertTrue(result["legacy_read_version_compatible"])
         self.assertTrue(result["legacy_write_version_compatible"])
 
+    def test_reviewed_predecessors_and_unknown_versions(self):
+        current_version = self.run_audit()["neutral_plugin_version"]
+        marker = "define( 'DFSB_VERSION', '" + current_version + "' );"
+        for version in ("0.4.29", "0.4.28", "0.4.25", "0.4.24", "0.4.19",
+                        "0.4.26", "0.4.27", "0.4.30", "0.4.29-dev"):
+            with self.subTest(version=version):
+                neutral = self.sources["neutral"].replace(marker, "define( 'DFSB_VERSION', '" + version + "' );")
+                result = self.run_audit(neutral=neutral)
+                compatible = version in ("0.4.29", "0.4.28", "0.4.25", "0.4.24", "0.4.19")
+                self.assertEqual(result["legacy_read_version_compatible"], compatible)
+                self.assertEqual(result["legacy_write_version_compatible"], compatible)
+                self.assertFalse(result["new_write_authority"])
+                self.assertFalse(result["safe_to_cutover"])
+
     def test_legacy_ability_identifiers_still_inventory_only(self):
         result = current()
         self.assertIn("etg-dfsb/status", result["legacy_read_abilities"])

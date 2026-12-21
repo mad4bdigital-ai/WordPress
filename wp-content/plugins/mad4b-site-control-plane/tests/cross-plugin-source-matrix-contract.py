@@ -177,16 +177,16 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
     pins={
       "mad4b-commerce": {
-        "version": "0.1.39",
-        "source": "01b38652e7b1a89e64cd20dbed2b9f86416d627d",
-        "archive": "221101b77056ea1d46d0139b8364441ae3d058ff4ea402b9530387e9e1f30ba1",
-        "manifest": "5ee524abbf57dc540d9292d8fe32e98851b99cad041d30b559ed914d5b84ae2d"
+        "version": "0.1.45",
+        "source": "b06819e02b3a397111766e124960dc07623631cd",
+        "archive": "eb4913591e9363c7750b03c29a52872e119a77996804c85f42c5245746ce1afd",
+        "manifest": "edfd3d5815666ae463ceb5ba73f37c170355f1099007466d743c8d1dd44a4579"
       },
       "mad4b-platform": {
-        "version": "0.2.67",
-        "source": "01b38652e7b1a89e64cd20dbed2b9f86416d627d",
-        "archive": "c7ecd1eb72feb5d4eb0ebd44239ecd27791681e0d70f0aadb6c1d654d0faea94",
-        "manifest": "2e590748e779b4a23e5f5a097557c44edbf680246ee1b0dd2fb06ff270b087cf"
+        "version": "0.2.79",
+        "source": "245ed6fcbf6504e24a26765dbc3ef82d18fded54",
+        "archive": "bc0bd3df01ee85b34e7cea3cd9fc07ac97fa56d8d65c98abf1f4a469e6f0f538",
+        "manifest": "dc4db5620fa9c91e159b57cfbfe05903f405990f0489e7e05a99d20517923785"
       }
     }
     pin=pins[slug]
@@ -287,10 +287,10 @@ print('OFFICIAL_MASTER_COMPONENT_PENDING_INTAKE: PASS')
 
 # Official Age Occupancy candidate: original GitHub artifact, not a rebuilt ZIP.
 age=actual['mad4b-age-occupancy-registry']
-assert age['candidate_source_commit_sha']=='be305a97f7e70fe2d8bba7c8084faf56990b1240'
-assert age['candidate_artifact_version']=='0.2.2'
-assert age['candidate_archive_sha256']=='50cad19b9c44d2697e8d282a0b25ba23ef5c775adf8323cb4fcb08e84b7d8de1'
-assert age['candidate_archive_manifest_sha256']=='e12ec8d0189492feec53ef3c94730e0253253c2a08e753745cc21fbb99da4c67'
+assert age['candidate_source_commit_sha']=='b06819e02b3a397111766e124960dc07623631cd'
+assert age['candidate_artifact_version']=='0.2.3'
+assert age['candidate_archive_sha256']=='39c869f8653280cb8aafcf04f13ef5cb5ebabc2ff38ca6cf4be81d7bcc488089'
+assert age['candidate_archive_manifest_sha256']=='496603fd5b581e32017b2107bd05f2023afaf97dee607624c5d7fbf637a8e6c3'
 assert age['build_contract']=='github-master-package.v1'
 assert age['candidate_state']=='REVIEW_ONLY_SOURCE_PINNED'
 assert age['review_state']=='source_reviewed_artifact_pending' and age['package_certification']=='pending'

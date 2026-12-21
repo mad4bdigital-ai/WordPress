@@ -105,6 +105,25 @@ env:
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  legacy-plugin-check:
+    name: Check legacy plugin presence
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: check
+        shell: bash
+        run: |
+          if [ -d "wp-content/plugins/etg-dynamic-filter-seo-bridge" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Legacy plugin wp-content/plugins/etg-dynamic-filter-seo-bridge removed; skipping legacy browser acceptance checks."
+          fi
   contract:
     name: Browser Acceptance Core PHP ${{ matrix.php }} contract
     runs-on: ubuntu-latest
@@ -139,6 +158,8 @@ jobs:
         run: php wp-content/plugins/mad4b-site-control-plane/tests/browser-acceptance-core-contract.php
 
   observer-js:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     name: Bridge Browser Observer JS contract
     runs-on: ubuntu-latest
     steps:
@@ -209,6 +230,8 @@ jobs:
           node tools/browser-acceptance/test-network-policy.mjs
 
   exact-etg-runtime:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     name: Exact Bridge Browser Acceptance Provider runtime
     runs-on: ubuntu-latest
     services:

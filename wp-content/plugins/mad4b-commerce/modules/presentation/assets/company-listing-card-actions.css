@@ -15,3 +15,20 @@
     z-index: 5;
     cursor: pointer;
 }
+
+/* Equivalent opt-in selectors for listings whose Elementor semantic slots are configured. */
+[data-mad4b-banner-variant="attractions_400"] .jet-listing-grid__slider {
+    position: relative;
+    z-index: 3;
+}
+[data-mad4b-banner-slot="attractions_surface"] {
+    position: relative;
+    isolation: isolate;
+}
+[data-mad4b-banner-slot="attractions_title"] a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    cursor: pointer;
+}
