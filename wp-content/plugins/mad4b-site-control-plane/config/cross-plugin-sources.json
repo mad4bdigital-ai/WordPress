@@ -31,7 +31,7 @@
     },
     {
       "id": "dynamic-filter-seo-bridge",
-      "label": "Dynamic Filter SEO Bridge \u2014 tenant-neutral source",
+      "label": "Dynamic Filter SEO Bridge — tenant-neutral source",
       "repository": "mad4bdigital-ai/WordPress",
       "plugin_subdirectory": "wp-content/plugins/dynamic-filter-seo-bridge",
       "plugin_file": "dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php",
@@ -179,8 +179,8 @@
       "plugin_file": "mad4b-platform/mad4b-platform.php",
       "provider_id": "mad4b-platform",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "245ed6fcbf6504e24a26765dbc3ef82d18fded54",
-      "candidate_artifact_version": "0.2.79",
+      "candidate_source_commit_sha": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
+      "candidate_artifact_version": "0.2.80",
       "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
@@ -192,7 +192,7 @@
         "production"
       ],
       "production_promotion_attestation": "",
-      "candidate_archive_sha256": "bc0bd3df01ee85b34e7cea3cd9fc07ac97fa56d8d65c98abf1f4a469e6f0f538",
+      "candidate_archive_sha256": "c5abb961a39ae3299d8d7f530f5975d61a1b95f8a051632fa33c110e3b2e5469",
       "candidate_archive_manifest_sha256": "dc4db5620fa9c91e159b57cfbfe05903f405990f0489e7e05a99d20517923785"
     },
     {
@@ -203,8 +203,8 @@
       "plugin_file": "mad4b-commerce/mad4b-commerce.php",
       "provider_id": "mad4b-commerce",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "b06819e02b3a397111766e124960dc07623631cd",
-      "candidate_artifact_version": "0.1.45",
+      "candidate_source_commit_sha": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
+      "candidate_artifact_version": "0.1.46",
       "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
@@ -216,7 +216,7 @@
         "production"
       ],
       "production_promotion_attestation": "",
-      "candidate_archive_sha256": "eb4913591e9363c7750b03c29a52872e119a77996804c85f42c5245746ce1afd",
+      "candidate_archive_sha256": "5784b092b9245cdeaecb3d08f7642615e2afa6dcee2d2a958e781f1a8035f949",
       "candidate_archive_manifest_sha256": "edfd3d5815666ae463ceb5ba73f37c170355f1099007466d743c8d1dd44a4579"
     },
     {
@@ -227,10 +227,10 @@
       "plugin_file": "mad4b-cache-lifecycle/mad4b-cache-lifecycle.php",
       "provider_id": "mad4b-cache-lifecycle",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "4dacc783de08eeb7d86539cf36ac441589aa258c",
-      "candidate_artifact_version": "1.0.35",
+      "candidate_source_commit_sha": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
+      "candidate_artifact_version": "1.0.37",
       "build_contract": "github-master-package.v1",
-      "candidate_archive_sha256": "c6d0543f0329b4b6db7026f5a922653d682c45876ff4c7d55c6f7f4ae47de9d8",
+      "candidate_archive_sha256": "1062958040b4849a95f5f4d9cc5859da5a2901d5ca6a3a9b30c6f6a3b3afb048",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
       "artifact_sha256": "",
