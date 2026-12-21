@@ -24,7 +24,28 @@ env:
   SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  legacy-plugin-check:
+    name: Check legacy plugin presence
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: check
+        shell: bash
+        run: |
+          if [ -d "wp-content/plugins/etg-dynamic-filter-seo-bridge" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Legacy plugin wp-content/plugins/etg-dynamic-filter-seo-bridge removed; skipping legacy checks."
+          fi
   core-contract:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     name: Core contract / PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
     strategy:
@@ -72,6 +93,8 @@ jobs:
           python3 "$PLUGIN/tests/indexflow-vendor-handoff.py"
 
   browser-core-contract:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     name: Browser/Core JS contract
     runs-on: ubuntu-latest
     steps:

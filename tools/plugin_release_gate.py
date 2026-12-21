@@ -377,6 +377,8 @@ def assess(base, head):
         directory = str(ROOT / slug)
         old, _ = version(base, directory)
         new, main = version(head, directory)
+        if not git("ls-tree", "-r", "--name-only", head, "--", directory).strip():
+            continue
         compatibility = legacy_compatibility(base, head, slug)
         if compatibility:
             if not old or old != new or not main:

@@ -20,7 +20,28 @@ concurrency:
   group: country-nationality-switchers-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
+  legacy-plugin-check:
+    name: Check legacy plugin presence
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - id: check
+        shell: bash
+        run: |
+          if [ -d "wp-content/plugins/etg-traveller-nationality-switcher" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Legacy plugin wp-content/plugins/etg-traveller-nationality-switcher removed; skipping legacy checks."
+          fi
   contract-and-package:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -68,6 +89,8 @@ jobs:
 
 
   browser-smart-suggestions:
+    needs: [legacy-plugin-check]
+    if: needs.legacy-plugin-check.outputs.exists == 'true'
     # Playwright 1.56 Chromium install is unsupported on the Ubuntu 26.04 latest runner.
     # Keep the real browser mandatory on the supported pinned OS instead.
     runs-on: ubuntu-24.04
