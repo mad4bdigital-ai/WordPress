@@ -26,7 +26,7 @@ namespace DynamicFilterSEOBridge\Diagnostics {
 namespace {
     require_once dirname(__DIR__, 2).'/dynamic-filter-seo-bridge/includes/Runtime/OptionMutationGate.php';
     define('ABSPATH',__DIR__);
-    define('DFSB_VERSION',$argv[1]??'0.4.28');
+    define('DFSB_VERSION',$argv[1]??'0.4.29');
     require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Runtime/LegacyOptionMirror.php';
     require_once dirname(__DIR__,2).'/dynamic-filter-seo-bridge/includes/Presentation/ContentSlotRegistry.php';
     $GLOBALS['etg_test_env']='staging';
@@ -95,12 +95,14 @@ namespace {
     });
     $reader=new MAD4B_SCP_DFSB_Adapter();
     $writer=new MAD4B_SCP_DFSB_Write_Adapter();
-    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.28'),'current exact release supported');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.29'),'current exact release supported');
+    assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.28'),'prior exact release retained');
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.25'),'prior supported release retained');
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.24'),'previous supported release retained');
     assert_etg(MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.19'),'previous supported release retained');
-    assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version('0.4.26'),'unknown release denied');
-    if(!in_array(DFSB_VERSION,array('0.4.19','0.4.24','0.4.25','0.4.28'),true)){
+    foreach(array('0.4.26','0.4.27','0.4.30') as $unknown)
+        assert_etg(!MAD4B_SCP_DFSB_Adapter::supports_neutral_version($unknown),'unknown release denied');
+    if(!in_array(DFSB_VERSION,array('0.4.19','0.4.24','0.4.25','0.4.28','0.4.29'),true)){
         assert_etg(!$writer->is_available(),'unreviewed writer unavailable');
         assert_etg(!$reader->is_available(),'unreviewed reader unavailable');
         assert_etg(error_etg($reader->slot_plan(array()),'mad4b_etg_dfsb_version_drift'),'unknown read denied before provider access');

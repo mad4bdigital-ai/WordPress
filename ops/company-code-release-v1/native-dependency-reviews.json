@@ -478,6 +478,14 @@
       "wp-content/plugins/mad4b-platform/tests/native-critical-css-events-hermetic.php"
     ]
   },
+  "34a995263443bfd437181ed1ed1fc0e47038e551a99a95f7da312ce2855fa27e": {
+    "reason": "Exact native dependency profile in CI artifact 17448855006 at f1bd0c6c9b914617e9f8296e4db99cf780a82924. Diff against master changes only DFSB plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.28 to 0.4.29; existing hook registration, deactivation, guarded boot and authority checks are byte-identical. Both native runtime lifecycle and first-party runtime binding fixtures passed on this exact source in the DFSB neutral exact source contract job 156852481025; tests rerun on the final checkout. Source-only review; no live or package certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php"
+    ]
+  },
   "34e4b3439e94232ca659cdb4b2611e6ac59fa4afafff93149218cc80ee8eca1d": {
     "reason": "Provider status observes actual socket capability or registered native LiteSpeed owner. Both transitional owners have identical source; hermetic fixture exercises absent provider, Arabic URL routing, unsafe paths and no synthetic generation or freshness evidence.",
     "scope": "shared_runtime",

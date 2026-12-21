@@ -38212,6 +38212,30 @@
       "coverage_reuse_rationale": "The existing Admin, Browser, security, governance and platform controls cover this CSS-only semantic selector successor; no new runtime capability or mutation authority is created.",
       "review_rationale": "Exact-source successor retains the baseline Elementor-ID fallback and adds semantic class selectors produced by the Tour renderer and migration. The unproduced data-mad4b-highlights-slot attribute is excluded. Saved Elementor settings, visual acceptance and live runtime remain unverified.",
       "execution_note": "CI-only source and selector contract; live evidence and independent owner approval remain required. This record does not authorize production use."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-dfsb-adapter.php",
+      "source_blob_sha": "bc45b3c8142420ac49c3bb64f8575635cec89fb0",
+      "prior_source_blob_sha": "c696c8abb02995e7873bcd3b81b1cb280771f879",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/dfsb-unified-transition-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php",
+        "tests/dfsb-read-adapter-original-hermetic.php",
+        "ops/provider-source-transition/test_consumer_readiness.py"
+      ],
+      "owner_role": "Technical CI-only source review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "Exact source compatibility-only successor admits DFSB 0.4.29 and preserves all four previously supported numeric releases. The upstream candidate's only behavior changes are read-only presentation catalog projections, and the existing native adapter calls remain unchanged. Reject unknown versions and preserve the shared write certification and journal gates. No live package, mutation, or production authority.",
+      "coverage_reuse_rationale": "Existing MCP, provider and execution controls remain binding; no new operation or production authorization is added.",
+      "execution_note": "On isolated exact candidate source, 14 consumer tests and 17 source contract checks passed. VPS PHP read fixture passed 153 checks each on 0.4.19 and 0.4.29; native reversible writer passed on all five reviewed releases and rejected 0.4.30. Final GitHub CI and independent owner approval remain required."
     }
   ],
   "code_change_rules": {
