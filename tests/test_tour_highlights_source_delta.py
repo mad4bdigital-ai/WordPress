@@ -42,27 +42,53 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         expected=(row['bytes'],row['sha256'],row['git_blob_sha'])
         if blob!=row['git_blob_sha']:
             if path.endswith('/assets/tour-highlights-v1.css'):
-                proof=json.loads((ROOT/'docs/release-coverage/'
-                    'pr814-tour-highlights-css-inline-wrap-successor-20261218.json').read_text())
+                previous_path=ROOT/'docs/release-coverage/pr814-tour-highlights-css-inline-wrap-successor-20261218.json'
+                previous=json.loads(previous_path.read_text())
                 historical=(ROOT/'docs/release-coverage/'
                     'pr814-journey-source-successors-20261115.json').read_bytes()
-                self.assertEqual(proof['contract'],
+                self.assertEqual(previous['contract'],
                     'mad4b.journey-css-inline-wrap-successor-exact-source-review.v1')
-                self.assertEqual(proof['source_path'],path)
-                self.assertEqual(proof['historical_source_blob_sha'],row['git_blob_sha'])
-                self.assertEqual(proof['historical_manifest_sha256'],
+                self.assertEqual(previous['source_path'],path)
+                self.assertEqual(previous['historical_source_blob_sha'],row['git_blob_sha'])
+                self.assertEqual(previous['historical_manifest_sha256'],
                     hashlib.sha256(historical).hexdigest())
-                self.assertEqual(proof['successor_source_commit'],
+                self.assertEqual(previous['successor_source_commit'],
                     '084778ec1dd6248ead88969280fbd1eb08218921')
+                previous_source=self.git_source(previous['successor_source_commit'],path)
+                previous_blob=hashlib.sha1(b'blob '+str(len(previous_source)).encode('ascii')+b'\0'+previous_source).hexdigest()
+                self.assertEqual(previous['current_source_blob_sha'],previous_blob)
+                self.assertEqual(previous['current_source_sha256'],hashlib.sha256(previous_source).hexdigest())
+                self.assertEqual(previous['current_source_bytes'],len(previous_source))
+                successor_path=ROOT/'docs/release-coverage/pr814-tour-highlights-css-semantic-slots-successor-20261221.json'
+                proof=json.loads(successor_path.read_text())
+                self.assertEqual(proof['contract'],
+                    'mad4b.journey-css-semantic-slots-successor-exact-source-review.v1')
+                self.assertEqual(proof['source_path'],path)
+                self.assertEqual(proof['historical_source_blob_sha'],previous_blob)
+                self.assertEqual(proof['historical_source_review'],previous_path.relative_to(ROOT).as_posix())
+                self.assertEqual(proof['historical_source_review_sha256'],
+                    hashlib.sha256(previous_path.read_bytes()).hexdigest())
+                self.assertEqual(proof['successor_source_commit'],
+                    '0db95950a8c6521f820c83a39ef4947d471a51e2')
                 self.assertEqual(actual,self.git_source(proof['successor_source_commit'],path))
-                self.assertEqual(proof['current_source_blob_sha'],blob)
-                self.assertEqual(proof['current_source_sha256'],observed_sha)
-                self.assertEqual(proof['current_source_bytes'],len(actual))
+                self.assertEqual((proof['current_source_blob_sha'],proof['current_source_sha256'],
+                                  proof['current_source_bytes']),(blob,observed_sha,len(actual)))
                 for key,value in (('authorizing',False),('production_authorized',False),
                                   ('original313_signed_receipts_issued',False),
                                   ('live_evidence_required',True),
                                   ('no_editorial_source_mutation',True)):
                     self.assertIs(proof[key],value)
+                self.assertIn('tests/test_tour_highlights_css_semantic_slots.py',proof['regression_tests'])
+                coverage=json.loads((ROOT/'governance/production-readiness/capability-coverage.json').read_text())
+                matches=[x for x in coverage['reviewed_changes']
+                         if x['path']==path and x['source_blob_sha']==blob]
+                self.assertEqual(len(matches),1,path)
+                self.assertEqual(matches[0]['prior_source_blob_sha'],previous_blob)
+                self.assertEqual(matches[0]['status'],'reviewed_for_ci_only')
+                self.assertIs(matches[0]['production_authorized'],False)
+                self.assertTrue(matches[0]['live_evidence_required'])
+                self.assertIn('tests/test_tour_highlights_css_semantic_slots.py',
+                              matches[0]['regression_tests'])
                 return
             # The frozen PR813/814 successor manifest remains immutable.
             # Only the exact newer Unicode-whitespace presenter receives an

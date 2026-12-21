@@ -38162,6 +38162,32 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+      "source_blob_sha": "401abb40348c332f9f2a2d62ea4ba042fb5e4259",
+      "prior_source_blob_sha": "0a44e6328d3dad175af11ce38ffaf4b3c5d2c3ab",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/test_tour_highlights_css_semantic_slots.py",
+        "tests/test_tour_highlights_source_delta.py",
+        "tests/test_journey_successor_no_regression.py"
+      ],
+      "owner_role": "Technical CI-only source review (automated assistant)",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "The Journey presentation reuses the existing Admin, Browser and security controls; this CSS-only successor adds no capability or mutation authority.",
+      "review_rationale": "Exact-source successor from 0.4.195 adds semantic root/heading/content/related selector alternatives and preserves existing Elementor-ID fallbacks. Regression tests bind the role selectors to the current renderer and migration source. Saved live Elementor settings and visual acceptance are not verified.",
+      "execution_note": "CI-only source and selector contract; live evidence and independent owner approval remain required. This record does not authorize production use."
     }
   ],
   "code_change_rules": {

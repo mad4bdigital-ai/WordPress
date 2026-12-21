@@ -2112,6 +2112,13 @@
       "tests/cache-render-governor-owner-hermetic.php"
     ]
   },
+  "ee4761b4aa0f7e954edc5592b9f1f96276810538bd1bb54a372a1b744c05c789": {
+    "reason": "Reviewed mad4b-experience header-context asset module and its Elementor configuration boundary: the eight semantic slot values are allowlisted, the control registration is idempotent, render attributes are emitted only for saved allowed values, and missing saved configuration fails closed. The hermetic fixture covers the control options, hook priority, prior-control preservation, all eight rendered slots, invalid/missing values, native REST script dependencies, and explicit asset disable. CI source review only; no live Elementor settings or runtime certification inferred.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
+    ]
+  },
   "eea5cd92abd5569f92fce86efc9e23e8ebf8c4b490159667a5d5364afee05dc4": {
     "reason": "Reviewed mad4b_taxonomy_ancestor_closure_v1::on_set_object_terms (taxonomy, translation). Ensures hierarchical destination term ancestor closure on term assignment; verified by taxonomy ancestor closure hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
