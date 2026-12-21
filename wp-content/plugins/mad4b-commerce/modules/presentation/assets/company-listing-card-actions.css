@@ -1,14 +1,31 @@
 /* Home featured attractions: make the visual card's real JetEngine link clickable.
    No fabricated navigation, no JS click handler and no overlay outside the card. */
-:is(.elementor-element-35c9e02,[data-mad4b-card-actions="grid"]) .jet-listing-grid__slider {
+.elementor-element-35c9e02 .jet-listing-grid__slider {
     position: relative;
     z-index: 3;
 }
-:is(.elementor-element-35c9e02,[data-mad4b-card-actions="grid"]) .elementor-45938 :is(.elementor-element-46370df3,[data-mad4b-banner-slot="attractions_surface"]) {
+.elementor-element-35c9e02 .elementor-45938 .elementor-element-46370df3 {
     position: relative;
     isolation: isolate;
 }
-:is(.elementor-element-35c9e02,[data-mad4b-card-actions="grid"]) .elementor-45938 .elementor-widget-heading a::after {
+.elementor-element-35c9e02 .elementor-45938 .elementor-widget-heading a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    cursor: pointer;
+}
+
+/* Equivalent opt-in selectors for listings whose Elementor semantic slots are configured. */
+[data-mad4b-banner-variant="attractions_400"] .jet-listing-grid__slider {
+    position: relative;
+    z-index: 3;
+}
+[data-mad4b-banner-slot="attractions_surface"] {
+    position: relative;
+    isolation: isolate;
+}
+[data-mad4b-banner-slot="attractions_title"] a::after {
     content: '';
     position: absolute;
     inset: 0;

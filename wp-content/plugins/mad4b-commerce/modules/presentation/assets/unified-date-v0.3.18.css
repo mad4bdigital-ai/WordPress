@@ -533,7 +533,7 @@ body.single-tours-and-activities .mad4b-ud-rate-select .mad4b-ud__summary{
 
 /* Reveal the existing single home hero search on phones; do not clone forms. */
 @media(max-width:767px){
- body.home :is(.elementor-element-72c3a0b,[data-mad4b-home-slot="desktop_search_row"]).elementor-hidden-mobile{display:block!important}
+ body.home .elementor-hidden-mobile[data-mad4b-travel-date-search]{display:block!important}
  body.home [data-mad4b-travel-date-search] form.jet-ajax-search__form.mad4b-ud-search-form{
   display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
   align-items:stretch!important;width:100%!important;max-width:100%!important;gap:9px!important
@@ -564,14 +564,14 @@ body .elementor-popup-modal.mad4b-ud-popup-host {
    six source Elementor hero translations, so other company templates keep
    their own mobile layouts. No extra CSS request or runtime DOM observer. */
 @media(max-width:767px){
-  body.home .mad4b-home-mobile-popup-first:is(.elementor-element-e991bc9,[data-mad4b-yt-id],[data-mad4b-hero-slot="video"]){
+  body.home .mad4b-home-mobile-popup-first[data-mad4b-yt-id]{
     min-height:240px!important;
   }
-  body.home .mad4b-home-mobile-popup-first :is(.elementor-element-d75607d,[data-mad4b-home-slot="hero_heading"]){
+  body.home .mad4b-home-mobile-popup-first .elementor-element-d75607d{
     display:none!important;
     margin-bottom:0!important;
   }
-  body.home .mad4b-home-mobile-popup-first :is(.elementor-element-ec12a89,[data-mad4b-home-slot="hero_copy"]){
+  body.home .mad4b-home-mobile-popup-first .elementor-element-ec12a89{
     position:relative!important;
     inset:auto!important;
     transform:none!important;
