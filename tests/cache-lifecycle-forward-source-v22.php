@@ -6,6 +6,7 @@ $GLOBALS['filter_hooks']=[];
 function add_action($name,$callable,$priority=10,$args=1){$GLOBALS['action_hooks'][]=$name;}
 function add_filter($name,$callable,$priority=10,$args=1){$GLOBALS['filter_hooks'][]=$name;}
 function get_post_type($id){return false;}
+function get_post($id){$GLOBALS['post_reads']=($GLOBALS['post_reads']??0)+1;return null;}
 require dirname(__DIR__) . '/wp-content/plugins/mad4b-cache-lifecycle/includes/runtime.php';
 $class='MAD4B_Cache_Lifecycle_V1';
 function verify(bool $condition,string $reason):void {
@@ -34,6 +35,27 @@ foreach(['tour_price','_elementor_data','_unknown_custom_field',''] as $name){
  verify($class::metadata_changes_public_html($name)===true,'REAL_META_NOT_FLUSHED_'.$name);
 }
 $cases['metadata_invalidation']='PASS';
+$GLOBALS['post_reads']=0;
+$class::post_terms_changed(7,[],[3,2,3],'fixture',false,[2,3]);
+verify($GLOBALS['post_reads']===0,'IDENTICAL_TERMS_INVALIDATE');
+$class::post_terms_changed(7,[],[2],'fixture',false,[3]);
+$class::post_terms_changed(7,[],[2],'fixture',true,[]);
+verify($GLOBALS['post_reads']===2,'REAL_OR_UNCERTAIN_MEMBERSHIP_SKIPPED');
+$cases['term_membership_noop']='PASS';
+$ready=['delivery_state'=>'READY','state'=>'PENDING_INVALIDATION'];
+$rows=[
+ 'home'=>$ready+['reason'=>'content_change'],
+ 'other'=>$ready+['reason'=>'content_change'],
+ 'query'=>$ready+['reason'=>'query_definition_change'],
+ 'dep'=>$ready+['reason'=>'page_dependency_origin'],
+ 'entered'=>['delivery_state'=>'ENTERED','state'=>'PENDING_INVALIDATION','reason'=>'content_change'],
+ 'returned'=>['delivery_state'=>'HOOK_RETURNED','state'=>'PENDING_INVALIDATION','reason'=>'page_dependency_origin'],
+];
+verify(array_keys($class::web_delivery_candidates($rows,'home'))===['home'],'CURRENT_READY_ROUTE_STRANDED');
+verify(array_keys($class::web_delivery_candidates($rows,'query'))===['query'],'QUERY_READY_ROUTE_STRANDED');
+verify(array_keys($class::web_delivery_candidates($rows,'entered'))===['dep'],'ENTERED_REPLAYED');
+verify(array_keys($class::web_delivery_candidates($rows,null))===['dep'],'UNRELATED_CONTENT_DELIVERED');
+$cases['web_ready_route_recovery']='PASS';
 verify($class::home_impact_preview([])['purge']===true,'UNKNOWN_HOME_DEPENDENCIES_SKIPPED');
 verify($class::home_impact_preview([10],true)['purge']===true,'TAXONOMY_HOME_CHANGE_SKIPPED');
 verify($class::home_impact_preview([10],false)['purge']===true,'UNKNOWN_TYPE_HOME_CHANGE_SKIPPED');
