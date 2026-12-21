@@ -1,6 +1,6 @@
 /* City source listings: perfect circular cards across WPML/Elementor breakpoints. */
 :is(.elementor-45927,.elementor-68816,.elementor-68818,.elementor-68821,.elementor-68823,.elementor-68825)
- .elementor-element-95d1c9c {
+ :is(.elementor-element-95d1c9c,[data-mad4b-city-slot="card"]) {
  box-sizing:border-box!important;
  width:min(400px,100%)!important;
  max-width:100%!important;
@@ -20,10 +20,10 @@
 }
 @media(max-width:767px) {
  :is(.elementor-45927,.elementor-68816,.elementor-68818,.elementor-68821,.elementor-68823,.elementor-68825)
-  .elementor-element-95d1c9c { width:min(300px,100%)!important; }
+  :is(.elementor-element-95d1c9c,[data-mad4b-city-slot="card"]) { width:min(300px,100%)!important; }
 }
 :is(.elementor-45927,.elementor-68816,.elementor-68818,.elementor-68821,.elementor-68823,.elementor-68825)
- :is(.elementor-element-3b68b75,.elementor-element-402c8ca) {
+ :is(.elementor-element-3b68b75,:is(.elementor-element-402c8ca,[data-mad4b-city-slot="secondary_label"]),[data-mad4b-city-slot="primary_label"],[data-mad4b-city-slot="secondary_label"]) {
  position:static!important;
  inset:auto!important;
  transform:none!important;
@@ -35,12 +35,12 @@
  align-self:center!important;
 }
 :is(.elementor-45927,.elementor-68816,.elementor-68818,.elementor-68821,.elementor-68823,.elementor-68825)
- .elementor-element-3b68b75 { order:1!important; }
+ :is(.elementor-element-3b68b75,[data-mad4b-city-slot="primary_label"]) { order:1!important; }
 :is(.elementor-45927,.elementor-68816,.elementor-68818,.elementor-68821,.elementor-68823,.elementor-68825)
- .elementor-element-402c8ca { order:2!important; }
+ :is(.elementor-element-402c8ca,[data-mad4b-city-slot="secondary_label"]) { order:2!important; }
 /* Gate only city background images outside the actual screen/slider geometry.
    Unlike Swiper's active classes, this does not hide rightmost visible cards. */
-html.mad4b-city-geometry-lazy .elementor-element-95d1c9c:not(.mad4b-city-geometry-visible) {
+html.mad4b-city-geometry-lazy :is(.elementor-element-95d1c9c,[data-mad4b-city-slot="card"]):not(.mad4b-city-geometry-visible) {
  background-image:none!important;
 }
 /* Exactly one coherent travel-introduction block after the city carousel. */

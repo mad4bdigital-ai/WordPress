@@ -54,7 +54,7 @@
 }
 /* The injected banner has one extra 10px Elementor boxed-container gutter,
    absent in the native term card: align the visible image edges. */
-:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .jet-listing-grid__item .elementor-element-ee915da {
+:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .jet-listing-grid__item :is(.elementor-element-ee915da,[data-mad4b-banner-slot="attractions_card"]) {
   padding-inline:0!important;
 }
 @media(max-width:767px) {
@@ -74,13 +74,13 @@
 }
 
 /* Native JetEngine term-card text hierarchy, the same in each WPML locale. */
-:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 .elementor-element-46370df3 {
+:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 :is(.elementor-element-46370df3,[data-mad4b-banner-slot="attractions_surface"]) {
   justify-content:center!important;
   align-items:center!important;
   gap:12px!important;
   text-align:center;
 }
-:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 .elementor-element-85bc6bc {
+:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]) {
   display:flex!important;
   flex-direction:column!important;
   align-items:center!important;
@@ -97,7 +97,7 @@
 }
 :is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 .elementor-widget-heading,
 :is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 .elementor-widget-jet-listing-dynamic-field,
-:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 .elementor-element-85bc6bc > .elementor-widget {
+:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]) > .elementor-widget {
   margin:0!important;
   width:92%;
   flex:0 0 auto;
@@ -158,7 +158,7 @@
   font-size:clamp(22px,2.1vw,30px)!important;
 }
 @media(max-width:767px) {
- :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 .elementor-element-85bc6bc {
+ :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]) {
   width:min(300px,100%)!important;
  }
  :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-widget-call-to-action .elementor-cta__title {
@@ -169,8 +169,8 @@
 
 /* Critical: old Elementor templates absolutely positioned the title and count.
    Static flow is required for a stable reading order across all languages. */
-:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 :is(.elementor-element-f7cb621,.elementor-element-09f31a4),
-:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-f519f5d,.elementor-element-eba79f3) {
+:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 :is(.elementor-element-f7cb621,:is(.elementor-element-09f31a4,[data-mad4b-banner-slot="attractions_meta"]),[data-mad4b-banner-slot="attractions_title"],[data-mad4b-banner-slot="attractions_meta"]),
+:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-f519f5d,:is(.elementor-element-eba79f3,[data-mad4b-banner-slot="destinations_meta"]),[data-mad4b-banner-slot="destinations_title"],[data-mad4b-banner-slot="destinations_meta"]) {
  position:static!important;
  inset:auto!important;
  transform:none!important;
@@ -180,12 +180,12 @@
  flex:0 0 auto!important;
  text-align:center!important;
 }
-:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 .elementor-element-f7cb621,
-:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 .elementor-element-f519f5d {
+:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 :is(.elementor-element-f7cb621,[data-mad4b-banner-slot="attractions_title"]),
+:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-f519f5d,[data-mad4b-banner-slot="destinations_title"]) {
  order:1!important;
 }
-:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 .elementor-element-09f31a4,
-:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 .elementor-element-eba79f3 {
+:is(.elementor-element-78d62e0,[data-mad4b-banner-variant="attractions_400"]) .elementor-45938 :is(.elementor-element-09f31a4,[data-mad4b-banner-slot="attractions_meta"]),
+:is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .elementor-45929 :is(.elementor-element-eba79f3,[data-mad4b-banner-slot="destinations_meta"]) {
  order:2!important;
 }
 
@@ -196,7 +196,7 @@
    The base listing remains circular in related-destination archives. */
 /* A localized template with only one eligible term must still stretch
    to the same original homepage section width as other languages. */
-body .elementor-element-22e88af > .elementor-element-fa1b485 {
+body :is(.elementor-element-22e88af,[data-mad4b-banner-slot="banner_grid_parent"]) > :is(.elementor-element-fa1b485,[data-mad4b-banner-slot="banner_grid_child"]) {
  width:100%!important;
  max-width:100%!important;
  align-self:stretch!important;
@@ -216,7 +216,7 @@ body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400
  height:auto!important;
  min-height:0!important;
 }
-body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 .elementor-element-85bc6bc {
+body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]) {
  box-sizing:border-box!important;
  width:100%!important;
  max-width:100%!important;
@@ -227,7 +227,7 @@ body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400
  overflow:hidden!important;
  margin:0!important;
 }
-body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 .elementor-element-85bc6bc:before {
+body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]):before {
  border-radius:inherit;
 }
 body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-widget-call-to-action {
@@ -253,7 +253,7 @@ body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400
 }
 @media(max-width:767px){
  body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__items {max-width:100%!important;}
- body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 .elementor-element-85bc6bc {
+ body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 :is(.elementor-element-85bc6bc,[data-mad4b-banner-slot="destinations_surface"]) {
   aspect-ratio:1.55 / 1!important;
   border-radius:30px!important;
  }
@@ -267,7 +267,7 @@ body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400
 }
 /* Remove the shared listing's 48px top + 32px bottom item margins
    only in the home landscape layout, leaving other archives unchanged. */
-body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 .elementor-element-03d486d {
+body :is(.elementor-element-b51f7bd,[data-mad4b-banner-variant="destinations_400"]) .jet-listing-grid__item .elementor-45929 :is(.elementor-element-03d486d,[data-mad4b-banner-slot="destinations_cta"]) {
  margin:0!important;
  padding:0!important;
  height:auto!important;
