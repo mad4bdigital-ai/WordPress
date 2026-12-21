@@ -379,3 +379,6 @@ require_once __DIR__.'/modules/presentation/tour-sections/loader.php';
 // Native Elementor template integrity & cross-language drift audit/reconcile.
 require_once __DIR__.'/modules/operations/class-mad4b-elementor-template-integrity-v1.php';
 MAD4B_Elementor_Template_Integrity_V1::boot();
+
+// Native personalized Recommended Tours glue for JetEngine Data Stores, search intent & service-activation.
+require_once __DIR__.'/modules/presentation/recommended-tours-personalization.php';
