@@ -2019,6 +2019,38 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact marker successor 0.4.195 to 0.4.196. Full byte comparison confirms only the release marker changed; immutable archive facts and historical source hashes remain unchanged. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "6dbf61534bdf0af674427e50b0f615ff114c1a4a",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact marker successor 0.4.196 to 0.4.197. Full byte comparison confirms only the release marker changed; immutable archive facts and historical source hashes remain unchanged. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "4e0a728c3cf57c53b6bedf371b44070d75d83e32",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact marker successor 0.4.196 to 0.4.197. Full byte comparison confirms only the release marker changed; immutable archive facts and historical source hashes remain unchanged. No live acceptance or owner authority."
     }
   ]
 }
