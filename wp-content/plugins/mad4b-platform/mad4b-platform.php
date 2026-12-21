@@ -383,3 +383,6 @@ MAD4B_Elementor_Template_Integrity_V1::boot();
 
 // Native personalized Recommended Tours glue for JetEngine Data Stores, search intent & service-activation.
 require_once __DIR__.'/modules/presentation/recommended-tours-personalization.php';
+
+// Native owner for dynamic homepage section visibility (replaces 393-wayfa-dynamic-visibility.php).
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('393-wayfa-dynamic-visibility.php')) require_once __DIR__.'/modules/presentation/dynamic-home-visibility.php';
