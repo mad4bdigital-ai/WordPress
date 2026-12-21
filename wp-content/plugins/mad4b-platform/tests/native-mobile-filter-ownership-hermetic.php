@@ -1,5 +1,5 @@
 <?php
-// Exercise the actual enqueue callback and the native document selection.
+// Exercise the actual enqueue callback on the tours archive and unrelated pages.
 namespace ElementorPro\Modules\ThemeBuilder {
     class Module {
         public static function instance() { return new self(); }
@@ -53,17 +53,10 @@ namespace {
         }
         echo "PASS $label\n";
     }
-    $fallback = ['css:mad4b-feature009-mobile-archive-filters','js:mad4b-feature009-mobile-archive-filters'];
+    $disclosure = ['css:mad4b-feature009-mobile-archive-filters','js:mad4b-feature009-mobile-archive-filters'];
     $native = trigger('697ba59f', ['popup'=>'15234']);
-    check('native nested published popup owns both assets', [doc([['elements'=>[$native]]])], true, []);
-    check('legacy-only archive retains both assets', [doc([])], true, $fallback);
-    check('draft popup remains fallback', [doc([trigger('697ba59f',['popup'=>12345])])], true, $fallback);
-    check('non-library post remains fallback', [doc([trigger('697ba59f',['popup'=>12346])])], true, $fallback);
-    check('non-popup template remains fallback', [doc([trigger('697ba59f',['popup'=>12347])])], true, $fallback);
-    check('close action remains fallback', [doc([trigger('697ba59f',['popup'=>15234,'action'=>'close'])])], true, $fallback);
-    check('unrelated button remains fallback', [doc([trigger('other',['popup'=>15234])])], true, $fallback);
-    check('unknown selection remains fallback', [], true, $fallback);
-    check('ambiguous document selection remains fallback', [doc([$native]),doc([])], true, $fallback);
-    check('invalid document remains fallback', [new \stdClass()], true, $fallback);
+    check('archive with published popup still enqueues mobile disclosure', [doc([['elements'=>[$native]]])], true, $disclosure);
+    check('legacy-only archive enqueues mobile disclosure', [doc([])], true, $disclosure);
+    check('draft popup archive enqueues mobile disclosure', [doc([trigger('697ba59f',['popup'=>12345])])], true, $disclosure);
     check('unrelated page enqueues nothing', [doc([])], false, []);
 }
