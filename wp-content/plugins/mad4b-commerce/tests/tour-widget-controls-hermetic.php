@@ -8,7 +8,8 @@ namespace Elementor {
         public function start_controls_section($id,$args){}
         public function end_controls_section(){foreach($GLOBALS['hooks']['elementor/element/after_section_end']??[] as $fn)$fn($this);}
         public function add_control($id,$args){if(isset($this->controls[$id]))throw new \RuntimeException('duplicate control');$this->controls[$id]=$args;}
-        public function get_settings_for_display($key){return $this->settings[$key]??null;}
+        public function get_controls(){return $this->controls;}
+        public function get_settings_for_display($key=null){return $key===null?$this->settings:($this->settings[$key]??null);}
         public function add_render_attribute($scope,$key,$value){$this->attributes[$scope][$key]=$value;}
         public function fixture_controls(){$this->register_controls();}
         public function fixture_render(){ob_start();$this->render();return ob_get_clean();}
@@ -46,5 +47,24 @@ namespace {
     }
     $other->settings=['mad4b_date_role'=>'rates'];$render($other);
     check($other->attributes===[],'unrelated_render_untouched');
+    // Verify the native search control and rendered semantic marker, not merely source strings.
+    $search=new \Elementor\Widget_Base();$search->name='jet-ajax-search';
+    $register=$GLOBALS['hooks']['elementor/element/jet-ajax-search/section_search_form_settings/before_section_end']??[];
+    check(count($register)===1,'travel_date_control_owner');
+    foreach($register as $fn){$fn($search);$fn($search);}
+    check(array_keys($search->controls)===['mad4b_travel_date_enabled'],'travel_date_control_once');
+    check($search->controls['mad4b_travel_date_enabled']['default']==='' &&
+        $search->controls['mad4b_travel_date_enabled']['return_value']==='yes','travel_date_disabled_default');
+    $renders=$GLOBALS['hooks']['elementor/frontend/widget/before_render']??[];
+    foreach(['yes','no','',null] as $enabled){
+        $search->settings=$enabled===null?[]:['mad4b_travel_date_enabled'=>$enabled];
+        $search->attributes=[];
+        foreach($renders as $fn)$fn($search);
+        check(($search->attributes['_wrapper']['data-mad4b-travel-date-search']??null)===($enabled==='yes'?'1':null),
+            'travel_date_marker_'.($enabled===null?'absent':($enabled===''?'empty':$enabled)));
+    }
+    $other->attributes=[];$other->settings=['mad4b_travel_date_enabled'=>'yes'];
+    foreach($renders as $fn)$fn($other);
+    check($other->attributes===[],'travel_date_unrelated_widget_untouched');
     class FixtureForm6 {public static function bulk_shortcode(){return 'fixture-selection';}}
 }

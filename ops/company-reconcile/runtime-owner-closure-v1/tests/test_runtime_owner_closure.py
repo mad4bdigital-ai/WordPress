@@ -313,6 +313,10 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('PASS native_provider_delegation',result.stdout)
         self.assertIn('PASS date_control_once',result.stdout)
+        self.assertIn('PASS travel_date_control_once',result.stdout)
+        self.assertIn('PASS travel_date_marker_yes',result.stdout)
+        self.assertIn('PASS travel_date_marker_absent',result.stdout)
+        self.assertIn('PASS travel_date_unrelated_widget_untouched',result.stdout)
 
     def test_native_package_commercial_loader(self):
         fixture=COM/'tests/native-package-commercial-loader-hermetic.php'
