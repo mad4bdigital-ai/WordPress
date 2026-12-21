@@ -307,7 +307,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
     def test_native_tour_widget_controls_owner(self):
         module=COM/'modules/presentation/tour-widget-controls.php'
         self.assertEqual(hashlib.sha256(module.read_bytes()).hexdigest(),
-                         'd9d6f95887ae51d8a68f7aeec4b2d7bd7e37ea74f3e22c220720e97028fa0474')
+                         '0891a320e1abe672c59b29377b9cc47f16c763a7098210a08ee031a7072b5f84')
         fixture=COM/'tests/tour-widget-controls-hermetic.php'
         result=subprocess.run(['php',str(fixture)],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
@@ -317,6 +317,15 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
         self.assertIn('PASS travel_date_marker_yes',result.stdout)
         self.assertIn('PASS travel_date_marker_absent',result.stdout)
         self.assertIn('PASS travel_date_unrelated_widget_untouched',result.stdout)
+        self.assertIn('PASS rate_control_once',result.stdout)
+        self.assertIn('PASS rate_control_advanced_tab',result.stdout)
+        self.assertIn('PASS rate_marker_rate_listing',result.stdout)
+        self.assertIn('PASS rate_marker_price_row',result.stdout)
+        self.assertIn('PASS rate_marker_period_row',result.stdout)
+        self.assertIn('PASS rate_marker_requires_explicit_raw_setting',result.stdout)
+        self.assertIn('PASS rate_style_semantic_roles',result.stdout)
+        self.assertIn('PASS rate_style_skips_admin',result.stdout)
+        self.assertIn('PASS rate_style_skips_ajax',result.stdout)
 
     def test_native_package_commercial_loader(self):
         fixture=COM/'tests/native-package-commercial-loader-hermetic.php'
