@@ -33,6 +33,33 @@ final class RuntimeInventory {
         $this->filterDefinitionInspectorProvider = is_callable( $filterDefinitionInspectorProvider ) ? $filterDefinitionInspectorProvider : null;
     }
 
+    /**
+     * Presentation control metadata depends only on registered public
+     * taxonomies and verified provider bindings. Do not run the full WPML
+     * archive, JetEngine query or JetSmartFilters diagnostic inventory merely
+     * because Elementor constructs its control/style schema.
+     */
+    public function collectPresentationCatalog(): array {
+        $taxonomies = $this->taxonomies();
+        $topology = $this->topology();
+        $complete = !empty($taxonomies['availability']['available'])
+            && empty($taxonomies['completeness']['truncated'])
+            && !empty($topology['available'])
+            && empty($topology['truncated'])
+            && ($topology['scan_state']??null)==='complete';
+        $core = array(
+            'taxonomies'=>$taxonomies['items'],
+            'elementor_topology'=>array('bindings'=>(array)($topology['bindings']??array())),
+        );
+        return array(
+            'contract'=>'dfsb.presentation-catalog-inventory.v1',
+            'authorizing'=>false,'read_only'=>true,'profile_mutation'=>false,
+            'evidence_complete'=>$complete,
+            'snapshot_fingerprint'=>hash('sha256',$this->encode($core)),
+            'inventory'=>$core,
+        );
+    }
+
     public function collect(): array {
         $languagesResult = $this->languages();
         $postTypesResult = $this->postTypes( $languagesResult['items'], ! empty( $languagesResult['availability']['available'] ) );

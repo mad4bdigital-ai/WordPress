@@ -31,7 +31,11 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   if(defined('WP_CLI')&&WP_CLI){
    WP_CLI::add_command('mad4b cache-lifecycle pricing-acceptance',static function(){if(wp_get_environment_type()!=='staging')WP_CLI::error('STAGING_REQUIRED');require dirname(__DIR__).'/pricing-cache-acceptance.php';});
    WP_CLI::add_command('mad4b cache-lifecycle status',static function(){WP_CLI::line(wp_json_encode(self::status()));});
-   WP_CLI::add_command('mad4b cache-lifecycle drain',static function(){WP_CLI::line(wp_json_encode(self::drain_operator()));});
+   WP_CLI::add_command('mad4b cache-lifecycle drain',static function($args,$assoc){
+    $budget=filter_var($assoc['budget-seconds']??120,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if($budget===false)WP_CLI::error('INVALID_VERIFICATION_BUDGET');
+    WP_CLI::line(wp_json_encode(self::drain_operator($budget)));
+   },['synopsis'=>[['type'=>'assoc','name'=>'budget-seconds','optional'=>true,'description'=>'Wall time available to this explicit verifier; defaults to 120 seconds.']]]);
    WP_CLI::add_command('mad4b cache-lifecycle recover-objects',static function(){
     $result=self::recover_objects_for_operator();
     if(($result['state']??null)==='OPERATOR_CONTEXT_REQUIRED')WP_CLI::error('OPERATOR_CONTEXT_REQUIRED');
@@ -169,7 +173,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
  }
 
  /** Fair, read-only selection. Repeated failures back off instead of starving new revisions. */
- public static function select_due(array $rows,int $now,int $limit=12): array {
+ public static function select_due(array $rows,int $now,?int $limit=null): array {
   $eligible=[];
   foreach($rows as $key=>$row){
    if(!is_array($row)||($row['delivery_state']??null)==='READY'||!in_array(($row['state']??''),['PENDING_INVALIDATION','VERIFY_FAILED','TRANSPORT_RETRY','OBSERVED_NOT_CACHEABLE'],true))continue;
@@ -181,7 +185,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   usort($eligible,static fn($a,$b)=>[$a['checked'],$a['updated'],(string)$a['key']]
       <=>[$b['checked'],$b['updated'],(string)$b['key']]);
   $out=[];
-  foreach(array_slice($eligible,0,max(1,min(12,$limit))) as $item)
+  foreach($limit===null?$eligible:array_slice($eligible,0,max(0,$limit)) as $item)
    $out[$item['key']]=$item['row'];
   return $out;
  }
@@ -261,12 +265,53 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   $requested=$transport?max($base,min($cap,$prior*2)):$base;
   return min($cap,$remaining,$requested);
  }
- public static function drain(){return self::drain_with_budget(false);}
- public static function drain_operator(){
-  if(!defined('WP_CLI')||!WP_CLI)return ['state'=>'OPERATOR_CONTEXT_REQUIRED','purge_reissued'=>false];
-  return self::drain_with_budget(true);
+ /** Use observed successful HTTP latency, not failed timeout samples, for new routes.
+  * Recompute from the current ledger; exclude stale receipts and private/object records. */
+ public static function verification_baseline(array $rows,int $now,bool $operator):int {
+  $samples=[];
+  foreach($rows as $key=>$row){
+   if(!is_array($row)||str_starts_with((string)$key,'object:')||str_starts_with((string)$key,'object-delivery:'))continue;
+   if(($row['state']??null)!=='VERIFIED'||(int)($row['checked']??0)<$now-86400)continue;
+   $proof=$row['proof']??[];$ms=$proof['elapsed_ms']??null;
+   if((int)($proof['http']??0)!==200||!is_numeric($ms)||!is_finite((float)$ms)||(float)$ms<=0)continue;
+   $samples[]=(float)$ms;
+  }
+  if(!$samples)return $operator?15:3;
+  sort($samples,SORT_NUMERIC);
+  return max(1,(int)ceil($samples[(int)floor((count($samples)-1)*0.5)]/1000*1.5)+1);
  }
- private static function drain_with_budget(bool $operator){
+ /** Resource-aware wall budget. Cron reserves capacity for other native hooks;
+  * CLI can supply its own finite execution window. No fixed route-count cap. */
+ public static function verification_budget(bool $operator,int $phpLimit,int $cronLease,float $elapsed,int $operatorBudget=120):int {
+  $elapsed=max(0.0,$elapsed);
+  if($operator&&$phpLimit<=0)return max(0,$operatorBudget);
+  $available=$phpLimit>0?max(0.0,$phpLimit-$elapsed):max(0.0,$cronLease-$elapsed);
+  if($operator)return (int)floor(min(max(0,$operatorBudget),$available));
+  $available=min($available,max(0.0,$cronLease-$elapsed));
+  return max(0,(int)floor($available*0.60));
+ }
+ /** Do not spend a shorter timeout on a known slow route. A deferred route
+  * retains its original receipt/backoff and is eligible for an explicit
+  * worker with a larger time window. */
+ public static function planned_verification_timeout(array $row,int $baseline,int $remaining):int {
+  if($remaining<1)return 0;
+  $proof=is_array($row['proof']??null)?$row['proof']:[];
+  $prior=max(0,(int)($proof['timeout_seconds']??0));
+  $ms=$proof['elapsed_ms']??null;
+  $observed=is_numeric($ms)&&is_finite((float)$ms)&&(float)$ms>0?max(1,(int)ceil((float)$ms/1000*1.5)+1):0;
+  $retry=($row['state']??null)==='TRANSPORT_RETRY'||($proof['http']??null)===0;
+  $base=$observed>0&&!$retry?$observed:max(1,$baseline);
+  if($retry)$base=max($base,$observed,$prior+1);
+  if($remaining<$base)return 0;
+  $requested=$retry?max($base,min($remaining,$prior*2.0)):$base;
+  return (int)min($remaining,$requested);
+ }
+ public static function drain(){return self::drain_with_budget(false);}
+ public static function drain_operator(int $budget=120){
+  if(!defined('WP_CLI')||!WP_CLI)return ['state'=>'OPERATOR_CONTEXT_REQUIRED','purge_reissued'=>false];
+  return self::drain_with_budget(true,$budget);
+ }
+ private static function drain_with_budget(bool $operator,int $operatorBudget=120){
   // DB advisory lock is site-scoped and is released even on exceptions.
   if(MAD4B_Cache_Lifecycle_V1::ledger_connection(false)===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
   global $wpdb;$lock='mad4b_cache_'.substr(hash('sha256',ABSPATH),0,24);
@@ -275,20 +320,23 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
   try{
    $rows=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
    if($rows===null)return ['state'=>'LEDGER_UNAVAILABLE','purge_reissued'=>false];
-   // Verification is only advisory; Cron may need to run WooCommerce,
-   // Action Scheduler, Fluent Forms and other business hooks afterward.
-   // Preserve the Cron wall budget; an explicit CLI worker has its own budget.
-   // Both routes perform the same native revision-bound acknowledgement.
+   // Budget starts after lock/read and accounts for all earlier bootstrap
+   // and Cron hooks. The advisory verifier leaves capacity for business hooks.
    $started=microtime(true);
-   $max_routes=3;
-   $per_request_timeout_s=3;
-   $max_wall_s=12;
-   $timeout_cap=9;
-   if($operator){$max_routes=12;$per_request_timeout_s=15;$max_wall_s=120;$timeout_cap=30;}
-   $out['verification_budget']=['max_routes'=>$max_routes,
-     'per_request_timeout_seconds'=>$per_request_timeout_s,
-     'max_wall_seconds'=>$max_wall_s,'timeout_cap_seconds'=>$timeout_cap,'execution_context'=>$operator?'operator_cli':'cron'];
-   $pending=self::select_due(is_array($rows)?$rows:[],time(),$max_routes);
+   $elapsed=max(0.0,$started-(float)($_SERVER['REQUEST_TIME_FLOAT']??$started));
+   $phpLimit=max(0,(int)ini_get('max_execution_time'));
+   $cronLease=defined('WP_CRON_LOCK_TIMEOUT')?max(0,(int)WP_CRON_LOCK_TIMEOUT):60;
+   $max_wall_s=self::verification_budget($operator,$phpLimit,$cronLease,$elapsed,$operatorBudget);
+   $pending=self::select_due($rows,time());
+   $baseline=self::verification_baseline($rows,time(),$operator);
+   $out['verification_budget']=['max_routes'=>count($pending),'due_routes'=>count($pending),
+     'route_count_policy'=>'all_due_within_budget','per_request_timeout_seconds'=>$baseline,
+     'timeout_cap_seconds'=>max(0,$max_wall_s-2),
+     'baseline_timeout_seconds'=>$baseline,'max_wall_seconds'=>$max_wall_s,
+     'php_limit_seconds'=>$phpLimit,'cron_lock_seconds'=>$cronLease,
+     'bootstrap_elapsed_seconds'=>round($elapsed,3),'execution_context'=>$operator?'operator_cli':'cron'];
+   $out['timeout_budget_deferred']=0;
+   $out['invalid_route_skipped']=0;
    // First delivery is persisted and claimed outside this verification pass.
    // The verification timer must not issue another purge: failed or old
    // revisions can remain in the ledger for days. Repeating that action
@@ -300,9 +348,10 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
     // If transport timeout exceeds its configured deadline, defer the rest
     // without altering original cache invalidation or unverified receipts.
     $remaining=(int)floor($max_wall_s-(microtime(true)-$started)-2);
-    $timeout=self::verification_timeout($row,$per_request_timeout_s,$timeout_cap,$remaining);
-    if($timeout<1)break;
-    $url=$row['url']??'';if(!MAD4B_Cache_Lifecycle_V1::safe_url($url))continue;++$out['checked'];
+    if($remaining<1)break;
+    $timeout=self::planned_verification_timeout($row,$baseline,$remaining);
+    if($timeout<1){++$out['timeout_budget_deferred'];continue;}
+    $url=$row['url']??'';if(!MAD4B_Cache_Lifecycle_V1::safe_url($url)){++$out['invalid_route_skipped'];continue;}++$out['checked'];
     $request_started=microtime(true);
     $response=wp_remote_get($url,['timeout'=>$timeout,
       'redirection'=>0,'limit_response_size'=>1024,
@@ -326,7 +375,7 @@ final class MAD4B_Cache_Lifecycle_Control_V1 {
     else ++$out['stale_revision_skipped'];
    }
    $out['duration_ms']=round((microtime(true)-$started)*1000,1);
-   $out['budget_deferred']=max(0,count($pending)-$out['checked']);
+   $out['budget_deferred']=max(0,count($pending)-$out['checked']-$out['invalid_route_skipped']);
    $remaining=MAD4B_Cache_Lifecycle_V1::read_route_ledger();
    $out['remaining_unverified']=is_array($remaining)?count(array_filter($remaining,
      static fn($r,$k)=>!str_starts_with((string)$k,'object-delivery:')&&($r['state']??'')!=='VERIFIED',ARRAY_FILTER_USE_BOTH)):null;

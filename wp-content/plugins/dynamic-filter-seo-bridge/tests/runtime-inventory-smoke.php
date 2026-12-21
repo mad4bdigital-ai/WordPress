@@ -147,3 +147,29 @@ $profile['routes'][0]['query_id']='q120';
 $result=(new \DynamicFilterSEOBridge\Diagnostics\InventoryReconciler())->analyze($large,['late'=>$profile]);
 expect_true(in_array('profile_query_identity_collision',array_column($result['findings'],'code'),true),'collision beyond old display ceiling must block route');
 echo 'UNBOUNDED_RECONCILIATION_PASS'.PHP_EOL;
+
+
+ // Full catalog tokens/groups must agree with the lightweight projection while
+ // the projection must not invoke language, full query or filter diagnostics.
+ require_once dirname(__DIR__).'/includes/Presentation/InventoryContentCatalog.php';
+ $topologyFixture=['available'=>true,'scan_state'=>'complete','truncated'=>false,
+    'bindings'=>[['status'=>'verified','provider'=>'jet-engine','provider_query_id'=>'tours_query_archive',
+       'query_builder_custom_query_id'=>'tours_query_archive','query_builder_internal_id'=>'7','post_types'=>['tour']]]];
+ $providerCalls=0;
+ $forbidden=function()use(&$providerCalls){++$providerCalls;throw new RuntimeException('FULL_DIAGNOSTIC_IN_CONTROL_PATH');};
+ $projectionInventory=new RuntimeInventory($forbidden,$forbidden,fn()=>$topologyFixture,$forbidden);
+ $projection=$projectionInventory->collectPresentationCatalog();
+ expect_same(0,$providerCalls,'presentation catalog omits unrelated full diagnostics');
+ expect_same(true,$projection['evidence_complete'],'complete binding projection is cacheable');
+ expect_same(['taxonomies','elementor_topology'],array_keys($projection['inventory']),'exact catalog input scope');
+ $fullForCatalog=(new RuntimeInventory($queries,$languages,fn()=>$topologyFixture))->collect();
+ $catalog=new \DynamicFilterSEOBridge\Presentation\InventoryContentCatalog();
+ $profiles=['tour'=>['id'=>'tour','taxonomy_rules'=>['location_jet'=>['role'=>'location']]]];
+ $fullCatalog=$catalog->build($fullForCatalog,$profiles);
+ $narrowCatalog=$catalog->build($projection,$profiles);
+ expect_same($fullCatalog['tokens'],$narrowCatalog['tokens'],'all catalog tokens retained');
+ expect_same($fullCatalog['groups'],$narrowCatalog['groups'],'all catalog groups retained');
+ $pending=(new RuntimeInventory($forbidden,$forbidden,fn()=>['available'=>false,'truncated'=>true,'scan_state'=>'pending','bindings'=>[]],$forbidden))->collectPresentationCatalog();
+ expect_same(false,$pending['evidence_complete'],'pending topology never persisted as complete');
+ expect_same(0,$providerCalls,'pending catalog never triggers full diagnostics');
+ echo "PASS: narrow presentation catalog parity and no full diagnostic calls\n";
