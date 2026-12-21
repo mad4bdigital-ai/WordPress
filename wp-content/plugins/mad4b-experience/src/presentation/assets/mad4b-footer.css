@@ -364,7 +364,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
 
 /* Header social Icon List replicated in Footer, language-specific Elementor
  * widget; preserves the header's dynamic JetEngine social URL tags. */
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab {
   margin: 16px 0 0 !important;
   padding: 0 !important;
   width: auto !important;
@@ -372,7 +372,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   max-width: 100% !important;
   flex-grow: 0 !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-items {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-items {
   display: flex !important;
   flex-flow: row wrap !important;
   align-items: center !important;
@@ -382,7 +382,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   margin: 0 !important;
   list-style: none !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item {
   margin: 0 !important;
   padding: 0 !important;
   width: 42px !important;
@@ -396,8 +396,8 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   line-height: 1 !important;
   transition: background-color .18s, border-color .18s, transform .18s;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item > a,
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item > .elementor-icon-list-icon {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item > a,
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item > .elementor-icon-list-icon {
   display: inline-flex !important;
   width: 100% !important;
   height: 100% !important;
@@ -407,7 +407,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   margin: 0 !important;
   border-radius: inherit !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-icon {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-icon {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -415,14 +415,14 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   margin: 0 !important;
   color: #fff !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-icon :is(svg,i) {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-icon :is(svg,i) {
   color: inherit !important;
   fill: currentColor !important;
   width: 19px !important;
   height: 19px !important;
   font-size: 19px !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-text {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-text {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
@@ -432,20 +432,20 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item:is(:hover,:focus-within) {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item:is(:hover,:focus-within) {
   background: var(--e-global-color-accent, #B48A46) !important;
   border-color: var(--e-global-color-accent, #B48A46) !important;
   transform: translateY(-1px);
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item:is(:hover,:focus-within) .elementor-icon-list-icon {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item:is(:hover,:focus-within) .elementor-icon-list-icon {
   color: var(--e-global-color-primary, #102D40) !important;
 }
-.elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a:focus-visible {
+.elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab a:focus-visible {
   outline: 2px solid #fff !important;
   outline-offset: 3px !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .elementor-location-footer .mad4b-footer-root :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) .elementor-icon-list-item {transition: none !important;}
+  .elementor-location-footer .mad4b-footer-root .elementor-element-f7c09ab .elementor-icon-list-item {transition: none !important;}
 }
 
 /* Footer v2: a dedicated Elementor Social Channels column, plus company contact options. */
@@ -459,7 +459,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .wpml-ls-legacy-dr
     grid-template-columns: repeat(3,minmax(0,1fr)) !important;
   }
 }
-.elementor-location-footer .mad4b-footer-root .mad4b-footer-social :is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) {
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social .elementor-element-f7c09ab {
   margin: 0 !important;
 }
 .elementor-location-footer .mad4b-footer-root .mad4b-footer-social .elementor-icon-list-item:not(:has(a[href])) {
@@ -735,10 +735,10 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-head
 }
 /* Dynamic company source has no social profiles: hide empty heading and
    suppress the extra divider, without removing the WPML language control. */
-.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href])) > .elementor-widget-heading:first-child {
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(.elementor-element-f7c09ab a[href])) > .elementor-widget-heading:first-child {
   display: none !important;
 }
-.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href])) > .mad4b-footer-languages {
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(.elementor-element-f7c09ab a[href])) > .mad4b-footer-languages {
   margin: 0 !important;
   padding: 0 !important;
   border-top: 0 !important;
@@ -821,7 +821,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-head
     margin: 18px 0 0 !important;
     padding: 18px 0 0 !important;
   }
-  .elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href])) > .mad4b-footer-languages.e-con {
+  .elementor-location-footer .mad4b-footer-root .mad4b-footer-social:not(:has(.elementor-element-f7c09ab a[href])) > .mad4b-footer-languages.e-con {
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -929,7 +929,7 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-soci
   fill: currentColor !important;
 }
 /* Use a readable, consistent separation after the social-icon row. */
-.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href]) > .mad4b-footer-languages.e-con {
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social:has(.elementor-element-f7c09ab a[href]) > .mad4b-footer-languages.e-con {
   margin-block-start: 26px !important;
   padding-block-start: 18px !important;
   border-top: 1px solid rgba(255,255,255,.2) !important;
@@ -960,13 +960,13 @@ html[dir="rtl"] .elementor-location-footer .mad4b-footer-root .mad4b-footer-soci
 
 /* Footer v7: independent social/languages groups with visible breathing room.
    This changes only the nested language group's section rhythm; WPML control stays native. */
-.elementor-location-footer .mad4b-footer-root .mad4b-footer-social.e-con:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href]) > .mad4b-footer-languages.e-con {
+.elementor-location-footer .mad4b-footer-root .mad4b-footer-social.e-con:has(.elementor-element-f7c09ab a[href]) > .mad4b-footer-languages.e-con {
   margin-block-start: 32px !important;
   padding-block-start: 24px !important;
   border-block-start: 1px solid rgba(255,255,255,.23) !important;
 }
 @media (max-width:767px) {
-  .elementor-location-footer .mad4b-footer-root .mad4b-footer-social.e-con:has(:is(.elementor-element-f7c09ab,[data-mad4b-footer-slot="social_row"]) a[href]) > .mad4b-footer-languages.e-con {
+  .elementor-location-footer .mad4b-footer-root .mad4b-footer-social.e-con:has(.elementor-element-f7c09ab a[href]) > .mad4b-footer-languages.e-con {
     margin-block-start: 28px !important;
     padding-block-start: 22px !important;
   }
