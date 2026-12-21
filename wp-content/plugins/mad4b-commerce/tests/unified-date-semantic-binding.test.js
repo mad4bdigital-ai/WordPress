@@ -13,7 +13,7 @@ let count=0;
 function check(ok,name){assert.ok(ok,name);console.log('PASS '+name);count++;}
 check(!js.includes('46259')&&!js.includes('7631225e'),'no_fixed_filter_or_widget_id');
 check(!css.includes('7631225e')&&css.includes('[data-mad4b-travel-date-search]'),'semantic_search_css');
-check(js.includes('[data-mad4b-travel-date-search]')&&marker.includes("get_settings_for_display()")&&marker.includes("['mad4b_travel_date_enabled']")&&marker.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
+check(js.includes('[data-mad4b-travel-date-search]')&&controls.includes("get_settings_for_display()")&&controls.includes("['mad4b_travel_date_enabled']")&&controls.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
 check(controls.includes('mad4b_date_role')&&controls.includes('data-mad4b-date-role'),'date_role_owner');
 check(php.includes("'0.3.18.2'")&&php.includes("'0.4.8.3'"),'asset_cache_versions');
 check(css.includes('--e-global-color-primary')&&css.includes('--e-global-color-accent'),'local_kit_colors');

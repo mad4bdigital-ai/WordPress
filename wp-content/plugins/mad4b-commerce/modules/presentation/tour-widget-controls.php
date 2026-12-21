@@ -44,3 +44,21 @@ add_action('elementor/frontend/widget/before_render',static function($widget){
     $role=$widget->get_settings_for_display('mad4b_date_role');
     if(in_array($role,['native','rates'],true))$widget->add_render_attribute('_wrapper','data-mad4b-date-role',$role);
 });
+
+add_action('elementor/element/jet-ajax-search/section_search_form_settings/before_section_end',static function($element){
+    if(!class_exists('Elementor\\Controls_Manager'))return;
+    if(method_exists($element,'get_controls') && array_key_exists('mad4b_travel_date_enabled',(array)$element->get_controls()))return;
+    $element->add_control('mad4b_travel_date_enabled',[
+        'label'=>__('Enable travel date','mad4b-commerce'),
+        'type'=>\Elementor\Controls_Manager::SWITCHER,'label_on'=>'Yes','label_off'=>'No',
+        'return_value'=>'yes','default'=>'',
+        'description'=>__('Share the selected travel date with Tour Search, Archive Filters and booking enquiry.','mad4b-commerce'),
+    ]);
+},40);
+add_action('elementor/frontend/widget/before_render',static function($element){
+    if(!is_object($element)||$element->get_name()!=='jet-ajax-search')return;
+    $settings=$element->get_settings_for_display();
+    if(($settings['mad4b_travel_date_enabled']??'')==='yes'){
+        $element->add_render_attribute('_wrapper','data-mad4b-travel-date-search','1');
+    }
+},15);
