@@ -307,7 +307,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
     def test_native_tour_widget_controls_owner(self):
         module=COM/'modules/presentation/tour-widget-controls.php'
         self.assertEqual(hashlib.sha256(module.read_bytes()).hexdigest(),
-                         '9f194799b7ca90e38ad99d0b191ca7c4f14bbc835ed84a176d466e8f8011c2be')
+                         'd9d6f95887ae51d8a68f7aeec4b2d7bd7e37ea74f3e22c220720e97028fa0474')
         fixture=COM/'tests/tour-widget-controls-hermetic.php'
         result=subprocess.run(['php',str(fixture)],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)

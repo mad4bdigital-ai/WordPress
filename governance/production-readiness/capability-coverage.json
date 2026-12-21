@@ -38107,6 +38107,61 @@
       "needs_new_control": false,
       "review_rationale": "Align exact neutral DFSB supported version constant to 0.4.28 while retaining 0.4.25, 0.4.24 and 0.4.19 in the reviewed compatibility set; read and mutation certification policies remain unchanged.",
       "coverage_reuse_rationale": "Existing mapped controls remain binding; no live release authorization or new permission."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "c4e3d2971f654288f9a18f97e099033f4a6614a1",
+      "prior_source_blob_sha": "f4c34090ea063291aa68bc578d2212705e72ee4b",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refreshed verified Master package candidate pins (Age Occupancy, Commerce, Platform) in certified-providers.json. Verified exact source digests, cross-registry parity, and non-authorizing candidate status.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "1e254f365f0f7203dc809f55ef798bb4d76df753",
+      "prior_source_blob_sha": "8219e7d746df7744deeab839443f3555d4761911",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refreshed verified Master package candidate pins in cross-plugin-sources.json matching certified-providers.json and cross-plugin-source-matrix-contract.py.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "089754f0597d20d24207cb46d5808d7e6e176111",
+      "prior_source_blob_sha": "5e5c0cefb73f9ceb2e1c0ab4feb087b9cfd0997b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Only release version marker advances in mad4b-site-control-plane.php alongside refreshed package candidate manifests; verified by cross-plugin-source-matrix-contract.py.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

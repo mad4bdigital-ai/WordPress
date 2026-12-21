@@ -1915,6 +1915,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/result-count-observability-smoke.php"
     ]
   },
+  "d7192f8c379df842ffaef01b997827dc3fb101dc729b4bd2694f1beb1a9e0c47": {
+    "reason": "Reviewed native module wp-content/plugins/mad4b-platform/modules/presentation/recommended-tours-personalization.php with dependency classes [hook, provider_configuration]. Presentation-only personalization module gated by existing native loader boundaries with no unguarded public writes or booking authority. CI source review only; no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php"
+    ]
+  },
   "d86efb6a9e5eccdfcd2a9b3951c9b7d444d374f422b355f260637acdf2883114": {
     "reason": "Reviewed native module mad4b-native-pricing-save-proof-v1.php (mad4b_native_pricing_save_proof_v1::append) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
