@@ -1,0 +1,21 @@
+{
+  "contract": "mad4b.journey-css-portability-successor-exact-source-review.v1",
+  "source_path": "wp-content/plugins/mad4b-site-control-plane/assets/tour-highlights-v1.css",
+  "historical_source_blob_sha": "401abb40348c332f9f2a2d62ea4ba042fb5e4259",
+  "historical_source_review": "docs/release-coverage/pr814-tour-highlights-css-semantic-slots-successor-20261221.json",
+  "historical_source_review_sha256": "fc464c56394f38a2256a69475cab3c8657de54e2f6ff31925f2115427b64ca52",
+  "successor_source_commit": "64c9722ed1927b0853c3e5518762248c49220f9b",
+  "current_source_blob_sha": "1b51dbc2329b96ba5da21f8e3899d03befe3e5b9",
+  "current_source_sha256": "28594a8136e90da3ddd122cf76571c1f550ced65b60b18f49e9373bf1ed7c071",
+  "current_source_bytes": 34037,
+  "authorizing": false,
+  "production_authorized": false,
+  "original313_signed_receipts_issued": false,
+  "live_evidence_required": true,
+  "no_editorial_source_mutation": true,
+  "regression_tests": [
+    "tests/test_tour_highlights_css_semantic_slots.py",
+    "tests/test_tour_highlights_source_delta.py"
+  ],
+  "review_summary": "Additive CI-only CSS successor from the preserved semantic-slots source review. It keeps the exact legacy baseline fallback, adds only semantic class selectors produced by the current renderer and migration, and removes the unsupported data-mad4b-highlights-slot dependency. Saved Elementor settings, visual acceptance, live-site behavior, and Production authorization remain unverified."
+}
