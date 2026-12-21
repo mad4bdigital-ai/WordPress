@@ -130,6 +130,32 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
     }
 
     /**
+     * An isolated section owns a direct countries grid and only its presentation
+     * widgets. A nested/mixed ancestor must be retained and traversed instead.
+     */
+    function mad4b_dest_activation_is_isolated_countries_section_v1(array $node, array $query_ids): bool {
+        if (!in_array($node['elType'] ?? '', ['container', 'section', 'column'], true)) {
+            return false;
+        }
+        $has_grid = false;
+        foreach ((array) ($node['elements'] ?? []) as $child) {
+            if (!is_array($child)) {
+                return false;
+            }
+            $type = $child['widgetType'] ?? '';
+            if ($type === 'jet-listing-grid'
+                && mad4b_dest_activation_node_has_home_countries_grid_v1($child, $query_ids)) {
+                $has_grid = true;
+                continue;
+            }
+            if (!in_array($type, ['heading', 'spacer', 'divider'], true) || !empty($child['elements'])) {
+                return false;
+            }
+        }
+        return $has_grid;
+    }
+
+    /**
      * Checks whether an Elementor Library template post contains the
      * `mad4b_home_active_countries` grid (memoized per template ID).
      */
@@ -149,12 +175,11 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
         if (!is_array($decoded)) {
             return $tpl_cache[$template_id] = false;
         }
-        foreach ($decoded as $root_node) {
-            if (is_array($root_node) && mad4b_dest_activation_node_has_home_countries_grid_v1($root_node, $query_ids)) {
-                return $tpl_cache[$template_id] = true;
-            }
-        }
-        return $tpl_cache[$template_id] = false;
+        // A template may include multiple unrelated sections. Hide the embedding
+        // widget only when the complete template is an isolated countries section.
+        return $tpl_cache[$template_id] = count($decoded) === 1
+            && is_array($decoded[0] ?? null)
+            && mad4b_dest_activation_is_isolated_countries_section_v1($decoded[0], $query_ids);
     }
 
     /**
@@ -475,20 +500,14 @@ if (!function_exists('mad4b_jsf_dest_is_active_v1')) {
                     }
                 }
 
-                // Prune any direct section/container that owns the `mad4b_home_active_countries` grid.
-                if (($el_type === 'container' || $el_type === 'section')
+                // Prune only an isolated countries section, not an ancestor with siblings.
+                if (mad4b_dest_activation_is_isolated_countries_section_v1($item, $query_ids)) {
+                    continue;
+                }
+                // Mixed containers keep other widgets; remove only the matching countries grid.
+                if ($widget_type === 'jet-listing-grid'
                     && mad4b_dest_activation_node_has_home_countries_grid_v1($item, $query_ids)) {
-                    // Only prune at the narrowest container that contains the heading + grid (no unrelated sibling templates/sections).
-                    $has_other_templates = false;
-                    foreach ((array) ($item['elements'] ?? []) as $ch) {
-                        if (is_array($ch) && ($ch['widgetType'] ?? '') === 'shortcode') {
-                            $has_other_templates = true;
-                            break;
-                        }
-                    }
-                    if (!$has_other_templates) {
-                        continue;
-                    }
+                    continue;
                 }
 
                 if (!empty($item['elements']) && is_array($item['elements'])) {
