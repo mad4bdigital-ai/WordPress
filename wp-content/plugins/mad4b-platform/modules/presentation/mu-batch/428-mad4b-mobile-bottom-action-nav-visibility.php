@@ -24,7 +24,7 @@ add_action('wp_head', static function (): void {
     outside its ready dock while that one-time portal is still pending.
     Keep the original inquiry button accessible if the portal JS fails. */
  body.post-type-archive-tours-and-activities
- .elementor-element:has(.mad4b-archive-price-value):not([data-mad4b-dock-mounted="viewport"])
+ .mad4b-archive-dock:not([data-mad4b-dock-mounted])
  .mad4b-archive-price-value {
    visibility:hidden!important;
    pointer-events:none!important;
