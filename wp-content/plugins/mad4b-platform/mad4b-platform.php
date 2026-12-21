@@ -50,6 +50,7 @@ require_once __DIR__.'/modules/presentation/mad4b-destination-demand-rank-v1.php
 require_once __DIR__.'/modules/presentation/secondary-listing-delivery-guard.php';
 require_once __DIR__.'/modules/presentation/navigation-lazy-listings.php';
 require_once __DIR__.'/modules/presentation/elementor-sticky-lifecycle.php';
+require_once __DIR__.'/modules/presentation/tenant-runtime-guards.php';
 // Preserve the existing early MU owner, but cover ordinary plugin deployments.
 add_action('plugins_loaded', static function (): void {
     if (!function_exists('jet_engine') || function_exists('mad4b_secondary_grid_lazy_eligible')) return;
