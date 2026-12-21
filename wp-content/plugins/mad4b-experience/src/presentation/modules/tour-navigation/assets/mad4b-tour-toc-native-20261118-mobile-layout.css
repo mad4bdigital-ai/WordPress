@@ -23,7 +23,7 @@ body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__group a
 body.single-tours-and-activities .mad4b-tour-toc-native [hidden]{display:none!important}
 body.single-tours-and-activities .mad4b-tour-section-anchor {scroll-margin-top:96px}
 @media (min-width:768px) {
- body.single-tours-and-activities .elementor-element-b29a19b.elementor-widget-mad4b-tour-contents {display:none!important}
+ body.single-tours-and-activities :is(.elementor-element-b29a19b,[data-mad4b-toc-slot="mobile_hidden"]).elementor-widget-mad4b-tour-contents {display:none!important}
 }
 @media (max-width:767px){
  body.single-tours-and-activities .mad4b-tour-toc-native .mad4b-tour-toc__drawer>summary{min-height:48px}
