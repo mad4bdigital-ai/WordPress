@@ -38236,6 +38236,61 @@
       "review_rationale": "Exact source compatibility-only successor admits DFSB 0.4.29 and preserves all four previously supported numeric releases. The upstream candidate's only behavior changes are read-only presentation catalog projections, and the existing native adapter calls remain unchanged. Reject unknown versions and preserve the shared write certification and journal gates. No live package, mutation, or production authority.",
       "coverage_reuse_rationale": "Existing MCP, provider and execution controls remain binding; no new operation or production authorization is added.",
       "execution_note": "On isolated exact candidate source, 14 consumer tests and 17 source contract checks passed. VPS PHP read fixture passed 153 checks each on 0.4.19 and 0.4.29; native reversible writer passed on all five reviewed releases and rejected 0.4.30. Final GitHub CI and independent owner approval remain required."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "6ede73d6636fa62a5d547cd326998de62abac352",
+      "prior_source_blob_sha": "c4e3d2971f654288f9a18f97e099033f4a6614a1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refreshed verified Master package candidate pins (mad4b-cache-lifecycle 1.0.37, mad4b-commerce 0.1.46, mad4b-platform 0.2.80) from signed release ce1dfd449f07bd264991d48a8d5cacdf3f438465 in certified-providers.json. Verified exact archive and native manifest digests and non-authorizing candidate status.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "09a4aac5bd93cd25023b9b0a3f9d8921a0c01e2e",
+      "prior_source_blob_sha": "1e254f365f0f7203dc809f55ef798bb4d76df753",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refreshed verified Master package candidate pins (mad4b-cache-lifecycle 1.0.37, mad4b-commerce 0.1.46, mad4b-platform 0.2.80) from signed release ce1dfd449f07bd264991d48a8d5cacdf3f438465 in cross-plugin-sources.json matching certified-providers.json and cross-plugin-source-matrix-contract.py.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d67095118b007b6e2aaf7ff47e72301f1bb0f609",
+      "prior_source_blob_sha": "089754f0597d20d24207cb46d5808d7e6e176111",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Bumped MAD4B Site Control Plane version header and MAD4B_SCP_VERSION constant from 0.4.196 to 0.4.197 for the refreshed Master package candidate pin update.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {
