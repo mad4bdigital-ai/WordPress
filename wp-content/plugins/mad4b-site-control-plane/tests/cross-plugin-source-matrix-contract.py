@@ -183,10 +183,10 @@ for slug in ('mad4b-platform','mad4b-commerce'):
         "manifest": "ec3f617c1d624c8289f1f0a955cb32e831819fe49bba914479e8e30e565333fa"
       },
       "mad4b-platform": {
-        "version": "0.2.80",
-        "source": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
-        "archive": "c5abb961a39ae3299d8d7f530f5975d61a1b95f8a051632fa33c110e3b2e5469",
-        "manifest": "fde6389c836f14b2b8d5fc99a839ce074f9ea862640e10f12c4955e6e2f326aa"
+        "version": "0.2.82",
+        "source": "f78b65ff6f78e9ccc0439edf1c84ea302c322b36",
+        "archive": "5e84dea71e61f829196189f19015ab76025080a023e9ad403eb5856dec187bd0",
+        "manifest": "8eb73f53249ee631c73baf0290807edc72c0f5c56aeff355d9a39e97b044a43b"
       }
     }
     pin=pins[slug]

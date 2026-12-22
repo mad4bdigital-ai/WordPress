@@ -38367,7 +38367,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
-      "source_blob_sha": "be8e17dd0e3c3c5863de0aa338870aef2c5df01c",
+      "source_blob_sha": "5c0ae9c528356aca96ddd38b0e6da689ed8f6560",
       "prior_source_blob_sha": "de67573a98f0cbc21e25fc12e194df588282f0f8",
       "control_ids": [
         "MCP-01",
@@ -38377,7 +38377,7 @@
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/portable-readonly-cross-tenant-runtime.php"
       ],
-      "review_rationale": "CI-only exact source review for PR #1321 (defer portable user lookup and align provider isolation/read-only connection). No live acceptance or owner authority.",
+      "review_rationale": "Refresh mad4b-platform pin to signed f78b65ff6f release asset (0.2.82) to restore verify_first_party_package_contracts alignment with origin/master.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,

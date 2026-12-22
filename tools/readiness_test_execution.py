@@ -258,6 +258,7 @@ STANDALONE_PHP_REGRESSIONS = frozenset((
     "tests/readiness-core-web-vitals-rest-cron-hermetic.php",
     "tests/provider-field-intelligence-site-readonly-php74-hermetic.php",
     "tests/readiness-native-cron-ownership-hermetic.php",
+    "wp-content/plugins/mad4b-site-control-plane/tests/portable-readonly-cross-tenant-runtime.php",
     # Exact independently inspected offline WordPress source fixtures: native
     # Server catalog isolation, Origin research evidence-only stubs, and
     # Firecrawl route/SSRF denials. No live provider HTTP, site writes, grants
@@ -859,6 +860,7 @@ EXACT_STANDALONE_RECEIPTS = {
     'wp-content/plugins/mad4b-site-control-plane/tests/native-update-routing-runtime.php': ('NATIVE_UPDATE_ROUTING_PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/acceptance-target-runtime.php': ('acceptance target runtime smoke: PASS',),
     'wp-content/plugins/mad4b-site-control-plane/tests/context-write-mount-runtime.php': ('mad4b.site-control-plane.context-write-mount.runtime.v6: PASS',),
+    'wp-content/plugins/mad4b-site-control-plane/tests/portable-readonly-cross-tenant-runtime.php': ('mad4b.portable-readonly.cross-tenant.foreign: PASS',),
     'tests/mad4b-native-option-field-type-hermetic.php': ('PASS 22 typed option field, dependency and visibility cases',),
     'tests/mad4b-destination-route-normalization-hermetic.php': (
         'PASS decoded Arabic', 'PASS encoded Arabic', 'PASS mixed encoding',
