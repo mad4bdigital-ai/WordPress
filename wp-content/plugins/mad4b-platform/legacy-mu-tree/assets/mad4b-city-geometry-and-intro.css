@@ -91,20 +91,21 @@ html[dir=rtl] .mad4b-home-unified-intro { direction:rtl; }
 }
 
 /* Keep the homepage hero search bar and CTA row inside the overflow-clipped hero
-   across desktop and tablet viewports so ETG/ARE/Wayfa share identical geometry
-   and the search bar is never sliced by e991bc9 overflow:hidden or the bottom divider. */
+   across desktop, tablet, and all WPML-translated hero template IDs so ETG/ARE/Wayfa
+   share identical geometry and the search bar is never sliced by e991bc9
+   overflow:hidden or the bottom shape divider. */
 @media (min-width:768px) {
-  body.home .elementor-41727 .elementor-element.elementor-element-e991bc9 {
+  body.home .elementor .elementor-element.elementor-element-e991bc9 {
     --padding-bottom:24px!important;
     padding-bottom:24px!important;
   }
-  body.home .elementor-41727 .elementor-element.elementor-element-ec12a89 {
+  body.home .elementor .elementor-element.elementor-element-ec12a89 {
     --position:relative!important;
     position:relative!important;
     inset:auto!important;
     transform:none!important;
   }
-  body.home .elementor-41727 .elementor-element.elementor-element-d75607d {
+  body.home .elementor .elementor-element.elementor-element-d75607d {
     --margin-bottom:0px!important;
     margin-bottom:0!important;
     position:relative!important;
