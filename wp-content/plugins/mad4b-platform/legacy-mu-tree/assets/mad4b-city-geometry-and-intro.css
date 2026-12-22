@@ -82,3 +82,10 @@ html[dir=rtl] .mad4b-home-unified-intro { direction:rtl; }
  .mad4b-home-unified-intro p { font-size:15px!important; line-height:1.7!important; }
 }
 
+/* Collapse empty home intro wrappers so blank templates do not reserve dead vertical space. */
+.mad4b-home-unified-intro:has(> .e-con-inner:empty),
+.elementor-widget-template:has(> .elementor-widget-container > .elementor-template > .elementor > .mad4b-home-unified-intro > .e-con-inner:empty) {
+ display:none!important;
+ padding:0!important;
+ margin:0!important;
+}

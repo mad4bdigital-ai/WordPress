@@ -19,13 +19,21 @@ add_action('wp_head',static function():void {
     if(!$home)return;
 ?>
 <style id="mad4b-governorate-scenic-label-v1" data-no-optimize="1">
-/* Only the existing Top Cities home widget, never tour/gallery or archive cards. */
-body.home .mad4b-role-top-cities-listing
+/* Only the existing Top Cities home widget, never tour/gallery or archive cards.
+ * Respect circle_center card mode so labels are never pushed into the clipped circular corner. */
+html:not(:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"])) body.home .mad4b-role-top-cities-listing
  .jet-listing-grid__item .mad4b-role-scenic-label-container {
   justify-content:flex-end!important;
   align-items:flex-start!important;
   gap:5px!important;
   padding:0 13px 13px!important;
+}
+html:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"]) body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item .mad4b-role-scenic-label-container {
+  justify-content:center!important;
+  align-items:center!important;
+  gap:6px!important;
+  padding:16px!important;
 }
 /* Eliminate the two wide mid-frame strips supplied by listing defaults. */
 body.home .mad4b-role-top-cities-listing
@@ -35,12 +43,20 @@ body.home .mad4b-role-top-cities-listing
   width:max-content!important;
   max-width:min(86%,300px)!important;
   min-width:0!important;
-  align-self:flex-start!important;
   margin:0!important;
   flex:0 0 auto!important;
   padding:0!important;
-  text-align:start!important;
   z-index:2;
+}
+html:not(:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"])) body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item :is(.mad4b-role-scenic-title,.mad4b-role-scenic-count) {
+  align-self:flex-start!important;
+  text-align:start!important;
+}
+html:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"]) body.home .mad4b-role-top-cities-listing
+ .jet-listing-grid__item :is(.mad4b-role-scenic-title,.mad4b-role-scenic-count) {
+  align-self:center!important;
+  text-align:center!important;
 }
 /* Compact translucent surface only behind text; no full-image gradient. */
 body.home .mad4b-role-top-cities-listing
@@ -89,8 +105,11 @@ body.home .mad4b-role-top-cities-listing
 }
 /* Respect logical start in RTL and smaller screens without obscuring the hero. */
 @media(max-width:767px) {
- body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container {
+ html:not(:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"])) body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container {
   padding:0 10px 10px!important;gap:4px!important;
+ }
+ html:has(#mad4b-scenic-card-modes-v1[data-shape="circle_center"]) body.home .mad4b-role-top-cities-listing .jet-listing-grid__item .mad4b-role-scenic-label-container {
+  padding:16px!important;gap:5px!important;
  }
  body.home .mad4b-role-top-cities-listing .mad4b-role-scenic-title .jet-listing-dynamic-link__link {
   padding:5px 9px!important;min-height:32px!important;
