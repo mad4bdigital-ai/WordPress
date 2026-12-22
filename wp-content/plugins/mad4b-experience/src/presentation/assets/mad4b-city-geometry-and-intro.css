@@ -127,3 +127,11 @@ html.mad4b-city-geometry-lazy :is([data-mad4b-city-slot="card"]):not(.mad4b-city
 @media (max-width:767px) {
   :is([data-mad4b-city-slot="card"]) { width:min(300px,100%)!important; }
 }
+
+/* Collapse empty home intro wrappers so blank templates do not reserve dead vertical space. */
+.mad4b-home-unified-intro:has(> .e-con-inner:empty),
+.elementor-widget-template:has(> .elementor-widget-container > .elementor-template > .elementor > .mad4b-home-unified-intro > .e-con-inner:empty) {
+ display:none!important;
+ padding:0!important;
+ margin:0!important;
+}
