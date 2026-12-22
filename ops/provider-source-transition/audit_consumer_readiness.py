@@ -33,11 +33,12 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
     if "MAD4B_SCP_DFSB_Adapter::supports_neutral_version(DFSB_VERSION)" not in write_source:
         raise ValueError("expected shared neutral compatibility contract missing: write adapter version")
     legacy_write_version = legacy_read_version
+    recent_version = matched(r"const\s+RECENT_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "recent read adapter version")
     prior_version = matched(r"const\s+PRIOR_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "prior read adapter version")
     previous_version = matched(r"const\s+PREVIOUS_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "previous read adapter version")
     historical_version = matched(r"const\s+HISTORICAL_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "historical read adapter version")
     earliest_version = matched(r"const\s+EARLIEST_SUPPORTED_VERSION\s*=\s*'([^']+)'", read_source, "earliest read adapter version")
-    if "array( self::SUPPORTED_VERSION, self::PRIOR_SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION, self::HISTORICAL_SUPPORTED_VERSION, self::EARLIEST_SUPPORTED_VERSION )" not in read_source:
+    if "array( self::SUPPORTED_VERSION, self::RECENT_SUPPORTED_VERSION, self::PRIOR_SUPPORTED_VERSION, self::PREVIOUS_SUPPORTED_VERSION, self::HISTORICAL_SUPPORTED_VERSION, self::EARLIEST_SUPPORTED_VERSION )" not in read_source:
         raise ValueError("expected explicit shared neutral compatibility set missing")
     canonical_version = matched(
         r"define\s*\(\s*'DFSB_VERSION'\s*,\s*'([^']+)'",
@@ -92,8 +93,8 @@ def audit(read_source, write_source, plugin_source, registry, skills, mirror, so
         "legacy_option_mirror_present": legacy_shadow,
         "legacy_read_abilities": read_abilities,
         "legacy_write_abilities": write_abilities,
-        "legacy_read_version_compatible": bool(aliases and canonical_version in (legacy_read_version, prior_version, previous_version, historical_version, earliest_version)),
-        "legacy_write_version_compatible": bool(aliases and canonical_version in (legacy_write_version, prior_version, previous_version, historical_version, earliest_version)),
+        "legacy_read_version_compatible": bool(aliases and canonical_version in (legacy_read_version, recent_version, prior_version, previous_version, historical_version, earliest_version)),
+        "legacy_write_version_compatible": bool(aliases and canonical_version in (legacy_write_version, recent_version, prior_version, previous_version, historical_version, earliest_version)),
         "safe_to_cutover": False,
         "new_write_authority": False,
         "source_only_audit": True,

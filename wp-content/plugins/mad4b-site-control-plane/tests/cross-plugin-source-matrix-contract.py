@@ -177,10 +177,10 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
     pins={
       "mad4b-commerce": {
-        "version": "0.1.46",
-        "source": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
-        "archive": "5784b092b9245cdeaecb3d08f7642615e2afa6dcee2d2a958e781f1a8035f949",
-        "manifest": "61ab5260adec3502c0bb7150a32b29da43a49be3304750f0b5627be4f06d10d1"
+        "version": "0.1.47",
+        "source": "ce95eae20c5d0f5c20f1b4c8e2eb11c002ea9549",
+        "archive": "6880e77a296bd9d1337c4a83e21761eabc955787622d8a11a731ff83899b588b",
+        "manifest": "ec3f617c1d624c8289f1f0a955cb32e831819fe49bba914479e8e30e565333fa"
       },
       "mad4b-platform": {
         "version": "0.2.80",

@@ -119,11 +119,11 @@ namespace {
   &&count($names['admin'])===0,
   'DFSB exposes only read abilities, never independent Brand/SEO/Elementor writes');
  $status=$a->status();
- $reviewedVersions=['0.4.29','0.4.28','0.4.25','0.4.24','0.4.19'];
+ $reviewedVersions=['0.4.30','0.4.29','0.4.28','0.4.25','0.4.24','0.4.19'];
  dfsb_check($status['supported_neutral_versions']===$reviewedVersions,'status retains exact reviewed version set');
  foreach($reviewedVersions as $version)
   dfsb_check($c::supports_neutral_version($version),'reviewed exact version '.$version.' retained');
- foreach(['0.4.26','0.4.27','0.4.30','0.4.29-dev','',null] as $version)
+ foreach(['0.4.26','0.4.27','0.4.31','0.4.30-dev','',null] as $version)
   dfsb_check(!$c::supports_neutral_version($version),'unreviewed version not admitted: '.(string)$version);
 
  dfsb_check($status['authority_mode']==='read_only_non_authorizing'
