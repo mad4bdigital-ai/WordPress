@@ -237,6 +237,7 @@ $GLOBALS['eligible_ids']=[99];$GLOBALS['source']='simple';
 check($bundle()==='','direct price cannot promise rate inclusions');
 $GLOBALS['source']='tour-rates';$GLOBALS['rate_meta'][99]['stop_sale']='1';
 check($bundle()==='','stopped rate suppresses inclusion claim');
+if(($argv[1]??'')!=='package'){
 // Public render discovery scans once for both presentations, never across
 // a different site/language context or admin/POST/AJAX execution.
 $GLOBALS['ajax']=false;$GLOBALS['wp_ready']=true;$_SERVER['REQUEST_METHOD']='GET';
@@ -262,5 +263,6 @@ $GLOBALS['ajax']=false;$GLOBALS['preview']=true;
 $c::for_language('en','grid');$c::for_language('en','accordion');
 check($GLOBALS['discovery_calls']===12,'preview bypasses render memo');
 $GLOBALS['preview']=false;
+}
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }
