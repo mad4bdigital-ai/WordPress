@@ -2051,6 +2051,54 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact marker successor 0.4.196 to 0.4.197. Full byte comparison confirms only the release marker changed; immutable archive facts and historical source hashes remain unchanged. No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "a1174cc6be9f2f547087c77bc131720306e3cbbc",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact marker successor 0.4.197 to 0.4.198 for PR #1316 (mad4b-commerce 0.1.47 pin refresh and DFSB 0.4.30 adapter compatibility). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "3fa51e306306dbd759115f10e8330ccb6e37e8dc",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact marker successor 0.4.197 to 0.4.198 for PR #1316 (mad4b-commerce 0.1.47 pin refresh and DFSB 0.4.30 adapter compatibility). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "84377a69944c7d6b7978a922e0751978f4faf257",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact marker successor 0.4.197 to 0.4.198 for PR #1316 (mad4b-commerce 0.1.47 pin refresh and DFSB 0.4.30 adapter compatibility). No live acceptance or owner authority."
     }
   ]
 }
