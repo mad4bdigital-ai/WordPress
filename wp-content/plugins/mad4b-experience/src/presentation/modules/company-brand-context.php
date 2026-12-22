@@ -239,12 +239,16 @@ function company_brand_same_origin(array $a,array $b):bool {
 }
 /** Normalize legacy URL-formatted option fields without rewriting stored data. */
 function company_brand_normalize_option_media(array $values):array {
- static $cache=[];$key=hash('sha256',wp_json_encode([$values,get_option('home')]));if(isset($cache[$key]))return $cache[$key];
+ // The option filter runs for every consumer. Reuse the exact last input before any serialization or media lookup.
+ static $last=null;
+ $home=get_option('home');$blog=get_current_blog_id();
+ if($last!==null&&$last['home']===$home&&$last['blog']===$blog&&$last['input']===$values)return $last['output'];
+ $input=$values;
  $fields=['home_page_header_image','tour_search_header_image','continents_archive_header_image','countries_archive_header_image','cities_archive_header_image','location_archive_header_image','attraction_archive_header_image','tours_archive_header_image','properties_archive_header_image','units_archive_header_image','transportations_archive_header_image','transportations_companies_archive_header_image','dmcs_archive_header_image','drivers_archive_header_image','jops_archive_header_image','guides_archive_header_image','company_about_customization','review_hero_image'];
  foreach($fields as$field){if(!isset($values[$field]))continue;$url=company_brand_media_url($values[$field]);if($url!=='')$values[$field]=$url;}
  $gallery=$values['review_gellery_slider']??null;
  if(is_string($gallery)&&strlen($gallery)<65536){$parts=explode(',',$gallery);foreach($parts as&$part){$url=company_brand_media_url(trim($part));if($url!=='')$part=$url;}unset($part);$values['review_gellery_slider']=implode(',',$parts);}
- $cache[$key]=$values;return $values;
+ $last=['home'=>$home,'blog'=>$blog,'input'=>$input,'output'=>$values];return $values;
 }
 add_filter('option_look-and-feel',static function($value){return is_array($value)?company_brand_normalize_option_media($value):$value;},15);
 }
