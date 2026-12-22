@@ -203,8 +203,8 @@
       "plugin_file": "mad4b-commerce/mad4b-commerce.php",
       "provider_id": "mad4b-commerce",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "ce1dfd449f07bd264991d48a8d5cacdf3f438465",
-      "candidate_artifact_version": "0.1.46",
+      "candidate_source_commit_sha": "ce95eae20c5d0f5c20f1b4c8e2eb11c002ea9549",
+      "candidate_artifact_version": "0.1.47",
       "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
@@ -216,8 +216,8 @@
         "production"
       ],
       "production_promotion_attestation": "",
-      "candidate_archive_sha256": "5784b092b9245cdeaecb3d08f7642615e2afa6dcee2d2a958e781f1a8035f949",
-      "candidate_archive_manifest_sha256": "61ab5260adec3502c0bb7150a32b29da43a49be3304750f0b5627be4f06d10d1"
+      "candidate_archive_sha256": "6880e77a296bd9d1337c4a83e21761eabc955787622d8a11a731ff83899b588b",
+      "candidate_archive_manifest_sha256": "ec3f617c1d624c8289f1f0a955cb32e831819fe49bba914479e8e30e565333fa"
     },
     {
       "id": "mad4b-cache-lifecycle",
