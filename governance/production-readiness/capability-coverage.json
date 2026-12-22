@@ -38367,7 +38367,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
-      "source_blob_sha": "5c0ae9c528356aca96ddd38b0e6da689ed8f6560",
+      "source_blob_sha": "1a692cba9f1066242d36b978a6e20f1c2ff35cb4",
       "prior_source_blob_sha": "de67573a98f0cbc21e25fc12e194df588282f0f8",
       "control_ids": [
         "MCP-01",
@@ -38377,7 +38377,7 @@
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/portable-readonly-cross-tenant-runtime.php"
       ],
-      "review_rationale": "Refresh mad4b-platform pin to signed f78b65ff6f release asset (0.2.82) to restore verify_first_party_package_contracts alignment with origin/master.",
+      "review_rationale": "Refresh mad4b-platform (0.2.82, f78b65ff6f) and mad4b-commerce (0.1.48, 990d9993f7) pins to signed release assets to restore verify_first_party_package_contracts alignment with origin/master.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -38439,7 +38439,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
-      "source_blob_sha": "048326facefb242a7d9cc72542a2108a23b7fab7",
+      "source_blob_sha": "49be85bf08790a383abef9ec460f401fada0754e",
       "prior_source_blob_sha": "1d3794e6dd1dde208645d72a8f92dd49ae28b3a2",
       "control_ids": [
         "UPDATES-01",
@@ -38450,7 +38450,7 @@
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
       ],
-      "review_rationale": "Refresh mad4b-platform source matrix pin to signed f78b65ff6f release asset (0.2.82) for PR #1321 CI alignment with origin/master. No live acceptance or owner authority.",
+      "review_rationale": "Refresh mad4b-platform (0.2.82, f78b65ff6f) and mad4b-commerce (0.1.48, 990d9993f7) pins to signed release assets to restore verify_first_party_package_contracts alignment with origin/master.",
       "owner_role": "Technical CI-only source review",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
