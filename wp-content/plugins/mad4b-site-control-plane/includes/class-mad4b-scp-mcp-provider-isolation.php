@@ -94,6 +94,7 @@ final class MAD4B_SCP_MCP_Provider_Isolation {
 	private static $internal_rest_materialization_state = array();
 	private static $suppressed_server_callbacks = array();
 	private static $staging_autoconfig_evaluated = false;
+	private static $staging_autoconfig_pending = false;
 	private static $staging_autoconfig_applied = false;
 	private static $staging_autoconfig_blocker = '';
 	private static $staging_autoconfig_source = 'none';
@@ -132,6 +133,22 @@ final class MAD4B_SCP_MCP_Provider_Isolation {
 
 	private static function bootstrap_governed_staging() {
 		if ( self::$staging_autoconfig_evaluated ) return;
+		if ( class_exists( 'MAD4B_SCP_Portable_Readonly_Connection' )
+			&& method_exists( 'MAD4B_SCP_Portable_Readonly_Connection', 'bootstrap_pending' )
+			&& MAD4B_SCP_Portable_Readonly_Connection::bootstrap_pending() ) {
+			if ( ! function_exists( 'add_action' ) ) {
+				self::$staging_autoconfig_evaluated = true;
+				self::$staging_autoconfig_blocker = 'plugins_loaded_hook_unavailable';
+				return;
+			}
+			if ( ! self::$staging_autoconfig_pending ) {
+				self::$staging_autoconfig_pending = true;
+				// Portable bootstrap is queued at PHP_INT_MIN; evaluate isolation only
+				// after its administrator subjects have been bound.
+				add_action( 'plugins_loaded', array( __CLASS__, 'complete_deferred_staging_bootstrap' ), PHP_INT_MIN + 1 );
+			}
+			return;
+		}
 		self::$staging_autoconfig_evaluated = true;
 
 		$environment = self::policy_environment();
@@ -195,6 +212,11 @@ final class MAD4B_SCP_MCP_Provider_Isolation {
 
 		self::$staging_autoconfig_applied = true;
 		self::$staging_autoconfig_blocker = '';
+	}
+
+	public static function complete_deferred_staging_bootstrap() {
+		self::$staging_autoconfig_pending = false;
+		self::bootstrap_governed_staging();
 	}
 
 	private static function policy_environment() {

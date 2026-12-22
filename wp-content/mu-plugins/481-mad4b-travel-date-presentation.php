@@ -147,6 +147,7 @@ add_filter('jet-engine/query-builder/types/posts-query/args',static function($ar
 },75,2);
 add_action('elementor/element/jet-ajax-search/section_search_form_settings/before_section_end',static function($element) {
     if(!class_exists('Elementor\Controls_Manager'))return;
+    if(method_exists($element,'get_controls') && array_key_exists('mad4b_travel_date_enabled',(array)$element->get_controls()))return;
     $element->add_control('mad4b_travel_date_enabled',[
         'label'=>__('Enable travel date','mad4b-commerce'),
         'type'=>\Elementor\Controls_Manager::SWITCHER,'label_on'=>'Yes','label_off'=>'No',

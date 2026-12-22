@@ -135,3 +135,46 @@ html.mad4b-city-geometry-lazy :is([data-mad4b-city-slot="card"]):not(.mad4b-city
  padding:0!important;
  margin:0!important;
 }
+
+/* Keep the homepage hero search bar and CTA row inside the overflow-clipped hero
+   across desktop, tablet, and all translated hero templates using semantic selectors
+   so the search bar is never sliced by hero overflow:hidden or the bottom divider. */
+@media (min-width:768px) {
+  body.home .elementor .e-con:has(> .elementor-shape-bottom):has(.elementor-widget-jet-ajax-search) {
+    --padding-bottom:24px!important;
+    padding-bottom:24px!important;
+  }
+  body.home .elementor .e-con:has(> .elementor-shape-bottom):has(.elementor-widget-jet-ajax-search) .e-con:has(> .elementor-widget-button):not(:has(.elementor-widget-jet-ajax-search)) {
+    --position:relative!important;
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+  }
+  body.home .elementor .e-con:has(> .elementor-shape-bottom):has(.elementor-widget-jet-ajax-search) .e-con:has(.elementor-widget-jet-ajax-search):not(:has(> .elementor-shape-bottom)) {
+    --margin-bottom:0px!important;
+    margin-bottom:0!important;
+    position:relative!important;
+    z-index:3!important;
+  }
+}
+
+/* Constrain JetSearch submit button icon dimensions across all brand themes
+   so inline SVG magnifying-glass icons never overflow the hero search pill. */
+.jet-ajax-search__submit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  line-height: 1 !important;
+}
+.jet-ajax-search__submit svg {
+  width: 16px !important;
+  height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  flex: 0 0 16px !important;
+}
+.jet-ajax-search__submit i {
+  font-size: 16px !important;
+  line-height: 1 !important;
+}

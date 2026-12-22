@@ -19,13 +19,16 @@ namespace Elementor {
 }
 namespace {
     define('ABSPATH','/fixture/');
+    define('MAD4B_COMMERCE_RUNTIME_ENABLED',true);
     $GLOBALS['hooks']=[];
-    function add_action($hook,$callback,$priority=10){$GLOBALS['hooks'][$hook][]=$callback;}
+    function add_action($hook,$callback,$priority=10,$accepted_args=1){$GLOBALS['hooks'][$hook][]=$callback;}
+    function add_filter($hook,$callback,$priority=10,$accepted_args=1){return add_action($hook,$callback,$priority,$accepted_args);}
     function __($value,$domain){return $value;}
     function is_admin(){return $GLOBALS['fixture_admin']??false;}
     function wp_doing_ajax(){return $GLOBALS['fixture_ajax']??false;}
     function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
     require dirname(__DIR__).'/modules/presentation/tour-widget-controls.php';
+    require dirname(__DIR__,4).'/wp-content/mu-plugins/481-mad4b-travel-date-presentation.php';
     $manager=new class {public array $widgets=[];public function register($w){$this->widgets[$w->get_name()]=$w;}};
     foreach($GLOBALS['hooks']['elementor/widgets/register'] as $fn)$fn($manager);
     check(array_keys($manager->widgets)===['mad4b-extra-all'],'native_registration');
@@ -54,11 +57,14 @@ namespace {
     // Verify the native search control and rendered semantic marker, not merely source strings.
     $search=new \Elementor\Widget_Base();$search->name='jet-ajax-search';
     $register=$GLOBALS['hooks']['elementor/element/jet-ajax-search/section_search_form_settings/before_section_end']??[];
-    check(count($register)===1,'travel_date_control_owner');
+    check(count($register)===2,'commerce_and_mu_travel_date_callbacks_loaded');
     foreach($register as $fn){$fn($search);$fn($search);}
     check(array_keys($search->controls)===['mad4b_travel_date_enabled'],'travel_date_control_once');
     check($search->controls['mad4b_travel_date_enabled']['default']==='' &&
         $search->controls['mad4b_travel_date_enabled']['return_value']==='yes','travel_date_disabled_default');
+    $reverseSearch=new \Elementor\Widget_Base();$reverseSearch->name='jet-ajax-search';
+    foreach(array_reverse($register) as $fn)$fn($reverseSearch);
+    check(array_keys($reverseSearch->controls)===['mad4b_travel_date_enabled'],'travel_date_control_once_when_callback_order_reverses');
     $renders=$GLOBALS['hooks']['elementor/frontend/widget/before_render']??[];
     foreach(['yes','no','',null] as $enabled){
         $search->settings=$enabled===null?[]:['mad4b_travel_date_enabled'=>$enabled];
