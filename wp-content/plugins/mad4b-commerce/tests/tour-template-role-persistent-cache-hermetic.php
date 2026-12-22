@@ -29,6 +29,8 @@ function add_action($h,$callback,$priority=10,$args=1){$GLOBALS['actions'][$h][]
 require __DIR__.'/../modules/presentation/company-runtime-capability-contract-v1.php';
 function check($v,$label){if(!$v){fwrite(STDERR,"FAIL $label\n");exit(1);}echo "PASS $label\n";}
 $c='MAD4B_Company_Runtime_Capability_Contract_V1';
+check(count($GLOBALS['actions'])===0,'capability inventory loads without side-effect hooks');
+$c::register_tour_template_graph_invalidation();
 check($c::tour_template_role('content')===101 && $GLOBALS['queries']===1,'native generic discovery');
 check($c::tour_template_role('content')===101 && $GLOBALS['queries']===1,'same request memo');
 $group='mad4b_tour_role_graph_v1'; $GLOBALS['language']='fr';

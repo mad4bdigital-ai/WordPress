@@ -63,7 +63,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         // Reuse only generic, visitor-independent discovery across requests.
         // Native per-tour conditions and editorial/mutation requests remain fresh.
         $group='mad4b_tour_role_graph_v1';
-        $persistent=$key!==null && $tourContext===0
+        $persistent=self::$tour_graph_observers_registered && $key!==null && $tourContext===0
             && function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache()
             && function_exists('is_user_logged_in') && !is_user_logged_in()
             && !isset($_GET['elementor-preview']) && !isset($_GET['preview_id']) && !isset($_GET['preview'])
@@ -179,6 +179,23 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         foreach($matches as $kind=>$ids)
             if(count($ids)===1)$result[$kind]=(int)reset($ids);
         return $finish($result);
+    }
+
+    private static $tour_graph_observers_registered=false;
+
+    /** The Tour Layout owner explicitly admits persistent discovery invalidation. */
+    public static function register_tour_template_graph_invalidation():void {
+        if(self::$tour_graph_observers_registered||!function_exists('add_action'))return;
+        self::$tour_graph_observers_registered=true;
+        foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook){
+            add_action($hook,static function($metaId,$postId,$name){
+                if(in_array($name,['_elementor_data','_elementor_conditions','_elementor_template_type'],true))
+                    self::invalidate_tour_template_graph();
+            },100,3);
+        }
+        add_action('wpml_after_save_post',static function($postId){
+            if(get_post_type($postId)==='elementor_library')self::invalidate_tour_template_graph();
+        },100,1);
     }
 
     public static function invalidate_tour_template_graph():void {
@@ -631,18 +648,4 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 }
-}
-
-// Elementor metadata changes do not always advance the posts cache epoch.
-if(function_exists('add_action')){
-    foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook){
-        add_action($hook,static function($metaId,$postId,$name){
-            if(in_array($name,['_elementor_data','_elementor_conditions','_elementor_template_type'],true))
-                MAD4B_Company_Runtime_Capability_Contract_V1::invalidate_tour_template_graph();
-        },100,3);
-    }
-    add_action('wpml_after_save_post',static function($postId){
-        if(get_post_type($postId)==='elementor_library')
-            MAD4B_Company_Runtime_Capability_Contract_V1::invalidate_tour_template_graph();
-    },100,1);
 }
