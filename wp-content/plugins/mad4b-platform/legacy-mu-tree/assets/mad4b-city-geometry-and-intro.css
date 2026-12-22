@@ -111,3 +111,24 @@ html[dir=rtl] .mad4b-home-unified-intro { direction:rtl; }
     z-index:3!important;
   }
 }
+
+/* Constrain JetSearch submit button icon dimensions across all brand themes
+   so inline SVG magnifying-glass icons never overflow the hero search pill. */
+.jet-ajax-search__submit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  line-height: 1 !important;
+}
+.jet-ajax-search__submit svg {
+  width: 16px !important;
+  height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  flex: 0 0 16px !important;
+}
+.jet-ajax-search__submit i {
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
