@@ -18,14 +18,16 @@ if ( ! is_file( $mad4b_seo_readmore_module ) ) {
 add_action(
 	'plugins_loaded',
 	static function () use ( $mad4b_seo_readmore_module ): void {
-		$is_staging = function_exists( 'wp_get_environment_type' ) && 'staging' === wp_get_environment_type();
-
-		if ( ! $is_staging && function_exists( 'home_url' ) ) {
-			$site_host  = strtolower( (string) parse_url( home_url( '/' ), PHP_URL_HOST ) );
-			$is_staging = 'staging.egypttourgates.com' === $site_host;
+		$site_host = '';
+		if ( function_exists( 'home_url' ) ) {
+			$site_host = (string) parse_url( home_url( '/' ), PHP_URL_HOST );
 		}
 
-		if ( ! $is_staging ) {
+		if ( '' === $site_host && ! empty( $_SERVER['HTTP_HOST'] ) ) {
+			$site_host = (string) parse_url( 'http://' . (string) $_SERVER['HTTP_HOST'], PHP_URL_HOST );
+		}
+
+		if ( 'staging.egypttourgates.com' !== strtolower( $site_host ) ) {
 			return;
 		}
 
