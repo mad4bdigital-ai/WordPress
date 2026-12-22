@@ -2083,6 +2083,38 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact marker successor 0.4.197 to 0.4.198 for PR #1316 (mad4b-commerce 0.1.47 pin refresh and DFSB 0.4.30 adapter compatibility). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "483458f48fa8f8f83e93b207035fa814c91d4ee4",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.198 to 0.4.199 for PR #1321 (JetSearch icon sizing and Control Plane runtime alignment). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "a4659c26029cd17b920a99104b46f97f46c5455d",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.198 to 0.4.199 for PR #1321 (JetSearch icon sizing and Control Plane runtime alignment). No live acceptance or owner authority."
     }
   ]
 }
