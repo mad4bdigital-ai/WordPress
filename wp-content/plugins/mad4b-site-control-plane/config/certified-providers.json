@@ -959,7 +959,7 @@
         "tests/rate-matrix-admin-boundary-hermetic.php": "fce8461c97b7c69d9d88a43e19f21f85faf8d754335d18b3dc78aa5c6dcb1828",
         "tests/rate-planner-cost-coverage-contract.php": "6ac4608c68297a6be20b89f0f70534a5252c4f9be3731e00360b1913ab6c72c5",
         "tests/tour-cost-dynamic-pricing-hermetic.php": "42ae4eae5b76700475416b929b224640bf095a6a1b4bdc646de4dc1216e0b04a",
-        "tests/tour-widget-controls-hermetic.php": "031f008b2e435baccc1400d9116c8f61f5d3dfccf4eebb3c8b02da76598a692a",
+        "tests/tour-widget-controls-hermetic.php": "a6da479157e2fc00d694f8214667f260e83606dffdf03ee7318facd45dda3859",
         "tests/travel-neutral-consumer-runtime.php": "f1f56b987090fef6aa6b45632091bff8bf8caca4299ec1910aeb32ec0ba158cd",
         "tests/unified-date-semantic-binding.test.js": "78636eebbaf641b825de83bf6db1f533ad616ba123ab9f951feb7656a1d12985",
         "tools/enable-existing-accommodation-types.php": "2ffe474ab6da99e89c325db08b3f28d6c1b06e027c5c3fb548a28652b0fb34f8"

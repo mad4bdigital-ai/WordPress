@@ -15,10 +15,11 @@ final class MAD4B_SCP_Portable_Readonly_Connection {
 	const READ_SCOPE = 'mad4b:read';
 
 	private static $bootstrapped = false;
+	private static $bootstrap_pending = false;
 	private static $status = array();
 
 	public static function bootstrap() {
-		if ( self::$bootstrapped ) return self::$status;
+		if ( self::$bootstrapped || self::$bootstrap_pending ) return self::$status;
 		self::$bootstrapped = true;
 
 		$environment = function_exists( 'wp_get_environment_type' ) ? sanitize_key( (string) wp_get_environment_type() ) : 'unknown';
@@ -116,6 +117,18 @@ final class MAD4B_SCP_Portable_Readonly_Connection {
 			}
 		}
 
+		// WP_User_Query must not run while WordPress is still loading plugins.
+		// Keep the read-only connection pending until its administrator subjects
+		// can be resolved safely, then complete bootstrap exactly once.
+		if ( function_exists( 'did_action' ) && did_action( 'plugins_loaded' ) < 1 ) {
+			if ( ! function_exists( 'add_action' ) ) return self::block( 'plugins_loaded_hook_unavailable' );
+			self::$bootstrapped = false;
+			self::$bootstrap_pending = true;
+			self::$status['blocker'] = 'portable_admin_subject_lookup_waiting_for_plugins_loaded';
+			add_action( 'plugins_loaded', array( __CLASS__, 'complete_deferred_bootstrap' ), PHP_INT_MIN );
+			return self::$status;
+		}
+
 		$user_ids = self::administrator_user_ids();
 		if ( empty( $user_ids ) ) return self::block( 'portable_admin_subject_unavailable' );
 		$primary_user_id = (int) reset( $user_ids );
@@ -151,6 +164,19 @@ final class MAD4B_SCP_Portable_Readonly_Connection {
 		self::$status['primary_user_id'] = $primary_user_id;
 		self::$status['blocker'] = '';
 		return self::$status;
+	}
+
+	public static function complete_deferred_bootstrap() {
+		if ( ! self::$bootstrap_pending ) return self::$status;
+		if ( function_exists( 'did_action' ) && did_action( 'plugins_loaded' ) < 1 ) return self::$status;
+		self::$bootstrap_pending = false;
+		self::$bootstrapped = false;
+		self::$status = array();
+		return self::bootstrap();
+	}
+
+	public static function bootstrap_pending() {
+		return self::$bootstrap_pending;
 	}
 
 	public static function status() {
