@@ -12,7 +12,9 @@ namespace DynamicFilterSEOBridge\Elementor;
  */
 final class ArchiveHeroPreset {
     const MARKER_CLASS = 'etg-dfsb-archive-hero';
+    const NEUTRAL_MARKER_CLASS = 'dfsb-archive-hero';
     const DISABLE_CLASS = 'etg-dfsb-background-off';
+    const NEUTRAL_DISABLE_CLASS = 'dfsb-background-off';
 
     private $presentation;
     public function __construct(?\DynamicFilterSEOBridge\Presentation\PresentationResolver $presentation = null) {
@@ -76,7 +78,7 @@ final class ArchiveHeroPreset {
     public function invalidateDisplayCache($element): void {
         if (!is_object($element)) { return; }
         $raw = self::rawSettings($element);
-        if (!self::hasClass($raw, self::MARKER_CLASS) && !self::hasClass($raw, self::DISABLE_CLASS)) { return; }
+        if (!self::hasClass($raw, self::NEUTRAL_MARKER_CLASS) && !self::hasClass($raw, self::MARKER_CLASS) && !self::hasClass($raw, self::NEUTRAL_DISABLE_CLASS) && !self::hasClass($raw, self::DISABLE_CLASS)) { return; }
 
         $class = new \ReflectionObject($element);
         while ($class) {
@@ -125,14 +127,14 @@ final class ArchiveHeroPreset {
             if (array_key_exists($key, $raw)) { $display[$key] = $raw[$key]; }
         }
 
-        if (self::hasClass($raw, self::DISABLE_CLASS)) {
+        if (self::hasClass($raw, self::NEUTRAL_DISABLE_CLASS) || self::hasClass($raw, self::DISABLE_CLASS)) {
             $display['etg_dfsb_background_mode'] = 'off';
             $display['__etg_dfsb_background_origin'] = 'archive_background_off';
             $display['__etg_dfsb_background_scope'] = 'container';
             return $display;
         }
 
-        $marked = self::hasClass($raw, self::MARKER_CLASS);
+        $marked = self::hasClass($raw, self::NEUTRAL_MARKER_CLASS) || self::hasClass($raw, self::MARKER_CLASS);
         $hasSavedMode = array_key_exists('etg_dfsb_background_mode', $raw);
         $mode = sanitize_key((string)($hasSavedMode ? $raw['etg_dfsb_background_mode'] : ($display['etg_dfsb_background_mode'] ?? 'off')));
         $origin = 'explicit';

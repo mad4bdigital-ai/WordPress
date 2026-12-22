@@ -51,12 +51,16 @@ trait LiveBindingTrait {
         if (!$this->etgLiveEnabled()) { return ''; }
         $id = trim($id);
         if ('' === $id) { return ''; }
-        $attribute = 'slot' === $kind ? 'data-etg-dfsb-slot' : 'data-etg-dfsb-token';
+        $neutral_attr = 'slot' === $kind ? 'data-dfsb-slot' : 'data-dfsb-token';
+        $legacy_attr = 'slot' === $kind ? 'data-etg-dfsb-slot' : 'data-etg-dfsb-token';
         $group = $this->etgLiveGroup();
         if ('' === $group) { $group = 'auto'; }
-        $attrs = ' ' . $attribute . '="' . esc_attr($id) . '" data-etg-dfsb-group="' . esc_attr($group) . '"';
+        $attrs = ' ' . $neutral_attr . '="' . esc_attr($id) . '" data-dfsb-group="' . esc_attr($group) . '"'
+            . ' ' . $legacy_attr . '="' . esc_attr($id) . '" data-etg-dfsb-group="' . esc_attr($group) . '"';
         $fallback = trim(wp_strip_all_tags($fallback));
-        if ('' !== $fallback) { $attrs .= ' data-etg-dfsb-fallback="' . esc_attr($fallback) . '"'; }
+        if ('' !== $fallback) {
+            $attrs .= ' data-dfsb-fallback="' . esc_attr($fallback) . '" data-etg-dfsb-fallback="' . esc_attr($fallback) . '"';
+        }
         return $attrs;
     }
 }

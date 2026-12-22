@@ -44,17 +44,34 @@ final class Shared_Tour_Rate_Presentation_Binding_v1 {
   $locale=is_array($language)?($language['language_code']??''):'';
   return self::for_language((string)$locale,$mode);
  }
+ // Only public GET rendering after WordPress has resolved the request may reuse
+ // discovery. No persistent cache, admin/AJAX/REST/write-context reuse, or
+ // price/eligibility caching. Keep site and both language contexts isolated.
+ private static function render_memo_key(string $locale):?string {
+  if(($_SERVER['REQUEST_METHOD']??'')!=='GET'||is_admin()||wp_doing_ajax()
+     ||(defined('REST_REQUEST')&&REST_REQUEST)||!did_action('wp')||is_user_logged_in()
+     ||is_preview()||is_customize_preview())return null;
+  return serialize([get_current_blog_id(),$locale,(string)apply_filters('wpml_current_language',null)]);
+ }
  public static function for_language(string $locale,string $mode):?array {
   if(!in_array($mode,['grid','accordion'],true))return null;
+  static $memo=[];
+  $key=self::render_memo_key($locale);
+  if($key!==null&&array_key_exists($key,$memo))return $memo[$key][$mode];
   $ids=get_posts(['post_type'=>'elementor_library','post_status'=>'publish','fields'=>'ids','posts_per_page'=>-1,'suppress_filters'=>true,'meta_query'=>[['key'=>'_elementor_data','value'=>'tour_rates_accordion','compare'=>'LIKE']]]);
-  $matches=[];
+  $matches=['grid'=>[],'accordion'=>[]];
   foreach(array_unique(array_map('intval',$ids)) as $id){
    $lang=apply_filters('wpml_post_language_details',null,$id);
    if($locale!==''&&(!is_array($lang)||($lang['language_code']??'')!==$locale))continue;
    $binding=self::template($id);
-   if($binding!==null&&isset($binding['bindings'][$mode]))$matches[]=$binding['bindings'][$mode];
+   foreach(['grid','accordion'] as $view){
+    if($binding!==null&&isset($binding['bindings'][$view]))$matches[$view][]=$binding['bindings'][$view];
+   }
   }
-  return count($matches)===1?$matches[0]:null;
+  $resolved=[];
+  foreach($matches as $view=>$rows)$resolved[$view]=count($rows)===1?$rows[0]:null;
+  if($key!==null)$memo[$key]=$resolved;
+  return $resolved[$mode];
  }
  public static function matches_listing_query($query,string $locale):bool {
   if(!is_object($query)||($query->query_id??'')!=='tour_rates'||($query->query_type??'')!=='posts')return false;

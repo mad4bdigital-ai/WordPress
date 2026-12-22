@@ -1119,6 +1119,15 @@
       "tests/group-plugins/integration/native-price-provider.php"
     ]
   },
+  "82f6e92ff87123d03d95b961ad67f7e60845cde7170a1ce004474de3f1864a80": {
+    "reason": "Exact source review of the DFSB entrypoint signature for PR #1315. The entrypoint diff advances only the plugin header, DFSB_VERSION, and DFSB_ASSET_VERSION from 0.4.29 to 0.4.30; hooks, lifecycle, and permissions are unchanged. Supporting edits add neutral read-only compatibility aliases (data-dfsb-token/slot/group/fallback, dfsb-archive-hero, dfsb-background-off) alongside legacy attributes/classes. Exact-head native boot lifecycle, first-party runtime binding, and isolated build identity fixtures passed. Source/fixture review only, not owner attestation, runtime certification, or release authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-release-boot-authority.php",
+      "tests/dfsb-first-party-runtime-binding.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
+    ]
+  },
   "84f95b4a15da44860e661ee55aee5aa910b8bf1e4ce080cc0a5f0e66ac66e508": {
     "reason": "Reviewed native pricing admin module 007-mad4b-stay-price-layers-admin.php (mad4b_stay_layers_admin_v1::save_rate) ported in commit 4047521728 with dependency classes [field_storage]. Preserves existing admin capability checks, scoped field/option storage, and native loader boundaries without introducing unguarded public writes. Verified by hermetic native pricing admin loader fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
