@@ -454,6 +454,7 @@ final class MAD4B_Tour_Layout_Control_V1 {
   wp_safe_redirect(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-layout&updated='.($changed?'1':'unchanged')));exit;
  }
  static function init():void {
+  if(method_exists('MAD4B_Company_Runtime_Capability_Contract_V1','register_tour_template_graph_invalidation'))MAD4B_Company_Runtime_Capability_Contract_V1::register_tour_template_graph_invalidation();
   add_filter('jet-engine/meta-boxes/raw-fields',[__CLASS__,'fields'],30);
   add_action('admin_init',[__CLASS__,'register_box'],100);
   add_action('admin_init',static function(){if(current_user_can('manage_options'))MAD4B_Tour_Layout_Control_V1::ensure_photo_focus_schema();},102);
