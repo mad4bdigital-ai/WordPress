@@ -38429,7 +38429,7 @@
         "PLATFORM-01"
       ],
       "regression_tests": [
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/portable-readonly-cross-tenant-runtime.php"
       ],
       "review_rationale": "CI-only version header bump 0.4.198 to 0.4.199 for PR #1321. No live acceptance or owner authority.",
       "owner_role": "Technical CI-only source review",
