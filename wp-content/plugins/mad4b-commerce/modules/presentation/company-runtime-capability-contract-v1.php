@@ -60,8 +60,28 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
             && function_exists('get_current_blog_id')&&function_exists('wp_cache_get_last_changed');
         $key=$cacheable?serialize([get_current_blog_id(),$default,$current,$tourContext,wp_cache_get_last_changed('posts')]):null;
         if($key!==null&&array_key_exists($key,$memo))return $memo[$key];
-        $finish=static function(array $result)use(&$memo,$key):array{
+        // Reuse only generic, visitor-independent discovery across requests.
+        // Native per-tour conditions and editorial/mutation requests remain fresh.
+        $group='mad4b_tour_role_graph_v1';
+        $persistent=$key!==null && $tourContext===0
+            && function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache()
+            && function_exists('is_user_logged_in') && !is_user_logged_in()
+            && !isset($_GET['elementor-preview']) && !isset($_GET['preview_id']) && !isset($_GET['preview'])
+            && !isset($_GET['rest_route'])
+            && strpos((string)($_SERVER['REQUEST_URI']??''),'/wp-json/')===false;
+        $persistentKey=$persistent?hash('sha256',serialize([$key,wp_cache_get_last_changed($group)])):null;
+        if($persistentKey!==null){
+            $cached=wp_cache_get($persistentKey,$group);
+            if(is_array($cached)&&$cached&&!array_diff(array_keys($cached),['content','hero','rates','extras'])){
+                $usable=true;
+                foreach($cached as $id)if(!is_int($id)||$id<1||!$valid($id)){$usable=false;break;}
+                if($usable)return $memo[$key]=$cached;
+            }
+        }
+        $finish=static function(array $result)use(&$memo,$key,$persistentKey,$group):array{
             if($key!==null)$memo[$key]=$result;
+            // Failed/ambiguous discovery is never persisted.
+            if($persistentKey!==null&&$result)wp_cache_set($persistentKey,$result,$group,120);
             return $result;
         };
         $qualified=[];
@@ -159,6 +179,10 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         foreach($matches as $kind=>$ids)
             if(count($ids)===1)$result[$kind]=(int)reset($ids);
         return $finish($result);
+    }
+
+    public static function invalidate_tour_template_graph():void {
+        if(function_exists('wp_cache_set_last_changed'))wp_cache_set_last_changed('mad4b_tour_role_graph_v1');
     }
 
     /** Fixed read-only provider set. No arbitrary include or operation authority. */
@@ -607,4 +631,18 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         ];
     }
 }
+}
+
+// Elementor metadata changes do not always advance the posts cache epoch.
+if(function_exists('add_action')){
+    foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook){
+        add_action($hook,static function($metaId,$postId,$name){
+            if(in_array($name,['_elementor_data','_elementor_conditions','_elementor_template_type'],true))
+                MAD4B_Company_Runtime_Capability_Contract_V1::invalidate_tour_template_graph();
+        },100,3);
+    }
+    add_action('wpml_after_save_post',static function($postId){
+        if(get_post_type($postId)==='elementor_library')
+            MAD4B_Company_Runtime_Capability_Contract_V1::invalidate_tour_template_graph();
+    },100,1);
 }
