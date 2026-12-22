@@ -135,3 +135,25 @@ html.mad4b-city-geometry-lazy :is([data-mad4b-city-slot="card"]):not(.mad4b-city
  padding:0!important;
  margin:0!important;
 }
+
+/* Keep the homepage hero search bar and CTA row inside the overflow-clipped hero
+   across desktop and tablet viewports so ETG/ARE/Wayfa share identical geometry
+   and the search bar is never sliced by e991bc9 overflow:hidden or the bottom divider. */
+@media (min-width:768px) {
+  body.home .elementor-41727 .elementor-element.elementor-element-e991bc9 {
+    --padding-bottom:24px!important;
+    padding-bottom:24px!important;
+  }
+  body.home .elementor-41727 .elementor-element.elementor-element-ec12a89 {
+    --position:relative!important;
+    position:relative!important;
+    inset:auto!important;
+    transform:none!important;
+  }
+  body.home .elementor-41727 .elementor-element.elementor-element-d75607d {
+    --margin-bottom:0px!important;
+    margin-bottom:0!important;
+    position:relative!important;
+    z-index:3!important;
+  }
+}
