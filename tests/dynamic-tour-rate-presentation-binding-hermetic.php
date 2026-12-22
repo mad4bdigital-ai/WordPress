@@ -47,8 +47,8 @@ function jet_smart_filters(){
 function wp_unslash($v){return $v;}
 function absint($v){return abs((int)$v);}
 
-function get_posts($args){return ($args['post_type']??'')==='tour-rates'?[99]:array_keys($GLOBALS['trees']);}
-function apply_filters($name,$value,...$args){return $name==='wpml_post_language_details'?['language_code'=>$GLOBALS['languages'][$args[0]]??'en']:($name==='wpml_current_language'?'en':$value);}
+function get_posts($args){$GLOBALS['discovery_calls']=($GLOBALS['discovery_calls']??0)+1;return ($args['post_type']??'')==='tour-rates'?[99]:array_keys($GLOBALS['trees']);}
+function apply_filters($name,$value,...$args){return $name==='wpml_post_language_details'?['language_code'=>$GLOBALS['languages'][$args[0]]??'en']:($name==='wpml_current_language'?($GLOBALS['current_language']??'en'):$value);}
 function get_woocommerce_currency(){return 'USD';}
 function sanitize_text_field($s){return $s;}
 function get_option($name,$default=[]){return $GLOBALS['named_options'][$name]??($GLOBALS['options']??$default);}
@@ -61,6 +61,11 @@ function get_term($id,$tax){return null;}
 function sanitize_title($v){return strtolower($v);}
 
 function add_submenu_page(...$args){}
+function did_action($hook){return $hook==='wp'&&($GLOBALS['wp_ready']??false)?1:0;}
+function is_user_logged_in(){return $GLOBALS['logged_in']??false;}
+function is_preview(){return $GLOBALS['preview']??false;}
+function is_customize_preview(){return false;}
+function get_current_blog_id(){return $GLOBALS['blog_id']??1;}
 function is_admin(){return $GLOBALS['admin']??false;}
 function shared_presentation_primary_tour_post_v1(){return new WP_Post;}
 function shared_lab_tour_price_resolve($id){return ['status'=>'available','source'=>$GLOBALS['source']??'tour-rates','period'=>$GLOBALS['period']??'current','best'=>['rate_id'=>$GLOBALS['best_id']??99]];}
@@ -232,5 +237,30 @@ $GLOBALS['eligible_ids']=[99];$GLOBALS['source']='simple';
 check($bundle()==='','direct price cannot promise rate inclusions');
 $GLOBALS['source']='tour-rates';$GLOBALS['rate_meta'][99]['stop_sale']='1';
 check($bundle()==='','stopped rate suppresses inclusion claim');
+// Public render discovery scans once for both presentations, never across
+// a different site/language context or admin/POST/AJAX execution.
+$GLOBALS['ajax']=false;$GLOBALS['wp_ready']=true;$_SERVER['REQUEST_METHOD']='GET';
+$GLOBALS['discovery_calls']=0;
+check($c::for_language('en','grid')['template_id']===43610,'public grid binding');
+check($c::for_language('en','accordion')['listing_id']===43976,'public accordion binding');
+check($GLOBALS['discovery_calls']===1,'public GET shares discovery across modes');
+check($c::for_language('fr','grid')['template_id']===48317&&$GLOBALS['discovery_calls']===2,'locale partition');
+$GLOBALS['current_language']='fr';
+check($c::for_language('en','grid')['template_id']===43610&&$GLOBALS['discovery_calls']===3,'active WPML context partition');
+$GLOBALS['blog_id']=2;
+check($c::for_language('en','grid')['template_id']===43610&&$GLOBALS['discovery_calls']===4,'blog partition');
+$GLOBALS['admin']=true;
+$c::for_language('en','grid');$c::for_language('en','accordion');
+check($GLOBALS['discovery_calls']===6,'admin bypasses render memo');
+$GLOBALS['admin']=false;$_SERVER['REQUEST_METHOD']='POST';
+$c::for_language('en','grid');$c::for_language('en','accordion');
+check($GLOBALS['discovery_calls']===8,'POST bypasses render memo');
+$_SERVER['REQUEST_METHOD']='GET';$GLOBALS['ajax']=true;
+$c::for_language('en','grid');$c::for_language('en','accordion');
+check($GLOBALS['discovery_calls']===10,'AJAX bypasses render memo');
+$GLOBALS['ajax']=false;$GLOBALS['preview']=true;
+$c::for_language('en','grid');$c::for_language('en','accordion');
+check($GLOBALS['discovery_calls']===12,'preview bypasses render memo');
+$GLOBALS['preview']=false;
 echo "DYNAMIC_RATE_PRESENTATION: PASS\n";
 }
