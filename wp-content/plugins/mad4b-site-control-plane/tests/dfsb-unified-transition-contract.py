@@ -25,11 +25,11 @@ def resolve_versions(match):
     return [version_constants.get(name.removeprefix('self::')) for name in names]
 gate_versions = resolve_versions(gate)
 status_versions = resolve_versions(advertised)
-reviewed_versions = ['0.4.29', '0.4.28', '0.4.25', '0.4.24', '0.4.19']
+reviewed_versions = ['0.4.30', '0.4.29', '0.4.28', '0.4.25', '0.4.24', '0.4.19']
 checks = {
     'exact supported successor and predecessors': gate_versions == reviewed_versions,
     'advertised versions match strict compatibility gate': status_versions == gate_versions,
-    'unknown releases remain unqualified': all(v not in gate_versions for v in ('0.4.26', '0.4.27', '0.4.30')),
+    'unknown releases remain unqualified': all(v not in gate_versions for v in ('0.4.26', '0.4.27', '0.4.31')),
     'canonical read boot': 'class-mad4b-scp-dfsb-adapter.php' in boot,
     'canonical write boot': 'class-mad4b-scp-dfsb-write-adapter.php' in boot,
     'no legacy write boot': "'includes/adapters/class-mad4b-scp-etg-dfsb-write-adapter.php'" not in boot,
