@@ -38455,6 +38455,43 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json",
+      "source_blob_sha": "bf6506d5d92654ca09e2b85f6e0f296280adadb7",
+      "prior_source_blob_sha": "1a692cba9f1066242d36b978a6e20f1c2ff35cb4",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "GOVERNANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refresh mad4b-commerce (0.1.49) and mad4b-platform (0.2.83) pins to signed master 10ff87f88c release assets after PR #1321 merge. No live acceptance or owner authority.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
+      "source_blob_sha": "05ac25dc7ab8869bf17ddea7c872d8acf2078e31",
+      "prior_source_blob_sha": "49be85bf08790a383abef9ec460f401fada0754e",
+      "control_ids": [
+        "UPDATES-01",
+        "CROSSPLUGIN-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/cross-plugin-source-matrix-contract.py"
+      ],
+      "review_rationale": "Refresh mad4b-commerce (0.1.49) and mad4b-platform (0.2.83) pins to signed master 10ff87f88c release assets after PR #1321 merge. No live acceptance or owner authority.",
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true
     }
   ],
   "code_change_rules": {

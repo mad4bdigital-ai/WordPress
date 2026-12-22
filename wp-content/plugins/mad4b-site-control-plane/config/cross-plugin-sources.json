@@ -179,8 +179,8 @@
       "plugin_file": "mad4b-platform/mad4b-platform.php",
       "provider_id": "mad4b-platform",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "f78b65ff6f78e9ccc0439edf1c84ea302c322b36",
-      "candidate_artifact_version": "0.2.82",
+      "candidate_source_commit_sha": "10ff87f88c85c6d196c9195edb440a84246d1735",
+      "candidate_artifact_version": "0.2.83",
       "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
@@ -192,8 +192,8 @@
         "production"
       ],
       "production_promotion_attestation": "",
-      "candidate_archive_sha256": "5e84dea71e61f829196189f19015ab76025080a023e9ad403eb5856dec187bd0",
-      "candidate_archive_manifest_sha256": "8eb73f53249ee631c73baf0290807edc72c0f5c56aeff355d9a39e97b044a43b"
+      "candidate_archive_sha256": "9e63e55683513ad22f727f80b5f92f84cf4c2e02f29bd2c07e47836015a778af",
+      "candidate_archive_manifest_sha256": "a8ce1e08f478240a3c6ad095c132c5df1d01039d81e0f51deed57304c4345cdd"
     },
     {
       "id": "mad4b-commerce",
@@ -203,8 +203,8 @@
       "plugin_file": "mad4b-commerce/mad4b-commerce.php",
       "provider_id": "mad4b-commerce",
       "review_state": "source_reviewed_artifact_pending",
-      "candidate_source_commit_sha": "990d9993f7b2f87c3cca7f7ed04b9aa4b2c03c60",
-      "candidate_artifact_version": "0.1.48",
+      "candidate_source_commit_sha": "10ff87f88c85c6d196c9195edb440a84246d1735",
+      "candidate_artifact_version": "0.1.49",
       "build_contract": "github-master-package.v1",
       "candidate_state": "REVIEW_ONLY_SOURCE_PINNED",
       "source_commit_sha": "",
@@ -216,8 +216,8 @@
         "production"
       ],
       "production_promotion_attestation": "",
-      "candidate_archive_sha256": "f096ceb76bd053fd0a542b9c96762c23b0a979122971b1346ea77dc52ca26640",
-      "candidate_archive_manifest_sha256": "b6aade931fdcfb33f41f392ef40185f5a0e4372db67ffdb8946daf8e31772a36"
+      "candidate_archive_sha256": "b383eaa8848c86b177950ea45416e728b6242950fe56b82ba3b62378142daacf",
+      "candidate_archive_manifest_sha256": "2e1294cfbf1f3aa975c116414781b6eaf526a89b289ef922cb08026130d46667"
     },
     {
       "id": "mad4b-cache-lifecycle",
