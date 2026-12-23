@@ -3766,6 +3766,117 @@ final class MAD4B_SCP_Google_Drive_Context {
         return true;
     }
 
+    /** Create a Google Spreadsheet with explicit worksheet tabs using this provider's existing OAuth grant. */
+    public static function sheets_create_spreadsheet( $title, array $tab_names = array() ) {
+        $title = trim( (string) $title );
+        if ( '' === $title || strlen( $title ) > 200 ) {
+            return new WP_Error( 'mad4b_sheets_title_invalid', 'Invalid Google Spreadsheet title.' );
+        }
+        $gate = self::verify_sheets_write_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $sheets = array();
+        $seen = array();
+        foreach ( $tab_names as $name ) {
+            $name = trim( (string) $name );
+            if ( '' === $name || isset( $seen[ $name ] ) ) continue;
+            $seen[ $name ] = true;
+            $sheets[] = array( 'properties' => array( 'title' => $name ) );
+        }
+        $body = array( 'properties' => array( 'title' => $title ) );
+        if ( ! empty( $sheets ) ) {
+            $body['sheets'] = $sheets;
+        }
+        $res = self::api_post_json( self::SHEETS_API . '/spreadsheets', $body );
+        if ( is_wp_error( $res ) ) return $res;
+        $tabs = array();
+        foreach ( (array) ( $res['sheets'] ?? array() ) as $s ) {
+            $pr = is_array( $s['properties'] ?? null ) ? $s['properties'] : array();
+            if ( '' === (string) ( $pr['title'] ?? '' ) ) continue;
+            $tabs[] = array( 'sheet_id' => (int) ( $pr['sheetId'] ?? 0 ), 'title' => (string) $pr['title'] );
+        }
+        return array(
+            'spreadsheet_id' => (string) ( $res['spreadsheetId'] ?? '' ),
+            'spreadsheet_url' => (string) ( $res['spreadsheetUrl'] ?? '' ),
+            'title' => (string) ( $res['properties']['title'] ?? $title ),
+            'tabs' => $tabs,
+        );
+    }
+
+    /** Batch-write values into a Google Spreadsheet using this provider's existing OAuth grant. */
+    public static function sheets_batch_update_values( $spreadsheet_id, array $data, $value_input_option = 'RAW' ) {
+        $id = trim( (string) $spreadsheet_id );
+        if ( '' === $id || ! preg_match( '/^[a-zA-Z0-9_-]{10,128}$/D', $id ) ) {
+            return new WP_Error( 'mad4b_sheets_id_invalid', 'Invalid Google Spreadsheet ID.' );
+        }
+        if ( empty( $data ) ) {
+            return new WP_Error( 'mad4b_sheets_values_empty', 'No Google Sheets value ranges supplied.' );
+        }
+        $gate = self::verify_sheets_write_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $mode = in_array( $value_input_option, array( 'RAW', 'USER_ENTERED' ), true ) ? $value_input_option : 'RAW';
+        $payload = array();
+        foreach ( $data as $entry ) {
+            if ( ! is_array( $entry ) || empty( $entry['range'] ) || ! isset( $entry['values'] ) || ! is_array( $entry['values'] ) ) continue;
+            $payload[] = array(
+                'range' => trim( (string) $entry['range'] ),
+                'majorDimension' => 'ROWS',
+                'values' => array_values( $entry['values'] ),
+            );
+        }
+        if ( empty( $payload ) ) {
+            return new WP_Error( 'mad4b_sheets_values_invalid', 'Invalid Google Sheets batch update payload.' );
+        }
+        $url = self::SHEETS_API . '/spreadsheets/' . rawurlencode( $id ) . '/values:batchUpdate';
+        $res = self::api_post_json( $url, array( 'valueInputOption' => $mode, 'data' => $payload ) );
+        if ( is_wp_error( $res ) ) return $res;
+        return array(
+            'spreadsheet_id' => $id,
+            'total_updated_cells' => (int) ( $res['totalUpdatedCells'] ?? 0 ),
+            'total_updated_rows' => (int) ( $res['totalUpdatedRows'] ?? 0 ),
+            'total_updated_sheets' => (int) ( $res['totalUpdatedSheets'] ?? 0 ),
+        );
+    }
+
+    private static function verify_sheets_write_connection() {
+        $status = self::connection_status();
+        if ( empty( $status['connected'] ) || ! empty( $status['token_unreadable'] ) || ! empty( $status['revocation_pending'] ) ) {
+            return new WP_Error( 'mad4b_sheets_google_connection_unavailable', 'Reconnect the existing Google authorization in the Control Plane.' );
+        }
+        $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
+        if ( self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) ) {
+            return new WP_Error( 'mad4b_sheets_write_scope_missing', 'Google Sheets write permission must be authorized for this connection.' );
+        }
+        return true;
+    }
+
+    private static function api_post_json( $url, array $payload ) {
+        $token = self::access_token();
+        if ( is_wp_error( $token ) ) return $token;
+        $timeout = self::provider_timeout( 30 );
+        if ( is_wp_error( $timeout ) ) return $timeout;
+        $response = wp_remote_post(
+            esc_url_raw( $url ),
+            array(
+                'timeout' => $timeout,
+                'redirection' => 2,
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $token,
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json; charset=utf-8',
+                ),
+                'body' => wp_json_encode( $payload ),
+            )
+        );
+        if ( is_wp_error( $response ) ) return $response;
+        $code = (int) wp_remote_retrieve_response_code( $response );
+        $body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+        if ( $code < 200 || $code >= 300 || ! is_array( $body ) ) {
+            $msg = is_array( $body ) && isset( $body['error']['message'] ) ? (string) $body['error']['message'] : 'Google Sheets write request failed.';
+            return new WP_Error( 'mad4b_sheets_api_error', $msg, array( 'status' => $code ) );
+        }
+        return $body;
+    }
+
 	private static function api_get( $url ) {
 		$token = self::access_token();
 		if ( is_wp_error( $token ) ) return $token;
