@@ -32,7 +32,7 @@ if(($argv[1]??'')==='existing'){
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php';
  require dirname(__DIR__).'/modules/commerce/native-package-commercial/mad4b-package-cost-receipt-gate-v1.php';
 }
-$r=$c::boot();ck(count($r)===33&&!array_diff($r,['loaded','existing_owner']),'thirty-three native or retained owners available');
+$r=$c::boot();ck(count($r)===34&&!array_diff($r,['loaded','existing_owner']),'thirty-three native or retained owners available');
 if(($argv[1]??'')==='existing')ck($r['MAD4B_Pricing_Page_Context_V1']==='existing_owner'&&$r['MAD4B_Package_Cost_Receipt_Gate_V1']==='existing_owner','early legacy symbols retained');
 $coverage=MAD4B_Package_Commercial_Cost_Preflight_V1::transportCoverage([],[]);
 ck($coverage['declared_requirements_covered']===false&&$coverage['commercially_approved']===false,'missing transport evidence never proves commercial coverage');

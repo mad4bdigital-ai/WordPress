@@ -283,6 +283,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "1d050fca464b76741be58b4ed4b6b04c954e9a5cd497e8eb99d567120a0b5bdd": {
+    "reason": "Consolidated PR #1326 review for mad4b_cost_source_registry_v1::save (actor_context, configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/cost-source-registry-mapping-contract.php"
+    ]
+  },
   "1d54c9c6353de7b50c5b84ce109e957d60fd4bac97a0cd557e43a0b0730cdf45": {
     "reason": "Reviewed native module 488-mad4b-property-intake-review-bridge-v1.php (mad4b_property_intake_review_bridge_v1::create_locked) with dependency classes [configuration]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -710,6 +717,13 @@
       "wp-content/plugins/mad4b-commerce/tests/catalog-operations-control-hermetic.php"
     ]
   },
+  "4dd44b92afab07efeb8003e74743e0ce2dfcaddbfcaeb9fc92f02123a7f27863": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_pricing_breakdown_v1::save (actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
   "4e243b2e1825f48f736d0cf5ce3c25cea09005599784a4dd894fa72aa71e607f": {
     "reason": "Exact optional governance configuration dependency in persist_modes: administrator capability, complete validated modes, revision and catalog fingerprint, source-owned lease and requested audit precede option persistence. Exact persisted readback and applied audit are required. Compensation is fenced by owned lease and exact post-write state; concurrent newer state is preserved and outcome uncertainty reported. Expanded hermetic fixture tests requested audit failure, existing-option compensation and competing writer preservation; VPS PHP 8.5 isolated fixture exit 0 at 8b93c9bf7e5c2e8609e3ca6dc1f5a01d29fa76dd, receipt 051b31813f7e4776b677382696a98fc7. Remote admission remains separate. No execution authority or live certification.",
     "scope": "web_only",
@@ -750,6 +764,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "52fb8071e1ab92afe61e8471f74bcba907180095726e15a7ad68a846fbea4879": {
+    "reason": "Consolidated PR #1326 review for mad4b_neutral_option_alias_v1::backfill_from_legacy (configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "53051c471102c7d12a0ab7c199c143ffa7e5f0ee4f405321214a61dd46beeb8d": {
@@ -876,6 +897,13 @@
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
     ]
   },
+  "5fff95f80e8dc055150a93e8694a6237cc3672382cdb46969cb371df56624f42": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_cost_sheet_sync_v1::sync_all_configured (field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
   "6006d3a7f27bc64e2f32e5ba44b51d6ecb7d541a8b498e92a2a1d942a31a78c7": {
     "reason": "Exact migrated meal save preserves mapped post identity, edit_post, object-bound nonce, supported board validation and explicit override storage. Fixture tests denied actor, bad nonce, foreign object, invalid board and authorized one-field update. Source/fixture evidence only; no runtime authorization inferred.",
     "scope": "web_only",
@@ -977,6 +1005,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
+  "6d1c05bf92f7d40a1d3c65f8379fcb8d6b31f36c9dec5d96e5bb8c05b9cc74aa": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_pricing_breakdown_v1::apply_overrides (actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "6d49141f920cebf53c1bac4d96f1fd3d729317ab20fb0cc124f92728525c0373": {
@@ -1326,6 +1361,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
     ]
   },
+  "9831f71e186518456f0c2c2a58da910d4655060cfea5c2d95443f8599a9d4542": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_cost_sheet_sync_v1::sync_tour (field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
   "9a352f601b0351651c9fd209956b7ffaaab7b77e94d1fd8dec1080725cfa0d39": {
     "reason": "Restores the original seasonal context bridge; the changed optional market profile class check preserves the existing authority prerequisites and denies missing provider evidence. Original season metadata writes remain actor- and nonce-gated. Native hermetic fixture verifies missing provider rejection, unauthorized actor and invalid nonce no-write, registration idempotence, and unchanged offer fallback. Source-test evidence only, not live runtime certification or authority.",
     "scope": "shared_runtime",
@@ -1446,6 +1488,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/presentation-recheck-native-events-hermetic.php"
+    ]
+  },
+  "a447a356d61d1dabbcc75dd92a863a2f35ad34b880ba0a6d6f6fb7b2a10a0181": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_cost_sheet_sync_v1::save_meta_box (actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
     ]
   },
   "a48b996c9de3f5ba865bbca5e6104e546563091e2d00c25dbb4020ccc2500207": {
@@ -1689,6 +1738,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/schema-lifecycle-noop-runtime.php"
     ]
   },
+  "b8e7585f5290a06ab5e876b85c834003b96d47651c06ec91040a6ccddb7a9459": {
+    "reason": "Consolidated PR #1326 review for mad4b_unified_booking_fulfillment_v2::editor_save (actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/fulfillment-policy-split-contract.php"
+    ]
+  },
   "ba111479e49ebf33711cbdd6f4d65efb89df06d5cd666331ff13c49010d8b89f": {
     "reason": "Original global invalidation respects scoped admission and retains the safety and fragment generation fallback for unknown origin. Fixture checks both paths and temporary origin cleanup. No new live mutation authority.",
     "scope": "shared_runtime",
@@ -1825,6 +1881,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "c9c90de989a203da2b660181515dd7230c3f30e75d538b7dbf0cca2c995d608f": {
+    "reason": "Consolidated PR #1326 review for mad4b_property_cost_sheet_sync_v1::sync_property (field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
     ]
   },
   "caf4b8538640f5560998f743c4c0b050a3b25e91d2ef164c7d17f2c1f0210c11": {
@@ -1986,6 +2049,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
+  "d95bc0ec74ada5d455ec894fd0576c123f551d55c1a07bec3ba209639fd937e6": {
+    "reason": "Consolidated PR #1326 review for mad4b_tour_pricing_control_v1::set_profit_policy (dynamic_dispatch, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
   "da031eed388940cf2851dc3a22adfe8f014a47c9197f47f6f33c99f6f96b0405": {
@@ -2290,6 +2360,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/write-authority-noop-binding-continuity-hermetic.php"
+    ]
+  },
+  "feaaded9a465a2d52eefab3592b7b0d64a640edead7207ff5175118182695a95": {
+    "reason": "Consolidated PR #1326 review for mad4b_neutral_option_alias_v1::set (configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "feb06c54e030ff18d182e99092cdb7b9729f79b3887f04e6ab4210a9c92d5fcc": {

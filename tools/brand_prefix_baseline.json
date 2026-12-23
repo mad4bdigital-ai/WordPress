@@ -248,6 +248,7 @@
     "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/price-resolver.php": 1,
     "wp-content/plugins/mad4b-commerce/modules/commerce/110-seasonal-dynamic-topbar.php": 23,
     "wp-content/plugins/mad4b-commerce/modules/commerce/113-seasonal-nested-listing-sources.php": 3,
+    "wp-content/plugins/mad4b-commerce/modules/commerce/booking-fulfillment-policy-v1.php": 1,
     "wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php": 60,
     "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-research-firecrawl-transport-exception.php": 2,
     "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/000-mad4b-pricing-page-context.php": 1,
@@ -354,5 +355,6 @@
     "wp-content/plugins/woocommerce-travel-bridge/tests/travel-pricing-controls.php": 6,
     "wp-content/plugins/woocommerce-travel-bridge/woocommerce-travel-bridge.php": 34
   },
-  "total_hits": 4858
+  "total_hits": 4858,
+  "total": 4859
 }
