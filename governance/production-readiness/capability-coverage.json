@@ -38528,6 +38528,24 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "review_rationale": "CI-only exact-source review of additive read-only Google Sheets v4 helpers (sheets_list_tabs, sheets_read_values, verify_sheets_read_connection) reusing existing api_get OAuth transport and rejecting invalid IDs, ranges, or missing scopes. Verified by same-PR google-sheets-v4-reader-contract.py. No live acceptance or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "1a39d2f0e0dfb37800476ccbb933f88b8ca73a85",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "CI-only exact-source review of commit ee60ed1126 adding sheets_create_spreadsheet and sheets_batch_update_values reusing existing Google Drive context OAuth transport and sheets.googleapis.com allowlisted host. Verified against google-sheets-v4-reader-contract.py and site-neutrality contract; no live acceptance or Production authorization."
     }
   ],
   "code_change_rules": {
