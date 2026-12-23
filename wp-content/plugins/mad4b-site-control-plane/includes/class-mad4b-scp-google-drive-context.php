@@ -5023,3 +5023,8 @@ final class MAD4B_SCP_Google_Drive_Context {
     }
 
 }
+
+// Register governed REST, WP-CLI, and WP Abilities surfaces for Google Sheets write and live status.
+if ( ! class_exists( 'MAD4B_SCP_Google_Sheets_Remote' ) && is_file( __DIR__ . '/class-mad4b-scp-google-sheets-remote.php' ) ) {
+    require_once __DIR__ . '/class-mad4b-scp-google-sheets-remote.php';
+}

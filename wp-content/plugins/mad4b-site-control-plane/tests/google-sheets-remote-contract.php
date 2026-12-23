@@ -95,7 +95,7 @@ $drive_src = file_get_contents( __DIR__ . '/../includes/class-mad4b-scp-google-d
 assert_true( strpos( $drive_src, "public static function sheets_write_status(" ) !== false, 'sheets_write_status missing.' );
 assert_true( strpos( $drive_src, "! empty( \$status['reconnect_required'] )" ) !== false, 'verify_sheets_write_connection must check reconnect_required.' );
 
-$boot_src = file_get_contents( __DIR__ . '/../mad4b-site-control-plane.php' );
+$boot_src = file_get_contents( __DIR__ . '/../includes/class-mad4b-scp-google-drive-context.php' );
 assert_true( strpos( $boot_src, "class-mad4b-scp-google-sheets-remote.php" ) !== false, 'Plugin bootstrap must require remote class.' );
 
 echo "PASS 13 assertions\n";

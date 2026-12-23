@@ -183,57 +183,6 @@
       ],
       "review_rationale": "Exact workflow delta retains the existing closed reviewable source universe, immutable review history, exact committed blob checks, mapped regressions and non-authorizing status. Derives required rows from the actual changed members, with missing, duplicate, foreign, unchanged, forged and authorizing rows rejected. CI tests exercise full and partial scopes. No owner or deployment authorization.",
       "prior_source_blob_sha": "e3767832dfe673b2d099504cbb294c7ed8d7ea3a"
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "prior_source_blob_sha": "c646ea68fee1079b6fd864acc589f2a9c01480ec",
-      "source_blob_sha": "6e7c2fb96ff6359f7a33251083ccc7580b7e574e",
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "review_rationale": "Version bump 0.4.200 -> 0.4.201 in plugin header/constants only for PR #1326 consolidation; no runtime capability or authority expansion."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "prior_source_blob_sha": "fc2d227f5ba5f90fe1f78c65d57763addb4dec5c",
-      "source_blob_sha": "e7a30ed78b15249b0e2207d12881edf316f05ca5",
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "review_rationale": "Runtime build metadata version bump 0.4.200 -> 0.4.201 matching mad4b-site-control-plane.php."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "prior_source_blob_sha": "5aa986a9c7ecdf5ea19e939e056f7cff5e2076a7",
-      "source_blob_sha": "8ca8de2c985ca2ebf32d07654ae5417e079abc9a",
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/test_rebind_delivery.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "review_rationale": "README version metadata bump 0.4.200 -> 0.4.201 matching mad4b-site-control-plane.php."
     }
   ]
 }
