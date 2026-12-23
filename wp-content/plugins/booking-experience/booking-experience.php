@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Booking Experience
  * Description: Cross-environment Inquiry/Booking form presentation and configurable advance-payment previews. Never creates payment, booking or cart mutation.
- * Version: 0.7.16
+ * Version: 0.7.17
  * Requires PHP: 8.1
  * License: Proprietary
  */
@@ -42,5 +42,6 @@ require_once __DIR__.'/includes/tour-stay-rest.php';
 require_once __DIR__.'/includes/tour-stay-admin.php';
 require_once __DIR__.'/includes/tour-stay-shortcode.php';
 require_once __DIR__.'/includes/elementor-rate-template-context.php';
+require_once __DIR__.'/includes/fulfillment-override-admin.php';
 
 register_activation_hook(__FILE__, 'BookingExperience\\booking_experience_migrate_settings');
