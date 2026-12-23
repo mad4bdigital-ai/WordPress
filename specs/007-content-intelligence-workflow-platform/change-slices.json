@@ -12114,9 +12114,49 @@
         "wp-content/plugins/mad4b-platform/modules/presentation/tenant-runtime-guards.php",
         "wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json"
       ]
+    },
+    {
+      "id": "pr1326-cost-registry-sheets-remote-and-ci-guards-slice",
+      "semantic_unit": "PR #1326 cost registry, remote Google Sheets sync/surface parity, dynamic CI gap guards, and mu-plugin reclassification manifests",
+      "revert_boundary": "Revert pr1326-cost-registry-sheets-remote-and-ci-guards-slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/brand-prefix-guard.yml",
+        ".github/workflows/pricing-capability-audit.yml",
+        ".github/workflows/pricing-surface-parity-audit.yml",
+        ".github/workflows/remote-surface-gap-guard.yml",
+        "ops/company-readiness-workflow/external-wpcli-native-cert-v1/test_read_only_precert.py",
+        "ops/mu-plugins-reclassification-v1/manifest.json",
+        "tests/test_admin_pricing_capability_contract.py",
+        "tests/test_pricing_surface_parity_contract.py",
+        "tools/audit_admin_pricing_capabilities.py",
+        "tools/audit_brand_prefix_guard.py",
+        "tools/audit_mu_plugin_drift.py",
+        "tools/audit_pricing_surface_parity.py",
+        "tools/audit_remote_surface_gaps.py",
+        "tools/brand_prefix_baseline.json",
+        "tools/mu_plugin_drift_baseline.json",
+        "tools/remote_surface_gaps_baseline.json",
+        "wp-content/plugins/booking-experience/includes/fulfillment-override-admin.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/booking-fulfillment-policy-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cost-source-registry-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-neutral-option-alias-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-pricing-breakdown-v1.php",
+        "wp-content/plugins/mad4b-commerce/tests/fulfillment-policy-split-contract.php",
+        "wp-content/plugins/mad4b-commerce/tests/tour-cost-sheet-sync-hermetic.php",
+        "wp-content/plugins/mad4b-company-portfolio-manager/includes/class-mad4b-company-mu-ownership-registry.php",
+        "wp-content/plugins/mad4b-platform/modules/services/service-fulfillment-authority-v1.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
-  "source_cohort_added_path_count": 2771,
-  "source_cohort_added_slice_count": 174
+  "source_cohort_added_path_count": 2801,
+  "source_cohort_added_slice_count": 175
 }
