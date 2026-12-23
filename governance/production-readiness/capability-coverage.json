@@ -38492,6 +38492,24 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "67ee5acdd0477210d4a69529da0e844d816aa536",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/context-managed-google-signin-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "CI-only exact-source review of additive Google Sheets v4 read helpers (sheets_read_values, sheets_list_tabs) reusing existing authenticated Google Drive Context OAuth transport without new grants or write scopes. context-managed-google-signin-contract.py passed on this head. No live acceptance or Production authorization."
     }
   ],
   "code_change_rules": {
