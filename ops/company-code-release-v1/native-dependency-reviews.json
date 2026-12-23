@@ -94,13 +94,6 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
-  "072779659216b2debeed083b2ac4d4855eb9dfa16c25443694d6fb0387a80838": {
-    "reason": "Extracted admin edit-screen metabox UI and save handler from legacy mu-plugin 490 into booking-experience with class_exists and legacy-ownership guards; preserves identical nonce, capability, and meta key contract.",
-    "scope": "shared_runtime",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/fulfillment-policy-split-contract.php"
-    ]
-  },
   "076bea6a79180d0c53cd27feaa53dbe640f2aa4cabbf3d0ad62dbad3e12ced42": {
     "reason": "Presentation discovery groups Elementor metadata by distinct document ID and refuses ambiguous duplicate rows, nonmonotonic pagination or database read errors before publishing a replacement observation or acknowledging dirty state. Existing site identity, planning-only semantics, compare-and-set dirty acknowledgement and refresh scheduling remain unchanged. Fixtures verify normal scan, concurrent revision, duplicate metadata and failed reads preserving prior evidence; no tenant mutation authority or runtime certification is conferred.",
     "scope": "shared_runtime",
@@ -345,13 +338,6 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-wcml-preference-actor-hermetic.php"
-    ]
-  },
-  "26be8bd16edd167b2851a36aea92d7cb8cda9c4eef79aa21cf67aa5aaa8dc950": {
-    "reason": "Extracted product/unit/rate parent relation resolver from legacy mu-plugin 490 into mad4b-commerce; delegates service authority to mad4b-platform and keeps read-only JetEngine relation 223 lookup.",
-    "scope": "shared_runtime",
-    "tests": [
-      "wp-content/plugins/mad4b-commerce/tests/fulfillment-policy-split-contract.php"
     ]
   },
   "278b9ab6a75d1c2b97878c6d99f7b83b0e1a9eabd4cd790bee99cac1890e56a1": {

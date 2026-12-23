@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Management
  * Description: Company management add-on for MAD4B Control Plane; delegates capabilities and execution to the existing Core.
- * Version: 0.4.9
+ * Version: 0.4.8
  * Requires PHP: 8.0
  * Requires Plugins: mad4b-site-control-plane
  */
@@ -12,7 +12,6 @@ if (!defined('ABSPATH')) { exit; }
 require_once __DIR__ . '/includes/class-mad4b-scp-company-communication.php';
 require_once __DIR__ . '/includes/class-mad4b-scp-company-email-routing.php';
 require_once __DIR__ . '/includes/class-mad4b-scp-company-sender-policy.php';
-require_once __DIR__ . '/includes/class-mad4b-company-mu-ownership-registry.php';
 
 
 final class MAD4B_Company_Portfolio_Manager_V1 {

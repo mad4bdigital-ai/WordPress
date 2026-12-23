@@ -27,9 +27,20 @@ final class MAD4B_Tour_Pricing_Breakdown_V1 {
         ];
     }
     public static function global_policies(): array {
-        $profit = get_option('mad4b_company_global_profit_policy_v1', []);
-        if (empty($profit) && class_exists('MAD4B_Company_Global_Profit_V1') && method_exists('MAD4B_Company_Global_Profit_V1', 'policy')) {
-            $profit = MAD4B_Company_Global_Profit_V1::policy();
+        $profit = [];
+        if (class_exists('MAD4B_Tour_Pricing_Control_V1') && method_exists('MAD4B_Tour_Pricing_Control_V1', 'get_profit_policy')) {
+            $gp = MAD4B_Tour_Pricing_Control_V1::get_profit_policy(0);
+            if (is_array($gp) && !empty($gp['company']) && is_array($gp['company'])) {
+                $profit = $gp['company'];
+            }
+        }
+        if (empty($profit) && class_exists('MAD4B_Company_Global_Profit_V1') && method_exists('MAD4B_Company_Global_Profit_V1', 'current')) {
+            $cur = MAD4B_Company_Global_Profit_V1::current();
+            if (is_array($cur)) $profit = $cur;
+        }
+        if (empty($profit)) {
+            $legacy = get_option('mad4b_company_global_profit_policy_v1', []);
+            if (is_array($legacy)) $profit = $legacy;
         }
         return [
             'profit' => is_array($profit) ? $profit : [],
@@ -189,7 +200,7 @@ final class MAD4B_Tour_Pricing_Breakdown_V1 {
             echo '<label>Infant rate % <input type="number" step="0.1" min="0" max="100" name="infant_rate_percent" value="' . esc_attr((string) ($ad['infant_rate_percent'] ?? 0)) . '" style="width:80px;"></label></p>';
             echo '<button type="submit" class="button button-primary">Save Inherit / Override Settings</button></form>';
             echo '<h3 style="margin-top:20px;">3. Active Global Non-CPT Policies</h3><table class="widefat striped" style="max-width:960px;"><thead><tr><th>Policy</th><th>Option Key</th><th>Snapshot</th></tr></thead><tbody>';
-            foreach ([['Company Profit','mad4b_company_global_profit_policy_v1',$d['policies']['profit']],['Age Brackets','mad4b_age_collection_policy_v1',$d['policies']['age_collection']],['Age & Occupancy','mad4b_age_occupancy_policy_product_types_v1',$d['policies']['age_occupancy']],['Accommodation Weights','mad4b_accommodation_weight_policy_global_v1',$d['policies']['accommodation_weights']],['Hotel Meal Base','mad4b_hotel_meal_base_policy_v1',$d['policies']['hotel_meal']],['Guide Daily Base','mad4b_guide_daily_base_cost_v1',$d['policies']['guide_daily']],['Transport Self-Pricing','mad4b_transport_self_pricing_controls_v1',$d['policies']['transport_self']]] as [$lbl,$ok,$val]) echo '<tr><td><strong>'.esc_html($lbl).'</strong></td><td><code>'.esc_html($ok).'</code></td><td><code style="white-space:pre-wrap;">'.esc_html(wp_json_encode($val,JSON_UNESCAPED_UNICODE)).'</code></td></tr>';
+            foreach ([['Company Profit','mad4b_company_policy_registry_v2 (pricing.company.profit)',$d['policies']['profit']],['Age Brackets','mad4b_age_collection_policy_v1',$d['policies']['age_collection']],['Age & Occupancy','mad4b_age_occupancy_policy_product_types_v1',$d['policies']['age_occupancy']],['Accommodation Weights','mad4b_accommodation_weight_policy_global_v1',$d['policies']['accommodation_weights']],['Hotel Meal Base','mad4b_hotel_meal_base_policy_v1',$d['policies']['hotel_meal']],['Guide Daily Base','mad4b_guide_daily_base_cost_v1',$d['policies']['guide_daily']],['Transport Self-Pricing','mad4b_transport_self_pricing_controls_v1',$d['policies']['transport_self']]] as [$lbl,$ok,$val]) echo '<tr><td><strong>'.esc_html($lbl).'</strong></td><td><code>'.esc_html($ok).'</code></td><td><code style="white-space:pre-wrap;">'.esc_html(wp_json_encode($val,JSON_UNESCAPED_UNICODE)).'</code></td></tr>';
             echo '</tbody></table>';
         }
         echo '</div>';
