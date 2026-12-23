@@ -9,8 +9,8 @@ import sys
 
 ROOT = pathlib.Path("/opt/mad4b-cloud-cron")
 SITES = [
-    ("all-royal-staging", "hosting-2", "u948953904", "92.113.28.241",
-     "/home/u948953904/domains/allroyalegypt.com/public_html/staging"),
+    ("all-royal-production", "hosting-2", "u948953904", "92.113.28.241",
+     "/home/u948953904/domains/allroyalegypt.com/public_html"),
     ("etg-staging", "hosting-3", "u783534439", "82.198.227.227",
      "/home/u783534439/domains/egypttourgates.com/public_html/staging"),
 ]

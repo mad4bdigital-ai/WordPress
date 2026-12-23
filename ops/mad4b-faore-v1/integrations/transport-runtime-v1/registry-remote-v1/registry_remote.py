@@ -22,12 +22,12 @@ TARGETS = {
     },
     "hosting-2:staging": {
         "host": "92.113.28.241", "port": 65002, "user": "u948953904",
-        "root": "/home/u948953904/domains/allroyalegypt.com/public_html/staging",
+        "root": "/home/u948953904/domains/allroyalegypt.com/public_html",
         "site_uuid": "49c562d1-8f2f-456f-b454-26816c6ba4cb",
     },
 }
 ORIGINS = {
-    "hosting-2:staging": "https://staging.allroyalegypt.com",
+    "hosting-2:staging": "https://www.allroyalegypt.com",
     "hosting-3:staging": "https://staging.egypttourgates.com",
 }
 # Runs on a pinned, already enrolled Staging SSH target and still works if
