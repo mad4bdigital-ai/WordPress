@@ -3837,10 +3837,72 @@ final class MAD4B_SCP_Google_Drive_Context {
         );
     }
 
+    /** Return Sheets write readiness including refresh-failure and optional live token probe. */
+    public static function sheets_write_status( $live_probe = false ) {
+        $status = self::connection_status();
+        $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
+        $write_scope_granted = empty( self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) );
+        $reconnect_required = ! empty( $status['reconnect_required'] );
+        $refresh_failure_code = (string) ( $status['refresh_failure_code'] ?? '' );
+        $refresh_failure_provider_code = (string) ( $status['refresh_failure_provider_code'] ?? '' );
+        $refresh_failure_at = (string) ( $status['refresh_failure_at'] ?? '' );
+        $live_error_code = '';
+        $live_error_message = '';
+        $connected = ! empty( $status['connected'] ) && empty( $status['token_unreadable'] ) && empty( $status['revocation_pending'] );
+        $ready = $connected && $write_scope_granted && ! $reconnect_required && '' === $refresh_failure_code;
+
+        if ( $live_probe && $connected && $write_scope_granted ) {
+            $tok = self::access_token();
+            if ( is_wp_error( $tok ) ) {
+                $ready = false;
+                $live_error_code = (string) $tok->get_error_code();
+                $live_error_message = (string) $tok->get_error_message();
+                if ( 'mad4b_google_drive_reconnect_required' === $live_error_code ) {
+                    $reconnect_required = true;
+                }
+            }
+        }
+
+        return array(
+            'connected' => $connected,
+            'write_scope_granted' => $write_scope_granted,
+            'reconnect_required' => $reconnect_required,
+            'refresh_failure_code' => $refresh_failure_code,
+            'refresh_failure_provider_code' => $refresh_failure_provider_code,
+            'refresh_failure_at' => $refresh_failure_at,
+            'live_probe' => (bool) $live_probe,
+            'live_error_code' => $live_error_code,
+            'live_error_message' => $live_error_message,
+            'ready_to_write' => $ready,
+        );
+    }
+
     private static function verify_sheets_write_connection() {
         $status = self::connection_status();
         if ( empty( $status['connected'] ) || ! empty( $status['token_unreadable'] ) || ! empty( $status['revocation_pending'] ) ) {
             return new WP_Error( 'mad4b_sheets_google_connection_unavailable', 'Reconnect the existing Google authorization in the Control Plane.' );
+        }
+        if ( ! empty( $status['reconnect_required'] ) ) {
+            return new WP_Error(
+                'mad4b_google_drive_reconnect_required',
+                'Google authorization is no longer refreshable. Reconnect Google before another provider request is attempted.',
+                array(
+                    'refresh_failure_code' => (string) ( $status['refresh_failure_code'] ?? '' ),
+                    'refresh_failure_provider_code' => (string) ( $status['refresh_failure_provider_code'] ?? '' ),
+                    'refresh_failure_at' => (string) ( $status['refresh_failure_at'] ?? '' ),
+                )
+            );
+        }
+        if ( ! empty( $status['refresh_failure_code'] ) ) {
+            return new WP_Error(
+                'mad4b_google_drive_token_refresh_failed',
+                'Google token refresh previously failed. Inspect refresh status before retrying.',
+                array(
+                    'refresh_failure_code' => (string) $status['refresh_failure_code'],
+                    'refresh_failure_provider_code' => (string) ( $status['refresh_failure_provider_code'] ?? '' ),
+                    'refresh_failure_at' => (string) ( $status['refresh_failure_at'] ?? '' ),
+                )
+            );
         }
         $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
         if ( self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) ) {

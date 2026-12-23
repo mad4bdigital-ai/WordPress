@@ -554,6 +554,8 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-google-drive-context.php'
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-google-revocation-remote.php';
 // Provider-neutral health, human OAuth handoff and approved refresh lifecycle.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-provider-connection-center.php';
+// Governed remote surface (REST, WP-CLI, Abilities) for Google Sheets write and live status.
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-google-sheets-remote.php';
 // Existing PR813 read-only Core-signed code inventory comparison; not a new
 // publisher, broker, grant or certificate. Retain PR814 source review separately.
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-company-code-reconciliation.php';
