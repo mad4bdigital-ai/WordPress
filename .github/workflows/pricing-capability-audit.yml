@@ -1,10 +1,9 @@
-name: Pricing Capability Contract
+name: Admin Capability Contract (All Packages)
 on:
   pull_request:
     paths:
-      - 'wp-content/plugins/mad4b-platform/modules/authority/003-mad4b-lifecycle-access.php'
-      - 'wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-pricing-workspace.php'
-      - 'wp-content/plugins/mad4b-jetengine/modules/functional-modes/class-pricing-controls-access.php'
+      - 'wp-content/plugins/**/*.php'
+      - 'wp-content/mu-plugins/**/*.php'
       - 'tools/audit_admin_pricing_capabilities.py'
       - 'tests/test_admin_pricing_capability_contract.py'
       - '.github/workflows/pricing-capability-audit.yml'
@@ -16,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run pricing capability contract & unit tests
+      - name: Run all-package admin capability contract & unit tests
         run: python3 -B tests/test_admin_pricing_capability_contract.py
-      - name: Run static pricing capability audit
+      - name: Run static all-package admin capability audit
         run: python3 -B tools/audit_admin_pricing_capabilities.py --mode static --repo-root .
