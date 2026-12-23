@@ -1,21 +1,30 @@
-name: Admin Capability Contract (All Packages)
+name: Pricing capability audit
 on:
   pull_request:
     paths:
-      - 'wp-content/plugins/**/*.php'
-      - 'wp-content/mu-plugins/**/*.php'
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
       - 'tools/audit_admin_pricing_capabilities.py'
       - 'tests/test_admin_pricing_capability_contract.py'
       - '.github/workflows/pricing-capability-audit.yml'
+  push:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  contract:
+  audit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run all-package admin capability contract & unit tests
-        run: python3 -B tests/test_admin_pricing_capability_contract.py
-      - name: Run static all-package admin capability audit
-        run: python3 -B tools/audit_admin_pricing_capabilities.py --mode static --repo-root .
+      - name: Run all-package admin capability audit
+        run: |
+          python3 tools/audit_admin_pricing_capabilities.py
+          python3 -m unittest tests.test_admin_pricing_capability_contract -v
