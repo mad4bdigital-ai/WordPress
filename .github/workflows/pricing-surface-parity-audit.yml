@@ -22,3 +22,5 @@ jobs:
         run: |
           python3 tools/audit_pricing_surface_parity.py
           python3 -m unittest tests.test_pricing_surface_parity_contract -v
+      - name: Check mu-plugin drift against plugin packages
+        run: python3 tools/audit_mu_plugin_drift.py

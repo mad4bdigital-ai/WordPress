@@ -21,6 +21,11 @@ PARITY_TARGETS = [
     ),
 ]
 
+OPTIONAL_TARGETS = [
+    ("wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php", ["add_submenu_page", "WP_CLI::add_command", "register_rest_route", "wp_register_ability"]),
+    ("wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php", ["add_submenu_page", "WP_CLI::add_command", "register_rest_route", "wp_register_ability"]),
+]
+
 def audit(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     for rel, markers in PARITY_TARGETS:
@@ -38,6 +43,14 @@ def audit(root: Path = ROOT) -> list[str]:
             if "permission_callback" not in window:
                 line = txt.count("\n", 0, match.start()) + 1
                 errors.append(f"REST_MISSING_PERMISSION_CALLBACK: {rel}:{line}")
+    for rel, markers in OPTIONAL_TARGETS:
+        p = root / rel
+        if not p.is_file():
+            continue
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        for m in markers:
+            if m not in txt:
+                errors.append(f"MISSING_SURFACE({m}): {rel}")
     return errors
 
 def main() -> int:
