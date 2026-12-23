@@ -38671,6 +38671,9 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-connection-center.php",
       "source_blob_sha": "0287c4788c1ba41422be4ff81accd4b6caa21cb1",
       "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
         "GOVERNANCE-01",
         "PLATFORM-01",
         "SECURITY-01"

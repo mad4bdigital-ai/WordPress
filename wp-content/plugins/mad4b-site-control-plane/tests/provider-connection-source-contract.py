@@ -82,3 +82,12 @@ if ui.count("google_reauthorization_action") < 2:
     raise AssertionError("GOOGLE_OWNER_RECONSENT_STATE_BINDING_MISSING")
 
 print("PASS: provider connection authorization, single refresh CTA, owner handoff and Staging grant invariants")
+
+# Generic multi-connector CLI parity assertions (PR #1326)
+center = (INC / "class-mad4b-scp-provider-connection-center.php").read_text(encoding="utf-8")
+assert "mad4b provider discover" in center, "cli discover command must be registered"
+assert "function cli_provider_slug(" in center, "cli_provider_slug helper must exist"
+assert "function cli_discover(" in center, "cli_discover handler must exist"
+assert "self::plan( array( 'provider' => self::cli_provider_slug( $assoc ) ) )" in center, "cli_reconnect_plan must accept --provider"
+assert "$provider = self::cli_provider_slug( $assoc );" in center, "cli_reconnect_start must accept --provider"
+assert "preg_match( '/^[a-z][a-z0-9_-]{0,63}$/', $raw )" in center, "cli_provider_slug must validate slug format"
