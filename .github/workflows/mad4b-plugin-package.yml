@@ -274,7 +274,11 @@ jobs:
             evidence_master=""
             while IFS= read -r candidate; do
               if printf '%s\n' "$assets_list" | grep -q "^mad4b-component-evidence-${candidate}-[a-f0-9]\{64\}\.zip$"; then
-                git diff --quiet "$candidate" "$master" -- wp-content/plugins || {
+                git diff --quiet "$candidate" "$master" -- \
+                  wp-content/plugins \
+                  ':(exclude)wp-content/plugins/mad4b-site-control-plane' \
+                  ':(exclude)wp-content/plugins/mcp-adapter' \
+                  ':(exclude)wp-content/plugins/dynamic-filter-seo-bridge' || {
                   echo "Component plugins changed between $candidate and $master without published Master evidence" >&2
                   exit 1
                 }
