@@ -41,9 +41,50 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
             add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
             add_action( 'admin_post_mad4b_property_cost_sync_now', array( __CLASS__, 'handle_admin_sync' ) );
             add_action( self::CRON_HOOK, array( __CLASS__, 'run_scheduled_sync' ) );
+            add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
+            add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 48 );
             if ( defined( 'WP_CLI' ) && WP_CLI ) {
                 WP_CLI::add_command( 'mad4b-property-cost', array( __CLASS__, 'wp_cli_command' ) );
             }
+        }
+        public static function manageable() {
+            return current_user_can( 'manage_options' ) && current_user_can( 'commerce_manage_pricing' );
+        }
+        public static function register_rest_routes() {
+            register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync/status', array(
+                'methods' => 'GET',
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function() {
+                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ) );
+                },
+            ) );
+            register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync', array(
+                'methods' => 'POST',
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function( $req ) {
+                    $post_id = (int) $req->get_param( 'post_id' );
+                    $force   = (bool) $req->get_param( 'force' );
+                    return $post_id > 0 ? self::sync_property( $post_id, $force ) : self::sync_all_configured( $force );
+                },
+            ) );
+        }
+        public static function register_abilities() {
+            if ( ! function_exists( 'wp_register_ability' ) ) return;
+            if ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/property-cost-sheet-sync' ) ) return;
+            wp_register_ability( 'mad4b/property-cost-sheet-sync', array(
+                'label' => 'Sync Property Cost Sheet',
+                'description' => 'Trigger Google Sheets cost sync for one property or all configured properties.',
+                'category' => 'mad4b-pricing',
+                'input_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+                'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'execute_callback' => function( $in = array() ) {
+                    $post_id = (int) ( is_array( $in ) ? ( $in['post_id'] ?? 0 ) : 0 );
+                    $force   = ! empty( is_array( $in ) ? ( $in['force'] ?? false ) : false );
+                    return $post_id > 0 ? self::sync_property( $post_id, $force ) : self::sync_all_configured( $force );
+                },
+                'meta' => array( 'show_in_rest' => true, 'annotations' => array( 'readonly' => false ) ),
+            ) );
         }
 
         public static function normalize_board_type( $raw ) {
