@@ -2891,7 +2891,8 @@
       "status": "reviewed_for_ci_only",
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
       ],
       "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
       "review_rationale": "Reviewed original bounded checkpoint broker source (actor/site/revision, expiry, no secret storage, typed CSO01 validation and no write replay), 34 original-class positive/negative PHP assertions on both PHP 7.4/8.3, including missing-provider protection and closed Staging/Production pilot. No live certification or credential exchange.",
@@ -10948,6 +10949,89 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "Read-only REST endpoint exposing critical plugin health audit status; reuses existing Governance, Platform, and Security controls without adding mutation authority.",
       "review_rationale": "Reviewed rest:mad4b/v1/plugin-health/audit read-only audit surface in class-mad4b-critical-plugin-health-guard-v1.php; verified by tests/mad4b-critical-plugin-health-guard-hermetic.php. CI source review only."
+    },
+    {
+      "id": "ability:mad4b/google-sheets-status",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Read-only ability exposing Google Sheets connection/status via class-mad4b-scp-google-sheets-remote.php.",
+      "review_rationale": "CI-only review of ability:mad4b/google-sheets-status on PR #1326; verified by google-sheets-remote-contract.php. No live certification or Production authorization."
+    },
+    {
+      "id": "ability:mad4b/google-sheets-create",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Governed ability creating a Google Spreadsheet via existing OAuth Drive context and allowlisted sheets.googleapis.com.",
+      "review_rationale": "CI-only review of ability:mad4b/google-sheets-create on PR #1326; verified by google-sheets-remote-contract.php. No live certification or Production authorization."
+    },
+    {
+      "id": "ability:mad4b/google-sheets-batch-update",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "UPDATES-01",
+        "RECOVERY-01",
+        "ROLLOUT-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Governed ability batch-updating Google Spreadsheet cell ranges via existing OAuth Drive context.",
+      "review_rationale": "CI-only review of ability:mad4b/google-sheets-batch-update on PR #1326; verified by google-sheets-remote-contract.php. No live certification or Production authorization."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Governed remote service module loaded via google-drive-context.php exposing Google Sheets REST/WP-CLI/Abilities ops.",
+      "review_rationale": "CI-only review of service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php on PR #1326; verified by google-sheets-remote-contract.php. No live certification or Production authorization."
     }
   ],
   "lifecycle": [],
@@ -38510,6 +38594,99 @@
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "67ee5acdd0477210d4a69529da0e844d816aa536",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "CI-only exact-source review of additive read-only Google Sheets v4 helpers (sheets_list_tabs, sheets_read_values, verify_sheets_read_connection) reusing existing api_get OAuth transport and rejecting invalid IDs, ranges, or missing scopes. Verified by same-PR google-sheets-v4-reader-contract.py. No live acceptance or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
+      "source_blob_sha": "9eff11dfa99b8289c55153275efad4d0a6b98cd4",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "CI-only exact-source review of commit ee60ed1126 adding sheets_create_spreadsheet and sheets_batch_update_values reusing existing Google Drive context OAuth transport and sheets.googleapis.com allowlisted host. Verified against google-sheets-v4-reader-contract.py and site-neutrality contract; no live acceptance or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "6e7c2fb96ff6359f7a33251083ccc7580b7e574e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php (6e7c2fb96f) on PR #1326; verified by google-sheets-remote-contract.php."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php",
+      "source_blob_sha": "e57b4333c4cd2239c92bc388af8fed0945898d8f",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "MCP-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php (e57b4333c4) on PR #1326; verified by google-sheets-remote-contract.php."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-connection-center.php",
+      "source_blob_sha": "0287c4788c1ba41422be4ff81accd4b6caa21cb1",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/provider-connection-source-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "review_rationale": "CI-only exact-source review of commit b2db9232a0 generalizing WP-CLI provider discover, reconnect-plan, and reconnect-start commands to accept --provider=<slug> for any enrolled connector (defaulting to Google). Verified by provider-connection-source-contract.py and provider-connection-center-runtime.php; no Production authorization or PKCE gate relaxation."
     }
   ],
   "code_change_rules": {

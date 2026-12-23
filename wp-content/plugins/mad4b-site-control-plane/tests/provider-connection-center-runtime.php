@@ -78,4 +78,11 @@ mad4b_assert( 'oauth_handoff' === $handoff['action']
 MAD4B_SCP_Site_Profile::$prod = true;
 $prod = $center::plan( array( 'provider' => 'google_drive' ) );
 mad4b_assert( empty( $prod['eligible_remote_refresh'] ), 'Never offer approved remote refresh on Production.' );
+
+// Multi-connector CLI slug resolution and discover assertions (PR #1326).
+$slug_ref = new ReflectionMethod( 'MAD4B_SCP_Provider_Connection_Center', 'cli_provider_slug' );
+if ( PHP_VERSION_ID < 80100 ) { $slug_ref->setAccessible( true ); }
+mad4b_assert( 'google_drive' === $slug_ref->invoke( null, array() ), 'Default CLI provider slug remains google_drive.' );
+mad4b_assert( 'custom_crm-v2' === $slug_ref->invoke( null, array( 'provider' => 'custom_crm-v2' ) ), 'CLI accepts any valid connector slug.' );
+mad4b_assert( is_callable( array( 'MAD4B_SCP_Provider_Connection_Center', 'cli_discover' ) ), 'cli_discover handler must be callable.' );
 echo "PASS: provider connection discover/plan, pending/reconnect separation and denied remote mutation\n";

@@ -75,7 +75,7 @@ final class MAD4B_Unified_Booking_Fulfillment_V2 {
   if(is_wp_error($relation))return $relation;
   $product=(int)$relation['product_id'];
   if(get_post_status($product)!=='publish')return new WP_Error('unified_fulfillment_parent_not_published');
-  $global=MAD4B_Booking_Fulfillment_Policy_V1::global_mode();
+  $global=class_exists('MAD4B_Booking_Fulfillment_Policy_V1')?MAD4B_Booking_Fulfillment_Policy_V1::global_mode():'inquiry_only';
   $desired=$global;$source='global';
   $familyMode=self::configured($family);
   if(is_wp_error($familyMode))return $familyMode;
@@ -212,7 +212,8 @@ final class MAD4B_Unified_Booking_Fulfillment_V2 {
   echo '<p><strong>'.esc_html(self::FAMILIES[$family]).'</strong> · <span>'.esc_html(self::service_mode($family)).'</span></p>';
   echo '<label for="mad4b_unified_fulfillment_mode">Booking fulfillment override</label>';
   echo '<select name="mad4b_unified_fulfillment_mode" id="mad4b_unified_fulfillment_mode" style="width:100%">';
-  foreach(MAD4B_Booking_Fulfillment_Policy_V1::labels() as $mode=>$label)
+  $__labels=class_exists('MAD4B_Booking_Fulfillment_Policy_V1')?MAD4B_Booking_Fulfillment_Policy_V1::labels():['inherit'=>'Inherit','inquiry_only'=>'Inquiry Only','request_to_book'=>'Request to Book','instant_booking'=>'Instant Booking'];
+  foreach($__labels as $mode=>$label)
    echo '<option value="'.esc_attr($mode).'"'.selected($value,$mode,false).'>'.esc_html($label).'</option>';
   echo '</select><p><small>Inherit Global → Service Activation → Product → Unit (where applicable) → Rate. Activation and native readiness always gate execution.</small></p>';
   if($post->post_status==='publish'){
@@ -238,7 +239,7 @@ final class MAD4B_Unified_Booking_Fulfillment_V2 {
     'mad4b_unified_fulfillment_'.$id)||
     wp_is_post_revision($id)||(defined('DOING_AUTOSAVE')&&DOING_AUTOSAVE)||
     !current_user_can('edit_post',$id)||
-    !MAD4B_Booking_Fulfillment_Policy_V1::permitted())return;
+    (!class_exists('MAD4B_Booking_Fulfillment_Policy_V1')||!MAD4B_Booking_Fulfillment_Policy_V1::permitted()))return;
   $value=sanitize_key(wp_unslash($_POST['mad4b_unified_fulfillment_mode']??''));
   if($value==='inherit')delete_post_meta($id,self::META);
   elseif(in_array($value,self::MODES,true))update_post_meta($id,self::META,$value);

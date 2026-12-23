@@ -1,0 +1,289 @@
+<?php
+/**
+ * Pull-based Google Sheets cost sync for CPT `tours-and-activities` (`Cost` tab).
+ *
+ * Site-neutral: reads spreadsheet ID, gid, tab name, row number, and optional
+ * column letters from each tour's own meta and delegates OAuth/API reads to
+ * MAD4B_SCP_Google_Drive_Context when available.
+ */
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
+    final class MAD4B_Tour_Cost_Sheet_Sync_V1 {
+        const POST_TYPE           = 'tours-and-activities';
+        const META_SHEET_ID       = 'tour_cost_source_sheet_id';
+        const META_GID            = 'tour_cost_source_gid';
+        const META_TAB_NAME       = 'tour_cost_source_tab_name';
+        const META_ROW_START      = 'tour_cost_source_row_start';
+        const META_PRICE_COL      = 'tour_cost_source_price_col';
+        const META_CURRENCY_COL   = 'tour_cost_source_currency_col';
+        const META_BASIS_COL      = 'tour_cost_source_basis_col';
+        const META_ROW_HASH       = 'tour_cost_source_row_hash';
+        const META_LAST_SYNCED_AT = 'tour_cost_last_synced_at';
+        const META_SYNC_STATUS    = 'tour_cost_sync_status';
+        const META_START_COST     = 'tour_start_cost';
+        const META_CURRENCY       = 'tour_cost_currency';
+        const META_BASIS          = 'tour_cost_basis';
+        const CRON_HOOK           = 'mad4b_tour_cost_sheet_sync_cron';
+        const CRON_ENABLED_OPTION = 'mad4b_tour_cost_sheet_sync_cron_enabled';
+        const DEFAULT_PRICE_COL   = 'B';
+        const DEFAULT_CURRENCY    = 'USD';
+        const DEFAULT_BASIS       = 'per_person';
+        const NONCE_ACTION        = 'mad4b_tour_cost_sync_now';
+        const METABOX_NONCE       = 'mad4b_tour_cost_source_meta_save';
+
+        public static function boot() {
+            add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
+            add_action( 'add_meta_boxes', array( __CLASS__, 'register_meta_box' ) );
+            add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'save_meta_box' ) );
+            add_action( 'admin_post_mad4b_tour_cost_sync_now', array( __CLASS__, 'handle_admin_sync' ) );
+            add_action( self::CRON_HOOK, array( __CLASS__, 'run_scheduled_sync' ) );
+            add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
+            add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 49 );
+            if ( defined( 'WP_CLI' ) && WP_CLI ) {
+                WP_CLI::add_command( 'mad4b-tour-cost', array( __CLASS__, 'wp_cli_command' ) );
+            }
+        }
+        public static function manageable() {
+            return current_user_can( 'manage_options' ) && current_user_can( 'commerce_manage_pricing' );
+        }
+        public static function register_rest_routes() {
+            register_rest_route( 'mad4b-pricing/v1', '/tour-cost-sync/status', array(
+                'methods' => 'GET',
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function() {
+                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ) );
+                },
+            ) );
+            register_rest_route( 'mad4b-pricing/v1', '/tour-cost-sync', array(
+                'methods' => 'POST',
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function( $req ) {
+                    $post_id = (int) $req->get_param( 'post_id' );
+                    $force   = (bool) $req->get_param( 'force' );
+                    return $post_id > 0 ? self::sync_tour( $post_id, $force ) : self::sync_all_configured( $force );
+                },
+            ) );
+        }
+        public static function register_abilities() {
+            if ( ! function_exists( 'wp_register_ability' ) ) return;
+            if ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/tour-cost-sheet-sync' ) ) return;
+            wp_register_ability( 'mad4b/tour-cost-sheet-sync', array(
+                'label' => 'Sync Tour Cost Sheet',
+                'description' => 'Trigger Google Sheets cost sync for one tour or all configured tours.',
+                'category' => 'mad4b-pricing',
+                'input_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+                'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
+                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'execute_callback' => function( $in = array() ) {
+                    $post_id = (int) ( is_array( $in ) ? ( $in['post_id'] ?? 0 ) : 0 );
+                    $force   = ! empty( is_array( $in ) ? ( $in['force'] ?? false ) : false );
+                    return $post_id > 0 ? self::sync_tour( $post_id, $force ) : self::sync_all_configured( $force );
+                },
+                'meta' => array( 'show_in_rest' => true, 'annotations' => array( 'readonly' => false ) ),
+            ) );
+        }
+
+        public static function col_to_index( $col ) {
+            $col = preg_replace( '/[^A-Z]/', '', strtoupper( (string) $col ) );
+            if ( '' === $col ) return null;
+            $idx = 0; $len = strlen( $col );
+            for ( $i = 0; $i < $len; $i++ ) {
+                $idx = $idx * 26 + ( ord( $col[ $i ] ) - 64 );
+            }
+            return $idx - 1;
+        }
+
+        public static function parse_price( $raw ) {
+            if ( is_int( $raw ) || is_float( $raw ) ) return $raw > 0 ? round( (float) $raw, 2 ) : null;
+            $c = trim( (string) $raw );
+            if ( '' === $c || '-' === $c || '—' === $c ) return null;
+            $c = str_replace( array( '$', '€', '£', ',', 'USD', 'EUR', 'EGP', 'GBP', ' ' ), '', strtoupper( $c ) );
+            return ( is_numeric( $c ) && (float) $c > 0 ) ? round( (float) $c, 2 ) : null;
+        }
+
+        public static function normalize_currency( $raw ) {
+            $c = strtoupper( trim( (string) $raw ) );
+            return preg_match( '/^[A-Z]{3}$/', $c ) ? $c : '';
+        }
+
+        public static function normalize_basis( $raw ) {
+            $n = trim( (string) preg_replace( '/[.\s&\/_-]+/', ' ', strtolower( trim( (string) $raw ) ) ) );
+            if ( '' === $n || '-' === $n ) return '';
+            if ( in_array( $n, array( 'per person', 'pp', 'person', 'per pax', 'pax', 'adult' ), true ) ) return 'per_person';
+            if ( in_array( $n, array( 'per group', 'group', 'private group' ), true ) ) return 'per_group';
+            if ( in_array( $n, array( 'per booking', 'booking', 'flat', 'total' ), true ) ) return 'per_booking';
+            if ( in_array( $n, array( 'per vehicle', 'vehicle', 'per car', 'car' ), true ) ) return 'per_vehicle';
+            if ( in_array( $n, array( 'per room', 'room' ), true ) ) return 'per_room';
+            if ( in_array( $n, array( 'per night', 'night' ), true ) ) return 'per_night';
+            return '';
+        }
+
+        public static function parse_tour_row( array $row, array $cols = array() ) {
+            $pidx = self::col_to_index( $cols['price_col'] ?? self::DEFAULT_PRICE_COL );
+            $cidx = self::col_to_index( $cols['currency_col'] ?? '' );
+            $bidx = self::col_to_index( $cols['basis_col'] ?? '' );
+            $price = null !== $pidx ? self::parse_price( $row[ $pidx ] ?? null ) : null;
+            $currency = null !== $cidx ? self::normalize_currency( $row[ $cidx ] ?? '' ) : '';
+            $basis = null !== $bidx ? self::normalize_basis( $row[ $bidx ] ?? '' ) : '';
+            $payload = array(
+                'start_cost' => null !== $price ? (string) $price : '',
+                'currency'   => $currency,
+                'basis'      => $basis,
+            );
+            $encoded = function_exists( 'wp_json_encode' ) ? wp_json_encode( $payload ) : json_encode( $payload );
+            return array(
+                'start_cost' => $price,
+                'currency'   => $currency,
+                'basis'      => $basis,
+                'has_price'  => null !== $price && $price > 0,
+                'row_hash'   => hash( 'sha256', (string) $encoded ),
+            );
+        }
+
+        public static function provider_available() {
+            return class_exists( 'MAD4B_SCP_Google_Drive_Context', false ) && method_exists( 'MAD4B_SCP_Google_Drive_Context', 'sheets_read_values' );
+        }
+
+        private static function resolve_tab_name( $sheet_id, $gid, $tab_name ) {
+            $tab_name = trim( (string) $tab_name );
+            if ( '' !== $tab_name ) return $tab_name;
+            if ( '' === trim( (string) $gid ) || ! method_exists( 'MAD4B_SCP_Google_Drive_Context', 'sheets_list_tabs' ) )
+                return new WP_Error( 'mad4b_tour_cost_tab_missing', 'Tour is missing source tab name and gid could not be resolved.' );
+            $meta = MAD4B_SCP_Google_Drive_Context::sheets_list_tabs( $sheet_id );
+            if ( is_wp_error( $meta ) ) return $meta;
+            foreach ( $meta['tabs'] as $t ) { if ( (int) $t['sheet_id'] === (int) $gid ) return (string) $t['title']; }
+            return new WP_Error( 'mad4b_tour_cost_gid_not_found', 'No worksheet tab matched source gid ' . (int) $gid . '.' );
+        }
+
+        private static function escape_tab_for_a1( $tab ) { return "'" . str_replace( "'", "''", (string) $tab ) . "'"; }
+
+        public static function sync_tour( $post_id, $force = false, $prefetched_rows = null ) {
+            $post_id = (int) $post_id;
+            if ( $post_id <= 0 || self::POST_TYPE !== get_post_type( $post_id ) ) return array( 'post_id' => $post_id, 'status' => 'invalid_post' );
+            if ( 'disabled' === (string) get_post_meta( $post_id, self::META_SYNC_STATUS, true ) ) return array( 'post_id' => $post_id, 'status' => 'skipped_disabled' );
+            $sheet_id  = trim( (string) get_post_meta( $post_id, self::META_SHEET_ID, true ) );
+            $gid       = trim( (string) get_post_meta( $post_id, self::META_GID, true ) );
+            $tab_name  = trim( (string) get_post_meta( $post_id, self::META_TAB_NAME, true ) );
+            $row_start = (int) get_post_meta( $post_id, self::META_ROW_START, true );
+            $pcol      = trim( (string) get_post_meta( $post_id, self::META_PRICE_COL, true ) );
+            $cols      = array(
+                'price_col'    => '' !== $pcol ? strtoupper( $pcol ) : self::DEFAULT_PRICE_COL,
+                'currency_col' => strtoupper( trim( (string) get_post_meta( $post_id, self::META_CURRENCY_COL, true ) ) ),
+                'basis_col'    => strtoupper( trim( (string) get_post_meta( $post_id, self::META_BASIS_COL, true ) ) ),
+            );
+            if ( '' === $sheet_id || $row_start < 1 ) return array( 'post_id' => $post_id, 'status' => 'unconfigured' );
+            if ( is_array( $prefetched_rows ) ) {
+                $row = is_array( $prefetched_rows[ $row_start - 1 ] ?? null ) ? $prefetched_rows[ $row_start - 1 ] : array();
+            } else {
+                if ( ! self::provider_available() ) return array( 'post_id' => $post_id, 'status' => 'provider_unavailable' );
+                $rt = self::resolve_tab_name( $sheet_id, $gid, $tab_name );
+                if ( is_wp_error( $rt ) ) {
+                    update_post_meta( $post_id, self::META_SYNC_STATUS, 'error' );
+                    return array( 'post_id' => $post_id, 'status' => 'error', 'code' => $rt->get_error_code(), 'message' => $rt->get_error_message() );
+                }
+                $res = MAD4B_SCP_Google_Drive_Context::sheets_read_values( $sheet_id, self::escape_tab_for_a1( $rt ) . '!A' . $row_start . ':Z' . $row_start );
+                if ( is_wp_error( $res ) ) {
+                    update_post_meta( $post_id, self::META_SYNC_STATUS, 'error' );
+                    return array( 'post_id' => $post_id, 'status' => 'error', 'code' => $res->get_error_code(), 'message' => $res->get_error_message() );
+                }
+                $row = is_array( $res['values'][0] ?? null ) ? $res['values'][0] : array();
+            }
+            $parsed = self::parse_tour_row( $row, $cols );
+            $prev_hash = (string) get_post_meta( $post_id, self::META_ROW_HASH, true );
+            if ( ! $force && '' !== $prev_hash && hash_equals( $prev_hash, $parsed['row_hash'] ) ) {
+                update_post_meta( $post_id, self::META_SYNC_STATUS, 'unchanged' );
+                return array( 'post_id' => $post_id, 'status' => 'unchanged', 'row_hash' => $parsed['row_hash'] );
+            }
+            if ( null !== $parsed['start_cost'] ) update_post_meta( $post_id, self::META_START_COST, $parsed['start_cost'] );
+            $cur = '' !== $parsed['currency'] ? $parsed['currency'] : ( '' !== (string) get_post_meta( $post_id, self::META_CURRENCY, true ) ? get_post_meta( $post_id, self::META_CURRENCY, true ) : self::DEFAULT_CURRENCY );
+            $bas = '' !== $parsed['basis'] ? $parsed['basis'] : ( '' !== (string) get_post_meta( $post_id, self::META_BASIS, true ) ? get_post_meta( $post_id, self::META_BASIS, true ) : self::DEFAULT_BASIS );
+            update_post_meta( $post_id, self::META_CURRENCY, $cur );
+            update_post_meta( $post_id, self::META_BASIS, $bas );
+            $status = $parsed['has_price'] ? 'synced' : 'needs_review';
+            update_post_meta( $post_id, self::META_ROW_HASH, $parsed['row_hash'] );
+            update_post_meta( $post_id, self::META_LAST_SYNCED_AT, gmdate( 'c' ) );
+            update_post_meta( $post_id, self::META_SYNC_STATUS, $status );
+            return array( 'post_id' => $post_id, 'status' => $status, 'start_cost' => $parsed['start_cost'], 'currency' => $cur, 'basis' => $bas, 'row_hash' => $parsed['row_hash'] );
+        }
+
+        public static function sync_all_configured( $force = false ) {
+            if ( ! self::provider_available() ) return array( 'status' => 'provider_unavailable', 'results' => array() );
+            $ids = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft', 'private' ), 'posts_per_page' => -1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => self::META_SHEET_ID, 'value' => '', 'compare' => '!=' ), array( 'key' => self::META_ROW_START, 'value' => 0, 'compare' => '>', 'type' => 'NUMERIC' ) ) ) );
+            $cache = array(); $results = array();
+            foreach ( $ids as $pid ) {
+                $sid = trim( (string) get_post_meta( $pid, self::META_SHEET_ID, true ) );
+                $rt  = self::resolve_tab_name( $sid, get_post_meta( $pid, self::META_GID, true ), get_post_meta( $pid, self::META_TAB_NAME, true ) );
+                if ( is_wp_error( $rt ) ) { update_post_meta( $pid, self::META_SYNC_STATUS, 'error' ); $results[] = array( 'post_id' => $pid, 'status' => 'error', 'code' => $rt->get_error_code(), 'message' => $rt->get_error_message() ); continue; }
+                $ck = $sid . '|' . $rt;
+                if ( ! array_key_exists( $ck, $cache ) ) {
+                    $res = MAD4B_SCP_Google_Drive_Context::sheets_read_values( $sid, self::escape_tab_for_a1( $rt ) . '!A1:Z500' );
+                    $cache[ $ck ] = is_wp_error( $res ) ? $res : $res['values'];
+                }
+                if ( is_wp_error( $cache[ $ck ] ) ) { $e = $cache[ $ck ]; update_post_meta( $pid, self::META_SYNC_STATUS, 'error' ); $results[] = array( 'post_id' => $pid, 'status' => 'error', 'code' => $e->get_error_code(), 'message' => $e->get_error_message() ); continue; }
+                $results[] = self::sync_tour( $pid, $force, $cache[ $ck ] );
+            }
+            return array( 'status' => 'completed', 'count' => count( $results ), 'results' => $results );
+        }
+
+        public static function run_scheduled_sync() { if ( get_option( self::CRON_ENABLED_OPTION, false ) ) self::sync_all_configured( false ); }
+        public static function register_meta_box() { add_meta_box( 'mad4b-tour-cost-sheet-sync', 'MAD4B · Tour Cost Sheet Sync', array( __CLASS__, 'render_meta_box' ), self::POST_TYPE, 'normal', 'default' ); }
+        public static function render_meta_box( $post ) {
+            wp_nonce_field( self::METABOX_NONCE, '_mad4b_tour_cost_nonce' );
+            $sid = (string) get_post_meta( $post->ID, self::META_SHEET_ID, true );
+            $gid = (string) get_post_meta( $post->ID, self::META_GID, true );
+            $tab = (string) get_post_meta( $post->ID, self::META_TAB_NAME, true );
+            $row = (string) get_post_meta( $post->ID, self::META_ROW_START, true );
+            $pcol = (string) get_post_meta( $post->ID, self::META_PRICE_COL, true );
+            $ccol = (string) get_post_meta( $post->ID, self::META_CURRENCY_COL, true );
+            $bcol = (string) get_post_meta( $post->ID, self::META_BASIS_COL, true );
+            $st  = (string) get_post_meta( $post->ID, self::META_SYNC_STATUS, true );
+            $ts  = (string) get_post_meta( $post->ID, self::META_LAST_SYNCED_AT, true );
+            echo '<table class="form-table"><tbody>';
+            echo '<tr><th><label for="tour_cost_source_sheet_id">Sheet ID</label></th><td><input type="text" class="regular-text" id="tour_cost_source_sheet_id" name="' . self::META_SHEET_ID . '" value="' . esc_attr( $sid ) . '" /></td></tr>';
+            echo '<tr><th><label for="tour_cost_source_gid">Grid ID (gid)</label></th><td><input type="text" class="small-text" id="tour_cost_source_gid" name="' . self::META_GID . '" value="' . esc_attr( $gid ) . '" /> Tab: <input type="text" class="regular-text" name="' . self::META_TAB_NAME . '" value="' . esc_attr( $tab ) . '" placeholder="Optional tab title" /></td></tr>';
+            echo '<tr><th><label for="tour_cost_source_row_start">Row Number</label></th><td><input type="number" min="1" class="small-text" id="tour_cost_source_row_start" name="' . self::META_ROW_START . '" value="' . esc_attr( $row ) . '" /> Price Col: <input type="text" maxlength="3" class="small-text" name="' . self::META_PRICE_COL . '" value="' . esc_attr( '' !== $pcol ? $pcol : self::DEFAULT_PRICE_COL ) . '" /> Currency Col: <input type="text" maxlength="3" class="small-text" name="' . self::META_CURRENCY_COL . '" value="' . esc_attr( $ccol ) . '" /> Basis Col: <input type="text" maxlength="3" class="small-text" name="' . self::META_BASIS_COL . '" value="' . esc_attr( $bcol ) . '" /></td></tr>';
+            echo '<tr><th>Sync Status</th><td><strong>' . esc_html( '' !== $st ? $st : 'unconfigured' ) . '</strong>' . ( '' !== $ts ? ' — Last synced: ' . esc_html( $ts ) : '' ) . ' &nbsp;<label><input type="checkbox" name="' . self::META_SYNC_STATUS . '_disabled" value="1" ' . checked( $st, 'disabled', false ) . ' /> Disable sync</label></td></tr>';
+            echo '</tbody></table>';
+        }
+        public static function save_meta_box( $post_id ) {
+            if ( ! isset( $_POST['_mad4b_tour_cost_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_mad4b_tour_cost_nonce'] ) ), self::METABOX_NONCE ) ) return;
+            if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) return;
+            if ( ! current_user_can( 'edit_post', $post_id ) ) return;
+            foreach ( array( self::META_SHEET_ID, self::META_GID, self::META_TAB_NAME ) as $k ) {
+                if ( isset( $_POST[ $k ] ) ) update_post_meta( $post_id, $k, sanitize_text_field( wp_unslash( $_POST[ $k ] ) ) );
+            }
+            if ( isset( $_POST[ self::META_ROW_START ] ) ) {
+                $r = (int) $_POST[ self::META_ROW_START ];
+                update_post_meta( $post_id, self::META_ROW_START, $r > 0 ? $r : '' );
+            }
+            foreach ( array( self::META_PRICE_COL, self::META_CURRENCY_COL, self::META_BASIS_COL ) as $ck ) {
+                if ( isset( $_POST[ $ck ] ) ) update_post_meta( $post_id, $ck, strtoupper( preg_replace( '/[^A-Za-z]/', '', sanitize_text_field( wp_unslash( $_POST[ $ck ] ) ) ) ) );
+            }
+            $cur_st = (string) get_post_meta( $post_id, self::META_SYNC_STATUS, true );
+            if ( ! empty( $_POST[ self::META_SYNC_STATUS . '_disabled' ] ) ) update_post_meta( $post_id, self::META_SYNC_STATUS, 'disabled' );
+            elseif ( 'disabled' === $cur_st ) update_post_meta( $post_id, self::META_SYNC_STATUS, '' );
+        }
+        public static function register_admin_menu() { add_submenu_page( 'edit.php?post_type=' . self::POST_TYPE, 'Tour Cost Sheet Sync', 'Cost Sheet Sync', 'manage_options', 'mad4b-tour-cost-sync', array( __CLASS__, 'render_admin_page' ) ); }
+        public static function render_admin_page() {
+            if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
+            echo '<div class="wrap"><h1>Tour Cost Sheet Sync</h1><p>Provider status: <strong>' . ( self::provider_available() ? 'Available' : 'Unavailable' ) . '</strong></p>';
+            if ( isset( $_GET['synced'] ) ) echo '<div class="notice notice-success"><p>Sync completed (' . (int) $_GET['synced'] . ' tours processed).</p></div>';
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_sync_now" />';
+            wp_nonce_field( self::NONCE_ACTION ); submit_button( 'Sync Configured Tours Now' ); echo '</form></div>';
+        }
+        public static function handle_admin_sync() {
+            if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
+            check_admin_referer( self::NONCE_ACTION );
+            $out = self::sync_all_configured( false );
+            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-sync', 'synced' => (int) ( $out['count'] ?? 0 ) ), admin_url( 'edit.php' ) ) ); exit;
+        }
+        public static function wp_cli_command( $args, $assoc_args ) {
+            if ( ( $args[0] ?? 'sync' ) !== 'sync' ) WP_CLI::error( 'Usage: wp mad4b-tour-cost sync [--post-id=<id>] [--force]' );
+            $force = isset( $assoc_args['force'] );
+            $out = isset( $assoc_args['post-id'] ) ? self::sync_tour( (int) $assoc_args['post-id'], $force ) : self::sync_all_configured( $force );
+            WP_CLI::line( wp_json_encode( $out, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) );
+        }
+    }
+    MAD4B_Tour_Cost_Sheet_Sync_V1::boot();
+}

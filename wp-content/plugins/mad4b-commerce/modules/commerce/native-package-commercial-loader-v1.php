@@ -84,6 +84,11 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/native-package-commercial/mad4b-cost-source-registry-v1.php';
                 return true;
             },
+            'MAD4B_Tour_Pricing_Breakdown_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-tour-pricing-breakdown-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-tour-pricing-breakdown-v1.php';
+                return true;
+            },
             'MAD4B_Entrance_Source_Rates_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-entrance-source-rates-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-entrance-source-rates-v1.php';
@@ -177,6 +182,11 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
             'MAD4B_Package_Pricing_Lab_Readiness_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php';
+                return true;
+            },
+            'MAD4B_Neutral_Option_Alias_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-neutral-option-alias-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-neutral-option-alias-v1.php';
                 return true;
             },
             'MAD4B_Pricing_Workbench'=>static function():bool {

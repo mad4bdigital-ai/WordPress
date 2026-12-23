@@ -43,6 +43,7 @@ final class MAD4B_SCP_Google_Drive_Context {
 	const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 	const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 	const DOCS_API = 'https://docs.googleapis.com/v1';
+	const SHEETS_API = 'https://sheets.googleapis.com/v4';
 	const READ_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 	const WRITE_SCOPE = 'https://www.googleapis.com/auth/drive';
 	const DOCS_READ_SCOPE = 'https://www.googleapis.com/auth/documents.readonly';
@@ -3716,6 +3717,228 @@ final class MAD4B_SCP_Google_Drive_Context {
         return new WP_Error( 'mad4b_calendar_pagination_limit', 'More than five Calendar API pages; bounded fetch aborted without partial import.' );
     }
 
+    /** Read-only Google Sheets metadata helper reusing this provider's existing OAuth grant. */
+    public static function sheets_list_tabs( $spreadsheet_id ) {
+        $id = trim( (string) $spreadsheet_id );
+        if ( '' === $id || ! preg_match( '/^[a-zA-Z0-9_-]{10,128}$/D', $id ) )
+            return new WP_Error( 'mad4b_sheets_id_invalid', 'Invalid Google Spreadsheet ID.' );
+        $gate = self::verify_sheets_read_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $url = self::SHEETS_API . '/spreadsheets/' . rawurlencode( $id ) . '?fields=properties.title,sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))';
+        $res = self::api_get( $url );
+        if ( is_wp_error( $res ) ) return $res;
+        $tabs = array();
+        foreach ( (array) ( $res['sheets'] ?? array() ) as $s ) {
+            $pr = is_array( $s['properties'] ?? null ) ? $s['properties'] : array();
+            if ( '' === (string) ( $pr['title'] ?? '' ) ) continue;
+            $gp = is_array( $pr['gridProperties'] ?? null ) ? $pr['gridProperties'] : array();
+            $tabs[] = array( 'sheet_id' => (int) ( $pr['sheetId'] ?? 0 ), 'title' => (string) $pr['title'], 'row_count' => (int) ( $gp['rowCount'] ?? 0 ), 'column_count' => (int) ( $gp['columnCount'] ?? 0 ) );
+        }
+        return array( 'spreadsheet_id' => $id, 'title' => (string) ( $res['properties']['title'] ?? '' ), 'tabs' => $tabs );
+    }
+
+    /** Read-only Google Sheets v4 values adapter reusing this provider's existing OAuth grant. */
+    public static function sheets_read_values( $spreadsheet_id, $range, array $options = array() ) {
+        $id = trim( (string) $spreadsheet_id );
+        $range = trim( (string) $range );
+        if ( '' === $id || ! preg_match( '/^[a-zA-Z0-9_-]{10,128}$/D', $id ) )
+            return new WP_Error( 'mad4b_sheets_id_invalid', 'Invalid Google Spreadsheet ID.' );
+        if ( '' === $range || strlen( $range ) > 256 )
+            return new WP_Error( 'mad4b_sheets_range_invalid', 'Invalid Google Sheets A1 range.' );
+        $gate = self::verify_sheets_read_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $render = (string) ( $options['value_render_option'] ?? 'UNFORMATTED_VALUE' );
+        if ( ! in_array( $render, array( 'FORMATTED_VALUE', 'UNFORMATTED_VALUE', 'FORMULA' ), true ) ) $render = 'UNFORMATTED_VALUE';
+        $url = self::SHEETS_API . '/spreadsheets/' . rawurlencode( $id ) . '/values/' . rawurlencode( $range ) . '?' . http_build_query( array( 'valueRenderOption' => $render, 'majorDimension' => 'ROWS' ), '', '&', PHP_QUERY_RFC3986 );
+        $res = self::api_get( $url );
+        if ( is_wp_error( $res ) ) return $res;
+        $vals = isset( $res['values'] ) && is_array( $res['values'] ) ? array_values( $res['values'] ) : array();
+        return array( 'spreadsheet_id' => $id, 'range' => (string) ( $res['range'] ?? $range ), 'values' => $vals, 'row_count' => count( $vals ), 'sha256' => hash( 'sha256', wp_json_encode( $vals ) ) );
+    }
+
+    private static function verify_sheets_read_connection() {
+        $status = self::connection_status();
+        if ( empty( $status['connected'] ) || ! empty( $status['token_unreadable'] ) || ! empty( $status['revocation_pending'] ) )
+            return new WP_Error( 'mad4b_sheets_google_connection_unavailable', 'Reconnect the existing Google authorization in the Control Plane.' );
+        $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
+        if ( self::uncovered_scopes( array( self::SHEETS_READ_SCOPE ), $scopes ) && self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) )
+            return new WP_Error( 'mad4b_sheets_scope_missing', 'Google Sheets read permission must be authorized for this connection.' );
+        return true;
+    }
+
+    /** Create a Google Spreadsheet with explicit worksheet tabs using this provider's existing OAuth grant. */
+    public static function sheets_create_spreadsheet( $title, array $tab_names = array() ) {
+        $title = trim( (string) $title );
+        if ( '' === $title || strlen( $title ) > 200 ) {
+            return new WP_Error( 'mad4b_sheets_title_invalid', 'Invalid Google Spreadsheet title.' );
+        }
+        $gate = self::verify_sheets_write_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $sheets = array();
+        $seen = array();
+        foreach ( $tab_names as $name ) {
+            $name = trim( (string) $name );
+            if ( '' === $name || isset( $seen[ $name ] ) ) continue;
+            $seen[ $name ] = true;
+            $sheets[] = array( 'properties' => array( 'title' => $name ) );
+        }
+        $body = array( 'properties' => array( 'title' => $title ) );
+        if ( ! empty( $sheets ) ) {
+            $body['sheets'] = $sheets;
+        }
+        $res = self::api_post_json( self::SHEETS_API . '/spreadsheets', $body );
+        if ( is_wp_error( $res ) ) return $res;
+        $tabs = array();
+        foreach ( (array) ( $res['sheets'] ?? array() ) as $s ) {
+            $pr = is_array( $s['properties'] ?? null ) ? $s['properties'] : array();
+            if ( '' === (string) ( $pr['title'] ?? '' ) ) continue;
+            $tabs[] = array( 'sheet_id' => (int) ( $pr['sheetId'] ?? 0 ), 'title' => (string) $pr['title'] );
+        }
+        return array(
+            'spreadsheet_id' => (string) ( $res['spreadsheetId'] ?? '' ),
+            'spreadsheet_url' => (string) ( $res['spreadsheetUrl'] ?? '' ),
+            'title' => (string) ( $res['properties']['title'] ?? $title ),
+            'tabs' => $tabs,
+        );
+    }
+
+    /** Batch-write values into a Google Spreadsheet using this provider's existing OAuth grant. */
+    public static function sheets_batch_update_values( $spreadsheet_id, array $data, $value_input_option = 'RAW' ) {
+        $id = trim( (string) $spreadsheet_id );
+        if ( '' === $id || ! preg_match( '/^[a-zA-Z0-9_-]{10,128}$/D', $id ) ) {
+            return new WP_Error( 'mad4b_sheets_id_invalid', 'Invalid Google Spreadsheet ID.' );
+        }
+        if ( empty( $data ) ) {
+            return new WP_Error( 'mad4b_sheets_values_empty', 'No Google Sheets value ranges supplied.' );
+        }
+        $gate = self::verify_sheets_write_connection();
+        if ( is_wp_error( $gate ) ) return $gate;
+        $mode = in_array( $value_input_option, array( 'RAW', 'USER_ENTERED' ), true ) ? $value_input_option : 'RAW';
+        $payload = array();
+        foreach ( $data as $entry ) {
+            if ( ! is_array( $entry ) || empty( $entry['range'] ) || ! isset( $entry['values'] ) || ! is_array( $entry['values'] ) ) continue;
+            $payload[] = array(
+                'range' => trim( (string) $entry['range'] ),
+                'majorDimension' => 'ROWS',
+                'values' => array_values( $entry['values'] ),
+            );
+        }
+        if ( empty( $payload ) ) {
+            return new WP_Error( 'mad4b_sheets_values_invalid', 'Invalid Google Sheets batch update payload.' );
+        }
+        $url = self::SHEETS_API . '/spreadsheets/' . rawurlencode( $id ) . '/values:batchUpdate';
+        $res = self::api_post_json( $url, array( 'valueInputOption' => $mode, 'data' => $payload ) );
+        if ( is_wp_error( $res ) ) return $res;
+        return array(
+            'spreadsheet_id' => $id,
+            'total_updated_cells' => (int) ( $res['totalUpdatedCells'] ?? 0 ),
+            'total_updated_rows' => (int) ( $res['totalUpdatedRows'] ?? 0 ),
+            'total_updated_sheets' => (int) ( $res['totalUpdatedSheets'] ?? 0 ),
+        );
+    }
+
+    /** Return Sheets write readiness including refresh-failure and optional live token probe. */
+    public static function sheets_write_status( $live_probe = false ) {
+        $status = self::connection_status();
+        $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
+        $write_scope_granted = empty( self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) );
+        $reconnect_required = ! empty( $status['reconnect_required'] );
+        $refresh_failure_code = (string) ( $status['refresh_failure_code'] ?? '' );
+        $refresh_failure_provider_code = (string) ( $status['refresh_failure_provider_code'] ?? '' );
+        $refresh_failure_at = (string) ( $status['refresh_failure_at'] ?? '' );
+        $live_error_code = '';
+        $live_error_message = '';
+        $connected = ! empty( $status['connected'] ) && empty( $status['token_unreadable'] ) && empty( $status['revocation_pending'] );
+        $ready = $connected && $write_scope_granted && ! $reconnect_required && '' === $refresh_failure_code;
+
+        if ( $live_probe && $connected && $write_scope_granted ) {
+            $tok = self::access_token();
+            if ( is_wp_error( $tok ) ) {
+                $ready = false;
+                $live_error_code = (string) $tok->get_error_code();
+                $live_error_message = (string) $tok->get_error_message();
+                if ( 'mad4b_google_drive_reconnect_required' === $live_error_code ) {
+                    $reconnect_required = true;
+                }
+            }
+        }
+
+        return array(
+            'connected' => $connected,
+            'write_scope_granted' => $write_scope_granted,
+            'reconnect_required' => $reconnect_required,
+            'refresh_failure_code' => $refresh_failure_code,
+            'refresh_failure_provider_code' => $refresh_failure_provider_code,
+            'refresh_failure_at' => $refresh_failure_at,
+            'live_probe' => (bool) $live_probe,
+            'live_error_code' => $live_error_code,
+            'live_error_message' => $live_error_message,
+            'ready_to_write' => $ready,
+        );
+    }
+
+    private static function verify_sheets_write_connection() {
+        $status = self::connection_status();
+        if ( empty( $status['connected'] ) || ! empty( $status['token_unreadable'] ) || ! empty( $status['revocation_pending'] ) ) {
+            return new WP_Error( 'mad4b_sheets_google_connection_unavailable', 'Reconnect the existing Google authorization in the Control Plane.' );
+        }
+        if ( ! empty( $status['reconnect_required'] ) ) {
+            return new WP_Error(
+                'mad4b_google_drive_reconnect_required',
+                'Google authorization is no longer refreshable. Reconnect Google before another provider request is attempted.',
+                array(
+                    'refresh_failure_code' => (string) ( $status['refresh_failure_code'] ?? '' ),
+                    'refresh_failure_provider_code' => (string) ( $status['refresh_failure_provider_code'] ?? '' ),
+                    'refresh_failure_at' => (string) ( $status['refresh_failure_at'] ?? '' ),
+                )
+            );
+        }
+        if ( ! empty( $status['refresh_failure_code'] ) ) {
+            return new WP_Error(
+                'mad4b_google_drive_token_refresh_failed',
+                'Google token refresh previously failed. Inspect refresh status before retrying.',
+                array(
+                    'refresh_failure_code' => (string) $status['refresh_failure_code'],
+                    'refresh_failure_provider_code' => (string) ( $status['refresh_failure_provider_code'] ?? '' ),
+                    'refresh_failure_at' => (string) ( $status['refresh_failure_at'] ?? '' ),
+                )
+            );
+        }
+        $scopes = self::scope_items( (string) ( $status['scope'] ?? '' ) );
+        if ( self::uncovered_scopes( array( self::SHEETS_WRITE_SCOPE ), $scopes ) ) {
+            return new WP_Error( 'mad4b_sheets_write_scope_missing', 'Google Sheets write permission must be authorized for this connection.' );
+        }
+        return true;
+    }
+
+    private static function api_post_json( $url, array $payload ) {
+        $token = self::access_token();
+        if ( is_wp_error( $token ) ) return $token;
+        $timeout = self::provider_timeout( 30 );
+        if ( is_wp_error( $timeout ) ) return $timeout;
+        $response = wp_remote_post(
+            esc_url_raw( $url ),
+            array(
+                'timeout' => $timeout,
+                'redirection' => 2,
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $token,
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json; charset=utf-8',
+                ),
+                'body' => wp_json_encode( $payload ),
+            )
+        );
+        if ( is_wp_error( $response ) ) return $response;
+        $code = (int) wp_remote_retrieve_response_code( $response );
+        $body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+        if ( $code < 200 || $code >= 300 || ! is_array( $body ) ) {
+            $msg = is_array( $body ) && isset( $body['error']['message'] ) ? (string) $body['error']['message'] : 'Google Sheets write request failed.';
+            return new WP_Error( 'mad4b_sheets_api_error', $msg, array( 'status' => $code ) );
+        }
+        return $body;
+    }
+
 	private static function api_get( $url ) {
 		$token = self::access_token();
 		if ( is_wp_error( $token ) ) return $token;
@@ -4799,4 +5022,9 @@ final class MAD4B_SCP_Google_Drive_Context {
             'POST' === $method ? 'application/json' : '', 'mad4b_activity_docs_provider_failed' );
     }
 
+}
+
+// Register governed REST, WP-CLI, and WP Abilities surfaces for Google Sheets write and live status.
+if ( ! class_exists( 'MAD4B_SCP_Google_Sheets_Remote' ) && is_file( __DIR__ . '/class-mad4b-scp-google-sheets-remote.php' ) ) {
+    require_once __DIR__ . '/class-mad4b-scp-google-sheets-remote.php';
 }

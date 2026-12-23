@@ -22,12 +22,31 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if(!class_exists('MAD4B_Field_Mapping_Discovery_V1',false))return new WP_Error('cost_field_discovery_unavailable');
   return MAD4B_Field_Mapping_Discovery_V1::discover($kind,$slug);
  }
+ static function providers():array {
+  $defaults=[
+   ''=>'Generic reference',
+   'company_hotel_sheet'=>'Company hotel sheet — verified cost value only',
+   'google_sheets_sync'=>'Google Sheets cost sync — reference metadata',
+  ];
+  $filtered=function_exists('apply_filters')?apply_filters('mad4b/cost-source-registry/providers',$defaults):$defaults;
+  if(!is_array($filtered))return $defaults;
+  $out=[''=>'Generic reference'];
+  foreach($filtered as $k=>$label){
+   if(!is_string($k)||!is_string($label))continue;
+   if($k!==''&&!preg_match('/^[a-z0-9][a-z0-9_-]{1,63}$/D',$k))continue;
+   $out[$k]=$label;
+  }
+  return $out;
+ }
+ static function extra_meta_keys():array {
+  return ['profit_override_mode_field','profit_override_percent_field','sheet_id_field','sheet_gid_field','sheet_row_field','sync_status_field'];
+ }
  static function validate_field_map(string $kind,string $slug,array $map,string $fingerprint):array|WP_Error {
   $schema=self::schema($kind,$slug);if(is_wp_error($schema))return $schema;
   if(!hash_equals((string)$schema['schema_fingerprint'],$fingerprint))return new WP_Error('cost_schema_changed_refresh_mapping');
   $blocking=array_values(array_diff((array)($schema['incomplete_reasons']??[]),['nested_field_definition_incomplete']));
   if($blocking)return new WP_Error('cost_schema_discovery_incomplete',implode(',',$blocking));
-  $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar','document_ref'=>'choice_or_scalar','document_sha256'=>'choice_or_scalar','document_signature'=>'choice_or_scalar','document_key_id'=>'choice_or_scalar','supplier_ref'=>'choice_or_scalar','valid_from'=>'date','valid_to'=>'date','service_date'=>'date'];
+  $out=[];$requirements=['amount'=>'number','currency'=>'choice_or_scalar','unit'=>'choice_or_scalar','cost_role'=>'choice_or_scalar','document_ref'=>'choice_or_scalar','document_sha256'=>'choice_or_scalar','document_signature'=>'choice_or_scalar','document_key_id'=>'choice_or_scalar','supplier_ref'=>'choice_or_scalar','valid_from'=>'date','valid_to'=>'date','service_date'=>'date','profit_override_mode'=>'choice_or_scalar','profit_override_percent'=>'number','sheet_id'=>'choice_or_scalar','sheet_gid'=>'choice_or_scalar','sheet_row'=>'number','sync_status'=>'choice_or_scalar'];
   foreach($requirements as $semantic=>$expected){
    $path=$map[$semantic]??'';
    // Persisted mappings contain the normalized descriptor; editor submissions
@@ -70,7 +89,7 @@ final class MAD4B_Cost_Source_Registry_V1 {
    (!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))||!array_key_exists($basis,self::basisDefinitions()))
    return new WP_Error('cost_source_mapping_invalid');
   $provider=$in['source_provider']??'';
-  if(!in_array($provider,['','company_hotel_sheet'],true)||
+  if(!array_key_exists($provider,self::providers())||
    ($provider==='company_hotel_sheet'&&($kind!=='post_type'||$slug!=='property-rates'||$relation!==''||
    !empty($in['relation_id'])||!empty($in['repeater_field'])||
    (empty($in['field_map'])&&($amount!=='base_amount'||$currencyField!=='currency'||$basisField!=='prop_price_unit')))))
@@ -78,6 +97,11 @@ final class MAD4B_Cost_Source_Registry_V1 {
   // Only numeric cost references; never return arbitrary meta, secrets, callbacks or SQL.
   $base=['kind'=>$kind,'slug'=>$slug,'amount_field'=>$amount,'relation_field'=>$relation,
    'currency'=>$currency,'basis'=>$basis,'currency_field'=>$currencyField,'basis_field'=>$basisField,'role'=>'unverified_cost_reference','source_provider'=>$provider];
+  foreach(self::extra_meta_keys() as $ek){
+   $ev=$in[$ek]??'';
+   if(!is_string($ev)||($ev!==''&&!self::validKey($ev)))return new WP_Error('cost_source_mapping_invalid');
+   $base[$ek]=$ev;
+  }
   if(array_key_exists('field_map',$in)||array_key_exists('schema_fingerprint',$in)){
    if(!is_array($in['field_map']??null)||!is_string($in['schema_fingerprint']??null))return new WP_Error('cost_field_map_contract_invalid');
    $mapped=self::validate_field_map($kind,$slug,$in['field_map'],$in['schema_fingerprint']);
@@ -86,6 +110,9 @@ final class MAD4B_Cost_Source_Registry_V1 {
    $base['amount_field']=$mapped['field_map']['amount']['path'];
    $base['currency_field']=$mapped['field_map']['currency']['path']??$currencyField;
    $base['basis_field']=$mapped['field_map']['unit']['path']??$basisField;
+   foreach(['profit_override_mode'=>'profit_override_mode_field','profit_override_percent'=>'profit_override_percent_field','sheet_id'=>'sheet_id_field','sheet_gid'=>'sheet_gid_field','sheet_row'=>'sheet_row_field','sync_status'=>'sync_status_field'] as $sem=>$mk){
+    if(!empty($mapped['field_map'][$sem]['path']))$base[$mk]=$mapped['field_map'][$sem]['path'];
+   }
   }
   if(!class_exists('MAD4B_Cost_Component_Rules_V1'))return $base;
   $extra=MAD4B_Cost_Component_Rules_V1::normalize($in,$base);
@@ -238,13 +265,13 @@ final class MAD4B_Cost_Source_Registry_V1 {
  static function save():void {
   if(!self::manageable())wp_die('Registry configuration denied','Denied',['response'=>403]);
   check_admin_referer('mad4b_cost_source_registry');
-  $raw=[];foreach(['kind','slug','amount_field','relation_field','currency','basis','currency_field','basis_field','relation_id','relation_direction','repeater_field','row_key_field','component_key','component_role','selection_mode','inclusion','quantity_source','fixed_quantity','priority','weight','source_provider','schema_fingerprint'] as $k){
+  $raw=[];foreach(['kind','slug','amount_field','relation_field','currency','basis','currency_field','basis_field','relation_id','relation_direction','repeater_field','row_key_field','component_key','component_role','selection_mode','inclusion','quantity_source','fixed_quantity','priority','weight','source_provider','schema_fingerprint','profit_override_mode_field','profit_override_percent_field','sheet_id_field','sheet_gid_field','sheet_row_field','sync_status_field'] as $k){
    $v=$_POST[$k]??null;if($v===null)continue;if(!is_string($v))wp_die('Invalid mapping');
    $raw[$k]=wp_unslash($v);
   }
   if(isset($_POST['field_map'])){
    if(!is_array($_POST['field_map']))wp_die('Invalid field mapping');$fm=[];
-   foreach(['amount','currency','unit','cost_role','document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to','service_date'] as $semantic){$value=$_POST['field_map'][$semantic]??'';if(!is_string($value))wp_die('Invalid field mapping');$fm[$semantic]=wp_unslash($value);}
+   foreach(['amount','currency','unit','cost_role','document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to','service_date','profit_override_mode','profit_override_percent','sheet_id','sheet_gid','sheet_row','sync_status'] as $semantic){$value=$_POST['field_map'][$semantic]??'';if(!is_string($value))wp_die('Invalid field mapping');$fm[$semantic]=wp_unslash($value);}
    $raw['field_map']=$fm;$raw['amount_field']=$fm['amount'];
   }
   $v=self::validate($raw);if(is_wp_error($v))wp_die(esc_html($v->get_error_code()));
@@ -282,9 +309,9 @@ final class MAD4B_Cost_Source_Registry_V1 {
  }
  static function renderMappings():void {
   if(!self::manageable())return;
-  echo '<table class="widefat striped"><thead><tr><th>Kind / source</th><th>Amount field</th><th>Relation / repeater</th><th>Currency / basis</th><th>Supplier evidence mapping</th><th>Component policy</th></tr></thead><tbody>';
+  echo '<table class="widefat striped"><thead><tr><th>Kind / source</th><th>Amount field</th><th>Relation / repeater</th><th>Currency / basis</th><th>Supplier evidence mapping</th><th>Profit / Sheet sync</th><th>Component policy</th></tr></thead><tbody>';
   foreach(self::mappings() as $m){$fm=$m['field_map']??[];$evidenceFields=[];foreach(['document_ref','document_sha256','document_signature','document_key_id','supplier_ref','valid_from','valid_to'] as $semantic)if(!empty($fm[$semantic]['path']))$evidenceFields[]=$semantic.':'.$fm[$semantic]['path'];
-   echo '<tr><td>'.esc_html($m['kind'].':'.$m['slug']).'</td><td>'.esc_html($m['amount_field'].(!empty($m['source_provider'])?' · '.$m['source_provider']:'' )).'</td><td>'.esc_html(($m['relation_id']??0)?('Relation #'.$m['relation_id'].' '.$m['relation_direction'].($m['repeater_field']?' / '.$m['repeater_field']:'')):($m['relation_field']?:($m['repeater_field']??'')?:'Native assignment / own record')).'</td><td>'.esc_html($m['currency'].' / '.$m['basis']).'</td><td>'.esc_html($evidenceFields?implode(' · ',$evidenceFields):'Not mapped').'</td><td>'.esc_html(($m['component_key']??'').' / '.($m['selection_mode']??'manual').' / Priority '.($m['priority']??100).' / Weight '.($m['weight']??100)).'</td></tr>';
+   echo '<tr><td>'.esc_html($m['kind'].':'.$m['slug']).'</td><td>'.esc_html($m['amount_field'].(!empty($m['source_provider'])?' · '.$m['source_provider']:'' )).'</td><td>'.esc_html(($m['relation_id']??0)?('Relation #'.$m['relation_id'].' '.$m['relation_direction'].($m['repeater_field']?' / '.$m['repeater_field']:'')):($m['relation_field']?:($m['repeater_field']??'')?:'Native assignment / own record')).'</td><td>'.esc_html($m['currency'].' / '.$m['basis']).'</td><td>'.esc_html($evidenceFields?implode(' · ',$evidenceFields):'Not mapped').'</td><td>'.esc_html((static function($m){$p=[];foreach(['profit_override_mode_field'=>'profit_mode','profit_override_percent_field'=>'profit_%','sheet_id_field'=>'sheet','sheet_gid_field'=>'gid','sheet_row_field'=>'row','sync_status_field'=>'sync'] as $k=>$l){if(!empty($m[$k]))$p[]=$l.':'.$m[$k];}return $p?implode(' · ',$p):'—';})($m)).'</td><td>'.esc_html(($m['component_key']??'').' / '.($m['selection_mode']??'manual').' / Priority '.($m['priority']??100).' / Weight '.($m['weight']??100)).'</td></tr>';
   }
   echo '</tbody></table>';
  }
@@ -316,15 +343,24 @@ final class MAD4B_Cost_Source_Registry_V1 {
   if(!is_wp_error($schema)){
    echo '<input type="hidden" name="schema_fingerprint" value="'.esc_attr($schema['schema_fingerprint']).'">';
    echo '<p><label>Cost Amount Field <select required name="field_map[amount]">';self::render_field_options($schema,'number');echo '</select></label></p>';
-   foreach(['currency'=>'Currency Field','unit'=>'Cost Unit Field','cost_role'=>'Cost Role Field','document_ref'=>'Private Supplier Evidence Reference','document_sha256'=>'Supplier Document SHA-256','document_signature'=>'Supplier Detached Signature (Base64)','document_key_id'=>'Supplier Signing Key ID','supplier_ref'=>'Supplier Identity','valid_from'=>'Evidence Valid From','valid_to'=>'Evidence Valid To','service_date'=>'Source Service Date'] as $semantic=>$label){
-    $filter=$semantic==='document_ref'?'choice':(in_array($semantic,['valid_from','valid_to','service_date'],true)?'date':'choice');
+   foreach(['currency'=>'Currency Field','unit'=>'Cost Unit Field','cost_role'=>'Cost Role Field','document_ref'=>'Private Supplier Evidence Reference','document_sha256'=>'Supplier Document SHA-256','document_signature'=>'Supplier Detached Signature (Base64)','document_key_id'=>'Supplier Signing Key ID','supplier_ref'=>'Supplier Identity','valid_from'=>'Evidence Valid From','valid_to'=>'Evidence Valid To','service_date'=>'Source Service Date','profit_override_mode'=>'Profit Override Mode','profit_override_percent'=>'Profit Override %','sheet_id'=>'Google Sheet ID','sheet_gid'=>'Google Sheet Grid/Tab ID (gid)','sheet_row'=>'Google Sheet Row Number','sync_status'=>'Sheet Sync Status'] as $semantic=>$label){
+    $filter=$semantic==='document_ref'?'choice':(in_array($semantic,['valid_from','valid_to','service_date'],true)?'date':(in_array($semantic,['profit_override_percent','sheet_row'],true)?'number':'choice'));
     echo '<p><label>'.esc_html($label).' <select name="field_map['.esc_attr($semantic).']"><option value="">Not mapped</option>';self::render_field_options($schema,$filter);echo '</select></label></p>';
    }
   }else echo '<p>Select a source context and discover its declared fields before saving a mapping.</p>';
   echo '<p><label>Related post IDs meta field (optional, post type only) <input name="relation_field"></label></p><p><label>Fallback currency <input name="currency" value="USD" maxlength="3" pattern="[A-Z]{3}" required></label> <label>Fallback cost basis <select name="basis">';
   foreach(self::basisDefinitions() as $basis=>$label)echo '<option value="'.esc_attr($basis).'">'.esc_html($label).'</option>';
   echo '</select></label></p>';
-  echo '<p><label>Native source provider <select name="source_provider"><option value="">Generic reference</option><option value="company_hotel_sheet">Company hotel sheet — verified cost value only</option></select></label></p>';
+  echo '<p><label>Native source provider <select name="source_provider">';
+  foreach(self::providers() as $pk=>$pl)echo '<option value="'.esc_attr($pk).'">'.esc_html($pl).'</option>';
+  echo '</select></label></p>';
+  echo '<h4>Profit override &amp; Google Sheets sync fields (optional meta keys)</h4>';
+  echo '<p><label>Profit override mode field <input name="profit_override_mode_field" placeholder="e.g. tour_profit_override_mode"></label> ';
+  echo '<label>Profit override % field <input name="profit_override_percent_field" placeholder="e.g. tour_profit_override_percent"></label></p>';
+  echo '<p><label>Sheet ID field <input name="sheet_id_field" placeholder="e.g. cost_source_sheet_id"></label> ';
+  echo '<label>Sheet gid field <input name="sheet_gid_field" placeholder="e.g. cost_source_gid"></label> ';
+  echo '<label>Sheet row field <input name="sheet_row_field" placeholder="e.g. cost_source_row_start"></label> ';
+  echo '<label>Sync status field <input name="sync_status_field" placeholder="e.g. cost_sync_status"></label></p>';
   echo '<h4>Relation &amp; repeater</h4><p><label>JetEngine Relation ID <input type="number" name="relation_id" min="0" value="0" list="mad4b-cost-relations"></label> <label>Direction <select name="relation_direction"><option value="children">Parent → children</option><option value="parents">Child → parents</option></select></label></p>';
   echo '<datalist id="mad4b-cost-relations">';
   if(function_exists('jet_engine')){
@@ -345,9 +381,48 @@ final class MAD4B_Cost_Source_Registry_V1 {
   echo '<p>Priority/weight rank comparable reference alternatives only. Quantity, eligibility, dates and commercial fallback require native composition validation. No cost total is generated here.</p>';
   echo '<button class="button button-primary" name="operation" value="save">Save mapping</button> <button class="button" name="operation" value="remove">Remove mapping</button></form>';
  }
+ static function register_rest_routes():void {
+  register_rest_route('mad4b-pricing/v1','/cost-sources',[
+   'methods'=>'GET',
+   'permission_callback'=>[self::class,'manageable'],
+   'callback'=>static function(){return ['count'=>count(self::mappings()),'mappings'=>self::mappings()];},
+  ]);
+  register_rest_route('mad4b-pricing/v1','/cost-sources/providers',[
+   'methods'=>'GET',
+   'permission_callback'=>[self::class,'manageable'],
+   'callback'=>static function(){return ['providers'=>self::providers()];},
+  ]);
+ }
+ static function register_abilities():void {
+  if(!function_exists('wp_register_ability'))return;
+  if(function_exists('wp_has_ability')&&wp_has_ability('mad4b/list-cost-sources'))return;
+  wp_register_ability('mad4b/list-cost-sources',[
+   'label'=>'List Cost Source Registry Mappings',
+   'description'=>'List validated cost source mappings, extra profit/sheet fields, and dynamic providers.',
+   'category'=>'mad4b-pricing',
+   'input_schema'=>['type'=>'object','additionalProperties'=>true],
+   'output_schema'=>['type'=>'object','additionalProperties'=>true],
+   'permission_callback'=>[self::class,'manageable'],
+   'execute_callback'=>static fn()=>['count'=>count(self::mappings()),'providers'=>self::providers(),'mappings'=>self::mappings()],
+   'meta'=>['show_in_rest'=>true,'annotations'=>['readonly'=>true]],
+  ]);
+ }
+ static function cli_dispatch(array $args):void {
+  $cmd=$args[0]??'list';
+  if($cmd==='providers'){WP_CLI::line(wp_json_encode(self::providers(),JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));return;}
+  if($cmd==='validate'){
+   $raw=get_option(self::OPTION,[]);$out=[];
+   foreach(is_array($raw)?$raw:[] as $k=>$v){$r=is_array($v)?self::validate($v):new WP_Error('invalid');$out[$k]=is_wp_error($r)?$r->get_error_code():'OK';}
+   WP_CLI::line(wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));return;
+  }
+  WP_CLI::line(wp_json_encode(['count'=>count(self::mappings()),'mappings'=>self::mappings()],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));
+ }
  static function boot():void {
   add_action('admin_post_mad4b_cost_source_registry_save',[self::class,'save']);
   add_action('admin_menu',static function(){if(self::manageable())add_submenu_page('mad4b-pricing-workspace','Cost Source Registry','Cost Source Registry','manage_options',self::PAGE,[self::class,'page']);},871);
+  add_action('rest_api_init',[self::class,'register_rest_routes']);
+  add_action('wp_abilities_api_init',[self::class,'register_abilities'],46);
+  if(defined('WP_CLI')&&WP_CLI)WP_CLI::add_command('mad4b cost-sources',[self::class,'cli_dispatch']);
  }
 }
 MAD4B_Cost_Source_Registry_V1::boot();

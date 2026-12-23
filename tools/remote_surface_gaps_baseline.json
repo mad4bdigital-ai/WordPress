@@ -1,0 +1,5 @@
+{
+  "schema": "mad4b.remote-surface-gaps-baseline.v1",
+  "description": "Tracked legacy capability methods lacking direct REST/WP-CLI/Ability exposure. New methods must be exposed.",
+  "baseline_gaps": []
+}

@@ -1,0 +1,27 @@
+name: Remote surface gap guard
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/**'
+      - 'tools/audit_remote_surface_gaps.py'
+      - 'tools/remote_surface_gaps_baseline.json'
+      - '.github/workflows/remote-surface-gap-guard.yml'
+  push:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run remote surface gap audit
+        run: python3 tools/audit_remote_surface_gaps.py

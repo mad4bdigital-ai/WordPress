@@ -33,6 +33,7 @@ final class MAD4B_SCP_Provider_Connection_Center {
         add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 39 );
         add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ), 39 );
         if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
+            WP_CLI::add_command( 'mad4b provider discover', array( __CLASS__, 'cli_discover' ) );
             WP_CLI::add_command( 'mad4b provider reconnect-plan', array( __CLASS__, 'cli_reconnect_plan' ) );
             WP_CLI::add_command( 'mad4b provider reconnect-start', array( __CLASS__, 'cli_reconnect_start' ) );
         }
@@ -181,22 +182,43 @@ final class MAD4B_SCP_Provider_Connection_Center {
         return true;
     }
 
-    /** Begin Google OAuth remotely; the third-party consent remains mandatory. */
+    /** Resolve optional --provider=<slug> for any enrolled connector (default: Google for backwards compatibility). */
+    private static function cli_provider_slug( $assoc ) {
+        $raw = isset( $assoc['provider'] ) ? strtolower( trim( (string) $assoc['provider'] ) ) : self::PROVIDER_GOOGLE;
+        if ( '' === $raw ) $raw = self::PROVIDER_GOOGLE;
+        if ( ! preg_match( '/^[a-z][a-z0-9_-]{0,63}$/', $raw ) )
+            WP_CLI::error( 'Invalid --provider identifier.' );
+        return $raw;
+    }
+
+    /** Discover connection status for one connector (--provider=<slug>) or all enrolled connectors. */
+    public static function cli_discover( $args, $assoc ) {
+        if ( ! self::can_read() ) WP_CLI::error( 'Enrolled administrator required.' );
+        $input = isset( $assoc['provider'] ) && '' !== trim( (string) $assoc['provider'] )
+            ? array( 'provider' => self::cli_provider_slug( $assoc ) )
+            : array();
+        $res = self::discover( $input );
+        if ( is_wp_error( $res ) ) WP_CLI::error( $res->get_error_code() );
+        WP_CLI::line( wp_json_encode( $res, JSON_PRETTY_PRINT ) );
+    }
+
+    /** Plan remote connector reconnect/handoff for any enrolled connector; third-party consent remains mandatory. */
     public static function cli_reconnect_plan( $args, $assoc ) {
         if ( ! self::can_read() ) WP_CLI::error( 'Enrolled administrator required.' );
-        $p = self::plan( array( 'provider' => self::PROVIDER_GOOGLE ) );
+        $p = self::plan( array( 'provider' => self::cli_provider_slug( $assoc ) ) );
         if ( is_wp_error( $p ) ) WP_CLI::error( $p->get_error_code() );
         WP_CLI::line( wp_json_encode( $p, JSON_PRETTY_PRINT ) );
     }
 
     public static function cli_reconnect_start( $args, $assoc ) {
         if ( ! self::can_read() ) WP_CLI::error( 'Enrolled administrator required.' );
-        $plan = self::plan( array( 'provider' => self::PROVIDER_GOOGLE ) );
+        $provider = self::cli_provider_slug( $assoc );
+        $plan = self::plan( array( 'provider' => $provider ) );
         if ( is_wp_error( $plan ) ) WP_CLI::error( $plan->get_error_code() );
         $sha = isset( $assoc['expected-plan-sha256'] ) ? (string) $assoc['expected-plan-sha256'] : '';
         if ( ! hash_equals( (string) $plan['plan_sha256'], $sha ) )
             WP_CLI::error( 'Exact latest --expected-plan-sha256 is required.' );
-        $i = array( 'provider' => self::PROVIDER_GOOGLE,
+        $i = array( 'provider' => $provider,
             'expected_plan_sha256' => $sha,
             'expected_site_uuid' => $plan['expected_site_uuid'],
             'expected_profile_revision' => $plan['expected_profile_revision'],

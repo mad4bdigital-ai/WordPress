@@ -6,10 +6,10 @@ s=importlib.util.spec_from_file_location("precert",p)
 m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
 C="all-royal-egypt"
 UUID="49c562d1-8f2f-456f-b454-26816c6ba4cb"
-ORIGIN="https://staging.allroyalegypt.com"
+ORIGIN="https://www.allroyalegypt.com"
 SCOPE={"allow_operator":True,"allow_mutation":True,"allow_production_mutation":False,
  "registry_binding":"hosting-2:staging","canonical_origin":ORIGIN,
- "site_uuid":UUID,"expected_root":"/home/u948953904/domains/allroyalegypt.com/public_html/staging"}
+ "site_uuid":UUID,"expected_root":"/home/u948953904/domains/allroyalegypt.com/public_html"}
 POLICY={"contract":"mad4b.native-vps-operator.v1","revoked":False,"scopes":{C+":staging":SCOPE}}
 INV={"contract":"mad4b.external-company-ssh-inventory.v1","targets":{"hosting-2":{
  "company":C,"environment":"staging","origin":ORIGIN,
