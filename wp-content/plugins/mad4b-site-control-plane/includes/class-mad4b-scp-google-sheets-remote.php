@@ -14,8 +14,10 @@ final class MAD4B_SCP_Google_Sheets_Remote {
 	const ABILITY_BATCH_UPDATE = 'mad4b/google-sheets-batch-update';
 
 	public static function boot() {
-		add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ), 40 );
-		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 40 );
+		if ( function_exists( 'add_action' ) ) {
+			add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ), 40 );
+			add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 40 );
+		}
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
 			WP_CLI::add_command( 'mad4b sheets status', array( __CLASS__, 'cli_status' ) );
 			WP_CLI::add_command( 'mad4b sheets create', array( __CLASS__, 'cli_create' ) );
