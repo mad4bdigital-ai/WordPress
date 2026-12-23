@@ -177,16 +177,16 @@ for slug in ('mad4b-platform','mad4b-commerce'):
     assert (root/row['plugin_subdirectory']/(slug+'.php')).is_file()
     pins={
       "mad4b-commerce": {
-        "version": "0.1.49",
-        "source": "10ff87f88c85c6d196c9195edb440a84246d1735",
-        "archive": "b383eaa8848c86b177950ea45416e728b6242950fe56b82ba3b62378142daacf",
-        "manifest": "2e1294cfbf1f3aa975c116414781b6eaf526a89b289ef922cb08026130d46667"
+        "version": "0.1.50",
+        "source": "75151bbf3c80cedb9ab4e50dfd8d9e2e00d9a3b8",
+        "archive": "08078bc216b70520fe826bb6d2ac4fe6a974e533810dfddb1a7d1e72f7eef28c",
+        "manifest": "80028ebc8aecb6e23498d425e936d079697fbd61cdfa13cbab6c0e9894e2d92e"
       },
       "mad4b-platform": {
-        "version": "0.2.83",
-        "source": "10ff87f88c85c6d196c9195edb440a84246d1735",
-        "archive": "9e63e55683513ad22f727f80b5f92f84cf4c2e02f29bd2c07e47836015a778af",
-        "manifest": "a8ce1e08f478240a3c6ad095c132c5df1d01039d81e0f51deed57304c4345cdd"
+        "version": "0.2.84",
+        "source": "75151bbf3c80cedb9ab4e50dfd8d9e2e00d9a3b8",
+        "archive": "7116b51cd6cae8e2943e809126645a2c4c4750417128d90e2b3541f0adcb16c9",
+        "manifest": "dbfd92f5bdf47f1cb91ef34a7256e1f3e7a4fa49c481519458b1a38e80201802"
       }
     }
     pin=pins[slug]
