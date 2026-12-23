@@ -381,9 +381,48 @@ final class MAD4B_Cost_Source_Registry_V1 {
   echo '<p>Priority/weight rank comparable reference alternatives only. Quantity, eligibility, dates and commercial fallback require native composition validation. No cost total is generated here.</p>';
   echo '<button class="button button-primary" name="operation" value="save">Save mapping</button> <button class="button" name="operation" value="remove">Remove mapping</button></form>';
  }
+ static function register_rest_routes():void {
+  register_rest_route('mad4b-pricing/v1','/cost-sources',[
+   'methods'=>'GET',
+   'permission_callback'=>[self::class,'manageable'],
+   'callback'=>static function(){return ['count'=>count(self::mappings()),'mappings'=>self::mappings()];},
+  ]);
+  register_rest_route('mad4b-pricing/v1','/cost-sources/providers',[
+   'methods'=>'GET',
+   'permission_callback'=>[self::class,'manageable'],
+   'callback'=>static function(){return ['providers'=>self::providers()];},
+  ]);
+ }
+ static function register_abilities():void {
+  if(!function_exists('wp_register_ability'))return;
+  if(function_exists('wp_has_ability')&&wp_has_ability('mad4b/list-cost-sources'))return;
+  wp_register_ability('mad4b/list-cost-sources',[
+   'label'=>'List Cost Source Registry Mappings',
+   'description'=>'List validated cost source mappings, extra profit/sheet fields, and dynamic providers.',
+   'category'=>'mad4b-pricing',
+   'input_schema'=>['type'=>'object','additionalProperties'=>true],
+   'output_schema'=>['type'=>'object','additionalProperties'=>true],
+   'permission_callback'=>[self::class,'manageable'],
+   'execute_callback'=>static fn()=>['count'=>count(self::mappings()),'providers'=>self::providers(),'mappings'=>self::mappings()],
+   'meta'=>['show_in_rest'=>true,'annotations'=>['readonly'=>true]],
+  ]);
+ }
+ static function cli_dispatch(array $args):void {
+  $cmd=$args[0]??'list';
+  if($cmd==='providers'){WP_CLI::line(wp_json_encode(self::providers(),JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));return;}
+  if($cmd==='validate'){
+   $raw=get_option(self::OPTION,[]);$out=[];
+   foreach(is_array($raw)?$raw:[] as $k=>$v){$r=is_array($v)?self::validate($v):new WP_Error('invalid');$out[$k]=is_wp_error($r)?$r->get_error_code():'OK';}
+   WP_CLI::line(wp_json_encode($out,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));return;
+  }
+  WP_CLI::line(wp_json_encode(['count'=>count(self::mappings()),'mappings'=>self::mappings()],JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));
+ }
  static function boot():void {
   add_action('admin_post_mad4b_cost_source_registry_save',[self::class,'save']);
   add_action('admin_menu',static function(){if(self::manageable())add_submenu_page('mad4b-pricing-workspace','Cost Source Registry','Cost Source Registry','manage_options',self::PAGE,[self::class,'page']);},871);
+  add_action('rest_api_init',[self::class,'register_rest_routes']);
+  add_action('wp_abilities_api_init',[self::class,'register_abilities'],46);
+  if(defined('WP_CLI')&&WP_CLI)WP_CLI::add_command('mad4b cost-sources',[self::class,'cli_dispatch']);
  }
 }
 MAD4B_Cost_Source_Registry_V1::boot();

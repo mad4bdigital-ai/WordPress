@@ -1,0 +1,24 @@
+name: Pricing surface parity audit
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-commerce/**'
+      - 'tools/audit_pricing_surface_parity.py'
+      - 'tests/test_pricing_surface_parity_contract.py'
+      - '.github/workflows/pricing-surface-parity-audit.yml'
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run pricing surface parity audit
+        run: |
+          python3 tools/audit_pricing_surface_parity.py
+          python3 -m unittest tests.test_pricing_surface_parity_contract -v

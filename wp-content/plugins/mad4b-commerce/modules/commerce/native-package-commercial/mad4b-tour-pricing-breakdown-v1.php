@@ -194,9 +194,79 @@ final class MAD4B_Tour_Pricing_Breakdown_V1 {
         }
         echo '</div>';
     }
+    public static function apply_overrides(int $post_id, array $in): array {
+        $post = get_post($post_id);
+        if (!$post || !in_array($post->post_type, self::SUPPORTED_TYPES, true)) return ['error' => 'invalid_post'];
+        $keys = self::meta_keys_for_type($post->post_type);
+        if (isset($in['profit_override_mode'])) {
+            $pm = sanitize_key((string) $in['profit_override_mode']);
+            if (!in_array($pm, ['inherit', 'target_margin_percent', 'markup_percent'], true)) $pm = 'inherit';
+            update_post_meta($post_id, $keys['profit_mode'], $pm);
+            if ($pm === 'inherit') delete_post_meta($post_id, $keys['profit_percent']);
+            elseif (isset($in['profit_override_percent']) && is_numeric($in['profit_override_percent'])) {
+                update_post_meta($post_id, $keys['profit_percent'], max(0.0, min(80.0, (float) $in['profit_override_percent'])));
+            }
+        }
+        if (isset($in['age_occupancy_override_mode'])) {
+            $am = sanitize_key((string) $in['age_occupancy_override_mode']);
+            if (!in_array($am, ['inherit', 'custom'], true)) $am = 'inherit';
+            update_post_meta($post_id, '_mad4b_age_occupancy_override_mode', $am);
+            if ($am === 'inherit') delete_post_meta($post_id, '_mad4b_age_occupancy_override_v1');
+            else update_post_meta($post_id, '_mad4b_age_occupancy_override_v1', [
+                'infant_max_age' => isset($in['infant_max_age']) && is_numeric($in['infant_max_age']) ? max(0.0, min(5.0, (float) $in['infant_max_age'])) : 1.99,
+                'child_max_age' => isset($in['child_max_age']) && is_numeric($in['child_max_age']) ? max(2.0, min(17.99, (float) $in['child_max_age'])) : 11.99,
+                'child_rate_percent' => isset($in['child_rate_percent']) && is_numeric($in['child_rate_percent']) ? max(0.0, min(100.0, (float) $in['child_rate_percent'])) : 100.0,
+                'infant_rate_percent' => isset($in['infant_rate_percent']) && is_numeric($in['infant_rate_percent']) ? max(0.0, min(100.0, (float) $in['infant_rate_percent'])) : 0.0,
+                'updated_at' => gmdate('c'), 'updated_by' => get_current_user_id(),
+            ]);
+        }
+        return self::inspect_post($post_id);
+    }
+    public static function register_rest_routes(): void {
+        register_rest_route('mad4b-pricing/v1', '/breakdown/(?P<id>\d+)', [
+            'methods' => 'GET', 'permission_callback' => [self::class, 'permitted'],
+            'callback' => static fn($req) => self::inspect_post((int) $req['id'], max(1, (int) ($req->get_param('adults') ?: 2)), max(0, (int) ($req->get_param('children') ?: 0)), max(0, (int) ($req->get_param('infants') ?: 0))),
+        ]);
+        register_rest_route('mad4b-pricing/v1', '/breakdown/(?P<id>\d+)/overrides', [
+            'methods' => 'POST', 'permission_callback' => [self::class, 'permitted'],
+            'callback' => static fn($req) => self::apply_overrides((int) $req['id'], (array) $req->get_json_params()),
+        ]);
+        register_rest_route('mad4b-pricing/v1', '/global-policies', [
+            'methods' => 'GET', 'permission_callback' => [self::class, 'permitted'],
+            'callback' => static fn() => self::global_policies(),
+        ]);
+    }
+    public static function register_abilities(): void {
+        if (!function_exists('wp_register_ability')) return;
+        foreach ([
+            'mad4b/pricing-breakdown-inspect' => ['Inspect Tour/Property Pricing Breakdown', 'Inspect mapped cost components, global policies, and price preview.', true, static fn($in = []) => self::inspect_post((int) ($in['post_id'] ?? 0), max(1, (int) ($in['adults'] ?? 2)), max(0, (int) ($in['children'] ?? 0)), max(0, (int) ($in['infants'] ?? 0)))],
+            'mad4b/pricing-breakdown-set-overrides' => ['Set Profit or Occupancy Policy Override', 'Switch a Tour or Property between Inherit and Override for profit or age/occupancy policy.', false, static fn($in = []) => self::apply_overrides((int) ($in['post_id'] ?? 0), is_array($in) ? $in : [])],
+        ] as $name => [$label, $desc, $ro, $cb]) {
+            if (function_exists('wp_has_ability') && wp_has_ability($name)) continue;
+            wp_register_ability($name, [
+                'label' => $label, 'description' => $desc, 'category' => 'mad4b-pricing',
+                'input_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'output_schema' => ['type' => 'object', 'additionalProperties' => true],
+                'permission_callback' => [self::class, 'permitted'], 'execute_callback' => $cb,
+                'meta' => ['show_in_rest' => true, 'annotations' => ['readonly' => $ro]],
+            ]);
+        }
+    }
+    public static function cli_dispatch(array $args, array $assoc): void {
+        $sub = $args[0] ?? 'policies';
+        if ($sub === 'inspect') {
+            $id = (int) ($args[1] ?? 0);
+            WP_CLI::line(wp_json_encode(self::inspect_post($id, max(1, (int) ($assoc['adults'] ?? 2)), max(0, (int) ($assoc['children'] ?? 0)), max(0, (int) ($assoc['infants'] ?? 0))), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            return;
+        }
+        WP_CLI::line(wp_json_encode(self::global_policies(), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    }
     public static function boot(): void {
         add_action('admin_menu', [self::class, 'menu'], 873);
         add_action('admin_post_mad4b_tour_pricing_breakdown_save', [self::class, 'save']);
+        add_action('rest_api_init', [self::class, 'register_rest_routes']);
+        add_action('wp_abilities_api_init', [self::class, 'register_abilities'], 47);
+        if (defined('WP_CLI') && WP_CLI) WP_CLI::add_command('mad4b pricing-breakdown', [self::class, 'cli_dispatch']);
     }
 }
 MAD4B_Tour_Pricing_Breakdown_V1::boot();
