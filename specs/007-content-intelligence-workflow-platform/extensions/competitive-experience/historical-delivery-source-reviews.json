@@ -2115,6 +2115,38 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact version bump successor 0.4.198 to 0.4.199 for PR #1321 (JetSearch icon sizing and Control Plane runtime alignment). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "fc2d227f5ba5f90fe1f78c65d57763addb4dec5c",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.199 to 0.4.200 for PR #1322 pin refresh (mad4b-commerce 0.1.49 and mad4b-platform 0.2.83). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "5aa986a9c7ecdf5ea19e939e056f7cff5e2076a7",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.199 to 0.4.200 for PR #1322 pin refresh (mad4b-commerce 0.1.49 and mad4b-platform 0.2.83). No live acceptance or owner authority."
     }
   ]
 }
