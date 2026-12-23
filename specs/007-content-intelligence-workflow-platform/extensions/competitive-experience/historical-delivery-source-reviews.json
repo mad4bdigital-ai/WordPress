@@ -2147,6 +2147,38 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact version bump successor 0.4.199 to 0.4.200 for PR #1322 pin refresh (mad4b-commerce 0.1.49 and mad4b-platform 0.2.83). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "e7a30ed78b15249b0e2207d12881edf316f05ca5",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.200 to 0.4.201 for PR #1326 consolidation (remote Google Sheets write/status surface and fail-fast OAuth checks). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "8ca8de2c985ca2ebf32d07654ae5417e079abc9a",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only exact version bump successor 0.4.200 to 0.4.201 for PR #1326 consolidation (remote Google Sheets write/status surface and fail-fast OAuth checks). No live acceptance or owner authority."
     }
   ]
 }
