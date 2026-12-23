@@ -38502,14 +38502,14 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/context-managed-google-signin-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
       "live_evidence_required": true,
       "needs_new_control": false,
-      "review_rationale": "CI-only exact-source review of additive Google Sheets v4 read helpers (sheets_read_values, sheets_list_tabs) reusing existing authenticated Google Drive Context OAuth transport without new grants or write scopes. context-managed-google-signin-contract.py passed on this head. No live acceptance or Production authorization."
+      "review_rationale": "CI-only exact-source review of additive read-only Google Sheets v4 helpers (sheets_list_tabs, sheets_read_values, verify_sheets_read_connection) reusing existing api_get OAuth transport and rejecting invalid IDs, ranges, or missing scopes. Verified by same-PR google-sheets-v4-reader-contract.py. No live acceptance or Production authorization."
     }
   ],
   "code_change_rules": {
