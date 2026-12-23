@@ -1,0 +1,28 @@
+name: Brand prefix guard
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/**'
+      - 'wp-content/mu-plugins/**'
+      - 'tools/audit_brand_prefix_guard.py'
+      - 'tools/brand_prefix_baseline.json'
+      - '.github/workflows/brand-prefix-guard.yml'
+  push:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run brand prefix guard
+        run: python3 tools/audit_brand_prefix_guard.py
