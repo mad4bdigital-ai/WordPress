@@ -96,13 +96,19 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             : ['active' => true, 'method' => $company['kind'], 'percent' => (int)$company['percent'], 'rule_id' => $company['rule_id'] ?? null];
         $out = ['company' => $company_out];
         if ($tour_id > 0) {
-            $mode = (string)get_post_meta($tour_id, 'tour_profit_override_mode', true);
-            $pct = get_post_meta($tour_id, 'tour_profit_override_percent', true);
-            $resolved = function_exists('mad4b_tour_profit_policy_resolve_v1')
-                ? mad4b_tour_profit_policy_resolve_v1($tour_id)
-                : null;
-            $out['tour_id'] = $tour_id;
-            $out['tour_override'] = ['mode' => $mode !== '' ? $mode : 'inherit', 'percent' => $pct === '' ? null : (int)$pct];
+            $is_prop = get_post_type($tour_id) === 'properties';
+            $mode_key = $is_prop ? 'property_profit_override_mode' : 'tour_profit_override_mode';
+            $pct_key  = $is_prop ? 'property_profit_override_percent' : 'tour_profit_override_percent';
+            $mode = (string)get_post_meta($tour_id, $mode_key, true);
+            $pct = get_post_meta($tour_id, $pct_key, true);
+            $norm_mode = in_array($mode, self::ALLOWED_METHODS, true) ? $mode : 'inherit';
+            $resolved = $is_prop
+                ? ($norm_mode !== 'inherit' && $pct !== ''
+                    ? ['source' => 'property_override', 'method' => $norm_mode, 'percent' => (int)$pct]
+                    : ($company_out['active'] ? ['source' => 'company_default', 'method' => $company_out['method'], 'percent' => $company_out['percent']] : null))
+                : (function_exists('mad4b_tour_profit_policy_resolve_v1') ? mad4b_tour_profit_policy_resolve_v1($tour_id) : null);
+            $out[$is_prop ? 'property_id' : 'tour_id'] = $tour_id;
+            $out[$is_prop ? 'property_override' : 'tour_override'] = ['mode' => $norm_mode, 'percent' => $pct === '' ? null : (int)$pct];
             $out['effective'] = $resolved;
         }
         return $out;
@@ -111,7 +117,43 @@ final class MAD4B_Tour_Pricing_Control_V1 {
     public static function set_profit_policy(array $in) {
         $scope = trim((string)($in['scope'] ?? 'company'));
         $dry_run = !empty($in['dry_run']);
-        if ($scope === 'tour') {
+        if ($scope === 'tour' || $scope === 'property') {
+            $is_prop = ($scope === 'property');
+            $target_cpt = $is_prop ? 'properties' : 'tours-and-activities';
+            $id_field = $is_prop ? 'property_id' : 'tour_id';
+            $mode_key = $is_prop ? 'property_profit_override_mode' : 'tour_profit_override_mode';
+            $pct_key = $is_prop ? 'property_profit_override_percent' : 'tour_profit_override_percent';
+            $post_id = (int)($in[$id_field] ?? ($in['post_id'] ?? 0));
+            if ($post_id <= 0 || get_post_type($post_id) !== $target_cpt) {
+                return new WP_Error('invalid_' . $id_field, 'Valid ' . $target_cpt . ' post ID required.', ['status' => 400]);
+            }
+            $method = trim((string)($in['method'] ?? 'inherit'));
+            if ($method === 'inherit') {
+                if (!$dry_run) {
+                    update_post_meta($post_id, $mode_key, 'inherit');
+                    delete_post_meta($post_id, $pct_key);
+                    if (!$is_prop) self::invalidate_tour_caches($post_id);
+                }
+                return ['ok' => true, 'dry_run' => $dry_run, 'scope' => $scope, $id_field => $post_id, 'policy' => self::get_profit_policy($post_id)];
+            }
+            if (!in_array($method, self::ALLOWED_METHODS, true)) {
+                return new WP_Error('invalid_method', 'Method must be inherit, target_margin_percent, or markup_percent.', ['status' => 400]);
+            }
+            if (!isset($in['percent']) || !is_numeric($in['percent'])) {
+                return new WP_Error('invalid_percent', 'Percent (0..80) required.', ['status' => 400]);
+            }
+            $pct = (int)round((float)$in['percent']);
+            if ($pct < 0 || $pct > 80) {
+                return new WP_Error('invalid_percent', 'Percent must be between 0 and 80.', ['status' => 400]);
+            }
+            if (!$dry_run) {
+                update_post_meta($post_id, $mode_key, $method);
+                update_post_meta($post_id, $pct_key, (string)$pct);
+                if (!$is_prop) self::invalidate_tour_caches($post_id);
+            }
+            return ['ok' => true, 'dry_run' => $dry_run, 'scope' => $scope, $id_field => $post_id, 'policy' => self::get_profit_policy($post_id)];
+        }
+        if (false) {
             $tour_id = (int)($in['tour_id'] ?? 0);
             if ($tour_id <= 0 || get_post_type($tour_id) !== 'tours-and-activities') {
                 return new WP_Error('invalid_tour_id', 'Valid tours-and-activities post ID required.', ['status' => 400]);
@@ -446,7 +488,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
                         break;
                     }
                 }
-                $ov_mode = $cpt === 'tours-and-activities' ? (string)get_post_meta($pid, 'tour_profit_override_mode', true) : '';
+                $ov_mode = $cpt === 'tours-and-activities' ? (string)get_post_meta($pid, 'tour_profit_override_mode', true) : ($cpt === 'properties' ? (string)get_post_meta($pid, 'property_profit_override_mode', true) : '');
                 $has_ov = ($ov_mode !== '' && $ov_mode !== 'inherit');
                 if ($found_val !== null) $priced++; else $missing++;
                 if ($has_ov) $overrides++;
