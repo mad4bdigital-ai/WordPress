@@ -282,6 +282,8 @@ jobs:
                   ':(exclude)wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php' \
                   ':(exclude)wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt' \
                   ':(exclude)wp-content/plugins/mad4b-site-control-plane/README.md' \
+                  ':(exclude)wp-content/plugins/mad4b-site-control-plane/config/certified-providers.json' \
+                  ':(exclude)wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json' \
                   ':(exclude)wp-content/plugins/dynamic-filter-seo-bridge' || {
                   echo "Component plugins changed between $candidate and $master without published Master evidence" >&2
                   exit 1
