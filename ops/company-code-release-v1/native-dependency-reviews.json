@@ -2022,6 +2022,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
     ]
   },
+  "d0ef53396707733343660ede38fb60b9569521eb3e17d8b97e9d819dd9fdc59a": {
+    "reason": "Reviewed dynamic-filter-seo-bridge.php 0.4.32 version/asset constant bump (configuration, hook) for adaptive AJAX timeout and in-flight payload deduplication; preserves existing bootstrap hooks and runtime contracts; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-localize-url-parity-smoke.php"
+    ]
+  },
   "d16a62649fa163ee5b7d209d90c2c9175581a060d55cfb6074de7220acb4dacc": {
     "reason": "CompanyPolicyLibraryRest governs mad4b-company-policy-library via allowlisted keys, strict cancellation band bounds, MySQL advisory lock, optimistic revision checks, manage_options capability gating, and bounded audit logging. Hermetic fixture verifies key allowlist, dry-run, revision conflict rejection, persistence, audit log, and REST/MCP ability registration. Source review only; no live runtime certification.",
     "scope": "shared_runtime",

@@ -37,6 +37,7 @@
     "440-mad4b-tour-woo-gallery-js-admission.php",
     "445-mad4b-header-select-lazy.php",
     "451-mad4b-offscreen-uael-gallery-admission.php",
+    "litespeed-local-async-css.php",
     "mad4b-accommodation-weight-policies-v1.php",
     "mad4b-company-astra-assets-policy.php",
     "mad4b-company-cost-source-admission-v1.php",
@@ -144,7 +145,8 @@
     "mad4b-transport-start-price-roles-v1.php",
     "mad4b-uael-server-defer-v1.php",
     "mad4b-uael-tour-gallery-addon.php",
-    "mad4b-unified-pricing-policy-registry-v1.php"
+    "mad4b-unified-pricing-policy-registry-v1.php",
+    "slider-overflow-guard.php"
   ],
-  "count": 145
+  "count": 147
 }

@@ -20,7 +20,7 @@ final class AjaxPresentationEndpoint {
     const MAX_TOKENS = 100;
     const MAX_SLOTS = 50;
     const MAX_PAYLOAD_BYTES = 65536;
-    const CLIENT_TIMEOUT_MS = 8000;
+    const CLIENT_TIMEOUT_MS = 20000;
     const GROUP_RETRY_ATTEMPTS = 4;
     const GROUP_RETRY_DELAY_MS = 125;
     const CERTIFIED_JSF_VERSION = '3.8.3.1';
