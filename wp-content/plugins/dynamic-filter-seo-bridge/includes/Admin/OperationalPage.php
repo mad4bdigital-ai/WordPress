@@ -8,6 +8,7 @@ use DynamicFilterSEOBridge\Runtime\Readiness;
 use DynamicFilterSEOBridge\Diagnostics\RuntimeInventory;
 use DynamicFilterSEOBridge\Diagnostics\InventoryReconciler;
 use DynamicFilterSEOBridge\Diagnostics\SiteReadinessChecks;
+use DynamicFilterSEOBridge\Diagnostics\DynamicOnboardingPlanner;
 use DynamicFilterSEOBridge\SEO\IndexingPolicy;
 use DynamicFilterSEOBridge\Simulation\ScenarioSimulator;
 use DynamicFilterSEOBridge\Runtime\OptionMutationGate;
@@ -292,6 +293,24 @@ final class OperationalPage {
                 </tbody>
             </table>
         </div>
+        <?php
+        $onboardingContext = DynamicOnboardingPlanner::collectContext();
+        $onboardingProposals = DynamicOnboardingPlanner::buildProposals($onboardingContext);
+        $onboardingMerge = DynamicOnboardingPlanner::mergeMissing($this->profiles->all(), $onboardingProposals);
+        if (!empty($onboardingMerge['added'])):
+            $missingProposals = array();
+            foreach ($onboardingMerge['added'] as $addedId) {
+                if (isset($onboardingProposals[$addedId])) {
+                    $missingProposals[$addedId] = $onboardingProposals[$addedId];
+                }
+            }
+        ?>
+        <div class="dfsb-card">
+            <h2>Dynamic onboarding proposal <span class="dfsb-badge dfsb-badge-warn"><?php echo esc_html((string) count($missingProposals)); ?> MISSING</span></h2>
+            <p>Auto-discovered public archive post types and taxonomies not yet covered by any profile. Review and apply to <code>profiles_json</code> with global bridge OFF (fail-closed; never overwrites existing profiles).</p>
+            <textarea class="large-text code dfsb-json" rows="8" readonly="readonly"><?php echo esc_textarea(wp_json_encode($missingProposals, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)); ?></textarea>
+        </div>
+        <?php endif; ?>
         <?php $mirror = \DynamicFilterSEOBridge\Runtime\LegacyOptionMirror::observe(); ?>
         <div class="dfsb-card">
             <h2>Configuration storage continuity</h2>
