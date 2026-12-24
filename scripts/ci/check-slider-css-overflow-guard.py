@@ -15,8 +15,8 @@ import sys
 
 FORBIDDEN_DEFER_HANDLES = {"swiper", "e-swiper", "jet-swiper", "elementor-frontend"}
 GENERIC_MU_FILES = [
-    pathlib.Path("wp-content/mu-plugins/slider-overflow-guard.php"),
-    pathlib.Path("wp-content/mu-plugins/litespeed-local-async-css.php"),
+    pathlib.Path("wp-content/plugins/dynamic-filter-seo-bridge/includes/mu-compat/slider-overflow-guard.php"),
+    pathlib.Path("wp-content/plugins/dynamic-filter-seo-bridge/includes/mu-compat/litespeed-local-async-css.php"),
 ]
 BRAND_PATTERN = re.compile(r"\b(are-|allroyalegypt|wayfatours|dreamdeserttours|egypttourgates)\b", re.I)
 
