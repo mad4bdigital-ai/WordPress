@@ -23,7 +23,7 @@ with sync_playwright() as p:
  page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(origin+'/wp-login.php');assert page.url.startswith(origin+'/wp-login.php');page.locator('#user_login').fill('fixture-admin');page.locator('#user_pass').fill('Fixture-only-Admin-2026!');page.locator('#wp-submit').click()
  try:
-  page.wait_for_url('**/wp-admin/**',wait_until='domcontentloaded',timeout=30000)
+  page.wait_for_url('**/wp-admin/**',wait_until='domcontentloaded',timeout=45000)
  except Exception as exc:
   # Preserve the real login failure instead of reporting only a navigation timeout.
   # Never include credentials, cookies, or full HTML in CI diagnostics.

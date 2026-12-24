@@ -97,9 +97,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[2])
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--release-review', action='store_true',
+                    help='Allow numeric/rc release version and build an installable candidate with embedded manifests.')
     args = ap.parse_args()
     try:
-        build(args.repo, args.output)
+        build(args.repo, args.output, release_review=args.release_review)
     except Exception as err:
         print(f'candidate build rejected: {err}', file=sys.stderr)
         sys.exit(1)
