@@ -61,15 +61,34 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
         }
         $qo = function_exists('get_queried_object') ? get_queried_object() : null;
         $postType = is_object($qo) && !empty($qo->name) ? (string) $qo->name : '';
-        if ('' === $postType || !function_exists('wp_count_posts')) {
+        if ('' === $postType) {
             return '';
         }
-        $counts = wp_count_posts($postType);
-        if (!is_object($counts) || !isset($counts->publish) || !is_numeric($counts->publish)) {
-            return '';
+        $n = null;
+        if (defined('ICL_SITEPRESS_VERSION') && function_exists('apply_filters')) {
+            $lang = apply_filters('wpml_current_language', null);
+            global $wpdb;
+            if (is_string($lang) && '' !== $lang && is_object($wpdb) && !empty($wpdb->posts) && !empty($wpdb->prefix)) {
+                $elementType = 'post_' . $postType;
+                $sql = $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->prefix}icl_translations t ON t.element_id = p.ID AND t.element_type = %s WHERE p.post_type = %s AND p.post_status = 'publish' AND t.language_code = %s",
+                    $elementType,
+                    $postType,
+                    $lang
+                );
+                $val = $wpdb->get_var($sql);
+                if (is_numeric($val)) {
+                    $n = (int) $val;
+                }
+            }
         }
-        $n = (int) $counts->publish;
-        if ($n < 0) {
+        if (null === $n && function_exists('wp_count_posts')) {
+            $counts = wp_count_posts($postType);
+            if (is_object($counts) && isset($counts->publish) && is_numeric($counts->publish)) {
+                $n = (int) $counts->publish;
+            }
+        }
+        if (null === $n || $n < 0) {
             return '';
         }
         return 'result_count' === $token
