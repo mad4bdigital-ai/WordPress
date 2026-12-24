@@ -498,8 +498,15 @@
         // Preserve the certified direct-link initialization path.
         if (initialSemanticKeys[key] && !userFilterGesture && !eventSeenKeys[key]) return;
         var state = nativePending[key];
-        invalidatePresentationRequest(key);
-        if (state) { state.depth++; state.ambiguous = true; state.updated = false; return; }
+        if (state) {
+            invalidatePresentationRequest(key);
+            state.depth++; state.ambiguous = true; state.updated = false; return;
+        }
+        var currentPayload = presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key));
+        var reuseInflight = !!controllers[key] && requestPayloads[key] === currentPayload;
+        if (!reuseInflight) {
+            invalidatePresentationRequest(key);
+        }
         eventSeenKeys[key] = true;
         state = { depth: 1, ambiguous: false, updated: false };
         nativePending[key] = state;
@@ -512,6 +519,12 @@
                 emitDFSBEvent('dfsb/ajax-presentation-blocked', { reason: 'native_jsf_lifecycle_timeout', group: key });
             }
         }, requestTimeoutMs * 2);
+        if (reuseInflight) {
+            if (!prepared[key]) {
+                prepared[key] = { requestId: sequences[key], body: currentPayload, committed: false, result: null };
+            }
+            return;
+        }
         schedule(provider, queryId);
     }
     function nativeUpdated(provider, queryId) {
