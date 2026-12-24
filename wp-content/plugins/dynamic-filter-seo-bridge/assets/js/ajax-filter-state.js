@@ -577,6 +577,10 @@
         }
         var b = bindings(key); if (!b.tokens.length && !b.slots.length) { invalidatePresentationRequest(key); emitAutoGroupStatus(); return; }
         var body = presentationPayload(provider, queryId, currentQuery, b);
+        if (!controllers[key] && acceptedPayloads[key] === body && (!state || state.updated)) {
+            delete prepared[key];
+            return;
+        }
         if (controllers[key] && requestPayloads[key] === body) {
             if (state && !state.updated && !prepared[key]) { prepared[key] = { requestId: sequences[key], body: body, committed: false, result: null }; }
             return;
