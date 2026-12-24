@@ -913,6 +913,14 @@
       "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
+  "5f2c1090916a7b1f562624e88210b107d37d9442fe21c81bad52415c7f2b26e7": {
+    "reason": "Reviewed mad4b_tour_cost_mapped_selling_price_v1 in local-tour-public-price-v1.php (configuration, field_storage, translation). Read-only selling price derivation updated to round final selling prices to whole integers while preserving owner precedence; verified by hermetic dynamic pricing and parity fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php",
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "5f558c849b39165b2ad73e76cdf484ee0f449dce59e555cde8c7ed2f79f662b2": {
     "reason": "Reviewed mad4b_tour_pricing_control_v1::set_profit_policy (dynamic_dispatch, field_storage). Admin-capability-gated profit policy update and cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
