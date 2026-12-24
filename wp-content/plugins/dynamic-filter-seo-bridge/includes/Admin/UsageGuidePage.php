@@ -43,7 +43,7 @@ final class UsageGuidePage {
         );
         if (!isset($tabs[$tab])) { $tab = 'quick-start'; }
         ?>
-        <div class="wrap etg-dfsb-admin etg-dfsb-usage-guide">
+        <div class="wrap dfsb-admin dfsb-usage-guide">
             <div class="dfsb-page-head"><div><h1>Usage Guide</h1><p>In-product reference for Elementor Dynamic Tags, shortcodes, Runtime Inventory tokens, Dynamic Content and JetEngine content sources. This page is documentation only and never grants profile, indexing or publication authority.</p></div><div class="dfsb-actions">
                 <a class="button" href="<?php echo esc_url(add_query_arg(array('page'=>'dfsb-dynamic-content'), admin_url('options-general.php'))); ?>">Dynamic Content</a>
                 <a class="button" href="<?php echo esc_url(add_query_arg(array('page'=>'dfsb-jetengine-inspector'), admin_url('options-general.php'))); ?>">JetEngine Inspector</a>

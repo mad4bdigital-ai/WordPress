@@ -32,6 +32,7 @@ body.rtl #ast-scroll-top {
  * overlay defaults to opacity 0. Put the original gradient INSIDE the dynamic
  * stage, above the slides but below the native heading, share button and shapes.
  * No new DOM, no opacity applied to the hero itself, and no image duplication. */
+body.post-type-archive-tours-and-activities .elementor-element > .dfsb-background-stage:not([hidden]) > .dfsb-background-stage__overlay,
 body.post-type-archive-tours-and-activities .elementor-element > .etg-dfsb-background-stage:not([hidden]) > .etg-dfsb-background-stage__overlay {
   background-color:transparent!important;
   background-image:linear-gradient(180deg,var(--mad4b-archive-hero-overlay-color,var(--e-global-color-primary,#12333e)) 0%,#FFFFFF00 100%)!important;

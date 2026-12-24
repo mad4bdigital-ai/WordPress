@@ -148,7 +148,7 @@ final class DynamicContentPage {
         $metrics = $this->metrics($slots);
 
         ?>
-        <div class="wrap etg-dfsb-admin etg-dfsb-dynamic-content">
+        <div class="wrap dfsb-admin dfsb-dynamic-content">
             <?php AdminUi::renderHeader(self::SLUG, 'Dynamic Content', 'Build reusable presentation combinations for Elementor, JetEngine Listings, Query Builder, Repeaters, Relations, CCT and live JetSmartFilters states.', array(
                 array('label' => 'Create Slot', 'url' => AdminUi::pageUrl(self::SLUG, array('tab' => 'editor')), 'primary' => true),
                 array('label' => 'JetEngine Inspector', 'url' => AdminUi::pageUrl(JetEngineInspectorPage::SLUG)),

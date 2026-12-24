@@ -35,7 +35,7 @@ final class InventoryControlPage {
         $tab=AdminUi::activeTab($tabs,'overview');
         if(isset($_GET['profile'])||isset($_GET['applied'])||isset($_GET['unchanged'])||isset($_GET['error'])){$tab='plans';}
         ?>
-        <div class="wrap etg-dfsb-admin etg-dfsb-inventory-control">
+        <div class="wrap dfsb-admin dfsb-inventory-control">
             <?php AdminUi::renderHeader(self::SLUG,'Inventory Control','Review Runtime Inventory evidence and apply only fail-closed structural profile bindings. This surface never grants combination or publication authority.',array(
                 array('label'=>'Reconcile Current Inventory','url'=>AdminUi::pageUrl('dfsb-control-center',array('tab'=>'reconciliation','etg_reconcile_runtime_inventory'=>'1')),'primary'=>true),
                 array('label'=>'Dynamic Content','url'=>AdminUi::pageUrl(DynamicContentPage::SLUG)),

@@ -68,4 +68,4 @@ function mad4b_archive_runtime_profiles_v1($profiles, $config = null): array {
     }
     return $profiles;
 }
-add_filter('etg_filter_seo_surface_profiles', 'mad4b_archive_runtime_profiles_v1', 20, 2);
+add_filter('dfsb_surface_profiles', 'mad4b_archive_runtime_profiles_v1', 20, 2);

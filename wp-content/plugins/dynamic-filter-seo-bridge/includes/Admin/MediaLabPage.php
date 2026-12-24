@@ -40,7 +40,7 @@ final class MediaLabPage {
         $tabs=array('discovery'=>'Discovery & Mapping','collections'=>'Collection Modes','preview'=>'Preview & Trace','recipes'=>'Elementor Recipes');$tab=AdminUi::activeTab($tabs,'discovery');
         $taxonomies=$this->inspector->taxonomyOptions();$taxonomy=isset($_GET['taxonomy'])?sanitize_key((string)wp_unslash($_GET['taxonomy'])):'';if(!$taxonomy&&$taxonomies){$taxonomy=(string)array_key_first($taxonomies);}
         $settings=$this->registry->all();
-        echo '<div class="wrap etg-dfsb-admin dfsb-media-lab">';
+        echo '<div class="wrap dfsb-admin dfsb-media-lab">';
         AdminUi::renderHeader(self::SLUG,'Media Lab','Discover taxonomy media fields, define case-sensitive image/gallery keys, combine active Terms and preview slideshow-ready collections.',array(array('label'=>'Dynamic Content','url'=>AdminUi::pageUrl(DynamicContentPage::SLUG)),array('label'=>'JetEngine Inspector','url'=>AdminUi::pageUrl(JetEngineInspectorPage::SLUG))));
         if(isset($_GET['saved'])){echo '<div class="notice '.('1'===(string)$_GET['saved']?'notice-success':'notice-error').' is-dismissible"><p>'.('1'===(string)$_GET['saved']?'Media discovery mapping saved.':'Media mapping was not saved.').'</p></div>';}
         if(isset($_GET['added'])){echo '<div class="notice notice-success is-dismissible"><p>Detected Meta key added to '.esc_html((string)$_GET['added']).' discovery.</p></div>';}

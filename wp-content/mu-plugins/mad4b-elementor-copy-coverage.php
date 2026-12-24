@@ -34,7 +34,7 @@ final class MAD4B_Elementor_Copy_Coverage {
  }
  private static function state(string $v,string $binding):string {
   if($binding!=='')return 'elementor_dynamic';
-  if(str_contains($v,'data-etg-dfsb-token')||str_contains($v,'data-etg-dfsb-slot'))return 'dfsb_runtime';
+  if(str_contains($v,'data-dfsb-token')||str_contains($v,'data-dfsb-slot')||str_contains($v,'data-etg-dfsb-token')||str_contains($v,'data-etg-dfsb-slot'))return 'dfsb_runtime';
   if(preg_match('/\[elementor-tag\s|\[(?:jet_|wpml_|mad4b_|etg_|rank_math)[\w-]+|%[A-Za-z_]+%/',$v))return 'inline_dynamic';
   if(preg_match('/^(?:Item\s*#\d+|Add Your Heading Text Here|Lorem ipsum|Your Title Here|Tab\s*#\d+)$/i',self::text($v)))return 'placeholder';
   return 'static';

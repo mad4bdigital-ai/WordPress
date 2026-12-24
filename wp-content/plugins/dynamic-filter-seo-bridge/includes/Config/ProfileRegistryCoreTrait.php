@@ -19,7 +19,8 @@ trait ProfileRegistryCoreTrait {
 			$out[ $profile['id'] ] = $profile;
 		}
 		if ( function_exists( 'apply_filters' ) ) {
-			$filtered = (array) apply_filters( 'etg_filter_seo_surface_profiles', $out, $this->config );
+			$filtered = (array) apply_filters( 'dfsb_surface_profiles', $out, $this->config );
+			$filtered = (array) apply_filters( 'etg_filter_seo_surface_profiles', $filtered, $this->config );
 			if ( count( $filtered ) > self::MAX_PROFILES ) { $this->normalizationErrors[] = 'filtered_profile_count_limit_exceeded'; }
 			$normalized = array();
 			foreach ( array_slice( $filtered, 0, self::MAX_PROFILES, true ) as $key => $candidate ) {

@@ -41,7 +41,7 @@ final class JetEngineInspectorPage {
         $diagnostic = array();
         if (isset($_GET['inspect'])) { $tab = 'diagnostic'; $diagnostic = $this->sources->diagnose($this->sourceFromRequest(), $context); }
         ?>
-        <div class="wrap etg-dfsb-admin etg-dfsb-jetengine-inspector">
+        <div class="wrap dfsb-admin dfsb-jetengine-inspector">
             <?php AdminUi::renderHeader(self::SLUG, 'JetEngine Inspector', 'Read-only discovery and source diagnostics for Listing Items, Components, Query Builder, Repeaters, Relations and CCT.', array(
                 array('label' => 'Content Combination Builder', 'url' => AdminUi::pageUrl(DynamicContentPage::SLUG), 'primary' => true),
                 array('label' => 'Usage Guide', 'url' => AdminUi::pageUrl(UsageGuidePage::SLUG)),
