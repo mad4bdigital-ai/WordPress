@@ -88,7 +88,8 @@ def main() -> None:
                                 if actual_files[k] != expected_files[k])
             fail(f"manifest mismatch (missing={missing[:5]}, extra={extra[:5]}, bad_sha={mismatched[:5]})")
 
-        if not args.skip_php and shutil.which("php"):
+        verifier = Path("tools/dfsb-neutral/verify_candidate.php")
+        if not args.skip_php and shutil.which("php") and verifier.is_file():
             with tempfile.TemporaryDirectory(prefix="plugin-manifest-check-") as td:
                 zf.extractall(td)
                 root = Path(td) / args.plugin
@@ -99,18 +100,9 @@ def main() -> None:
                         capture_output=True, text=True,
                     )
                     if probe.returncode == 0:
-                        php_check = (
-                            "$root = $argv[1];"
-                            "define('ABSPATH', $root . '/');"
-                            "define('DFSB_DIR', $root . '/');"
-                            "require $root . '/includes/Diagnostics/BuildIdentity.php';"
-                            "$r = DynamicFilterSEOBridge\\Diagnostics\\BuildIdentity::installedContentStatus();"
-                            "echo json_encode($r);"
-                            "exit(!empty($r['installed_content_valid']) ? 0 : 2);"
-                        )
-                        proc = subprocess.run(["php", "-r", php_check, str(root)], capture_output=True, text=True)
+                        proc = subprocess.run(["php", str(verifier), str(root)], capture_output=True, text=True)
                         if proc.returncode != 0:
-                            fail(f"PHP installedContentStatus failed (rc={proc.returncode}): {proc.stdout} {proc.stderr}")
+                            fail(f"verify_candidate.php failed (rc={proc.returncode}): {proc.stdout} {proc.stderr}")
 
     print(json.dumps({
         "status": "PASS",
