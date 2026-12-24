@@ -1271,6 +1271,13 @@
       "tests/cache-published-scope-owner-hermetic.php"
     ]
   },
+  "89a32e64765678ddc1f55400626a8a5c540e3f7ec44027c7d53d24a33ee34a5d": {
+    "reason": "Persist synced property cost, currency, seasonal rates, mandatory supplements, and date overrides meta and emit mad4b/property_pricing/updated and mad4b_property_cost_updated hooks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
+    ]
+  },
   "8acbde6c26f7b73ff678c63379a25fa4a7d0802d5e8f19b64fee04de6631bf4b": {
     "reason": "Reviewed read-only translation planner mad4b_jetengine_rate_season_reconciliation_api_v1::plan_missing_translations in mad4b-jetengine with translation dependency. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1357,6 +1364,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
+  "938b0913f342a420f07a0bca778cbaf9330a73d019f65e7f254f63a3941a2f40": {
+    "reason": "Pull 3-row property cost block from Google Sheets via MAD4B_SCP_Google_Drive_Context and delegate persistence and WPML propagation to apply_cost_items.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
     ]
   },
   "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
@@ -2325,6 +2339,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
+  "f0dc03f2bc0dbf47e3c9dd4790b117f0cf52ce4b220732f40ee7ea95039eb0fc": {
+    "reason": "Apply Central push-apply property cost payloads with approval_status gating, row_hash delta skip, and WPML sibling translation propagation without copying sheet-binding meta.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
     ]
   },
   "f23f57ef71bbd25ec3017014dce71140a5cf114e6ab820a8988ea9bbf0a2ce68": {
