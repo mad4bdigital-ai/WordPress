@@ -210,10 +210,62 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             update_post_meta( $post_id, self::META_CURRENCY, $cur );
             update_post_meta( $post_id, self::META_BASIS, $bas );
             $status = $parsed['has_price'] ? 'synced' : 'needs_review';
+            $synced_at = gmdate( 'c' );
             update_post_meta( $post_id, self::META_ROW_HASH, $parsed['row_hash'] );
-            update_post_meta( $post_id, self::META_LAST_SYNCED_AT, gmdate( 'c' ) );
+            update_post_meta( $post_id, self::META_LAST_SYNCED_AT, $synced_at );
             update_post_meta( $post_id, self::META_SYNC_STATUS, $status );
-            return array( 'post_id' => $post_id, 'status' => $status, 'start_cost' => $parsed['start_cost'], 'currency' => $cur, 'basis' => $bas, 'row_hash' => $parsed['row_hash'] );
+            do_action( 'mad4b/tour_pricing/updated', $post_id );
+            $propagated = self::propagate_cost_to_translations( $post_id, $parsed['start_cost'], $cur, $bas, $parsed['row_hash'], $status, $synced_at );
+            return array( 'post_id' => $post_id, 'status' => $status, 'start_cost' => $parsed['start_cost'], 'currency' => $cur, 'basis' => $bas, 'row_hash' => $parsed['row_hash'], 'propagated_translations' => $propagated );
+        }
+
+        public static function propagate_cost_to_translations( $source_post_id, $start_cost, $currency, $basis, $row_hash = '', $status = 'synced', $synced_at = '' ) {
+            $source_post_id = (int) $source_post_id;
+            if ( $source_post_id <= 0 ) return array();
+            $element_type = 'post_' . self::POST_TYPE;
+            $sibling_ids  = array();
+            $trid         = apply_filters( 'wpml_element_trid', null, $source_post_id, $element_type );
+            if ( $trid ) {
+                $translations = apply_filters( 'wpml_get_element_translations', null, $trid, $element_type );
+                if ( is_array( $translations ) ) {
+                    foreach ( $translations as $t ) {
+                        $tid = is_object( $t ) && isset( $t->element_id ) ? (int) $t->element_id : ( is_array( $t ) && isset( $t['element_id'] ) ? (int) $t['element_id'] : 0 );
+                        if ( $tid > 0 && $tid !== $source_post_id && self::POST_TYPE === get_post_type( $tid ) ) {
+                            $sibling_ids[] = $tid;
+                        }
+                    }
+                }
+            }
+            if ( empty( $sibling_ids ) ) {
+                global $wpdb;
+                $icl_table = $wpdb->prefix . 'icl_translations';
+                if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $icl_table ) ) === $icl_table ) {
+                    $db_trid = $wpdb->get_var( $wpdb->prepare( "SELECT trid FROM {$icl_table} WHERE element_id = %d AND element_type = %s LIMIT 1", $source_post_id, $element_type ) );
+                    if ( $db_trid ) {
+                        $db_ids = $wpdb->get_col( $wpdb->prepare( "SELECT element_id FROM {$icl_table} WHERE trid = %d AND element_type = %s AND element_id != %d", (int) $db_trid, $element_type, $source_post_id ) );
+                        foreach ( (array) $db_ids as $tid ) {
+                            $tid = (int) $tid;
+                            if ( $tid > 0 && self::POST_TYPE === get_post_type( $tid ) ) {
+                                $sibling_ids[] = $tid;
+                            }
+                        }
+                    }
+                }
+            }
+            $sibling_ids = array_values( array_unique( $sibling_ids ) );
+            $synced_at   = '' !== $synced_at ? $synced_at : gmdate( 'c' );
+            $updated     = array();
+            foreach ( $sibling_ids as $tid ) {
+                if ( null !== $start_cost ) update_post_meta( $tid, self::META_START_COST, $start_cost );
+                if ( '' !== $currency ) update_post_meta( $tid, self::META_CURRENCY, $currency );
+                if ( '' !== $basis ) update_post_meta( $tid, self::META_BASIS, $basis );
+                if ( '' !== $row_hash ) update_post_meta( $tid, self::META_ROW_HASH, $row_hash );
+                update_post_meta( $tid, self::META_LAST_SYNCED_AT, $synced_at );
+                update_post_meta( $tid, self::META_SYNC_STATUS, $status );
+                do_action( 'mad4b/tour_pricing/updated', $tid );
+                $updated[] = $tid;
+            }
+            return $updated;
         }
 
         public static function sync_all_configured( $force = false ) {
@@ -290,17 +342,21 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
                 }
                 $has_price = null !== $price && $price > 0;
                 $status    = $has_price ? 'synced' : 'needs_review';
+                $synced_at = gmdate( 'c' );
                 update_post_meta( $post_id, self::META_ROW_HASH, $row_hash );
-                update_post_meta( $post_id, self::META_LAST_SYNCED_AT, gmdate( 'c' ) );
+                update_post_meta( $post_id, self::META_LAST_SYNCED_AT, $synced_at );
                 update_post_meta( $post_id, self::META_SYNC_STATUS, $status );
+                do_action( 'mad4b/tour_pricing/updated', $post_id );
+                $propagated = self::propagate_cost_to_translations( $post_id, $price, $cur, $bas, $row_hash, $status, $synced_at );
                 $results[] = array(
-                    'post_id'    => $post_id,
-                    'status'     => $status,
-                    'start_cost' => $price,
-                    'currency'   => $cur,
-                    'basis'      => $bas,
-                    'row_hash'   => $row_hash,
-                    'mode'       => 'central_push_apply',
+                    'post_id'                 => $post_id,
+                    'status'                  => $status,
+                    'start_cost'              => $price,
+                    'currency'                => $cur,
+                    'basis'                   => $bas,
+                    'row_hash'                => $row_hash,
+                    'mode'                    => 'central_push_apply',
+                    'propagated_translations' => $propagated,
                 );
             }
             return array( 'status' => 'completed', 'mode' => 'central_push_apply', 'count' => count( $results ), 'results' => $results );
