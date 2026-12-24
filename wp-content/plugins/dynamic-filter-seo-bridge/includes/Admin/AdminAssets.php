@@ -30,13 +30,13 @@ final class AdminAssets {
         if (!in_array($page, $this->pages, true)) { return; }
 
         wp_enqueue_style(
-            'etg-dfsb-admin-alpha13',
+            'dfsb-admin-alpha13',
             plugins_url('assets/css/admin-alpha13.css', DFSB_MAIN_FILE),
             array(),
             \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/admin-alpha13.css')
         );
         wp_enqueue_script(
-            'etg-dfsb-admin-shell',
+            'dfsb-admin-shell',
             plugins_url('assets/js/admin-shell.js', DFSB_MAIN_FILE),
             array(),
             \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/admin-shell.js'),
@@ -47,26 +47,26 @@ final class AdminAssets {
             wp_enqueue_style(
                 'dfsb-media-lab',
                 plugins_url('assets/css/media-lab.css', DFSB_MAIN_FILE),
-                array('etg-dfsb-admin-alpha13'),
+                array('dfsb-admin-alpha13'),
                 \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/media-lab.css')
             );
         }
 
         if (in_array($page, array('dfsb-media-lab', 'dfsb-dynamic-content', 'etg-dfsb-media-lab', 'etg-dfsb-dynamic-content'), true)) {
             wp_enqueue_style(
-                'etg-dfsb-admin-discovery',
+                'dfsb-admin-discovery',
                 plugins_url('assets/css/admin-discovery.css', DFSB_MAIN_FILE),
-                array('etg-dfsb-admin-alpha13'),
+                array('dfsb-admin-alpha13'),
                 \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/admin-discovery.css')
             );
             wp_enqueue_script(
-                'etg-dfsb-admin-discovery',
+                'dfsb-admin-discovery',
                 plugins_url('assets/js/admin-discovery.js', DFSB_MAIN_FILE),
-                array('etg-dfsb-admin-shell'),
+                array('dfsb-admin-shell'),
                 \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/admin-discovery.js'),
                 true
             );
-            wp_localize_script('etg-dfsb-admin-discovery', 'DFSB_ADMIN_DISCOVERY', array(
+            wp_localize_script('dfsb-admin-discovery', 'DFSB_ADMIN_DISCOVERY', array(
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'nonce' => wp_create_nonce(AdminDiscoveryController::NONCE_ACTION),
                 'catalogAction' => AdminDiscoveryController::CATALOG_ACTION,
@@ -75,23 +75,23 @@ final class AdminAssets {
                 'mediaLabUrl' => AdminUi::pageUrl('dfsb-media-lab', array('tab' => 'collections')),
                 'maxItems' => AdminDiscoveryController::MAX_ITEMS,
             ));
-            wp_add_inline_script('etg-dfsb-admin-discovery', 'window.ETGDFSB_ADMIN_DISCOVERY=window.DFSB_ADMIN_DISCOVERY;', 'before');
+            wp_add_inline_script('dfsb-admin-discovery', 'window.ETGDFSB_ADMIN_DISCOVERY=window.DFSB_ADMIN_DISCOVERY;', 'before');
         }
 
         if (in_array($page, array('dfsb-dynamic-content','etg-dfsb-dynamic-content'), true)) {
             wp_enqueue_script(
-                'etg-dfsb-dynamic-content-admin',
+                'dfsb-dynamic-content-admin',
                 plugins_url('assets/js/dynamic-content-admin.js', DFSB_MAIN_FILE),
-                array('etg-dfsb-admin-shell', 'etg-dfsb-admin-discovery'),
+                array('dfsb-admin-shell', 'dfsb-admin-discovery'),
                 \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/dynamic-content-admin.js'),
                 true
             );
         }
 
         wp_enqueue_style(
-            'etg-dfsb-admin-shell-responsive',
+            'dfsb-admin-shell-responsive',
             plugins_url('assets/css/admin-shell-responsive.css', DFSB_MAIN_FILE),
-            array('etg-dfsb-admin-alpha13'),
+            array('dfsb-admin-alpha13'),
             \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/admin-shell-responsive.css')
         );
 
@@ -99,7 +99,7 @@ final class AdminAssets {
             wp_enqueue_script(
                 'dfsb-usage-guide',
                 plugins_url('assets/js/usage-guide.js', DFSB_MAIN_FILE),
-                array('etg-dfsb-admin-shell'),
+                array('dfsb-admin-shell'),
                 \DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/usage-guide.js'),
                 true
             );

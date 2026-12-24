@@ -267,11 +267,27 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-checkpoint-retirement-hermetic.php"
     ]
   },
+  "1bfe428fec01c4562fe8e57cce408c4b458aa3c5cf68d2a28e7f02f055649667": {
+    "reason": "Loads migrated ArchiveRuntimeProfileFallback.php from dynamic-filter-seo-bridge/includes/Config/ (100% git mv from mu-plugins/386-mad4b-archive-runtime-profile.php). Verified by tests/test_mad4b_archive_runtime_profiles.php (10/10 PASS, seo_publication=OFF); CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/test_mad4b_archive_runtime_profiles.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
+    ]
+  },
   "1c3890d4181cb52faf7a897c8a698fee368764d217cdc250541b25901a2d75de": {
     "reason": "Append-only checkpoint parts are bound to a run and sequence, checked for integrity before replay, with small manifest as commit point and bounded cleanup of abandoned runs through native option deletion. Fixture verifies unchanged earlier chunks, missing/corrupt part rejection and cleanup after promotion. No new authority. CI evidence only.",
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "1c586a4048c81319ea3a039c93f226405ad27e236fe3ebbdea189fa5e6dc1084": {
+    "reason": "Version bump of dynamic-filter-seo-bridge from 0.4.30 to 0.4.31 (DFSB_VERSION/DFSB_ASSET_VERSION) with no new runtime boot hooks in dynamic-filter-seo-bridge.php. Accompanies dynamic JetSmartFilters 3.x semver compatibility, LiteSpeed JS exclude/defer guard on AjaxPresentationEndpoint, and WPML CPT archive URL localization parity in LanguageResolver. Verified by hermetic PHP/JS smoke tests; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-localize-url-parity-smoke.php"
     ]
   },
   "1c678b94f79a86ebce2240d4ae80079209e0466555fa7cd5e4ff1263fdd0638b": {
@@ -1014,6 +1030,13 @@
       "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
+  "6ce804ce54a96c2419c1597428694c84ba4caefcb274936acd265af8ce296ae3": {
+    "reason": "Internal admin CSS/HTML class neutralization (etg-* -> dfsb-*) only in PublicationPage.php; preserved public etg-filter-seo sitemap slug and legacy action nonce compatibility aliases. Zero changes to hooks, capabilities, options, or runtime behavior. Verified by php -l, audit_brand_prefix_guard.py, and dfsb-neutral-brand-surface-contract.py; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
+    ]
+  },
   "6d1c05bf92f7d40a1d3c65f8379fcb8d6b31f36c9dec5d96e5bb8c05b9cc74aa": {
     "reason": "Consolidated PR #1326 review for mad4b_tour_pricing_breakdown_v1::apply_overrides (actor_context, field_storage)",
     "scope": "shared_runtime",
@@ -1093,6 +1116,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
+  "777f357c53d15ce138a616bb44dca6f155751a1324a40dabe297cd2d0e342d7c": {
+    "reason": "Internal admin CSS/HTML class neutralization (etg-* -> dfsb-*) only in InventoryControlPage.php; zero changes to hooks, nonces, capabilities, options, or runtime behavior. Verified by php -l, audit_brand_prefix_guard.py, and dfsb-neutral-brand-surface-contract.py; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
   "77a0d5a0517e644c7a01a2ef1fa1442fd00ac58e0ac66a20ee1316d7239f0e47": {
@@ -1565,6 +1595,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "a7860c805cfe77c47c4af7ae969b0e7ead205cd6bb9098f299d331a4a646a9c5": {
+    "reason": "Internal admin CSS wrapper class neutralization (etg-dfsb-admin -> dfsb-admin, etg-dfsb-inventory-control -> dfsb-inventory-control) only in InventoryControlPage.php; zero changes to hooks, nonces, capabilities, options, or runtime behavior. Verified by php -l and brand prefix guard; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php"
     ]
   },
   "a7b3d6ea7bca815cbcf4322f6480fd1aaf059e6979e684ba7e6a5fa230ac24eb": {

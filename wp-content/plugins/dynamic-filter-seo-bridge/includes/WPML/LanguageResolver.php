@@ -64,11 +64,44 @@ final class LanguageResolver implements LanguageResolverInterface {
 		if ( ! function_exists( 'has_filter' ) || ! has_filter( 'wpml_permalink' ) ) { return array( 'available'=>false, 'url'=>'', 'reason'=>'language_permalink_unavailable' ); }
 		try {
 			$candidate = apply_filters( 'wpml_permalink', $url, $language, true );
-			if ( is_string( $candidate ) && '' !== trim( $candidate ) ) { return array( 'available'=>true, 'url'=>$candidate, 'reason'=>'' ); }
+			if ( is_string( $candidate ) && '' !== trim( $candidate ) && $this->urlMatchesLanguage( $candidate, $language ) ) {
+				return array( 'available'=>true, 'url'=>$candidate, 'reason'=>'' );
+			}
+			// CPT archive URLs often return the default-language URL under full_resolution=true;
+			// retry WPML's URL converter directly before failing closed.
+			$fallback = apply_filters( 'wpml_permalink', $url, $language, false );
+			if ( is_string( $fallback ) && '' !== trim( $fallback ) && $this->urlMatchesLanguage( $fallback, $language ) ) {
+				return array( 'available'=>true, 'url'=>$fallback, 'reason'=>'' );
+			}
+			if ( ( is_string( $candidate ) && '' !== trim( $candidate ) ) || ( is_string( $fallback ) && '' !== trim( $fallback ) ) ) {
+				return array( 'available'=>false, 'url'=>'', 'reason'=>'language_permalink_mismatch' );
+			}
 			return array( 'available'=>false, 'url'=>'', 'reason'=>'language_permalink_invalid' );
 		} catch ( \Throwable $e ) {
 			return array( 'available'=>false, 'url'=>'', 'reason'=>'language_permalink_exception' );
 		}
+	}
+
+	private function urlMatchesLanguage( string $candidate, string $language ): bool {
+		if ( '' === trim( $candidate ) ) { return false; }
+		if ( $this->languageForUri( $candidate ) === $language ) { return true; }
+		$query = parse_url( $candidate, PHP_URL_QUERY );
+		if ( is_string( $query ) && '' !== $query ) {
+			$params = array();
+			parse_str( $query, $params );
+			if ( isset( $params['lang'] ) && is_scalar( $params['lang'] ) && sanitize_key( (string) $params['lang'] ) === $language ) {
+				return true;
+			}
+		}
+		$active = $this->activeLanguages();
+		$default = $this->defaultLanguage();
+		$langHost = isset( $active[ $language ]['url'] ) ? strtolower( (string) parse_url( (string) $active[ $language ]['url'], PHP_URL_HOST ) ) : '';
+		$defaultHost = isset( $active[ $default ]['url'] ) ? strtolower( (string) parse_url( (string) $active[ $default ]['url'], PHP_URL_HOST ) ) : '';
+		$candHost = strtolower( (string) parse_url( $candidate, PHP_URL_HOST ) );
+		if ( '' !== $langHost && '' !== $candHost && $langHost !== $defaultHost && $candHost === $langHost ) {
+			return true;
+		}
+		return false;
 	}
 
 	public function executeInLanguage( string $language, callable $callback ): array {

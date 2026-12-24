@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Dynamic Filter SEO Bridge
  * Description: Governed profile-driven bridge between JetSmartFilters filter URLs, WordPress taxonomies, WPML terms, Elementor rendering, and Rank Math metadata.
- * Version: 0.4.30
+ * Version: 0.4.31
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * Author: Plugin Maintainers
@@ -11,11 +11,11 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'DFSB_VERSION', '0.4.30' );
+define( 'DFSB_VERSION', '0.4.31' );
 define( 'DFSB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DFSB_MAIN_FILE', __FILE__ );
 define( 'DFSB_BOOT_BUILD', 'numeric-review-only-source' );
-define( 'DFSB_ASSET_VERSION', '0.4.30' );
+define( 'DFSB_ASSET_VERSION', '0.4.31' );
 define( 'DFSB_RUNTIME_REVISION', 'context-rest-repair-1' );
 
 // Public neutral API. Legacy symbols are read-only compatibility aliases for
@@ -85,6 +85,8 @@ DynamicFilterSEOBridge\Runtime\BootGuard::register(
 );
 // Native activation and updates use the first guarded plugins_loaded boot.
 // Do not reset an existing fault or require a second approval after activation.
+
+require_once __DIR__ . '/includes/Config/ArchiveRuntimeProfileFallback.php';
 
 add_action( 'plugins_loaded', static function () {
     $guard = 'DynamicFilterSEOBridge\\Runtime\\BootGuard';
