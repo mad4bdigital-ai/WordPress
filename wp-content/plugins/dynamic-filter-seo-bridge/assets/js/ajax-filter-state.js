@@ -469,6 +469,24 @@
         delete prepared[key];
         finishPresentation(result, key);
     }
+    function setLoadingState(queryId, busy) {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return;
+        var seen = [];
+        var qid = queryId ? String(queryId) : '';
+        if (qid && typeof document.getElementById === 'function') {
+            var byId = document.getElementById(qid);
+            if (byId) seen.push(byId);
+        }
+        var grids = document.querySelectorAll('.jet-listing-grid[data-query-id]');
+        for (var i = 0; i < grids.length; i++) {
+            var el = grids[i];
+            if ((!qid || el.getAttribute('data-query-id') === qid) && seen.indexOf(el) === -1) seen.push(el);
+        }
+        for (var j = 0; j < seen.length; j++) {
+            if (seen[j].classList) seen[j].classList.toggle('dfsb-jsf-is-loading', Boolean(busy));
+            if (typeof seen[j].setAttribute === 'function') seen[j].setAttribute('aria-busy', busy ? 'true' : 'false');
+        }
+    }
     function discardNativePending(key) {
         var state = nativePending[key];
         if (state && state.deadline) window.clearTimeout(state.deadline);
@@ -485,6 +503,7 @@
         eventSeenKeys[key] = true;
         state = { depth: 1, ambiguous: false, updated: false };
         nativePending[key] = state;
+        setLoadingState(queryId, true);
         state.deadline = window.setTimeout(function () {
             if (nativePending[key] !== state) return;
             discardNativePending(key);
@@ -496,6 +515,7 @@
         schedule(provider, queryId);
     }
     function nativeUpdated(provider, queryId) {
+        setLoadingState(queryId, false);
         var key = groupKey(provider, queryId), state = nativePending[key];
         eventSeenKeys[key] = true;
         if (state && state.ambiguous) { state.updated = true; return; }
@@ -511,6 +531,7 @@
         if (resolved && resolved !== key) scheduleKey(resolved);
     }
     function nativeEnd(provider, queryId) {
+        setLoadingState(queryId, false);
         var key = groupKey(provider, queryId), state = nativePending[key];
         if (!state) return;
         if (--state.depth > 0) { state.updated = false; return; }
