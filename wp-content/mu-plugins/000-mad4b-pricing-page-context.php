@@ -1,18 +1,16 @@
 <?php
-defined('ABSPATH') || exit;
-/** Presentation-only page context for independently loaded MU modules.
- * No option reads, route changes, access grants or save dispatch.
+/**
+ * Plugin Name: MAD4B Pricing Page Context (Compatibility)
+ * Description: Compatibility entrypoint; MAD4B Commerce owns the native module.
+ * Version: 1.0.1
  */
-final class MAD4B_Pricing_Page_Context_V1 {
-    // Physical identity stays unchanged until native namespace migration.
-    public const LEGACY_STORAGE_SLUG='etg-dynamic-pricing-controls';
-    public const BOOKING_FULFILLMENT_OPTION=self::LEGACY_STORAGE_SLUG.'_booking_fulfillment_mode';
-    public const COMPATIBILITY_SLUGS=['dynamic-pricing-controls',self::LEGACY_STORAGE_SLUG];
-    public static function matches($page): bool {
-        if(!is_string($page))return false;
-        if(class_exists('MAD4B_Pricing_Page_Navigation_V1',false)
-            && class_exists('MAD4B_JetEngine_Pricing_Controls_Access_V1',false))
-            return MAD4B_Pricing_Page_Navigation_V1::matches($page);
-        return in_array($page,self::COMPATIBILITY_SLUGS,true);
-    }
+defined('ABSPATH') || exit;
+if (class_exists('MAD4B_Pricing_Page_Context_V1', false)) {
+    return;
 }
+$mad4b_shim_000_mad4b_pricing_page_context = (defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR : dirname(__DIR__) . '/plugins')
+    . '/mad4b-commerce/modules/commerce/000-mad4b-pricing-page-context.php';
+if (is_readable($mad4b_shim_000_mad4b_pricing_page_context)) {
+    require_once $mad4b_shim_000_mad4b_pricing_page_context;
+}
+unset($mad4b_shim_000_mad4b_pricing_page_context);
