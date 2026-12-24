@@ -28,8 +28,8 @@ final class AjaxPresentationEndpoint {
     const CERTIFIED_JSF_VERSIONS = array('3.8.3.1','3.8.5.1');
     const MIN_JSF_VERSION = '3.8.3.1';
     const MAX_JSF_MAJOR = 3;
-    private const RUNTIME_SCRIPT_HANDLES = array('etg-dfsb-ajax-taxonomy-reconcile','etg-dfsb-ajax-filter-state','dfsb-jsf-native-rebind');
-    private const RUNTIME_SCRIPT_EXCLUDES = array('ajax-taxonomy-reconcile.js','ajax-filter-state.js','jsf-native-rebind.js','DFSB_AJAX','ETGDFSB_AJAX');
+    private const RUNTIME_SCRIPT_FILES = array('ajax-taxonomy-reconcile.js','ajax-filter-state.js','jsf-native-rebind.js');
+    private const RUNTIME_SCRIPT_EXCLUDES = array('ajax-taxonomy-reconcile.js','ajax-filter-state.js','jsf-native-rebind.js','DFSB_AJAX');
     const RATE_LIMIT_REQUESTS = 60;
     const RATE_LIMIT_WINDOW_SECONDS = 10;
 
@@ -74,7 +74,13 @@ final class AjaxPresentationEndpoint {
     }
 
     public function markRuntimeScriptTag(string $tag,string $handle,string $src=''):string{
-        if(!in_array($handle,self::RUNTIME_SCRIPT_HANDLES,true)||false!==stripos($tag,'data-no-optimize')){return $tag;}
+        if(false!==stripos($tag,'data-no-optimize')){return $tag;}
+        $matched=false;
+        foreach(self::RUNTIME_SCRIPT_FILES as $file){
+            if(''!==$src&&false!==strpos($src,$file)){$matched=true;break;}
+            if(false!==strpos($tag,$file)){$matched=true;break;}
+        }
+        if(!$matched){return $tag;}
         return (string)preg_replace('/<script\b/i','<script data-no-optimize="1" data-no-defer="1"',$tag,1);
     }
 
