@@ -357,7 +357,10 @@
             var target = (el.getAttribute('data-etg-dfsb-target') || '').trim().toLowerCase();
             if (target === 'href') { el.removeAttribute('href'); }
             else if (target === 'src') { el.removeAttribute('src'); el.removeAttribute('srcset'); writePresentationAttribute(el, 'attachment-id', null); }
-            else { el.innerHTML = ''; }
+            else {
+                var textFallback = (el.getAttribute('data-dfsb-fallback') || el.getAttribute('data-etg-dfsb-fallback') || '').trim();
+                if (textFallback) { el.textContent = textFallback; } else { el.innerHTML = ''; }
+            }
         }
         writePresentationAttribute(el, 'live-content', null);
         writePresentationAttribute(el, 'live-html', null);
