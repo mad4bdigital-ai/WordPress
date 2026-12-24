@@ -384,7 +384,7 @@
         if (!item) { return; } var type = item.type || 'text', value = item.value == null ? '' : String(item.value); var target = (el.getAttribute('data-etg-dfsb-target') || '').trim().toLowerCase();
         if (target === 'href') { if (type === 'url' && value) { el.setAttribute('href', value); } else { restoreAttribute(el, 'href'); } return; }
         if (target === 'src') { var imageUrl = item.image && item.image.url ? String(item.image.url) : (type === 'url' ? value : ''); if (imageUrl) { el.setAttribute('src', imageUrl); el.removeAttribute('srcset'); writePresentationAttribute(el, 'attachment-id', item.image && item.image.id ? String(item.image.id) : null); } else { restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); var initial = initialValues && initialValues.get(el); writePresentationAttribute(el, 'attachment-id', initial ? initial.attachmentId : null); } return; }
-        if (!value) { var fallback = (el.getAttribute('data-etg-dfsb-fallback') || '').trim(); if (fallback) { value = fallback; type = 'text'; } }
+        if (!value) { var fallback = (el.getAttribute('data-dfsb-fallback') || el.getAttribute('data-etg-dfsb-fallback') || '').trim(); if (fallback) { value = fallback; type = 'text'; } }
         if (type === 'html') { el.innerHTML = value; writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', '1'); } else { el.textContent = value; writePresentationAttribute(el, 'live-html', null); writePresentationAttribute(el, 'live-content', '1'); } syncSectionVisibility(el);
     }
 
@@ -521,9 +521,12 @@
         if (state && state.ambiguous) { state.updated = true; return; }
         if (state) state.updated = true;
         var resolved = syncAutoBindings(), early = prepared[key], group = window.JetSmartFilters.filterGroups[key];
-        if (early && group && jsfRuntimeContract().ready && early.body === presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key))) {
+        var currentPayload = (group && jsfRuntimeContract().ready) ? presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key)) : '';
+        if (early && currentPayload && early.body === currentPayload) {
             early.committed = true;
             if (early.result) { delete prepared[key]; finishPresentation(early.result, key); }
+        } else if (currentPayload && acceptedPayloads[key] === currentPayload && queryHasSemanticFilters(effectiveCurrentQuery(key, group))) {
+            delete prepared[key];
         } else {
             invalidatePresentationRequest(key);
             schedule(provider, queryId);
@@ -592,7 +595,7 @@
         }).then(function () { if (timeoutId) { window.clearTimeout(timeoutId); } if (requestId === sequences[key]) { delete controllers[key]; } });
     }
 
-    function schedule(provider, queryId) { var key = groupKey(provider, queryId); if (timers[key]) { window.clearTimeout(timers[key]); } timers[key] = window.setTimeout(function () { delete timers[key]; send(provider, queryId); }, 25); }
+    function schedule(provider, queryId) { var key = groupKey(provider, queryId); if (timers[key]) { window.clearTimeout(timers[key]); } timers[key] = window.setTimeout(function () { delete timers[key]; send(provider, queryId); }, userFilterGesture ? 0 : 25); }
     function scheduleKey(key) { var parts = String(key || '').split('/'); if (parts.length < 2) { return; } schedule(parts[0], parts.slice(1).join('/')); }
     // Native JSF may hydrate a multi-term deep link one checkbox at a time.
     // Coalesce only that initial burst (never normal user filtering) so a
@@ -642,8 +645,9 @@
         jsf.events.subscribe('ajaxFilters/start-loading', nativeStart);
         jsf.events.subscribe('ajaxFilters/updated', nativeUpdated);
         jsf.events.subscribe('ajaxFilters/end-loading', nativeEnd);
-        if (pathState.valid && pathState.group && groupKeys().indexOf(pathState.group) !== -1 && queryHasSemanticFilters(pathState.query)) { scheduleKey(pathState.group); }
-        groupKeys().forEach(function (key) { var parts = key.split('/'), group = jsf.filterGroups[key]; if (parts.length >= 2 && group && queryHasSemanticFilters(group.currentQuery)) { schedule(parts[0], parts.slice(1).join('/')); } });
+        var scheduledInit = {};
+        if (pathState.valid && pathState.group && groupKeys().indexOf(pathState.group) !== -1 && queryHasSemanticFilters(pathState.query)) { scheduledInit[pathState.group] = true; scheduleKey(pathState.group); }
+        groupKeys().forEach(function (key) { if (scheduledInit[key]) { return; } var parts = key.split('/'), group = jsf.filterGroups[key]; if (parts.length >= 2 && group && queryHasSemanticFilters(group.currentQuery)) { scheduledInit[key] = true; schedule(parts[0], parts.slice(1).join('/')); } });
         syncAutoBindings();
     }
 

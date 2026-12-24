@@ -49,6 +49,16 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
                 return '';
             }
         }
+        return $this->dfsbArchiveTotalCount($token);
+    }
+
+    private function dfsbArchiveTotalCount(string $token): string {
+        if (!in_array($token, array('result_count', 'result_summary'), true)) {
+            return '';
+        }
+        if ((function_exists('is_admin') && is_admin()) || !function_exists('is_post_type_archive') || !is_post_type_archive()) {
+            return '';
+        }
         $qo = function_exists('get_queried_object') ? get_queried_object() : null;
         $postType = is_object($qo) && !empty($qo->name) ? (string) $qo->name : '';
         if ('' === $postType || !class_exists('\Jet_Engine\Query_Builder\Manager')) {
@@ -121,11 +131,15 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
             return;
         }
 
-        $attrs = $this->etgBindingAttributes('token', $token, (string) $this->get_settings('fallback'));
+        $fallbackAttr = (string) $this->get_settings('fallback');
+        if ('' === trim(wp_strip_all_tags($fallbackAttr)) && in_array($token, array('result_count', 'result_summary'), true)) {
+            $fallbackAttr = $this->dfsbArchiveTotalCount($token);
+        }
+        $attrs = $this->etgBindingAttributes('token', $token, $fallbackAttr);
         if (in_array($token, array('result_count', 'result_summary'), true)) {
             // Semantic marker only: the observer reads the tag's current text so
             // AJAX updates and reset cannot leave a stale count attribute behind.
-            $attrs .= ' data-etg-dfsb-result-count=""';
+            $attrs .= ' data-dfsb-result-count="" data-etg-dfsb-result-count=""';
         }
         $tag = 'intro' === $token ? 'div' : 'span';
         $open = '<' . $tag . ' class="etg-dfsb-live-value"' . $attrs . '>';
