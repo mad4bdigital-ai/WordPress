@@ -23,7 +23,7 @@ namespace {
  $integration=new \DynamicFilterSEOBridge\JetEngine\ListingIntegration(new \DynamicFilterSEOBridge\Presentation\PresentationResolver());
  $integration->registerMacros();$filters=$GLOBALS['filters']['jet-engine/listings/macros-list'];ksort($filters);
  $list=[];foreach($filters as $group)foreach($group as $fn)$list=$fn($list);
- check(count($list)===18,'nine exact aliases and nine original entries');
+ check(count($list)===20,'nine exact aliases, nine original entries, and two neutral context macros');check(isset($list['dfsb_filter_context_value'],$list['dfsb_filter_result_summary']),'new neutral context macros registered');check(!isset($list['etg_filter_context_value'],$list['etg_filter_result_summary']),'new context macros have zero etg aliases');
  foreach($list as $id=>$entry){if(strpos($id,'etg_')!==0)continue;$new='dfsb_'.substr($id,4);check($list[$new]===$entry,'exact callback and schema: '.$id);}
  check(call_user_func($list['dfsb_content_slot']['cb'],['slot_id'=>'hero'])==='slot:hero','neutral callback works');
  check(call_user_func($list['dfsb_filter_term_id']['cb'],['role'=>'location'])==='12','neutral selected term works');
