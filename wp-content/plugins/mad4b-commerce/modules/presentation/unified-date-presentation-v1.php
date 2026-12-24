@@ -76,15 +76,24 @@ function mad4b_unified_date_strip_legacy_archive_meta_v1(array $meta,array $wind
 function mad4b_unified_date_request_v1(): array {
     // A cleared date in a JetSmartFilters AJAX request must not re-inherit
     // a stale date from the referrer URL.
-    if (wp_doing_ajax() && isset($_POST['query']) && is_array($_POST['query'])
-        && isset($_POST['query']['mad4b_date_clear'])
-        && $_POST['query']['mad4b_date_clear'] === '1') {
+    if (wp_doing_ajax()
+        && ((isset($_POST['mad4b_date_clear']) && $_POST['mad4b_date_clear'] === '1')
+            || (isset($_POST['query']) && is_array($_POST['query'])
+                && isset($_POST['query']['mad4b_date_clear'])
+                && $_POST['query']['mad4b_date_clear'] === '1'))) {
         return ['status'=>'absent'];
     }
     $known = ['mad4b_date_mode','mad4b_date_from','mad4b_date_to'];
     $candidates = [];
-    // JetSmartFilters may include stale GET/referrer dates while its POST
-    // query contains the newly applied Date Intent. POST wins on Ajax only.
+    // JetSmartFilters validates query[...] against a signed allowlist.
+    // Read top-level POST intent keys first; retain legacy query[...] fallback.
+    if (wp_doing_ajax()) {
+        $top = [];
+        foreach ($known as $k) {
+            if (isset($_POST[$k])) $top[$k] = $_POST[$k];
+        }
+        if ($top) $candidates[] = $top;
+    }
     if (wp_doing_ajax() && isset($_POST['query']) && is_array($_POST['query'])) $candidates[] = $_POST['query'];
     if ($_GET) $candidates[] = $_GET;
     if (wp_doing_ajax() && isset($_POST['referrer']['uri']) && is_string($_POST['referrer']['uri'])) {
@@ -263,9 +272,14 @@ function mad4b_unified_date_currency_context_ajax_v1():void {
     if(!mad4b_unified_date_enabled_v1())return;
     if(!in_array((string)($_POST['provider']??''),[
       'jet-engine/tour_rates_accordion','jet-engine/tours_query_archive'],true))return;
-    $params=$_POST['query']??null;
-    if(!is_array($params)||!is_string($params['mad4b_currency']??null))return;
-    $currency=strtoupper(sanitize_text_field(wp_unslash($params['mad4b_currency'])));
+    $raw_currency=null;
+    if(isset($_POST['mad4b_currency'])&&is_string($_POST['mad4b_currency'])){
+        $raw_currency=$_POST['mad4b_currency'];
+    }elseif(isset($_POST['query'])&&is_array($_POST['query'])&&is_string($_POST['query']['mad4b_currency']??null)){
+        $raw_currency=$_POST['query']['mad4b_currency'];
+    }
+    if($raw_currency===null)return;
+    $currency=strtoupper(sanitize_text_field(wp_unslash($raw_currency)));
     $settings=get_option('_wcml_settings',[]);
     if(!in_array($currency,['USD','EUR','EGP','GBP'],true)
        ||!isset($settings['currency_options'][$currency]))return;
@@ -347,7 +361,7 @@ add_action('wp_enqueue_scripts', static function():void {
     wp_enqueue_script('flatpickr');
     wp_enqueue_style('flatpickr');
     wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.3');
-    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.3',true);
+    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.4',true);
     $data=[
         'archiveUrl'=>home_url('/tours-and-activities/'),
         'policy'=>MAD4B_Unified_Date_Intent_V1::settings(is_singular('tours-and-activities')?(int)get_queried_object_id():0),
