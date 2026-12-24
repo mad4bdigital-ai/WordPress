@@ -274,6 +274,14 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
     ]
   },
+  "1c586a4048c81319ea3a039c93f226405ad27e236fe3ebbdea189fa5e6dc1084": {
+    "reason": "Version bump of dynamic-filter-seo-bridge from 0.4.30 to 0.4.31 (DFSB_VERSION/DFSB_ASSET_VERSION) with no new runtime boot hooks in dynamic-filter-seo-bridge.php. Accompanies dynamic JetSmartFilters 3.x semver compatibility, LiteSpeed JS exclude/defer guard on AjaxPresentationEndpoint, and WPML CPT archive URL localization parity in LanguageResolver. Verified by hermetic PHP/JS smoke tests; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/build-identity-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/wpml-localize-url-parity-smoke.php"
+    ]
+  },
   "1c678b94f79a86ebce2240d4ae80079209e0466555fa7cd5e4ff1263fdd0638b": {
     "reason": "Reviewed shared_lab_tour_price_resolve_uncached in local-tour-public-price-v1.php (dynamic_dispatch, field_storage, taxonomy, translation). Read-only uncached tour price resolver preserving owner precedence; verified by hermetic fixtures; CI source review only.",
     "scope": "shared_runtime",
