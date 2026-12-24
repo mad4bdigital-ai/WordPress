@@ -1,0 +1,27 @@
+name: Slider CSS & Async Defer Guard
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/mu-plugins/**'
+      - 'wp-content/themes/**'
+      - '**/*.css'
+      - 'scripts/ci/check-slider-css-overflow-guard.py'
+      - '.github/workflows/slider-css-overflow-guard.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'wp-content/mu-plugins/**'
+      - 'scripts/ci/check-slider-css-overflow-guard.py'
+      - '.github/workflows/slider-css-overflow-guard.yml'
+
+jobs:
+  slider-css-guard:
+    name: Verify brand-neutral slider CSS & async defer safety
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run generic slider CSS & async defer guard
+        run: python3 scripts/ci/check-slider-css-overflow-guard.py
