@@ -1,0 +1,53 @@
+name: Plugin Release Manifest & Self-Build Guard
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
+      - 'tools/dfsb-neutral/build_candidate.py'
+      - 'scripts/ci/check-plugin-release-manifest.py'
+      - '.github/workflows/plugin-release-manifest-guard.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'wp-content/plugins/dynamic-filter-seo-bridge/**'
+      - 'tools/dfsb-neutral/build_candidate.py'
+      - 'scripts/ci/check-plugin-release-manifest.py'
+      - '.github/workflows/plugin-release-manifest-guard.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify-package:
+    name: Self-build plugin ZIP and verify BootGuard manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Build deterministic release-review package
+        run: |
+          python3 tools/dfsb-neutral/build_candidate.py \
+            --repo . \
+            --output /tmp/dfsb-release-review.zip \
+            --release-review
+
+      - name: Verify embedded identity and SHA-256 content manifest
+        run: |
+          GIT_SHA=$(git rev-parse HEAD)
+          TREE_SHA=$(git rev-parse HEAD^{tree})
+          python3 scripts/ci/check-plugin-release-manifest.py \
+            --zip /tmp/dfsb-release-review.zip \
+            --expected-git-sha "$GIT_SHA" \
+            --expected-tree-sha "$TREE_SHA"
+
+      - name: Upload verified release-review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: dfsb-release-review-verified
+          path: /tmp/dfsb-release-review.zip
+          retention-days: 14
