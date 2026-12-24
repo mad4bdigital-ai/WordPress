@@ -490,6 +490,7 @@
     function discardNativePending(key) {
         var state = nativePending[key];
         if (state && state.deadline) window.clearTimeout(state.deadline);
+        if (state && state.settleTimer) window.clearTimeout(state.settleTimer);
         delete nativePending[key];
     }
     function nativeStart(provider, queryId) {
@@ -499,6 +500,7 @@
         if (initialSemanticKeys[key] && !userFilterGesture && !eventSeenKeys[key]) return;
         var state = nativePending[key];
         if (state) {
+            if (state.settleTimer) { window.clearTimeout(state.settleTimer); state.settleTimer = null; }
             invalidatePresentationRequest(key);
             state.depth++; state.ambiguous = true; state.updated = false; return;
         }
@@ -534,7 +536,18 @@
         setLoadingState(queryId, false);
         var key = groupKey(provider, queryId), state = nativePending[key];
         eventSeenKeys[key] = true;
-        if (state && state.ambiguous) { state.updated = true; return; }
+        if (state && state.ambiguous) {
+            state.updated = true;
+            if (state.settleTimer) window.clearTimeout(state.settleTimer);
+            state.settleTimer = window.setTimeout(function () {
+                if (nativePending[key] !== state) return;
+                discardNativePending(key);
+                invalidatePresentationRequest(key);
+                syncAutoBindings();
+                schedule(provider, queryId);
+            }, 150);
+            return;
+        }
         if (state) state.updated = true;
         var resolved = syncAutoBindings(), early = prepared[key], group = window.JetSmartFilters.filterGroups[key];
         var currentPayload = (group && jsfRuntimeContract().ready) ? presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key)) : '';
