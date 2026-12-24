@@ -42,7 +42,13 @@ async function main() {
     c.send('jet-engine','tours');await drain();
     assert.equal(events[0].name,'dfsb/ajax-presentation-start');
     const firstTimer=timers.get(1);
+    // Identical in-flight request body is deduplicated instead of aborting & re-sending.
     c.send('jet-engine','tours');await drain();
+    assert.equal(requests.length,1);assert.equal(requests[0].options.signal.aborted,false);
+    // Changed query aborts previous request and starts a new one.
+    window.location.search='?mad4b_date_mode=fixed&mad4b_date_from=2026-12-22';
+    c.send('jet-engine','tours');await drain();
+    window.location.search='';
     assert.equal(requests.length,2);assert.equal(requests[0].options.signal.aborted,true);
     firstTimer();await drain();assert.equal(requests[1].options.signal.aborted,false,'old deadline must not abort newer request');
     requests[1].resolve({ok:true,data:{value:'new'}});await drain();
