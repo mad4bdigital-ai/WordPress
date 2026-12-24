@@ -223,5 +223,6 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-pricing-control-v1.php')
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-card-integrity-guard-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-card-integrity-guard-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-catalog-operations-control-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/booking-fulfillment-policy-v1.php')) { require_once __DIR__ . '/modules/commerce/booking-fulfillment-policy-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-company-global-profit-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-company-global-profit-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-property-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-property-cost-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php'; }
