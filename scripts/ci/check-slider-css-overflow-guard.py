@@ -31,7 +31,7 @@ if shutil.which("php"):
                 errors.append(f"PHP lint failed for {p}: {proc.stderr or proc.stdout}")
 
 # 2. Reject critical slider/layout handles inside media=print defer allowlists
-mu_root = pathlib.Path("wp-content/mu-plugins")
+mu_root = pathlib.Path("wp-content")
 if mu_root.exists():
     for path in mu_root.rglob("*.php"):
         text = path.read_text(encoding="utf-8", errors="ignore")

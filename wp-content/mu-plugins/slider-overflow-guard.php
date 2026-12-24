@@ -1,12 +1,10 @@
 <?php
 /**
- * Plugin Name: Slider Overflow Guard (Compat Loader)
- * Description: Thin compatibility loader delegating to dynamic-filter-seo-bridge/includes/mu-compat/slider-overflow-guard.php.
- * Version: 1.1.0
+ * Plugin Name: Slider Overflow Guard Loader
+ * Description: Thin delegating loader for Slider CSS Guard overflow protection.
  */
 defined('ABSPATH') || exit;
-$target = (defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR : dirname(__DIR__) . '/plugins')
-    . '/dynamic-filter-seo-bridge/includes/mu-compat/slider-overflow-guard.php';
-if (is_readable($target)) {
+$target = WP_PLUGIN_DIR . '/slider-css-guard/includes/slider-overflow-guard.php';
+if (is_file($target)) {
     require_once $target;
 }
