@@ -93,7 +93,7 @@
     var groupRetryState = { pathGroup: '', attempts: 0, timer: null };
 
     function boundedPositiveInt(value, fallback, maximum) { value = Number(value); if (!isFinite(value) || value <= 0) { value = fallback; } return Math.min(Math.floor(value), maximum); }
-    var requestTimeoutMs = boundedPositiveInt(cfg.timeoutMs, 8000, 8000);
+    var requestTimeoutMs = boundedPositiveInt(cfg.timeoutMs, 15000, 25000);
     var groupRetryAttempts = boundedPositiveInt(cfg.groupRetryAttempts, 4, 8);
     var groupRetryDelayMs = boundedPositiveInt(cfg.groupRetryDelayMs, 125, 1000);
 
@@ -533,8 +533,12 @@
             return;
         }
         var b = bindings(key); if (!b.tokens.length && !b.slots.length) { invalidatePresentationRequest(key); emitAutoGroupStatus(); return; }
-        sequences[key] = (sequences[key] || 0) + 1; var requestId = sequences[key]; if (controllers[key]) { controllers[key].abort(); } controllers[key] = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var body = presentationPayload(provider, queryId, currentQuery, b);
+        if (controllers[key] && requestPayloads[key] === body) {
+            if (state && !state.updated && !prepared[key]) { prepared[key] = { requestId: sequences[key], body: body, committed: false, result: null }; }
+            return;
+        }
+        sequences[key] = (sequences[key] || 0) + 1; var requestId = sequences[key]; if (controllers[key]) { controllers[key].abort(); } controllers[key] = typeof AbortController !== 'undefined' ? new AbortController() : null;
         requestPayloads[key] = body;
         // A direct URL's initial server-rendered content belongs only to that
         // exact complete URL state, never to a new user-driven filter state.
