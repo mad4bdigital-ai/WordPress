@@ -26,6 +26,10 @@ final class AjaxPresentationEndpoint {
     const CERTIFIED_JSF_VERSION = '3.8.3.1';
     // Verified against the native JSF 3.8.5.1 filterGroups/events contract in Local Lab.
     const CERTIFIED_JSF_VERSIONS = array('3.8.3.1','3.8.5.1');
+    const MIN_JSF_VERSION = '3.8.3.1';
+    const MAX_JSF_MAJOR = 3;
+    private const RUNTIME_SCRIPT_HANDLES = array('etg-dfsb-ajax-taxonomy-reconcile','etg-dfsb-ajax-filter-state','dfsb-jsf-native-rebind');
+    private const RUNTIME_SCRIPT_EXCLUDES = array('ajax-taxonomy-reconcile.js','ajax-filter-state.js','jsf-native-rebind.js','DFSB_AJAX','ETGDFSB_AJAX');
     const RATE_LIMIT_REQUESTS = 60;
     const RATE_LIMIT_WINDOW_SECONDS = 10;
 
@@ -35,7 +39,15 @@ final class AjaxPresentationEndpoint {
 
     private $builder; private $resolver; private $slots; private $catalogProvider; private $catalogTokens = null; private $catalogTokenMeta = null;
     public function __construct( FilterContextBuilder $builder, PresentationResolver $resolver, ContentSlotRegistry $slots, ?callable $catalogProvider = null ) {$this->builder=$builder;$this->resolver=$resolver;$this->slots=$slots;$this->catalogProvider=$catalogProvider;}
-    public function register():void{add_action('rest_api_init',array($this,'routes'));add_action('wp_enqueue_scripts',array($this,'assets'),30);}
+    public function register():void{
+        add_action('rest_api_init',array($this,'routes'));
+        add_action('wp_enqueue_scripts',array($this,'assets'),30);
+        if(function_exists('add_filter')){
+            add_filter('litespeed_optimize_js_excludes',array($this,'excludeLiteSpeedJs'),20);
+            add_filter('litespeed_optm_js_defer_exc',array($this,'excludeLiteSpeedJs'),20);
+            add_filter('script_loader_tag',array($this,'markRuntimeScriptTag'),20,3);
+        }
+    }
     public function routes():void{
         $contract=array('methods'=>'POST','callback'=>array($this,'handle'),'permission_callback'=>'__return_true');
         register_rest_route(self::REST_NAMESPACE,self::REST_ROUTE,$contract);
@@ -50,10 +62,20 @@ final class AjaxPresentationEndpoint {
         wp_enqueue_script('etg-dfsb-ajax-taxonomy-reconcile',$helper,array(),\DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/ajax-taxonomy-reconcile.js'),true);
         $src=plugins_url('assets/js/ajax-filter-state.js',DFSB_MAIN_FILE);
         wp_enqueue_script('etg-dfsb-ajax-filter-state',$src,array('etg-dfsb-ajax-taxonomy-reconcile'),\DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/ajax-filter-state.js'),true);
-        wp_localize_script('etg-dfsb-ajax-filter-state','DFSB_AJAX',array('endpoint'=>esc_url_raw(rest_url(self::restPath())),'contract'=>self::CONTRACT,'canonicalContract'=>self::CANONICAL_CONTRACT,'maxTokens'=>self::MAX_TOKENS,'maxSlots'=>self::MAX_SLOTS,'timeoutMs'=>self::CLIENT_TIMEOUT_MS,'groupRetryAttempts'=>self::GROUP_RETRY_ATTEMPTS,'groupRetryDelayMs'=>self::GROUP_RETRY_DELAY_MS,'jsfVersion'=>$this->jetSmartFiltersVersion(),'supportedJsfVersions'=>self::CERTIFIED_JSF_VERSIONS,'taxonomyQueryVars'=>AjaxFilterStateParser::publicTaxonomyQueryVars(),'rateLimitMode'=>$this->rateLimitMode(),'rateLimitRequests'=>self::RATE_LIMIT_REQUESTS,'rateLimitWindowSeconds'=>self::RATE_LIMIT_WINDOW_SECONDS));
+        wp_localize_script('etg-dfsb-ajax-filter-state','DFSB_AJAX',array('endpoint'=>esc_url_raw(rest_url(self::restPath())),'contract'=>self::CONTRACT,'canonicalContract'=>self::CANONICAL_CONTRACT,'maxTokens'=>self::MAX_TOKENS,'maxSlots'=>self::MAX_SLOTS,'timeoutMs'=>self::CLIENT_TIMEOUT_MS,'groupRetryAttempts'=>self::GROUP_RETRY_ATTEMPTS,'groupRetryDelayMs'=>self::GROUP_RETRY_DELAY_MS,'jsfVersion'=>$this->jetSmartFiltersVersion(),'supportedJsfVersions'=>self::CERTIFIED_JSF_VERSIONS,'minJsfVersion'=>self::MIN_JSF_VERSION,'maxJsfMajor'=>self::MAX_JSF_MAJOR,'taxonomyQueryVars'=>AjaxFilterStateParser::publicTaxonomyQueryVars(),'rateLimitMode'=>$this->rateLimitMode(),'rateLimitRequests'=>self::RATE_LIMIT_REQUESTS,'rateLimitWindowSeconds'=>self::RATE_LIMIT_WINDOW_SECONDS));
         wp_enqueue_script('dfsb-jsf-native-rebind',plugins_url('assets/js/jsf-native-rebind.js',DFSB_MAIN_FILE),array('etg-dfsb-ajax-filter-state'),\DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/jsf-native-rebind.js'),true);
         // Transitional JS global for saved consumer scripts.
         wp_add_inline_script('etg-dfsb-ajax-filter-state','window.ETGDFSB_AJAX=window.DFSB_AJAX;', 'before');
+    }
+
+    public function excludeLiteSpeedJs($excludes):array{
+        $list=is_array($excludes)?$excludes:array();
+        return array_values(array_unique(array_merge($list,self::RUNTIME_SCRIPT_EXCLUDES)));
+    }
+
+    public function markRuntimeScriptTag(string $tag,string $handle,string $src=''):string{
+        if(!in_array($handle,self::RUNTIME_SCRIPT_HANDLES,true)||false!==stripos($tag,'data-no-optimize')){return $tag;}
+        return (string)preg_replace('/<script\b/i','<script data-no-optimize="1" data-no-defer="1"',$tag,1);
     }
 
     public function handle($request){

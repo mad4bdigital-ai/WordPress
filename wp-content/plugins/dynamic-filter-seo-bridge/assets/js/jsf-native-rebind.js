@@ -15,10 +15,25 @@
     var detachedSince = new WeakMap();
     var detachedSweepTimer = null;
 
+    function isVersionCompatible(cfg) {
+        var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
+        var version = String(cfg.jsfVersion || '').trim();
+        if (!version || version === 'unknown') return false;
+        if (supported.indexOf(version) !== -1) return true;
+        if (!cfg.minJsfVersion || !/^\d+(?:\.\d+){0,3}$/.test(version) || !/^\d+(?:\.\d+){0,3}$/.test(String(cfg.minJsfVersion))) return false;
+        var vp = version.split('.').map(Number), fp = String(cfg.minJsfVersion).split('.').map(Number);
+        var cap = Number(cfg.maxJsfMajor) > 0 ? Number(cfg.maxJsfMajor) : fp[0];
+        if (vp[0] !== cap) return false;
+        for (var i = 0; i < Math.max(vp.length, fp.length); i++) {
+            var d = (vp[i] || 0) - (fp[i] || 0);
+            if (d !== 0) return d > 0;
+        }
+        return true;
+    }
+
     function runtime() {
         var cfg = window.DFSB_AJAX || window.ETGDFSB_AJAX || {};
-        var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
-        if (supported.indexOf(String(cfg.jsfVersion || '')) === -1) return null;
+        if (!isVersionCompatible(cfg)) return null;
         var j = window.JetSmartFilters;
         return j && typeof j.initFilter === 'function' && j.filterGroups &&
             j.events && typeof j.events.subscribe === 'function' && j.events.channels && typeof j.events.channels === 'object' &&

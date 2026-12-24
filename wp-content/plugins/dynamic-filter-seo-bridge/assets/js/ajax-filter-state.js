@@ -22,7 +22,15 @@
         var state = prettyPathState();
         if (!state.valid || !state.group || !state.query) { return; }
         var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
-        if (supported.indexOf(String(cfg.jsfVersion || '')) === -1) { return; }
+        var version = String(cfg.jsfVersion || '').trim();
+        var versionOk = supported.indexOf(version) !== -1;
+        if (!versionOk && cfg.minJsfVersion && /^\d+(?:\.\d+){0,3}$/.test(version) && /^\d+(?:\.\d+){0,3}$/.test(String(cfg.minJsfVersion))) {
+            var vp = version.split('.').map(Number), fp = String(cfg.minJsfVersion).split('.').map(Number);
+            var cap = Number(cfg.maxJsfMajor) > 0 ? Number(cfg.maxJsfMajor) : fp[0];
+            var cmp = 0; for (var vi = 0; vi < Math.max(vp.length, fp.length); vi++) { var dl = (vp[vi] || 0) - (fp[vi] || 0); if (dl !== 0) { cmp = dl; break; } }
+            versionOk = vp[0] === cap && cmp >= 0;
+        }
+        if (!versionOk) { return; }
         var separator = state.group.indexOf('/');
         if (separator <= 0) { return; }
         var provider = state.group.slice(0, separator);
@@ -89,6 +97,32 @@
     var groupRetryAttempts = boundedPositiveInt(cfg.groupRetryAttempts, 4, 8);
     var groupRetryDelayMs = boundedPositiveInt(cfg.groupRetryDelayMs, 125, 1000);
 
+    function parseJsfVersion(raw) {
+        var text = String(raw || '').trim();
+        if (!/^\d+(?:\.\d+){0,3}$/.test(text)) { return null; }
+        return text.split('.').map(function (part) { return parseInt(part, 10); });
+    }
+    function compareJsfVersions(a, b) {
+        var len = Math.max(a.length, b.length);
+        for (var i = 0; i < len; i++) {
+            var left = i < a.length ? a[i] : 0;
+            var right = i < b.length ? b[i] : 0;
+            if (left !== right) { return left < right ? -1 : 1; }
+        }
+        return 0;
+    }
+    function isJsfVersionCompatible(version, supported, minVersion, maxMajor) {
+        var clean = String(version || '').trim();
+        if (!clean || clean === 'unknown') { return false; }
+        if (Array.isArray(supported) && supported.indexOf(clean) !== -1) { return true; }
+        var parsed = parseJsfVersion(clean);
+        if (!parsed) { return false; }
+        var floor = parseJsfVersion(minVersion);
+        if (!floor) { return false; }
+        var majorCap = Number(maxMajor);
+        if (!isFinite(majorCap) || majorCap <= 0) { majorCap = floor[0]; }
+        return parsed[0] === majorCap && compareJsfVersions(parsed, floor) >= 0;
+    }
     function jsfRuntimeContract() {
         var jsf = window.JetSmartFilters, reasons = [], version = String(cfg.jsfVersion || 'unknown').trim() || 'unknown';
         var supported = Array.isArray(cfg.supportedJsfVersions) ? cfg.supportedJsfVersions.map(String) : [];
@@ -96,7 +130,7 @@
         if (!jsf || !jsf.events || typeof jsf.events.subscribe !== 'function') { reasons.push('jsf_events_contract_unavailable'); }
         if (!jsf || !jsf.filterGroups || typeof jsf.filterGroups !== 'object') { reasons.push('jsf_filter_groups_contract_unavailable'); }
         if ('unknown' === version) { reasons.push('jsf_version_unverified'); }
-        else if (supported.length && supported.indexOf(version) === -1) { reasons.push('jsf_version_unsupported'); }
+        else if ((supported.length || cfg.minJsfVersion) && !isJsfVersionCompatible(version, supported, cfg.minJsfVersion, cfg.maxJsfMajor)) { reasons.push('jsf_version_unsupported'); }
         if (jsf && jsf.filterGroups && typeof jsf.filterGroups === 'object') {
             Object.keys(jsf.filterGroups).forEach(function (key) {
                 var group = jsf.filterGroups[key];
