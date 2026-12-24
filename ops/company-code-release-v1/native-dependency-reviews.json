@@ -1022,6 +1022,14 @@
       "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
+  "6ce804ce54a96c2419c1597428694c84ba4caefcb274936acd265f8ce296ae3": {
+    "reason": "Internal admin CSS/HTML class neutralization (etg-* -> dfsb-*) only in PublicationPage.php; preserved public etg-filter-seo sitemap slug and legacy action nonce compatibility aliases. Zero changes to hooks, capabilities, options, or runtime behavior. Verified by php -l, audit_brand_prefix_guard.py, and dfsb-neutral-brand-surface-contract.py; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-neutral-brand-surface-contract.py",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/site-readiness-checks-smoke.php"
+    ]
+  },
   "6d1c05bf92f7d40a1d3c65f8379fcb8d6b31f36c9dec5d96e5bb8c05b9cc74aa": {
     "reason": "Consolidated PR #1326 review for mad4b_tour_pricing_breakdown_v1::apply_overrides (actor_context, field_storage)",
     "scope": "shared_runtime",
@@ -1101,6 +1109,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
+  "777f357c53d15ce138a616bb44dca6f155751a1324a40dabe297cd2d0e342d7c": {
+    "reason": "Internal admin CSS/HTML class neutralization (etg-* -> dfsb-*) only in InventoryControlPage.php; zero changes to hooks, nonces, capabilities, options, or runtime behavior. Verified by php -l, audit_brand_prefix_guard.py, and dfsb-neutral-brand-surface-contract.py; CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/dfsb-neutral-brand-surface-contract.py",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/site-readiness-checks-smoke.php"
     ]
   },
   "77a0d5a0517e644c7a01a2ef1fa1442fd00ac58e0ac66a20ee1316d7239f0e47": {
