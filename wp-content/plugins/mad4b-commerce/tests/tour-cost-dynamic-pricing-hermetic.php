@@ -30,8 +30,8 @@ function get_woocommerce_currencies(): array { return ['USD' => 'USD', 'EUR' => 
 function pricing_display_currency(): string { return 'USD'; }
 function pricing_currency_convert($amount, $from, $to) {
     if (!is_numeric($amount)) return null;
-    if ($from === $to) return round((float)$amount, 2);
-    if ($from === 'EUR' && $to === 'USD') return round((float)$amount * 1.1, 2);
+    if ($from === $to) return (float)round((float)$amount, 0);
+    if ($from === 'EUR' && $to === 'USD') return (float)round((float)$amount * 1.1, 0);
     return null;
 }
 function current_time($fmt) { return '2026-12-19'; }
@@ -96,7 +96,7 @@ $r1 = shared_lab_tour_price_resolve_uncached(10, '2026-12-19');
 assert($r1['status'] === 'available' && $r1['source'] === 'dynamic_cost_mapping', 'Case 1 status/source');
 assert(abs($r1['best']['final'] - 125.00) < 0.001, 'Case 1 expected 125.00, got ' . $r1['best']['final']);
 
-// Case 2: 25% target margin + tour_type (+20%) + package_level (110%) on EUR 100 => 133.34 * 1.20 = 160.01 * 1.10 = 176.01 EUR => * 1.1 FX = 193.61 USD
+// Case 2: 25% target margin + tour_type (+20%) + package_level (110%) on EUR 100 => 133.34 * 1.20 = 160.01 * 1.10 = 176.01 => rounded 176 EUR => * 1.1 FX = 193.6 => rounded 194 USD
 $GLOBALS['_profit_policy'] = ['kind' => 'target_margin_percent', 'percent' => 25, 'rule_id' => 'wayfa-profit'];
 $GLOBALS['_opts']['mad4b_dynamic_dimension_markup_v1'] = [
     'schema' => 'mad4b.dynamic-dimensions.v1',
@@ -108,7 +108,7 @@ $GLOBALS['_terms'][11] = ['tour-types' => [193], 'package_levels' => [501]];
 $GLOBALS['_meta'][11] = ['tour_start_cost' => '100', 'tour_cost_currency' => 'EUR', 'tour_cost_basis' => 'per_person'];
 $r2 = shared_lab_tour_price_resolve_uncached(11, '2026-12-19');
 assert($r2['status'] === 'available' && $r2['source'] === 'dynamic_cost_mapping', 'Case 2 status/source');
-assert(abs($r2['best']['final'] - 193.61) < 0.01, 'Case 2 expected 193.61, got ' . $r2['best']['final']);
+assert(abs($r2['best']['final'] - 194.00) < 0.001, 'Case 2 expected 194.00, got ' . $r2['best']['final']);
 
 // Case 3: No tour_start_cost => returns unavailable (falls through cleanly to existing authority)
 $GLOBALS['_meta'][12] = [];

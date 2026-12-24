@@ -1,35 +1,39 @@
 <?php
 /**
- * Pull-based Google Sheets cost sync for CPT `properties` (`Property Cost` tab).
+ * Pull & Central-Push Google Sheets cost sync for CPT `properties` (`Property Cost` tab).
  *
  * Site-neutral: reads spreadsheet ID, gid, tab name, and 1-based start row from
- * each property's own meta and delegates OAuth/API reads to
- * MAD4B_SCP_Google_Drive_Context when available.
+ * each property's own meta (or accepts Central push-apply payloads) and delegates
+ * OAuth/API reads to MAD4B_SCP_Google_Drive_Context when available.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
     final class MAD4B_Property_Cost_Sheet_Sync_V1 {
-        const POST_TYPE           = 'properties';
-        const META_SHEET_ID       = 'property_cost_source_sheet_id';
-        const META_GID            = 'property_cost_source_gid';
-        const META_TAB_NAME       = 'property_cost_source_tab_name';
-        const META_ROW_START      = 'property_cost_source_row_start';
-        const META_ROW_HASH       = 'property_cost_source_row_hash';
-        const META_LAST_SYNCED_AT = 'property_cost_last_synced_at';
-        const META_SYNC_STATUS    = 'property_cost_sync_status';
-        const META_START_COST     = 'property_start_cost';
-        const META_CURRENCY       = 'property_cost_currency';
-        const META_BASIS          = 'property_cost_basis';
-        const META_SINGLE_COST    = 'property_single_cost';
-        const META_DOUBLE_COST    = 'property_double_cost';
-        const META_TRIPLE_COST    = 'property_triple_cost';
-        const META_SEASONAL_COSTS = 'property_seasonal_costs';
-        const CRON_HOOK           = 'mad4b_property_cost_sheet_sync_cron';
-        const CRON_ENABLED_OPTION = 'mad4b_property_cost_sheet_sync_cron_enabled';
-        const DEFAULT_CURRENCY    = 'USD';
-        const DEFAULT_BASIS       = 'per_person';
-        const NONCE_ACTION        = 'mad4b_property_cost_sync_now';
+        const POST_TYPE                  = 'properties';
+        const META_SHEET_ID              = 'property_cost_source_sheet_id';
+        const META_GID                   = 'property_cost_source_gid';
+        const META_TAB_NAME              = 'property_cost_source_tab_name';
+        const META_ROW_START             = 'property_cost_source_row_start';
+        const META_ROW_HASH              = 'property_cost_source_row_hash';
+        const META_LAST_SYNCED_AT        = 'property_cost_last_synced_at';
+        const META_SYNC_STATUS           = 'property_cost_sync_status';
+        const META_APPROVAL_STATUS       = 'property_cost_approval_status';
+        const META_CENTRAL_PROPERTY_ID   = 'central_property_id';
+        const META_START_COST            = 'property_start_cost';
+        const META_CURRENCY              = 'property_cost_currency';
+        const META_BASIS                 = 'property_cost_basis';
+        const META_SINGLE_COST           = 'property_single_cost';
+        const META_DOUBLE_COST           = 'property_double_cost';
+        const META_TRIPLE_COST           = 'property_triple_cost';
+        const META_SEASONAL_COSTS        = 'property_seasonal_costs';
+        const META_MANDATORY_SUPPLEMENTS = 'property_cost_mandatory_supplements';
+        const META_DATE_OVERRIDES        = 'property_cost_date_overrides';
+        const CRON_HOOK                  = 'mad4b_property_cost_sheet_sync_cron';
+        const CRON_ENABLED_OPTION        = 'mad4b_property_cost_sheet_sync_cron_enabled';
+        const DEFAULT_CURRENCY           = 'USD';
+        const DEFAULT_BASIS              = 'per_person';
+        const NONCE_ACTION               = 'mad4b_property_cost_sync_now';
 
         const SEASON_COLUMNS = array(
             'summer'       => array( 'room' => 1, 'price' => 2, 'board' => 3, 'notes' => 4 ),
@@ -52,19 +56,29 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
         }
         public static function register_rest_routes() {
             register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync/status', array(
-                'methods' => 'GET',
-                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'methods' => 'GET', 'permission_callback' => array( __CLASS__, 'manageable' ),
                 'callback' => function() {
-                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ) );
+                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ), 'policy_audit' => self::audit_profit_policy_interaction() );
                 },
             ) );
+            register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync/policy-audit', array(
+                'methods' => 'GET', 'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function() { return self::audit_profit_policy_interaction(); },
+            ) );
             register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync', array(
-                'methods' => 'POST',
-                'permission_callback' => array( __CLASS__, 'manageable' ),
+                'methods' => 'POST', 'permission_callback' => array( __CLASS__, 'manageable' ),
                 'callback' => function( $req ) {
                     $post_id = (int) $req->get_param( 'post_id' );
                     $force   = (bool) $req->get_param( 'force' );
                     return $post_id > 0 ? self::sync_property( $post_id, $force ) : self::sync_all_configured( $force );
+                },
+            ) );
+            register_rest_route( 'mad4b-pricing/v1', '/property-cost-sync/apply', array(
+                'methods' => 'POST', 'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function( $req ) {
+                    $items = $req->get_param( 'items' );
+                    $force = (bool) $req->get_param( 'force' );
+                    return self::apply_cost_items( is_array( $items ) ? $items : array(), $force );
                 },
             ) );
         }
@@ -73,14 +87,17 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
             if ( function_exists( 'wp_has_ability' ) && wp_has_ability( 'mad4b/property-cost-sheet-sync' ) ) return;
             wp_register_ability( 'mad4b/property-cost-sheet-sync', array(
                 'label' => 'Sync Property Cost Sheet',
-                'description' => 'Trigger Google Sheets cost sync for one property or all configured properties.',
+                'description' => 'Sync property costs from Google Sheets, apply Central payloads, or audit profit policy interaction.',
                 'category' => 'mad4b-pricing',
                 'input_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
                 'output_schema' => array( 'type' => 'object', 'additionalProperties' => true ),
                 'permission_callback' => array( __CLASS__, 'manageable' ),
                 'execute_callback' => function( $in = array() ) {
-                    $post_id = (int) ( is_array( $in ) ? ( $in['post_id'] ?? 0 ) : 0 );
-                    $force   = ! empty( is_array( $in ) ? ( $in['force'] ?? false ) : false );
+                    $in = is_array( $in ) ? $in : array();
+                    if ( ! empty( $in['audit_policy'] ) ) return self::audit_profit_policy_interaction();
+                    if ( isset( $in['items'] ) && is_array( $in['items'] ) ) return self::apply_cost_items( $in['items'], ! empty( $in['force'] ) );
+                    $post_id = (int) ( $in['post_id'] ?? 0 );
+                    $force   = ! empty( $in['force'] );
                     return $post_id > 0 ? self::sync_property( $post_id, $force ) : self::sync_all_configured( $force );
                 },
                 'meta' => array( 'show_in_rest' => true, 'annotations' => array( 'readonly' => false ) ),
@@ -88,22 +105,64 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
         }
 
         public static function normalize_board_type( $raw ) {
-            $n = trim( (string) preg_replace( '/[.\s&\/_-]+/', ' ', strtolower( trim( (string) $raw ) ) ) );
+            $n = trim( (string) preg_replace( '/[.\\s&\\/_-]+/', ' ', strtolower( trim( (string) $raw ) ) ) );
             if ( '' === $n || '-' === $n ) return '';
             if ( in_array( $n, array( 'ro', 'room only' ), true ) ) return 'room-only';
             if ( in_array( $n, array( 'bb', 'b b', 'bed breakfast', 'bed and breakfast' ), true ) ) return 'bed-breakfast';
             if ( in_array( $n, array( 'hb', 'h b', 'half board' ), true ) ) return 'half-board';
             if ( in_array( $n, array( 'fb', 'f b', 'full board' ), true ) ) return 'full-board';
-            if ( in_array( $n, array( 'ai', 'a i', 'all inclusive', 'soft ai', 'soft all inclusive', 'uai', 'ultra all inclusive' ), true ) ) return 'all-inclusive';
+            if ( in_array( $n, array( 'ai', 'a i', 'all inclusive', 'soft ai', 'soft all inclusive', 'inclusive basis', 'uai', 'ultra all inclusive' ), true ) ) return 'all-inclusive';
             return '';
         }
-
+        public static function normalize_currency( $raw ) {
+            $c = strtoupper( trim( (string) $raw ) );
+            return in_array( $c, array( 'USD', 'EUR', 'EGP', 'GBP' ), true ) ? $c : '';
+        }
+        public static function detect_currency( $raw ) {
+            if ( is_int( $raw ) || is_float( $raw ) ) return '';
+            $s = strtoupper( trim( (string) $raw ) );
+            if ( '' === $s || '-' === $s || '—' === $s ) return '';
+            if ( false !== strpos( $s, 'EUR' ) || false !== strpos( $s, '€' ) || preg_match( '/\d\s*E$/', $s ) ) return 'EUR';
+            if ( false !== strpos( $s, 'EGP' ) || false !== strpos( $s, 'LE' ) ) return 'EGP';
+            if ( false !== strpos( $s, 'GBP' ) || false !== strpos( $s, '£' ) ) return 'GBP';
+            if ( false !== strpos( $s, 'USD' ) || false !== strpos( $s, '$' ) ) return 'USD';
+            return '';
+        }
         public static function parse_price( $raw ) {
             if ( is_int( $raw ) || is_float( $raw ) ) return $raw > 0 ? round( (float) $raw, 2 ) : null;
             $c = trim( (string) $raw );
             if ( '' === $c || '-' === $c || '—' === $c ) return null;
-            $c = str_replace( array( '$', '€', ',', 'USD', 'EUR', 'EGP', ' ' ), '', strtoupper( $c ) );
+            $c = preg_replace( '/\s*E$/', '', strtoupper( $c ) );
+            $c = str_replace( array( '$', '€', '£', ',', 'USD', 'EUR', 'EGP', 'GBP', ' ' ), '', (string) $c );
             return ( is_numeric( $c ) && (float) $c > 0 ) ? round( (float) $c, 2 ) : null;
+        }
+        public static function normalize_approval_status( $raw ) {
+            $s = strtolower( trim( (string) $raw ) );
+            if ( in_array( $s, array( 'approved', 'active', 'ready' ), true ) ) return 'approved';
+            if ( in_array( $s, array( 'skip', 'skipped', 'disabled', 'ignore' ), true ) ) return 'skip';
+            return 'review';
+        }
+        public static function parse_structured_notes( $raw_notes, $season_key = '' ) {
+            $mandatory = array(); $overrides = array();
+            $lines = preg_split( '/\r\n|\r|\n/', (string) $raw_notes );
+            if ( ! is_array( $lines ) ) return array( 'mandatory_supplements' => array(), 'date_overrides' => array() );
+            foreach ( $lines as $line ) {
+                $t = trim( (string) preg_replace( '/^[•\-\*\s]+/u', '', (string) $line ) );
+                if ( '' === $t || 'per person' === strtolower( $t ) ) continue;
+                $is_m = (bool) preg_match( '/\b(obligatory|compulsory|mandatory|gala\s+dinner|aqua\s+park\s+entrance)\b/i', $t );
+                $amt = null; $cur = '';
+                if ( preg_match( '/(?:USD\$?|US\$|\$|EUR|€)\s*([0-9]+(?:\.[0-9]+)?)|([0-9]+(?:\.[0-9]+)?)\s*(?:USD|US\$|\$|EUR|€)/i', $t, $m ) ) {
+                    $num = '' !== ( $m[1] ?? '' ) ? $m[1] : ( $m[2] ?? '' );
+                    if ( is_numeric( $num ) ) $amt = round( (float) $num, 2 );
+                    $cur = ( false !== stripos( $m[0], 'EUR' ) || false !== strpos( $m[0], '€' ) ) ? 'EUR' : 'USD';
+                }
+                if ( $is_m ) {
+                    $mandatory[] = array( 'season' => $season_key, 'amount' => $amt, 'currency' => '' !== $cur ? $cur : self::DEFAULT_CURRENCY, 'text' => $t );
+                } elseif ( preg_match( '/(\d{1,2}[.\/-]\d{1,2}(?:[.\/-]\d{2,4})?|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)/i', $t ) ) {
+                    $overrides[] = array( 'season' => $season_key, 'amount' => $amt, 'currency' => $cur, 'text' => $t );
+                }
+            }
+            return array( 'mandatory_supplements' => $mandatory, 'date_overrides' => $overrides );
         }
 
         public static function parse_property_block( array $rows, $offset_index = 0, array $options = array() ) {
@@ -114,57 +173,59 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
                 'triple' => is_array( $rows[ $o + 2 ] ?? null ) ? $rows[ $o + 2 ] : array(),
             );
             $name = trim( (string) ( $block['single'][0] ?? '' ) );
-            $seasonal = array();
-            $has_any = false;
+            $seasonal = array(); $has_any = false; $currencies = array(); $all_m = array(); $all_o = array(); $fb_board = '';
             foreach ( self::SEASON_COLUMNS as $skey => $cols ) {
-                $pr = array(); $bt = array(); $nt = array();
+                $pr = array(); $bt = array(); $nt = array(); $scur = '';
                 foreach ( array( 'single', 'double', 'triple' ) as $occ ) {
                     $r = $block[ $occ ];
-                    $pr[ $occ ] = self::parse_price( $r[ $cols['price'] ] ?? null );
-                    if ( null !== $pr[ $occ ] ) $has_any = true;
+                    $raw_p = $r[ $cols['price'] ] ?? null;
+                    $pr[ $occ ] = self::parse_price( $raw_p );
+                    if ( null !== $pr[ $occ ] ) {
+                        $has_any = true;
+                        $dc = self::detect_currency( $raw_p );
+                        if ( '' !== $dc ) { $scur = $dc; $currencies[] = $dc; }
+                    }
                     $b = self::normalize_board_type( $r[ $cols['board'] ] ?? '' );
-                    if ( '' !== $b ) $bt[] = $b;
+                    if ( '' !== $b ) { $bt[] = $b; if ( '' === $fb_board ) $fb_board = $b; }
                     $n = trim( (string) ( $r[ $cols['notes'] ] ?? '' ) );
                     if ( '' !== $n ) $nt[] = $n;
                 }
+                $nj = implode( "\n", array_values( array_unique( $nt ) ) );
+                $st = self::parse_structured_notes( $nj, $skey );
+                foreach ( $st['mandatory_supplements'] as $ms ) $all_m[] = $ms;
+                foreach ( $st['date_overrides'] as $ov ) $all_o[] = $ov;
                 $seasonal[] = array(
-                    'season_key'  => $skey,
-                    'board_type'  => $bt[0] ?? '',
+                    'season_key' => $skey, 'board_type' => $bt[0] ?? $fb_board,
+                    'currency' => '' !== $scur ? $scur : self::DEFAULT_CURRENCY,
                     'single_cost' => null !== $pr['single'] ? (string) $pr['single'] : '',
                     'double_cost' => null !== $pr['double'] ? (string) $pr['double'] : '',
                     'triple_cost' => null !== $pr['triple'] ? (string) $pr['triple'] : '',
-                    'notes'       => implode( "\n", array_values( array_unique( $nt ) ) ),
+                    'notes' => $nj, 'mandatory_supplements' => $st['mandatory_supplements'], 'date_overrides' => $st['date_overrides'],
                 );
             }
+            $bcur = ! empty( $currencies ) ? $currencies[0] : self::DEFAULT_CURRENCY;
             $active = (string) ( $options['active_season'] ?? apply_filters( 'mad4b_property_cost_active_season', 'summer' ) );
             $arow = $seasonal[0];
             foreach ( $seasonal as $sr ) { if ( $sr['season_key'] === $active ) { $arow = $sr; break; } }
             $ap = array_filter( array( self::parse_price( $arow['single_cost'] ), self::parse_price( $arow['double_cost'] ), self::parse_price( $arow['triple_cost'] ) ), static fn( $v ) => null !== $v && $v > 0 );
             if ( empty( $ap ) ) {
-                foreach ( $seasonal as $sr ) {
-                    foreach ( array( 'single_cost', 'double_cost', 'triple_cost' ) as $k ) {
-                        $p = self::parse_price( $sr[ $k ] );
-                        if ( null !== $p && $p > 0 ) $ap[] = $p;
-                    }
+                foreach ( $seasonal as $sr ) foreach ( array( 'single_cost', 'double_cost', 'triple_cost' ) as $k ) {
+                    $p = self::parse_price( $sr[ $k ] ); if ( null !== $p && $p > 0 ) $ap[] = $p;
                 }
             }
             return array(
-                'property_name' => $name,
-                'seasonal'      => $seasonal,
-                'active_season' => $arow['season_key'],
-                'single_cost'   => '' !== $arow['single_cost'] ? (float) $arow['single_cost'] : null,
-                'double_cost'   => '' !== $arow['double_cost'] ? (float) $arow['double_cost'] : null,
-                'triple_cost'   => '' !== $arow['triple_cost'] ? (float) $arow['triple_cost'] : null,
-                'start_cost'    => ! empty( $ap ) ? min( $ap ) : null,
-                'has_any_price' => $has_any,
-                'row_hash'      => hash( 'sha256', wp_json_encode( array( 'property_name' => $name, 'seasonal' => $seasonal ) ) ),
+                'property_name' => $name, 'seasonal' => $seasonal, 'active_season' => $arow['season_key'], 'currency' => $bcur,
+                'single_cost' => '' !== $arow['single_cost'] ? (float) $arow['single_cost'] : null,
+                'double_cost' => '' !== $arow['double_cost'] ? (float) $arow['double_cost'] : null,
+                'triple_cost' => '' !== $arow['triple_cost'] ? (float) $arow['triple_cost'] : null,
+                'start_cost' => ! empty( $ap ) ? min( $ap ) : null, 'has_any_price' => $has_any,
+                'mandatory_supplements' => $all_m, 'date_overrides' => $all_o,
+                'row_hash' => hash( 'sha256', wp_json_encode( array( 'property_name' => $name, 'currency' => $bcur, 'seasonal' => $seasonal ) ) ),
             );
         }
-
         public static function provider_available() {
             return class_exists( 'MAD4B_SCP_Google_Drive_Context', false ) && method_exists( 'MAD4B_SCP_Google_Drive_Context', 'sheets_read_values' );
         }
-
         private static function resolve_tab_name( $sheet_id, $gid, $tab_name ) {
             $tab_name = trim( (string) $tab_name );
             if ( '' !== $tab_name ) return $tab_name;
@@ -175,82 +236,245 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
             foreach ( $meta['tabs'] as $t ) { if ( (int) $t['sheet_id'] === (int) $gid ) return (string) $t['title']; }
             return new WP_Error( 'mad4b_property_cost_gid_not_found', 'No worksheet tab matched source gid ' . (int) $gid . '.' );
         }
-
         private static function escape_tab_for_a1( $tab ) { return "'" . str_replace( "'", "''", (string) $tab ) . "'"; }
-
-        public static function sync_property( $post_id, $force = false, $prefetched_rows = null ) {
+        public static function find_wpml_sibling_ids( $post_id ) {
             $post_id = (int) $post_id;
-            if ( $post_id <= 0 || self::POST_TYPE !== get_post_type( $post_id ) ) return array( 'post_id' => $post_id, 'status' => 'invalid_post' );
-            if ( 'disabled' === (string) get_post_meta( $post_id, self::META_SYNC_STATUS, true ) ) return array( 'post_id' => $post_id, 'status' => 'skipped_disabled' );
+            $trid = apply_filters( 'wpml_element_trid', null, $post_id, 'post_' . self::POST_TYPE );
+            if ( empty( $trid ) ) { return array(); }
+            $translations = apply_filters( 'wpml_get_element_translations', null, $trid, 'post_' . self::POST_TYPE );
+            if ( ! is_array( $translations ) ) { return array(); }
+            $siblings = array();
+            foreach ( $translations as $tr ) {
+                $eid = is_object( $tr ) ? (int) ( $tr->element_id ?? 0 ) : ( is_array( $tr ) ? (int) ( $tr['element_id'] ?? 0 ) : 0 );
+                if ( $eid > 0 && $eid !== $post_id && get_post_type( $eid ) === self::POST_TYPE ) {
+                    $siblings[] = $eid;
+                }
+            }
+            sort( $siblings );
+            return array_values( array_unique( $siblings ) );
+        }
+        private static function persist_cost_payload( $post_id, array $payload, $is_primary = true ) {
+            $now = function_exists( 'gmdate' ) ? gmdate( 'c' ) : date( 'c' );
+            update_post_meta( $post_id, self::META_CURRENCY, $payload['currency'] );
+            update_post_meta( $post_id, self::META_BASIS, $payload['basis'] );
+            if ( null !== $payload['start_cost'] )  { update_post_meta( $post_id, self::META_START_COST, $payload['start_cost'] ); }
+            if ( null !== $payload['single_cost'] ) { update_post_meta( $post_id, self::META_SINGLE_COST, $payload['single_cost'] ); }
+            if ( null !== $payload['double_cost'] ) { update_post_meta( $post_id, self::META_DOUBLE_COST, $payload['double_cost'] ); }
+            if ( null !== $payload['triple_cost'] ) { update_post_meta( $post_id, self::META_TRIPLE_COST, $payload['triple_cost'] ); }
+            update_post_meta( $post_id, self::META_SEASONAL_COSTS, $payload['seasonal'] );
+            update_post_meta( $post_id, self::META_MANDATORY_SUPPLEMENTS, $payload['mandatory_supplements'] );
+            update_post_meta( $post_id, self::META_DATE_OVERRIDES, $payload['date_overrides'] );
+            update_post_meta( $post_id, self::META_ROW_HASH, $payload['row_hash'] );
+            update_post_meta( $post_id, self::META_LAST_SYNCED_AT, $now );
+            update_post_meta( $post_id, self::META_SYNC_STATUS, 'synced' );
+            if ( $is_primary ) {
+                update_post_meta( $post_id, self::META_APPROVAL_STATUS, $payload['approval_status'] );
+                if ( ! empty( $payload['central_property_id'] ) ) {
+                    update_post_meta( $post_id, self::META_CENTRAL_PROPERTY_ID, (int) $payload['central_property_id'] );
+                }
+                if ( '' !== $payload['sheet_id'] )  { update_post_meta( $post_id, self::META_SHEET_ID, $payload['sheet_id'] ); }
+                if ( '' !== $payload['gid'] )       { update_post_meta( $post_id, self::META_GID, $payload['gid'] ); }
+                if ( '' !== $payload['tab_name'] )  { update_post_meta( $post_id, self::META_TAB_NAME, $payload['tab_name'] ); }
+                if ( $payload['row_start'] > 0 )    { update_post_meta( $post_id, self::META_ROW_START, (int) $payload['row_start'] ); }
+            }
+            do_action( 'mad4b/property_pricing/updated', $post_id, $payload );
+            do_action( 'mad4b_property_cost_updated', $post_id, $payload );
+        }
+        public static function apply_cost_items( array $items, $force = false ) {
+            $results = array(); $counts = array( 'synced' => 0, 'unchanged' => 0, 'skipped' => 0, 'errors' => 0 );
+            foreach ( $items as $item ) {
+                if ( ! is_array( $item ) ) { $counts['errors']++; $results[] = array( 'status' => 'error', 'reason' => 'invalid_item' ); continue; }
+                $post_id = (int) ( $item['post_id'] ?? 0 );
+                if ( $post_id <= 0 || get_post_type( $post_id ) !== self::POST_TYPE ) {
+                    $counts['errors']++; $results[] = array( 'post_id' => $post_id, 'status' => 'error', 'reason' => 'property_not_found' ); continue;
+                }
+                $approval = strtolower( trim( (string) ( $item['approval_status'] ?? 'approved' ) ) );
+                if ( '' === $approval ) { $approval = 'approved'; }
+                if ( 'skip' === $approval || 'rejected' === $approval ) {
+                    update_post_meta( $post_id, self::META_APPROVAL_STATUS, $approval );
+                    $counts['skipped']++; $results[] = array( 'post_id' => $post_id, 'status' => 'skipped_by_approval', 'approval_status' => $approval ); continue;
+                }
+                if ( 'approved' !== $approval && ! $force ) {
+                    update_post_meta( $post_id, self::META_APPROVAL_STATUS, $approval );
+                    $counts['skipped']++; $results[] = array( 'post_id' => $post_id, 'status' => 'pending_review', 'approval_status' => $approval ); continue;
+                }
+                $single = isset( $item['single_cost'] ) && '' !== (string) $item['single_cost'] ? (float) $item['single_cost'] : null;
+                $double = isset( $item['double_cost'] ) && '' !== (string) $item['double_cost'] ? (float) $item['double_cost'] : null;
+                $triple = isset( $item['triple_cost'] ) && '' !== (string) $item['triple_cost'] ? (float) $item['triple_cost'] : null;
+                $seasonal = is_array( $item['seasonal'] ?? null ) ? $item['seasonal'] : array();
+                $start = isset( $item['start_cost'] ) && '' !== (string) $item['start_cost'] ? (float) $item['start_cost'] : null;
+                if ( null === $start ) {
+                    $cand = array_filter( array( $single, $double, $triple ), static fn( $v ) => null !== $v && $v > 0 );
+                    if ( empty( $cand ) ) {
+                        foreach ( $seasonal as $sr ) foreach ( array( 'single_cost', 'double_cost', 'triple_cost' ) as $k ) {
+                            $p = self::parse_price( $sr[ $k ] ?? null ); if ( null !== $p && $p > 0 ) $cand[] = $p;
+                        }
+                    }
+                    $start = ! empty( $cand ) ? min( $cand ) : null;
+                }
+                $currency = strtoupper( trim( (string) ( $item['currency'] ?? self::DEFAULT_CURRENCY ) ) );
+                if ( '' === $currency ) { $currency = self::DEFAULT_CURRENCY; }
+                $row_hash = trim( (string) ( $item['row_hash'] ?? '' ) );
+                if ( '' === $row_hash ) {
+                    $row_hash = hash( 'sha256', wp_json_encode( array( 'currency' => $currency, 'start' => $start, 'single' => $single, 'double' => $double, 'triple' => $triple, 'seasonal' => $seasonal ) ) );
+                }
+                if ( ! $force && get_post_meta( $post_id, self::META_ROW_HASH, true ) === $row_hash ) {
+                    $counts['unchanged']++; $results[] = array( 'post_id' => $post_id, 'status' => 'unchanged', 'row_hash' => $row_hash ); continue;
+                }
+                $payload = array(
+                    'currency' => $currency, 'basis' => trim( (string) ( $item['basis'] ?? self::DEFAULT_BASIS ) ) ?: self::DEFAULT_BASIS,
+                    'start_cost' => $start, 'single_cost' => $single, 'double_cost' => $double, 'triple_cost' => $triple,
+                    'seasonal' => $seasonal,
+                    'mandatory_supplements' => is_array( $item['mandatory_supplements'] ?? null ) ? $item['mandatory_supplements'] : array(),
+                    'date_overrides' => is_array( $item['date_overrides'] ?? null ) ? $item['date_overrides'] : array(),
+                    'row_hash' => $row_hash, 'approval_status' => $approval,
+                    'central_property_id' => (int) ( $item['central_property_id'] ?? 0 ),
+                    'sheet_id' => trim( (string) ( $item['sheet_id'] ?? '' ) ),
+                    'gid' => trim( (string) ( $item['gid'] ?? '' ) ),
+                    'tab_name' => trim( (string) ( $item['tab_name'] ?? '' ) ),
+                    'row_start' => (int) ( $item['row_start'] ?? 0 ),
+                );
+                self::persist_cost_payload( $post_id, $payload, true );
+                $siblings = self::find_wpml_sibling_ids( $post_id );
+                foreach ( $siblings as $sid ) { self::persist_cost_payload( $sid, $payload, false ); }
+                $counts['synced']++;
+                $results[] = array( 'post_id' => $post_id, 'status' => 'synced', 'currency' => $currency, 'start_cost' => $start, 'row_hash' => $row_hash, 'propagated_translations' => $siblings );
+            }
+            return array( 'status' => 'completed', 'counts' => $counts, 'results' => $results );
+        }
+        public static function sync_property( $post_id, $force = false ) {
+            $post_id = (int) $post_id;
+            if ( $post_id <= 0 || get_post_type( $post_id ) !== self::POST_TYPE ) {
+                return new WP_Error( 'mad4b_property_cost_invalid_post', 'Target post is not a property.' );
+            }
+            if ( ! self::provider_available() ) {
+                return new WP_Error( 'mad4b_property_cost_provider_unavailable', 'Google Sheets provider is unavailable on this site.' );
+            }
             $sheet_id  = trim( (string) get_post_meta( $post_id, self::META_SHEET_ID, true ) );
             $gid       = trim( (string) get_post_meta( $post_id, self::META_GID, true ) );
             $tab_name  = trim( (string) get_post_meta( $post_id, self::META_TAB_NAME, true ) );
             $row_start = (int) get_post_meta( $post_id, self::META_ROW_START, true );
-            if ( '' === $sheet_id || $row_start < 1 ) return array( 'post_id' => $post_id, 'status' => 'unconfigured' );
-            if ( is_array( $prefetched_rows ) ) {
-                $parsed = self::parse_property_block( $prefetched_rows, $row_start - 1 );
-            } else {
-                if ( ! self::provider_available() ) return array( 'post_id' => $post_id, 'status' => 'provider_unavailable' );
-                $rt = self::resolve_tab_name( $sheet_id, $gid, $tab_name );
-                if ( is_wp_error( $rt ) ) return array( 'post_id' => $post_id, 'status' => 'error', 'code' => $rt->get_error_code(), 'message' => $rt->get_error_message() );
-                $res = MAD4B_SCP_Google_Drive_Context::sheets_read_values( $sheet_id, self::escape_tab_for_a1( $rt ) . '!A' . $row_start . ':O' . ( $row_start + 2 ) );
-                if ( is_wp_error( $res ) ) return array( 'post_id' => $post_id, 'status' => 'error', 'code' => $res->get_error_code(), 'message' => $res->get_error_message() );
-                $parsed = self::parse_property_block( $res['values'], 0 );
+            if ( '' === $sheet_id || $row_start <= 0 ) {
+                return array( 'post_id' => $post_id, 'status' => 'unconfigured' );
             }
-            $prev_hash = (string) get_post_meta( $post_id, self::META_ROW_HASH, true );
-            if ( ! $force && '' !== $prev_hash && hash_equals( $prev_hash, $parsed['row_hash'] ) ) return array( 'post_id' => $post_id, 'status' => 'unchanged', 'row_hash' => $parsed['row_hash'] );
-            update_post_meta( $post_id, self::META_SEASONAL_COSTS, $parsed['seasonal'] );
-            update_post_meta( $post_id, self::META_CURRENCY, '' !== (string) get_post_meta( $post_id, self::META_CURRENCY, true ) ? get_post_meta( $post_id, self::META_CURRENCY, true ) : self::DEFAULT_CURRENCY );
-            update_post_meta( $post_id, self::META_BASIS, '' !== (string) get_post_meta( $post_id, self::META_BASIS, true ) ? get_post_meta( $post_id, self::META_BASIS, true ) : self::DEFAULT_BASIS );
-            foreach ( array( 'single_cost' => self::META_SINGLE_COST, 'double_cost' => self::META_DOUBLE_COST, 'triple_cost' => self::META_TRIPLE_COST, 'start_cost' => self::META_START_COST ) as $k => $mk ) {
-                if ( null !== $parsed[ $k ] ) update_post_meta( $post_id, $mk, $parsed[ $k ] );
+            $resolved_tab = self::resolve_tab_name( $sheet_id, $gid, $tab_name );
+            if ( is_wp_error( $resolved_tab ) ) { return $resolved_tab; }
+            $range = self::escape_tab_for_a1( $resolved_tab ) . '!A' . $row_start . ':O' . ( $row_start + 2 );
+            $vals  = MAD4B_SCP_Google_Drive_Context::sheets_read_values( $sheet_id, $range );
+            if ( is_wp_error( $vals ) ) { return $vals; }
+            $rows = isset( $vals['values'] ) && is_array( $vals['values'] ) ? $vals['values'] : ( is_array( $vals ) ? $vals : array() );
+            $parsed = self::parse_property_block( $rows, 0 );
+            if ( empty( $parsed['has_any_price'] ) ) {
+                update_post_meta( $post_id, self::META_SYNC_STATUS, 'empty_prices' );
+                return array( 'post_id' => $post_id, 'status' => 'empty_prices' );
             }
-            $status = $parsed['has_any_price'] ? 'synced' : 'needs_review';
-            update_post_meta( $post_id, self::META_ROW_HASH, $parsed['row_hash'] );
-            update_post_meta( $post_id, self::META_LAST_SYNCED_AT, gmdate( 'c' ) );
-            update_post_meta( $post_id, self::META_SYNC_STATUS, $status );
-            return array( 'post_id' => $post_id, 'status' => $status, 'start_cost' => $parsed['start_cost'], 'row_hash' => $parsed['row_hash'], 'active' => $parsed['active_season'] );
+            $approval = strtolower( trim( (string) get_post_meta( $post_id, self::META_APPROVAL_STATUS, true ) ) ) ?: 'approved';
+            $item = array_merge( $parsed, array(
+                'post_id' => $post_id, 'sheet_id' => $sheet_id, 'gid' => $gid, 'tab_name' => $resolved_tab,
+                'row_start' => $row_start, 'approval_status' => $approval,
+                'central_property_id' => (int) get_post_meta( $post_id, self::META_CENTRAL_PROPERTY_ID, true ) ?: $post_id,
+            ) );
+            $applied = self::apply_cost_items( array( $item ), $force );
+            return $applied['results'][0] ?? $applied;
         }
-
         public static function sync_all_configured( $force = false ) {
-            if ( ! self::provider_available() ) return array( 'status' => 'provider_unavailable', 'results' => array() );
-            $ids = get_posts( array( 'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft', 'private' ), 'posts_per_page' => -1, 'fields' => 'ids', 'meta_query' => array( array( 'key' => self::META_SHEET_ID, 'value' => '', 'compare' => '!=' ), array( 'key' => self::META_ROW_START, 'value' => 0, 'compare' => '>', 'type' => 'NUMERIC' ) ) ) );
-            $cache = array(); $results = array();
-            foreach ( $ids as $pid ) {
-                $sid = trim( (string) get_post_meta( $pid, self::META_SHEET_ID, true ) );
-                $rt  = self::resolve_tab_name( $sid, get_post_meta( $pid, self::META_GID, true ), get_post_meta( $pid, self::META_TAB_NAME, true ) );
-                if ( is_wp_error( $rt ) ) { $results[] = array( 'post_id' => $pid, 'status' => 'error', 'code' => $rt->get_error_code(), 'message' => $rt->get_error_message() ); continue; }
-                $ck = $sid . '|' . $rt;
-                if ( ! array_key_exists( $ck, $cache ) ) {
-                    $res = MAD4B_SCP_Google_Drive_Context::sheets_read_values( $sid, self::escape_tab_for_a1( $rt ) . '!A1:O500' );
-                    $cache[ $ck ] = is_wp_error( $res ) ? $res : $res['values'];
-                }
-                if ( is_wp_error( $cache[ $ck ] ) ) { $e = $cache[ $ck ]; $results[] = array( 'post_id' => $pid, 'status' => 'error', 'code' => $e->get_error_code(), 'message' => $e->get_error_message() ); continue; }
-                $results[] = self::sync_property( $pid, $force, $cache[ $ck ] );
-            }
+            if ( ! function_exists( 'get_posts' ) ) { return array( 'status' => 'completed', 'results' => array() ); }
+            $ids = get_posts( array(
+                'post_type' => self::POST_TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => -1, 'fields' => 'ids',
+                'meta_query' => array( array( 'key' => self::META_SHEET_ID, 'compare' => 'EXISTS' ), array( 'key' => self::META_ROW_START, 'value' => 0, 'compare' => '>', 'type' => 'NUMERIC' ) ),
+            ) );
+            $results = array();
+            foreach ( (array) $ids as $pid ) { $results[] = self::sync_property( (int) $pid, $force ); }
             return array( 'status' => 'completed', 'count' => count( $results ), 'results' => $results );
         }
-
-        public static function run_scheduled_sync() { if ( get_option( self::CRON_ENABLED_OPTION, false ) ) self::sync_all_configured( false ); }
-        public static function register_admin_menu() { add_submenu_page( 'edit.php?post_type=' . self::POST_TYPE, 'Property Cost Sheet Sync', 'Cost Sheet Sync', 'manage_options', 'mad4b-property-cost-sync', array( __CLASS__, 'render_admin_page' ) ); }
+        public static function export_site_payload( array $post_ids = array() ) {
+            if ( empty( $post_ids ) && function_exists( 'get_posts' ) ) {
+                $post_ids = get_posts( array(
+                    'post_type' => self::POST_TYPE, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids',
+                    'meta_query' => array( array( 'key' => self::META_ROW_HASH, 'compare' => 'EXISTS' ) ),
+                ) );
+            }
+            $items = array();
+            foreach ( (array) $post_ids as $pid ) {
+                $pid = (int) $pid;
+                if ( $pid <= 0 || get_post_type( $pid ) !== self::POST_TYPE ) { continue; }
+                $items[] = array(
+                    'post_id' => $pid,
+                    'central_property_id' => (int) get_post_meta( $pid, self::META_CENTRAL_PROPERTY_ID, true ) ?: $pid,
+                    'approval_status' => (string) ( get_post_meta( $pid, self::META_APPROVAL_STATUS, true ) ?: 'approved' ),
+                    'currency' => (string) ( get_post_meta( $pid, self::META_CURRENCY, true ) ?: self::DEFAULT_CURRENCY ),
+                    'basis' => (string) ( get_post_meta( $pid, self::META_BASIS, true ) ?: self::DEFAULT_BASIS ),
+                    'start_cost' => get_post_meta( $pid, self::META_START_COST, true ),
+                    'single_cost' => get_post_meta( $pid, self::META_SINGLE_COST, true ),
+                    'double_cost' => get_post_meta( $pid, self::META_DOUBLE_COST, true ),
+                    'triple_cost' => get_post_meta( $pid, self::META_TRIPLE_COST, true ),
+                    'seasonal' => get_post_meta( $pid, self::META_SEASONAL_COSTS, true ) ?: array(),
+                    'mandatory_supplements' => get_post_meta( $pid, self::META_MANDATORY_SUPPLEMENTS, true ) ?: array(),
+                    'date_overrides' => get_post_meta( $pid, self::META_DATE_OVERRIDES, true ) ?: array(),
+                    'row_hash' => (string) get_post_meta( $pid, self::META_ROW_HASH, true ),
+                );
+            }
+            return array( 'schema' => 'mad4b.property-cost-payload.v1', 'count' => count( $items ), 'items' => $items );
+        }
+        public static function audit_profit_policy_interaction() {
+            $reg = get_option( 'mad4b_company_policy_registry_v2', array() );
+            $dyn = get_option( 'mad4b_dynamic_dimension_markup_v1', null );
+            $stay = get_option( 'mad4b_accommodation_stay_margin_global_v1', null );
+            $company_rule = null;
+            if ( is_array( $reg ) && isset( $reg['rules'] ) && is_array( $reg['rules'] ) ) {
+                foreach ( $reg['rules'] as $rid => $rule ) {
+                    if ( is_array( $rule ) && ( $rule['state'] ?? '' ) === 'active' && ( strpos( (string) $rid, 'profit' ) !== false || isset( $rule['values']['percent'] ) ) ) {
+                        $company_rule = array( 'rule_id' => $rid, 'method' => $rule['values']['method'] ?? '', 'percent' => $rule['values']['percent'] ?? null );
+                        break;
+                    }
+                }
+            }
+            $dyn_commercial = is_array( $dyn ) && ! empty( $dyn['enabled'] ) && ! empty( $dyn['commercial_active'] ) && empty( $dyn['preview_only'] );
+            $stay_override  = is_array( $stay ) && ! empty( $stay['enabled'] );
+            $warnings = array();
+            if ( $company_rule && $dyn_commercial ) { $warnings[] = 'double_margin_risk: dynamic_dimension_markup_v1 is commercially active alongside company_policy_registry_v2'; }
+            if ( $company_rule && $stay_override )  { $warnings[] = 'stacking_review: accommodation_stay_margin_global_v1 is enabled alongside company_policy_registry_v2'; }
+            return array(
+                'single_margin_owner_safe' => ! $dyn_commercial,
+                'company_profit_policy' => $company_rule,
+                'dynamic_dimension_markup' => is_array( $dyn ) ? array( 'enabled' => ! empty( $dyn['enabled'] ), 'preview_only' => ! empty( $dyn['preview_only'] ), 'commercial_active' => ! empty( $dyn['commercial_active'] ) ) : null,
+                'accommodation_stay_margin_enabled' => $stay_override,
+                'warnings' => $warnings,
+            );
+        }
+        public static function run_scheduled_sync() { if ( get_option( self::CRON_ENABLED_OPTION, false ) ) { self::sync_all_configured( false ); } }
+        public static function register_admin_menu() {
+            if ( function_exists( 'add_submenu_page' ) ) {
+                add_submenu_page( 'edit.php?post_type=' . self::POST_TYPE, 'Property Cost Sync', 'Property Cost Sync', 'manage_options', 'mad4b-property-cost-sync', array( __CLASS__, 'render_admin_page' ) );
+            }
+        }
         public static function render_admin_page() {
-            if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
-            echo '<div class="wrap"><h1>Property Cost Sheet Sync</h1><p>Provider status: <strong>' . ( self::provider_available() ? 'Available' : 'Unavailable' ) . '</strong></p>';
-            if ( isset( $_GET['synced'] ) ) echo '<div class="notice notice-success"><p>Sync completed (' . (int) $_GET['synced'] . ' properties processed).</p></div>';
-            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_property_cost_sync_now" />';
-            wp_nonce_field( self::NONCE_ACTION ); submit_button( 'Sync Configured Properties Now' ); echo '</form></div>';
+            $audit = self::audit_profit_policy_interaction();
+            echo '<div class="wrap"><h1>Property Cost Sheet Sync</h1><p>Provider available: ' . ( self::provider_available() ? 'Yes' : 'No (use Central push-apply)' ) . '</p>';
+            echo '<p>Single-margin-owner policy safe: ' . ( $audit['single_margin_owner_safe'] ? 'YES' : 'WARNING' ) . '</p></div>';
         }
         public static function handle_admin_sync() {
-            if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
+            if ( ! self::manageable() ) { wp_die( 'Forbidden' ); }
             check_admin_referer( self::NONCE_ACTION );
-            $out = self::sync_all_configured( false );
-            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-property-cost-sync', 'synced' => (int) ( $out['count'] ?? 0 ) ), admin_url( 'edit.php' ) ) ); exit;
+            self::sync_all_configured( ! empty( $_POST['force'] ) );
+            wp_safe_redirect( wp_get_referer() ?: admin_url() ); exit;
         }
         public static function wp_cli_command( $args, $assoc_args ) {
-            if ( ( $args[0] ?? 'sync' ) !== 'sync' ) WP_CLI::error( 'Usage: wp mad4b-property-cost sync [--post-id=<id>] [--force]' );
-            $force = isset( $assoc_args['force'] );
-            $out = isset( $assoc_args['post-id'] ) ? self::sync_property( (int) $assoc_args['post-id'], $force ) : self::sync_all_configured( $force );
-            WP_CLI::line( wp_json_encode( $out, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) );
+            $sub = $args[0] ?? 'status'; $force = isset( $assoc_args['force'] );
+            if ( 'audit-policy' === $sub ) { WP_CLI::line( wp_json_encode( self::audit_profit_policy_interaction() ) ); return; }
+            if ( 'export-site-payload' === $sub ) { WP_CLI::line( wp_json_encode( self::export_site_payload() ) ); return; }
+            if ( 'apply' === $sub ) {
+                $file = $assoc_args['file'] ?? '';
+                $raw  = '' !== $file ? file_get_contents( $file ) : stream_get_contents( STDIN );
+                $data = json_decode( (string) $raw, true );
+                $items = isset( $data['items'] ) && is_array( $data['items'] ) ? $data['items'] : ( is_array( $data ) ? $data : array() );
+                WP_CLI::line( wp_json_encode( self::apply_cost_items( $items, $force ) ) ); return;
+            }
+            if ( 'sync' === $sub ) {
+                $pid = (int) ( $assoc_args['post-id'] ?? 0 );
+                WP_CLI::line( wp_json_encode( $pid > 0 ? self::sync_property( $pid, $force ) : self::sync_all_configured( $force ) ) ); return;
+            }
+            WP_CLI::line( wp_json_encode( array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ), 'policy_audit' => self::audit_profit_policy_interaction() ) ) );
         }
     }
     MAD4B_Property_Cost_Sheet_Sync_V1::boot();
