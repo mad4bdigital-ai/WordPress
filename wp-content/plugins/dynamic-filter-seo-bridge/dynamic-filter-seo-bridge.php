@@ -86,6 +86,8 @@ DynamicFilterSEOBridge\Runtime\BootGuard::register(
 // Native activation and updates use the first guarded plugins_loaded boot.
 // Do not reset an existing fault or require a second approval after activation.
 
+require_once __DIR__ . '/includes/Config/ArchiveRuntimeProfileFallback.php';
+
 add_action( 'plugins_loaded', static function () {
     $guard = 'DynamicFilterSEOBridge\\Runtime\\BootGuard';
     if ( $guard::shouldHold() ) { return; }

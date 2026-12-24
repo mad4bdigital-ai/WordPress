@@ -3,7 +3,7 @@ declare(strict_types=1);
 define('ABSPATH','/tmp/');
 function add_filter(...$args){return true;}
 function sanitize_key($s){return preg_replace('/[^a-z0-9_-]/','',strtolower((string)$s));}
-require (getenv('MAD4B_PROFILE_FILE') ?: dirname(__DIR__).'/wp-content/mu-plugins/386-mad4b-archive-runtime-profile.php');
+require (getenv('MAD4B_PROFILE_FILE') ?: dirname(__DIR__).'/wp-content/plugins/dynamic-filter-seo-bridge/includes/Config/ArchiveRuntimeProfileFallback.php');
 function expect($b,$m){if(!$b)throw new RuntimeException($m);}
 $empty=mad4b_archive_runtime_profiles_v1([],null);
 expect(count($empty)===1 && isset($empty['tours']),'missing default profile');

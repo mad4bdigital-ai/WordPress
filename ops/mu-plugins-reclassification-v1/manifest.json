@@ -171,10 +171,12 @@
     },
     {
       "file": "wp-content/mu-plugins/386-mad4b-archive-runtime-profile.php",
-      "target_package": "mad4b-cache-lifecycle",
-      "domain": "cache_perf",
+      "target_package": "dynamic-filter-seo-bridge",
+      "domain": "filter_seo_bridge",
       "classification_basis": "heuristic_pass",
-      "rationale": "Pattern-classified (cache_perf) pending per-file extraction PR"
+      "rationale": "Migrated into dynamic-filter-seo-bridge on PR #1332 with compatibility filter and 10-assertion contract test.",
+      "status": "migrated",
+      "destination": "wp-content/plugins/dynamic-filter-seo-bridge/includes/Config/ArchiveRuntimeProfileFallback.php"
     },
     {
       "file": "wp-content/mu-plugins/391-jetengine-carousel-unique-slides.php",
