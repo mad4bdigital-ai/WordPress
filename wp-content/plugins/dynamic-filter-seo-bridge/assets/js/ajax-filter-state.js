@@ -525,6 +525,9 @@
             }
             return;
         }
+        if (acceptedPayloads[key] === currentPayload && queryHasSemanticFilters(effectiveCurrentQuery(key, group))) {
+            return;
+        }
         schedule(provider, queryId);
     }
     function nativeUpdated(provider, queryId) {
