@@ -1022,7 +1022,7 @@
       "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
-  "6ce804ce54a96c2419c1597428694c84ba4caefcb274936acd265f8ce296ae3": {
+  "6ce804ce54a96c2419c1597428694c84ba4caefcb274936acd265af8ce296ae3": {
     "reason": "Internal admin CSS/HTML class neutralization (etg-* -> dfsb-*) only in PublicationPage.php; preserved public etg-filter-seo sitemap slug and legacy action nonce compatibility aliases. Zero changes to hooks, capabilities, options, or runtime behavior. Verified by php -l, audit_brand_prefix_guard.py, and dfsb-neutral-brand-surface-contract.py; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
