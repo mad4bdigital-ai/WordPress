@@ -913,6 +913,14 @@
       "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
+  "5f2c1090916a7b1f562624e88210b107d37d9442fe21c81bad52415c7f2b26e7": {
+    "reason": "Reviewed mad4b_tour_cost_mapped_selling_price_v1 in local-tour-public-price-v1.php (configuration, field_storage, translation). Read-only selling price derivation updated to round final selling prices to whole integers while preserving owner precedence; verified by hermetic dynamic pricing and parity fixtures; CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php",
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "5f558c849b39165b2ad73e76cdf484ee0f449dce59e555cde8c7ed2f79f662b2": {
     "reason": "Reviewed mad4b_tour_pricing_control_v1::set_profit_policy (dynamic_dispatch, field_storage). Admin-capability-gated profit policy update and cache refresh; verified by tour cost dynamic pricing hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
@@ -1271,6 +1279,13 @@
       "tests/cache-published-scope-owner-hermetic.php"
     ]
   },
+  "89a32e64765678ddc1f55400626a8a5c540e3f7ec44027c7d53d24a33ee34a5d": {
+    "reason": "Persist synced property cost, currency, seasonal rates, mandatory supplements, and date overrides meta and emit mad4b/property_pricing/updated and mad4b_property_cost_updated hooks.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
+    ]
+  },
   "8acbde6c26f7b73ff678c63379a25fa4a7d0802d5e8f19b64fee04de6631bf4b": {
     "reason": "Reviewed read-only translation planner mad4b_jetengine_rate_season_reconciliation_api_v1::plan_missing_translations in mad4b-jetengine with translation dependency. Verified under canonical plugin ownership gate; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1357,6 +1372,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/native-elementor-template-css-visibility-hermetic.php"
+    ]
+  },
+  "938b0913f342a420f07a0bca778cbaf9330a73d019f65e7f254f63a3941a2f40": {
+    "reason": "Pull 3-row property cost block from Google Sheets via MAD4B_SCP_Google_Drive_Context and delegate persistence and WPML propagation to apply_cost_items.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
     ]
   },
   "93b7ad0b42d6439cff31db58da4120f38e72480bb1bef1454466a5fb6b84880b": {
@@ -2325,6 +2347,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/tour-cost-dynamic-pricing-hermetic.php"
+    ]
+  },
+  "f0dc03f2bc0dbf47e3c9dd4790b117f0cf52ce4b220732f40ee7ea95039eb0fc": {
+    "reason": "Apply Central push-apply property cost payloads with approval_status gating, row_hash delta skip, and WPML sibling translation propagation without copying sheet-binding meta.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/property-cost-sheet-sync-hermetic.php"
     ]
   },
   "f23f57ef71bbd25ec3017014dce71140a5cf114e6ab820a8988ea9bbf0a2ce68": {

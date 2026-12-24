@@ -171,6 +171,8 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
   }
  }
 
+ $selling = (float) round($selling, 0);
+
  return [
   'status' => 'available',
   'source' => 'dynamic_cost_mapping',
@@ -404,7 +406,7 @@ add_action('init',static function() use (&$mad4b_public_price_renderer){
   $label=$r['period']==='upcoming'?__('Upcoming from','woocommerce'):__('From','woocommerce');
   return '<span class="etg-tour-price etg-price-native" data-price-source="'.esc_attr($r['source']).'" data-price-period="'.esc_attr($r['period']).'" data-rate-id="'.esc_attr($b['rate_id']).'">'
    .'<span class="etg-price-icon">'.$icon.'</span><span class="etg-price-prefix">'.esc_html($label).'</span>'
-   .'<strong class="etg-price-number">'.esc_html(number_format_i18n($b['final'],2)).'</strong>'
+   .'<strong class="etg-price-number">'.esc_html(number_format_i18n(round((float)$b['final'],0),0)).'</strong>'
    .'<span class="etg-price-code">'.esc_html($r['currency']).'</span></span>';
  };
  $mad4b_public_price_renderer=$render;

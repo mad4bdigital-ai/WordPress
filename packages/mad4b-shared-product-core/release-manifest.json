@@ -1,6 +1,6 @@
 {
   "name": "mad4b-shared-product-core",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "status": "source-only-candidate",
   "source_environment": "Integration branch candidate derived from ETG WooCommerce Local Lab",
   "php_test_matrix": [
@@ -8,7 +8,7 @@
     "8.5"
   ],
   "source_file_count": 137,
-  "source_manifest_sha256": "ad72234fdbb0fd619be49024579f64e3136c8e32ea87e0a6ec14e32dc79b4514",
+  "source_manifest_sha256": "85bb2fab14c211629ee4a6d8d611d0615f892943eab53ef105058bc2c60148ec",
   "activation": "local Lab only; production activation not authorized",
   "stage": "requires per-tenant parity, integration tests, editor UI acceptance and explicit rollout approval",
   "deploy_automatically": false,
@@ -23,19 +23,19 @@
     "reason": "cart_quote_preview_uses_raw_validated_shape"
   },
   "source_snapshot_lineage": {
-    "prior_version": "0.1.6",
-    "prior_manifest_path": "docs/snapshots/0.1.6/release-manifest.json",
-    "prior_source_hash_path": "docs/snapshots/0.1.6/source-files.sha256",
-    "prior_source_manifest_sha256": "b51c4e7fb7ab1d64e7e9f4452f30c8e74fe1e00c536482d6506627e9e1b36cbb",
+    "prior_version": "0.1.7",
+    "prior_manifest_path": "docs/snapshots/0.1.7/release-manifest.json",
+    "prior_source_hash_path": "docs/snapshots/0.1.7/source-files.sha256",
+    "prior_source_manifest_sha256": "ad72234fdbb0fd619be49024579f64e3136c8e32ea87e0a6ec14e32dc79b4514",
     "state": "source_only_not_deployment"
   },
   "integration_candidate": {
-    "source_base": "734db2bd153e8596127f9246164a157e89157c69",
+    "source_base": "eaef1a85685be72b9beff58a07ff42ea78ae2f49",
     "changed_source_paths": [
-      "shared-product-core/adapters/woocommerce-booking-configuration.php"
+      "shared-product-core/pricing/price-presenter.php"
     ],
     "state": "pending_exact_head_ci_and_semantic_runtime_review",
     "live_parity_verified": false,
-    "review_note": "Native age-receipt continuity in booking configuration; source-only successor, not deployment approval."
+    "review_note": "Whole-integer rounding for displayed and converted currency prices; source-only successor, not deployment approval."
   }
 }

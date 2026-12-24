@@ -694,7 +694,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             echo '<p style="color:#b32d2e"><strong>Active Profit Policy:</strong> None (Fail-Closed)</p>';
         }
         if (is_array($mapped) && isset($mapped['selling_price'])) {
-            echo '<p style="padding:6px 8px;background:#f0f6fc;border-left:3px solid #2271b1"><strong>Dynamic Selling Price:</strong> ' . esc_html(number_format((float)$mapped['selling_price'], 2) . ' ' . ($mapped['currency'] ?? $curr)) . '</p>';
+            echo '<p style="padding:6px 8px;background:#f0f6fc;border-left:3px solid #2271b1"><strong>Dynamic Selling Price:</strong> ' . esc_html(number_format((float)round((float)$mapped['selling_price'], 0), 0) . ' ' . ($mapped['currency'] ?? $curr)) . '</p>';
         } elseif (is_array($pub) && !empty($pub['price'])) {
             echo '<p><strong>Public Resolved Price:</strong> ' . esc_html($pub['price'] . ' ' . ($pub['currency'] ?? '') . ' (' . ($pub['source'] ?? '') . ')') . '</p>';
         } else {
