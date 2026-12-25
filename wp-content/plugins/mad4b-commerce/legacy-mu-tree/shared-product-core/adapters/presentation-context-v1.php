@@ -162,7 +162,7 @@ function shared_tour_presentation_scenario_v2(int $tour):array {
   ((class_exists('Travel_Tour_Rate_Display')||class_exists('ETG_Tour_Rate_Display'))?(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class)::resolve($tour):
   new WP_Error('retail_source_unavailable'));
  $source=is_wp_error($quote)?'unavailable':(($quote['status']??'available')==='unavailable'?'unavailable':($quote['source']??'unavailable'));
- $scenario=$source==='simple'?'direct':($source==='tour-rates'?'rates':'inquiry');
+ $scenario=in_array($source,['simple','dynamic_cost_mapping'],true)?'direct':($source==='tour-rates'?'rates':'inquiry');
  $entry=class_exists('Shared_Tour_Pricing_Entry_v1')
   ?Shared_Tour_Pricing_Entry_v1::chosen($tour):[];
  if(($entry['resolved']??'')==='inquiry')$scenario='inquiry';

@@ -49,6 +49,13 @@
       "tests/native-elementor-template-css-visibility-hermetic.php"
     ]
   },
+  "036cfe7d513295e1c2e91217b4c34c147106fa92ea93d68ece0a054c29f9e443": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php (mad4b_tour_cost_sheet_sync_v1::sync_cron_schedule) with dependency classes ['configuration', 'scheduler']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "037df83c25f5408827fface6a4fd653b16735807231b4798ef8963b4b4fd98ac": {
     "reason": "Preserves original Governor native hooks and field/translation dependencies; adds only a fail-closed WCML bootstrap readiness guard before market identity and partition admission. Isolated fixtures cover initialized single and multi currency, absent WCML, partial provider, and failed dependency initialization; existing ownership and cache bypass regressions retained. No live cache certification or activation implied.",
     "scope": "shared_runtime",
@@ -605,6 +612,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
     ]
   },
+  "3aeb4dd56eec7ae0c140f566eefbd02501a314aa7e99c2304cb16a4127957357": {
+    "reason": "Reviewed tour cost composition and charm pricing module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php (mad4b_tour_cost_composition_v1::apply_charm_settings_patch) with dependency classes ['configuration', 'hook']. Scoped to single option mad4b_tour_cost_composition_v1, manage_options/edit_post capability checks, nonce verification, dry-run validation, and opt-in charm pricing default OFF in code. Verified live on Central (admin UI, metabox, REST API, WP-CLI, php -l).",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "3afd3cb8ab91dd285e5850d6258fe7b7616f2074698bea82db4fef08a106f3dd": {
     "reason": "Exact original accommodation receipt intake retains commerce and per-tour capability, published scope, original lock, fresh preview and exact previous binding, guarded update and readback. Boundary fixture denies unauthorized/partial actor, malformed digest, busy lock and missing guard, with no writes. Full live signed receipt path is not certified. Source/fixture evidence only; no runtime authorization inferred.",
     "scope": "shared_runtime",
@@ -803,6 +817,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-render-governor-owner-hermetic.php"
+    ]
+  },
+  "52a9c1b3a5df2e578cab63f0264c7fdc9b07f81400ce48ce957a080e5a95680c": {
+    "reason": "Reviewed tour cost composition and charm pricing module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php (mad4b_tour_cost_composition_v1::save_meta_box) with dependency classes ['actor_context', 'field_storage']. Scoped to single option mad4b_tour_cost_composition_v1, manage_options/edit_post capability checks, nonce verification, dry-run validation, and opt-in charm pricing default OFF in code. Verified live on Central (admin UI, metabox, REST API, WP-CLI, php -l).",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "52fb8071e1ab92afe61e8471f74bcba907180095726e15a7ad68a846fbea4879": {
@@ -1091,6 +1112,13 @@
       "tests/supplier-document-trust-registry-runtime.php"
     ]
   },
+  "6e31c26ed1504f58d335ba615b0a02cfe36be6af63f6e3ae3ed92f0c58ddaa67": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php (mad4b_property_cost_sheet_sync_v1::record_last_report) with dependency classes ['actor_context', 'configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "6ea209ea03449456f2094fa3e4c69ea68d90b692f16eaae10a467ca9745fa42c": {
     "reason": "DFSB 0.4.26 numeric source revision preserves native guarded boot, deactivation ownership of derived rewrite cache and three registered background schedules. Lifecycle fixture checks version parity, no option or schedule mutation on loading, explicit deactivation scope and repeatability. Public native taxonomy request fixture validates count qualification independently. No runtime certification or publication authority.",
     "scope": "shared_runtime",
@@ -1377,6 +1405,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-policy-inventory-hermetic.php"
     ]
   },
+  "8e6a77ea3667427ce1107f4fbdd5b2ceda5ac4dae3c94671dc3abcb198893c85": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php (mad4b_property_cost_sheet_sync_v1::get_webhook_token) with dependency classes ['configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "8f529391b4a488dc80876a3845d4bb7c960f2fdec444b7fa4a628bcf1ecb169f": {
     "reason": "Reviewed mad4b_tour_cost_mapped_selling_price_v1 in local-tour-public-price-v1.php (configuration, field_storage, translation). Read-only selling price derivation from tour cost and profit policy; verified by hermetic dynamic pricing and parity fixtures; CI source review only.",
     "scope": "shared_runtime",
@@ -1595,6 +1630,13 @@
       "wp-content/plugins/mad4b-platform/tests/tour-woo-gallery-admission-hermetic.php"
     ]
   },
+  "a4a25db3c69b08a3e0d19b7a046b146a03f9c8916385c74971b9ef701ac48135": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php (mad4b_property_cost_sheet_sync_v1::handle_admin_automation) with dependency classes ['actor_context', 'configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "a500b4f5c0345e0cb888e58957cd1670a3163ae82e7f11868ac9546566980bb0": {
     "reason": "Reviewed native module mad4b-dynamic-field-mapping-rest-v1.php (mad4b_dynamic_field_mapping_rest_v1::write_mapped_fields) with dependency classes [actor_context, dynamic_dispatch, field_storage]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -1706,6 +1748,13 @@
     "tests": [
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/presentation-scan-integration.php",
       "wp-content/plugins/mad4b-adaptive-asset-intelligence/tests/transitive-asset-dependencies.php"
+    ]
+  },
+  "aa45d382a38efbc78a3ff80d49bc87214bb808849b6be5bb00d8929f8f1dcb0c": {
+    "reason": "Reviewed tour cost composition and charm pricing module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php (mad4b_tour_cost_composition_v1::handle_admin_save) with dependency classes ['actor_context', 'configuration']. Scoped to single option mad4b_tour_cost_composition_v1, manage_options/edit_post capability checks, nonce verification, dry-run validation, and opt-in charm pricing default OFF in code. Verified live on Central (admin UI, metabox, REST API, WP-CLI, php -l).",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "aaa261733a3c7d3eee446b195e856eb143c498660164c2ac3b19ea2657d17268": {
@@ -1901,6 +1950,13 @@
       "tests/dfsb-first-party-runtime-binding.php"
     ]
   },
+  "c05aac5e67692caec2610566279dff42d1746448ce3fcca174d9f1291e457c3f": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php (mad4b_property_cost_sheet_sync_v1::sync_cron_schedule) with dependency classes ['configuration', 'scheduler']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "c0ed841f7d206879014af2d356205c884abad63d1a895f0efc4f2d8170630420": {
     "reason": "Source review: existing predictive CSS receipt writer keeps all prior performance and scope admission conditions, carries an optional exact device route graph binding only from measured evidence, rejects a graph-bound plan without matching evidence. Existing option and purge hooks are unchanged. Hermetic evidence and receipt fixtures cover device mismatch, stale or missing graph and legacy compatibility; no live qualification or deployment authority claimed.",
     "scope": "shared_runtime",
@@ -1951,6 +2007,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php"
+    ]
+  },
+  "c6854ecd1a32631c75a795fd94c3182662f3ac364cb7547de4627c83052dc4c5": {
+    "reason": "Reviewed Central pricing owner wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php (shared_lab_tour_price_resolve_uncached) with dependency classes ['dynamic_dispatch', 'field_storage', 'taxonomy', 'translation']. Preserves native eligibility intersection, strict fallback boundaries, FX conversion before margin guard, and opt-in charm rounding without altering unguarded public writes. Verified by hermetic public-price owner parity test on PHP 8.5 and live Central HTML verification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "c7b8d1e44e342fa4e4d235e90d62fe78030d2230ad356db2e89f3160b000cd26": {
@@ -2054,6 +2117,13 @@
       "tests/page-dependency-dynamic-discovery-hermetic.php"
     ]
   },
+  "ce2619493c7d39ff69dd66bccfcfaf8088f5afba8626ff3156090419abfa4592": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php (mad4b_tour_cost_sheet_sync_v1::get_webhook_token) with dependency classes ['configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "cf2b57392f341ee5adae1bff61c9ddb7a22b869011947ad0ebf6bfa6d8ba1039": {
     "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
     "scope": "shared_runtime",
@@ -2061,6 +2131,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
       "tests/company-communication-policy-rest-hermetic.php"
+    ]
+  },
+  "cf4e64583b0de023d400f811400edd641affb0d66f73f8f7fd377c272b5d312d": {
+    "reason": "Reviewed tour cost composition and charm pricing module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php (mad4b_tour_cost_composition_v1::refresh_stale_cost_mappings) with dependency classes ['configuration']. Scoped to single option mad4b_tour_cost_composition_v1, manage_options/edit_post capability checks, nonce verification, dry-run validation, and opt-in charm pricing default OFF in code. Verified live on Central (admin UI, metabox, REST API, WP-CLI, php -l).",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "cf674190b6c6d095d7997188dcb2bf9cfe76972143c6266070bc6b53b502dbc5": {
@@ -2301,6 +2378,13 @@
       "tests/page-dependency-ordinary-owner-hermetic.php"
     ]
   },
+  "e638dd0d8e7943fc23bfd83ef3978b15c1f286715e83204d0f92ca76f499f9f5": {
+    "reason": "Reviewed Central pricing owner wp-content/plugins/mad4b-commerce/modules/commerce/local-tour-public-price-v1.php (mad4b_tour_cost_mapped_selling_price_v1) with dependency classes ['configuration', 'field_storage', 'translation']. Preserves native eligibility intersection, strict fallback boundaries, FX conversion before margin guard, and opt-in charm rounding without altering unguarded public writes. Verified by hermetic public-price owner parity test on PHP 8.5 and live Central HTML verification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
+    ]
+  },
   "e78bd2ea9a332e0aa38ed0f1f85e98af7d93700a468112da697ebd42a72c2d70": {
     "reason": "Activation checkpoint is reused only for the same bounded package identity and existing activation source; preserves retry budget, blocker and operator decisions, schedules only eligible safe phases and retains restart barrier. Fixture calls actual activation method and checks repeat and blocked checkpoints. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -2355,6 +2439,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/cache-published-scope-owner-hermetic.php"
+    ]
+  },
+  "ed7bb329f213a47051f4f4d2cd4f9b90a7678cb1c50be1a9534c2e66ec5c9137": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php (mad4b_tour_cost_sheet_sync_v1::record_last_report) with dependency classes ['actor_context', 'configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "ee08eb9d5d46a4ee145af63c597ddd8b1c8aaf03ed915d15e4ab5ff262c8e7fa": {
@@ -2455,6 +2546,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/runtime-dfsb-unified-write-smoke.php"
+    ]
+  },
+  "f78db2740d9421c370a61d2d60cb6ee703548652a3457c073d6d8a045f07d6bf": {
+    "reason": "Reviewed pull-based cost sheet sync module wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php (mad4b_tour_cost_sheet_sync_v1::handle_admin_automation) with dependency classes ['actor_context', 'configuration']. Preserves admin capability checks, scoped token/option storage, and scheduled sync controls without introducing unguarded public writes. Verified on Central.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-public-price-owner-parity-hermetic.php"
     ]
   },
   "f79c318385d68375a19bb70b638ed4fe5e1893558902824e46370a4d9caa292a": {

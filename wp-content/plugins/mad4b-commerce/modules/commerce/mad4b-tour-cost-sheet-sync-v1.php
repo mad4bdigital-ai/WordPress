@@ -25,7 +25,13 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
         const META_CURRENCY       = 'tour_cost_currency';
         const META_BASIS          = 'tour_cost_basis';
         const CRON_HOOK           = 'mad4b_tour_cost_sheet_sync_cron';
-        const CRON_ENABLED_OPTION = 'mad4b_tour_cost_sheet_sync_cron_enabled';
+        const CRON_ENABLED_OPTION    = 'mad4b_tour_cost_sheet_sync_cron_enabled';
+        const CRON_INTERVAL_OPTION   = 'mad4b_tour_cost_sheet_sync_cron_interval';
+        const WEBHOOK_ENABLED_OPTION = 'mad4b_tour_cost_sheet_sync_webhook_enabled';
+        const WEBHOOK_TOKEN_OPTION   = 'mad4b_tour_cost_sheet_sync_webhook_token';
+        const LOCK_KEY               = 'mad4b_tour_cost_sync_lock_v1';
+        const AUTO_NONCE_ACTION      = 'mad4b_tour_cost_sync_automation';
+        const REPORT_OPTION          = 'mad4b_tour_cost_sync_last_report_v1';
         const DEFAULT_PRICE_COL   = 'B';
         const DEFAULT_CURRENCY    = 'USD';
         const DEFAULT_BASIS       = 'per_person';
@@ -36,8 +42,13 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
             add_action( 'add_meta_boxes', array( __CLASS__, 'register_meta_box' ) );
             add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'save_meta_box' ) );
+            add_filter( 'cron_schedules', array( __CLASS__, 'register_cron_schedules' ) );
             add_action( 'admin_post_mad4b_tour_cost_sync_now', array( __CLASS__, 'handle_admin_sync' ) );
+            add_action( 'admin_post_mad4b_tour_cost_sync_automation', array( __CLASS__, 'handle_admin_automation' ) );
             add_action( self::CRON_HOOK, array( __CLASS__, 'run_scheduled_sync' ) );
+            add_action( 'admin_bar_menu', array( __CLASS__, 'register_admin_bar_node' ), 105 );
+            add_action( 'admin_head', array( __CLASS__, 'render_admin_bar_styles' ) );
+            add_action( 'wp_head', array( __CLASS__, 'render_admin_bar_styles' ) );
             add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
             add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 49 );
             if ( defined( 'WP_CLI' ) && WP_CLI ) {
@@ -52,9 +63,11 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
                 'methods' => 'GET',
                 'permission_callback' => array( __CLASS__, 'manageable' ),
                 'callback' => function() {
-                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ) );
+                    $next = wp_next_scheduled( self::CRON_HOOK );
+                    return array( 'provider_available' => self::provider_available(), 'cron_enabled' => (bool) get_option( self::CRON_ENABLED_OPTION, false ), 'cron_interval' => self::get_cron_interval(), 'cron_next_run_utc' => $next ? gmdate( 'Y-m-d H:i:s', (int) $next ) . ' UTC' : null, 'webhook_enabled' => (bool) get_option( self::WEBHOOK_ENABLED_OPTION, false ), 'webhook_url' => rest_url( 'mad4b-pricing/v1/tour-cost-sync/webhook' ) );
                 },
             ) );
+            register_rest_route( 'mad4b-pricing/v1', '/tour-cost-sync/webhook', array( 'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => array( __CLASS__, 'handle_webhook' ) ) );
             register_rest_route( 'mad4b-pricing/v1', '/tour-cost-sync', array(
                 'methods' => 'POST',
                 'permission_callback' => array( __CLASS__, 'manageable' ),
@@ -414,7 +427,136 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             return array( 'status' => 'ok', 'site_key' => $site_key, 'count' => count( $items ), 'items' => $items );
         }
 
-        public static function run_scheduled_sync() { if ( get_option( self::CRON_ENABLED_OPTION, false ) ) self::sync_all_configured( false ); }
+        public static function register_cron_schedules( $schedules ) {
+            if ( ! is_array( $schedules ) ) { $schedules = array(); }
+            if ( ! isset( $schedules['mad4b_15m'] ) ) { $schedules['mad4b_15m'] = array( 'interval' => 900, 'display' => 'Every 15 Minutes (MAD4B)' ); }
+            if ( ! isset( $schedules['mad4b_30m'] ) ) { $schedules['mad4b_30m'] = array( 'interval' => 1800, 'display' => 'Every 30 Minutes (MAD4B)' ); }
+            return $schedules;
+        }
+        public static function get_cron_intervals() {
+            return array( 'mad4b_15m' => 'Every 15 minutes', 'mad4b_30m' => 'Every 30 minutes', 'hourly' => 'Hourly', 'twicedaily' => 'Twice daily', 'daily' => 'Daily' );
+        }
+        public static function get_cron_interval() {
+            $val = (string) get_option( self::CRON_INTERVAL_OPTION, 'hourly' );
+            $allowed = self::get_cron_intervals();
+            return isset( $allowed[ $val ] ) ? $val : 'hourly';
+        }
+        public static function sync_cron_schedule( $enabled, $interval = '' ) {
+            $enabled = (bool) $enabled;
+            $allowed = self::get_cron_intervals();
+            $interval = ( '' !== $interval && isset( $allowed[ $interval ] ) ) ? $interval : self::get_cron_interval();
+            update_option( self::CRON_ENABLED_OPTION, $enabled ? 1 : 0, false );
+            update_option( self::CRON_INTERVAL_OPTION, $interval, false );
+            $existing = wp_next_scheduled( self::CRON_HOOK );
+            while ( $existing ) { wp_unschedule_event( $existing, self::CRON_HOOK ); $existing = wp_next_scheduled( self::CRON_HOOK ); }
+            if ( $enabled ) { wp_schedule_event( time() + 60, $interval, self::CRON_HOOK ); }
+        }
+        public static function get_webhook_token( $regenerate = false ) {
+            $tok = (string) get_option( self::WEBHOOK_TOKEN_OPTION, '' );
+            if ( $regenerate || ! preg_match( '/^[a-f0-9]{32,64}$/', $tok ) ) {
+                $tok = bin2hex( random_bytes( 20 ) );
+                update_option( self::WEBHOOK_TOKEN_OPTION, $tok, false );
+            }
+            return $tok;
+        }
+        private static function acquire_lock() {
+            if ( get_transient( self::LOCK_KEY ) ) { return false; }
+            set_transient( self::LOCK_KEY, gmdate( 'c' ), 120 );
+            return true;
+        }
+        private static function release_lock() { delete_transient( self::LOCK_KEY ); }
+        public static function run_scheduled_sync() {
+            if ( ! get_option( self::CRON_ENABLED_OPTION, false ) || ! self::acquire_lock() ) { return; }
+            try { self::record_last_report( 'auto_cron', self::sync_all_configured( false ), 'wp-cron' ); }
+            finally { self::release_lock(); }
+        }
+        public static function handle_webhook( $req ) {
+            if ( ! get_option( self::WEBHOOK_ENABLED_OPTION, false ) ) { return new WP_Error( 'mad4b_webhook_disabled', 'Sheet change webhook listener is disabled.', array( 'status' => 403 ) ); }
+            $expected = (string) get_option( self::WEBHOOK_TOKEN_OPTION, '' );
+            $provided = (string) $req->get_header( 'x-mad4b-webhook-token' );
+            if ( '' === $provided ) { $provided = (string) $req->get_param( 'token' ); }
+            if ( '' === $expected || '' === $provided || ! hash_equals( $expected, $provided ) ) { return new WP_Error( 'mad4b_webhook_unauthorized', 'Invalid webhook token.', array( 'status' => 403 ) ); }
+            if ( ! self::acquire_lock() ) { return array( 'status' => 'locked', 'message' => 'Another sync run is currently in progress.' ); }
+            try {
+                $items = $req->get_param( 'items' ); $post_id = (int) $req->get_param( 'post_id' ); $force = (bool) $req->get_param( 'force' );
+                if ( is_array( $items ) && ! empty( $items ) ) { $out = self::apply_cost_items( $items, $force ); }
+                elseif ( $post_id > 0 ) { $single = self::sync_tour( $post_id, $force ); $out = array( 'status' => (string) ( $single['status'] ?? 'completed' ), 'count' => 1, 'results' => array( $single ) ); }
+                else { $out = self::sync_all_configured( $force ); }
+                self::record_last_report( 'auto_webhook', $out, 'sheet-webhook' );
+                return $out;
+            } finally { self::release_lock(); }
+        }
+        public static function handle_admin_automation() {
+            if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Insufficient permissions.' ); }
+            check_admin_referer( self::AUTO_NONCE_ACTION );
+            self::sync_cron_schedule( ! empty( $_POST['cron_enabled'] ), sanitize_text_field( wp_unslash( $_POST['cron_interval'] ?? 'hourly' ) ) );
+            update_option( self::WEBHOOK_ENABLED_OPTION, ! empty( $_POST['webhook_enabled'] ) ? 1 : 0, false );
+            $regen = ! empty( $_POST['regenerate_token'] );
+            self::get_webhook_token( $regen );
+            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-sync', 'auto_saved' => $regen ? 'token' : '1' ), admin_url( 'edit.php' ) ) ); exit;
+        }
+        public static function render_admin_bar_styles() {
+            if ( ! is_admin_bar_showing() || ! current_user_can( 'manage_options' ) ) { return; }
+            echo '<style>#wp-admin-bar-mad4b-pricing-ops>.ab-item .mad4b-po-badge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:10px;font-size:11px;line-height:18px;font-weight:600;color:#fff;background:#d63638;}#wp-admin-bar-mad4b-pricing-ops>.ab-item .mad4b-po-badge.ok{background:#00a32a;}</style>';
+        }
+        public static function register_admin_bar_node( $bar ) {
+            if ( ! is_object( $bar ) || ! current_user_can( 'manage_options' ) ) { return; }
+            $t_rep = get_option( self::REPORT_OPTION, array() );
+            $p_rep = get_option( 'mad4b_property_cost_sync_last_report_v1', array() );
+            $t_err = (int) ( $t_rep['counts']['error'] ?? 0 ); $p_err = (int) ( $p_rep['counts']['error'] ?? 0 );
+            $t_upd = (int) ( $t_rep['counts']['updated'] ?? 0 ); $p_upd = (int) ( $p_rep['counts']['updated'] ?? 0 );
+            $t_rev = 0; $p_rev = 0;
+            foreach ( (array) ( $t_rep['rows'] ?? array() ) as $r ) { if ( in_array( (string) ( $r['status'] ?? '' ), array( 'needs_review', 'empty_prices' ), true ) ) { $t_rev++; } }
+            foreach ( (array) ( $p_rep['rows'] ?? array() ) as $r ) { if ( in_array( (string) ( $r['status'] ?? '' ), array( 'needs_review', 'empty_prices' ), true ) ) { $p_rev++; } }
+            $policy_warn = 0;
+            if ( class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) && method_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', 'audit_profit_policy_interaction' ) ) {
+                $audit = MAD4B_Property_Cost_Sheet_Sync_V1::audit_profit_policy_interaction();
+                if ( empty( $audit['single_margin_owner_safe'] ) ) { $policy_warn = 1; }
+            }
+            $reg_stale = 0;
+            if ( class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
+                $ra = MAD4B_Tour_Cost_Composition_V1::audit_cost_source_registry();
+                $reg_stale = (int) ( $ra['stale_count'] ?? 0 ) + (int) ( $ra['error_count'] ?? 0 );
+            }
+            $total = $t_err + $p_err + $t_rev + $p_rev + $policy_warn + $reg_stale;
+            $tour_url = admin_url( 'edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-sync' );
+            $prop_url = admin_url( 'edit.php?post_type=properties&page=mad4b-property-cost-sync' );
+            $comp_url = admin_url( 'edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition' );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops', 'title' => 'Pricing Ops <span class="' . ( $total > 0 ? 'mad4b-po-badge' : 'mad4b-po-badge ok' ) . '">' . esc_html( $total > 0 ? (string) $total : 'OK' ) . '</span>', 'href' => $tour_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-tours', 'parent' => 'mad4b-pricing-ops', 'title' => 'Tour Cost Sync · ' . ( ! empty( $t_rep['at'] ) ? ( $t_upd . ' upd / ' . ( $t_err + $t_rev ) . ' alert' ) : 'not run' ), 'href' => $tour_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-properties', 'parent' => 'mad4b-pricing-ops', 'title' => 'Property Cost Sync · ' . ( ! empty( $p_rep['at'] ) ? ( $p_upd . ' upd / ' . ( $p_err + $p_rev ) . ' alert' ) : 'not run' ), 'href' => $prop_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-composition', 'parent' => 'mad4b-pricing-ops', 'title' => 'Cost Composition & Registry · ' . ( $reg_stale > 0 ? $reg_stale . ' stale' : 'OK' ), 'href' => $comp_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-policy', 'parent' => 'mad4b-pricing-ops', 'title' => 'Policy Guard: ' . ( $policy_warn ? 'WARNING' : 'SAFE' ), 'href' => $prop_url ) );
+        }
+        private static function render_automation_panel() {
+            $cron_on = (bool) get_option( self::CRON_ENABLED_OPTION, false );
+            $interval = self::get_cron_interval();
+            $next = wp_next_scheduled( self::CRON_HOOK );
+            $wh_on = (bool) get_option( self::WEBHOOK_ENABLED_OPTION, false );
+            $wh_token = self::get_webhook_token( false );
+            $wh_url = rest_url( 'mad4b-pricing/v1/tour-cost-sync/webhook' );
+            $gas = "function onSheetCostEdit(e) {
+  var url = " . wp_json_encode( $wh_url ) . ";
+  var token = " . wp_json_encode( $wh_token ) . ";
+  UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'X-Mad4b-Webhook-Token': token },
+    payload: JSON.stringify({ source: 'google_sheets', sheet: e && e.range ? e.range.getSheet().getName() : '' }),
+    muteHttpExceptions: true
+  });
+}";
+            echo '<hr style="margin:20px 0;" /><h2>Automation Modes (Timer &amp; Sheet Change Listener)</h2>';
+            if ( isset( $_GET['auto_saved'] ) ) { echo '<div class="notice notice-success"><p>' . ( 'token' === $_GET['auto_saved'] ? 'Automation settings saved and webhook token regenerated.' : 'Automation settings saved.' ) . '</p></div>'; }
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_sync_automation" />';
+            wp_nonce_field( self::AUTO_NONCE_ACTION );
+            echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">Scheduled Auto-Sync (Timer)</th><td><label><input type="checkbox" name="cron_enabled" value="1" ' . checked( $cron_on, true, false ) . ' /> Enable scheduled WP-Cron sync</label> &nbsp; <select name="cron_interval">';
+            foreach ( self::get_cron_intervals() as $k => $label ) { echo '<option value="' . esc_attr( $k ) . '" ' . selected( $interval, $k, false ) . '>' . esc_html( $label ) . '</option>'; }
+            echo '</select><p class="description">Next run: <strong>' . ( $next ? esc_html( gmdate( 'Y-m-d H:i:s', (int) $next ) . ' UTC' ) : 'Not scheduled' ) . '</strong></p></td></tr>';
+            echo '<tr><th scope="row">Sheet Change Listener (Webhook)</th><td><label><input type="checkbox" name="webhook_enabled" value="1" ' . checked( $wh_on, true, false ) . ' /> Enable real-time webhook listener</label><p style="margin-top:8px;"><strong>Endpoint:</strong> <code>' . esc_html( $wh_url ) . '</code></p><p><strong>Header <code>X-Mad4b-Webhook-Token</code>:</strong> <code>' . esc_html( $wh_token ) . '</code> &nbsp; <button type="submit" name="regenerate_token" value="1" class="button button-secondary">Regenerate Token</button></p><details style="margin-top:8px;"><summary style="cursor:pointer;">Show ready-to-copy Google Apps Script snippet</summary><textarea readonly rows="10" style="width:100%;max-width:760px;font-family:monospace;margin-top:6px;">' . esc_textarea( $gas ) . '</textarea></details></td></tr></tbody></table>';
+            submit_button( 'Save Automation Settings', 'secondary', 'submit', false );
+            echo '</form>';
+        }
         public static function register_meta_box() { add_meta_box( 'mad4b-tour-cost-sheet-sync', 'MAD4B · Tour Cost Sheet Sync', array( __CLASS__, 'render_meta_box' ), self::POST_TYPE, 'normal', 'default' ); }
         public static function render_meta_box( $post ) {
             wp_nonce_field( self::METABOX_NONCE, '_mad4b_tour_cost_nonce' );
@@ -453,18 +595,81 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             elseif ( 'disabled' === $cur_st ) update_post_meta( $post_id, self::META_SYNC_STATUS, '' );
         }
         public static function register_admin_menu() { add_submenu_page( 'edit.php?post_type=' . self::POST_TYPE, 'Tour Cost Sheet Sync', 'Cost Sheet Sync', 'manage_options', 'mad4b-tour-cost-sync', array( __CLASS__, 'render_admin_page' ) ); }
+        private static function record_last_report( $mode, $out, $actor_override = '' ) {
+            $results = isset( $out['results'] ) && is_array( $out['results'] ) ? $out['results'] : array();
+            $rows = array();
+            $counts = array( 'total' => count( $results ), 'updated' => 0, 'skipped' => 0, 'error' => 0 );
+            foreach ( array_slice( $results, 0, 200 ) as $r ) {
+                if ( ! is_array( $r ) ) { continue; }
+                $pid = (int) ( $r['post_id'] ?? 0 );
+                $st  = (string) ( $r['status'] ?? 'unknown' );
+                if ( in_array( $st, array( 'updated', 'synced', 'ok', 'applied' ), true ) ) { $counts['updated']++; }
+                elseif ( in_array( $st, array( 'error', 'failed' ), true ) ) { $counts['error']++; }
+                else { $counts['skipped']++; }
+                $detail = (string) ( $r['message'] ?? $r['reason'] ?? $r['code'] ?? '' );
+                if ( isset( $r['price'] ) || isset( $r['old_price'] ) ) {
+                    $detail = trim( ( isset( $r['old_price'] ) ? (string) $r['old_price'] . ' -> ' : '' ) . (string) ( $r['price'] ?? '' ) . ( '' !== $detail ? ' | ' . $detail : '' ) );
+                }
+                $rows[] = array(
+                    'post_id' => $pid,
+                    'title'   => $pid > 0 ? (string) get_the_title( $pid ) : '',
+                    'status'  => $st,
+                    'detail'  => $detail,
+                );
+            }
+            $user = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
+            $actor = '' !== $actor_override ? $actor_override : ( ( $user && ! empty( $user->user_login ) ) ? $user->user_login : ( defined( 'WP_CLI' ) && WP_CLI ? 'wp-cli' : 'system' ) );
+            update_option( 'mad4b_tour_cost_sync_last_report_v1', array(
+                'at'     => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
+                'actor'  => $actor,
+                'mode'   => (string) $mode,
+                'counts' => $counts,
+                'status' => (string) ( $out['status'] ?? 'completed' ),
+                'rows'   => $rows,
+            ), false );
+        }
         public static function render_admin_page() {
             if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
+            $report = get_option( 'mad4b_tour_cost_sync_last_report_v1', array() );
             echo '<div class="wrap"><h1>Tour Cost Sheet Sync</h1><p>Provider status: <strong>' . ( self::provider_available() ? 'Available' : 'Unavailable' ) . '</strong></p>';
-            if ( isset( $_GET['synced'] ) ) echo '<div class="notice notice-success"><p>Sync completed (' . (int) $_GET['synced'] . ' tours processed).</p></div>';
+            if ( isset( $_GET['synced'] ) ) {
+                $err_n = (int) ( $report['counts']['error'] ?? 0 );
+                $cls = $err_n > 0 ? 'notice-warning' : 'notice-success';
+                echo '<div class="notice ' . esc_attr( $cls ) . '"><p>Sync completed (' . (int) $_GET['synced'] . ' tours processed' . ( $err_n > 0 ? ', ' . $err_n . ' errors' : '' ) . ').</p></div>';
+            }
             echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_sync_now" />';
-            wp_nonce_field( self::NONCE_ACTION ); submit_button( 'Sync Configured Tours Now' ); echo '</form></div>';
+            wp_nonce_field( self::NONCE_ACTION );
+            echo '<p><label><input type="checkbox" name="force" value="1" /> Force update (even if unchanged)</label></p>';
+            submit_button( 'Sync Configured Tours Now' ); echo '</form>';
+            self::render_automation_panel();
+            echo '<hr style="margin:20px 0;" /><h2>Last Sync Confirmation Report</h2>';
+            if ( empty( $report ) || ! is_array( $report ) ) {
+                echo '<p>No sync run recorded yet.</p></div>';
+                return;
+            }
+            $c = isset( $report['counts'] ) && is_array( $report['counts'] ) ? $report['counts'] : array();
+            echo '<p><strong>Last run:</strong> ' . esc_html( (string) ( $report['at'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>By:</strong> ' . esc_html( (string) ( $report['actor'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>Mode:</strong> ' . esc_html( (string) ( $report['mode'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>Updated:</strong> ' . (int) ( $c['updated'] ?? 0 ) . ' &nbsp;|&nbsp; <strong>Skipped:</strong> ' . (int) ( $c['skipped'] ?? 0 ) . ' &nbsp;|&nbsp; <strong>Errors:</strong> ' . (int) ( $c['error'] ?? 0 ) . '</p>';
+            $rows = isset( $report['rows'] ) && is_array( $report['rows'] ) ? $report['rows'] : array();
+            if ( empty( $rows ) ) {
+                echo '<p>No configured tour rows returned in the last run (status: ' . esc_html( (string) ( $report['status'] ?? 'unknown' ) ) . ').</p></div>';
+                return;
+            }
+            echo '<table class="widefat striped" style="margin-top:12px;"><thead><tr><th>Post ID</th><th>Tour</th><th>Status</th><th>Details / Price / Reason</th></tr></thead><tbody>';
+            foreach ( $rows as $r ) {
+                $pid = (int) ( $r['post_id'] ?? 0 );
+                $title = (string) ( $r['title'] ?? '' );
+                $link = $pid > 0 ? '<a href="' . esc_url( get_edit_post_link( $pid ) ) . '">' . esc_html( $title ?: '#' . $pid ) . '</a>' : esc_html( $title );
+                echo '<tr><td>' . ( $pid > 0 ? $pid : '-' ) . '</td><td>' . $link . '</td><td><code>' . esc_html( (string) ( $r['status'] ?? '' ) ) . '</code></td><td>' . esc_html( (string) ( $r['detail'] ?? '' ) ) . '</td></tr>';
+            }
+            echo '</tbody></table></div>';
         }
         public static function handle_admin_sync() {
             if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
             check_admin_referer( self::NONCE_ACTION );
-            $out = self::sync_all_configured( false );
-            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-sync', 'synced' => (int) ( $out['count'] ?? 0 ) ), admin_url( 'edit.php' ) ) ); exit;
+            $force = ! empty( $_POST['force'] );
+            $out = self::sync_all_configured( $force );
+            self::record_last_report( $force ? 'admin_sync_force' : 'admin_sync', $out );
+            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-sync', 'synced' => (int) ( $out['count'] ?? count( $out['results'] ?? array() ) ) ), admin_url( 'edit.php' ) ) ); exit;
         }
         public static function wp_cli_command( $args, $assoc_args ) {
             $sub = (string) ( $args[0] ?? 'sync' );
