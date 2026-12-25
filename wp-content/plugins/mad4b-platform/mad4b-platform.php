@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.86
+ * Version: 0.2.87
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.86';
+ public const VERSION='0.2.87';
  public static function installed():bool {return true;}
 }
 
@@ -192,6 +192,7 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-share-dropbar-first-pain
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-shared-icon-styles.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-shared-icon-styles.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-tour-hero-critical-css.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-tour-hero-critical-css.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-home-atf-critical-css.php')) require_once __DIR__.'/modules/presentation/mad4b-atf-elementor-css-v1.php';
+if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-head-lcp-and-render-optimizer-v1.php')) require_once __DIR__.'/modules/presentation/mad4b-head-lcp-and-render-optimizer-v1.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-home-heading-final-render.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-home-heading-final-render.php';
 
 // Automated batch: native-owned public presentation hooks.

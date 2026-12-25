@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.1.1
+ * Version: 1.1.2
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.1.1';
+        public const VERSION = '1.1.2';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -22,8 +22,8 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 'enabled'         => array_key_exists('enabled', $raw) ? (bool) $raw['enabled'] : true,
                 'top_sections'    => isset($raw['top_sections']) ? max(1, min(5, (int) $raw['top_sections'])) : 2,
                 'max_file_bytes'  => isset($raw['max_file_bytes']) ? max(10000, min(300000, (int) $raw['max_file_bytes'])) : 120000,
-                'max_total_bytes' => isset($raw['max_total_bytes']) ? max(20000, min(400000, (int) $raw['max_total_bytes'])) : 180000,
-                'max_templates'   => isset($raw['max_templates']) ? max(1, min(12, (int) $raw['max_templates'])) : 6,
+                'max_total_bytes' => isset($raw['max_total_bytes']) ? max(20000, min(400000, (int) $raw['max_total_bytes'])) : 220000,
+                'max_templates'   => isset($raw['max_templates']) ? max(1, min(12, (int) $raw['max_templates'])) : 8,
             ];
         }
 
