@@ -404,6 +404,9 @@ final class MAD4B_Tour_Story_Gallery_V1 {
    // A previously copied foreign gallery must remain available for recovery,
    // but should not automatically be promoted as this tour's photo story.
    $source_url=$tour_gallery_urls[$index]??'';
+   if($source_url===''||ctype_digit($source_url)){
+    $source_url=(string)wp_get_attachment_url((int)$aid);
+   }
    $site_host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));
    $origin_host=strtolower((string)wp_parse_url($source_url,PHP_URL_HOST));
    if($origin_host!==$site_host){$foreign_tour_gallery++;continue;}
