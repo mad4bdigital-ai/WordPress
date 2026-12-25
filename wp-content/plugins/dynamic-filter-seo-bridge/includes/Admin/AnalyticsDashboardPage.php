@@ -126,6 +126,8 @@ final class AnalyticsDashboardPage {
                 </div>
             </div>
 
+            <?php $this->renderCompatibilityAudit($inventories); ?>
+
             <section class="dfsb-panel">
                 <div class="dfsb-panel__head">
                     <div>
@@ -298,5 +300,72 @@ final class AnalyticsDashboardPage {
             }
         }
         return array(DynamicTaxonomyDiscovery::currentLanguage() => $total);
+    }
+
+    private function renderCompatibilityAudit(array $inventories): void {
+        $jsf = function_exists('get_option') ? (array)get_option('jet-smart-filters-settings', array()) : array();
+        $rmSitemap = function_exists('get_option') ? (array)get_option('rank-math-options-sitemap', array()) : array();
+        $rmTitles = function_exists('get_option') ? (array)get_option('rank-math-options-titles', array()) : array();
+        $blogPublic = function_exists('get_option') ? (string)get_option('blog_public', '1') : '1';
+        $physicalRobots = defined('ABSPATH') && file_exists(ABSPATH . 'robots.txt');
+
+        $useSeoSitemap = filter_var($jsf['use_seo_sitemap'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $useIndexed = filter_var($jsf['use_indexed_filters'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $urlType = (string)($jsf['url_structure_type'] ?? 'plain');
+        $termName = (string)($jsf['url_taxonomy_term_name'] ?? 'term_id');
+
+        $checks = array(
+            array('label' => 'JSF use_seo_sitemap', 'value' => $useSeoSitemap ? 'true' : 'false', 'ok' => !$useSeoSitemap, 'note' => 'Must remain false so Rank Math stays active and no duplicate sitemap is written.'),
+            array('label' => 'JSF use_indexed_filters', 'value' => $useIndexed ? 'true' : 'false', 'ok' => $useIndexed, 'note' => 'Required for clean indexed filter counts and states.'),
+            array('label' => 'JSF url_structure_type', 'value' => $urlType, 'ok' => $urlType === 'permalink', 'note' => 'Expected: permalink.'),
+            array('label' => 'JSF url_taxonomy_term_name', 'value' => $termName, 'ok' => $termName === 'slug', 'note' => 'Expected: slug (avoid numeric term_id URLs).'),
+            array('label' => 'WordPress blog_public', 'value' => $blogPublic, 'ok' => $blogPublic === '1', 'note' => $physicalRobots ? 'Physical robots.txt present (overrides dynamic output).' : 'Dynamic robots.txt active.'),
+        );
+
+        foreach ($inventories as $profileId => $inv) {
+            foreach ((array)($inv['post_types'] ?? array()) as $pt) {
+                $desc = (string)($rmTitles["pt_{$pt}_archive_description"] ?? '');
+                $broken = strpos($desc, '%customterm_desc(') !== false;
+                $checks[] = array('label' => "Rank Math {$pt} archive desc", 'value' => $broken ? 'UNRESOLVED_TOKEN' : ($desc !== '' ? 'SET' : 'EMPTY'), 'ok' => !$broken && $desc !== '', 'note' => $broken ? 'Contains literal %customterm_desc(...) placeholder.' : 'Archive description configured.');
+            }
+            $missingSm = array();
+            foreach ((array)($inv['rows'] ?? array()) as $row) {
+                if (empty($row['has_seo_meta'])) {
+                    continue;
+                }
+                $tax = (string)($row['taxonomy'] ?? '');
+                if ($tax !== '' && ($rmSitemap["tax_{$tax}_sitemap"] ?? 'off') !== 'on') {
+                    $missingSm[] = $tax;
+                }
+            }
+            $checks[] = array('label' => "Rank Math taxonomy sitemaps ({$profileId})", 'value' => $missingSm ? 'MISSING: ' . implode(', ', $missingSm) : 'ALIGNED', 'ok' => !$missingSm, 'note' => 'All SEO-meta taxonomies should have tax_<slug>_sitemap = on.');
+        }
+        ?>
+        <section class="dfsb-panel">
+            <div class="dfsb-panel__head">
+                <div>
+                    <h2>JetSmartFilters &amp; Rank Math Compatibility Audit</h2>
+                    <p class="description">Live verification of native JSF crawl/URL flags and Rank Math SEO alignment. Enforces safe integration without duplicate sitemaps.</p>
+                </div>
+            </div>
+            <div class="dfsb-panel__body">
+                <div class="dfsb-table-scroll">
+                    <table class="widefat striped">
+                        <thead><tr><th>Check</th><th>Current Value</th><th>Status</th><th>Requirement / Note</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($checks as $chk): ?>
+                            <tr>
+                                <td><strong><?php echo esc_html((string)$chk['label']); ?></strong></td>
+                                <td><code><?php echo esc_html((string)$chk['value']); ?></code></td>
+                                <td><span class="dfsb-badge <?php echo !empty($chk['ok']) ? 'dfsb-badge--safe' : 'dfsb-badge--warn'; ?>"><?php echo !empty($chk['ok']) ? 'PASS' : 'CHECK'; ?></span></td>
+                                <td><?php echo esc_html((string)$chk['note']); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <?php
     }
 }
