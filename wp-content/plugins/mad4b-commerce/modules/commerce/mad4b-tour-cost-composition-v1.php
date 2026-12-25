@@ -634,6 +634,9 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( ! self::manageable() ) { wp_die( 'Forbidden' ); }
             check_admin_referer( self::NONCE_SAVE );
             $modes = self::modes(); $cfg = self::get_settings();
+            $sec = sanitize_key( wp_unslash( $_POST['save_section'] ?? 'all' ) );
+            if ( ! in_array( $sec, array( 'all', 'global', 'dimensions', 'charm_rules' ), true ) ) { $sec = 'all'; }
+            if ( 'all' === $sec || 'global' === $sec ) {
             $dm = sanitize_key( wp_unslash( $_POST['default_mode'] ?? 'bundled_inclusive' ) );
             $cfg['default_mode'] = isset( $modes[ $dm ] ) ? $dm : 'bundled_inclusive';
             $cfg['default_included_components'] = self::sanitize_components( wp_unslash( $_POST['default_included_components'] ?? array() ) );
@@ -654,11 +657,17 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $cfg['charm_egp_step'] = max( 10, min( 500, (int) ( $_POST['charm_egp_step'] ?? 50 ) ) );
             $rs = sanitize_text_field( wp_unslash( $_POST['charm_preview_samples'] ?? '40,70,80,100,113,250,500,1000,2386' ) );
             $cfg['charm_preview_samples'] = '' !== trim( $rs ) ? $rs : '40,70,80,100,113,250,500,1000,2386';
+            $cm = sanitize_key( wp_unslash( $_POST['charm_pricing_mode'] ?? 'tier_aware' ) );
+            $am = array_merge( array( 'nearest_int' => '', 'charm_9' => '', 'charm_7' => '', 'tier_aware' => '', 'prestige_round' => '' ), self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ) );
+            $cfg['charm_pricing_mode'] = isset( $am[ $cm ] ) ? $cm : 'tier_aware';
+            }
+            if ( 'all' === $sec || 'charm_rules' === $sec ) {
             $rc = isset( $_POST['charm_custom_rules'] ) && is_array( $_POST['charm_custom_rules'] ) ? wp_unslash( $_POST['charm_custom_rules'] ) : array();
             $cfg['charm_custom_rules'] = self::sanitize_custom_charm_rules( $rc );
-            $cm = sanitize_key( wp_unslash( $_POST['charm_pricing_mode'] ?? 'tier_aware' ) );
-            $am = array_merge( array( 'nearest_int' => '', 'charm_9' => '', 'charm_7' => '', 'tier_aware' => '', 'prestige_round' => '' ), $cfg['charm_custom_rules'] );
-            $cfg['charm_pricing_mode'] = isset( $am[ $cm ] ) ? $cm : 'tier_aware';
+            $am_check = array_merge( array( 'nearest_int' => '', 'charm_9' => '', 'charm_7' => '', 'tier_aware' => '', 'prestige_round' => '' ), $cfg['charm_custom_rules'] );
+            if ( ! isset( $am_check[ $cfg['charm_pricing_mode'] ?? 'tier_aware' ] ) ) { $cfg['charm_pricing_mode'] = 'tier_aware'; }
+            }
+            if ( 'all' === $sec || 'dimensions' === $sec ) {
             $new_dims = array();
             $raw_dims = isset( $_POST['dim_mode'] ) && is_array( $_POST['dim_mode'] ) ? wp_unslash( $_POST['dim_mode'] ) : array();
             $raw_inc = isset( $_POST['dim_inc'] ) && is_array( $_POST['dim_inc'] ) ? wp_unslash( $_POST['dim_inc'] ) : array();
@@ -669,21 +678,25 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 $new_dims[ $dk ] = array( 'mode' => $dv, 'included_components' => self::sanitize_components( $raw_inc[ $dk ] ?? array() ) );
             }
             $cfg['dimension_rules'] = $new_dims;
+            }
             update_option( self::OPTION_KEY, $cfg, false );
-            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-composition', 'saved' => '1' ), admin_url( 'edit.php' ) ) ); exit;
+            wp_safe_redirect( add_query_arg( array( 'post_type' => self::POST_TYPE, 'page' => 'mad4b-tour-cost-composition', 'saved' => $sec ), admin_url( 'edit.php' ) ) ); exit;
         }
         public static function render_admin_page() {
             if ( ! self::manageable() ) { wp_die( 'Forbidden' ); }
             $cfg = self::get_settings(); $audit = self::audit_cost_source_registry(); $modes = self::modes(); $cats = self::component_catalog();
             echo '<div class="wrap"><h1>Tour Cost Composition &amp; Component Rules</h1>';
-            if ( isset( $_GET['saved'] ) ) { echo '<div class="notice notice-success"><p>Cost composition settings saved.</p></div>'; }
+            if ( isset( $_GET['saved'] ) ) { $sl = array( 'global' => 'Global Defaults & Policy Guards', 'dimensions' => 'Dimension Rules', 'charm_rules' => 'Custom Charm Strategies', 'all' => 'Cost Composition Settings' ); $sk = sanitize_key( wp_unslash( $_GET['saved'] ) ); echo '<div class="notice notice-success"><p>Saved: <strong>' . esc_html( $sl[ $sk ] ?? 'Settings' ) . '</strong>.</p></div>'; }
             if ( isset( $_GET['refreshed'] ) ) { echo '<div class="notice notice-success"><p>Refreshed ' . (int) $_GET['refreshed'] . ' stale cost source mapping(s).</p></div>'; }
             echo '<div class="notice ' . ( ( $audit['stale_count'] > 0 || $audit['error_count'] > 0 ) ? 'notice-warning' : 'notice-info' ) . '"><p><strong>Cost Source Registry Health:</strong> Valid: ' . (int) $audit['valid_count'] . ' | Stale schema fingerprint: <strong>' . (int) $audit['stale_count'] . '</strong> | Errors: ' . (int) $audit['error_count'] . '</p>';
             if ( $audit['stale_count'] > 0 ) {
                 echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-bottom:8px;"><input type="hidden" name="action" value="mad4b_tour_cost_registry_refresh" />';
                 wp_nonce_field( self::NONCE_REFRESH ); submit_button( 'Refresh Stale Schema Fingerprints Now', 'primary', 'submit', false ); echo '</form>';
             }
-            echo '</div><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_composition_save" />';
+            echo '</div>';
+            echo '<h2 class="nav-tab-wrapper" style="margin:14px 0 18px;"><a href="#sec-global" class="nav-tab nav-tab-active">1. Global Defaults</a><a href="#sec-dimensions" class="nav-tab">2. Dimension Rules</a><a href="#sec-matrix" class="nav-tab">3. Charm Preview</a><a href="#sec-charm-rules" class="nav-tab">4. Custom Charm Rules</a></h2>';
+            echo '<div id="sec-global" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;">';
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_composition_save" /><input type="hidden" name="save_section" value="global" />';
             wp_nonce_field( self::NONCE_SAVE );
             echo '<h2>1. Global Defaults &amp; Policy Guards</h2><table class="form-table"><tbody><tr><th>Default Composition Mode</th><td><select name="default_mode">';
             foreach ( $modes as $k => $lbl ) { echo '<option value="' . esc_attr( $k ) . '" ' . selected( $cfg['default_mode'], $k, false ) . '>' . esc_html( $lbl ) . '</option>'; }
@@ -710,7 +723,12 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             foreach ( self::charm_modes() as $cmk => $cmlbl ) { echo '<option value="' . esc_attr( $cmk ) . '" ' . selected( $cpm, $cmk, false ) . '>' . esc_html( $cmlbl ) . '</option>'; }
             echo '</select> &nbsp; EGP Step: <input type="number" min="10" max="500" step="10" class="small-text" name="charm_egp_step" value="' . $ces . '" /> &nbsp; <label><input type="checkbox" name="charm_respect_min_floor" value="1" ' . checked( ! empty( $cfg['charm_respect_min_floor'] ), true, false ) . ' /> Never drop below min floor margin</label></p>';
             echo '<p style="margin-top:6px;">Preview Samples: <input type="text" class="regular-text" name="charm_preview_samples" value="' . esc_attr( $cps ) . '" /> <span class="description">Save to update conversion grid.</span></p></td></tr></tbody></table>';
-            echo '<h2>2. Dimension Rules (Tour Mode &amp; Tour Types)</h2><table class="widefat striped"><thead><tr><th>Dimension</th><th>Composition Mode</th><th>Included in Base Cost</th></tr></thead><tbody>';
+            submit_button( 'Save Global Defaults', 'primary', 'submit', false );
+            echo '</form></div>';
+            echo '<div id="sec-dimensions" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;">';
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_composition_save" /><input type="hidden" name="save_section" value="dimensions" />';
+            wp_nonce_field( self::NONCE_SAVE );
+            echo '<h2>2. Dimension Rules (Tour Mode &amp; Tour Types)</h2><p class="description">Leave a row on <em>Inherit Global</em> to disable its override, or click <strong>Reset</strong>.</p><table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>Dimension</th><th>Composition Mode</th><th>Included in Base Cost</th><th>Action</th></tr></thead><tbody>';
             $dim_keys = array( 'tour_mode:activity' => 'Tour Mode: Activity', 'tour_mode:package' => 'Tour Mode: Package', 'tour_mode:combined' => 'Tour Mode: Combined' );
             $terms = get_terms( array( 'taxonomy' => 'tour-types', 'hide_empty' => false ) );
             if ( ! is_wp_error( $terms ) ) { foreach ( $terms as $t ) { $dim_keys[ 'tour_type:' . $t->slug ] = 'Tour Type: ' . $t->name; } }
@@ -720,9 +738,12 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 foreach ( $modes as $mk => $mlbl ) { echo '<option value="' . esc_attr( $mk ) . '" ' . selected( $cur['mode'] ?? '', $mk, false ) . '>' . esc_html( $mk ) . '</option>'; }
                 echo '</select></td><td>';
                 foreach ( $cats as $ck => $clbl ) { echo '<label style="margin-right:10px;"><input type="checkbox" name="dim_inc[' . esc_attr( $dk ) . '][]" value="' . esc_attr( $ck ) . '" ' . checked( in_array( $ck, (array) ( $cur['included_components'] ?? array() ), true ), true, false ) . ' /> ' . esc_html( $ck ) . '</label>'; }
-                echo '</td></tr>';
+                echo '</td><td><button type="button" class="button button-small" onclick="var tr=this.closest(\'tr\');tr.querySelector(\'select\').value=\'\';tr.querySelectorAll(\'input[type=checkbox]\').forEach(function(c){c.checked=false;});">Reset</button></td></tr>';
             }
             echo '</tbody></table>';
+            submit_button( 'Save Dimension Rules', 'primary', 'submit', false );
+            echo '</form></div>';
+            echo '<div id="sec-matrix" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;">';
             $am = self::charm_modes();
             $sv = array_values( array_filter( array_map( 'floatval', preg_split( '/[\s,;]+/', $cps ) ), function( $v ) { return $v > 0; } ) );
             if ( empty( $sv ) ) { $sv = array( 40, 70, 80, 100, 113, 250, 500, 1000, 2386 ); }
@@ -748,9 +769,13 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             echo '</tbody></table></div>';
             $crules = array_values( self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ) );
             $crules[] = array( 'slug' => '', 'label' => '', 'mode_type' => 'ending', 'step' => 10, 'ending' => 9, 'currency' => 'ALL', 'min_amount' => 0, 'max_amount' => 0, 'enabled' => true );
-            echo '<h2 style="margin-top:24px;">4. Dynamic Custom Charm Strategies (Growth Registry)</h2>';
+            echo '</div>';
+            echo '<div id="sec-charm-rules" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;">';
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_composition_save" /><input type="hidden" name="save_section" value="charm_rules" />';
+            wp_nonce_field( self::NONCE_SAVE );
+            echo '<h2>4. Dynamic Custom Charm Strategies (Growth Registry)</h2>';
             echo '<p class="description">Add custom rules without code changes (they auto-register in global dropdown, tour metabox &amp; matrix). Developers can also hook <code>mad4b_charm_pricing_modes</code> &amp; <code>mad4b_charm_pricing_apply_custom</code>.</p>';
-            echo '<table class="widefat striped"><thead><tr><th>On</th><th>Slug</th><th>Label</th><th>Type</th><th>Step</th><th>Ending</th><th>Cur</th><th>Min</th><th>Max</th><th></th></tr></thead><tbody>';
+            echo '<table id="mad4b-charm-rules-tbl" class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Slug</th><th>Label</th><th>Type</th><th>Step</th><th>Ending</th><th>Cur</th><th>Min</th><th>Max</th><th>Action</th></tr></thead><tbody>';
             foreach ( $crules as $i => $cr ) {
                 echo '<tr><td><input type="checkbox" name="charm_custom_rules[' . $i . '][enabled]" value="1" ' . checked( ! empty( $cr['enabled'] ), true, false ) . ' /></td>';
                 echo '<td><input type="text" style="width:110px;" name="charm_custom_rules[' . $i . '][slug]" value="' . esc_attr( $cr['slug'] ) . '" placeholder="luxury_95" /></td>';
@@ -764,7 +789,11 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 echo '<td><button type="button" class="button link-delete" onclick="this.closest(\'tr\').remove();">Remove</button></td></tr>';
             }
             echo '</tbody></table>';
-            submit_button( 'Save Composition Rules' ); echo '</form></div>';
+            echo '<p style="margin:8px 0 12px;"><button type="button" class="button" id="mad4b-add-charm-rule">+ Add New Charm Rule</button> <span class="description">Click <strong>Save Custom Charm Rules</strong> after adding, editing, or removing rows.</span></p>';
+            submit_button( 'Save Custom Charm Rules', 'primary', 'submit', false );
+            echo '</form></div>';
+            echo '<script>(function(){var btn=document.getElementById("mad4b-add-charm-rule"),tbl=document.getElementById("mad4b-charm-rules-tbl");if(!btn||!tbl)return;btn.addEventListener("click",function(){var tb=tbl.tBodies[0],rows=tb.rows,idx=rows.length,tr=rows[rows.length-1].cloneNode(true);tr.querySelectorAll("input,select").forEach(function(el){if(el.name){el.name=el.name.replace(/charm_custom_rules\[\d+\]/,"charm_custom_rules["+idx+"]");}if(el.type==="checkbox"){el.checked=true;}else if(el.tagName==="SELECT"){el.selectedIndex=0;}else if(el.type==="text"){el.value=el.name.indexOf("[currency]")!==-1?"ALL":"";}});tb.appendChild(tr);});})();</script>';
+            echo '</div>';
         }
         public static function wp_cli_command( $args, $assoc_args ) {
             $sub = (string) ( $args[0] ?? 'audit' );
