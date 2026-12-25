@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.0.0';
+        public const VERSION = '1.1.0';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -23,7 +23,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 'top_sections'    => isset($raw['top_sections']) ? max(1, min(5, (int) $raw['top_sections'])) : 2,
                 'max_file_bytes'  => isset($raw['max_file_bytes']) ? max(10000, min(300000, (int) $raw['max_file_bytes'])) : 120000,
                 'max_total_bytes' => isset($raw['max_total_bytes']) ? max(20000, min(400000, (int) $raw['max_total_bytes'])) : 180000,
-                'max_templates'   => isset($raw['max_templates']) ? max(1, min(12, (int) $raw['max_templates'])) : 8,
+                'max_templates'   => isset($raw['max_templates']) ? max(1, min(12, (int) $raw['max_templates'])) : 3,
             ];
         }
 
@@ -71,6 +71,15 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                     if ($tid > 0) {
                         $found[] = ['id' => $tid, 'type' => 'elementor_library'];
                     }
+                } elseif ($wt === 'shortcode' && !empty($s['shortcode']) && is_string($s['shortcode'])) {
+                    if (preg_match_all('/\[elementor-template\s+id=["\']?(\d+)["\']?\]/i', $s['shortcode'], $m)) {
+                        foreach ($m[1] as $raw_tid) {
+                            $tid = (int) $raw_tid;
+                            if ($tid > 0) {
+                                $found[] = ['id' => $tid, 'type' => 'elementor_library'];
+                            }
+                        }
+                    }
                 } elseif ($wt === 'jet-listing-grid') {
                     // JetEngine historically stores this key as "lisitng_id"
                     $raw_lid = $s['lisitng_id'] ?? ($s['listing_id'] ?? 0);
@@ -101,7 +110,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 return [];
             }
             $hash = substr(hash('sha256', $raw . '|' . $policy['top_sections'] . '|' . $policy['max_templates']), 0, 16);
-            $cache_key = 'mad4b_atf_css_map_v1_' . $front_id . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $lang);
+            $cache_key = 'mad4b_atf_css_map_v2_' . $front_id . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $lang);
             $cached = get_transient($cache_key);
             if (is_array($cached) && ($cached['hash'] ?? '') === $hash && isset($cached['ids']) && is_array($cached['ids'])) {
                 return array_map('intval', $cached['ids']);
@@ -120,25 +129,40 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
             $seen = [$front_id => true];
             $ordered = [];
 
-            // BFS depth-1 expansion so embedded section templates (e.g. Top Cities section -> Listing card) are discovered automatically
-            for ($i = 0; $i < count($queue) && count($ordered) < $policy['max_templates']; $i++) {
-                $ref = $queue[$i];
+            // DFS depth-1 expansion in strict DOM order so Hero -> Top Cities section -> Listing card stay prioritized above the fold
+            $visit = function (array $ref) use (&$visit, &$seen, &$ordered, $lang, $policy): void {
+                if (count($ordered) >= $policy['max_templates']) {
+                    return;
+                }
                 $mapped = (int) apply_filters('wpml_object_id', $ref['id'], $ref['type'], true, $lang);
                 $tid = $mapped > 0 ? $mapped : (int) $ref['id'];
                 if ($tid <= 0 || isset($seen[$tid])) {
-                    continue;
+                    return;
                 }
                 $seen[$tid] = true;
                 $ordered[] = $tid;
 
-                if ($ref['type'] === 'elementor_library') {
+                if ($ref['type'] === 'elementor_library' && count($ordered) < $policy['max_templates']) {
                     $sub_raw = (string) get_post_meta($tid, '_elementor_data', true);
                     if ($sub_raw !== '') {
                         $sub_data = json_decode($sub_raw, true);
                         if (is_array($sub_data)) {
-                            self::extract_refs($sub_data, $queue, 0);
+                            $sub_refs = [];
+                            self::extract_refs($sub_data, $sub_refs, 0);
+                            foreach ($sub_refs as $sref) {
+                                $visit($sref);
+                                if (count($ordered) >= $policy['max_templates']) {
+                                    break;
+                                }
+                            }
                         }
                     }
+                }
+            };
+            foreach ($queue as $qref) {
+                $visit($qref);
+                if (count($ordered) >= $policy['max_templates']) {
+                    break;
                 }
             }
 
@@ -210,7 +234,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
             if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->options)) {
                 return;
             }
-            $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mad4b_atf_css_map_v1_%' OR option_name LIKE '_transient_timeout_mad4b_atf_css_map_v1_%'");
+            $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mad4b_atf_css_map_v2_%' OR option_name LIKE '_transient_timeout_mad4b_atf_css_map_v2_%'");
         }
 
         public static function boot(): void {
