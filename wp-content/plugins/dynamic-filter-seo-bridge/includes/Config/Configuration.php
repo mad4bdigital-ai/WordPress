@@ -114,7 +114,7 @@ final class Configuration {
         $out['min_content_chars'] = $this->boundedInt( $input['min_content_chars'] ?? $d['min_content_chars'], 0, 10000 );
         $canonical = $this->cleanKey( $input['canonical_mode'] ?? $d['canonical_mode'] );
         $out['canonical_mode'] = in_array( $canonical, array( 'filtered', 'archive' ), true ) ? $canonical : 'filtered';
-        $out['publication_max_urls'] = $this->boundedInt( $input['publication_max_urls'] ?? $d['publication_max_urls'], 1, 500 );
+        $out['publication_max_urls'] = $this->boundedInt( $input['publication_max_urls'] ?? $d['publication_max_urls'], 1, 50000 );
         $out['publication_cache_ttl'] = $this->boundedInt( $input['publication_cache_ttl'] ?? $d['publication_cache_ttl'], 300, 86400 );
         $out['diagnostics_enabled'] = $this->boolValue( $input, 'diagnostics_enabled', $d['diagnostics_enabled'] );
         $out['log_decisions'] = $this->boolValue( $input, 'log_decisions', $d['log_decisions'] );
