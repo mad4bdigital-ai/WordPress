@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.11.0
+ * Version: 1.12.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.11.0';
+        public const VERSION = '1.12.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -197,10 +197,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
                 'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
                 'e-popup',
-                'widget-animated-headline', 'widget-call-to-action', 
+                'widget-call-to-action', 
                 'e-transitions', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
-                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover',
+                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -304,30 +304,32 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * DB-configurable via mad4b_perf_content_visibility_v1 (enabled, skip_top_sections, intrinsic_height).
          */
         public static function emit_below_fold_content_visibility(): void {
-            if (!self::is_localized_front_page()) {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
                 return;
             }
-            $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
-            if (is_array($cfg) && array_key_exists('enabled', $cfg) && !$cfg['enabled']) {
-                return;
-            }
-            $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(5, (int) $cfg['skip_top_sections']) : 6;
-            $nth  = $skip + 1;
-            $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
-            echo '<style id="mad4b-cv-below-fold-v1">'
-                . '[data-elementor-type="wp-page"] .jet-listing-grid__item{contain:layout style;}'
-                . '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}'
-                . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
-                . '[data-elementor-type="footer"]'
-                . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
-                . '[data-elementor-type="wp-page"] .swiper-wrapper > .swiper-slide:nth-child(n+5)'
-                . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
-                . '.jet-listing-grid__slider.swiper:not(.swiper-initialized){overflow:hidden;}'
+            $global_guards = '.jet-listing-grid__slider.swiper:not(.swiper-initialized){overflow:hidden;}'
                 . '.jet-listing-grid__slider.swiper:not(.swiper-initialized)>.swiper-wrapper{flex-wrap:nowrap;}'
+                . '.jet-listing-grid__slider.swiper .jet-listing-grid__items{contain:layout style;}'
                 . '.elementor-widget-template{contain:layout style;}'
-                . '.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]{contain:layout style;min-height:1px;}'
-                . '[data-elementor-type="wp-page"]>[data-elementor-type="section"],[data-elementor-type="wp-page"] .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}'
-                . "</style>\n";
+                . '.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]{contain:layout style;min-height:1px;}';
+            $css = $global_guards;
+            if (self::is_localized_front_page()) {
+                $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
+                if (!is_array($cfg) || !array_key_exists('enabled', $cfg) || $cfg['enabled']) {
+                    $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(5, (int) $cfg['skip_top_sections']) : 6;
+                    $nth  = $skip + 1;
+                    $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
+                    $css .= '[data-elementor-type="wp-page"] .jet-listing-grid__item{contain:layout style;}'
+                        . '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}'
+                        . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
+                        . '[data-elementor-type="footer"]'
+                        . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
+                        . '[data-elementor-type="wp-page"] .swiper-wrapper > .swiper-slide:nth-child(n+5)'
+                        . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
+                        . '[data-elementor-type="wp-page"]>[data-elementor-type="section"],[data-elementor-type="wp-page"] .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}';
+                }
+            }
+            echo '<style id="mad4b-cv-below-fold-v1">' . $css . "</style>\n";
         }
 
 
