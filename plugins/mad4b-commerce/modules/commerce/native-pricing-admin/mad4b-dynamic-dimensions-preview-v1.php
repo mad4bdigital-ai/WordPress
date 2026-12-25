@@ -18,7 +18,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
             || ($v['sequence'] ?? []) !== ['tour_type','package_level'])
             return new WP_Error('dimension_policy_not_configured');
         $rows = $v['type_rules'] ?? null;
-        if (!is_array($rows) || !$rows || count($rows) > 40)
+        if (!is_array($rows) || !$rows || count($rows) > 200)
             return new WP_Error('dimension_type_rules_invalid');
         $map = [];
         foreach ($rows as $r) {
@@ -99,8 +99,25 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         if (is_wp_error($resolvedPackage)) return $resolvedPackage;
         $package = $resolvedPackage;
         $matching = [];
+        $canon_rules = [];
+        foreach ($cfg['rules'] as $rid => $rrow) {
+            $canon_id = (int)apply_filters('wpml_object_id', (int)$rid, 'tour-types', false, 'en');
+            if ($canon_id > 0 && !isset($canon_rules[$canon_id])) {
+                $canon_rules[$canon_id] = $rrow;
+            }
+        }
         foreach (self::raw_terms($tour,'tour-types') as $term_id) {
-            if (isset($cfg['rules'][$term_id])) $matching[$term_id] = $cfg['rules'][$term_id];
+            if (isset($cfg['rules'][$term_id])) {
+                $matching[$term_id] = $cfg['rules'][$term_id];
+            } else {
+                $canon_tid = (int)apply_filters('wpml_object_id', (int)$term_id, 'tour-types', false, 'en');
+                if ($canon_tid > 0 && isset($canon_rules[$canon_tid])) {
+                    $resolved_row = $canon_rules[$canon_tid];
+                    $resolved_row['term_id'] = (int)$term_id;
+                    $resolved_row['resolved_via_wpml'] = true;
+                    $matching[$term_id] = $resolved_row;
+                }
+            }
         }
         if (!$matching) {
             return new WP_Error('dimension_tour_type_not_priced');
@@ -156,12 +173,20 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         $pkg_rules = (is_array($raw_dim) && !empty($raw_dim['package_rules']) && is_array($raw_dim['package_rules'])) ? $raw_dim['package_rules'] : [];
         if ($pkg_rules) {
             $matched_inc = 0.0;
+            $pkg_canon = (int)apply_filters('wpml_object_id', $package, 'package_levels', false, 'en');
             foreach ($pkg_rules as $pr) {
                 if (!is_array($pr) || empty($pr['enabled'])) continue;
                 $ptid = (int)($pr['term_id'] ?? 0);
                 if ($ptid === $package || $ptid === $requestedPackage) {
                     $matched_inc = max(0.0, min(300.0, (float)($pr['increase_percent'] ?? 0)));
                     break;
+                }
+                if ($pkg_canon > 0) {
+                    $pr_canon = (int)apply_filters('wpml_object_id', $ptid, 'package_levels', false, 'en');
+                    if ($pr_canon === $pkg_canon) {
+                        $matched_inc = max(0.0, min(300.0, (float)($pr['increase_percent'] ?? 0)));
+                        break;
+                    }
                 }
             }
             $native = ['percent' => round(100.0 + $matched_inc, 4), 'adjusted_amount' => round($classified * (1 + $matched_inc / 100), 2)];
@@ -316,6 +341,88 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         }
         return $out;
     }
+    /**
+     * Expand enabled rule rows so every existing WPML sibling term across active languages
+     * inherits the canonical rule unless an explicit sibling entry already exists.
+     *
+     * @param array $rows Rule rows for a taxonomy.
+     * @param string $taxonomy Taxonomy slug (tour-types|package_levels).
+     * @param bool $changed Set true when any sibling row is added.
+     * @return array
+     */
+    public static function expand_rule_rows_wpml(array $rows, string $taxonomy, bool &$changed = false): array {
+        $by_id = [];
+        foreach ($rows as $r) {
+            if (!is_array($r)) continue;
+            $tid = (int)($r['term_id'] ?? 0);
+            if ($tid > 0) $by_id[$tid] = $r;
+        }
+        $out = array_values($rows);
+        foreach ($rows as $r) {
+            if (!is_array($r) || empty($r['enabled'])) continue;
+            $tid = (int)($r['term_id'] ?? 0);
+            if ($tid <= 0) continue;
+            $siblings = self::expand_wpml_siblings($tid, $taxonomy);
+            foreach ($siblings as $lang => $sid) {
+                $sid = (int)$sid;
+                if ($sid <= 0 || isset($by_id[$sid])) continue;
+                $clone = $r;
+                $clone['term_id'] = $sid;
+                $clone['auto_linked_from'] = $tid;
+                $clone['auto_linked_lang'] = strtoupper((string)$lang);
+                $out[] = $clone;
+                $by_id[$sid] = $clone;
+                $changed = true;
+                if (count($out) >= 200) return $out;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Guard filter on pre_update_option_mad4b_dynamic_dimension_markup_v1.
+     * Prevents unlinked WPML gaps from being written by UI, REST, Sheet sync, WP-CLI, or MCP.
+     */
+    public static function auto_expand_option_wpml_siblings($value, $old_value = null) {
+        if (!is_array($value) || !has_filter('wpml_element_trid')) return $value;
+        static $busy = false;
+        if ($busy) return $value;
+        $busy = true;
+        try {
+            $changed = false;
+            if (isset($value['type_rules']) && is_array($value['type_rules'])) {
+                $value['type_rules'] = self::expand_rule_rows_wpml($value['type_rules'], 'tour-types', $changed);
+            }
+            if (isset($value['package_rules']) && is_array($value['package_rules'])) {
+                $value['package_rules'] = self::expand_rule_rows_wpml($value['package_rules'], 'package_levels', $changed);
+            }
+            if ($changed) {
+                $value['wpml_auto_expanded_at'] = gmdate('c');
+            }
+        } finally {
+            $busy = false;
+        }
+        return $value;
+    }
+
+    /**
+     * Self-heal when a new WPML translation term is created/linked for tour-types or package_levels.
+     */
+    public static function heal_on_term_change(int $term_id, int $tt_id = 0, string $taxonomy = ''): void {
+        if (!in_array($taxonomy, ['tour-types', 'package_levels'], true)) return;
+        $opt = get_option(self::OPTION, []);
+        if (!is_array($opt) || empty($opt['enabled'])) return;
+        $changed = false;
+        $key = ($taxonomy === 'tour-types') ? 'type_rules' : 'package_rules';
+        if (!isset($opt[$key]) || !is_array($opt[$key])) return;
+        $expanded = self::expand_rule_rows_wpml($opt[$key], $taxonomy, $changed);
+        if ($changed) {
+            $opt[$key] = $expanded;
+            $opt['wpml_auto_expanded_at'] = gmdate('c');
+            update_option(self::OPTION, $opt, false);
+        }
+    }
+
     public static function audit_wpml_dimension_parity(): array {
         $langs = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
         $active_langs = is_array($langs) ? array_map('strtolower', array_keys($langs)) : [];
@@ -682,4 +789,8 @@ add_action('rest_api_init',['MAD4B_Dynamic_Dimensions_V1','route']);
 add_action('admin_menu',['MAD4B_Dynamic_Dimensions_V1','menu'],120);
 add_action('mad4b/pricing-lab/before-root', static function() { MAD4B_Dynamic_Dimensions_V1::render_unified_summary_card('pricing-lab'); });
 add_action('mad4b/policy-bindings/before-root', static function() { MAD4B_Dynamic_Dimensions_V1::render_unified_summary_card('policy-bindings'); });
+add_action('mad4b/pricing-workspace/before-cards', static function() { MAD4B_Dynamic_Dimensions_V1::render_unified_summary_card('overview'); });
+add_filter('pre_update_option_' . MAD4B_Dynamic_Dimensions_V1::OPTION, ['MAD4B_Dynamic_Dimensions_V1', 'auto_expand_option_wpml_siblings'], 10, 2);
+add_action('created_term', ['MAD4B_Dynamic_Dimensions_V1', 'heal_on_term_change'], 20, 3);
+add_action('edited_term', ['MAD4B_Dynamic_Dimensions_V1', 'heal_on_term_change'], 20, 3);
 }
