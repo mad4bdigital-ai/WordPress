@@ -255,6 +255,34 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 'reasons'                      => $reasons,
             );
         }
+        public static function render_governance_banner( int $tour_id = 0, bool $compact = false ): void {
+            $g = self::resolve_mode_governance( $tour_id );
+            $pill = static function( bool $on, string $on_lbl = 'ON', string $off_lbl = 'OFF' ): string {
+                return $on
+                    ? '<span style="padding:1px 7px;border-radius:10px;background:#d1fae5;color:#065f46;font-weight:600;font-size:11px;">' . esc_html( $on_lbl ) . '</span>'
+                    : '<span style="padding:1px 7px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;font-size:11px;">' . esc_html( $off_lbl ) . '</span>';
+            };
+            $chain = ! empty( $g['effective_chain'] ) ? implode( ' &rarr; ', $g['effective_chain'] ) : 'none (unavailable)';
+            $comp_url = admin_url( 'edit.php?post_type=' . self::POST_TYPE . '&page=mad4b-tour-cost-composition' );
+            $jet_url  = admin_url( 'admin.php?page=calculate-booking-price' );
+            $style = $compact
+                ? 'background:#f6f7f7;border:1px solid #dcdcde;border-left:3px solid #2271b1;padding:8px 10px;margin:8px 0 10px;font-size:12px;line-height:1.6;'
+                : 'background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:10px 14px;margin:10px 0 14px;font-size:12.5px;line-height:1.6;';
+            echo '<div style="' . $style . '">';
+            echo '<strong>Pricing Mode Governance</strong> &nbsp;|&nbsp; JetEngine <code>display_tours_pricing_section</code>: ' . $pill( (bool) $g['tour_rates_section_visible'], 'VISIBLE', 'HIDDEN' );
+            echo ' &nbsp;|&nbsp; Tour Rates: ' . $pill( (bool) $g['tour_rates_enabled'] );
+            echo ' &nbsp;|&nbsp; Cost-Based: ' . $pill( (bool) $g['cost_based_enabled'] );
+            echo ' &nbsp;|&nbsp; Start Price Fallback: ' . $pill( (bool) $g['start_price_fallback_enabled'] );
+            echo ' &nbsp;|&nbsp; Per-Tour Override: ' . $pill( (bool) $g['override_allowed'], 'ALLOWED', 'LOCKED' );
+            echo '<br/>Link Policy: <code>' . esc_html( (string) $g['tour_rates_visibility_link'] ) . '</code> &nbsp;|&nbsp; Effective Chain: <code>' . esc_html( $chain ) . '</code>';
+            if ( $tour_id > 0 && 'inherit' !== $g['tour_override'] ) {
+                echo ' &nbsp;|&nbsp; Tour Override: <code>' . esc_html( (string) $g['tour_override'] ) . '</code>';
+            }
+            if ( ! $compact ) {
+                echo ' &nbsp;|&nbsp; <a href="' . esc_url( $comp_url ) . '">Edit Governance</a> &middot; <a href="' . esc_url( $jet_url ) . '">JetEngine Toggle</a>';
+            }
+            echo '</div>';
+        }
         public static function resolve_source_weights( int $tour_id ): array {
             $cfg = self::get_settings();
             $mode = (string) get_post_meta( $tour_id, 'tour_mode', true );
@@ -661,7 +689,9 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $vehicles = get_terms( array( 'taxonomy' => 'transport-vehicle-types', 'hide_empty' => false ) );
             $has_c_ovr = ( '' !== $pmode && 'inherit' !== $pmode ) || ( '' !== (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true ) && 'inherit' !== (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true ) ) || ( '' !== (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true ) && 'inherit' !== (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true ) ) || '' !== $bcost;
             $c_badge = $has_c_ovr ? '<span style="padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;font-weight:600;">Custom Override</span>' : '<span style="padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1e3a8a;font-weight:600;">Inheriting Global / Dimension</span>';
-            echo '<p><strong>Effective mode:</strong> <code>' . esc_html( $eff['mode'] ) . '</code> (layer: <code>' . esc_html( $eff['source_layer'] ) . '</code>) &nbsp;|&nbsp; ' . $c_badge . ' &nbsp;|&nbsp; <a href="' . esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE . '&page=mad4b-tour-cost-composition' ) ) . '">Global Composition Rules</a></p><table class="form-table"><tbody>';
+            echo '<p><strong>Effective mode:</strong> <code>' . esc_html( $eff['mode'] ) . '</code> (layer: <code>' . esc_html( $eff['source_layer'] ) . '</code>) &nbsp;|&nbsp; ' . $c_badge . ' &nbsp;|&nbsp; <a href="' . esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE . '&page=mad4b-tour-cost-composition' ) ) . '">Global Composition Rules</a></p>';
+            self::render_governance_banner( (int) $post->ID, true );
+            echo '<table class="form-table"><tbody>';
             echo '<tr><th>Composition Mode</th><td><select name="' . self::META_MODE . '"><option value="inherit"' . selected( '' === $pmode || 'inherit' === $pmode, true, false ) . '>Inherit (Dimensions / Global)</option>';
             foreach ( self::modes() as $k => $lbl ) { echo '<option value="' . esc_attr( $k ) . '" ' . selected( $pmode, $k, false ) . '>' . esc_html( $lbl ) . '</option>'; }
             echo '</select></td></tr><tr><th>Included in Base Cost</th><td><input type="hidden" name="' . self::META_INCLUDED . '_present" value="1" />';
@@ -671,7 +701,10 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( ! is_wp_error( $vehicles ) ) { foreach ( $vehicles as $vt ) { echo '<option value="' . (int) $vt->term_id . '" ' . selected( $bterm, (int) $vt->term_id, false ) . '>' . esc_html( $vt->name ) . '</option>'; } }
             echo '</select> &nbsp; Explicit Baseline Cost (USD): <input type="number" step="0.01" min="0" class="small-text" name="' . self::META_BASELINE_COST . '" value="' . esc_attr( $bcost ) . '" /></td></tr>';
             $sovr = (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true );
-            echo '<tr><th>Tour Rates vs Dynamic Cost</th><td><select name="' . self::META_SOURCE_OVR . '"><option value="inherit"' . selected( '' === $sovr || 'inherit' === $sovr, true, false ) . '>Inherit Global Weights &amp; Guard</option><option value="prefer_tour_rates"' . selected( $sovr, 'prefer_tour_rates', false ) . '>Prefer Active Tour Rates</option><option value="prefer_dynamic_cost"' . selected( $sovr, 'prefer_dynamic_cost', false ) . '>Prefer Dynamic Cost (tour_start_cost)</option><option value="enforce_cost_floor"' . selected( $sovr, 'enforce_cost_floor', false ) . '>Enforce Cost Margin Floor</option><option value="force_tour_rates_on"' . selected( $sovr, 'force_tour_rates_on', false ) . '>Override ON — Force Tour Rates Enabled</option><option value="force_tour_rates_off"' . selected( $sovr, 'force_tour_rates_off', false ) . '>Override OFF — Disable Tour Rates (Use Cost/Start)</option></select></td></tr>';
+            $gov_post = self::resolve_mode_governance( (int) $post->ID );
+            $ovr_disabled = empty( $gov_post['override_allowed'] ) ? ' disabled="disabled"' : '';
+            $ovr_note = empty( $gov_post['override_allowed'] ) ? ' <span style="color:#991b1b;font-weight:600;">Locked by company policy (Per-Tour Override OFF).</span>' : '';
+            echo '<tr><th>Tour Rates vs Dynamic Cost</th><td><select name="' . self::META_SOURCE_OVR . '"' . $ovr_disabled . '><option value="inherit"' . selected( '' === $sovr || 'inherit' === $sovr, true, false ) . '>Inherit Global Weights &amp; Guard</option><option value="prefer_tour_rates"' . selected( $sovr, 'prefer_tour_rates', false ) . '>Prefer Active Tour Rates</option><option value="prefer_dynamic_cost"' . selected( $sovr, 'prefer_dynamic_cost', false ) . '>Prefer Dynamic Cost (tour_start_cost)</option><option value="enforce_cost_floor"' . selected( $sovr, 'enforce_cost_floor', false ) . '>Enforce Cost Margin Floor</option><option value="force_tour_rates_on"' . selected( $sovr, 'force_tour_rates_on', false ) . '>Override ON — Force Tour Rates Enabled</option><option value="force_tour_rates_off"' . selected( $sovr, 'force_tour_rates_off', false ) . '>Override OFF — Disable Tour Rates (Use Cost/Start)</option></select>' . $ovr_note . '</td></tr>';
             $covr = (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true );
             $ceff = self::effective_charm_mode( (int) $post->ID );
             echo '<tr><th>Marketing Charm Rounding</th><td><select name="' . self::META_CHARM_OVR . '"><option value="inherit"' . selected( '' === $covr || 'inherit' === $covr, true, false ) . '>Inherit Global (ON/OFF &amp; Strategy)</option><option value="off"' . selected( $covr, 'off', false ) . '>OFF — Disable Charm Rounding</option>';

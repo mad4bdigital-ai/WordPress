@@ -528,6 +528,11 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-properties', 'parent' => 'mad4b-pricing-ops', 'title' => 'Property Cost Sync · ' . ( ! empty( $p_rep['at'] ) ? ( $p_upd . ' upd / ' . ( $p_err + $p_rev ) . ' alert' ) : 'not run' ), 'href' => $prop_url ) );
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-composition', 'parent' => 'mad4b-pricing-ops', 'title' => 'Cost Composition & Registry · ' . ( $reg_stale > 0 ? $reg_stale . ' stale' : 'OK' ), 'href' => $comp_url ) );
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-policy', 'parent' => 'mad4b-pricing-ops', 'title' => 'Policy Guard: ' . ( $policy_warn ? 'WARNING' : 'SAFE' ), 'href' => $prop_url ) );
+            if ( class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
+                $gov_bar = MAD4B_Tour_Cost_Composition_V1::resolve_mode_governance( 0 );
+                $chain_lbl = ! empty( $gov_bar['effective_chain'] ) ? implode( ' → ', $gov_bar['effective_chain'] ) : 'none';
+                $bar->add_node( array( 'id' => 'mad4b-pricing-ops-source-gov', 'parent' => 'mad4b-pricing-ops', 'title' => 'Sources: ' . $chain_lbl, 'href' => $comp_url ) );
+            }
         }
         private static function render_automation_panel() {
             $cron_on = (bool) get_option( self::CRON_ENABLED_OPTION, false );
