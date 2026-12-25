@@ -775,7 +775,32 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             $actions .= '<input type="hidden" name="action" value="' . esc_attr($cfg['sync_action']) . '" />';
             $actions .= wp_nonce_field($cfg['sync_nonce'], '_wpnonce', true, false);
             $actions .= '<button type="submit" class="button button-small button-primary">Sync Now</button></form>';
+            $saved_all = get_option('mad4b_sheet_sync_config_v1', []);
+            $sc = (is_array($saved_all) && isset($saved_all[$cpt]) && is_array($saved_all[$cpt])) ? $saved_all[$cpt] : [];
+            $cur_sid = (string)($sc['sheet_id'] ?? ($sheets[0]['val'] ?? ''));
+            $cur_tab = (string)($sc['tab_name'] ?? ($tabs[0]['tab'] ?? ''));
+            $cur_gid = (string)($sc['gid'] ?? ($tabs[0]['gid'] ?? ''));
+            $cur_pc  = (string)($sc['price_col'] ?? 'C');
+            $cur_cc  = (string)($sc['currency_col'] ?? 'D');
+            $cur_bc  = (string)($sc['basis_col'] ?? 'E');
+            $edit_form = '<details style="margin-top:6px;"><summary style="cursor:pointer;color:#2271b1;font-weight:600;">&#9998; Edit Config (Sheet / Tab / GID / Fields)</summary>';
+            $edit_form .= '<form method="post" style="background:#f6f7f7;border:1px solid #c3c4c7;padding:10px 12px;margin-top:6px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">';
+            $edit_form .= wp_nonce_field('mad4b_sheet_sync_cfg_save', 'mad4b_sheet_sync_cfg_nonce', true, false);
+            $edit_form .= '<input type="hidden" name="cfg_cpt" value="' . esc_attr($cpt) . '" />';
+            $edit_form .= '<label style="font-size:12px;"><strong>Sheet ID</strong><br><input type="text" name="cfg_sheet_id" value="' . esc_attr($cur_sid) . '" style="width:270px;font-family:monospace;" required /></label>';
+            $edit_form .= '<label style="font-size:12px;"><strong>Tab Name</strong><br><input type="text" name="cfg_tab_name" value="' . esc_attr($cur_tab) . '" style="width:150px;" placeholder="e.g. Tours_Master_Costs" /></label>';
+            $edit_form .= '<label style="font-size:12px;"><strong>Grid ID (gid)</strong><br><input type="text" name="cfg_gid" value="' . esc_attr($cur_gid) . '" style="width:110px;font-family:monospace;" placeholder="e.g. 1444558934" /></label>';
+            if ($cpt === 'tours-and-activities') {
+                $edit_form .= '<label style="font-size:12px;"><strong>Price Col</strong><br><input type="text" name="cfg_price_col" maxlength="3" value="' . esc_attr($cur_pc) . '" style="width:60px;" /></label>';
+                $edit_form .= '<label style="font-size:12px;"><strong>Currency Col</strong><br><input type="text" name="cfg_currency_col" maxlength="3" value="' . esc_attr($cur_cc) . '" style="width:70px;" /></label>';
+                $edit_form .= '<label style="font-size:12px;"><strong>Basis Col</strong><br><input type="text" name="cfg_basis_col" maxlength="3" value="' . esc_attr($cur_bc) . '" style="width:60px;" /></label>';
+            }
+            $edit_form .= '<div style="width:100%;font-size:12px;display:flex;gap:14px;align-items:center;margin-top:4px;">';
+            $edit_form .= '<label><input type="checkbox" name="cfg_apply_posts" value="1" /> Apply these values to all currently bound <code>' . esc_html($cpt) . '</code> posts</label>';
+            $edit_form .= '<button type="submit" class="button button-primary button-small">Save Binding Config</button></div>';
+            $edit_form .= '</form></details>';
             $out .= '<tr><td><code>' . esc_html($cpt) . '</code></td><td>' . $sheet_html . '</td><td>' . $tab_html . '</td><td><small>' . esc_html($cfg['fields']) . '</small></td><td><small>' . $auto_html . '</small></td><td>' . $actions . '</td></tr>';
+            $out .= '<tr><td colspan="6" style="padding:4px 10px 10px;">' . $edit_form . '</td></tr>';
         }
         $out .= '<tr><td><code>units</code>, <code>transportations</code></td><td colspan="5"><em>No Google Sheets cost-sync binding configured yet.</em></td></tr>';
         $out .= '</tbody></table>';
@@ -811,6 +836,61 @@ final class MAD4B_Tour_Pricing_Control_V1 {
                 $notice = '<div class="notice notice-error"><p>' . esc_html($res->get_error_message()) . '</p></div>';
             } else {
                 $notice = '<div class="notice notice-success"><p>Company global profit policy updated.</p></div>';
+            }
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mad4b_sheet_sync_cfg_nonce'])
+            && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_sheet_sync_cfg_nonce'])), 'mad4b_sheet_sync_cfg_save')) {
+            $cpt = sanitize_key(wp_unslash($_POST['cfg_cpt'] ?? ''));
+            $sheet_id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)wp_unslash($_POST['cfg_sheet_id'] ?? ''));
+            $tab_name = sanitize_text_field(wp_unslash($_POST['cfg_tab_name'] ?? ''));
+            $gid = preg_replace('/[^0-9]/', '', (string)wp_unslash($_POST['cfg_gid'] ?? ''));
+            $price_col = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)wp_unslash($_POST['cfg_price_col'] ?? '')));
+            $curr_col = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)wp_unslash($_POST['cfg_currency_col'] ?? '')));
+            $basis_col = strtoupper(preg_replace('/[^A-Za-z]/', '', (string)wp_unslash($_POST['cfg_basis_col'] ?? '')));
+            $apply_posts = !empty($_POST['cfg_apply_posts']);
+            if (!in_array($cpt, ['tours-and-activities', 'properties'], true)) {
+                $notice = '<div class="notice notice-error"><p>Invalid post type.</p></div>';
+            } elseif ($sheet_id === '') {
+                $notice = '<div class="notice notice-error"><p>Sheet ID cannot be empty.</p></div>';
+            } else {
+                $all_cfg = get_option('mad4b_sheet_sync_config_v1', []);
+                if (!is_array($all_cfg)) $all_cfg = [];
+                $all_cfg[$cpt] = [
+                    'sheet_id' => $sheet_id,
+                    'tab_name' => $tab_name,
+                    'gid' => $gid,
+                    'price_col' => $price_col ?: 'C',
+                    'currency_col' => $curr_col ?: 'D',
+                    'basis_col' => $basis_col ?: 'E',
+                    'updated_at' => gmdate('Y-m-d H:i:s') . ' UTC',
+                ];
+                update_option('mad4b_sheet_sync_config_v1', $all_cfg, false);
+                $updated = 0;
+                if ($apply_posts) {
+                    global $wpdb;
+                    $is_tour = ($cpt === 'tours-and-activities');
+                    $m_sheet = $is_tour ? 'tour_cost_source_sheet_id' : 'property_cost_source_sheet_id';
+                    $m_tab   = $is_tour ? 'tour_cost_source_tab_name' : 'property_cost_source_tab_name';
+                    $m_gid   = $is_tour ? 'tour_cost_source_gid' : 'property_cost_source_gid';
+                    $ids = $wpdb->get_col($wpdb->prepare(
+                        "SELECT DISTINCT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>''",
+                        $cpt, $m_sheet
+                    ));
+                    foreach ($ids as $pid) {
+                        $pid = (int)$pid;
+                        update_post_meta($pid, $m_sheet, $sheet_id);
+                        if ($tab_name !== '') update_post_meta($pid, $m_tab, $tab_name);
+                        if ($gid !== '') update_post_meta($pid, $m_gid, $gid);
+                        if ($is_tour) {
+                            if ($price_col !== '') update_post_meta($pid, 'tour_cost_source_price_col', $price_col);
+                            if ($curr_col !== '')  update_post_meta($pid, 'tour_cost_source_currency_col', $curr_col);
+                            if ($basis_col !== '') update_post_meta($pid, 'tour_cost_source_basis_col', $basis_col);
+                        }
+                        $updated++;
+                    }
+                }
+                $extra = $apply_posts ? ' Applied to <strong>' . $updated . '</strong> bound post(s).' : ' Saved as default config (no posts modified).';
+                $notice = '<div class="notice notice-success"><p>Saved sheet sync config for <code>' . esc_html($cpt) . '</code>.' . $extra . '</p></div>';
             }
         }
         $audit = self::audit_pricing_gaps(['only_missing' => true, 'limit' => 25]);
