@@ -131,6 +131,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if (strpos($h, 'jquery-ui-') === 0) {
                 return false;
             }
+            // Protect JetPlugins runtime library (loaded from jet-search/assets/lib/jet-plugins/)
+            if ($h === 'jet-plugins' || strpos(strtolower($tag), 'jet-plugins') !== false) {
+                return false;
+            }
             // Safe semantic plugin/UI/attribution/bridge/footer/accessibility scripts
             if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|sticky-header|chosen|swiper|jet-search|jet-blog|jet-blocks|jet-tabs|jet-menu|jet-woo|wpml-legacy|wcml)/i', $h . ' ' . $tag)) {
                 return true;
@@ -183,6 +187,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'cookie', 'social-share', 'teammember-social', 'fluentform', 'fluent-phone',
                 'mad4b-age-fluent', 'cms-navigation', 'woo-product-grid', 'jet-woo-builder-astra',
                 'jet-blog', 'magnific', 'lightbox', 'datepicker', 'tooltip',
+                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
+                'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract', 'listing-card-actions',
+                'city-geometry-parity', 'country-switcher', 'nationality-switcher', 'e-popup',
+                'widget-animated-headline', 'widget-call-to-action', 'widget-nested-tabs',
+                'e-shapes', 'e-transitions', 'layout-switcher', 'ajax-loading-state',
+                'archive-editorial', 'unified-date', 'hfe-widget-blockquote', 'hfe-elementor-icons',
+                'uael-nav-menu-icons', 'mad4b-tour-brand', 'recipe-registry', 'field-recipe',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) {
