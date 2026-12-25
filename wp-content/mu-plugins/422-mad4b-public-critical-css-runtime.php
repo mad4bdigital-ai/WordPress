@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Verified Public Page Critical CSS
- * Version: 1.1.0
+ * Version: 1.2.0
  * Description: Apply certified, content-addressed first-paint CSS on exactly matching anonymous public WPML routes.
  */
 defined('ABSPATH') || exit;
@@ -10,6 +10,12 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
     private const OPT = 'mad4b_perf_critical_css_all_public_v1';
     private const REL = '/mad4b-public-critical-css-v1';
     private const MAX_CSS = 1048576;
+
+    public static function runtime_mode(): string {
+        return (defined('LSCWP_V') || (function_exists('has_filter') && has_filter('litespeed_buffer_finalize')))
+            ? 'litespeed'
+            : 'nginx-delegated-to-atf';
+    }
     private static bool $verified_request = false;
     private static bool $verified_multi_request = false;
     private static ?string $multi_original_html = null;
@@ -429,7 +435,9 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
         return $html;
     }
     public static function boot(): void {
-        add_filter('litespeed_buffer_finalize',[__CLASS__,'transform'],1090,1);
+        if (self::runtime_mode()==='litespeed') {
+            add_filter('litespeed_buffer_finalize',[__CLASS__,'transform'],1090,1);
+        }
         add_filter('litespeed_buffer_finalize',[__CLASS__,'readback'],13100,1);
     }
 }

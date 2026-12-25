@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.2.3
+ * Version: 1.3.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.2.3';
+        public const VERSION = '1.3.0';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -185,6 +185,12 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 return;
             }
             $front_id = self::localized_front_page_id();
+            if ($front_id <= 0 && !is_admin() && !is_feed() && !is_preview() && !(function_exists('wp_doing_ajax') && wp_doing_ajax()) && function_exists('is_singular') && is_singular()) {
+                $cand = (int) get_queried_object_id();
+                if ($cand > 0 && (string) get_post_meta($cand, '_elementor_data', true) !== '') {
+                    $front_id = $cand;
+                }
+            }
             if ($front_id <= 0) {
                 return;
             }
