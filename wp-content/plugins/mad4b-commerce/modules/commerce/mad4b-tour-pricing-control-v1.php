@@ -704,6 +704,84 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         echo '</div>';
     }
 
+    private static function render_sheet_sync_bindings_html(): string {
+        global $wpdb;
+        $groups = [
+            'tours-and-activities' => [
+                'label' => 'Tours & Activities',
+                'sheet_meta' => 'tour_cost_source_sheet_id',
+                'gid_meta' => 'tour_cost_source_gid',
+                'tab_meta' => 'tour_cost_source_tab_name',
+                'fields' => 'Col C → tour_start_cost · Col D → tour_cost_currency · Col E → tour_cost_basis',
+                'cron_opt' => 'mad4b_tour_cost_sheet_sync_cron_enabled',
+                'interval_opt' => 'mad4b_tour_cost_sheet_sync_cron_interval',
+                'webhook_opt' => 'mad4b_tour_cost_sheet_sync_webhook_enabled',
+                'page_url' => admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-sync'),
+                'sync_action' => 'mad4b_tour_cost_sync_now',
+                'sync_nonce' => 'mad4b_tour_cost_sync_now',
+            ],
+            'properties' => [
+                'label' => 'Properties',
+                'sheet_meta' => 'property_cost_source_sheet_id',
+                'gid_meta' => 'property_cost_source_gid',
+                'tab_meta' => 'property_cost_source_tab_name',
+                'fields' => 'Season blocks → property_start_cost, single/double/triple, property_seasonal_costs',
+                'cron_opt' => 'mad4b_property_cost_sheet_sync_cron_enabled',
+                'interval_opt' => 'mad4b_property_cost_sheet_sync_cron_interval',
+                'webhook_opt' => 'mad4b_property_cost_sheet_sync_webhook_enabled',
+                'page_url' => admin_url('edit.php?post_type=properties&page=mad4b-property-cost-sync'),
+                'sync_action' => 'mad4b_property_cost_sync_now',
+                'sync_nonce' => 'mad4b_property_cost_sync_now',
+            ],
+        ];
+        $out = '<h2>Google Sheets Cost Sync Bindings (Sheet ID · Tab / GID · Field Map)</h2>';
+        $out .= '<table class="widefat striped" style="max-width:1100px;margin-bottom:20px"><thead><tr>';
+        $out .= '<th>Post Type</th><th>Sheet ID</th><th>Tabs (gid · rows)</th><th>Field Mapping</th><th>Automation</th><th>Actions</th>';
+        $out .= '</tr></thead><tbody>';
+        foreach ($groups as $cpt => $cfg) {
+            $sheets = $wpdb->get_results($wpdb->prepare(
+                "SELECT pm.meta_value AS val, COUNT(*) AS c FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID=pm.post_id WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>'' GROUP BY pm.meta_value ORDER BY c DESC LIMIT 5",
+                $cpt, $cfg['sheet_meta']
+            ), ARRAY_A);
+            $tabs = $wpdb->get_results($wpdb->prepare(
+                "SELECT t.meta_value AS tab, g.meta_value AS gid, COUNT(*) AS c FROM {$wpdb->postmeta} t JOIN {$wpdb->posts} p ON p.ID=t.post_id LEFT JOIN {$wpdb->postmeta} g ON g.post_id=t.post_id AND g.meta_key=%s WHERE p.post_type=%s AND p.post_status='publish' AND t.meta_key=%s AND t.meta_value<>'' GROUP BY t.meta_value, g.meta_value ORDER BY c DESC LIMIT 10",
+                $cfg['gid_meta'], $cpt, $cfg['tab_meta']
+            ), ARRAY_A);
+            $sheet_html = '<em>Not bound</em>';
+            if (!empty($sheets)) {
+                $parts = [];
+                foreach ($sheets as $s) {
+                    $id = (string)$s['val'];
+                    $url = 'https://docs.google.com/spreadsheets/d/' . rawurlencode($id) . '/edit';
+                    $parts[] = '<a href="' . esc_url($url) . '" target="_blank" rel="noopener"><code>' . esc_html(substr($id, 0, 14) . '…') . '</code></a> (' . (int)$s['c'] . ')';
+                }
+                $sheet_html = implode('<br>', $parts);
+            }
+            $tab_html = '<em>—</em>';
+            if (!empty($tabs)) {
+                $tparts = [];
+                foreach ($tabs as $t) {
+                    $gid_str = $t['gid'] !== null && $t['gid'] !== '' ? 'gid ' . (string)$t['gid'] : 'no gid';
+                    $tparts[] = esc_html((string)$t['tab']) . ' <small>(' . esc_html($gid_str) . ' · ' . (int)$t['c'] . ')</small>';
+                }
+                $tab_html = implode('<br>', $tparts);
+            }
+            $cron_on = (bool)get_option($cfg['cron_opt'], false);
+            $interval = (string)get_option($cfg['interval_opt'], 'hourly');
+            $wh_on = (bool)get_option($cfg['webhook_opt'], false);
+            $auto_html = 'Cron: <strong>' . ($cron_on ? 'ON (' . esc_html($interval) . ')' : 'OFF') . '</strong><br>Webhook: <strong>' . ($wh_on ? 'ON' : 'OFF') . '</strong>';
+            $actions = '<a class="button button-small" href="' . esc_url($cfg['page_url']) . '">Configure / Bindings</a> ';
+            $actions .= '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;margin-top:4px">';
+            $actions .= '<input type="hidden" name="action" value="' . esc_attr($cfg['sync_action']) . '" />';
+            $actions .= wp_nonce_field($cfg['sync_nonce'], '_wpnonce', true, false);
+            $actions .= '<button type="submit" class="button button-small button-primary">Sync Now</button></form>';
+            $out .= '<tr><td><code>' . esc_html($cpt) . '</code></td><td>' . $sheet_html . '</td><td>' . $tab_html . '</td><td><small>' . esc_html($cfg['fields']) . '</small></td><td><small>' . $auto_html . '</small></td><td>' . $actions . '</td></tr>';
+        }
+        $out .= '<tr><td><code>units</code>, <code>transportations</code></td><td colspan="5"><em>No Google Sheets cost-sync binding configured yet.</em></td></tr>';
+        $out .= '</tbody></table>';
+        return $out;
+    }
+
     public static function register_admin_page(): void {
         if (!self::manageable()) return;
         add_submenu_page(
@@ -751,6 +829,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         echo '<p><label><strong>Percent (0-80):</strong> <input type="number" name="percent" min="0" max="80" value="' . esc_attr((string)$cur_pct) . '" style="width:90px" /> %</label></p>';
         submit_button('Save Global Profit Policy', 'primary', 'submit', false);
         echo '</form>';
+        echo self::render_sheet_sync_bindings_html();
         echo '<h2>Product Pricing Coverage Audit</h2>';
         echo '<table class="widefat striped" style="max-width:760px;margin-bottom:20px"><thead><tr><th>Post Type</th><th>Published</th><th>Priced</th><th>Missing Price</th><th>Custom Overrides</th></tr></thead><tbody>';
         foreach (($audit['summary_by_cpt'] ?? []) as $cpt => $row) {
