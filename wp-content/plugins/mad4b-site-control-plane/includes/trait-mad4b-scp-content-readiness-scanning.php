@@ -275,6 +275,14 @@ trait MAD4B_SCP_Content_Readiness_Scanning_Trait {
         $scope_rows['tour_card_integrity']=array('complete'=>($tourCard['complete']??false)===true,
             'issues'=>$tourCard['issues']??null,
             'reason'=>$tourCard['reason']??$tourCard['error']??'');
+        // First-party, read-only DFSB publication & field-completion opportunity alerts.
+        // Zero writes on GET or bootstrap; safe no-op when DFSB is absent.
+        $dfsbPub=class_exists('MAD4B_SCP_DFSB_Publication_Alerts',false)
+            ? MAD4B_SCP_DFSB_Publication_Alerts::discover($cfg)
+            : array('complete'=>true,'issues'=>array(),'reason'=>'dfsb_publication_alerts_unavailable');
+        $scope_rows['dfsb_publication']=array('complete'=>($dfsbPub['complete']??false)===true,
+            'issues'=>$dfsbPub['issues']??null,
+            'reason'=>$dfsbPub['reason']??$dfsbPub['error']??'');
         $scope_rows['content_completeness']['closure_covered']=
             ($completeness['skipped_unknown']??0)===0;
         $scope_rows['locale_experience']['closure_covered']=($localeAudit['fresh']??false)===true;

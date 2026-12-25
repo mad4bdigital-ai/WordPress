@@ -12,6 +12,7 @@ require_once __DIR__.'/class-mad4b-scp-locale-experience-alerts.php';
 require_once __DIR__.'/class-mad4b-scp-brand-experience-quality.php';
 require_once __DIR__.'/class-mad4b-scp-presentation-integrity.php';
 if (is_readable(__DIR__.'/class-mad4b-scp-tour-card-integrity.php')) { require_once __DIR__.'/class-mad4b-scp-tour-card-integrity.php'; }
+if (is_readable(__DIR__.'/class-mad4b-scp-dfsb-publication-alerts.php')) { require_once __DIR__.'/class-mad4b-scp-dfsb-publication-alerts.php'; }
 require_once __DIR__.'/class-mad4b-scp-browser-context-coverage.php';
 require_once __DIR__.'/class-mad4b-scp-native-render-binding.php';
 require_once __DIR__.'/class-mad4b-scp-native-query-consumers.php';
