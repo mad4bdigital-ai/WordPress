@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.5.0';
+        public const VERSION = '1.6.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -447,6 +447,58 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                         'listing_ids' => array_slice($truncated, 0, 10),
                         'remediation' => 'Fix custom_css syntax errors (!importamt / ; !important) and regenerate post-<ID>.css via Elementor.',
                     ];
+                }
+            }
+            // Dynamic ATF Elementor CSS promotion awareness (prevents Frame-1 FOUC / CLS on front page)
+            if ($has_plugin('elementor/') && function_exists('get_option')) {
+                $atf_policy = get_option('mad4b_atf_css_policy_v1', []);
+                $atf_enabled = !is_array($atf_policy) || !array_key_exists('enabled', $atf_policy) || (bool) $atf_policy['enabled'];
+                $atf_loaded = class_exists('MAD4B_ATF_Elementor_CSS_V1', false) || class_exists('MAD4B_Home_ATF_Elementor_CSS_V1', false);
+                if ($atf_enabled && !$atf_loaded) {
+                    $alerts[] = [
+                        'code'        => 'atf_elementor_css_missing_head_promotion',
+                        'severity'    => 'warning',
+                        'remediation' => 'Enable MAD4B_ATF_Elementor_CSS_V1 in mad4b-platform so above-the-fold front-page Elementor template CSS loads in <head> before first paint.',
+                    ];
+                }
+            }
+
+            // Scenic city/destination card look-and-feel vs native Elementor listing CSS drift check
+            if ($has_plugin('elementor/') && function_exists('get_option') && function_exists('get_posts') && defined('WP_CONTENT_DIR')) {
+                $laf = get_option('look-and-feel', []);
+                if (is_array($laf)) {
+                    $city_shape = (string) ($laf['mad4b_city_card_shape_v1'] ?? 'circle');
+                    $top_shape  = (string) ($laf['top_cities_card_shape'] ?? '');
+                    if (($city_shape === 'landscape' || $city_shape === 'wide') && $top_shape !== 'circle_center') {
+                        $scenic_ids = get_posts([
+                            'post_type'      => 'jet-engine',
+                            'post_status'    => 'publish',
+                            'posts_per_page' => 20,
+                            'fields'         => 'ids',
+                            's'              => 'Listing',
+                            'no_found_rows'  => true,
+                        ]);
+                        $circle_conflicts = [];
+                        foreach ((array) $scenic_ids as $sid) {
+                            $sid = (int) $sid;
+                            $scss_path = rtrim((string) WP_CONTENT_DIR, '/') . '/uploads/elementor/css/post-' . $sid . '.css';
+                            if (!is_file($scss_path)) {
+                                continue;
+                            }
+                            $scss = (string) @file_get_contents($scss_path);
+                            if (strpos($scss, 'elementor-element-95d1c9c') !== false && (strpos($scss, 'aspect-ratio: 1 / 1 !important') !== false || strpos($scss, 'border-radius: 50% !important') !== false)) {
+                                $circle_conflicts[] = $sid;
+                            }
+                        }
+                        if (!empty($circle_conflicts)) {
+                            $alerts[] = [
+                                'code'        => 'scenic_card_look_and_feel_conflict',
+                                'severity'    => 'warning',
+                                'listing_ids' => $circle_conflicts,
+                                'remediation' => 'Align native Elementor city listing templates (95d1c9c) to landscape/rounded_bottom matching JetEngine look-and-feel options and regenerate post-<ID>.css.',
+                            ];
+                        }
+                    }
                 }
             }
             return $alerts;
