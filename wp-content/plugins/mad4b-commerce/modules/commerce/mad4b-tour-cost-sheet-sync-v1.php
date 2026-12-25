@@ -546,7 +546,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
     muteHttpExceptions: true
   });
 }";
-            echo '<hr style="margin:20px 0;" /><h2>Automation Modes (Timer &amp; Sheet Change Listener)</h2>';
+            echo '<div id="sec-auto" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;"><h2>3. Automation Modes (Timer &amp; Sheet Change Listener)</h2>';
             if ( isset( $_GET['auto_saved'] ) ) { echo '<div class="notice notice-success"><p>' . ( 'token' === $_GET['auto_saved'] ? 'Automation settings saved and webhook token regenerated.' : 'Automation settings saved.' ) . '</p></div>'; }
             echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_sync_automation" />';
             wp_nonce_field( self::AUTO_NONCE_ACTION );
@@ -554,8 +554,8 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             foreach ( self::get_cron_intervals() as $k => $label ) { echo '<option value="' . esc_attr( $k ) . '" ' . selected( $interval, $k, false ) . '>' . esc_html( $label ) . '</option>'; }
             echo '</select><p class="description">Next run: <strong>' . ( $next ? esc_html( gmdate( 'Y-m-d H:i:s', (int) $next ) . ' UTC' ) : 'Not scheduled' ) . '</strong></p></td></tr>';
             echo '<tr><th scope="row">Sheet Change Listener (Webhook)</th><td><label><input type="checkbox" name="webhook_enabled" value="1" ' . checked( $wh_on, true, false ) . ' /> Enable real-time webhook listener</label><p style="margin-top:8px;"><strong>Endpoint:</strong> <code>' . esc_html( $wh_url ) . '</code></p><p><strong>Header <code>X-Mad4b-Webhook-Token</code>:</strong> <code>' . esc_html( $wh_token ) . '</code> &nbsp; <button type="submit" name="regenerate_token" value="1" class="button button-secondary">Regenerate Token</button></p><details style="margin-top:8px;"><summary style="cursor:pointer;">Show ready-to-copy Google Apps Script snippet</summary><textarea readonly rows="10" style="width:100%;max-width:760px;font-family:monospace;margin-top:6px;">' . esc_textarea( $gas ) . '</textarea></details></td></tr></tbody></table>';
-            submit_button( 'Save Automation Settings', 'secondary', 'submit', false );
-            echo '</form>';
+            submit_button( 'Save Automation Settings', 'primary', 'submit', false );
+            echo '</form></div>';
         }
         public static function register_meta_box() { add_meta_box( 'mad4b-tour-cost-sheet-sync', 'MAD4B · Tour Cost Sheet Sync', array( __CLASS__, 'render_meta_box' ), self::POST_TYPE, 'normal', 'default' ); }
         public static function render_meta_box( $post ) {
@@ -631,27 +631,38 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
         public static function render_admin_page() {
             if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
             $report = get_option( 'mad4b_tour_cost_sync_last_report_v1', array() );
-            echo '<div class="wrap"><h1>Tour Cost Sheet Sync</h1><p>Provider status: <strong>' . ( self::provider_available() ? 'Available' : 'Unavailable' ) . '</strong></p>';
+            global $wpdb;
+            $t_sheets = $wpdb->get_results( $wpdb->prepare( "SELECT pm.meta_value AS val, COUNT(*) AS c FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID=pm.post_id WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>'' GROUP BY pm.meta_value ORDER BY c DESC LIMIT 5", self::POST_TYPE, self::META_SHEET_ID ), ARRAY_A );
+            $t_tabs   = $wpdb->get_results( $wpdb->prepare( "SELECT t.meta_value AS tab, g.meta_value AS gid, COUNT(*) AS c FROM {$wpdb->postmeta} t JOIN {$wpdb->posts} p ON p.ID=t.post_id LEFT JOIN {$wpdb->postmeta} g ON g.post_id=t.post_id AND g.meta_key=%s WHERE p.post_type=%s AND p.post_status='publish' AND t.meta_key=%s AND t.meta_value<>'' GROUP BY t.meta_value, g.meta_value ORDER BY c DESC LIMIT 10", self::META_GID, self::POST_TYPE, self::META_TAB_NAME ), ARRAY_A );
+            echo '<div class="wrap"><h1>Tour Cost Sheet Sync</h1><p>Provider status: <strong>' . ( self::provider_available() ? 'Available' : 'Unavailable' ) . '</strong> &nbsp;|&nbsp; <a href="' . esc_url( admin_url( 'edit.php?post_type=tours-and-activities&page=mad4b-pricing-control' ) ) . '">Back to Pricing Control</a></p>';
             if ( isset( $_GET['synced'] ) ) {
                 $err_n = (int) ( $report['counts']['error'] ?? 0 );
                 $cls = $err_n > 0 ? 'notice-warning' : 'notice-success';
                 echo '<div class="notice ' . esc_attr( $cls ) . '"><p>Sync completed (' . (int) $_GET['synced'] . ' tours processed' . ( $err_n > 0 ? ', ' . $err_n . ' errors' : '' ) . ').</p></div>';
             }
+            echo '<h2 class="nav-tab-wrapper" style="margin:14px 0 18px;"><a href="#sec-bindings" class="nav-tab nav-tab-active">1. Sheet Bindings</a><a href="#sec-manual" class="nav-tab">2. Manual Sync</a><a href="#sec-auto" class="nav-tab">3. Automation</a><a href="#sec-report" class="nav-tab">4. Last Sync Report</a></h2>';
+            echo '<div id="sec-bindings" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;"><h2>1. Active Sheet ID, Tab / GID &amp; Column Mapping</h2>';
+            echo '<table class="widefat striped"><thead><tr><th>Sheet ID</th><th>Tab / GID (Rows)</th><th>Column → WP Field</th></tr></thead><tbody><tr><td>';
+            if ( ! empty( $t_sheets ) ) { foreach ( $t_sheets as $s ) { $sid = (string) $s['val']; echo '<a href="' . esc_url( 'https://docs.google.com/spreadsheets/d/' . rawurlencode( $sid ) . '/edit' ) . '" target="_blank" rel="noopener"><code>' . esc_html( $sid ) . '</code></a> (' . (int) $s['c'] . ')<br>'; } } else { echo '<em>None configured</em>'; }
+            echo '</td><td>';
+            if ( ! empty( $t_tabs ) ) { foreach ( $t_tabs as $tb ) { echo esc_html( (string) $tb['tab'] ) . ' <small>(gid ' . esc_html( (string) ( $tb['gid'] ?? '—' ) ) . ' · ' . (int) $tb['c'] . ')</small><br>'; } } else { echo '<em>—</em>'; }
+            echo '</td><td><code>Col C → tour_start_cost</code> · <code>Col D → tour_cost_currency</code> · <code>Col E → tour_cost_basis</code></td></tr></tbody></table></div>';
+            echo '<div id="sec-manual" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;"><h2>2. Manual Sync</h2>';
             echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mad4b_tour_cost_sync_now" />';
             wp_nonce_field( self::NONCE_ACTION );
             echo '<p><label><input type="checkbox" name="force" value="1" /> Force update (even if unchanged)</label></p>';
-            submit_button( 'Sync Configured Tours Now' ); echo '</form>';
+            submit_button( 'Sync Configured Tours Now', 'primary', 'submit', false ); echo '</form></div>';
             self::render_automation_panel();
-            echo '<hr style="margin:20px 0;" /><h2>Last Sync Confirmation Report</h2>';
+            echo '<div id="sec-report" style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:20px;"><h2>4. Last Sync Confirmation Report</h2>';
             if ( empty( $report ) || ! is_array( $report ) ) {
-                echo '<p>No sync run recorded yet.</p></div>';
+                echo '<p>No sync run recorded yet.</p></div></div>';
                 return;
             }
             $c = isset( $report['counts'] ) && is_array( $report['counts'] ) ? $report['counts'] : array();
             echo '<p><strong>Last run:</strong> ' . esc_html( (string) ( $report['at'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>By:</strong> ' . esc_html( (string) ( $report['actor'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>Mode:</strong> ' . esc_html( (string) ( $report['mode'] ?? '' ) ) . ' &nbsp;|&nbsp; <strong>Updated:</strong> ' . (int) ( $c['updated'] ?? 0 ) . ' &nbsp;|&nbsp; <strong>Skipped:</strong> ' . (int) ( $c['skipped'] ?? 0 ) . ' &nbsp;|&nbsp; <strong>Errors:</strong> ' . (int) ( $c['error'] ?? 0 ) . '</p>';
             $rows = isset( $report['rows'] ) && is_array( $report['rows'] ) ? $report['rows'] : array();
             if ( empty( $rows ) ) {
-                echo '<p>No configured tour rows returned in the last run (status: ' . esc_html( (string) ( $report['status'] ?? 'unknown' ) ) . ').</p></div>';
+                echo '<p>No configured tour rows returned in the last run (status: ' . esc_html( (string) ( $report['status'] ?? 'unknown' ) ) . ').</p></div></div>';
                 return;
             }
             echo '<table class="widefat striped" style="margin-top:12px;"><thead><tr><th>Post ID</th><th>Tour</th><th>Status</th><th>Details / Price / Reason</th></tr></thead><tbody>';
@@ -661,7 +672,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
                 $link = $pid > 0 ? '<a href="' . esc_url( get_edit_post_link( $pid ) ) . '">' . esc_html( $title ?: '#' . $pid ) . '</a>' : esc_html( $title );
                 echo '<tr><td>' . ( $pid > 0 ? $pid : '-' ) . '</td><td>' . $link . '</td><td><code>' . esc_html( (string) ( $r['status'] ?? '' ) ) . '</code></td><td>' . esc_html( (string) ( $r['detail'] ?? '' ) ) . '</td></tr>';
             }
-            echo '</tbody></table></div>';
+            echo '</tbody></table></div></div>';
         }
         public static function handle_admin_sync() {
             if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Insufficient permissions.' );
