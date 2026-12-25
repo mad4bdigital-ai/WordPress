@@ -98,6 +98,10 @@ function mad4b_tour_profit_policy_resolve_v1(int $tour_id): ?array {
 }
 
 function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_term_id = null, array $selected_components = []): ?array {
+ if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) {
+  $gov = MAD4B_Tour_Cost_Composition_V1::resolve_mode_governance($tour_id);
+  if (empty($gov['cost_based_enabled'])) return null;
+ }
  $mapping = mad4b_tour_cost_active_mapping_v1();
  if (!$mapping) return null;
  $amount_field = (string)$mapping['amount_field'];
@@ -244,8 +248,8 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
 
 function mad4b_tour_simple_fallback_allowed_v1(int $tour_id): bool {
  if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) {
-  $cfg = MAD4B_Tour_Cost_Composition_V1::get_settings();
-  if (($cfg['fallback_policy'] ?? 'next_valid_chain') === 'strict_no_simple_fallback') return false;
+  $gov = MAD4B_Tour_Cost_Composition_V1::resolve_mode_governance($tour_id);
+  if (empty($gov['start_price_fallback_enabled'])) return false;
  }
  if (function_exists('shared_product_price_source_policy')) {
   $pol = shared_product_price_source_policy((string)get_post_meta($tour_id, 'tour_mode', true));
@@ -309,7 +313,10 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  }
  if(!class_exists('Travel_Tour_Rate_Display')&&!class_exists('ETG_Tour_Rate_Display'))return ['status'=>'unavailable','reason'=>'retail_source_unavailable'];
  $rateDisplay=(class_exists('Travel_Tour_Rate_Display',false)?Travel_Tour_Rate_Display::class:ETG_Tour_Rate_Display::class);
- $authority=$rateDisplay::resolve($tour_id,$day);
+ $gov_mode=class_exists('MAD4B_Tour_Cost_Composition_V1',false)?MAD4B_Tour_Cost_Composition_V1::resolve_mode_governance($tour_id):null;
+ $authority=(is_array($gov_mode)&&empty($gov_mode['tour_rates_enabled']))
+  ?new WP_Error('tour_rates_disabled_by_policy')
+  :$rateDisplay::resolve($tour_id,$day);
  // When no active tour-rates plan governs this tour, evaluate the dynamically mapped
  // tour start cost with the company's profit margin and enabled dynamic dimensions.
  if(is_wp_error($authority)||($authority['source']??'')!=='tour-rates'){
@@ -330,7 +337,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  }
  // An explicit strict-source rejection is never a license for a direct price.
  // A currency-only recovery is permissible only under the existing fallback policy.
- if(is_wp_error($authority)&&$authority->get_error_code()==='etg_price_unavailable'
+ if(is_wp_error($authority)&&in_array($authority->get_error_code(),['etg_price_unavailable','tour_rates_disabled_by_policy'],true)
      &&function_exists('shared_product_price_source_policy')
      &&!is_wp_error($policy=shared_product_price_source_policy((string)get_post_meta($tour_id,'tour_mode',true)))
      &&($policy['fallback']??'strict')==='next_valid'){

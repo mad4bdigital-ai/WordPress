@@ -39,6 +39,10 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 'transport_upgrade_policy'    => 'delta_above_baseline',
                 'single_margin_owner'         => true,
                 'fallback_policy'             => 'next_valid_chain',
+                'tour_rates_visibility_link'  => 'sync_disable_when_hidden',
+                'cost_based_mode_enabled'     => true,
+                'start_price_fallback_enabled'=> true,
+                'allow_per_tour_source_override' => true,
                 'dynamic_cost_weight'         => 80,
                 'tour_rates_weight_override'  => '',
                 'cost_vs_rate_tie_break'      => 'tour_rates',
@@ -185,6 +189,72 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 'applied_components' => $applied, 'blocked_components' => $blocked, 'single_margin_owner' => $eff['single_margin_owner'], 'warnings' => $warnings,
             );
         }
+        public static function is_tour_rates_section_visible(): bool {
+            $raw = get_option( 'display_tours_pricing_section', null );
+            if ( null === $raw || '' === $raw ) { return true; }
+            if ( is_bool( $raw ) ) { return $raw; }
+            $norm = strtolower( trim( (string) $raw ) );
+            if ( in_array( $norm, array( '0', 'false', 'off', 'no' ), true ) ) { return false; }
+            return true;
+        }
+        public static function resolve_mode_governance( int $tour_id = 0 ): array {
+            $cfg = self::get_settings();
+            $sec_visible = self::is_tour_rates_section_visible();
+            $allowed_links = array( 'sync_disable_when_hidden', 'independent', 'force_disabled' );
+            $link = in_array( $cfg['tour_rates_visibility_link'] ?? '', $allowed_links, true )
+                ? (string) $cfg['tour_rates_visibility_link'] : 'sync_disable_when_hidden';
+            $cost_enabled = ! isset( $cfg['cost_based_mode_enabled'] ) || ! empty( $cfg['cost_based_mode_enabled'] );
+            $fb_policy_allows = ( (string) ( $cfg['fallback_policy'] ?? 'next_valid_chain' ) ) !== 'strict_no_simple_fallback';
+            $start_enabled = ( ! isset( $cfg['start_price_fallback_enabled'] ) || ! empty( $cfg['start_price_fallback_enabled'] ) ) && $fb_policy_allows;
+            $override_allowed = ! isset( $cfg['allow_per_tour_source_override'] ) || ! empty( $cfg['allow_per_tour_source_override'] );
+
+            $reasons = array();
+            if ( 'force_disabled' === $link ) {
+                $tour_rates_enabled = false;
+                $reasons[] = 'tour_rates_forced_disabled_by_company_policy';
+            } elseif ( 'sync_disable_when_hidden' === $link && ! $sec_visible ) {
+                $tour_rates_enabled = false;
+                $reasons[] = 'tour_rates_disabled_by_hidden_section_toggle';
+            } else {
+                $tour_rates_enabled = true;
+                $reasons[] = $sec_visible ? 'tour_rates_enabled_section_visible' : 'tour_rates_enabled_independent_of_visibility';
+            }
+            if ( ! $cost_enabled ) { $reasons[] = 'cost_based_disabled_by_company_policy'; }
+            if ( ! $start_enabled ) {
+                $reasons[] = ! $fb_policy_allows ? 'start_price_disabled_by_strict_fallback_policy' : 'start_price_disabled_by_company_policy';
+            }
+
+            $post_ovr = $tour_id > 0 ? trim( (string) get_post_meta( $tour_id, self::META_SOURCE_OVR, true ) ) : '';
+            if ( '' === $post_ovr ) { $post_ovr = 'inherit'; }
+            if ( 'inherit' !== $post_ovr ) {
+                if ( ! $override_allowed ) {
+                    $reasons[] = 'per_tour_override_blocked_by_company_policy';
+                } elseif ( 'force_tour_rates_on' === $post_ovr ) {
+                    $tour_rates_enabled = true;
+                    $reasons[] = 'tour_rates_enabled_by_governed_tour_override';
+                } elseif ( 'force_tour_rates_off' === $post_ovr ) {
+                    $tour_rates_enabled = false;
+                    $reasons[] = 'tour_rates_disabled_by_governed_tour_override';
+                }
+            }
+
+            $chain = array();
+            if ( $tour_rates_enabled ) { $chain[] = 'tour_rates'; }
+            if ( $cost_enabled ) { $chain[] = 'cost_based'; }
+            if ( $start_enabled ) { $chain[] = 'start_price'; }
+
+            return array(
+                'tour_rates_section_visible'   => $sec_visible,
+                'tour_rates_visibility_link'   => $link,
+                'tour_rates_enabled'           => $tour_rates_enabled,
+                'cost_based_enabled'           => $cost_enabled,
+                'start_price_fallback_enabled' => $start_enabled,
+                'override_allowed'             => $override_allowed,
+                'tour_override'                => $post_ovr,
+                'effective_chain'              => $chain,
+                'reasons'                      => $reasons,
+            );
+        }
         public static function resolve_source_weights( int $tour_id ): array {
             $cfg = self::get_settings();
             $mode = (string) get_post_meta( $tour_id, 'tour_mode', true );
@@ -201,8 +271,9 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $cost_w = max( 0, min( 100, (int) ( $cfg['dynamic_cost_weight'] ?? 80 ) ) );
             $tie    = in_array( $cfg['cost_vs_rate_tie_break'] ?? '', array( 'tour_rates', 'dynamic_cost', 'higher_price' ), true ) ? (string) $cfg['cost_vs_rate_tie_break'] : 'tour_rates';
             $guard  = in_array( $cfg['rate_vs_cost_guard'] ?? '', array( 'smart_tiered_guard', 'allow_rate_with_warning', 'enforce_cost_floor', 'prefer_dynamic_cost' ), true ) ? (string) $cfg['rate_vs_cost_guard'] : 'smart_tiered_guard';
+            $allow_ovr = ! isset( $cfg['allow_per_tour_source_override'] ) || ! empty( $cfg['allow_per_tour_source_override'] );
             $post_ovr = trim( (string) get_post_meta( $tour_id, self::META_SOURCE_OVR, true ) );
-            if ( in_array( $post_ovr, array( 'prefer_tour_rates', 'prefer_dynamic_cost', 'enforce_cost_floor' ), true ) ) {
+            if ( $allow_ovr && in_array( $post_ovr, array( 'prefer_tour_rates', 'prefer_dynamic_cost', 'enforce_cost_floor' ), true ) ) {
                 $guard = $post_ovr;
             }
             return array(
@@ -600,7 +671,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( ! is_wp_error( $vehicles ) ) { foreach ( $vehicles as $vt ) { echo '<option value="' . (int) $vt->term_id . '" ' . selected( $bterm, (int) $vt->term_id, false ) . '>' . esc_html( $vt->name ) . '</option>'; } }
             echo '</select> &nbsp; Explicit Baseline Cost (USD): <input type="number" step="0.01" min="0" class="small-text" name="' . self::META_BASELINE_COST . '" value="' . esc_attr( $bcost ) . '" /></td></tr>';
             $sovr = (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true );
-            echo '<tr><th>Tour Rates vs Dynamic Cost</th><td><select name="' . self::META_SOURCE_OVR . '"><option value="inherit"' . selected( '' === $sovr || 'inherit' === $sovr, true, false ) . '>Inherit Global Weights &amp; Guard</option><option value="prefer_tour_rates"' . selected( $sovr, 'prefer_tour_rates', false ) . '>Prefer Active Tour Rates</option><option value="prefer_dynamic_cost"' . selected( $sovr, 'prefer_dynamic_cost', false ) . '>Prefer Dynamic Cost (tour_start_cost)</option><option value="enforce_cost_floor"' . selected( $sovr, 'enforce_cost_floor', false ) . '>Enforce Cost Margin Floor</option></select></td></tr>';
+            echo '<tr><th>Tour Rates vs Dynamic Cost</th><td><select name="' . self::META_SOURCE_OVR . '"><option value="inherit"' . selected( '' === $sovr || 'inherit' === $sovr, true, false ) . '>Inherit Global Weights &amp; Guard</option><option value="prefer_tour_rates"' . selected( $sovr, 'prefer_tour_rates', false ) . '>Prefer Active Tour Rates</option><option value="prefer_dynamic_cost"' . selected( $sovr, 'prefer_dynamic_cost', false ) . '>Prefer Dynamic Cost (tour_start_cost)</option><option value="enforce_cost_floor"' . selected( $sovr, 'enforce_cost_floor', false ) . '>Enforce Cost Margin Floor</option><option value="force_tour_rates_on"' . selected( $sovr, 'force_tour_rates_on', false ) . '>Override ON — Force Tour Rates Enabled</option><option value="force_tour_rates_off"' . selected( $sovr, 'force_tour_rates_off', false ) . '>Override OFF — Disable Tour Rates (Use Cost/Start)</option></select></td></tr>';
             $covr = (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true );
             $ceff = self::effective_charm_mode( (int) $post->ID );
             echo '<tr><th>Marketing Charm Rounding</th><td><select name="' . self::META_CHARM_OVR . '"><option value="inherit"' . selected( '' === $covr || 'inherit' === $covr, true, false ) . '>Inherit Global (ON/OFF &amp; Strategy)</option><option value="off"' . selected( $covr, 'off', false ) . '>OFF — Disable Charm Rounding</option>';
@@ -619,7 +690,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( ! empty( $_POST[ self::META_INCLUDED . '_present' ] ) ) { update_post_meta( $post_id, self::META_INCLUDED, self::sanitize_components( wp_unslash( $_POST[ self::META_INCLUDED ] ?? array() ) ) ); }
             if ( isset( $_POST[ self::META_BASELINE_TERM ] ) ) { $bt = (int) $_POST[ self::META_BASELINE_TERM ]; if ( $bt > 0 ) { update_post_meta( $post_id, self::META_BASELINE_TERM, $bt ); } else { delete_post_meta( $post_id, self::META_BASELINE_TERM ); } }
             if ( isset( $_POST[ self::META_BASELINE_COST ] ) ) { $raw = trim( (string) wp_unslash( $_POST[ self::META_BASELINE_COST ] ) ); if ( '' !== $raw && is_numeric( $raw ) && (float) $raw >= 0 ) { update_post_meta( $post_id, self::META_BASELINE_COST, round( (float) $raw, 2 ) ); } else { delete_post_meta( $post_id, self::META_BASELINE_COST ); } }
-            if ( isset( $_POST[ self::META_SOURCE_OVR ] ) ) { $so = sanitize_key( wp_unslash( $_POST[ self::META_SOURCE_OVR ] ) ); if ( in_array( $so, array( 'prefer_tour_rates', 'prefer_dynamic_cost', 'enforce_cost_floor' ), true ) ) { update_post_meta( $post_id, self::META_SOURCE_OVR, $so ); } else { delete_post_meta( $post_id, self::META_SOURCE_OVR ); } }
+            if ( isset( $_POST[ self::META_SOURCE_OVR ] ) ) { $so = sanitize_key( wp_unslash( $_POST[ self::META_SOURCE_OVR ] ) ); if ( in_array( $so, array( 'prefer_tour_rates', 'prefer_dynamic_cost', 'enforce_cost_floor', 'force_tour_rates_on', 'force_tour_rates_off' ), true ) ) { update_post_meta( $post_id, self::META_SOURCE_OVR, $so ); } else { delete_post_meta( $post_id, self::META_SOURCE_OVR ); } }
             if ( isset( $_POST[ self::META_CHARM_OVR ] ) ) { $co = sanitize_key( wp_unslash( $_POST[ self::META_CHARM_OVR ] ) ); if ( 'off' === $co || ( 'inherit' !== $co && isset( self::charm_modes()[ $co ] ) ) ) { update_post_meta( $post_id, self::META_CHARM_OVR, $co ); } else { delete_post_meta( $post_id, self::META_CHARM_OVR ); } }
             if ( isset( $_POST[ self::META_NOTE ] ) ) { update_post_meta( $post_id, self::META_NOTE, sanitize_text_field( wp_unslash( $_POST[ self::META_NOTE ] ) ) ); }
         }
@@ -646,6 +717,10 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $cfg['transport_upgrade_policy'] = in_array( $_POST['transport_upgrade_policy'] ?? '', array( 'delta_above_baseline', 'full_selected_cost' ), true ) ? (string) $_POST['transport_upgrade_policy'] : 'delta_above_baseline';
             $cfg['single_margin_owner'] = ! empty( $_POST['single_margin_owner'] );
             $cfg['fallback_policy'] = in_array( $_POST['fallback_policy'] ?? '', array( 'next_valid_chain', 'strict_no_simple_fallback' ), true ) ? (string) $_POST['fallback_policy'] : 'next_valid_chain';
+            $cfg['tour_rates_visibility_link'] = in_array( $_POST['tour_rates_visibility_link'] ?? '', array( 'sync_disable_when_hidden', 'independent', 'force_disabled' ), true ) ? (string) $_POST['tour_rates_visibility_link'] : 'sync_disable_when_hidden';
+            $cfg['cost_based_mode_enabled'] = ! empty( $_POST['cost_based_mode_enabled'] );
+            $cfg['start_price_fallback_enabled'] = ! empty( $_POST['start_price_fallback_enabled'] );
+            $cfg['allow_per_tour_source_override'] = ! empty( $_POST['allow_per_tour_source_override'] );
             $cfg['dynamic_cost_weight'] = max( 0, min( 100, (int) ( $_POST['dynamic_cost_weight'] ?? 80 ) ) );
             $raw_rwo = trim( (string) wp_unslash( $_POST['tour_rates_weight_override'] ?? '' ) );
             $cfg['tour_rates_weight_override'] = ( '' !== $raw_rwo && is_numeric( $raw_rwo ) ) ? max( 0, min( 100, (int) $raw_rwo ) ) : '';
@@ -709,6 +784,17 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             echo '<tr><th>Single Margin Owner</th><td><label><input type="checkbox" name="single_margin_owner" value="1" ' . checked( ! empty( $cfg['single_margin_owner'] ), true, false ) . ' /> Apply company/tour profit policy once on composed final cost</label><details style="margin-top:6px;max-width:740px;"><summary style="cursor:pointer;color:#2271b1;font-size:12px;">&#9432; Explain with example</summary><div style="background:#f6f7f7;border-left:3px solid #2271b1;padding:6px 10px;margin-top:4px;font-size:12px;line-height:1.5;color:#1d2327;">Ensures your profit margin is applied <strong>once</strong> at the end instead of multiplying margin on each component separately.<br><em>Example:</em> Cost $100 + Upgrade $30 = $130. With 20% target margin: <code>$130 / 0.80 = $162.50</code> (never margined twice).</div></details></td></tr>';
             $fb_pol = (string) ( $cfg['fallback_policy'] ?? 'next_valid_chain' );
             echo '<tr><th>Missing-Cost Fallback Policy</th><td><select name="fallback_policy"><option value="next_valid_chain"' . selected( $fb_pol, 'next_valid_chain', false ) . '>Next Valid Chain (Tour Rates -&gt; Dynamic Cost -&gt; Simple start_price)</option><option value="strict_no_simple_fallback"' . selected( $fb_pol, 'strict_no_simple_fallback', false ) . '>Strict (Disable simple start_price fallback; show Price on request if cost missing)</option></select><details style="margin-top:6px;max-width:740px;"><summary style="cursor:pointer;color:#2271b1;font-size:12px;">&#9432; Explain with example</summary><div style="background:#f6f7f7;border-left:3px solid #2271b1;padding:6px 10px;margin-top:4px;font-size:12px;line-height:1.5;color:#1d2327;"><strong>Next Valid Chain:</strong> Uses Tour Rates &rarr; then Dynamic Cost &rarr; then legacy <code>start_price</code> if the earlier source is empty. <strong>Strict:</strong> Never falls back to legacy <code>start_price</code>; shows <em>Price on request</em> if real cost is missing.<br><em>Example:</em> If a tour has no cost row in Sheets but old <code>start_price = $90</code>, Next Valid Chain shows $90; Strict hides the price.</div></details></td></tr>';
+            $gov_now = self::resolve_mode_governance( 0 );
+            $sec_bdg = $gov_now['tour_rates_section_visible']
+                ? '<span style="padding:2px 8px;border-radius:10px;background:#d1fae5;color:#065f46;font-weight:600;margin-left:6px;">VISIBLE</span>'
+                : '<span style="padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;margin-left:6px;">HIDDEN</span>';
+            $tr_link = (string) $gov_now['tour_rates_visibility_link'];
+            echo '<tr><th>Pricing Mode Governance &amp; JetEngine Link</th><td>';
+            echo '<p style="margin:0 0 8px;">JetEngine <code>display_tours_pricing_section</code> live state: ' . $sec_bdg . ' &nbsp;|&nbsp; Effective chain: <code>' . esc_html( $gov_now['effective_chain'] ? implode( ' &rarr; ', $gov_now['effective_chain'] ) : 'none (unavailable)' ) . '</code></p>';
+            echo 'Tour Rates Link Policy: <select name="tour_rates_visibility_link"><option value="sync_disable_when_hidden"' . selected( $tr_link, 'sync_disable_when_hidden', false ) . '>Sync: disable tour_rate pricing when Tour Rates section is hidden</option><option value="independent"' . selected( $tr_link, 'independent', false ) . '>Independent: keep tour_rate pricing active even when hidden</option><option value="force_disabled"' . selected( $tr_link, 'force_disabled', false ) . '>Force Disabled: always turn off tour_rate pricing globally</option></select>';
+            echo '<p style="margin-top:8px;"><label style="margin-right:16px;"><input type="checkbox" name="cost_based_mode_enabled" value="1" ' . checked( ! empty( $cfg['cost_based_mode_enabled'] ), true, false ) . ' /> Enable <strong>Cost-Based</strong> pricing mode</label>';
+            echo '<label style="margin-right:16px;"><input type="checkbox" name="start_price_fallback_enabled" value="1" ' . checked( ! empty( $cfg['start_price_fallback_enabled'] ), true, false ) . ' /> Enable <strong>Start Price</strong> fallback mode</label>';
+            echo '<label><input type="checkbox" name="allow_per_tour_source_override" value="1" ' . checked( ! empty( $cfg['allow_per_tour_source_override'] ), true, false ) . ' /> Allow governed per-tour override</label></p></td></tr>';
             $dcw = (int) ( $cfg['dynamic_cost_weight'] ?? 80 ); $rwo = (string) ( $cfg['tour_rates_weight_override'] ?? '' );
             $tb  = (string) ( $cfg['cost_vs_rate_tie_break'] ?? 'tour_rates' ); $rg = (string) ( $cfg['rate_vs_cost_guard'] ?? 'allow_rate_with_warning' );
             echo '<tr><th>3-Source Priority Weights (0–100)</th><td>Dynamic Cost Weight: <input type="number" min="0" max="100" class="small-text" name="dynamic_cost_weight" value="' . $dcw . '" /> &nbsp; Tour Rates Weight Override (blank = inherit policy 100): <input type="number" min="0" max="100" class="small-text" name="tour_rates_weight_override" value="' . esc_attr( $rwo ) . '" /> &nbsp; Tie-break: <select name="cost_vs_rate_tie_break"><option value="tour_rates"' . selected( $tb, 'tour_rates', false ) . '>Tour Rates</option><option value="dynamic_cost"' . selected( $tb, 'dynamic_cost', false ) . '>Dynamic Cost</option><option value="higher_price"' . selected( $tb, 'higher_price', false ) . '>Higher Price (Protect Margin)</option></select><details style="margin-top:6px;max-width:740px;"><summary style="cursor:pointer;color:#2271b1;font-size:12px;">&#9432; Explain with example</summary><div style="background:#f6f7f7;border-left:3px solid #2271b1;padding:6px 10px;margin-top:4px;font-size:12px;line-height:1.5;color:#1d2327;">When both <strong>Tour Rates</strong> (weight default 100) and <strong>Dynamic Cost</strong> (weight 80) exist, the higher weight wins. If weights are equal, <strong>Tie-break</strong> picks the winner.<br><em>Example:</em> Dynamic Cost = 80, Tour Rates blank (= 100) &rarr; Tour Rates wins. Set Tour Rates Override = 80 &amp; Tie-break = Higher Price &rarr; protects whichever price is higher.</div></details></td></tr>';
@@ -837,7 +923,25 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 unset( $rules[ $slug ] );
                 WP_CLI::line( wp_json_encode( self::apply_charm_settings_patch( array( 'custom_rules' => $rules ), isset( $assoc_args['dry-run'] ) ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
             }
-            WP_CLI::error( 'Usage: wp mad4b-tour-composition <audit|refresh-mappings|resolve|charm-status|charm-set|charm-rule-upsert|charm-rule-delete>' );
+            if ( 'source-governance' === $sub ) {
+                $tid = (int) ( $assoc_args['tour-id'] ?? 0 );
+                WP_CLI::line( wp_json_encode( self::resolve_mode_governance( $tid ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
+            }
+            if ( 'source-governance-set' === $sub ) {
+                $cfg = self::get_settings();
+                $before = self::resolve_mode_governance( 0 );
+                if ( isset( $assoc_args['link'] ) ) {
+                    $lk = sanitize_key( (string) $assoc_args['link'] );
+                    if ( ! in_array( $lk, array( 'sync_disable_when_hidden', 'independent', 'force_disabled' ), true ) ) { WP_CLI::error( 'Invalid --link (sync_disable_when_hidden|independent|force_disabled)' ); }
+                    $cfg['tour_rates_visibility_link'] = $lk;
+                }
+                if ( isset( $assoc_args['cost-based'] ) ) { $cfg['cost_based_mode_enabled'] = ! in_array( strtolower( (string) $assoc_args['cost-based'] ), array( '0', 'false', 'off', 'no' ), true ); }
+                if ( isset( $assoc_args['start-price'] ) ) { $cfg['start_price_fallback_enabled'] = ! in_array( strtolower( (string) $assoc_args['start-price'] ), array( '0', 'false', 'off', 'no' ), true ); }
+                if ( isset( $assoc_args['allow-override'] ) ) { $cfg['allow_per_tour_source_override'] = ! in_array( strtolower( (string) $assoc_args['allow-override'] ), array( '0', 'false', 'off', 'no' ), true ); }
+                update_option( self::OPTION_KEY, $cfg, false );
+                WP_CLI::line( wp_json_encode( array( 'ok' => true, 'before' => $before, 'after' => self::resolve_mode_governance( 0 ) ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
+            }
+            WP_CLI::error( 'Usage: wp mad4b-tour-composition <audit|refresh-mappings|resolve|source-governance|source-governance-set|charm-status|charm-set|charm-rule-upsert|charm-rule-delete>' );
         }
     }
     MAD4B_Tour_Cost_Composition_V1::boot();
