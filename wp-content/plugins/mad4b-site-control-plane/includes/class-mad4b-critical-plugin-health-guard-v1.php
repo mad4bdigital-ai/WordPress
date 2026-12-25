@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.8.1';
+        public const VERSION = '1.9.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -628,6 +628,85 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 ];
             }
 
+            // 5. Device-aware Elementor dynamic breakpoint render guard (>= 1.1.0)
+            if (!class_exists('MAD4B_Device_Aware_Render_Guard_V1') || version_compare((string) MAD4B_Device_Aware_Render_Guard_V1::VERSION, '1.1.0', '<')) {
+                $alerts[] = [
+                    'code'     => 'device_render_guard_missing_or_outdated',
+                    'severity' => 'warning',
+                    'message'  => 'MAD4B_Device_Aware_Render_Guard_V1 >= 1.1.0 is required for dynamic Elementor breakpoint pruning.',
+                ];
+            }
+
+            // 6. Head LCP / CLS hard-protection optimizer version guard (>= 1.8.0)
+            if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1') || version_compare((string) MAD4B_Head_LCP_And_Render_Optimizer_V1::VERSION, '1.8.0', '<')) {
+                $alerts[] = [
+                    'code'     => 'head_lcp_optimizer_outdated',
+                    'severity' => 'warning',
+                    'message'  => 'MAD4B_Head_LCP_And_Render_Optimizer_V1 >= 1.8.0 is required for CLS hard guards and dynamic CLS probe.',
+                ];
+            }
+
+            // 7. JetEngine dynamic CSS unification mu-plugin guard (440-mad4b-elementor-css-unification-v1.php)
+            if (!function_exists('mad4b_dedupe_jetengine_inline_styles_buffer_v1')) {
+                $alerts[] = [
+                    'code'     => 'css_unification_440_missing',
+                    'severity' => 'warning',
+                    'message'  => '440-mad4b-elementor-css-unification-v1.php is missing; JetEngine dynamic inline CSS will bloat HTML & Style/Layout.',
+                ];
+            }
+
+            // 8. CLS-sensitive deferred CSS handle guard
+            $deferred_css = $get_opt('mad4b_head_defer_css_handles_v1', []);
+            if (is_array($deferred_css)) {
+                $cls_risky = [
+                    'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                    'uael-frontend', 'mad4b-consent-gateway', 'cms-navigation-style',
+                    'cms-navigation-style-base', 'mad4b-country-switcher',
+                    'travel-booking-nationality-switcher', 'jet-search', 'jet-blocks', 'jet-tabs',
+                ];
+                $found_risky = array_values(array_intersect($cls_risky, array_map('strval', $deferred_css)));
+                if (!empty($found_risky)) {
+                    $alerts[] = [
+                        'code'     => 'cls_sensitive_css_deferred',
+                        'severity' => 'warning',
+                        'message'  => 'CLS-sensitive CSS handles found in mad4b_head_defer_css_handles_v1: ' . implode(', ', $found_risky),
+                        'handles'  => $found_risky,
+                    ];
+                }
+            }
+
+            // 9. content-visibility fold-offset safety guard
+            $cv_cfg = $get_opt('mad4b_perf_content_visibility_v1', []);
+            if (is_array($cv_cfg) && isset($cv_cfg['skip_top_sections']) && (int) $cv_cfg['skip_top_sections'] < 5) {
+                $alerts[] = [
+                    'code'     => 'cv_top_sections_unsafe',
+                    'severity' => 'warning',
+                    'message'  => 'mad4b_perf_content_visibility_v1 skip_top_sections is < 5, risking above-the-fold CLS.',
+                ];
+            }
+
+            // 10. Dynamic CLS telemetry regression alert
+            $cls_tel = $get_opt('mad4b_cls_telemetry_last_v1', []);
+            if (is_array($cls_tel)) {
+                foreach ($cls_tel as $device => $entries) {
+                    if (!is_array($entries) || empty($entries)) {
+                        continue;
+                    }
+                    $latest = end($entries);
+                    if (is_array($latest) && isset($latest['total']) && (float) $latest['total'] >= 0.10) {
+                        $top_el = (!empty($latest['top'][0]['sources'][0]['el'])) ? (string) $latest['top'][0]['sources'][0]['el'] : 'unknown';
+                        $alerts[] = [
+                            'code'     => 'cls_telemetry_regression',
+                            'severity' => ((float) $latest['total'] >= 0.25) ? 'error' : 'warning',
+                            'device'   => sanitize_key((string) $device),
+                            'cls'      => (float) $latest['total'],
+                            'element'  => $top_el,
+                            'message'  => sprintf('Recent CLS regression on %s: %.4f (top element: %s)', (string) $device, (float) $latest['total'], $top_el),
+                        ];
+                    }
+                }
+            }
+
             return $alerts;
         }
 
@@ -684,6 +763,51 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 'methods' => 'GET',
                 'permission_callback' => [self::class, 'can_manage'],
                 'callback' => static fn(): array => self::audit_payload(),
+            ]);
+            register_rest_route('mad4b/v1', '/cls-telemetry', [
+                [
+                    'methods' => 'GET',
+                    'permission_callback' => [self::class, 'can_manage'],
+                    'callback' => static fn(): array => [
+                        'ok' => true,
+                        'probe_enabled' => get_option('mad4b_perf_cls_probe_v1', 'off') === 'on',
+                        'telemetry' => get_option('mad4b_cls_telemetry_last_v1', []),
+                    ],
+                ],
+                [
+                    'methods' => 'POST',
+                    'permission_callback' => static function (): bool {
+                        return self::can_manage() || (function_exists('get_option') && get_option('mad4b_perf_cls_probe_v1', 'off') === 'on');
+                    },
+                    'callback' => static function ($request): array {
+                        $body = is_object($request) && method_exists($request, 'get_json_params') ? $request->get_json_params() : [];
+                        if (!is_array($body) || !isset($body['total'])) {
+                            return ['ok' => false, 'error' => 'invalid_payload'];
+                        }
+                        $device = isset($body['device']) ? sanitize_key((string) $body['device']) : 'unknown';
+                        if (!in_array($device, ['mobile', 'tablet', 'desktop', 'unknown'], true)) {
+                            $device = 'unknown';
+                        }
+                        $entry = [
+                            'ts'     => time(),
+                            'total'  => round(min(5.0, max(0.0, (float) $body['total'])), 4),
+                            'path'   => isset($body['path']) ? substr(sanitize_text_field((string) $body['path']), 0, 120) : '/',
+                            'device' => $device,
+                            'top'    => (isset($body['top']) && is_array($body['top'])) ? array_slice($body['top'], 0, 3) : [],
+                        ];
+                        $all = get_option('mad4b_cls_telemetry_last_v1', []);
+                        if (!is_array($all)) {
+                            $all = [];
+                        }
+                        if (!isset($all[$device]) || !is_array($all[$device])) {
+                            $all[$device] = [];
+                        }
+                        $all[$device][] = $entry;
+                        $all[$device] = array_slice($all[$device], -10);
+                        update_option('mad4b_cls_telemetry_last_v1', $all, false);
+                        return ['ok' => true, 'saved' => $entry];
+                    },
+                ],
             ]);
         }
 

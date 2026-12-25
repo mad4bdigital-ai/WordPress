@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.7.0
+ * Version: 1.8.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.7.0';
+        public const VERSION = '1.8.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -178,10 +178,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                'e-animation', 'swiper', 'mad4b-hero', 'e-shapes', 'widget-nested-tabs', 'base-desktop', 'base-mobile', 'elementor-gf-',
+                'e-animation', 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
                 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
-                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'e-shapes', 'widget-nested-tabs',
+                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'e-shapes', 'widget-nested-tabs',
             ];
             foreach ($protected as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -190,14 +190,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
             // Safe interaction-only / below-the-fold semantic patterns
             $deferrable = [
-                'flatpickr', 'chosen', 'select2', 'mad4b-footer', 'consent-gateway',
+                'flatpickr', 'chosen', 'select2', 'mad4b-footer',
                 'cookie', 'social-share', 'teammember-social', 'fluentform', 'fluent-phone',
-                'mad4b-age-fluent', 'cms-navigation', 'woo-product-grid', 'jet-woo-builder-astra',
+                'mad4b-age-fluent', 'woo-product-grid', 'jet-woo-builder-astra',
                 'jet-blog', 'magnific', 'lightbox', 'datepicker', 'tooltip',
                 'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
                 'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
-                'country-switcher', 'nationality-switcher', 'e-popup',
-                'widget-animated-headline', 'widget-call-to-action',
+                'e-popup',
+                'widget-animated-headline', 'widget-call-to-action', 
                 'e-transitions', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
                 'recipe-registry', 'field-recipe',
@@ -248,7 +248,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
-                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'swiper', 'mad4b-hero',
+                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'swiper', 'mad4b-hero', 'e-shapes', 'widget-nested-tabs',
             ];
             foreach ($cls_never_defer as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -325,9 +325,54 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 . "</style>\n";
         }
 
+
+        /**
+         * Dynamic CLS discovery probe (PerformanceObserver layout-shift).
+         * Gated behind admin, ?mad4b_cls_probe=1, X-MAD4B-Trace: 1, or DB option mad4b_perf_cls_probe_v1 === 'on'.
+         * Reports exact shifting selectors & rects to window.__mad4bClsReport and /wp-json/mad4b/v1/cls-telemetry.
+         */
+        public static function emit_dynamic_cls_probe(): void {
+            if (is_admin() || is_feed() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            $probe_opt = function_exists('get_option') ? get_option('mad4b_perf_cls_probe_v1', 'off') : 'off';
+            $is_admin_user = function_exists('current_user_can') && current_user_can('manage_options');
+            $has_query = isset($_GET['mad4b_cls_probe']) && (string) $_GET['mad4b_cls_probe'] === '1';
+            $has_header = isset($_SERVER['HTTP_X_MAD4B_TRACE']) && (string) $_SERVER['HTTP_X_MAD4B_TRACE'] === '1';
+            if ($probe_opt !== 'on' && !$is_admin_user && !$has_query && !$has_header) {
+                return;
+            }
+            $endpoint = function_exists('rest_url') ? esc_url_raw(rest_url('mad4b/v1/cls-telemetry')) : '';
+            $can_beacon = ($probe_opt === 'on' || $is_admin_user) && $endpoint !== '';
+            $js = '(function(){if(!("PerformanceObserver"in window))return;var total=0,shifts=[],sent=false;'
+                . 'function sel(el){if(!el||!el.tagName)return"unknown";var s=el.tagName.toLowerCase();'
+                . 'if(el.id)return s+"#"+el.id;var c=typeof el.className==="string"?el.className.trim().split(/\s+/).slice(0,3).join("."):"";'
+                . 'return c?s+"."+c:s;}'
+                . 'function dev(){var w=window.innerWidth||0;return w<=767?"mobile":(w<=1024?"tablet":"desktop");}'
+                . 'try{var po=new PerformanceObserver(function(list){var es=list.getEntries();'
+                . 'for(var i=0;i<es.length;i++){var e=es[i];if(e.hadRecentInput)continue;total+=e.value;'
+                . 'var srcs=[];if(e.sources){for(var j=0;j<Math.min(e.sources.length,3);j++){var src=e.sources[j];'
+                . 'srcs.push({el:sel(src.node),prev:src.previousRect?{y:Math.round(src.previousRect.y),h:Math.round(src.previousRect.height)}:null,'
+                . 'curr:src.currentRect?{y:Math.round(src.currentRect.y),h:Math.round(src.currentRect.height)}:null});}}'
+                . 'shifts.push({v:Math.round(e.value*10000)/10000,t:Math.round(e.startTime),sources:srcs});}'
+                . 'shifts.sort(function(a,b){return b.v-a.v;});'
+                . 'window.__mad4bClsReport={total:Math.round(total*10000)/10000,device:dev(),path:location.pathname,top:shifts.slice(0,5)};});'
+                . 'po.observe({type:"layout-shift",buffered:true});}catch(err){return;}'
+                . ($can_beacon
+                    ? 'function send(){if(sent||total<0.01||!navigator.sendBeacon)return;sent=true;'
+                      . 'var p=JSON.stringify(window.__mad4bClsReport||{total:total,device:dev(),path:location.pathname,top:shifts.slice(0,5)});'
+                      . 'navigator.sendBeacon(' . json_encode($endpoint) . ',new Blob([p],{type:"application/json"}));}'
+                      . 'document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")send();});'
+                      . 'window.addEventListener("pagehide",send);'
+                    : '')
+                . '})();';
+            echo '<script id="mad4b-cls-probe-v1">' . $js . "</script>\n";
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
+            add_action('wp_head', [__CLASS__, 'emit_dynamic_cls_probe'], 2);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
