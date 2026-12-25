@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.6.0
+ * Version: 1.7.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.6.0';
+        public const VERSION = '1.7.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -177,7 +177,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             // Protected critical paint & CLS-sensitive handles — NEVER defer (semantic OR DB override)
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search', 'jet-blocks',
+                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'e-animation', 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
                 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
@@ -245,7 +245,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $hay = strtolower($handle . ' ' . $href);
             $cls_never_defer = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search', 'jet-blocks',
+                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
                 'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'swiper', 'mad4b-hero',
@@ -315,9 +315,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $nth  = $skip + 1;
             $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
             echo '<style id="mad4b-cv-below-fold-v1">'
+                . '[data-elementor-type="wp-page"] .jet-listing-grid__item{contain:layout style;}'
+                . '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}'
                 . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
                 . '[data-elementor-type="footer"]'
                 . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
+                . '[data-elementor-type="wp-page"] .swiper-wrapper > .swiper-slide:nth-child(n+5)'
+                . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
                 . "</style>\n";
         }
 
