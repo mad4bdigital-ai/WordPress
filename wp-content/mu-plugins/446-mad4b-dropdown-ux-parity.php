@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: MAD4B Dropdown UX Parity (Floating Dropbar WPML & Fluent Forms)
- * Description: Upgrades WPML legacy-dropdown switchers to true floating Dropbars (position:absolute, zero layout shift, viewport/direction-aware flip, clean open/close on hover/click/Escape) and preserves Fluent Forms select usability across the fleet.
- * Version: 2.0.0
+ * Plugin Name: MAD4B Dropdown UX Parity & Pre-Init Carousel Sizing
+ * Description: Upgrades WPML legacy-dropdown switchers to true floating Dropbars (position:absolute, zero layout shift, viewport/direction-aware flip, high-specificity footer open/close parity) and prevents JetEngine Swiper FOUC/CLS before JS initialization across the fleet.
+ * Version: 2.1.0
  */
 defined('ABSPATH') || exit;
 
@@ -44,6 +44,7 @@ add_action('wp_head', static function () {
       /* Upward Dropbar: default in footer (no-JS safe) + JS-flipped when near bottom */
       html body footer .wpml-ls-legacy-dropdown:not(.mad4b-drop-down) .wpml-ls-sub-menu,
       html body .elementor-location-footer .wpml-ls-legacy-dropdown:not(.mad4b-drop-down) .wpml-ls-sub-menu,
+      html body .elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown:not(.mad4b-drop-down) .wpml-ls-current-language > .wpml-ls-sub-menu,
       html body .wpml-ls-legacy-dropdown.mad4b-drop-up .wpml-ls-sub-menu {
         top: auto !important;
         bottom: 100% !important;
@@ -61,10 +62,17 @@ add_action('wp_head', static function () {
         left: 0 !important;
         right: auto !important;
       }
-      /* Visible states: hover, focus-within (unless explicitly closed), or JS open class */
+      /* Visible states: hover, focus-within (unless explicitly closed), or JS open class (parity specificity for footer) */
       html body .wpml-ls-legacy-dropdown > ul > li.mad4b-dd-open > .wpml-ls-sub-menu,
       html body .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) > ul > li:hover > .wpml-ls-sub-menu,
-      html body .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) > ul > li:focus-within > .wpml-ls-sub-menu {
+      html body .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) > ul > li:focus-within > .wpml-ls-sub-menu,
+      html body footer .mad4b-footer-languages .wpml-ls-legacy-dropdown .wpml-ls-current-language.mad4b-dd-open > .wpml-ls-sub-menu,
+      html body footer .mad4b-footer-languages .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) .wpml-ls-current-language:hover > .wpml-ls-sub-menu,
+      html body footer .mad4b-footer-languages .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) .wpml-ls-current-language:focus-within > .wpml-ls-sub-menu,
+      html body .elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown .wpml-ls-current-language.mad4b-dd-open > .wpml-ls-sub-menu,
+      html body .elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) .wpml-ls-current-language:hover > .wpml-ls-sub-menu,
+      html body .elementor-location-footer .mad4b-footer-root .mad4b-footer-social .mad4b-footer-languages .wpml-ls-legacy-dropdown:not(.mad4b-dd-closed) .wpml-ls-current-language:focus-within > .wpml-ls-sub-menu {
+        display: block !important;
         visibility: visible !important;
         opacity: 1 !important;
         pointer-events: auto !important;
@@ -85,6 +93,70 @@ add_action('wp_head', static function () {
       .fluentform .ff-el-input--content select,
       .fluentform .select2-container {
         max-width: 100%;
+      }
+      /* Prevent JetEngine Swiper destination/city cards from flashing full-width before JS init */
+      .jet-listing-grid__slider.swiper:not(.swiper-initialized) {
+        overflow: hidden;
+      }
+      .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .jet-listing-grid__items.swiper-wrapper {
+        display: flex;
+        flex-wrap: nowrap;
+      }
+      @media (min-width: 1025px) {
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-desk-2.swiper-wrapper > .swiper-slide {
+          flex: 0 0 50%;
+          width: 50%;
+          max-width: 50%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-desk-3.swiper-wrapper > .swiper-slide {
+          flex: 0 0 33.3333%;
+          width: 33.3333%;
+          max-width: 33.3333%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-desk-4.swiper-wrapper > .swiper-slide {
+          flex: 0 0 25%;
+          width: 25%;
+          max-width: 25%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-desk-5.swiper-wrapper > .swiper-slide {
+          flex: 0 0 20%;
+          width: 20%;
+          max-width: 20%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-desk-6.swiper-wrapper > .swiper-slide {
+          flex: 0 0 16.6667%;
+          width: 16.6667%;
+          max-width: 16.6667%;
+        }
+      }
+      @media (min-width: 768px) and (max-width: 1024px) {
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-tablet-1.swiper-wrapper > .swiper-slide {
+          flex: 0 0 100%;
+          width: 100%;
+          max-width: 100%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-tablet-2.swiper-wrapper > .swiper-slide {
+          flex: 0 0 50%;
+          width: 50%;
+          max-width: 50%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-tablet-3.swiper-wrapper > .swiper-slide {
+          flex: 0 0 33.3333%;
+          width: 33.3333%;
+          max-width: 33.3333%;
+        }
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-tablet-4.swiper-wrapper > .swiper-slide {
+          flex: 0 0 25%;
+          width: 25%;
+          max-width: 25%;
+        }
+      }
+      @media (max-width: 767px) {
+        .jet-listing-grid__slider.swiper:not(.swiper-initialized) > .grid-col-mobile-2.swiper-wrapper > .swiper-slide {
+          flex: 0 0 50%;
+          width: 50%;
+          max-width: 50%;
+        }
       }
     </style>
     <?php
