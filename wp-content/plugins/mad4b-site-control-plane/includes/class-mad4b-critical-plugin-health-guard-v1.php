@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.3.0';
+        public const VERSION = '1.4.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -327,6 +327,75 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                     }
                 }
             }
+
+            // Anonymous-only lazy background suppression (hides above-the-fold Top Cities photos for logged-out users)
+            if ((string) $get_opt('mad4b_perf_lazy_jet_backgrounds_v1', 'off') === 'on') {
+                $alerts[] = [
+                    'code'        => 'perf_lazy_jet_bg_active_anon_mismatch',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_perf_lazy_jet_backgrounds_v1',
+                    'remediation' => 'Set mad4b_perf_lazy_jet_backgrounds_v1 to off so anonymous visitors see Top Cities photos without blank first-paint cards.',
+                ];
+            }
+
+            // Look & Feel city card radius drift check
+            $laf = $get_opt('look-and-feel', []);
+            if (is_array($laf) && isset($laf['mad4b_city_card_shape_v1']) && (string) $laf['mad4b_city_card_shape_v1'] !== 'circle') {
+                if (!isset($laf['mad4b_city_card_radius_v1']) || !is_numeric($laf['mad4b_city_card_radius_v1']) || (int) $laf['mad4b_city_card_radius_v1'] < 0) {
+                    $alerts[] = [
+                        'code'        => 'elementor_city_card_radius_drift',
+                        'severity'    => 'warning',
+                        'option_name' => 'look-and-feel.mad4b_city_card_radius_v1',
+                        'remediation' => 'Set a valid numeric mad4b_city_card_radius_v1 inside look-and-feel to keep card radius consistent across 419 and scenic-card-modes.',
+                    ];
+                }
+            }
+
+            // Duplicate / unguarded scenic card owner conflict check
+            $content_dir = defined('WP_CONTENT_DIR') ? rtrim((string) WP_CONTENT_DIR, '/') : '';
+            if ($content_dir !== '') {
+                $mu_dir = $content_dir . '/mu-plugins';
+                $mu_gov = $mu_dir . '/mad4b-governorate-scenic-card-v1.php';
+                $mu_modes = $mu_dir . '/mad4b-scenic-card-modes-v1.php';
+                $batch_gov = $content_dir . '/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-governorate-scenic-card-v1.php';
+                if (is_file($mu_modes)) {
+                    if (is_file($mu_gov)) {
+                        $alerts[] = [
+                            'code'        => 'scenic_card_duplicate_owner_conflict',
+                            'severity'    => 'warning',
+                            'file'        => 'mu-plugins/mad4b-governorate-scenic-card-v1.php',
+                            'remediation' => 'Remove duplicate mu-plugins/mad4b-governorate-scenic-card-v1.php so MAD4B_Scenic_Card_Modes_V1 remains the single owner.',
+                        ];
+                    }
+                    if (is_file($batch_gov) && is_readable($batch_gov)) {
+                        $batch_src = (string) @file_get_contents($batch_gov);
+                        if ($batch_src !== '' && strpos($batch_src, 'MAD4B_Scenic_Card_Modes_V1') === false) {
+                            $alerts[] = [
+                                'code'        => 'scenic_card_duplicate_owner_conflict',
+                                'severity'    => 'warning',
+                                'file'        => 'plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-governorate-scenic-card-v1.php',
+                                'remediation' => 'Guard mu-batch/mad4b-governorate-scenic-card-v1.php to yield when MAD4B_Scenic_Card_Modes_V1 is loaded.',
+                            ];
+                        }
+                    }
+                }
+
+                // Header context controls mobile asset readability check (prevents 404 / 0600 regressions)
+                $hdr_ctrl = $mu_dir . '/company-header-context-controls.php';
+                if (is_file($hdr_ctrl)) {
+                    foreach (['header-context-controls.css', 'header-context-controls.js'] as $asset_name) {
+                        $asset_path = $mu_dir . '/assets/' . $asset_name;
+                        if (is_file($asset_path) && !is_readable($asset_path)) {
+                            $alerts[] = [
+                                'code'        => 'mu_plugin_enqueued_asset_missing',
+                                'severity'    => 'warning',
+                                'file'        => 'mu-plugins/assets/' . $asset_name,
+                                'remediation' => 'Ensure mu-plugins/assets/' . $asset_name . ' is readable (chmod 644) by the PHP/Nginx worker.',
+                            ];
+                        }
+                    }
+                }
+            }
             return $alerts;
         }
 
@@ -372,8 +441,8 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             $plugin_alerts = self::collect_alerts();
             $cache_alerts = self::collect_cache_alerts();
             $css_alerts = self::collect_css_unification_alerts();
-            $alerts = array_merge($plugin_alerts, $cache_alerts);
-            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'alerts' => $alerts];
+            $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts);
+            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'css_alert_count' => count($css_alerts), 'alerts' => $alerts];
         }
 
         public static function register_rest_routes(): void
@@ -415,11 +484,17 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             }
             if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
                 WP_CLI::add_command('mad4b plugin-health audit', static function (): void {
-                    $alerts = self::collect_alerts();
+                    $plugin_alerts = self::collect_alerts();
+                    $cache_alerts  = self::collect_cache_alerts();
+                    $css_alerts    = self::collect_css_unification_alerts();
+                    $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts);
                     $payload = [
-                        'ok'      => count($alerts) === 0,
-                        'version' => self::VERSION,
-                        'alerts'  => $alerts,
+                        'ok'                => count($alerts) === 0,
+                        'version'           => self::VERSION,
+                        'alert_count'       => count($alerts),
+                        'cache_alert_count' => count($cache_alerts),
+                        'css_alert_count'   => count($css_alerts),
+                        'alerts'            => $alerts,
                     ];
                     WP_CLI::line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
                     if ($alerts) {
