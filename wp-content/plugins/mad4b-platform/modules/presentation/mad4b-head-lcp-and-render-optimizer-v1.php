@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.9.0
+ * Version: 1.10.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.9.0';
+        public const VERSION = '1.10.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -322,6 +322,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
                 . '[data-elementor-type="wp-page"] .swiper-wrapper > .swiper-slide:nth-child(n+5)'
                 . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
+                . '.jet-listing-grid__slider.swiper:not(.swiper-initialized){overflow:hidden;}'
+                . '.jet-listing-grid__slider.swiper:not(.swiper-initialized)>.swiper-wrapper{flex-wrap:nowrap;}'
                 . "</style>\n";
         }
 
