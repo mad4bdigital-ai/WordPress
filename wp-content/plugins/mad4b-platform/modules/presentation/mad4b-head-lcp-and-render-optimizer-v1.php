@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.15.0
+ * Version: 1.16.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.15.0';
+        public const VERSION = '1.16.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -254,6 +254,15 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return $html;
             }
             $hay = strtolower($handle . ' ' . $href);
+            // Dynamic CCSS deduplication: if MAD4B_ATF_Elementor_CSS_V1 already inlined post-<ID>.css on this request, defer the duplicate external link
+            $is_inlined_atf_post = false;
+            if (class_exists('MAD4B_ATF_Elementor_CSS_V1', false) && method_exists('MAD4B_ATF_Elementor_CSS_V1', 'inlined_ids')) {
+                $inlined_atf = MAD4B_ATF_Elementor_CSS_V1::inlined_ids();
+                if ($inlined_atf && preg_match('/\bpost-(\d+)\.css\b/i', $href, $pm)) {
+                    $is_inlined_atf_post = in_array((int) $pm[1], $inlined_atf, true);
+                }
+            }
+            if (!$is_inlined_atf_post) {
             $cls_never_defer = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
@@ -275,7 +284,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 }
             }
             $explicit = self::defer_css_handles();
-            $should_defer = in_array($handle, $explicit, true) || self::is_semantically_deferrable_css($handle, $href);
+            }
+            $should_defer = $is_inlined_atf_post || in_array($handle, $explicit, true) || self::is_semantically_deferrable_css($handle, $href);
             if (!$should_defer) {
                 return $html;
             }
