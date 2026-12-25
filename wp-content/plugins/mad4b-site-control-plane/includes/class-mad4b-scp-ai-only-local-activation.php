@@ -18,11 +18,20 @@ final class MAD4B_SCP_AI_Only_Local_Activation {
         if (wp_get_environment_type()==='local'
             && class_exists('MAD4B_SCP_Local_Client')
             && MAD4B_SCP_Local_Client::bound()) return true;
-        if (!defined('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')
-            || constant('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')!==true
-            || !defined('MAD4B_AI_REVIEW_SITE_UUID')) return false;
-        $expected=(string)constant('MAD4B_AI_REVIEW_SITE_UUID');
         $actual=(string)MAD4B_SCP_Site_Profile::site_uuid();
+        $db_cfg=function_exists('get_option') ? get_option('mad4b_scp_ai_review_cross_env_v1', array()) : array();
+        $db_enabled=is_array($db_cfg) && !empty($db_cfg['enabled']);
+        $const_enabled=defined('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED') && constant('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')===true;
+        if (!$db_enabled && !$const_enabled) return false;
+        $expected='';
+        if ($db_enabled && !empty($db_cfg['site_uuid']) && is_string($db_cfg['site_uuid'])) {
+            $expected=$db_cfg['site_uuid'];
+        } elseif ($const_enabled && defined('MAD4B_AI_REVIEW_SITE_UUID')) {
+            $expected=(string)constant('MAD4B_AI_REVIEW_SITE_UUID');
+        } elseif ($db_enabled && $actual!=='') {
+            $expected=$actual;
+        }
+        if ($expected==='') return false;
         return (bool)preg_match('/^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/D',$expected)
             && hash_equals(strtolower($expected),strtolower($actual))
             && MAD4B_SCP_Site_Profile::origin_enrolled()

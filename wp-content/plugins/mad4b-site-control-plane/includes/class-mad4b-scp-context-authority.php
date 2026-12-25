@@ -155,9 +155,7 @@ final class MAD4B_SCP_Context_Authority {
 		// original Agent authority. No production publication rights are inferred.
 		return $environment==='production'
 			&& class_exists('MAD4B_SCP_AI_Only_Local_Activation')
-			&& MAD4B_SCP_AI_Only_Local_Activation::site_bound()
-			&& defined('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')
-			&& constant('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')===true;
+			&& MAD4B_SCP_AI_Only_Local_Activation::site_bound();
 	}
 
 	private static function site_profile_agent_slug() {
