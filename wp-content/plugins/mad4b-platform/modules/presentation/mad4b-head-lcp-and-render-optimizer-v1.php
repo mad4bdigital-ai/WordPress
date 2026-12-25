@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.14.0
+ * Version: 1.15.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.14.0';
+        public const VERSION = '1.15.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -179,10 +179,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
-                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                'woocommerce-layout', 'woocommerce-smallscreen',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
                 'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'e-shapes', 'widget-nested-tabs',
             ];
+            $is_non_wc_front = self::is_localized_front_page()
+                && !(function_exists('is_woocommerce') && is_woocommerce())
+                && !(function_exists('is_cart') && is_cart())
+                && !(function_exists('is_checkout') && is_checkout())
+                && !(function_exists('is_account_page') && is_account_page());
+            if (!$is_non_wc_front && (strpos($hay, 'woocommerce-general') !== false || strpos($hay, 'woocommerce-grid.min.css') !== false)) {
+                return false;
+            }
             foreach ($protected as $tok) {
                 if (strpos($hay, $tok) !== false) {
                     return false;
@@ -207,10 +215,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return true;
                 }
             }
-            if (self::is_localized_front_page() && !(function_exists('is_woocommerce') && is_woocommerce())) {
-                if (strpos($hay, 'woocommerce-grid.min.css') !== false || strpos($hay, 'woocommerce-general') !== false) {
-                    return true;
-                }
+            if ($is_non_wc_front && (strpos($hay, 'woocommerce-grid.min.css') !== false || strpos($hay, 'woocommerce-general') !== false)) {
+                return true;
             }
             return false;
         }
@@ -251,10 +257,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $cls_never_defer = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                'woocommerce-layout', 'woocommerce-smallscreen',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
                 'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'swiper', 'mad4b-hero', 'e-shapes', 'widget-nested-tabs',
             ];
+            $is_non_wc_front = self::is_localized_front_page()
+                && !(function_exists('is_woocommerce') && is_woocommerce())
+                && !(function_exists('is_cart') && is_cart())
+                && !(function_exists('is_checkout') && is_checkout())
+                && !(function_exists('is_account_page') && is_account_page());
+            if (!$is_non_wc_front && (strpos($hay, 'woocommerce-general') !== false || strpos($hay, 'woocommerce-grid.min.css') !== false)) {
+                return $html;
+            }
             foreach ($cls_never_defer as $tok) {
                 if (strpos($hay, $tok) !== false) {
                     return $html;
