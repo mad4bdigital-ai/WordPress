@@ -869,7 +869,7 @@
    });
    const load=async()=>{
     try{
-     const url=new URL(cfg.stayOptionsEndpoint,location.href);
+     const url=new URL(withActiveContext(cfg.stayOptionsEndpoint),location.href);
      for(const [key,value] of Object.entries({tour_id:Number(cfg.tourId),
       rate_id:rate,stage_key:stage.stage_key,property_id:stage.property_id}))
       url.searchParams.set(key,String(value));
