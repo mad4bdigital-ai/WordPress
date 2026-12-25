@@ -1427,6 +1427,14 @@
  document.addEventListener('visitor-preferences:saved',refreshMarketQuotes);
  const refreshFromRateQuery=()=>{for(const form of forms)schedule(form);};
  document.addEventListener('mad4b-rate-query-results-updated',refreshFromRateQuery);
+ document.addEventListener('mad4b:date-intent-applied',()=>{
+  for(const [form,state] of states.entries()){
+   delete form.dataset.mad4bDatePending;
+   if(state){state.sourceDate='';state.sourceContext=null;}
+   if(typeof schedule==='function')schedule(form);
+  }
+  if(typeof refreshFromRateQuery==='function')refreshFromRateQuery();
+ });
  const observedRateRegions=new WeakSet();
  const watchRateRegions=()=>{
   if(typeof MutationObserver!=='function'||typeof document.querySelectorAll!=='function')return;
