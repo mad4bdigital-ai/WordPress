@@ -226,12 +226,14 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 $in_pct  = isset($_POST['dd_percent']) && is_array($_POST['dd_percent']) ? wp_unslash($_POST['dd_percent']) : [];
                 $in_en   = isset($_POST['dd_enabled']) && is_array($_POST['dd_enabled']) ? wp_unslash($_POST['dd_enabled']) : [];
                 if (!empty($opt['type_rules']) && is_array($opt['type_rules'])) {
+                    $in_groups = isset($_POST['dd_group_ids']) && is_array($_POST['dd_group_ids']) ? wp_unslash($_POST['dd_group_ids']) : [];
                     foreach ($opt['type_rules'] as $idx => $rule) {
                         if (!is_array($rule)) continue;
                         $tid = (string)((int)($rule['term_id'] ?? 0));
-                        if (isset($in_prio[$tid])) $opt['type_rules'][$idx]['priority'] = (int)$in_prio[$tid];
-                        if (isset($in_pct[$tid]) && is_numeric($in_pct[$tid])) { $pct_val = max(0.0, min(300.0, (float)$in_pct[$tid])); $opt['type_rules'][$idx]['increase_percent'] = $pct_val; $opt['type_rules'][$idx]['factor_percent'] = round(100.0 + $pct_val, 4); }
-                        $opt['type_rules'][$idx]['enabled'] = !empty($in_en[$tid]);
+                        $key = isset($in_groups[$tid]) ? (string)$in_groups[$tid] : $tid;
+                        if (isset($in_prio[$key])) $opt['type_rules'][$idx]['priority'] = (int)$in_prio[$key];
+                        if (isset($in_pct[$key]) && is_numeric($in_pct[$key])) { $pct_val = max(0.0, min(300.0, (float)$in_pct[$key])); $opt['type_rules'][$idx]['increase_percent'] = $pct_val; $opt['type_rules'][$idx]['factor_percent'] = round(100.0 + $pct_val, 4); }
+                        $opt['type_rules'][$idx]['enabled'] = !empty($in_en[$key]);
                     }
                 }
                 update_option(self::OPTION, $opt, false);
@@ -261,17 +263,37 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         echo '&bull; <code>priority_then_max</code> &rarr; picks <strong>Packages (+20%)</strong> (higher priority 500 &gt; 400).<br>';
         echo '&bull; <code>max_margin</code> &rarr; picks <strong>Combined Tours (+25%)</strong> (higher markup).<br>';
         echo '&bull; <code>strict</code> &rarr; returns <code>NULL_AMBIGUOUS</code> (no automatic guess).</div></details>';
-        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Type</th><th>Term ID</th><th>Priority</th><th>Markup %</th></tr></thead><tbody>';
+        $grouped = [];
         foreach ($raw_rules as $r) {
             if (!is_array($r)) continue;
-            $tid=(int)($r['term_id']??0);
-            if ($tid<=0) continue;
-            echo '<tr><td><input type="checkbox" name="dd_enabled['.$tid.']" value="1"'.checked(!empty($r['enabled']),true,false).' /></td>';
-            echo '<td>'.esc_html((string)($r['label']??'')).'</td><td>'.$tid.'</td>';
-            echo '<td><input type="number" class="small-text" name="dd_priority['.$tid.']" value="'.esc_attr((string)((int)($r['priority']??0))).'" /></td>';
-            echo '<td><input type="number" step="0.1" min="0" max="300" class="small-text" name="dd_percent['.$tid.']" value="'.esc_attr((string)($r['increase_percent']??0)).'" /> %</td></tr>';
+            $tid = (int)($r['term_id'] ?? 0);
+            if ($tid <= 0) continue;
+            $canon = (int)apply_filters('wpml_object_id', $tid, 'tour-types', false, 'en');
+            $label = trim((string)($r['label'] ?? ''));
+            $gkey = $canon > 0 ? ('c_' . $canon) : ('l_' . strtolower($label !== '' ? $label : (string)$tid));
+            $lang = strtoupper((string)($r['language'] ?? 'en'));
+            if (!isset($grouped[$gkey])) {
+                $grouped[$gkey] = ['key' => ($canon > 0 ? $canon : $tid), 'label' => $label, 'enabled' => !empty($r['enabled']), 'priority' => (int)($r['priority'] ?? 0), 'percent' => (float)($r['increase_percent'] ?? 0), 'members' => []];
+            }
+            $grouped[$gkey]['members'][] = ['tid' => $tid, 'lang' => $lang];
+            if (!empty($r['enabled'])) $grouped[$gkey]['enabled'] = true;
+        }
+        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Type</th><th>Synced WPML Terms</th><th>Priority</th><th>Markup %</th></tr></thead><tbody>';
+        foreach ($grouped as $g) {
+            $k = (int)$g['key'];
+            $badges = [];
+            $hidden = '';
+            foreach ($g['members'] as $m) {
+                $badges[] = '<span style="display:inline-block;background:#f0f0f1;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px;">' . esc_html($m['lang']) . ' #' . (int)$m['tid'] . '</span>';
+                $hidden .= '<input type="hidden" name="dd_group_ids[' . (int)$m['tid'] . ']" value="' . $k . '" />';
+            }
+            echo '<tr><td>' . $hidden . '<input type="checkbox" name="dd_enabled['.$k.']" value="1"'.checked($g['enabled'],true,false).' /></td>';
+            echo '<td><strong>'.esc_html($g['label']).'</strong></td><td>'.implode('', $badges).'</td>';
+            echo '<td><input type="number" class="small-text" name="dd_priority['.$k.']" value="'.esc_attr((string)$g['priority']).'" /></td>';
+            echo '<td><input type="number" step="0.1" min="0" max="300" class="small-text" name="dd_percent['.$k.']" value="'.esc_attr((string)$g['percent']).'" /> %</td></tr>';
         }
         echo '</tbody></table>';
+        echo '<p style="font-size:11px;color:#646970;margin:-6px 0 12px;">WPML translations are consolidated into one row per Tour Type. Saving updates all linked language Term IDs together.</p>';
         submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
         echo '</form></div>';
         echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)</h2><table class="widefat striped"><thead><tr><th>Level</th><th>Markup</th></tr></thead><tbody>';
