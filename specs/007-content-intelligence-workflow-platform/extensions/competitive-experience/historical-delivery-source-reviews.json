@@ -2214,38 +2214,6 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "a2f272705215e03f7c78d0c24e1f1b2d4ff9d460",
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "review_rationale": "CI-only version marker alignment 0.4.202 to 0.4.203 on PR #1339; nonauthorizing historical delivery bridge."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "e96ffc584a6c7715fd1eb3c3b99645404c732378",
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/historical-delivery-successor-contract.py"
-      ],
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "control_ids": [
-        "GOVERNANCE-01",
-        "SECURITY-01",
-        "FEATURE007-CI"
-      ],
-      "review_rationale": "CI-only version marker alignment 0.4.202 to 0.4.203 on PR #1339; nonauthorizing historical delivery bridge."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
       "source_blob_sha": "ce3d3656fdf26e2a2c11f034a76fda2225bc3594",
       "regression_tests": [
         "tests/test_mad4b_plugin_numeric_versions.py"
