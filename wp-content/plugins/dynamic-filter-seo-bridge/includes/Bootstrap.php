@@ -232,6 +232,7 @@ final class Bootstrap {
         (new UsageGuidePage($runtimeInventory,$catalog,$slots,$profiles))->register();
         (new InventoryControlPage($this->config,$profiles,$runtimeInventory,$profilePlanner))->register();
         (new AnalyticsDashboardPage($this->config,$profiles))->register();
+        (new \DynamicFilterSEOBridge\REST\SettingsControlController($this->config,$profiles))->register();
         (new \DynamicFilterSEOBridge\Admin\UrlArchitecturePage())->register();
 
         // JetSmartFilters initializes its SEO feature at init -999.
