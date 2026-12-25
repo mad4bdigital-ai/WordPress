@@ -826,6 +826,14 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
+  "542bd9e5488b08d73422a2847081311763efe267a0a0cffbfef0c004ebca614d": {
+    "reason": "Exact entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.33 to 0.4.34. Existing activation, guarded bootstrap, rewrite cache invalidation and owned scheduler cleanup are unchanged. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
+  },
   "5521018c48068425fd0fec71fe343c69c9173a333d73d0598e1bd02b10ac2ed6": {
     "reason": "Safe lifecycle phases require durable schema completion, preserve automatic ticket/kill-switch checks, use one transport owner, require explicit Skill repair evidence and verify certification readback; terminal continuation cannot count as completed effect. Focused fixtures exercise real worker guard, transport ownership, schema completion and continuation outcomes; not live certification. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -979,6 +987,14 @@
       "tests/cache-query-definition-observer-hermetic.php",
       "tests/cache-query-definition-native-event-hermetic.php",
       "tests/cache-query-definition-rest-delete-hermetic.php"
+    ]
+  },
+  "6496d54373f0f4b7201048951bfc76a1c3a9467dfd116e3bd3d95345ea4c3673": {
+    "reason": "New manage_options-gated REST controller SettingsControlController.php under dfsb-admin/v1 providing governed read/update of taxonomy indexing rules via Configuration constants (syncing mirror option), read-only integration audit, and allowlisted maintenance sync (flush_discovery_cache, flush_rewrites, sync_mirror). Zero new etg_/rtg_ identifiers. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
   "65099c6f1e60f8cb7476d0f631573c274b3e78f73d9d2d4068a0008974175a87": {
