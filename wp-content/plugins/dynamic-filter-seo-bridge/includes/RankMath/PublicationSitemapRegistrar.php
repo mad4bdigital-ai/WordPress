@@ -63,6 +63,7 @@ final class PublicationSitemapRegistrar {
     public function postChanged($postId,$post=null):void{
         if(!is_object($post)&&function_exists('get_post'))$post=get_post((int)$postId);
         if(!is_object($post)||empty($post->post_type)){$this->invalidate();return;}
+        if(($post->post_status??'')==='auto-draft')return;
         if(in_array($post->post_type,['revision','nav_menu_item'],true)){
             // Navigation can be part of a listing/template dependency.
             if($post->post_type==='nav_menu_item')$this->invalidate();

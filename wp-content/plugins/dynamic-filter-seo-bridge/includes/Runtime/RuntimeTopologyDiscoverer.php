@@ -36,12 +36,12 @@ final class RuntimeTopologyDiscoverer {
 
     public function registerInvalidationHooks(): void {
         if ( function_exists( 'add_action' ) ) {
-            add_action( 'save_post_elementor_library', array( $this, 'invalidate' ), 20, 0 );
-            add_action( 'save_post_page', array( $this, 'invalidate' ), 20, 0 );
-            add_action( 'deleted_post', array( $this, 'invalidate' ), 20, 0 );
-            add_action('save_post_jet_post_types',[$this,'invalidate'],20,0);
+            add_action( 'save_post_elementor_library', array( $this, 'postMutated' ), 20, 2 );
+            add_action( 'save_post_page', array( $this, 'postMutated' ), 20, 2 );
+            add_action( 'deleted_post', array( $this, 'postMutated' ), 20, 2 );
+            add_action('save_post_jet_post_types',[$this,'postMutated'],20,2);
             foreach(['jet-engine/query-builder/after-query-update','jet-engine/query-builder/after-query-delete'] as $hook)add_action($hook,[$this,'invalidate'],20,0);
-            add_action('save_post_jet-smart-filters',[$this,'invalidate'],20,0);
+            add_action('save_post_jet-smart-filters',[$this,'postMutated'],20,2);
             foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $hook)
                 add_action($hook,[$this,'documentMetaChanged'],20,3);
             add_action('init',[$this,'scheduleScan'],30,0);
@@ -49,8 +49,24 @@ final class RuntimeTopologyDiscoverer {
         }
     }
 
+    private static function isEphemeralPost($post):bool{
+        if(!is_object($post))return false;
+        $type=isset($post->post_type)?(string)$post->post_type:'';
+        $status=isset($post->post_status)?(string)$post->post_status:'';
+        return $type==='revision'||$status==='auto-draft';
+    }
+    public function postMutated($postId,$post=null):void{
+        if(!is_object($post)&&function_exists('get_post'))$post=get_post((int)$postId);
+        if(self::isEphemeralPost($post))return;
+        $this->invalidate();
+    }
     public function documentMetaChanged($metaId,$postId,$key):void{
-        if(in_array($key,['_elementor_data','_listing_data'],true)||in_array($key,['_data_source','_source_taxonomy','_query_var','_is_custom_query_var','_custom_query_var','_query_builder_query'],true))$this->invalidate();
+        if(!in_array($key,['_elementor_data','_listing_data','_data_source','_source_taxonomy','_query_var','_is_custom_query_var','_custom_query_var','_query_builder_query'],true))return;
+        if(function_exists('get_post')){
+            $post=get_post((int)$postId);
+            if(self::isEphemeralPost($post))return;
+        }
+        $this->invalidate();
     }
 
     private function nativeWorkerAvailable():bool{
