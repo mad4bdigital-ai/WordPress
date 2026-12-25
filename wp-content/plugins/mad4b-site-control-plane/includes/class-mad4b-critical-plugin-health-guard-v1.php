@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.2.0';
+        public const VERSION = '1.3.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -245,10 +245,95 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
          * @param mixed $existing
          * @return array<int,array<string,mixed>>
          */
+        
+        /**
+         * Collect read-only CSS unification and Elementor ownership alerts for Control Plane awareness.
+         *
+         * @param array<int,string>|null $active_plugins
+         * @param array<string,mixed>|null $context
+         * @return array<int,array<string,mixed>>
+         */
+        public static function collect_css_unification_alerts(?array $active_plugins = null, ?array $context = null): array
+        {
+            $alerts = [];
+            $ctx = is_array($context) ? $context : [];
+            $get_opt = isset($ctx['get_option']) && is_callable($ctx['get_option'])
+                ? $ctx['get_option']
+                : static function (string $name, $default = false) {
+                    return function_exists('get_option') ? get_option($name, $default) : $default;
+                };
+            $server = isset($ctx['server']) ? strtolower((string) $ctx['server']) : strtolower((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+            $is_nginx = strpos($server, 'nginx') !== false;
+            $active = $active_plugins;
+            if ($active === null) {
+                $raw = $get_opt('active_plugins', []);
+                $active = is_array($raw) ? array_map('strval', $raw) : [];
+            }
+            $has_plugin = static function (string $needle) use ($active): bool {
+                foreach ($active as $slug) {
+                    if (strpos($slug, $needle) !== false) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            $policy = $get_opt('mad4b_css_unification_policy_v1', null);
+            if (!is_array($policy)) {
+                $alerts[] = [
+                    'code'        => 'css_unification_policy_unconfigured',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Configure brand CSS unification policy under Settings > MAD4B CSS Unification.',
+                ];
+                return $alerts;
+            }
+            if (empty($policy['enabled'])) {
+                $alerts[] = [
+                    'code'        => 'css_unification_layer_disabled',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Enable the brand CSS unification layer under Settings > MAD4B CSS Unification.',
+                ];
+            }
+            if ($has_plugin('header-footer-elementor/') && empty($policy['dequeue_stale_hfe_elementor_overrides'])) {
+                $alerts[] = [
+                    'code'        => 'css_hfe_override_unprotected',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Enable dequeue_stale_hfe_elementor_overrides to prevent HFE 3.x CSS from overriding Elementor 4.x.',
+                ];
+            }
+            if ($is_nginx && (int) $get_opt('litespeed.conf.optm-css_comb', 0) === 1) {
+                $alerts[] = [
+                    'code'        => 'css_stale_litespeed_combine_on_nginx',
+                    'severity'    => 'warning',
+                    'option_name' => 'litespeed.conf.optm-css_comb',
+                    'remediation' => 'Set litespeed.conf.optm-css_comb to 0 on Nginx origins.',
+                ];
+            }
+            if ($has_plugin('elementor/')) {
+                $kit_id = (int) $get_opt('elementor_active_kit', 0);
+                if ($kit_id > 0 && function_exists('wp_upload_dir')) {
+                    $uploads = wp_upload_dir();
+                    $kit_file = rtrim((string) ($uploads['basedir'] ?? ''), '/') . '/elementor/css/post-' . $kit_id . '.css';
+                    if (!file_exists($kit_file) || (int) filesize($kit_file) <= 0) {
+                        $alerts[] = [
+                            'code'        => 'css_elementor_kit_missing_or_empty',
+                            'severity'    => 'critical',
+                            'kit_id'      => $kit_id,
+                            'remediation' => 'Regenerate Elementor CSS files so post-' . $kit_id . '.css exists and is non-empty.',
+                        ];
+                    }
+                }
+            }
+            return $alerts;
+        }
+
         public static function merge_control_plane_alerts($existing): array
         {
             $list = is_array($existing) ? $existing : [];
-            $alerts = array_merge(self::collect_alerts(), self::collect_cache_alerts());
+            $alerts = array_merge(self::collect_alerts(), self::collect_cache_alerts(), self::collect_css_unification_alerts());
             if (!$alerts) {
                 return $list;
             }
@@ -286,6 +371,7 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
         {
             $plugin_alerts = self::collect_alerts();
             $cache_alerts = self::collect_cache_alerts();
+            $css_alerts = self::collect_css_unification_alerts();
             $alerts = array_merge($plugin_alerts, $cache_alerts);
             return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'alerts' => $alerts];
         }
