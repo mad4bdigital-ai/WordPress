@@ -397,19 +397,28 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 }
             }
 
-            // Foreign staging URLs in wp_termmeta.featured_image (e.g. broken migrated country/destination cards)
+            // Foreign media URLs in wp_termmeta.featured_image (e.g. broken migrated country/destination cards)
             global $wpdb;
             if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->termmeta) && method_exists($wpdb, 'get_var')) {
-                $foreign_count = (int) $wpdb->get_var(
-                    "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND meta_value LIKE '%staging.egypttourgates.com%'"
-                );
-                if ($foreign_count > 0) {
-                    $alerts[] = [
-                        'code'          => 'termmeta_foreign_media_url',
-                        'severity'      => 'warning',
-                        'foreign_count' => $foreign_count,
-                        'remediation'   => 'Replace foreign staging.egypttourgates.com URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
-                    ];
+                $local_host = function_exists('home_url') && function_exists('wp_parse_url')
+                    ? strtolower((string) wp_parse_url((string) home_url('/'), PHP_URL_HOST))
+                    : '';
+                if ($local_host !== '' && method_exists($wpdb, 'prepare')) {
+                    $like_local = '%' . $local_host . '%';
+                    $foreign_count = (int) $wpdb->get_var(
+                        $wpdb->prepare(
+                            "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND (meta_value LIKE 'http://%' OR meta_value LIKE 'https://%') AND LOWER(meta_value) NOT LIKE %s",
+                            $like_local
+                        )
+                    );
+                    if ($foreign_count > 0) {
+                        $alerts[] = [
+                            'code'          => 'termmeta_foreign_media_url',
+                            'severity'      => 'warning',
+                            'foreign_count' => $foreign_count,
+                            'remediation'   => 'Replace foreign media host URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
+                        ];
+                    }
                 }
             }
 
