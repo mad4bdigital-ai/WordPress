@@ -588,7 +588,9 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $bcost = (string) get_post_meta( $post->ID, self::META_BASELINE_COST, true );
             $note = (string) get_post_meta( $post->ID, self::META_NOTE, true );
             $vehicles = get_terms( array( 'taxonomy' => 'transport-vehicle-types', 'hide_empty' => false ) );
-            echo '<p><strong>Effective mode:</strong> <code>' . esc_html( $eff['mode'] ) . '</code> (layer: <code>' . esc_html( $eff['source_layer'] ) . '</code>)</p><table class="form-table"><tbody>';
+            $has_c_ovr = ( '' !== $pmode && 'inherit' !== $pmode ) || ( '' !== (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true ) && 'inherit' !== (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true ) ) || ( '' !== (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true ) && 'inherit' !== (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true ) ) || '' !== $bcost;
+            $c_badge = $has_c_ovr ? '<span style="padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;font-weight:600;">Custom Override</span>' : '<span style="padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1e3a8a;font-weight:600;">Inheriting Global / Dimension</span>';
+            echo '<p><strong>Effective mode:</strong> <code>' . esc_html( $eff['mode'] ) . '</code> (layer: <code>' . esc_html( $eff['source_layer'] ) . '</code>) &nbsp;|&nbsp; ' . $c_badge . ' &nbsp;|&nbsp; <a href="' . esc_url( admin_url( 'edit.php?post_type=' . self::POST_TYPE . '&page=mad4b-tour-cost-composition' ) ) . '">Global Composition Rules</a></p><table class="form-table"><tbody>';
             echo '<tr><th>Composition Mode</th><td><select name="' . self::META_MODE . '"><option value="inherit"' . selected( '' === $pmode || 'inherit' === $pmode, true, false ) . '>Inherit (Dimensions / Global)</option>';
             foreach ( self::modes() as $k => $lbl ) { echo '<option value="' . esc_attr( $k ) . '" ' . selected( $pmode, $k, false ) . '>' . esc_html( $lbl ) . '</option>'; }
             echo '</select></td></tr><tr><th>Included in Base Cost</th><td><input type="hidden" name="' . self::META_INCLUDED . '_present" value="1" />';
@@ -604,7 +606,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             echo '<tr><th>Marketing Charm Rounding</th><td><select name="' . self::META_CHARM_OVR . '"><option value="inherit"' . selected( '' === $covr || 'inherit' === $covr, true, false ) . '>Inherit Global (ON/OFF &amp; Strategy)</option><option value="off"' . selected( $covr, 'off', false ) . '>OFF — Disable Charm Rounding</option>';
             foreach ( self::charm_modes() as $cmk => $cmlbl ) { if ( 'nearest_int' === $cmk ) { continue; } echo '<option value="' . esc_attr( $cmk ) . '" ' . selected( $covr, $cmk, false ) . '>ON — ' . esc_html( $cmlbl ) . '</option>'; }
             echo '</select> <span class="description">Effective: <code>' . esc_html( 'nearest_int' === $ceff ? 'OFF' : $ceff ) . '</code></span></td></tr>';
-            echo '<tr><th>Audit Note</th><td><input type="text" class="regular-text" name="' . self::META_NOTE . '" value="' . esc_attr( $note ) . '" /></td></tr></tbody></table>';
+            echo '<tr><th>Audit Note</th><td><input type="text" class="regular-text" name="' . self::META_NOTE . '" value="' . esc_attr( $note ) . '" /></td></tr></tbody></table><p class="description">&#9432; Any field set to <em>Inherit</em> pulls automatically from Dimensions or Global Composition Rules. Choose an explicit value to override only this tour, then click Update/Save.</p>';
         }
         public static function save_meta_box( $post_id ) {
             if ( ! isset( $_POST['_mad4b_cost_comp_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_mad4b_cost_comp_nonce'] ) ), self::NONCE_METABOX ) ) { return; }
