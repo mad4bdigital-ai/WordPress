@@ -34,14 +34,14 @@ namespace {
  $settings->raw='unknown';verify(!$priority::bridgeSeoFallbackAllowed(),'unknown setting must fail closed');
  $settings->raw='false';$registrar->register();
  $hook='update_option_'.\DynamicFilterSEOBridge\Config\Configuration::OPTION_NAME;verify(isset($GLOBALS['actions'][$hook]),'authoritative settings hook');
- $GLOBALS['actions'][$hook]();verify($registry->invalidations===1&&\RankMath\Sitemap\Cache::$types===['etg-filter-seo','index'],'same native cache key');
+ $GLOBALS['actions'][$hook]();verify($registry->invalidations===1&&\RankMath\Sitemap\Cache::$types===['etg-filter-seo','index','1'],'same native cache key');
  $providers=$registrar->providers(['existing'=>'keep']);verify(count($providers)===2&&$providers['existing']==='keep','one existing DFSB provider');
  $provider=$providers['etg-filter-seo'];verify($provider->handles_type('etg-filter-seo')&&!$provider->handles_type('dfsb'),'no new published route');
  verify(array_column($provider->get_index_links(2),'loc')===['https://example.test/etg-filter-seo-sitemap1.xml','https://example.test/etg-filter-seo-sitemap2.xml'],'existing sitemap pagination');
  verify($provider->get_sitemap_links('etg-filter-seo',2,1)===[2,1],'native publication result');
  verify(!isset($GLOBALS['filters']['rank_math/sitemap/enable_caching']),'native Rank Math caching overridden');
  $GLOBALS['actions']['dfsb/publication_index_changed']();
- verify($registry->invalidations===1&&\RankMath\Sitemap\Cache::$types===['etg-filter-seo','index','etg-filter-seo','index'],'index updates invalidate only native XML caches');
+ verify($registry->invalidations===1&&\RankMath\Sitemap\Cache::$types===['etg-filter-seo','index','1','etg-filter-seo','index','1'],'index updates invalidate only native XML caches');
  $GLOBALS['actions']['dfsb/runtime_topology_changed']();
  verify($registry->invalidations===2,'topology changes do not invalidate native eligibility');
  $GLOBALS['fixture_term']=new WP_Term();
@@ -87,7 +87,7 @@ namespace {
  verify(count($registry->postInvalidations)===$beforeCount&&$registry->invalidations===$beforeGlobal&&count(\RankMath\Sitemap\Cache::$types)===$beforeXml,'postmeta save stack mutated publication cache');
  verify(isset($GLOBALS['actions']['shutdown']),'native shutdown callback missing');
  $GLOBALS['actions']['shutdown']();
- verify(array_slice($registry->postInvalidations,$beforeCount)===[['elementor_library','tour']]&&count(\RankMath\Sitemap\Cache::$types)===$beforeXml+2,'coalesced invalidation lost types or repeated XML purge');
+ verify(array_slice($registry->postInvalidations,$beforeCount)===[['elementor_library','tour']]&&count(\RankMath\Sitemap\Cache::$types)===$beforeXml+3,'coalesced invalidation lost types or repeated XML purge');
  $GLOBALS['actions']['shutdown']();
  verify(count($registry->postInvalidations)===$beforeCount+1,'empty flush repeated invalidation');
  $GLOBALS['actions']['updated_post_meta'](6,7,'new_dynamic_meta');
