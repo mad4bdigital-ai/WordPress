@@ -423,16 +423,29 @@ final class MAD4B_SCP_Site_Profile_Admin {
 		$state = isset( $_GET['mad4b_site_profile'] ) ? sanitize_key( MAD4B_SCP_Admin_Experience::query_string( 'mad4b_site_profile' ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( '' !== $state && ! MAD4B_SCP_Admin_Experience::notice_verified( self::PAGE_SLUG, 'site_profile.' . $state, self::site_profile_notice_binding() ) ) $state = '';
 		?>
-		<div class="wrap" id="mad4b-site-profile-workspace">
+		<div class="wrap mad4b-site-profile-workspace" id="mad4b-site-profile-workspace">
 			<h1><?php echo esc_html__( 'MAD4B Site Profile', 'mad4b-site-control-plane' ); ?></h1>
-			<p><?php echo esc_html__( 'Site Identity is used for enrolled-site integrations and centrally managed capabilities. Configure it when those capabilities are needed. Local WordPress operations have their own authentication and capability requirements; this page does not certify their runtime readiness.', 'mad4b-site-control-plane' ); ?></p>
+			<p class="description"><?php echo esc_html__( 'Site Identity binds this WordPress site to centrally managed capabilities. Configure it below; advanced diagnostics and host handoff details are grouped in collapsible sections.', 'mad4b-site-control-plane' ); ?></p>
+			<?php
+			$identity_display = self::identity_display_state( $status );
+			$identity_label = 'not_configured' === $identity_display
+				? __( 'Not configured', 'mad4b-site-control-plane' )
+				: ( 'binding_verified' === $identity_display ? __( 'Verified', 'mad4b-site-control-plane' ) : __( 'Unverified', 'mad4b-site-control-plane' ) );
+			$identity_tone = 'binding_verified' === $identity_display ? 'is-ok' : ( 'not_configured' === $identity_display ? 'is-muted' : 'is-warn' );
+			?>
+			<div class="mad4b-site-profile-summary">
+				<div class="mad4b-site-profile-kpi"><span><?php esc_html_e( 'Environment', 'mad4b-site-control-plane' ); ?></span><strong><?php echo esc_html( ucfirst( (string) $status['environment'] ) ); ?></strong><small><?php echo esc_html( (string) $resolution['effective_source'] ); ?></small></div>
+				<div class="mad4b-site-profile-kpi <?php echo esc_attr( $identity_tone ); ?>"><span><?php esc_html_e( 'Identity Binding', 'mad4b-site-control-plane' ); ?></span><strong><?php echo esc_html( $identity_label ); ?></strong><small><?php echo esc_html( sprintf( 'rev %d', (int) $status['revision'] ) ); ?></small></div>
+				<div class="mad4b-site-profile-kpi"><span><?php esc_html_e( 'Sync Mode', 'mad4b-site-control-plane' ); ?></span><strong><?php echo esc_html( $sync_mode ); ?></strong><small><?php echo esc_html( $sync_state ); ?></small></div>
+				<div class="mad4b-site-profile-kpi <?php echo ! empty( $status['deployment_binding_configured'] ) ? 'is-ok' : 'is-muted'; ?>"><span><?php esc_html_e( 'Deployment Binding', 'mad4b-site-control-plane' ); ?></span><strong><?php echo ! empty( $status['deployment_binding_configured'] ) ? esc_html__( 'Configured', 'mad4b-site-control-plane' ) : esc_html__( 'Not configured', 'mad4b-site-control-plane' ); ?></strong><small><?php echo esc_html( (string) $status['current_origin'] ); ?></small></div>
+			</div>
 			<?php MAD4B_SCP_WordPress_Native_Opt_In::render_admin( $status ); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Governed_Runtime_Gates' ) ) MAD4B_SCP_Governed_Runtime_Gates::render_admin_policy(); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Production_Automation' ) ) MAD4B_SCP_Production_Automation::render_admin(); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Test_Attestation' ) ) MAD4B_SCP_Test_Attestation::render_admin(); ?>
 			<?php if ( class_exists( 'MAD4B_SCP_Auto_Reconcile_Scenarios' ) && class_exists( 'MAD4B_SCP_Staging_Write_Owner_Intent' ) && MAD4B_SCP_Staging_Write_Owner_Intent::owner() ) :
 				$reconciliation = MAD4B_SCP_Auto_Reconcile_Scenarios::batch_policy(); ?>
-			<div class="card" style="max-width:950px">
+			<div class="mad4b-site-profile-card">
 				<h2><?php esc_html_e( 'Automatic Staging reconciliation', 'mad4b-site-control-plane' ); ?></h2>
 				<p><?php esc_html_e( 'One scheduling policy for runtime identity, managed Skills, schema maintenance and verified zero-delta candidate rebinding. Existing grants and exact operation tickets remain required. New authority, untrusted packages and changed site or actor identity require review.', 'mad4b-site-control-plane' ); ?></p>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -452,7 +465,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 			</div>
 			<?php endif; ?>
 			<?php if ( '' !== $state ) : ?><div class="notice <?php echo false !== strpos( $state, 'blocked' ) ? 'notice-warning' : 'notice-info'; ?>"><p><?php echo esc_html( $state ); ?></p></div><?php endif; ?>
-			<div class="notice notice-info inline" style="max-width:950px;padding:12px 16px">
+			<details class="mad4b-tech-details mad4b-site-profile-card"<?php echo ! empty( $autopilot['admin_autopilot_action_allowed'] ) ? ' open' : ''; ?>><summary><?php esc_html_e( 'Staging Autopilot & Assistant Handoff', 'mad4b-site-control-plane' ); ?> <span class="mad4b-action-state"><?php echo esc_html( (string) $autopilot['state'] ); ?></span></summary>
 				<p><strong><?php esc_html_e( 'Staging Autopilot / Assistant Handoff', 'mad4b-site-control-plane' ); ?></strong></p>
 				<p><?php echo esc_html( sprintf( 'State: %s | Next action: %s | Actor: %s', $autopilot['state'], $autopilot['next_action_id'], $autopilot['responsible_actor'] ) ); ?></p>
 				<?php if ( ! empty( $autopilot['local_config_preflight'] ) ) : ?>
@@ -477,11 +490,11 @@ final class MAD4B_SCP_Site_Profile_Admin {
 					$plan = $autopilot['automation_plan'];
 					$lanes = isset( $plan['assistant_workflow'] ) && is_array( $plan['assistant_workflow'] ) ? $plan['assistant_workflow'] : array();
 				?>
-				<h3><?php esc_html_e( 'Ordered Staging recovery â€” independent gates', 'mad4b-site-control-plane' ); ?></h3>
+				<h3><?php esc_html_e( 'Ordered Staging recovery — independent gates', 'mad4b-site-control-plane' ); ?></h3>
 				<p><?php echo esc_html( sprintf( 'Next: %s | Owner: %s | Profile revision: %d',
 					(string) ( $plan['next_action_id'] ?? 'none' ), (string) ( $plan['responsible_actor'] ?? 'none' ),
 					(int) ( $plan['profile_identity']['revision'] ?? 0 ) ) ); ?></p>
-				<table class="widefat striped" style="max-width:920px">
+				<table class="widefat striped" >
 					<thead><tr><th><?php esc_html_e( 'Stage', 'mad4b-site-control-plane' ); ?></th><th><?php esc_html_e( 'Current evidence', 'mad4b-site-control-plane' ); ?></th><th><?php esc_html_e( 'Next safe action', 'mad4b-site-control-plane' ); ?></th></tr></thead>
 					<tbody>
 					<?php foreach ( $lanes as $lane ) : ?>
@@ -495,10 +508,10 @@ final class MAD4B_SCP_Site_Profile_Admin {
 				</table>
 				<p class="description"><?php esc_html_e( 'WordPress environment alignment and host-private deployment binding are separate checks. Host secrets, sandbox packages and Write grants are never created by opening this screen. Saving the profile changes its revision and requires fresh exact Write approval/readback.', 'mad4b-site-control-plane' ); ?></p>
 				<?php endif; ?>
-			</div>
+			</details>
 			<?php if ( 'REVIEW_REQUIRED' === ( $legacy_migration['status'] ?? '' ) ) : ?>
-			<div class="notice notice-warning" style="max-width:950px;padding:1em">
-				<p><strong><?php esc_html_e( 'Legacy Site Profile identity detected â€” not imported', 'mad4b-site-control-plane' ); ?></strong></p>
+			<div class="notice notice-warning" class="mad4b-site-profile-card">
+				<p><strong><?php esc_html_e( 'Legacy Site Profile identity detected — not imported', 'mad4b-site-control-plane' ); ?></strong></p>
 				<p><?php esc_html_e( 'Status reads never import legacy identity or grant access. Administrators may migrate this exact identity, then reenroll features independently.', 'mad4b-site-control-plane' ); ?></p>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_LEGACY_MIGRATE ); ?>">
@@ -510,9 +523,9 @@ final class MAD4B_SCP_Site_Profile_Admin {
 				</form>
 			</div>
 			<?php endif; ?>
-			<table class="widefat striped" style="max-width:1000px;margin:1em 0">
+			<details class="mad4b-tech-details mad4b-site-profile-card"<?php echo in_array( $sync_state, array( 'blocked_missing_deployment_binding', 'blocked_explicit_host_conflict' ), true ) ? ' open' : ''; ?>><summary><?php esc_html_e( 'Technical Identity & Environment Details', 'mad4b-site-control-plane' ); ?></summary><div class="mad4b-workspace-table"><table class="widefat striped">
 				<tbody>
-				<tr><th><?php esc_html_e( 'Environment sync mode', 'mad4b-site-control-plane' ); ?></th><td><strong><?php echo esc_html( $sync_mode ); ?></strong> Â· <code><?php echo esc_html( $sync_state ); ?></code><p class="description"><?php esc_html_e( 'Profile Only changes MAD4B policy. For an administrator-confirmed Staging profile, Host-Managed Sync attempts a guarded automatic wp-config.php correction on Save. The new environment is effective from the next WordPress request. Explicit host configuration and unwritable/ambiguous files are never overridden.', 'mad4b-site-control-plane' ); ?></p>
+				<tr><th><?php esc_html_e( 'Environment sync mode', 'mad4b-site-control-plane' ); ?></th><td><strong><?php echo esc_html( $sync_mode ); ?></strong> · <code><?php echo esc_html( $sync_state ); ?></code><p class="description"><?php esc_html_e( 'Profile Only changes MAD4B policy. For an administrator-confirmed Staging profile, Host-Managed Sync attempts a guarded automatic wp-config.php correction on Save. The new environment is effective from the next WordPress request. Explicit host configuration and unwritable/ambiguous files are never overridden.', 'mad4b-site-control-plane' ); ?></p>
 				<?php if ( 'blocked_missing_deployment_binding' === $sync_state ) : ?><div class="notice notice-warning inline"><p><?php esc_html_e( 'Host deployment binding is missing. If WordPress already reports explicit Staging, the environment is aligned; this warning concerns clone-safe Host identity and selected-HEAD operations only. Provision a unique host-private MAD4B_SCP_DEPLOYMENT_BINDING, then save the exact Site Profile to bind its digest. Never reuse a Production secret.', 'mad4b-site-control-plane' ); ?></p></div><?php endif; ?>
 				<?php if ( 'blocked_explicit_host_conflict' === $sync_state ) : ?><div class="notice notice-error inline"><p><?php esc_html_e( 'Host declares another environment explicitly. Site Profile cannot override it; reconcile at the Host after checking its identity.', 'mad4b-site-control-plane' ); ?></p></div><?php endif; ?>
 				<?php if ( '' !== $host_directive ) : ?>
@@ -534,10 +547,12 @@ final class MAD4B_SCP_Site_Profile_Admin {
                     elseif ( 'binding_verified' === $identity_display ) esc_html_e( 'Binding verified', 'mad4b-site-control-plane' );
                     else esc_html_e( 'Binding unverified', 'mad4b-site-control-plane' );
                     ?><p class="description"><?php esc_html_e( 'This status describes enrolled identity only. It is not a global plugin health or permission verdict.', 'mad4b-site-control-plane' ); ?></p></td></tr>
-				<tr><th><?php esc_html_e( 'Deployment binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['deployment_binding_configured'] ) ? esc_html__( 'Configured', 'mad4b-site-control-plane' ) : esc_html__( 'Not configured', 'mad4b-site-control-plane' ); ?> Â· <?php echo ! empty( $status['same_origin_clone_protection'] ) ? esc_html__( 'same-origin clone protection active', 'mad4b-site-control-plane' ) : esc_html__( 'database/origin binding only', 'mad4b-site-control-plane' ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Deployment binding', 'mad4b-site-control-plane' ); ?></th><td><?php echo ! empty( $status['deployment_binding_configured'] ) ? esc_html__( 'Configured', 'mad4b-site-control-plane' ) : esc_html__( 'Not configured', 'mad4b-site-control-plane' ); ?> · <?php echo ! empty( $status['same_origin_clone_protection'] ) ? esc_html__( 'same-origin clone protection active', 'mad4b-site-control-plane' ) : esc_html__( 'database/origin binding only', 'mad4b-site-control-plane' ); ?></td></tr>
 				</tbody>
-			</table>
+			</table></div></details>
 
+			<div class="mad4b-site-profile-card">
+			<h2><?php esc_html_e( 'Site Profile Settings', 'mad4b-site-control-plane' ); ?></h2>
 			<form id="mad4b-site-profile-settings" class="mad4b-settings-ajax-form" data-mad4b-refresh-selector="#mad4b-site-profile-workspace" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_SAVE ); ?>" />
 				<input type="hidden" name="expected_revision" value="<?php echo esc_attr( (string) ( isset( $status['revision'] ) ? absint( $status['revision'] ) : 0 ) ); ?>" />
@@ -592,6 +607,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 				<div class="mad4b-settings-feedback" data-mad4b-settings-feedback aria-live="polite"></div>
 				<?php submit_button( __( 'Save exact site profile', 'mad4b-site-control-plane' ) ); ?>
 			</form>
+			</div>
 
 			<?php if ( ! empty( $features['write'] ) ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:2em">
@@ -606,7 +622,7 @@ final class MAD4B_SCP_Site_Profile_Admin {
 	}
 
 	private static function checkbox( $name, $label, $checked ) {
-		echo '<label style="display:block;margin:.4em 0"><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . ' /> ' . esc_html( $label ) . '</label>';
+		echo '<label class="mad4b-site-profile-check"><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . ' /> ' . esc_html( $label ) . '</label>';
 	}
 }
 

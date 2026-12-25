@@ -151,6 +151,47 @@ final class MAD4B_SCP_Context_Authority {
 				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 			},
 		) );
+		register_rest_route( 'mad4b/v1', '/context/status', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::status() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/sources', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::sources() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-queue', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::review_queue() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/profile', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::profile() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/profile', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'brand_name' => array( 'required' => true, 'type' => 'string' ),
+				'options'    => array( 'required' => false, 'type' => 'object', 'default' => array() ),
+			),
+			'callback'            => static function ( $request ) {
+				$opts = $request->get_param( 'options' );
+				$result = self::save_profile( (string) $request->get_param( 'brand_name' ), is_array( $opts ) ? $opts : array() );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
 	}
 
 	public static function register_ability() {
