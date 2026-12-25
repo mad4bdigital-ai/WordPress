@@ -1,13 +1,13 @@
 <?php
 /**
  * Read-only DFSB Publication & Opportunity Alerts collector for MAD4B Content Readiness Alerts.
- * Covers 15 awareness gaps including multilingual Rank Math placeholder leaks, title duplication,
- * non-public taxonomies, and AutomaticPublication::allows() precondition gaps. PHP 7.4+ compatible.
+ * Covers 16 awareness gaps including multilingual Rank Math placeholder leaks, title duplication,
+ * non-public taxonomies, AutomaticPublication::allows() precondition gaps, and inactive destinations in pub. PHP 7.4+ compatible.
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_SCP_DFSB_Publication_Alerts {
-    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v3';
+    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v4';
     const MIRROR_SETTINGS_OPTION = 'dfsb_settings';
     const DISCOVERY_HOOK = 'dfsb_automatic_publication_discovery';
     const REFRESH_HOOK = 'dfsb_automatic_publication_refresh';
@@ -26,6 +26,7 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         'dfsb_pub_expired_backlog','dfsb_taxonomy_rule_single_blocked',
         'dfsb_term_placeholder_leak','dfsb_term_title_duplication',
         'dfsb_taxonomy_nonpublic','dfsb_profile_auto_publish_blocked',
+        'dfsb_destination_inactive_in_pub',
     );
     private static function resolve_opt($cls, $const, array $parts, $filter) {
         if (class_exists($cls, false) && defined($cls . '::' . $const)) {
@@ -191,6 +192,70 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
                         $rsn = empty($tobj->public) ? 'taxonomy_not_public' : 'post_type_mismatch';
                         $issues[] = self::issue(500 + count($nonpublic_seen), 'dfsb_taxonomy_nonpublic', 'high', sprintf('DFSB taxonomy %s blocks auto_publish (%s)', $ts, $rsn), array('taxonomy' => $ts, 'public' => !empty($tobj->public), 'reason' => $rsn));
                     }
+                }
+            }
+        }
+        // 16. Published DFSB rows referencing an inactive destination.
+        if ($has_disc && $has_pub && function_exists('destinations_activation_allowed') && is_object($wpdb) && method_exists($wpdb, 'get_col') && method_exists($wpdb, 'prepare')) {
+            $pub_payloads = $wpdb->get_col($wpdb->prepare(
+                "SELECT d.payload FROM `{$pub_table}` p JOIN `{$disc_table}` d ON d.scope_key = p.scope_key AND d.signature_key = p.signature_key WHERE p.expires_at > %d LIMIT 5000",
+                time()
+            ));
+            if (is_array($pub_payloads) && !empty($pub_payloads)) {
+                $dest_allowed_cache = array();
+                $inactive_pub_rows = 0;
+                $inactive_slugs = array();
+                foreach ($pub_payloads as $raw_payload) {
+                    $dest_slugs = array();
+                    foreach (explode('|', (string) $raw_payload) as $seg) {
+                        if (strpos($seg, 'destinations=') === 0) {
+                            $val = substr($seg, 13);
+                            foreach (explode(',', $val) as $sl) {
+                                $sl = trim($sl);
+                                if ($sl !== '') $dest_slugs[] = $sl;
+                            }
+                        }
+                    }
+                    if (empty($dest_slugs)) continue;
+                    $row_has_inactive = false;
+                    foreach ($dest_slugs as $sl) {
+                        $tid = 0;
+                        if (isset($wpdb->terms, $wpdb->term_taxonomy) && method_exists($wpdb, 'get_var')) {
+                            $tid = (int) $wpdb->get_var($wpdb->prepare(
+                                "SELECT t.term_id FROM `{$wpdb->terms}` t JOIN `{$wpdb->term_taxonomy}` tt ON tt.term_id = t.term_id WHERE tt.taxonomy = %s AND t.slug = %s LIMIT 1",
+                                'destinations',
+                                $sl
+                            ));
+                        }
+                        if ($tid <= 0 && function_exists('get_term_by')) {
+                            $term_obj = get_term_by('slug', $sl, 'destinations');
+                            if (is_object($term_obj) && isset($term_obj->term_id)) $tid = (int) $term_obj->term_id;
+                        }
+                        if ($tid <= 0) continue;
+                        if (!array_key_exists($tid, $dest_allowed_cache)) {
+                            $dest_allowed_cache[$tid] = (bool) destinations_activation_allowed($tid);
+                        }
+                        if (!$dest_allowed_cache[$tid]) {
+                            $row_has_inactive = true;
+                            if (!in_array($sl, $inactive_slugs, true) && count($inactive_slugs) < 5) {
+                                $inactive_slugs[] = $sl;
+                            }
+                        }
+                    }
+                    if ($row_has_inactive) $inactive_pub_rows++;
+                }
+                if ($inactive_pub_rows > 0) {
+                    $issues[] = self::issue(
+                        7,
+                        'dfsb_destination_inactive_in_pub',
+                        'high',
+                        sprintf('DFSB published rows reference inactive destination (%d active)', $inactive_pub_rows),
+                        array(
+                            'inactive_pub_rows' => $inactive_pub_rows,
+                            'checked_pub_rows' => count($pub_payloads),
+                            'sample_slugs' => $inactive_slugs,
+                        )
+                    );
                 }
             }
         }
