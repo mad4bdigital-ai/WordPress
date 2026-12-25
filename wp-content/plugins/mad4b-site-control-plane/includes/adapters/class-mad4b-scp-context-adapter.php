@@ -49,6 +49,8 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'context/brand-core-control-loop',
 				'context/legacy-reconciliation-census',
 				'context/legacy-owner-transfer-discover',
+				'context/foreign-recycle-plan',
+				'context/foreign-recycle-status',
 				'context/legacy-owner-transfer-plan',
                 'context/native-owner-transfer-plan',
                 'context/native-owner-transfer-readback',
@@ -72,6 +74,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'context/brand-profile-save',
 				'context/governed-source-upsert',
 				'context/legacy-owner-transfer-apply',
+				'context/foreign-recycle-apply',
                 'context/native-owner-transfer-apply',
 				'context/remote-owner-review-apply',
 				'context/create-drive-asset',
@@ -176,6 +179,20 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 			'context/legacy-owner-transfer-discover',
 			'Discover Unbound Legacy Sources Requiring Owner Review',
 			'legacy_owner_transfer_discover',
+			array( 'MAD4B_SCP_Policy', 'can_read' ),
+			$this->schema( array() )
+		);
+		$this->add_ability(
+			'context/foreign-recycle-plan',
+			'Plan Foreign Legacy Context Archive Cleanup',
+			'foreign_recycle_plan',
+			array( 'MAD4B_SCP_Policy', 'can_read' ),
+			$this->schema( array() )
+		);
+		$this->add_ability(
+			'context/foreign-recycle-status',
+			'Foreign Legacy Context Recycle Archive Status',
+			'foreign_recycle_status',
 			array( 'MAD4B_SCP_Policy', 'can_read' ),
 			$this->schema( array() )
 		);
@@ -414,6 +431,17 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 			'write', false, true, false
 		);
 		$this->add_ability(
+			'context/foreign-recycle-apply',
+			'Archive Verified Foreign Legacy Context References',
+			'foreign_recycle_apply',
+			$write_permission,
+			$this->schema( array(
+				'expected_registry_revision' => array( 'type' => 'integer', 'minimum' => 0 ),
+				'expected_inventory_sha256'  => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+			), array( 'expected_registry_revision', 'expected_inventory_sha256' ) ),
+			'write', true, false, false
+		);
+		$this->add_ability(
 			'context/legacy-owner-transfer-apply',
 			'Approve Exact Unbound Legacy Brand Context Transfer',
 			'legacy_owner_transfer_apply',
@@ -638,7 +666,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				!empty($site['origin_match']) && !empty($site['environment_match']) ? true
 				: new WP_Error('mad4b_brand_registry_staging_only','Governed Brand Registry writes are exact Staging only.');
 		}
-		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply' ), true ) ) {
+		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply', 'context/foreign-recycle-apply' ), true ) ) {
 			return true;
 		}
 		if ( 'context/create-drive-asset' === $ability_name ) {
@@ -1002,6 +1030,21 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function legacy_reconciliation_census( $input = array() ) {
 		if ( !is_array($input) || $input ) return new WP_Error('mad4b_brand_census_input_invalid','Census is read-only.');
 		return MAD4B_SCP_Context_Authority::legacy_reconciliation_census();
+	}
+	public function foreign_recycle_plan( $input = array() ) {
+		return MAD4B_SCP_Context_Authority::foreign_recycle_plan();
+	}
+	public function foreign_recycle_status( $input = array() ) {
+		return MAD4B_SCP_Context_Authority::foreign_recycle_archive_status();
+	}
+	public function foreign_recycle_apply( $input = array() ) {
+		if ( ! is_array( $input ) ) {
+			return new WP_Error( 'mad4b_recycle_exact_plan_required', 'Exact read-only plan and revision required.' );
+		}
+		return MAD4B_SCP_Context_Authority::foreign_recycle_apply( array(
+			'expected_registry_revision' => isset( $input['expected_registry_revision'] ) ? (int) $input['expected_registry_revision'] : -1,
+			'expected_inventory_sha256'  => isset( $input['expected_inventory_sha256'] ) ? (string) $input['expected_inventory_sha256'] : '',
+		) );
 	}
 	public function legacy_owner_transfer_discover( $input = array() ) {
 		return MAD4B_SCP_Context_Authority::legacy_owner_transfer_discover($input);

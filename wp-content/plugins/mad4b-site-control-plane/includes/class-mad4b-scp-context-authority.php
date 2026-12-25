@@ -45,6 +45,56 @@ final class MAD4B_SCP_Context_Authority {
 		if ( self::$booted ) return;
 		self::$booted = true;
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_ability' ), 9 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_foreign_recycle_rest_routes' ), 30 );
+	}
+
+	/**
+	 * REST endpoints exposing foreign context recycle inspection and cleanup.
+	 */
+	public static function register_foreign_recycle_rest_routes() {
+		if ( ! function_exists( 'register_rest_route' ) ) return;
+		$can_read  = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_read' ) : '__return_false';
+		$can_write = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_write' ) : '__return_false';
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/plan', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				$result = self::foreign_recycle_plan();
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/status', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				$result = self::foreign_recycle_archive_status();
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/apply', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'expected_registry_revision' => array(
+					'required' => true,
+					'type'     => 'integer',
+					'minimum'  => 0,
+				),
+				'expected_inventory_sha256' => array(
+					'required' => true,
+					'type'     => 'string',
+					'pattern'  => '^[a-f0-9]{64}$',
+				),
+			),
+			'callback'            => static function ( $request ) {
+				$payload = array(
+					'expected_registry_revision' => (int) $request->get_param( 'expected_registry_revision' ),
+					'expected_inventory_sha256'  => (string) $request->get_param( 'expected_inventory_sha256' ),
+				);
+				$result = self::foreign_recycle_apply( $payload );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
 	}
 
 	public static function register_ability() {

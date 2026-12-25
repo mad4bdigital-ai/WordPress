@@ -797,7 +797,7 @@ final class MAD4B_SCP_Context_Admin_UI {
 		// Re-read the source of truth on every page load. A plugin update must
 		// never make an unresolved provider OAuth revoke look like stale UI cache.
 		self::render_live_context_reconciliation();
-		self::render_ownership_lifecycle();
+		self::render_ownership_lifecycle( $tab );
 		if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) MAD4B_SCP_Admin_Experience::tabs( self::PAGE_SLUG, $tabs, $tab );
 		if ( 'overview' === $tab ) self::render_overview();
 		if ( 'google-drive' === $tab ) self::render_google_drive();
@@ -862,7 +862,7 @@ final class MAD4B_SCP_Context_Admin_UI {
     }
 
     /** Context-wide, actionable read-only status: discover, review, assign, verify. */
-    private static function render_ownership_lifecycle() {
+    private static function render_ownership_lifecycle( $current_tab = '' ) {
         $scope = self::ownership_lifecycle_snapshot();
         if ( ! is_array( $scope ) ) return;
         $pending = 'AWAITING_LEGACY_OWNER_REVIEW' === $scope['state'];
@@ -899,7 +899,10 @@ final class MAD4B_SCP_Context_Admin_UI {
             echo '<p>' . esc_html__( 'Current action: review the existing source lineage. No bulk adoption, deletion, source write or company distribution is authorized by this notice.', 'mad4b-site-control-plane' ) . '</p>';
             echo '<p><a class="button button-secondary" href="' . esc_url( self::tab_url( 'sources' ) ) . '">'
                 . esc_html__( 'Open Source Ownership Review', 'mad4b-site-control-plane' ) . '</a> '
-                . '<code>context/legacy-owner-transfer-discover</code></p>';
+                . '<code>context/foreign-recycle-plan</code> · <code>context/foreign-recycle-apply</code> · <code>/wp-json/mad4b/v1/context/foreign-recycle/plan</code></p>';
+            if ( 'sources' !== $current_tab && current_user_can( 'manage_options' ) ) {
+                self::render_foreign_recycle_action( $scope );
+            }
         } elseif ( $recycled ) {
             echo '<p>' . esc_html__( 'Cleanup complete for this Site Profile. The original foreign-owner records remain recoverable in a protected archive; assigning them to their original company is a separate identity-verified process.', 'mad4b-site-control-plane' ) . '</p>';
             echo '<p><a class="button button-secondary" href="' . esc_url(self::tab_url('google-drive')) . '">'
@@ -1855,6 +1858,48 @@ final class MAD4B_SCP_Context_Admin_UI {
      * Read-only, authenticated discovery of the quarantined ownership queue.
      * Foreign/conflicting rows are NOT exposed as transfer candidates.
      */
+    private static function render_foreign_recycle_action( array $scope, $expected_sources = null ) {
+        $plan = MAD4B_SCP_Context_Authority::foreign_recycle_plan();
+        if ( is_wp_error( $plan ) ) {
+            echo '<p><code>' . esc_html( $plan->get_error_code() ) . '</code> · '
+                . esc_html( $plan->get_error_message() ) . '</p>';
+            return;
+        }
+        $target_sources = null === $expected_sources ? (int) ( $scope['source_count'] ?? -1 ) : (int) $expected_sources;
+        $target_assets  = (int) ( $scope['asset_count'] ?? -1 );
+        if ( is_array( $plan )
+            && ( $plan['contract'] ?? '' ) === 'mad4b.context-foreign-recycle-plan.v1'
+            && ( $plan['state'] ?? '' ) === 'EXACT_FOREIGN_REFERENCES_READY_FOR_ARCHIVE'
+            && (int) ( $plan['foreign_sources'] ?? -1 ) === $target_sources
+            && (int) ( $plan['foreign_assets'] ?? -1 ) === $target_assets ) {
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+            wp_nonce_field( self::ACTION_RECYCLE_FOREIGN );
+            echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION_RECYCLE_FOREIGN ) . '">';
+            echo '<input type="hidden" name="expected_registry_revision" value="'
+                . esc_attr( (string) $plan['expected_registry_revision'] ) . '">';
+            echo '<input type="hidden" name="expected_inventory_sha256" value="'
+                . esc_attr( (string) $plan['expected_inventory_sha256'] ) . '">';
+            echo '<p><label><input type="checkbox" name="confirm_exact_foreign_recycle" value="1" required> '
+                . esc_html__( 'Archive the verified foreign records and clean only their Site Context registry references. Keep original files and the recovery archive.', 'mad4b-site-control-plane' )
+                . '</label></p>';
+            echo '<p><button type="submit" class="button button-primary">'
+                . esc_html__( 'Recycle verified foreign records', 'mad4b-site-control-plane' )
+                . '</button></p></form>';
+            return;
+        }
+        $detail = sprintf(
+            'plan_state=%s foreign_sources=%s foreign_assets=%s expected_sources=%d expected_assets=%d',
+            is_array( $plan ) ? (string) ( $plan['state'] ?? 'unknown' ) : 'invalid',
+            is_array( $plan ) ? (string) ( $plan['foreign_sources'] ?? -1 ) : '-1',
+            is_array( $plan ) ? (string) ( $plan['foreign_assets'] ?? -1 ) : '-1',
+            $target_sources,
+            $target_assets
+        );
+        echo '<p><code>RECYCLE_EXACT_INVENTORY_PRECHECK_REQUIRED</code> · '
+            . esc_html__( 'Cleanup cannot be offered until the live archive plan matches every foreign source and linked asset.', 'mad4b-site-control-plane' )
+            . ' <code>' . esc_html( $detail ) . '</code></p>';
+    }
+
     private static function render_legacy_source_discovery() {
         $scope = self::ownership_lifecycle_snapshot();
         if ( ! is_array( $scope )
@@ -1882,30 +1927,7 @@ final class MAD4B_SCP_Context_Admin_UI {
             $eligible, $conflicted ) ) . '</strong></p>';
         if ( 0 === $eligible ) {
             echo '<p>' . esc_html__( 'No historical source is eligible for owner transfer. Verified foreign Site/Brand references can instead be archived and cleaned from the current Site Context, without changing the original records or Drive files.', 'mad4b-site-control-plane' ) . '</p>';
-            $plan=MAD4B_SCP_Context_Authority::foreign_recycle_plan();
-            if ( is_array($plan)
-                && ($plan['contract'] ?? '') === 'mad4b.context-foreign-recycle-plan.v1'
-                && ($plan['state'] ?? '') === 'EXACT_FOREIGN_REFERENCES_READY_FOR_ARCHIVE'
-                && (int)($plan['foreign_sources'] ?? -1) === $conflicted
-                && (int)($plan['foreign_assets'] ?? -1) === $scope['asset_count'] ) {
-                echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-                wp_nonce_field(self::ACTION_RECYCLE_FOREIGN);
-                echo '<input type="hidden" name="action" value="' . esc_attr(self::ACTION_RECYCLE_FOREIGN) . '">';
-                echo '<input type="hidden" name="expected_registry_revision" value="'
-                    . esc_attr((string)$plan['expected_registry_revision']) . '">';
-                echo '<input type="hidden" name="expected_inventory_sha256" value="'
-                    . esc_attr((string)$plan['expected_inventory_sha256']) . '">';
-                echo '<p><label><input type="checkbox" name="confirm_exact_foreign_recycle" value="1" required> '
-                    . esc_html__( 'Archive the verified foreign records and clean only their Site Context registry references. Keep original files and the recovery archive.', 'mad4b-site-control-plane')
-                    . '</label></p>';
-                echo '<p><button type="submit" class="button button-secondary">'
-                    . esc_html__( 'Recycle verified foreign records', 'mad4b-site-control-plane')
-                    . '</button></p></form>';
-            } else {
-                echo '<p><code>RECYCLE_EXACT_INVENTORY_PRECHECK_REQUIRED</code> · '
-                    . esc_html__( 'Cleanup cannot be offered until the live archive plan matches every foreign source and linked asset.', 'mad4b-site-control-plane' )
-                    . '</p>';
-            }
+            self::render_foreign_recycle_action( $scope, $conflicted );
         } else {
             echo '<p>' . esc_html__( 'The following source candidates passed preliminary identity checks only. Inspect each original folder and its lineage before any separately authorized transfer.', 'mad4b-site-control-plane' ) . '</p><ul>';
             $items = is_array( $result['eligible_unbound_candidates'] ?? null )
