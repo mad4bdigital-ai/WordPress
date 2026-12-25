@@ -387,7 +387,8 @@ final class PublicationRegistry {
     public function invalidateTermContent(string $taxonomy,string $slug):bool{
         if(!$this->cache||!$this->discoveryEnabled()||$taxonomy===''||$slug==='')return false;
         $inventory=$this->inventory();
-        if(!$inventory||!$inventory->available()||!$inventory->acquireNativeLock(1))return false;
+        if(!$inventory||!$inventory->available())return false;
+        if(!$inventory->acquireNativeLock(1)){$this->requestRefreshSoon();return true;}
         try{
             foreach($this->automaticProfiles() as $id=>$profile){
                 $inventory->invalidateNativeTerm($id,$this->config->revision(),$taxonomy,$slug);
@@ -409,7 +410,8 @@ final class PublicationRegistry {
         $postTypes=array_values(array_unique(array_filter(array_map('sanitize_key',$postTypes))));
         if(!$postTypes||array_intersect($postTypes,['page','elementor_library','jet_post_types','jet-smart-filters','wp_template','wp_template_part','wp_navigation']))return false;
         $inventory=$this->inventory();
-        if(!$inventory||!$inventory->available()||!$inventory->publicationAvailable()||!$inventory->acquireNativeLock(1))return false;
+        if(!$inventory||!$inventory->available()||!$inventory->publicationAvailable())return false;
+        if(!$inventory->acquireNativeLock(1)){$this->requestRefreshSoon();$this->requestDiscoverySoon();return true;}
         try{
             $affected=false;
             foreach($this->automaticProfiles() as $id=>$profile){
