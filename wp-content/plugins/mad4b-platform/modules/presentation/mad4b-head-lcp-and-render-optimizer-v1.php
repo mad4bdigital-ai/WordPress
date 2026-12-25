@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.13.0
+ * Version: 1.14.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.13.0';
+        public const VERSION = '1.14.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -200,10 +200,15 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'widget-call-to-action', 
                 'e-transitions', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
-                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider',
+                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider', 'jet-elements.css', 'header-footer-elementor/inc/widgets-css/frontend.css',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) {
+                    return true;
+                }
+            }
+            if (self::is_localized_front_page() && !(function_exists('is_woocommerce') && is_woocommerce())) {
+                if (strpos($hay, 'woocommerce-grid.min.css') !== false || strpos($hay, 'woocommerce-general') !== false) {
                     return true;
                 }
             }
