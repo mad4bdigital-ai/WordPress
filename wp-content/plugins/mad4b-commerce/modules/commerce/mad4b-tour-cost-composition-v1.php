@@ -483,6 +483,63 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( $changed ) { update_option( 'mad4b_cost_source_registry_v1', $raw, false ); }
             return array( 'refreshed' => $refreshed, 'failed' => $failed, 'details' => $details );
         }
+        public static function charm_status_payload(): array {
+            $cfg = self::get_settings();
+            $modes = self::charm_modes();
+            $cps = (string) ( $cfg['charm_preview_samples'] ?? '40,70,80,100,113,250,500,1000,2386' );
+            $sv = array_values( array_filter( array_map( 'floatval', preg_split( '/[\s,;]+/', $cps ) ), function( $v ) { return $v > 0; } ) );
+            if ( empty( $sv ) ) { $sv = array( 40, 70, 80, 100, 113, 250, 500, 1000, 2386 ); }
+            $matrix = array();
+            $rows = array(); foreach ( $sv as $v ) { $rows[] = array( $v, 'USD' ); } $rows[] = array( 4970.0, 'EGP' );
+            foreach ( $rows as $mr ) {
+                $r = array( 'raw' => $mr[0], 'currency' => $mr[1], 'values' => array() );
+                foreach ( $modes as $mk => $ml ) { $r['values'][ $mk ] = self::apply_charm_pricing( $mr[0], $mr[1], 0.0, 0, $mk )['amount']; }
+                $matrix[] = $r;
+            }
+            return array(
+                'enabled'           => ! empty( $cfg['charm_pricing_enabled'] ),
+                'mode'              => (string) ( $cfg['charm_pricing_mode'] ?? 'tier_aware' ),
+                'egp_step'          => (int) ( $cfg['charm_egp_step'] ?? 50 ),
+                'respect_min_floor' => ! empty( $cfg['charm_respect_min_floor'] ),
+                'preview_samples'   => $cps,
+                'custom_rules'      => self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ),
+                'modes'             => $modes,
+                'matrix'            => $matrix,
+            );
+        }
+        public static function apply_charm_settings_patch( array $params, bool $dry_run = false ): array {
+            $before = self::get_settings();
+            $after  = $before;
+            if ( array_key_exists( 'enabled', $params ) ) { $after['charm_pricing_enabled'] = (bool) $params['enabled']; }
+            if ( array_key_exists( 'respect_min_floor', $params ) ) { $after['charm_respect_min_floor'] = (bool) $params['respect_min_floor']; }
+            if ( array_key_exists( 'egp_step', $params ) && is_numeric( $params['egp_step'] ) ) { $after['charm_egp_step'] = max( 10, min( 500, (int) $params['egp_step'] ) ); }
+            if ( array_key_exists( 'preview_samples', $params ) ) {
+                $rs = sanitize_text_field( (string) $params['preview_samples'] );
+                if ( '' !== trim( $rs ) ) { $after['charm_preview_samples'] = $rs; }
+            }
+            if ( array_key_exists( 'custom_rules', $params ) && is_array( $params['custom_rules'] ) ) {
+                $after['charm_custom_rules'] = self::sanitize_custom_charm_rules( $params['custom_rules'] );
+            }
+            if ( array_key_exists( 'mode', $params ) ) {
+                $cm = sanitize_key( (string) $params['mode'] );
+                $allowed = array_merge( array( 'nearest_int' => '', 'charm_9' => '', 'charm_7' => '', 'tier_aware' => '', 'prestige_round' => '' ), self::sanitize_custom_charm_rules( $after['charm_custom_rules'] ?? array() ) );
+                if ( ! isset( $allowed[ $cm ] ) ) {
+                    return array( 'ok' => false, 'error' => 'Invalid charm mode: ' . $cm, 'allowed_modes' => array_keys( $allowed ) );
+                }
+                $after['charm_pricing_mode'] = $cm;
+            }
+            if ( ! $dry_run ) {
+                update_option( self::OPTION_KEY, $after, false );
+                if ( function_exists( 'do_action' ) ) { do_action( 'mad4b_pricing_settings_updated', 'charm', $after, $before ); }
+            }
+            return array(
+                'ok'      => true,
+                'dry_run' => $dry_run,
+                'before'  => array( 'enabled' => ! empty( $before['charm_pricing_enabled'] ), 'mode' => (string) ( $before['charm_pricing_mode'] ?? 'tier_aware' ), 'egp_step' => (int) ( $before['charm_egp_step'] ?? 50 ), 'respect_min_floor' => ! empty( $before['charm_respect_min_floor'] ) ),
+                'after'   => array( 'enabled' => ! empty( $after['charm_pricing_enabled'] ), 'mode' => (string) ( $after['charm_pricing_mode'] ?? 'tier_aware' ), 'egp_step' => (int) ( $after['charm_egp_step'] ?? 50 ), 'respect_min_floor' => ! empty( $after['charm_respect_min_floor'] ) ),
+                'custom_rules_count' => count( self::sanitize_custom_charm_rules( $after['charm_custom_rules'] ?? array() ) ),
+            );
+        }
         public static function register_rest_routes() {
             register_rest_route( 'mad4b-pricing/v1', '/tour-cost-composition/audit', array(
                 'methods' => 'GET', 'permission_callback' => array( __CLASS__, 'manageable' ),
@@ -498,6 +555,25 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                     $mapped = function_exists( 'mad4b_tour_cost_mapped_selling_price_v1' ) ? mad4b_tour_cost_mapped_selling_price_v1( $pid, null, $sel ) : null;
                     return array( 'post_id' => $pid, 'title' => get_the_title( $pid ), 'legacy_start' => get_post_meta( $pid, 'start_price', true ), 'tour_start_cost' => get_post_meta( $pid, 'tour_start_cost', true ), 'effective_config' => self::resolve_effective_config( $pid ), 'mapped_selling' => $mapped );
                 },
+            ) );
+            register_rest_route( 'mad4b-pricing/v1', '/tour-cost-composition/charm', array(
+                array(
+                    'methods' => 'GET', 'permission_callback' => array( __CLASS__, 'manageable' ),
+                    'callback' => function() { return self::charm_status_payload(); },
+                ),
+                array(
+                    'methods' => array( 'POST', 'PATCH' ), 'permission_callback' => array( __CLASS__, 'manageable' ),
+                    'callback' => function( $req ) {
+                        $body = $req->get_json_params(); if ( ! is_array( $body ) ) { $body = $req->get_params(); }
+                        $res = self::apply_charm_settings_patch( $body, ! empty( $body['dry_run'] ) );
+                        if ( empty( $res['ok'] ) ) { return new WP_Error( 'invalid_charm_patch', (string) ( $res['error'] ?? 'Invalid input' ), array( 'status' => 400, 'details' => $res ) ); }
+                        return $res;
+                    },
+                ),
+            ) );
+            register_rest_route( 'mad4b-pricing/v1', '/tour-cost-composition/refresh-mappings', array(
+                'methods' => 'POST', 'permission_callback' => array( __CLASS__, 'manageable' ),
+                'callback' => function() { return self::refresh_stale_cost_mappings(); },
             ) );
         }
         public static function register_meta_box() {
@@ -702,7 +778,35 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 $mapped = function_exists( 'mad4b_tour_cost_mapped_selling_price_v1' ) ? mad4b_tour_cost_mapped_selling_price_v1( $pid, null, $sel ) : null;
                 WP_CLI::line( wp_json_encode( array( 'post_id' => $pid, 'legacy_start' => get_post_meta( $pid, 'start_price', true ), 'tour_start_cost' => get_post_meta( $pid, 'tour_start_cost', true ), 'effective_config' => self::resolve_effective_config( $pid ), 'mapped_selling' => $mapped ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
             }
-            WP_CLI::error( 'Usage: wp mad4b-tour-composition <audit|refresh-mappings|resolve --post-id=<id> [--transport-cost=<num>]>' );
+            if ( 'charm-status' === $sub ) { WP_CLI::line( wp_json_encode( self::charm_status_payload(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return; }
+            if ( 'charm-set' === $sub ) {
+                $p = array();
+                if ( isset( $assoc_args['enabled'] ) ) { $p['enabled'] = ! in_array( strtolower( (string) $assoc_args['enabled'] ), array( '0', 'false', 'off', 'no' ), true ); }
+                if ( isset( $assoc_args['mode'] ) ) { $p['mode'] = (string) $assoc_args['mode']; }
+                if ( isset( $assoc_args['egp-step'] ) ) { $p['egp_step'] = (int) $assoc_args['egp-step']; }
+                if ( isset( $assoc_args['respect-floor'] ) ) { $p['respect_min_floor'] = ! in_array( strtolower( (string) $assoc_args['respect-floor'] ), array( '0', 'false', 'off', 'no' ), true ); }
+                if ( isset( $assoc_args['samples'] ) ) { $p['preview_samples'] = (string) $assoc_args['samples']; }
+                $res = self::apply_charm_settings_patch( $p, isset( $assoc_args['dry-run'] ) );
+                if ( empty( $res['ok'] ) ) { WP_CLI::error( (string) ( $res['error'] ?? 'Invalid charm settings' ) ); }
+                WP_CLI::line( wp_json_encode( $res, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
+            }
+            if ( 'charm-rule-upsert' === $sub ) {
+                $slug = sanitize_key( (string) ( $assoc_args['slug'] ?? '' ) );
+                if ( '' === $slug ) { WP_CLI::error( 'Provide --slug=<slug>' ); }
+                $cfg = self::get_settings();
+                $rules = self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() );
+                $rules[ $slug ] = array( 'slug' => $slug, 'label' => (string) ( $assoc_args['label'] ?? $slug ), 'mode_type' => (string) ( $assoc_args['type'] ?? 'ending' ), 'step' => (int) ( $assoc_args['step'] ?? 10 ), 'ending' => (int) ( $assoc_args['ending'] ?? 9 ), 'currency' => (string) ( $assoc_args['currency'] ?? 'ALL' ), 'min_amount' => (float) ( $assoc_args['min'] ?? 0 ), 'max_amount' => (float) ( $assoc_args['max'] ?? 0 ), 'enabled' => ! isset( $assoc_args['enabled'] ) || ! in_array( strtolower( (string) $assoc_args['enabled'] ), array( '0', 'false', 'off', 'no' ), true ) );
+                WP_CLI::line( wp_json_encode( self::apply_charm_settings_patch( array( 'custom_rules' => $rules ), isset( $assoc_args['dry-run'] ) ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
+            }
+            if ( 'charm-rule-delete' === $sub ) {
+                $slug = sanitize_key( (string) ( $assoc_args['slug'] ?? '' ) );
+                if ( '' === $slug ) { WP_CLI::error( 'Provide --slug=<slug>' ); }
+                $cfg = self::get_settings();
+                $rules = self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() );
+                unset( $rules[ $slug ] );
+                WP_CLI::line( wp_json_encode( self::apply_charm_settings_patch( array( 'custom_rules' => $rules ), isset( $assoc_args['dry-run'] ) ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ); return;
+            }
+            WP_CLI::error( 'Usage: wp mad4b-tour-composition <audit|refresh-mappings|resolve|charm-status|charm-set|charm-rule-upsert|charm-rule-delete>' );
         }
     }
     MAD4B_Tour_Cost_Composition_V1::boot();
