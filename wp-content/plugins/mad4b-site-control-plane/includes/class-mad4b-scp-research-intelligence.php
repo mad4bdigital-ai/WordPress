@@ -161,7 +161,8 @@ final class MAD4B_SCP_Research_Intelligence {
 
 	public static function record_serp( $input ) {
 		// Central SERP evidence policy when Central Hub is enabled, independent of environment. Existing historical artifacts stay immutable.
-		if ( '1' === getenv( 'MAD4B_CENTRAL_HUB_ENABLED' ) ) {
+		$hub_cfg = function_exists( 'get_option' ) ? get_option( 'mad4b_central_hub_config_v1', array() ) : array();
+		if ( '1' === getenv( 'MAD4B_CENTRAL_HUB_ENABLED' ) || ( is_array( $hub_cfg ) && ! empty( $hub_cfg['enabled'] ) ) ) {
 			if ( ! class_exists( 'MAD4B_SERP_Presentation_Policy' ) )
 				return new WP_Error( 'mad4b_serp_policy_unavailable', 'Central SERP evidence policy is not loaded.' );
 			$policy = MAD4B_SERP_Presentation_Policy::validate_ingest( $input );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Provider Qualification Bridge
  * Description: Read-only native WordPress Ability for inherited provider qualification; no authorization or mutation.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -11,13 +11,14 @@ require_once __DIR__.'/includes/class-mad4b-scp-provider-auto-qualification.php'
 
 final class MAD4B_Provider_Qualification_Bridge {
     const ABILITY='mad4b/provider-auto-qualification-plan';
-    const VERSION='0.1.1';
+    const VERSION='0.1.2';
 
     public static function scope() {
         // Read-only discovery belongs to the enrolled CENTRAL controller,
         // regardless of its WordPress environment label or domain.
         // Do not use environment metadata as an authorization credential.
-        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1'
+        $hub_cfg = function_exists('get_option') ? get_option('mad4b_central_hub_config_v1', array()) : array();
+        if (getenv('MAD4B_CENTRAL_HUB_ENABLED') !== '1' && !(is_array($hub_cfg) && !empty($hub_cfg['enabled']))
             || !class_exists('MAD4B_SCP_Site_Profile')
             || !function_exists('get_option')
             || !function_exists('wp_is_uuid')) return false;

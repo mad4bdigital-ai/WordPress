@@ -16,12 +16,19 @@ final class MAD4B_SCP_AI_Only_Early_Auth_Guard {
         if ( 0 !== strpos( (string) $user->user_login, 'mad4b_ai_local_' ) ) return;
         // Any managed credential must be restricted, even if profile settings
         // drift, the main plugin is not booted, or revocation was delayed.
-        $cross = defined('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')
+        $db_cfg = function_exists('get_option') ? get_option('mad4b_scp_ai_review_cross_env_v1', array()) : array();
+        $db_cross = is_array($db_cfg) && !empty($db_cfg['enabled']);
+        $const_cross = defined('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED')
             && constant('MAD4B_AI_REVIEW_CROSS_ENV_ENABLED') === true;
-        $expected = $cross && defined('MAD4B_AI_REVIEW_SITE_UUID')
-            ? strtolower((string)constant('MAD4B_AI_REVIEW_SITE_UUID'))
-            : (wp_get_environment_type()==='local' && defined('MAD4B_LOCAL_CLIENT_SITE_UUID')
-                ? strtolower((string)constant('MAD4B_LOCAL_CLIENT_SITE_UUID')) : '');
+        $cross = $db_cross || $const_cross;
+        $expected = '';
+        if ($db_cross && !empty($db_cfg['site_uuid']) && is_string($db_cfg['site_uuid'])) {
+            $expected = strtolower($db_cfg['site_uuid']);
+        } elseif ($const_cross && defined('MAD4B_AI_REVIEW_SITE_UUID')) {
+            $expected = strtolower((string)constant('MAD4B_AI_REVIEW_SITE_UUID'));
+        } elseif (wp_get_environment_type()==='local' && defined('MAD4B_LOCAL_CLIENT_SITE_UUID')) {
+            $expected = strtolower((string)constant('MAD4B_LOCAL_CLIENT_SITE_UUID'));
+        }
         if (wp_get_environment_type()!=='local'
             && (!function_exists('is_ssl') || !is_ssl())) {
             $error->add('mad4b_ai_review_tls_required','Managed AI credentials require HTTPS.');
