@@ -83,6 +83,14 @@ final class SettingsControlController {
         return $resp;
     }
 
+    private function decodeProfiles(array $auth): array {
+        if (!isset($auth['profiles_json']) || !is_string($auth['profiles_json'])) {
+            return array();
+        }
+        $decoded = json_decode($auth['profiles_json'], true);
+        return is_array($decoded) ? $decoded : array();
+    }
+
     public function getSettings(\WP_REST_Request $request): \WP_REST_Response {
         $auth = get_option(Configuration::OPTION_NAME, array());
         $mirror = get_option(Configuration::NEUTRAL_OPTION_NAME, array());
@@ -95,14 +103,17 @@ final class SettingsControlController {
 
         $parity = ($auth === $mirror);
         $profilesOut = array();
-        $profileMap = isset($auth['profiles']) && is_array($auth['profiles']) ? $auth['profiles'] : array();
-        foreach ($profileMap as $pid => $prof) {
+        foreach ($this->decodeProfiles($auth) as $prof) {
             if (!is_array($prof)) {
                 continue;
             }
+            $pid = (string) ($prof['id'] ?? ($prof['profile_id'] ?? ''));
+            if ($pid === '') {
+                continue;
+            }
             $taxSummary = array();
-            if (isset($prof['taxonomies']) && is_array($prof['taxonomies'])) {
-                foreach ($prof['taxonomies'] as $slug => $rules) {
+            if (isset($prof['taxonomy_rules']) && is_array($prof['taxonomy_rules'])) {
+                foreach ($prof['taxonomy_rules'] as $slug => $rules) {
                     if (!is_array($rules)) {
                         continue;
                     }
@@ -112,12 +123,17 @@ final class SettingsControlController {
                     );
                 }
             }
+            $pub = isset($prof['publication']) && is_array($prof['publication']) ? $prof['publication'] : array();
             $allowedSets = isset($prof['allowed_taxonomy_sets']) && is_array($prof['allowed_taxonomy_sets'])
                 ? count($prof['allowed_taxonomy_sets'])
                 : 0;
-            $profilesOut[(string) $pid] = array(
+            $profilesOut[$pid] = array(
+                'enabled' => !empty($prof['enabled']),
+                'auto_publish' => !empty($pub['auto_publish']),
+                'require_exact_combination_approval' => !empty($prof['require_exact_combination_approval']),
+                'max_filters' => isset($prof['max_filters']) ? (int) $prof['max_filters'] : 0,
                 'allowed_taxonomy_sets_count' => $allowedSets,
-                'taxonomies' => $taxSummary,
+                'taxonomy_rules' => $taxSummary,
             );
         }
 
@@ -127,7 +143,6 @@ final class SettingsControlController {
             'contract' => 'dfsb.admin.settings.v1',
             'version' => defined('DFSB_VERSION') ? DFSB_VERSION : 'unknown',
             'mirror_parity' => $parity,
-            'auto_publish' => !empty($auth['auto_publish']),
             'require_exact_combination_approval' => !empty($auth['require_exact_combination_approval']),
             'max_filters' => isset($auth['max_filters']) ? (int) $auth['max_filters'] : 0,
             'discovery_cache_present' => is_array($cacheVal),
@@ -149,31 +164,51 @@ final class SettingsControlController {
         }
 
         $auth = get_option(Configuration::OPTION_NAME, array());
-        if (!is_array($auth) || empty($auth['profiles'][$profileId]) || !is_array($auth['profiles'][$profileId])) {
+        if (!is_array($auth)) {
             return new \WP_Error('dfsb_unknown_profile', 'Configured profile not found.', array('status' => 404));
         }
 
-        if (!isset($auth['profiles'][$profileId]['taxonomies']) || !is_array($auth['profiles'][$profileId]['taxonomies'])) {
-            $auth['profiles'][$profileId]['taxonomies'] = array();
+        $profiles = $this->decodeProfiles($auth);
+        $targetIndex = null;
+        foreach ($profiles as $idx => $prof) {
+            if (is_array($prof) && (string) ($prof['id'] ?? ($prof['profile_id'] ?? '')) === $profileId) {
+                $targetIndex = $idx;
+                break;
+            }
         }
-        if (!isset($auth['profiles'][$profileId]['taxonomies'][$taxonomy]) || !is_array($auth['profiles'][$profileId]['taxonomies'][$taxonomy])) {
-            $auth['profiles'][$profileId]['taxonomies'][$taxonomy] = array();
+        if ($targetIndex === null) {
+            return new \WP_Error('dfsb_unknown_profile', 'Configured profile not found.', array('status' => 404));
         }
 
-        $before = $auth['profiles'][$profileId]['taxonomies'][$taxonomy];
+        if (!isset($profiles[$targetIndex]['taxonomy_rules']) || !is_array($profiles[$targetIndex]['taxonomy_rules'])) {
+            $profiles[$targetIndex]['taxonomy_rules'] = array();
+        }
+        if (!isset($profiles[$targetIndex]['taxonomy_rules'][$taxonomy]) || !is_array($profiles[$targetIndex]['taxonomy_rules'][$taxonomy])) {
+            $profiles[$targetIndex]['taxonomy_rules'][$taxonomy] = array();
+        }
+
+        $before = $profiles[$targetIndex]['taxonomy_rules'][$taxonomy];
         if ($hasIndex) {
-            $auth['profiles'][$profileId]['taxonomies'][$taxonomy]['index_single'] = (bool) $request->get_param('index_single');
+            $profiles[$targetIndex]['taxonomy_rules'][$taxonomy]['index_single'] = (bool) $request->get_param('index_single');
         }
         if ($hasAuto) {
-            $auth['profiles'][$profileId]['taxonomies'][$taxonomy]['auto_qualified'] = (bool) $request->get_param('auto_qualified');
+            $profiles[$targetIndex]['taxonomy_rules'][$taxonomy]['auto_qualified'] = (bool) $request->get_param('auto_qualified');
         }
 
+        $encoded = function_exists('wp_json_encode') ? wp_json_encode($profiles) : json_encode($profiles);
+        if (!is_string($encoded)) {
+            return new \WP_Error('dfsb_encode_error', 'Failed to serialize profiles configuration.', array('status' => 500));
+        }
+
+        $auth['profiles_json'] = $encoded;
         update_option(Configuration::OPTION_NAME, $auth);
         update_option(Configuration::NEUTRAL_OPTION_NAME, $auth);
         DynamicTaxonomyDiscovery::flushCache();
 
         $afterAuth = get_option(Configuration::OPTION_NAME, array());
         $afterMirror = get_option(Configuration::NEUTRAL_OPTION_NAME, array());
+        $afterProfiles = is_array($afterAuth) ? $this->decodeProfiles($afterAuth) : array();
+        $afterRule = $afterProfiles[$targetIndex]['taxonomy_rules'][$taxonomy] ?? array();
 
         return $this->response(array(
             'contract' => 'dfsb.admin.taxonomy_rule_update.v1',
@@ -184,8 +219,8 @@ final class SettingsControlController {
                 'auto_qualified' => !empty($before['auto_qualified']),
             ),
             'after' => array(
-                'index_single' => !empty($afterAuth['profiles'][$profileId]['taxonomies'][$taxonomy]['index_single']),
-                'auto_qualified' => !empty($afterAuth['profiles'][$profileId]['taxonomies'][$taxonomy]['auto_qualified']),
+                'index_single' => !empty($afterRule['index_single']),
+                'auto_qualified' => !empty($afterRule['auto_qualified']),
             ),
             'mirror_parity' => ($afterAuth === $afterMirror),
             'discovery_cache_flushed' => true,
@@ -217,11 +252,11 @@ final class SettingsControlController {
         $brokenToken = strpos($archiveDesc, '%customterm_desc(taxonomy-name)%') !== false;
 
         $rewriteRules = get_option('rewrite_rules', array());
-        $hasBridgeSitemapRule = false;
+        $hasSitemapRule = false;
         if (is_array($rewriteRules)) {
             foreach ($rewriteRules as $pattern => $target) {
-                if (is_string($pattern) && strpos($pattern, 'filter-seo-sitemap') !== false) {
-                    $hasBridgeSitemapRule = true;
+                if (is_string($pattern) && (strpos($pattern, 'filter-seo-sitemap') !== false || strpos($pattern, '-sitemap([0-9]+)?') !== false)) {
+                    $hasSitemapRule = true;
                     break;
                 }
             }
@@ -234,7 +269,7 @@ final class SettingsControlController {
             'jsf_url_structure_permalink' => (string) ($jsf['url_structure_type'] ?? '') === 'permalink',
             'jsf_url_term_name_slug' => (string) ($jsf['url_taxonomy_term_name'] ?? '') === 'slug',
             'rankmath_archive_desc_clean' => !$brokenToken,
-            'bridge_sitemap_rewrite_present' => $hasBridgeSitemapRule,
+            'sitemap_rewrite_rule_present' => $hasSitemapRule,
             'blog_public' => (int) get_option('blog_public', 0) === 1,
         );
 
