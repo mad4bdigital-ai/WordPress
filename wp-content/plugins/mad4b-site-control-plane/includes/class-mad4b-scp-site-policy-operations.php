@@ -54,6 +54,7 @@ final class MAD4B_SCP_Site_Policy_Operations
         'component-pricing-defaults' => 'mad4b_company_component_pricing_defaults_v1',
         'cost-source-registry' => 'mad4b_cost_source_registry_v1',
         'sheet-sync-config' => 'mad4b_sheet_sync_config_v1',
+        'pricing-source-mode' => 'mad4b_pricing_source_mode_v1',
         'dynamic-dimension-markup' => 'mad4b_dynamic_dimension_markup_v1',
         'tour-cost-composition' => 'mad4b_tour_cost_composition_v1',
         'guide-daily-base-cost' => 'mad4b_guide_daily_base_cost_v1',

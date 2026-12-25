@@ -78,7 +78,7 @@ $assert(is_wp_error($etgConflict) && $etgConflict->get_error_code() === 'revisio
 
 $pols = MAD4B_SCP_Site_Policy_Operations::list_domain_policies();
 $polSlugs = array_keys($pols['policies'] ?? []);
-$assert(count($polSlugs) === 66, 'expected 66 domain policies');
+$assert(count($polSlugs) === 67, 'expected 67 domain policies');
 foreach ([
     'pricing-registry', 'commerce-policy-registry', 'smart-seo-registry', 'readiness-email-policy', 'company-operations-policy',
     'booking-experience-market-defaults', 'booking-experience-market-price-rules', 'booking-experience-additional-post-types',

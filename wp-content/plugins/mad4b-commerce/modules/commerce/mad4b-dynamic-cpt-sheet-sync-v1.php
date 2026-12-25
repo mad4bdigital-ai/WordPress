@@ -186,6 +186,7 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 
 			foreach ( $posts as $post_id ) {
 				$post_id = (int) $post_id;
+				if ( class_exists( 'MAD4B_Pricing_Source_Mode_V1' ) && MAD4B_Pricing_Source_Mode_V1::is_internal( $post_id, $cpt ) ) { $skipped++; continue; }
 				if ( 'disabled' === (string) get_post_meta( $post_id, $status_meta, true ) ) {
 					$counts['skipped']++;
 					continue;

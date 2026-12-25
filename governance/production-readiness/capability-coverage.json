@@ -38783,6 +38783,47 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing WordPress manage_options capability gating, REST/MCP identity controls, and allowlisted option governance apply; no secret storage or production write authority is granted.",
       "review_rationale": "Registered 3 additional allowlisted commerce domain policies (sheet-sync-config, dynamic-dimension-markup, tour-cost-composition) under existing manage_options capability, CAS, dry-run, and audit controls. Verified by site-policy-operations-hermetic.php (66 domain policies); CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "37ed283d686e0110f645b4e5a14304a0f98e2002",
+      "prior_source_blob_sha": "54e65af33daf8bc6ae78dd65c0efadaaff36cd38",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "tests/test_control_plane_bootstrap_version_successor.py"
+      ],
+      "owner_role": "Technical CI-only source review",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover version-only release marker bump 0.4.203 to 0.4.204.",
+      "review_rationale": "CI-only version bump 0.4.203 to 0.4.204 for pricing-source-mode option registration."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-policy-operations.php",
+      "source_blob_sha": "031d26b3271e50ff49c2178bc982d3ef580abe94",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+      ],
+      "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing manage_options, CAS, dry-run, and audit controls apply.",
+      "review_rationale": "Registered pricing-source-mode -> mad4b_pricing_source_mode_v1 under existing domain policy registry (67 domain policies)."
     }
   ],
   "code_change_rules": {

@@ -183,6 +183,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
         public static function sync_tour( $post_id, $force = false, $prefetched_rows = null ) {
             $post_id = (int) $post_id;
             if ( $post_id <= 0 || self::POST_TYPE !== get_post_type( $post_id ) ) return array( 'post_id' => $post_id, 'status' => 'invalid_post' );
+            if ( class_exists( 'MAD4B_Pricing_Source_Mode_V1' ) && MAD4B_Pricing_Source_Mode_V1::is_internal( $post_id, 'tours-and-activities' ) ) return array( 'post_id' => $post_id, 'status' => 'skipped_internal_source' );
             if ( 'disabled' === (string) get_post_meta( $post_id, self::META_SYNC_STATUS, true ) ) return array( 'post_id' => $post_id, 'status' => 'skipped_disabled' );
             $sheet_id  = trim( (string) get_post_meta( $post_id, self::META_SHEET_ID, true ) );
             $gid       = trim( (string) get_post_meta( $post_id, self::META_GID, true ) );
