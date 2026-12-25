@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.3.0
+ * Version: 1.3.1
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.3.0';
+        public const VERSION = '1.3.1';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -189,6 +189,23 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 $cand = (int) get_queried_object_id();
                 if ($cand > 0 && (string) get_post_meta($cand, '_elementor_data', true) !== '') {
                     $front_id = $cand;
+                } elseif (class_exists('\ElementorPro\Modules\ThemeBuilder\Module')) {
+                    try {
+                        $tb = \ElementorPro\Modules\ThemeBuilder\Module::instance();
+                        $cm = $tb ? $tb->get_conditions_manager() : null;
+                        $docs = $cm ? $cm->get_documents_for_location('single') : [];
+                        if (is_array($docs)) {
+                            foreach ($docs as $doc) {
+                                $did = is_object($doc) && method_exists($doc, 'get_main_id') ? (int) $doc->get_main_id() : 0;
+                                if ($did > 0 && (string) get_post_meta($did, '_elementor_data', true) !== '') {
+                                    $front_id = $did;
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        $front_id = 0;
+                    }
                 }
             }
             if ($front_id <= 0) {
