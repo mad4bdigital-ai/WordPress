@@ -19,3 +19,13 @@ add_filter('elementor/frontend/builder_content_data', static function($elements,
     };
     return $walk($elements);
 },1200,2);
+
+// Suppress raw unconsumed global-offer shortcodes on presentation-only sites
+// when no commerce provider has registered them.
+add_action('init', static function (): void {
+    foreach (['global_offer_template', 'global_offer_product_badge'] as $tag) {
+        if (!shortcode_exists($tag)) {
+            add_shortcode($tag, '__return_empty_string');
+        }
+    }
+}, 999);

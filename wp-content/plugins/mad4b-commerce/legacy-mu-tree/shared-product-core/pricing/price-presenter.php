@@ -9,15 +9,14 @@ function pricing_display_currency(){
 function pricing_currency_convert($value,$source,$target){
  if(!is_numeric($value)||!is_finite((float)$value)||(float)$value<0)return null;
  $fx=pricing_public_fx_rate($source,$target);
- $amount=$fx===null?null:(float)$value*$fx;
- return $amount===null||!is_finite($amount)?null:round($amount,2);
+ return $fx===null?null:(float)round((float)$value*$fx,0);
 }
 function pricing_currency_markup($regular,$sale,$source,$target){
  $r=pricing_currency_convert($regular,$source,$target);
  if($r===null)return '<span class="price-unavailable">'.esc_html__('Price on request','woocommerce').'</span>';
  $s=$sale!==null?pricing_currency_convert($sale,$source,$target):null;
- if($s!==null&&$s>0&&$s<$r)return '<span class="price-amount"><del>'.wp_kses_post(wc_price($r,['currency'=>$target])).'</del> <ins>'.wp_kses_post(wc_price($s,['currency'=>$target])).'</ins></span>';
- return '<span class="price-amount">'.wp_kses_post(wc_price($r,['currency'=>$target])).'</span>';
+ if($s!==null&&$s>0&&$s<$r)return '<span class="price-amount"><del>'.wp_kses_post(wc_price($r,['currency'=>$target,'decimals'=>0])).'</del> <ins>'.wp_kses_post(wc_price($s,['currency'=>$target,'decimals'=>0])).'</ins></span>';
+ return '<span class="price-amount">'.wp_kses_post(wc_price($r,['currency'=>$target,'decimals'=>0])).'</span>';
 }
 function pricing_post_currency_display($id,$target=null){
  $post=get_post($id);if(!$post||$post->post_status!=='publish')return '<span class="price-unavailable">Price on request</span>';
@@ -31,12 +30,12 @@ function pricing_post_currency_display($id,$target=null){
   if(($r['status']??'')!=='available')return '<span class="price-unavailable">Price on request</span>';
   $amount=pricing_currency_convert($r['best']['final'],$r['currency'],$target);
   if($amount===null)return '<span class="price-unavailable">Price on request</span>';
-  return '<span class="price-amount">'.wp_kses_post(wc_price($amount,['currency'=>$target])).'</span>';
+  return '<span class="price-amount">'.wp_kses_post(wc_price($amount,['currency'=>$target,'decimals'=>0])).'</span>';
  }
  if($post->post_type==='tours-and-activities'&&function_exists('pricing_tour_price_projection')){
   $amount=function_exists('shared_product_cpt_indicative_price')?shared_product_cpt_indicative_price($id):'';
   if($amount===''||!is_numeric($amount))return '<span class="price-unavailable">Price on request</span>';
-  return '<span class="price-amount">'.wp_kses_post(wc_price((float)$amount,['currency'=>$target])).'</span>';
+  return '<span class="price-amount">'.wp_kses_post(wc_price((float)$amount,['currency'=>$target,'decimals'=>0])).'</span>';
  }
  if($post->post_type==='product'&&function_exists('wc_get_product')){
   $product=wc_get_product($id);

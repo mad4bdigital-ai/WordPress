@@ -392,8 +392,9 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
   }
  }
  if(!$eligible){
-  $allow_next = !function_exists('shared_product_price_source_policy')
-   || (!is_wp_error($rp = shared_product_price_source_policy((string)get_post_meta($tour_id,'tour_mode',true))) && ($rp['fallback']??'strict')==='next_valid');
+  $allow_next = $is_today && $parent > 0 && class_exists('MAD4B_Tour_Cost_Composition_V1', false)
+   && (!function_exists('shared_product_price_source_policy')
+    || (!is_wp_error($rp = shared_product_price_source_policy((string)get_post_meta($tour_id,'tour_mode',true))) && ($rp['fallback']??'strict')==='next_valid'));
   if($allow_next){
    $dyn_fb = mad4b_tour_cost_mapped_selling_price_v1($tour_id);
    if(is_array($dyn_fb) && ($dyn_fb['status']??'')==='available'){
