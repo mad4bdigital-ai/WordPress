@@ -69,6 +69,8 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
         }
         public static function boot() {
             add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
+            add_action( 'admin_notices', array( __CLASS__, 'render_mode_admin_notices' ) );
+            add_action( 'admin_footer', array( __CLASS__, 'render_post_edit_field_governance' ) );
             add_action( 'add_meta_boxes', array( __CLASS__, 'register_meta_box' ) );
             add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'save_meta_box' ) );
             add_action( 'admin_post_mad4b_tour_cost_composition_save', array( __CLASS__, 'handle_admin_save' ) );
@@ -282,6 +284,55 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 echo ' &nbsp;|&nbsp; <a href="' . esc_url( $comp_url ) . '">Edit Governance</a> &middot; <a href="' . esc_url( $jet_url ) . '">JetEngine Toggle</a>';
             }
             echo '</div>';
+        }
+        public static function mode_field_groups(): array {
+            return array(
+                'tour_rates' => array(
+                    'label'  => 'Tour Rates',
+                    'fields' => array( 'tour_rates_status', 'tour_rates_display_style', 'tour_queried_rates', 'tour_related_rate_plans' ),
+                ),
+                'cost_based' => array(
+                    'label'  => 'Cost-Based',
+                    'fields' => array( 'tour_start_cost', 'tour_cost_currency', 'tour_cost_basis', 'tour_cost_source_sheet_id', 'tour_cost_source_gid', 'tour_cost_source_tab_name', 'tour_cost_source_row_start', 'tour_cost_source_price_col', 'tour_cost_source_currency_col', 'tour_cost_source_basis_col', 'tour_cost_source_row_hash', 'tour_cost_last_synced_at', 'tour_cost_sync_status', 'tour_cost_composition_mode', 'tour_cost_included_components', 'tour_cost_baseline_vehicle_term_id', 'tour_cost_baseline_transport_cost' ),
+                ),
+                'start_price' => array(
+                    'label'  => 'Start Price Fallback',
+                    'fields' => array( 'start_price', 'egyptians_start_price', 'tour_price_unit', 'tour_base_currency' ),
+                ),
+            );
+        }
+        public static function render_mode_admin_notices(): void {
+            if ( ! is_admin() || ! function_exists( 'get_current_screen' ) ) { return; }
+            $screen = get_current_screen();
+            if ( ! $screen ) { return; }
+            $is_tr = ( 'tour-rates' === ( $screen->post_type ?? '' ) ) || ( 'tour-rates_page_mad4b-rate-generation' === ( $screen->id ?? '' ) );
+            if ( ! $is_tr ) { return; }
+            $gov = self::resolve_mode_governance( 0 );
+            if ( ! empty( $gov['tour_rates_enabled'] ) ) { return; }
+            $why = ! empty( $gov['reasons'] ) ? implode( ', ', $gov['reasons'] ) : 'disabled_by_policy';
+            $comp_url = admin_url( 'edit.php?post_type=' . self::POST_TYPE . '&page=mad4b-tour-cost-composition' );
+            $jet_url  = admin_url( 'admin.php?page=calculate-booking-price' );
+            $chain    = ! empty( $gov['effective_chain'] ) ? implode( ' &rarr; ', $gov['effective_chain'] ) : 'none (unavailable)';
+            echo '<div class="notice notice-warning"><p><strong>MAD4B Pricing Governance:</strong> <code>Tour Rates</code> pricing mode is currently <strong>OFF</strong> globally (<code>' . esc_html( $why ) . '</code>). Active fallback chain: <code>' . esc_html( $chain ) . '</code>. Records remain preserved for reactivation. <a href="' . esc_url( $comp_url ) . '">Edit Governance</a> &middot; <a href="' . esc_url( $jet_url ) . '">JetEngine Toggle</a></p></div>';
+        }
+        public static function render_post_edit_field_governance(): void {
+            if ( ! is_admin() || ! function_exists( 'get_current_screen' ) ) { return; }
+            $screen = get_current_screen();
+            if ( ! $screen || self::POST_TYPE !== ( $screen->post_type ?? '' ) || 'post' !== ( $screen->base ?? '' ) ) { return; }
+            global $post;
+            $tid = ( $post && isset( $post->ID ) ) ? (int) $post->ID : 0;
+            $gov = self::resolve_mode_governance( $tid );
+            $payload = wp_json_encode( array(
+                'groups' => self::mode_field_groups(),
+                'state'  => array(
+                    'tour_rates'  => (bool) $gov['tour_rates_enabled'],
+                    'cost_based'  => (bool) $gov['cost_based_enabled'],
+                    'start_price' => (bool) $gov['start_price_fallback_enabled'],
+                ),
+                'base_tour_rates'  => ( 'force_disabled' === $gov['tour_rates_visibility_link'] ) ? false : ( ( 'sync_disable_when_hidden' === $gov['tour_rates_visibility_link'] ) ? (bool) $gov['tour_rates_section_visible'] : true ),
+                'override_allowed' => (bool) $gov['override_allowed'],
+            ) );
+            echo '<script>(function(){var cfg=' . $payload . ';if(!cfg||!cfg.groups)return;function findWrap(el){return el.closest(".cx-control,.cx-ui-kit__control,.acf-field,tr")||el.parentElement;}function applyState(state){Object.keys(cfg.groups).forEach(function(mode){var active=!!state[mode];var g=cfg.groups[mode];(g.fields||[]).forEach(function(fn){var els=document.querySelectorAll("[name=""+fn+""],[name=""+fn+"[]"],[data-field-name=""+fn+""]");var seen=[];els.forEach(function(el){var w=findWrap(el);if(!w||seen.indexOf(w)!==-1)return;seen.push(w);w.setAttribute("data-mad4b-mode",mode);w.setAttribute("data-mad4b-mode-state",active?"active":"inactive");w.style.opacity=active?"":"0.55";w.style.transition="opacity .15s ease";var lbl=w.querySelector(".cx-control__name,th label,th,label")||w;var old=lbl.querySelector(".mad4b-mode-pill");if(old)old.remove();var sp=document.createElement("span");sp.className="mad4b-mode-pill";sp.textContent=active?(g.label+" ON"):(g.label+" OFF");sp.style.cssText="display:inline-block;margin-left:6px;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:600;vertical-align:middle;"+(active?"background:#d1fae5;color:#065f46;":"background:#fee2e2;color:#991b1b;");lbl.appendChild(sp);});});});}function run(){applyState(cfg.state);var sel=document.querySelector("select[name="tour_price_source_override"]");if(sel&&cfg.override_allowed&&!sel.dataset.mad4bBound){sel.dataset.mad4bBound="1";sel.addEventListener("change",function(){var v=sel.value;var next={tour_rates:cfg.base_tour_rates,cost_based:cfg.state.cost_based,start_price:cfg.state.start_price};if(v==="force_tour_rates_on")next.tour_rates=true;if(v==="force_tour_rates_off")next.tour_rates=false;applyState(next);});}}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){setTimeout(run,250);});}else{setTimeout(run,250);}})();</script>';
         }
         public static function resolve_source_weights( int $tour_id ): array {
             $cfg = self::get_settings();
