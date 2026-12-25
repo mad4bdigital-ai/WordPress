@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.2.0
+ * Version: 1.3.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.2.0';
+        public const VERSION = '1.3.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -215,11 +215,25 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $async . '<noscript>' . $html . '</noscript>';
         }
 
+
+        /**
+         * Ensures W3C ARIA parent/child validity when Swiper sets role="group" on
+         * <li class="jet-listing-grid__item swiper-slide"> inside <ul class="jet-listing-grid__items">.
+         * Zero layout reads (no forced reflow).
+         */
+        public static function emit_carousel_aria_normalizer(): void {
+            if (is_admin() || is_feed() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            echo "<script id=\"mad4b-carousel-aria-v1\">(function(){function fix(root){var uls=(root||document).querySelectorAll('ul.jet-listing-grid__items,ul.swiper-wrapper');for(var i=0;i<uls.length;i++){var ul=uls[i];if(ul.querySelector(':scope > li[role=\"group\"]')){if(ul.getAttribute('role')!=='region'){ul.setAttribute('role','region');}if(!ul.getAttribute('aria-roledescription')){ul.setAttribute('aria-roledescription','carousel');}if(!ul.getAttribute('aria-label')){var wrap=ul.closest('.elementor-widget-jet-listing-grid,.elementor-element');var sec=wrap?wrap.closest('section,.e-con-boxed,.e-parent'):null;var h=sec?sec.querySelector('h2,h3'):null;ul.setAttribute('aria-label',h&&h.textContent?h.textContent.trim().slice(0,80):'Featured items carousel');}}}}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',function(){fix();setTimeout(fix,600);},{once:true});}else{fix();setTimeout(fix,600);}window.addEventListener('load',function(){fix();setTimeout(fix,400);},{once:true});})();</script>\n";
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
+            add_action('wp_footer', [__CLASS__, 'emit_carousel_aria_normalizer'], 99);
         }
     }
 
