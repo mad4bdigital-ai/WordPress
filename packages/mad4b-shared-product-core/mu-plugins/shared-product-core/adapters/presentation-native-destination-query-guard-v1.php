@@ -37,6 +37,13 @@ function shared_presentation_native_destination_sale_authorized_v1($value): bool
         $translated = (int)apply_filters('wpml_object_id',$id,'destinations',false,'en');
         if (isset($countries[$translated ?: $id])) return true;
     }
+    // Allow approved-country ancestors (e.g. continent hubs) that are already activation-allowed and sellable.
+    foreach (array_keys($countries) as $country_id) {
+        foreach (array_map('intval',get_ancestors((int)$country_id,'destinations','taxonomy')) as $anc_id) {
+            $anc_en = (int)apply_filters('wpml_object_id',$anc_id,'destinations',false,'en');
+            if (($anc_en ?: $anc_id) === $canonical) return true;
+        }
+    }
     return false;
 }
 /**
