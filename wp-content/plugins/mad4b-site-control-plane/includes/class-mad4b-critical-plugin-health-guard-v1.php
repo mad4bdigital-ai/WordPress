@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.6.0';
+        public const VERSION = '1.7.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -501,6 +501,66 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                     }
                 }
             }
+            // v1.7.0: Invisible listing grid, non-LiteSpeed mobile cache proof & oversized media awareness
+            $front_id = (int) get_option('page_on_front');
+            if ($front_id > 0 && isset($wpdb) && is_object($wpdb) && !empty($wpdb->postmeta)) {
+                $grid_rows = $wpdb->get_col(
+                    "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_elementor_data' AND (meta_value LIKE '%jet-listing-grid%' OR meta_value LIKE '%loop-grid%') LIMIT 40"
+                );
+                $anim_grid_ids = [];
+                foreach ((array) $grid_rows as $gpid) {
+                    $graw = (string) get_post_meta((int) $gpid, '_elementor_data', true);
+                    if ($graw !== '' && preg_match('/"widgetType":"(?:jet-listing-grid|loop-grid)".{0,500}"_animation":"(?!none|")[a-zA-Z]+"/', $graw)) {
+                        $anim_grid_ids[] = (int) $gpid;
+                    }
+                }
+                if (!empty($anim_grid_ids)) {
+                    $alerts[] = [
+                        'code'      => 'invisible_listing_grid',
+                        'severity'  => 'warning',
+                        'message'   => 'One or more listing grid templates retain blocking entrance animations (_animation) that can cause elementor-invisible blank states.',
+                        'post_ids'  => array_slice($anim_grid_ids, 0, 12),
+                    ];
+                }
+            }
+            if (!defined('LSCWP_V') && get_option('mad4b_perf_native_css_cache_v1', 'off') !== 'on') {
+                $alerts[] = [
+                    'code'     => 'mobile_home_cache_vetoed',
+                    'severity' => 'warning',
+                    'message'  => 'Non-LiteSpeed environment has mad4b_perf_native_css_cache_v1 disabled, risking uncached mobile homepage TTFB spikes.',
+                ];
+            }
+            if (is_array($context) && !empty($context['vary_duplicates'])) {
+                $alerts[] = [
+                    'code'     => 'vary_header_duplicate',
+                    'severity' => 'warning',
+                    'message'  => 'Duplicate Vary response header tokens detected (ensure fastcgi_hide_header Vary; is set on Nginx).',
+                    'tokens'   => array_values((array) $context['vary_duplicates']),
+                ];
+            }
+            $uploads_dir = defined('WP_CONTENT_DIR') ? rtrim((string) WP_CONTENT_DIR, '/') . '/uploads' : '';
+            $webpc_dir   = defined('WP_CONTENT_DIR') ? rtrim((string) WP_CONTENT_DIR, '/') . '/uploads-webpc/uploads' : '';
+            if ($uploads_dir !== '' && is_dir($uploads_dir) && $webpc_dir !== '' && is_dir($webpc_dir)) {
+                $oversized_count = 0;
+                $sample_files = glob($uploads_dir . '/' . gmdate('Y') . '/*/*.{jpg,jpeg}', GLOB_BRACE) ?: [];
+                foreach (array_slice($sample_files, 0, 80) as $sf) {
+                    if (@filesize($sf) > 262144) {
+                        $rel = ltrim(substr($sf, strlen($uploads_dir)), '/');
+                        if (!is_file($webpc_dir . '/' . $rel . '.webp')) {
+                            $oversized_count++;
+                        }
+                    }
+                }
+                if ($oversized_count > 0) {
+                    $alerts[] = [
+                        'code'     => 'oversized_homepage_media',
+                        'severity' => 'info',
+                        'message'  => 'Large JPEG uploads (>256 KiB) detected without matching WebP twins in uploads-webpc.',
+                        'count'    => $oversized_count,
+                    ];
+                }
+            }
+
             return $alerts;
         }
 
