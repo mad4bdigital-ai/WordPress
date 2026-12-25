@@ -100,7 +100,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         $package = $resolvedPackage;
         $matching = [];
         foreach (self::raw_terms($tour,'tour-types') as $term_id) {
-            if (isset($cfg['rules'][$term_id])) $matching[$term_id] = $cfg['rules'][$term_id];
+            if (isset($cfg['type_rules'][$term_id])) $matching[$term_id] = $cfg['type_rules'][$term_id];
         }
         if (!$matching) {
             return new WP_Error('dimension_tour_type_not_priced');
@@ -216,7 +216,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         $notice = '';
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mad4b_dd_nonce'])
             && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_dd_nonce'])), 'mad4b_dd_save')) {
-            $opt = get_option(self::OPT, []);
+            $opt = get_option(self::OPTION, []);
             if (is_array($opt)) {
                 $cm = sanitize_key(wp_unslash($_POST['dd_conflict_mode'] ?? 'priority_then_max'));
                 if (in_array($cm, ['priority_then_max', 'max_margin', 'strict'], true)) {
@@ -225,22 +225,22 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 $in_prio = isset($_POST['dd_priority']) && is_array($_POST['dd_priority']) ? wp_unslash($_POST['dd_priority']) : [];
                 $in_pct  = isset($_POST['dd_percent']) && is_array($_POST['dd_percent']) ? wp_unslash($_POST['dd_percent']) : [];
                 $in_en   = isset($_POST['dd_enabled']) && is_array($_POST['dd_enabled']) ? wp_unslash($_POST['dd_enabled']) : [];
-                if (!empty($opt['rules']) && is_array($opt['rules'])) {
-                    foreach ($opt['rules'] as $idx => $rule) {
+                if (!empty($opt['type_rules']) && is_array($opt['type_rules'])) {
+                    foreach ($opt['type_rules'] as $idx => $rule) {
                         if (!is_array($rule)) continue;
                         $tid = (string)((int)($rule['term_id'] ?? 0));
-                        if (isset($in_prio[$tid])) $opt['rules'][$idx]['priority'] = (int)$in_prio[$tid];
-                        if (isset($in_pct[$tid]) && is_numeric($in_pct[$tid])) $opt['rules'][$idx]['increase_percent'] = max(0.0, min(500.0, (float)$in_pct[$tid]));
-                        $opt['rules'][$idx]['enabled'] = !empty($in_en[$tid]);
+                        if (isset($in_prio[$tid])) $opt['type_rules'][$idx]['priority'] = (int)$in_prio[$tid];
+                        if (isset($in_pct[$tid]) && is_numeric($in_pct[$tid])) { $pct_val = max(0.0, min(300.0, (float)$in_pct[$tid])); $opt['type_rules'][$idx]['increase_percent'] = $pct_val; $opt['type_rules'][$idx]['factor_percent'] = round(100.0 + $pct_val, 4); }
+                        $opt['type_rules'][$idx]['enabled'] = !empty($in_en[$tid]);
                     }
                 }
-                update_option(self::OPT, $opt, false);
+                update_option(self::OPTION, $opt, false);
                 $notice = '<div class="notice notice-success"><p>Saved Dynamic Dimensions conflict mode &amp; rule priorities.</p></div>';
             }
         }
         $cfg=self::settings();
-        $raw_opt=get_option(self::OPT,[]);
-        $raw_rules=(is_array($raw_opt)&&!empty($raw_opt['rules'])&&is_array($raw_opt['rules']))?$raw_opt['rules']:[];
+        $raw_opt=get_option(self::OPTION,[]);
+        $raw_rules=(is_array($raw_opt)&&!empty($raw_opt['type_rules'])&&is_array($raw_opt['type_rules']))?$raw_opt['type_rules']:[];
         echo '<div class="wrap"><h1>Dynamic Pricing — Tour Type + Package Level</h1>' . $notice;
         echo '<p><a href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-workspace')).'">Pricing Workspace</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-pricing-control')).'">Pricing Control</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition')).'">Cost Composition</a></p>';
         echo '<p>Source-backed preview: Base Price × Tour Type markup × Package Level markup. Edit conflict policy and rule priorities below without WP-CLI.</p>';
@@ -269,7 +269,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
             echo '<tr><td><input type="checkbox" name="dd_enabled['.$tid.']" value="1"'.checked(!empty($r['enabled']),true,false).' /></td>';
             echo '<td>'.esc_html((string)($r['label']??'')).'</td><td>'.$tid.'</td>';
             echo '<td><input type="number" class="small-text" name="dd_priority['.$tid.']" value="'.esc_attr((string)((int)($r['priority']??0))).'" /></td>';
-            echo '<td><input type="number" step="0.1" min="0" max="500" class="small-text" name="dd_percent['.$tid.']" value="'.esc_attr((string)($r['increase_percent']??0)).'" /> %</td></tr>';
+            echo '<td><input type="number" step="0.1" min="0" max="300" class="small-text" name="dd_percent['.$tid.']" value="'.esc_attr((string)($r['increase_percent']??0)).'" /> %</td></tr>';
         }
         echo '</tbody></table>';
         submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
