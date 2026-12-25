@@ -1,13 +1,14 @@
 <?php
 /**
  * Read-only DFSB Publication & Opportunity Alerts collector for MAD4B Content Readiness Alerts.
- * Covers 16 awareness gaps including multilingual Rank Math placeholder leaks, title duplication,
- * non-public taxonomies, AutomaticPublication::allows() precondition gaps, and inactive destinations in pub. PHP 7.4+ compatible.
+ * Covers 18 awareness gaps including multilingual Rank Math placeholder leaks, title duplication,
+ * non-public taxonomies, AutomaticPublication::allows() precondition gaps, inactive/unauthorized destinations in pub,
+ * approved-country ancestor denials, and stale zero-result published rows. PHP 7.4+ compatible.
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_SCP_DFSB_Publication_Alerts {
-    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v4';
+    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v5';
     const MIRROR_SETTINGS_OPTION = 'dfsb_settings';
     const DISCOVERY_HOOK = 'dfsb_automatic_publication_discovery';
     const REFRESH_HOOK = 'dfsb_automatic_publication_refresh';
@@ -27,6 +28,7 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         'dfsb_term_placeholder_leak','dfsb_term_title_duplication',
         'dfsb_taxonomy_nonpublic','dfsb_profile_auto_publish_blocked',
         'dfsb_destination_inactive_in_pub',
+        'dfsb_commerce_destination_ancestor_gap','dfsb_pub_zero_result_rows',
     );
     private static function resolve_opt($cls, $const, array $parts, $filter) {
         if (class_exists($cls, false) && defined($cls . '::' . $const)) {
@@ -258,6 +260,71 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
                             'sample_slugs' => $inactive_slugs,
                         )
                     );
+                }
+            }
+        }
+        // 17. Approved-country ancestor (continent hub) denied by commerce destination query guard.
+        if (function_exists('native_destination_approved') && function_exists('get_ancestors') && function_exists('shared_presentation_native_destination_sale_authorized_v1')) {
+            $approved_c = native_destination_approved('en');
+            $anc_checked = array(); $anc_denied = array();
+            if (is_array($approved_c)) {
+                $sellable_idx = function_exists('native_destinations_sale_term_index') ? native_destinations_sale_term_index('en') : array();
+                foreach ($approved_c as $c_row) {
+                    $cid = is_array($c_row) ? (int) ($c_row['id'] ?? 0) : 0;
+                    if ($cid <= 0) continue;
+                    foreach ((array) get_ancestors($cid, 'destinations', 'taxonomy') as $aid) {
+                        $aid = (int) $aid;
+                        if ($aid <= 0 || isset($anc_checked[$aid])) continue;
+                        $anc_checked[$aid] = true;
+                        $en_aid = function_exists('apply_filters') ? (int) apply_filters('wpml_object_id', $aid, 'destinations', false, 'en') : $aid;
+                        $canon_aid = $en_aid > 0 ? $en_aid : $aid;
+                        $act_ok = !function_exists('destinations_activation_allowed') || (bool) destinations_activation_allowed($aid);
+                        $sell_ok = empty($sellable_idx) || isset($sellable_idx[$canon_aid]);
+                        if ($act_ok && $sell_ok && !shared_presentation_native_destination_sale_authorized_v1((string) $aid)) {
+                            $anc_denied[] = $aid;
+                        }
+                    }
+                }
+            }
+            if (!empty($anc_denied)) {
+                $issues[] = self::issue(8, 'dfsb_commerce_destination_ancestor_gap', 'high', sprintf('DFSB commerce query guard denies approved-country ancestors (%d terms)', count($anc_denied)), array('denied_ancestor_ids' => array_slice($anc_denied, 0, 5), 'total_denied' => count($anc_denied)));
+            }
+        }
+        // 18. Stale published DFSB rows with 0 matching published posts (incl. cross-language term leaks).
+        if ($has_disc && $has_pub && is_object($wpdb) && method_exists($wpdb, 'get_col') && method_exists($wpdb, 'get_var') && method_exists($wpdb, 'prepare') && isset($wpdb->posts, $wpdb->term_relationships, $wpdb->terms, $wpdb->term_taxonomy)) {
+            $sample_payloads = $wpdb->get_col($wpdb->prepare(
+                "SELECT d.payload FROM `{$pub_table}` p JOIN `{$disc_table}` d ON d.scope_key = p.scope_key AND d.signature_key = p.signature_key WHERE p.expires_at > %d LIMIT 200",
+                time()
+            ));
+            if (is_array($sample_payloads) && !empty($sample_payloads)) {
+                $zero_cnt = 0; $zero_samples = array(); $icl_table = $prefix . 'icl_translations';
+                $has_icl = self::table_exists($wpdb, $icl_table);
+                foreach ($sample_payloads as $pl) {
+                    $parts = explode('|', (string) $pl);
+                    $lang = isset($parts[1]) ? (string) $parts[1] : 'en';
+                    $tt_ids = array(); $pairs = 0;
+                    for ($pi = 2; $pi < count($parts); $pi++) {
+                        if (strpos($parts[$pi], '=') === false) continue;
+                        $pairs++;
+                        list($tx, $sl) = explode('=', $parts[$pi], 2);
+                        $tt = $has_icl
+                            ? (int) $wpdb->get_var($wpdb->prepare("SELECT tt.term_taxonomy_id FROM `{$wpdb->terms}` t JOIN `{$wpdb->term_taxonomy}` tt ON tt.term_id = t.term_id LEFT JOIN `{$icl_table}` icl ON icl.element_id = tt.term_taxonomy_id AND icl.element_type = CONCAT('tax_', tt.taxonomy) WHERE tt.taxonomy = %s AND t.slug = %s AND (icl.language_code = %s OR icl.language_code IS NULL) LIMIT 1", $tx, $sl, $lang))
+                            : (int) $wpdb->get_var($wpdb->prepare("SELECT tt.term_taxonomy_id FROM `{$wpdb->terms}` t JOIN `{$wpdb->term_taxonomy}` tt ON tt.term_id = t.term_id WHERE tt.taxonomy = %s AND t.slug = %s LIMIT 1", $tx, $sl));
+                        if ($tt > 0) $tt_ids[] = $tt;
+                    }
+                    if ($pairs === 0) continue;
+                    if (count($tt_ids) !== $pairs) {
+                        $zero_cnt++; if (count($zero_samples) < 5) $zero_samples[] = (string) $pl;
+                        continue;
+                    }
+                    $in_tt = implode(',', array_map('intval', $tt_ids));
+                    $matches = (int) $wpdb->get_var("SELECT COUNT(*) FROM (SELECT p.ID FROM `{$wpdb->posts}` p JOIN `{$wpdb->term_relationships}` tr ON tr.object_id = p.ID WHERE p.post_status = 'publish' AND tr.term_taxonomy_id IN ({$in_tt}) GROUP BY p.ID HAVING COUNT(DISTINCT tr.term_taxonomy_id) = {$pairs}) x");
+                    if ($matches === 0) {
+                        $zero_cnt++; if (count($zero_samples) < 5) $zero_samples[] = (string) $pl;
+                    }
+                }
+                if ($zero_cnt > 0) {
+                    $issues[] = self::issue(9, 'dfsb_pub_zero_result_rows', 'high', sprintf('DFSB published rows resolve to 0 posts (%d/%d sampled)', $zero_cnt, count($sample_payloads)), array('zero_rows' => $zero_cnt, 'sampled_rows' => count($sample_payloads), 'sample_payloads' => $zero_samples));
                 }
             }
         }
