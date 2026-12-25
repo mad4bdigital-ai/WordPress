@@ -191,7 +191,12 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
     $dimensions['tour_type'] = $rule + ['price_after' => $selling];
    }
   }
-  if (function_exists('shared_product_package_level_preview')) {
+  $stack_mode = (string)($dim_opt['stack_mode'] ?? 'latest_sync_override');
+  $skip_pkg_stack = ($stack_mode === 'latest_sync_override' && is_array($dimensions['tour_type']));
+  if ($skip_pkg_stack && $package_term_id !== null && $package_term_id > 0) {
+   $dimensions['package_level'] = ['term_id' => $package_term_id, 'factor_percent' => 100.0, 'adjusted_amount' => $selling, 'overridden_by' => 'tour_type_latest_sync'];
+  }
+  if (!$skip_pkg_stack && function_exists('shared_product_package_level_preview')) {
    $pkg_candidates = [];
    if ($package_term_id !== null && $package_term_id > 0) {
     $pkg_candidates = [$package_term_id];

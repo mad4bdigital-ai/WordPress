@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.67
+ * Version: 0.1.68
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
