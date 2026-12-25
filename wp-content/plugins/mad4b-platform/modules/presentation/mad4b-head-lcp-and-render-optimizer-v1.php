@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.10.0
+ * Version: 1.11.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.10.0';
+        public const VERSION = '1.11.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -324,6 +324,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
                 . '.jet-listing-grid__slider.swiper:not(.swiper-initialized){overflow:hidden;}'
                 . '.jet-listing-grid__slider.swiper:not(.swiper-initialized)>.swiper-wrapper{flex-wrap:nowrap;}'
+                . '.elementor-widget-template{contain:layout style;}'
+                . '.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]{contain:layout style;min-height:1px;}'
+                . '[data-elementor-type="wp-page"]>[data-elementor-type="section"],[data-elementor-type="wp-page"] .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}'
                 . "</style>\n";
         }
 
@@ -346,13 +349,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
             $endpoint = function_exists('rest_url') ? esc_url_raw(rest_url('mad4b/v1/cls-telemetry')) : '';
             $can_beacon = ($probe_opt === 'on' || $is_admin_user) && $endpoint !== '';
-            $js = '(function(){if(!("PerformanceObserver"in window))return;var total=0,shifts=[],sent=false;'
+            $js = '(function(){if(!("PerformanceObserver"in window))return;var total=0,winVal=0,winStart=0,winLast=0,shifts=[],sent=false;'
                 . 'function sel(el){if(!el||!el.tagName)return"unknown";var s=el.tagName.toLowerCase();'
                 . 'if(el.id)return s+"#"+el.id;var c=typeof el.className==="string"?el.className.trim().split(/\s+/).slice(0,3).join("."):"";'
                 . 'return c?s+"."+c:s;}'
                 . 'function dev(){var w=window.innerWidth||0;return w<=767?"mobile":(w<=1024?"tablet":"desktop");}'
                 . 'try{var po=new PerformanceObserver(function(list){var es=list.getEntries();'
-                . 'for(var i=0;i<es.length;i++){var e=es[i];if(e.hadRecentInput)continue;total+=e.value;'
+                . 'for(var i=0;i<es.length;i++){var e=es[i];if(e.hadRecentInput)continue;if(winVal&&e.startTime-winLast<=1000&&e.startTime-winStart<=5000){winVal+=e.value;}else{winVal=e.value;winStart=e.startTime;}winLast=e.startTime;if(winVal>total)total=winVal;'
                 . 'var srcs=[];if(e.sources){for(var j=0;j<Math.min(e.sources.length,3);j++){var src=e.sources[j];'
                 . 'srcs.push({el:sel(src.node),prev:src.previousRect?{y:Math.round(src.previousRect.y),h:Math.round(src.previousRect.height)}:null,'
                 . 'curr:src.currentRect?{y:Math.round(src.currentRect.y),h:Math.round(src.currentRect.height)}:null});}}'
