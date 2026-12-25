@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.1.2
+ * Version: 1.2.1
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.1.2';
+        public const VERSION = '1.2.1';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -18,12 +18,13 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
         public static function policy(): array {
             $raw = function_exists('get_option') ? get_option(self::POLICY_OPTION, []) : [];
             $raw = is_array($raw) ? $raw : [];
+            // 0 = dynamic / unbounded (no arbitrary ceiling); positive values remain optional overrides.
             return [
                 'enabled'         => array_key_exists('enabled', $raw) ? (bool) $raw['enabled'] : true,
-                'top_sections'    => isset($raw['top_sections']) ? max(1, min(5, (int) $raw['top_sections'])) : 2,
-                'max_file_bytes'  => isset($raw['max_file_bytes']) ? max(10000, min(300000, (int) $raw['max_file_bytes'])) : 120000,
-                'max_total_bytes' => isset($raw['max_total_bytes']) ? max(20000, min(400000, (int) $raw['max_total_bytes'])) : 220000,
-                'max_templates'   => isset($raw['max_templates']) ? max(1, min(12, (int) $raw['max_templates'])) : 8,
+                'top_sections'    => isset($raw['top_sections']) ? max(0, (int) $raw['top_sections']) : 2,
+                'max_file_bytes'  => isset($raw['max_file_bytes']) ? max(0, (int) $raw['max_file_bytes']) : 0,
+                'max_total_bytes' => isset($raw['max_total_bytes']) ? max(0, (int) $raw['max_total_bytes']) : 0,
+                'max_templates'   => isset($raw['max_templates']) ? max(0, (int) $raw['max_templates']) : 0,
             ];
         }
 
@@ -121,8 +122,8 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 return [];
             }
 
-            // Slice only the first N top-level sections/containers (above the fold)
-            $slice = array_slice($data, 0, $policy['top_sections']);
+            // 0 = inspect all top-level sections dynamically; >0 = slice first N above-the-fold sections
+            $slice = $policy['top_sections'] > 0 ? array_slice($data, 0, $policy['top_sections']) : $data;
             $queue = [];
             self::extract_refs($slice, $queue, 0);
 
@@ -131,7 +132,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
 
             // DFS depth-1 expansion in strict DOM order so Hero -> Top Cities section -> Listing card stay prioritized above the fold
             $visit = function (array $ref) use (&$visit, &$seen, &$ordered, $lang, $policy): void {
-                if (count($ordered) >= $policy['max_templates']) {
+                if ($policy['max_templates'] > 0 && count($ordered) >= $policy['max_templates']) {
                     return;
                 }
                 $mapped = (int) apply_filters('wpml_object_id', $ref['id'], $ref['type'], true, $lang);
@@ -142,7 +143,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 $seen[$tid] = true;
                 $ordered[] = $tid;
 
-                if ($ref['type'] === 'elementor_library' && count($ordered) < $policy['max_templates']) {
+                if ($ref['type'] === 'elementor_library' && ($policy['max_templates'] === 0 || count($ordered) < $policy['max_templates'])) {
                     $sub_raw = (string) get_post_meta($tid, '_elementor_data', true);
                     if ($sub_raw !== '') {
                         $sub_data = json_decode($sub_raw, true);
@@ -151,7 +152,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                             self::extract_refs($sub_data, $sub_refs, 0);
                             foreach ($sub_refs as $sref) {
                                 $visit($sref);
-                                if (count($ordered) >= $policy['max_templates']) {
+                                if ($policy['max_templates'] > 0 && count($ordered) >= $policy['max_templates']) {
                                     break;
                                 }
                             }
@@ -161,7 +162,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
             };
             foreach ($queue as $qref) {
                 $visit($qref);
-                if (count($ordered) >= $policy['max_templates']) {
+                if ($policy['max_templates'] > 0 && count($ordered) >= $policy['max_templates']) {
                     break;
                 }
             }
@@ -194,10 +195,10 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                     continue;
                 }
                 $size = (int) @filesize($path);
-                if ($size <= 0 || $size > $policy['max_file_bytes']) {
+                if ($size <= 0 || ($policy['max_file_bytes'] > 0 && $size > $policy['max_file_bytes'])) {
                     continue;
                 }
-                if (($total_bytes + $size) > $policy['max_total_bytes']) {
+                if ($policy['max_total_bytes'] > 0 && ($total_bytes + $size) > $policy['max_total_bytes']) {
                     continue;
                 }
                 $css = @file_get_contents($path);
@@ -215,6 +216,24 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
 
             $ids_attr = implode(',', self::$inlined_ids);
             echo '<style id="mad4b-atf-elementor-css-v1" data-no-optimize="1" data-source="dynamic" data-post-ids="' . esc_attr($ids_attr) . '">' . implode("\n", $buf) . "</style>\n";
+
+            // Native non-LiteSpeed (VPS Nginx) mobile homepage CSS-ready proof:
+            // When LSCWP buffer hooks do not run, certify directly after emitting >=4KB verified ATF CSS.
+            if (!defined('LSCWP_V')
+                && !headers_sent()
+                && $total_bytes >= 4096
+                && get_option('mad4b_perf_native_css_cache_v1', 'off') === 'on'
+                && (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+                && (string) ($_SERVER['QUERY_STRING'] ?? '') === ''
+                && !is_user_logged_in()
+                && !class_exists('MAD4B_Verified_Critical_CSS_V1_Disabled', false)
+                && (
+                    (string) ($_SERVER['MAD4B_TRUSTED_DEVICE_CLASS'] ?? '') === 'mobile'
+                    || (function_exists('wp_is_mobile') && wp_is_mobile())
+                )
+            ) {
+                header('X-MAD4B-Mobile-CSS-Native-Complete: 1', true);
+            }
         }
 
         public static function filter_duplicate_body_links(string $tag, string $handle): string {
