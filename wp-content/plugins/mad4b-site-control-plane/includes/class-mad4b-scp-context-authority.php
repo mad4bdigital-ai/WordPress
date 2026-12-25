@@ -95,6 +95,62 @@ final class MAD4B_SCP_Context_Authority {
 				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 			},
 		) );
+		register_rest_route( 'mad4b/v1', '/context/sources/policy', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'source_id'              => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'write_policy'           => array( 'required' => true, 'type' => 'string', 'enum' => array( 'read_only', 'repair_existing', 'managed_library' ) ),
+				'write_policy_confirmed' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
+			),
+			'callback'            => static function ( $request ) {
+				$result = self::update_source_write_policy(
+					(string) $request->get_param( 'source_id' ),
+					(string) $request->get_param( 'write_policy' ),
+					(bool) $request->get_param( 'write_policy_confirmed' )
+				);
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/sources/remove', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'source_id'      => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'confirm_remove' => array( 'required' => true, 'type' => 'boolean' ),
+			),
+			'callback'            => static function ( $request ) {
+				if ( true !== (bool) $request->get_param( 'confirm_remove' ) ) {
+					return new WP_Error( 'mad4b_context_source_remove_confirmation_required', 'Confirm source removal first.', array( 'status' => 400 ) );
+				}
+				$result = self::remove_source( (string) $request->get_param( 'source_id' ) );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::review_policy() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'review_mode'                  => array( 'required' => true, 'type' => 'string', 'enum' => array( 'human_only', 'ai_assisted', 'ai_only' ) ),
+				'ai_agent_public_id'           => array( 'required' => false, 'type' => 'string', 'default' => '' ),
+				'confirm_ai_review_delegation' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
+			),
+			'callback'            => static function ( $request ) {
+				$result = self::set_review_policy(
+					(string) $request->get_param( 'review_mode' ),
+					(string) $request->get_param( 'ai_agent_public_id' ),
+					(bool) $request->get_param( 'confirm_ai_review_delegation' )
+				);
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
 	}
 
 	public static function register_ability() {

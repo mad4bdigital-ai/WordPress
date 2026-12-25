@@ -75,6 +75,9 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'context/governed-source-upsert',
 				'context/legacy-owner-transfer-apply',
 				'context/foreign-recycle-apply',
+				'context/update-source-policy',
+				'context/remove-source',
+				'context/review-policy-save',
                 'context/native-owner-transfer-apply',
 				'context/remote-owner-review-apply',
 				'context/create-drive-asset',
@@ -431,6 +434,41 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 			'write', false, true, false
 		);
 		$this->add_ability(
+			'context/update-source-policy',
+			'Update Context Source Write Policy',
+			'update_source_policy',
+			$write_permission,
+			$this->schema( array(
+				'source_id'              => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'write_policy'           => array( 'type' => 'string', 'enum' => array( 'read_only', 'repair_existing', 'managed_library' ) ),
+				'write_policy_confirmed' => array( 'type' => 'boolean', 'default' => false ),
+			), array( 'source_id', 'write_policy' ) ),
+			'write', true, false, false
+		);
+		$this->add_ability(
+			'context/remove-source',
+			'Remove Registered Context Source',
+			'remove_source',
+			$write_permission,
+			$this->schema( array(
+				'source_id'      => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'confirm_remove' => array( 'type' => 'boolean' ),
+			), array( 'source_id', 'confirm_remove' ) ),
+			'write', true, true, false
+		);
+		$this->add_ability(
+			'context/review-policy-save',
+			'Save Context Review Policy',
+			'review_policy_save',
+			$write_permission,
+			$this->schema( array(
+				'review_mode'                  => array( 'type' => 'string', 'enum' => array( 'human_only', 'ai_assisted', 'ai_only' ) ),
+				'ai_agent_public_id'           => array( 'type' => 'string', 'default' => '' ),
+				'confirm_ai_review_delegation' => array( 'type' => 'boolean', 'default' => false ),
+			), array( 'review_mode' ) ),
+			'write', true, false, false
+		);
+		$this->add_ability(
 			'context/foreign-recycle-apply',
 			'Archive Verified Foreign Legacy Context References',
 			'foreign_recycle_apply',
@@ -666,7 +704,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				!empty($site['origin_match']) && !empty($site['environment_match']) ? true
 				: new WP_Error('mad4b_brand_registry_staging_only','Governed Brand Registry writes are exact Staging only.');
 		}
-		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply', 'context/foreign-recycle-apply' ), true ) ) {
+		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply', 'context/foreign-recycle-apply', 'context/update-source-policy', 'context/remove-source', 'context/review-policy-save' ), true ) ) {
 			return true;
 		}
 		if ( 'context/create-drive-asset' === $ability_name ) {
@@ -1030,6 +1068,31 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function legacy_reconciliation_census( $input = array() ) {
 		if ( !is_array($input) || $input ) return new WP_Error('mad4b_brand_census_input_invalid','Census is read-only.');
 		return MAD4B_SCP_Context_Authority::legacy_reconciliation_census();
+	}
+	public function update_source_policy( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		return MAD4B_SCP_Context_Authority::update_source_write_policy(
+			isset( $input['source_id'] ) ? (string) $input['source_id'] : '',
+			isset( $input['write_policy'] ) ? (string) $input['write_policy'] : 'read_only',
+			! empty( $input['write_policy_confirmed'] )
+		);
+	}
+	public function remove_source( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		if ( empty( $input['confirm_remove'] ) ) {
+			return new WP_Error( 'mad4b_context_source_remove_confirmation_required', 'Confirm source removal first.' );
+		}
+		return MAD4B_SCP_Context_Authority::remove_source(
+			isset( $input['source_id'] ) ? (string) $input['source_id'] : ''
+		);
+	}
+	public function review_policy_save( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		return MAD4B_SCP_Context_Authority::set_review_policy(
+			isset( $input['review_mode'] ) ? (string) $input['review_mode'] : 'human_only',
+			isset( $input['ai_agent_public_id'] ) ? (string) $input['ai_agent_public_id'] : '',
+			! empty( $input['confirm_ai_review_delegation'] )
+		);
 	}
 	public function foreign_recycle_plan( $input = array() ) {
 		return MAD4B_SCP_Context_Authority::foreign_recycle_plan();

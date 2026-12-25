@@ -869,7 +869,8 @@ final class MAD4B_SCP_Context_Admin_UI {
         $recycled = 'RECYCLED_ARCHIVED_OWNER_RECONCILIATION_PENDING' === $scope['state'];
         echo '<section id="mad4b-context-ownership-lifecycle" class="mad4b-scp-panel mad4b-context-ownership-lifecycle" aria-labelledby="mad4b-ownership-title">';
         echo '<h2 id="mad4b-ownership-title">' . esc_html__( 'Source Ownership Lifecycle', 'mad4b-site-control-plane' ) . '</h2>';
-        echo '<p><strong>' . esc_html( $scope['state'] ) . '</strong> · '
+        $badge_class = $pending ? 'is-approval_required' : ( $recycled ? 'is-auto_repaired' : 'is-info' );
+        echo '<p class="mad4b-ownership-summary"><span class="mad4b-action-state ' . esc_attr( $badge_class ) . '">' . esc_html( $scope['state'] ) . '</span> '
             . esc_html( sprintf( __( '%1$d earlier source(s), %2$d asset(s) still in live quarantine.', 'mad4b-site-control-plane' ),
                 $scope['source_count'], $scope['asset_count'] ) ) . '</p>';
         if ($recycled) {
@@ -897,9 +898,12 @@ final class MAD4B_SCP_Context_Admin_UI {
         echo '</ol>';
         if ( $pending ) {
             echo '<p>' . esc_html__( 'Current action: review the existing source lineage. No bulk adoption, deletion, source write or company distribution is authorized by this notice.', 'mad4b-site-control-plane' ) . '</p>';
-            echo '<p><a class="button button-secondary" href="' . esc_url( self::tab_url( 'sources' ) ) . '">'
-                . esc_html__( 'Open Source Ownership Review', 'mad4b-site-control-plane' ) . '</a> '
-                . '<code>context/foreign-recycle-plan</code> · <code>context/foreign-recycle-apply</code> · <code>/wp-json/mad4b/v1/context/foreign-recycle/plan</code></p>';
+            echo '<div class="mad4b-context-ownership-actions"><a class="button button-secondary" href="' . esc_url( self::tab_url( 'sources' ) ) . '">'
+                . esc_html__( 'Open Source Ownership Review', 'mad4b-site-control-plane' ) . '</a></div>';
+            echo '<details class="mad4b-tech-details"><summary>' . esc_html__( 'Remote API & Ability references', 'mad4b-site-control-plane' ) . '</summary>'
+                . '<p><code>context/foreign-recycle-plan</code> · <code>context/foreign-recycle-status</code> · <code>context/foreign-recycle-apply</code></p>'
+                . '<p><code>GET /wp-json/mad4b/v1/context/foreign-recycle/plan</code> · <code>POST /wp-json/mad4b/v1/context/foreign-recycle/apply</code></p>'
+                . '</details>';
             if ( 'sources' !== $current_tab && current_user_can( 'manage_options' ) ) {
                 self::render_foreign_recycle_action( $scope );
             }
@@ -965,7 +969,7 @@ final class MAD4B_SCP_Context_Admin_UI {
 		$unreadable = ! empty( $google['token_unreadable'] );
 		$quarantine_sources = isset( $context['quarantined_source_record_count'] ) ? (int) $context['quarantined_source_record_count'] : 0;
 		$quarantine_assets = isset( $context['quarantined_asset_record_count'] ) ? (int) $context['quarantined_asset_record_count'] : 0;
-		if ( ! $pending && ! $unreadable && 0 === $quarantine_sources && 0 === $quarantine_assets ) return;
+		if ( ! $pending && ! $unreadable ) return;
 		echo '<div class="notice notice-warning inline mad4b-context-live-reconciliation"><p><strong>'
 			. esc_html__( 'Live post-update reconciliation: action required', 'mad4b-site-control-plane' )
 			. '</strong> ' . esc_html__( 'This panel reads current persisted provider and Context Authority state. Plugin updates never silently reset external OAuth revocation, source ownership, or approvals.', 'mad4b-site-control-plane' ) . '</p>';

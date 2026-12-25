@@ -101,3 +101,17 @@
 .mad4b-approval-impact code {overflow-wrap:anywhere;}
 @media (max-width:782px){.mad4b-workspace-page .mad4b-guided-steps{grid-template-columns:1fr}.mad4b-workspace-page .mad4b-guided-step .button{width:100%;justify-content:center}}
 @media (forced-colors:active){.mad4b-workspace-page .mad4b-guided-step.is-next{border:3px solid Highlight}}
+
+/* Unified Context Authority lifecycle & compact technical disclosures (RTL-safe). */
+.mad4b-workspace-page .mad4b-context-live-reconciliation { margin-block: 12px; padding: 10px 14px; border-radius: var(--mad4b-radius); }
+.mad4b-workspace-page .mad4b-context-ownership-lifecycle { margin-block: 14px 18px; padding: 18px 20px; background: var(--mad4b-surface); border: 1px solid var(--mad4b-border); border-inline-start: 4px solid var(--mad4b-warning); border-radius: var(--mad4b-radius); }
+.mad4b-workspace-page .mad4b-context-ownership-lifecycle h2 { margin: 0 0 10px; font-size: 16px; }
+.mad4b-workspace-page .mad4b-ownership-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.mad4b-workspace-page .mad4b-context-ownership-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin: 12px 0; padding: 0; list-style-position: inside; }
+.mad4b-workspace-page .mad4b-context-ownership-steps li { padding: 10px 12px; background: #f6f7f7; border: 1px solid var(--mad4b-border); border-radius: 6px; font-size: 13px; line-height: 1.5; }
+.mad4b-workspace-page .mad4b-context-ownership-steps li[aria-current="step"] { background: #fff5e5; border-color: var(--mad4b-warning); font-weight: 600; }
+.mad4b-workspace-page .mad4b-context-ownership-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; }
+.mad4b-workspace-page .mad4b-tech-details { margin-block: 10px 4px; padding: 8px 12px; background: #f6f7f7; border: 1px solid var(--mad4b-border); border-radius: 6px; font-size: 12px; }
+.mad4b-workspace-page .mad4b-tech-details summary { cursor: pointer; font-weight: 600; color: var(--mad4b-muted); min-height: 28px; display: list-item; }
+.mad4b-workspace-page .mad4b-tech-details code { overflow-wrap: anywhere; }
+@media (max-width: 782px) { .mad4b-workspace-page .mad4b-context-ownership-steps { grid-template-columns: 1fr; } .mad4b-workspace-page .mad4b-context-ownership-lifecycle { padding: 14px; } }
