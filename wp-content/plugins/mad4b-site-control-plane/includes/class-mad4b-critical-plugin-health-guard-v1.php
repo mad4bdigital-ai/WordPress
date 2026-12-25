@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.4.0';
+        public const VERSION = '1.5.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -394,6 +394,59 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                             ];
                         }
                     }
+                }
+            }
+
+            // Foreign staging URLs in wp_termmeta.featured_image (e.g. broken migrated country/destination cards)
+            global $wpdb;
+            if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->termmeta) && method_exists($wpdb, 'get_var')) {
+                $foreign_count = (int) $wpdb->get_var(
+                    "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND meta_value LIKE '%staging.egypttourgates.com%'"
+                );
+                if ($foreign_count > 0) {
+                    $alerts[] = [
+                        'code'          => 'termmeta_foreign_media_url',
+                        'severity'      => 'warning',
+                        'foreign_count' => $foreign_count,
+                        'remediation'   => 'Replace foreign staging.egypttourgates.com URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
+                    ];
+                }
+            }
+
+            // Truncated Elementor CSS check for published jet-engine listings (e.g. 45928 missing 7/8 elements)
+            if ($has_plugin('elementor/') && function_exists('get_posts') && function_exists('get_post_meta') && defined('WP_CONTENT_DIR')) {
+                $listing_ids = get_posts([
+                    'post_type'      => 'jet-engine',
+                    'post_status'    => 'publish',
+                    'posts_per_page' => 25,
+                    'fields'         => 'ids',
+                    'orderby'        => 'ID',
+                    'order'          => 'DESC',
+                    'no_found_rows'  => true,
+                ]);
+                $truncated = [];
+                foreach ((array) $listing_ids as $lid) {
+                    $lid = (int) $lid;
+                    $css_path = rtrim((string) WP_CONTENT_DIR, '/') . '/uploads/elementor/css/post-' . $lid . '.css';
+                    if (!is_file($css_path)) {
+                        continue;
+                    }
+                    $css_txt = (string) @file_get_contents($css_path);
+                    if ($css_txt === '') {
+                        $truncated[] = $lid;
+                        continue;
+                    }
+                    if (strpos($css_txt, '!importamt') !== false || strpos($css_txt, '; !important') !== false) {
+                        $truncated[] = $lid;
+                    }
+                }
+                if (!empty($truncated)) {
+                    $alerts[] = [
+                        'code'        => 'elementor_css_truncated_listing',
+                        'severity'    => 'warning',
+                        'listing_ids' => array_slice($truncated, 0, 10),
+                        'remediation' => 'Fix custom_css syntax errors (!importamt / ; !important) and regenerate post-<ID>.css via Elementor.',
+                    ];
                 }
             }
             return $alerts;
