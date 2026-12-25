@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.3.2
+ * Version: 1.4.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.3.2';
+        public const VERSION = '1.4.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -228,8 +228,33 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             echo "<script id=\"mad4b-carousel-aria-v1\">(function(){function fix(root){var uls=(root||document).querySelectorAll('ul.jet-listing-grid__items,ul.swiper-wrapper');for(var i=0;i<uls.length;i++){var ul=uls[i];var items=ul.querySelectorAll(':scope > li[role=\"group\"]');if(items.length){ul.removeAttribute('role');for(var j=0;j<items.length;j++){items[j].removeAttribute('role');}var host=ul.parentElement;if(host&&host.tagName==='DIV'){if(!host.getAttribute('role')){host.setAttribute('role','region');}if(!host.getAttribute('aria-roledescription')){host.setAttribute('aria-roledescription','carousel');}if(!host.getAttribute('aria-label')){var wrap=ul.closest('.elementor-widget-jet-listing-grid,.elementor-element');var sec=wrap?wrap.closest('section,.e-con-boxed,.e-parent'):null;var h=sec?sec.querySelector('h2,h3'):null;host.setAttribute('aria-label',h&&h.textContent?h.textContent.trim().slice(0,80):'Featured items carousel');}}}}}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',function(){fix();setTimeout(fix,600);},{once:true});}else{fix();setTimeout(fix,600);}window.addEventListener('load',function(){fix();setTimeout(fix,400);},{once:true});})();</script>\n";
         }
 
+
+        /**
+         * Emits native CSS content-visibility:auto on below-the-fold top-level Elementor
+         * page sections and footer to skip initial Style & Layout on thousands of offscreen DOM nodes.
+         * DB-configurable via mad4b_perf_content_visibility_v1 (enabled, skip_top_sections, intrinsic_height).
+         */
+        public static function emit_below_fold_content_visibility(): void {
+            if (!self::is_localized_front_page()) {
+                return;
+            }
+            $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
+            if (is_array($cfg) && array_key_exists('enabled', $cfg) && !$cfg['enabled']) {
+                return;
+            }
+            $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(2, (int) $cfg['skip_top_sections']) : 3;
+            $nth  = $skip + 1;
+            $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(200, (int) $cfg['intrinsic_height']) : 600;
+            echo '<style id="mad4b-cv-below-fold-v1">'
+                . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
+                . '[data-elementor-type="footer"]'
+                . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
+                . "</style>\n";
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
+            add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
