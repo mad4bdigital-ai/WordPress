@@ -22,6 +22,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         add_action('wp_abilities_api_init', [self::class, 'register_abilities'], 45);
         add_action('add_meta_boxes', [self::class, 'register_admin_meta_box']);
         add_action('admin_menu', [self::class, 'register_admin_page']);
+        add_action('admin_notices', [self::class, 'render_workspace_bridge_card']);
         if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
             WP_CLI::add_command('mad4b tour-pricing', [self::class, 'cli_dispatch']);
         }
@@ -857,6 +858,70 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         }
         $out .= '</details>';
         return $out;
+    }
+
+    public static function render_workspace_bridge_card(): void {
+        if (!is_admin() || !self::manageable()) return;
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+        if ($page !== 'mad4b-pricing-workspace') return;
+        global $wpdb;
+        $links = [
+            ['Pricing Control (Global Policy & Sheet Config)', admin_url('edit.php?post_type=tours-and-activities&page=mad4b-pricing-control'), true],
+            ['Tour Cost Composition', admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition'), false],
+            ['Tour Cost Sheet Sync', admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-sync'), false],
+            ['Property Cost Sync', admin_url('edit.php?post_type=properties&page=mad4b-property-cost-sync'), false],
+        ];
+        $saved = get_option('mad4b_sheet_sync_config_v1', []);
+        if (!is_array($saved)) $saved = [];
+        $cpts = [
+            'tours-and-activities' => ['sheet_meta' => 'tour_cost_source_sheet_id', 'tab_meta' => 'tour_cost_source_tab_name', 'gid_meta' => 'tour_cost_source_gid', 'cron_opt' => 'mad4b_tour_cost_sheet_sync_cron_enabled', 'wh_opt' => 'mad4b_tour_cost_sheet_sync_webhook_enabled'],
+            'properties' => ['sheet_meta' => 'property_cost_source_sheet_id', 'tab_meta' => 'property_cost_source_tab_name', 'gid_meta' => 'property_cost_source_gid', 'cron_opt' => 'mad4b_property_cost_sheet_sync_cron_enabled', 'wh_opt' => 'mad4b_property_cost_sheet_sync_webhook_enabled'],
+        ];
+        foreach ($saved as $rcpt => $rcfg) {
+            $rcpt = sanitize_key((string)$rcpt);
+            if (isset($cpts[$rcpt]) || !is_array($rcfg) || !post_type_exists($rcpt)) continue;
+            $cpts[$rcpt] = [
+                'sheet_meta' => (string)($rcfg['sheet_meta'] ?? ($rcpt . '_cost_source_sheet_id')),
+                'tab_meta'   => (string)($rcfg['tab_meta'] ?? ($rcpt . '_cost_source_tab_name')),
+                'gid_meta'   => (string)($rcfg['gid_meta'] ?? ($rcpt . '_cost_source_gid')),
+                'cron_opt'   => 'mad4b_' . $rcpt . '_cost_sync_cron_enabled',
+                'wh_opt'     => 'mad4b_' . $rcpt . '_cost_sync_webhook_enabled',
+                'dynamic'    => true,
+            ];
+        }
+        echo '<div style="background:#fff;border:1px solid #c3c4c7;border-left:4px solid #2271b1;padding:12px 16px;margin:14px 20px 14px 2px;">';
+        echo '<h2 style="margin:0 0 8px;font-size:15px;">CPT Pricing &amp; Sheet Sync Registry (<code>mad4b_sheet_sync_config_v1</code>)</h2>';
+        echo '<p style="margin:0 0 10px;">';
+        foreach ($links as $lk) {
+            $cls = $lk[2] ? 'button button-primary' : 'button';
+            echo '<a class="' . $cls . '" href="' . esc_url($lk[1]) . '" style="margin-right:6px;margin-bottom:4px;">' . esc_html($lk[0]) . '</a>';
+        }
+        echo '</p>';
+        echo '<table class="widefat striped" style="max-width:1050px;"><thead><tr><th>Post Type</th><th>Source</th><th>Sheet ID</th><th>Tab / GID</th><th>Bound Posts</th><th>Automation</th></tr></thead><tbody>';
+        foreach ($cpts as $cpt => $meta) {
+            $sc = (isset($saved[$cpt]) && is_array($saved[$cpt])) ? $saved[$cpt] : [];
+            $bound = (int)$wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>''",
+                $cpt, $meta['sheet_meta']
+            ));
+            $sid = (string)($sc['sheet_id'] ?? $wpdb->get_var($wpdb->prepare(
+                "SELECT pm.meta_value FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID=pm.post_id WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>'' LIMIT 1",
+                $cpt, $meta['sheet_meta']
+            )));
+            $tab = (string)($sc['tab_name'] ?? $wpdb->get_var($wpdb->prepare(
+                "SELECT pm.meta_value FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID=pm.post_id WHERE p.post_type=%s AND p.post_status='publish' AND pm.meta_key=%s AND pm.meta_value<>'' LIMIT 1",
+                $cpt, $meta['tab_meta']
+            )));
+            $gid = (string)($sc['gid'] ?? '');
+            $src_lbl = !empty($sc) ? (!empty($meta['dynamic']) ? 'Dynamic Registry' : 'Registry Override') : 'Live Postmeta Default';
+            $sid_html = $sid !== '' ? '<a href="' . esc_url('https://docs.google.com/spreadsheets/d/' . rawurlencode($sid) . '/edit') . '" target="_blank" rel="noopener"><code>' . esc_html(substr($sid, 0, 14) . '…') . '</code></a>' : '<em>—</em>';
+            $tab_html = $tab !== '' ? esc_html($tab) . ($gid !== '' ? ' <small>(gid ' . esc_html($gid) . ')</small>' : '') : '<em>—</em>';
+            $cron_on = (bool)get_option($meta['cron_opt'], false);
+            $wh_on = (bool)get_option($meta['wh_opt'], false);
+            $auto_html = !empty($meta['dynamic']) ? '<em>Config only (no runner)</em>' : ('Cron: <strong>' . ($cron_on ? 'ON' : 'OFF') . '</strong> · Webhook: <strong>' . ($wh_on ? 'ON' : 'OFF') . '</strong>');
+            echo '<tr><td><code>' . esc_html($cpt) . '</code></td><td><small>' . esc_html($src_lbl) . '</small></td><td>' . $sid_html . '</td><td>' . $tab_html . '</td><td>' . $bound . '</td><td><small>' . $auto_html . '</small></td></tr>';
+        }
+        echo '</tbody></table></div>';
     }
 
     public static function register_admin_page(): void {
