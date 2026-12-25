@@ -11,6 +11,7 @@ use DynamicFilterSEOBridge\Admin\AdminDiscoveryController;
 use DynamicFilterSEOBridge\Admin\OperationalPage;
 use DynamicFilterSEOBridge\Admin\PublicationPage;
 use DynamicFilterSEOBridge\Admin\DynamicContentPage;
+use DynamicFilterSEOBridge\Admin\AnalyticsDashboardPage;
 use DynamicFilterSEOBridge\Admin\InventoryControlPage;
 use DynamicFilterSEOBridge\Admin\UsageGuidePage;
 use DynamicFilterSEOBridge\Admin\JetEngineInspectorPage;
@@ -230,6 +231,7 @@ final class Bootstrap {
         (new JetEngineInspectorPage($sourceResolver,$previewContextProvider))->register();
         (new UsageGuidePage($runtimeInventory,$catalog,$slots,$profiles))->register();
         (new InventoryControlPage($this->config,$profiles,$runtimeInventory,$profilePlanner))->register();
+        (new AnalyticsDashboardPage($this->config,$profiles))->register();
         (new \DynamicFilterSEOBridge\Admin\UrlArchitecturePage())->register();
 
         // JetSmartFilters initializes its SEO feature at init -999.
