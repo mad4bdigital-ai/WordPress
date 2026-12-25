@@ -1,14 +1,13 @@
 <?php
 /**
  * Read-only DFSB Publication & Opportunity Alerts collector for MAD4B Content Readiness Alerts.
- * Covers 11 awareness gaps: cap pressure, discovery/pub gap, term content gap, depth-3 set gap,
- * cold epoch, mirror drift, unscheduled cron, term SEO title gap, profile policy bottleneck,
- * expired pub backlog, and blocked single-filter taxonomy rules. PHP 7.4+ compatible.
+ * Covers 15 awareness gaps including multilingual Rank Math placeholder leaks, title duplication,
+ * non-public taxonomies, and AutomaticPublication::allows() precondition gaps. PHP 7.4+ compatible.
  */
 defined('ABSPATH') || exit;
 
 final class MAD4B_SCP_DFSB_Publication_Alerts {
-    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v2';
+    const CONTRACT = 'mad4b.dfsb-publication-alerts-discovery.v3';
     const MIRROR_SETTINGS_OPTION = 'dfsb_settings';
     const DISCOVERY_HOOK = 'dfsb_automatic_publication_discovery';
     const REFRESH_HOOK = 'dfsb_automatic_publication_refresh';
@@ -25,6 +24,8 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         'dfsb_taxonomy_set_depth_gap','dfsb_publication_epoch_cold','dfsb_settings_mirror_drift',
         'dfsb_cron_unscheduled','dfsb_term_seo_title_gap','dfsb_profile_policy_bottleneck',
         'dfsb_pub_expired_backlog','dfsb_taxonomy_rule_single_blocked',
+        'dfsb_term_placeholder_leak','dfsb_term_title_duplication',
+        'dfsb_taxonomy_nonpublic','dfsb_profile_auto_publish_blocked',
     );
     private static function resolve_opt($cls, $const, array $parts, $filter) {
         if (class_exists($cls, false) && defined($cls . '::' . $const)) {
@@ -67,13 +68,17 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         $c = trim(function_exists('wp_strip_all_tags') ? wp_strip_all_tags((string) $t) : strip_tags((string) $t));
         return function_exists('mb_strlen') ? (int) mb_strlen($c, 'UTF-8') : strlen($c);
     }
+    private static function has_placeholder($v) {
+        $s = (string) $v;
+        return ($s !== '' && (strpos($s, '%term_description%') !== false || strpos($s, '%term%') !== false || strpos($s, '%page%') !== false || strpos($s, '%sep%') !== false || strpos($s, '%sitename%') !== false));
+    }
     public static function discover($config = null) {
         global $wpdb;
         if (!function_exists('get_option')) {
             return array('contract' => self::CONTRACT, 'complete' => false, 'issues' => null, 'reason' => 'wp_options_unavailable');
         }
-        $primary_option = self::resolve_opt('\\ETG\\DynamicFilterSeoBridge\\Config\\Configuration', 'OPTION_NAME', array('e'.'t'.'g','dfsb','settings'), 'mad4b_scp_dfsb_settings_option');
-        $epoch_option = self::resolve_opt('\\ETG\\DynamicFilterSeoBridge\\SEO\\PublicationCache', 'EPOCH_OPTION', array('e'.'t'.'g','dfsb','publication','cache','epoch'), 'mad4b_scp_dfsb_epoch_option');
+        $primary_option = self::resolve_opt('\\DynamicFilterSEOBridge\\Config\\Configuration', 'OPTION_NAME', array('e'.'t'.'g','dfsb','settings'), 'mad4b_scp_dfsb_settings_option');
+        $epoch_option = self::resolve_opt('\\DynamicFilterSEOBridge\\SEO\\PublicationCache', 'EPOCH_OPTION', array('e'.'t'.'g','dfsb','publication','cache','epoch'), 'mad4b_scp_dfsb_epoch_option');
         $sentinel = '__mad4b_missing__';
         $primary_raw = get_option($primary_option, $sentinel); $mirror_raw = get_option(self::MIRROR_SETTINGS_OPTION, $sentinel);
         $has_primary = $primary_raw !== $sentinel; $has_mirror = $mirror_raw !== $sentinel;
@@ -131,19 +136,20 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
         }
         // 7. Cron unscheduled.
         if (function_exists('wp_next_scheduled') && !empty($profiles)) {
-            $dn = wp_next_scheduled(self::DISCOVERY_HOOK); $rn = wp_next_scheduled(self::REFRESH_HOOK);
-            if (!$dn && !$rn) $issues[] = self::issue(5, 'dfsb_cron_unscheduled', 'medium', 'DFSB discovery and refresh cron hooks are not scheduled', array('discovery_hook' => self::DISCOVERY_HOOK, 'refresh_hook' => self::REFRESH_HOOK, 'discovery_scheduled' => false, 'refresh_scheduled' => false));
+            if (!wp_next_scheduled(self::DISCOVERY_HOOK) && !wp_next_scheduled(self::REFRESH_HOOK)) {
+                $issues[] = self::issue(5, 'dfsb_cron_unscheduled', 'medium', 'DFSB discovery and refresh cron hooks are not scheduled', array('discovery_hook' => self::DISCOVERY_HOOK, 'refresh_hook' => self::REFRESH_HOOK));
+            }
         }
         // 10. Expired pub backlog.
         if ($has_pub && $pub_total >= self::MIN_EXPIRED_SAMPLE && ($pub_expired / $pub_total) >= self::EXPIRED_BACKLOG_RATIO) {
             $er = $pub_expired / $pub_total;
             $issues[] = self::issue(6, 'dfsb_pub_expired_backlog', 'medium', sprintf('DFSB expired pub backlog (%d/%d, %.1f%%)', $pub_expired, $pub_total, $er * 100), array('pub_total' => $pub_total, 'pub_active' => $pub_active, 'pub_expired' => $pub_expired, 'expired_ratio' => round($er, 4)));
         }
-        // 4. Depth-3 gap & 9. Policy bottleneck.
+        // 4. Depth-3 gap, 9. Policy bottleneck, 14. Non-public taxonomy, 15. Auto-publish precondition gap.
         $core_d3 = 'destinations+tour-styles+tour-types';
         $all_core = function_exists('taxonomy_exists') && taxonomy_exists('destinations') && taxonomy_exists('tour-styles') && taxonomy_exists('tour-types');
         $conf_tax = array('destinations' => true, 'tour-types' => true, 'tour-styles' => true);
-        $single_blocked = array();
+        $single_blocked = array(); $nonpublic_seen = array();
         foreach ($profiles as $p_idx => $pr) {
             $max_f = isset($pr['max_filters']) ? (int) $pr['max_filters'] : 3;
             $norm_sets = array();
@@ -159,20 +165,43 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
             if ($all_core && $max_f >= 3 && !empty($norm_sets) && !isset($norm_sets[$core_d3])) {
                 $issues[] = self::issue(100 + (int) $p_idx, 'dfsb_taxonomy_set_depth_gap', 'medium', sprintf('DFSB profile #%d missing depth-3 set (%s)', $p_idx, $core_d3), array('profile_index' => (int) $p_idx, 'profile_key' => (string) ($pr['key'] ?? ''), 'max_filters' => $max_f, 'missing_set' => $core_d3));
             }
+            // 15. AutomaticPublication::allows() precondition gap.
+            $auto_gaps = array();
+            if (empty($pr['enabled'])) $auto_gaps[] = 'profile_disabled';
+            if (empty($pr['publication']['auto_publish'])) $auto_gaps[] = 'auto_publish_off';
+            if (empty($pr['publication']['metadata'])) $auto_gaps[] = 'metadata_off';
+            if (count((array) ($pr['routes'] ?? array())) !== 1) $auto_gaps[] = 'routes_count_not_1';
+            if (($pr['canonical_mode'] ?? 'filtered') !== 'filtered') $auto_gaps[] = 'canonical_mode_not_filtered';
+            if (!empty($auto_gaps)) {
+                $issues[] = self::issue(175 + (int) $p_idx, 'dfsb_profile_auto_publish_blocked', 'high', sprintf('DFSB profile #%d auto_publish precondition blocked (%s)', $p_idx, implode(',', $auto_gaps)), array('profile_index' => (int) $p_idx, 'profile_key' => (string) ($pr['key'] ?? ''), 'gaps' => $auto_gaps));
+            }
             foreach ((isset($pr['taxonomy_rules']) && is_array($pr['taxonomy_rules']) ? $pr['taxonomy_rules'] : array()) as $ts => $rule) {
                 if (is_array($rule) && array_key_exists('index_single', $rule) && !$rule['index_single']) {
                     $single_blocked[(string) $ts] = true; $conf_tax[(string) $ts] = true;
                 }
             }
+            // 14. Check public flag & post_type intersection for configured taxonomies.
+            $pt_list = (array) ($pr['post_types'] ?? array());
+            if (function_exists('get_taxonomy')) {
+                foreach (array_keys($conf_tax) as $ts) {
+                    if (isset($nonpublic_seen[$ts])) continue;
+                    $tobj = get_taxonomy($ts);
+                    if ($tobj && (empty($tobj->public) || (!empty($pt_list) && !array_intersect((array) ($tobj->object_type ?? array()), $pt_list)))) {
+                        $nonpublic_seen[$ts] = true;
+                        $rsn = empty($tobj->public) ? 'taxonomy_not_public' : 'post_type_mismatch';
+                        $issues[] = self::issue(500 + count($nonpublic_seen), 'dfsb_taxonomy_nonpublic', 'high', sprintf('DFSB taxonomy %s blocks auto_publish (%s)', $ts, $rsn), array('taxonomy' => $ts, 'public' => !empty($tobj->public), 'reason' => $rsn));
+                    }
+                }
+            }
         }
-        // 3. Term content gap, 8. Term SEO title gap, 11. Blocked index_single rules.
+        // 3, 8, 11, 12, 13. Term content, SEO title, single blocked, placeholder leaks & title duplication.
         $tax_list = array_keys($conf_tax); sort($tax_list, SORT_STRING);
         if (function_exists('get_terms') && function_exists('taxonomy_exists')) {
             foreach ($tax_list as $t_idx => $ts) {
                 if (!taxonomy_exists($ts)) continue;
                 $terms = get_terms(array('taxonomy' => $ts, 'hide_empty' => true, 'number' => self::MAX_TERMS_PER_TAXONOMY));
                 if (!is_array($terms) || empty($terms)) continue;
-                $ac = 0; $md = 0; $mr = 0; $mt = 0; $sids = array(); $tids = array();
+                $ac = 0; $md = 0; $mr = 0; $mt = 0; $ph = 0; $dup = 0; $sids = array(); $tids = array(); $pids = array(); $dids = array();
                 foreach ($terms as $term) {
                     if (!is_object($term) || !isset($term->term_id)) continue;
                     $ac++; $tid = (int) $term->term_id; $gap = false;
@@ -183,10 +212,14 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
                     $rmt = function_exists('get_term_meta') ? trim((string) get_term_meta($tid, 'rank_math_title', true)) : '';
                     if ($rmt === '' && function_exists('get_term_meta')) $rmt = trim((string) get_term_meta($tid, 'seo_title', true));
                     if ($rmt === '') { $mt++; if (count($tids) < 5) $tids[] = $tid; }
+                    if (self::has_placeholder($rmd) || self::has_placeholder($rmt)) { $ph++; if (count($pids) < 5) $pids[] = $tid; }
+                    if ($rmt !== '' && preg_match('/\bTours\s*&\s*Activities$/i', $rmt)) { $dup++; if (count($dids) < 5) $dids[] = $tid; }
                 }
                 if ($md > 0 || $mr > 0) $issues[] = self::issue(200 + (int) $t_idx, 'dfsb_term_content_gap', ($md > 0 && $mr > 0) ? 'high' : 'medium', sprintf('DFSB term content gap in %s (active=%d, short_desc=%d, missing_rm=%d)', $ts, $ac, $md, $mr), array('taxonomy' => $ts, 'active_terms' => $ac, 'missing_description' => $md, 'missing_rm_desc' => $mr, 'sample_term_ids' => $sids));
                 if ($mt > 0) $issues[] = self::issue(300 + (int) $t_idx, 'dfsb_term_seo_title_gap', 'low', sprintf('DFSB term SEO title gap in %s (active=%d, missing_title=%d)', $ts, $ac, $mt), array('taxonomy' => $ts, 'active_terms' => $ac, 'missing_title' => $mt, 'sample_term_ids' => $tids));
                 if (isset($single_blocked[$ts]) && $ac >= self::MIN_SINGLE_TERM_COUNT) $issues[] = self::issue(400 + (int) $t_idx, 'dfsb_taxonomy_rule_single_blocked', 'low', sprintf('DFSB taxonomy %s has index_single disabled (%d active terms)', $ts, $ac), array('taxonomy' => $ts, 'active_terms' => $ac, 'index_single' => false));
+                if ($ph > 0) $issues[] = self::issue(600 + (int) $t_idx, 'dfsb_term_placeholder_leak', 'high', sprintf('DFSB Rank Math placeholder leak in %s (%d active terms)', $ts, $ph), array('taxonomy' => $ts, 'leaked_terms' => $ph, 'sample_term_ids' => $pids));
+                if ($dup > 0) $issues[] = self::issue(700 + (int) $t_idx, 'dfsb_term_title_duplication', 'low', sprintf('DFSB term title suffix duplication in %s (%d terms)', $ts, $dup), array('taxonomy' => $ts, 'duplicated_terms' => $dup, 'sample_term_ids' => $dids));
             }
         }
         return array('contract' => self::CONTRACT, 'complete' => true, 'issues' => $issues, 'reason' => '',
