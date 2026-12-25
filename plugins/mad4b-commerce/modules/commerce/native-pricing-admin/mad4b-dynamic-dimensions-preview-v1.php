@@ -328,22 +328,71 @@ final class MAD4B_Dynamic_Dimensions_V1 {
     }
 
 
-    public static function expand_wpml_siblings(int $term_id, string $taxonomy): array {
+    /**
+     * Resolve WPML sibling rows directly from icl_translations via trid
+     * joined through term_taxonomy_id so term_id != term_taxonomy_id never skews results.
+     *
+     * @return array<string, array{term_id:int, language:string, name:string}>
+     */
+    public static function expand_wpml_siblings_meta(int $term_id, string $taxonomy): array {
         $out = [];
         if ($term_id <= 0 || $taxonomy === '') return $out;
-        $trid = apply_filters('wpml_element_trid', null, $term_id, 'tax_' . $taxonomy);
-        if (!$trid) return $out;
-        $trans = apply_filters('wpml_get_element_translations', null, $trid, 'tax_' . $taxonomy);
-        if (!is_array($trans)) return $out;
-        foreach ($trans as $lang => $obj) {
-            $tid = (int)($obj->element_id ?? 0);
-            if ($tid > 0) $out[strtolower((string)$lang)] = $tid;
+        global $wpdb;
+        if (!is_object($wpdb)) return $out;
+        $table = $wpdb->prefix . 'icl_translations';
+        static $has_table = null;
+        if ($has_table === null) {
+            $has_table = ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table);
+        }
+        if (!$has_table) return $out;
+        $elem_type = 'tax_' . $taxonomy;
+        $trid = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT tr.trid FROM {$table} tr
+             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.element_id
+             WHERE tt.term_id = %d AND tt.taxonomy = %s AND tr.element_type = %s
+             LIMIT 1",
+            $term_id,
+            $taxonomy,
+            $elem_type
+        ));
+        if ($trid <= 0) return $out;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT t.term_id, t.name, tr.language_code
+             FROM {$table} tr
+             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.element_id AND tt.taxonomy = %s
+             INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+             WHERE tr.trid = %d AND tr.element_type = %s
+             ORDER BY tr.language_code ASC",
+            $taxonomy,
+            $trid,
+            $elem_type
+        ));
+        if (!is_array($rows)) return $out;
+        foreach ($rows as $row) {
+            $sid = (int) ($row->term_id ?? 0);
+            $lang = strtolower((string) ($row->language_code ?? ''));
+            if ($sid > 0 && $lang !== '') {
+                $out[$lang] = [
+                    'term_id' => $sid,
+                    'language' => $lang,
+                    'name' => (string) ($row->name ?? ''),
+                ];
+            }
+        }
+        return $out;
+    }
+
+    public static function expand_wpml_siblings(int $term_id, string $taxonomy): array {
+        $meta = self::expand_wpml_siblings_meta($term_id, $taxonomy);
+        $out = [];
+        foreach ($meta as $lang => $info) {
+            $out[$lang] = (int) $info['term_id'];
         }
         return $out;
     }
     /**
      * Expand enabled rule rows so every existing WPML sibling term across active languages
-     * inherits the canonical rule unless an explicit sibling entry already exists.
+     * inherits the canonical rule directly via icl_translations.trid unless an explicit entry exists.
      *
      * @param array $rows Rule rows for a taxonomy.
      * @param string $taxonomy Taxonomy slug (tour-types|package_levels).
@@ -362,12 +411,16 @@ final class MAD4B_Dynamic_Dimensions_V1 {
             if (!is_array($r) || empty($r['enabled'])) continue;
             $tid = (int)($r['term_id'] ?? 0);
             if ($tid <= 0) continue;
-            $siblings = self::expand_wpml_siblings($tid, $taxonomy);
-            foreach ($siblings as $lang => $sid) {
-                $sid = (int)$sid;
+            $siblings = self::expand_wpml_siblings_meta($tid, $taxonomy);
+            foreach ($siblings as $lang => $info) {
+                $sid = (int)($info['term_id'] ?? 0);
                 if ($sid <= 0 || isset($by_id[$sid])) continue;
                 $clone = $r;
                 $clone['term_id'] = $sid;
+                $clone['language'] = (string)$lang;
+                if ($info['name'] !== '') {
+                    $clone['label'] = (string)$info['name'];
+                }
                 $clone['auto_linked_from'] = $tid;
                 $clone['auto_linked_lang'] = strtoupper((string)$lang);
                 $out[] = $clone;
@@ -384,7 +437,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
      * Prevents unlinked WPML gaps from being written by UI, REST, Sheet sync, WP-CLI, or MCP.
      */
     public static function auto_expand_option_wpml_siblings($value, $old_value = null) {
-        if (!is_array($value) || !has_filter('wpml_element_trid')) return $value;
+        if (!is_array($value)) return $value;
         static $busy = false;
         if ($busy) return $value;
         $busy = true;
