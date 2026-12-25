@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.9.0';
+        public const VERSION = '1.10.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -704,6 +704,81 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                             'message'  => sprintf('Recent CLS regression on %s: %.4f (top element: %s)', (string) $device, (float) $latest['total'], $top_el),
                         ];
                     }
+                }
+            }
+
+            // 13. Dynamic UAEL stylesheet bloat & unused-widgets guard (v1.10.0)
+            if (defined('WP_PLUGIN_DIR') && class_exists('\\UltimateElementor\\Classes\\UAEL_Helper')) {
+                $uael_css_path = WP_PLUGIN_DIR . '/ultimate-elementor/assets/min-css/uael-frontend.min.css';
+                if (!file_exists($uael_css_path) || (int) filesize($uael_css_path) === 0) {
+                    $alerts[] = [
+                        'code'     => 'uael_frontend_css_empty',
+                        'severity' => 'error',
+                        'path'     => $uael_css_path,
+                        'message'  => 'uael-frontend.min.css is missing or 0 bytes while Ultimate Addons for Elementor is active.',
+                    ];
+                } else {
+                    $uael_css_bytes = (int) filesize($uael_css_path);
+                    if ($uael_css_bytes > 256000) {
+                        $alerts[] = [
+                            'code'     => 'uael_frontend_css_bloated',
+                            'severity' => ($uael_css_bytes > 512000) ? 'error' : 'warning',
+                            'bytes'    => $uael_css_bytes,
+                            'limit'    => 256000,
+                            'message'  => sprintf('uael-frontend.min.css grew to %s bytes (limit: 256,000 bytes / 250 KB). Disable unused UAEL widgets and regenerate stylesheet.', number_format($uael_css_bytes)),
+                        ];
+                    }
+                }
+
+                $uael_opts = get_option('_uael_widgets', null);
+                $editor_only = ['Cross_Domain', 'Presets'];
+                $used_slugs = get_transient('mad4b_hg_uael_used_slugs_v1');
+                if (!is_array($used_slugs)) {
+                    global $wpdb;
+                    $used_slugs = [];
+                    $rows = $wpdb->get_col("
+                        SELECT pm.meta_value
+                        FROM {$wpdb->postmeta} pm
+                        JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                        WHERE pm.meta_key = '_elementor_data'
+                          AND p.post_status IN ('publish', 'private', 'draft')
+                          AND pm.meta_value LIKE '%uael-%'
+                    ");
+                    foreach ((array) $rows as $json) {
+                        if (is_string($json) && preg_match_all('/"widgetType"\s*:\s*"(uael-[a-z0-9_-]+)"/i', $json, $mm)) {
+                            foreach ($mm[1] as $wt) {
+                                $used_slugs[strtolower($wt)] = true;
+                            }
+                        }
+                    }
+                    set_transient('mad4b_hg_uael_used_slugs_v1', $used_slugs, HOUR_IN_SECONDS);
+                }
+
+                $wlist = \UltimateElementor\Classes\UAEL_Helper::get_widget_list();
+                $unused_enabled = [];
+                foreach ($wlist as $wkey => $winfo) {
+                    if (in_array($wkey, $editor_only, true)) {
+                        continue;
+                    }
+                    $is_enabled = !is_array($uael_opts)
+                        ? !empty($winfo['default'])
+                        : (isset($uael_opts[$wkey]) && $uael_opts[$wkey] !== 'disabled');
+                    if (!$is_enabled) {
+                        continue;
+                    }
+                    $slug = strtolower((string) ($winfo['slug'] ?? ''));
+                    if ($slug !== '' && empty($used_slugs[$slug])) {
+                        $unused_enabled[] = $wkey;
+                    }
+                }
+                if (!empty($unused_enabled)) {
+                    $alerts[] = [
+                        'code'     => 'uael_unused_widgets_enabled',
+                        'severity' => 'warning',
+                        'count'    => count($unused_enabled),
+                        'widgets'  => array_slice($unused_enabled, 0, 15),
+                        'message'  => sprintf('%d unused UAEL widget(s) are enabled (e.g. %s). Disable unused widgets to keep uael-frontend.min.css compact.', count($unused_enabled), implode(', ', array_slice($unused_enabled, 0, 5))),
+                    ];
                 }
             }
 
