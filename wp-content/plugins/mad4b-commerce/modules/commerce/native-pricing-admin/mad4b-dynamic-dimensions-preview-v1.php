@@ -10,6 +10,10 @@ if (!class_exists('MAD4B_Dynamic_Dimensions_V1', false)) {
 final class MAD4B_Dynamic_Dimensions_V1 {
     const OPTION = 'mad4b_dynamic_dimension_markup_v1';
     const VERSION = 'mad4b.dynamic-dimensions.v1';
+    private static function shared_package_pricing_rows(): array {
+        return (array) get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', []);
+    }
+
 
     public static function settings() {
         $v = get_option(self::OPTION, []);
@@ -234,7 +238,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         $page = max(1, (int)($args['page'] ?? 1));
         $per_page = min(20, max(1, (int)($args['per_page'] ?? 8)));
         $pkg_markup = [];
-        foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', []) as $r) {
+        foreach (self::shared_package_pricing_rows() as $r) {
             if (!is_array($r) || empty($r['enabled'])) continue;
             $ptid = (int)($r['package_term_id'] ?? 0);
             if ($ptid > 0) $pkg_markup[$ptid] = round((float)($r['percent'] ?? 100) - 100.0, 2);
@@ -399,7 +403,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
         echo '</form></div>';
         $pkg_grouped = [];
-        foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows',[]) as $r) {
+        foreach (self::shared_package_pricing_rows() as $r) {
             if (!is_array($r) || empty($r['enabled'])) continue;
             $tid = (int)($r['package_term_id'] ?? 0);
             if ($tid <= 0) continue;
