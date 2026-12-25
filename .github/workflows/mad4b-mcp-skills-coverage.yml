@@ -3,10 +3,11 @@ name: MCP Control Plane & Skills Coverage Guard
 on:
   pull_request:
     paths:
-      - "wp-content/plugins/mad4b-commerce/**"
-      - "wp-content/plugins/mad4b-platform/**"
-      - "wp-content/plugins/mad4b-site-control-plane/**"
+      - "wp-content/plugins/**"
+      - "wp-content/mu-plugins/**"
+      - "plugins/**"
       - "tools/audit_mcp_skills_coverage.py"
+      - "tools/audit_remote_surface_gaps.py"
       - ".github/workflows/mad4b-mcp-skills-coverage.yml"
   push:
     branches:
@@ -27,5 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify MCP, REST, WP-CLI, Admin & Cron coverage
-        run: python3 tools/audit_mcp_skills_coverage.py
+      - name: Verify MCP, REST, WP-CLI, Ability, Admin & Cron coverage across all plugins
+        run: |
+          python3 tools/audit_mcp_skills_coverage.py
+          python3 tools/audit_remote_surface_gaps.py
