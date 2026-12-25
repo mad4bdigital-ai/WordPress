@@ -333,4 +333,169 @@ final class DynamicTaxonomyDiscovery {
             'rows' => $rows,
         );
     }
+
+    /**
+     * SQL-grounded co-occurrence analyzer for same-taxonomy and cross-taxonomy
+     * AND combinations (Depth 2 pairs and Depth 3 triples) scoped to the active
+     * WPML language. Strictly read-only.
+     */
+    public static function discoverCombinationsForProfile(array $profile, array $taxonomies = array(), int $minResults = 3, int $topShapesLimit = 20): array {
+        global $wpdb;
+        $languages = self::activeLanguages();
+        $langCount = max(1, count($languages));
+        $currentLang = self::currentLanguage();
+        $postTypes = array_values(array_unique(array_filter(array_map('sanitize_key', (array)($profile['post_types'] ?? array())), 'strlen')));
+        if (!$taxonomies) {
+            $taxonomies = array_values(array_unique(array_filter(array_map('sanitize_key', array_keys((array)($profile['taxonomy_rules'] ?? array()))), 'strlen')));
+        }
+        $empty = array(
+            'language' => $currentLang,
+            'languages_count' => $langCount,
+            'min_results' => $minResults,
+            'posts_count' => 0,
+            'same_pairs_populated' => 0,
+            'same_pairs_qualifying' => 0,
+            'cross_pairs_populated' => 0,
+            'cross_pairs_qualifying' => 0,
+            'depth3_populated' => 0,
+            'depth3_qualifying' => 0,
+            'total_d2_d3_populated' => 0,
+            'total_d2_d3_qualifying' => 0,
+            'est_all_langs_d2' => 0,
+            'est_all_langs_d2_qualifying' => 0,
+            'shapes' => array(),
+        );
+        if (!$wpdb || !$postTypes || !$taxonomies) {
+            return $empty;
+        }
+
+        $ptIn = "'" . implode("','", array_map('esc_sql', $postTypes)) . "'";
+        $txIn = "'" . implode("','", array_map('esc_sql', $taxonomies)) . "'";
+        $iclTable = $wpdb->prefix . 'icl_translations';
+        $hasWpml = ($wpdb->get_var("SHOW TABLES LIKE '{$iclTable}'") === $iclTable) && function_exists('apply_filters') && apply_filters('wpml_current_language', null);
+        $wpmlJoin = '';
+        if ($hasWpml) {
+            $elTypes = array();
+            foreach ($postTypes as $pt) {
+                $elTypes[] = "'post_" . esc_sql($pt) . "'";
+            }
+            $wpmlJoin = "INNER JOIN {$iclTable} icl ON icl.element_id = p.ID AND icl.element_type IN (" . implode(',', $elTypes) . ") AND icl.language_code = '" . esc_sql($currentLang) . "'";
+        }
+
+        $sql = "
+            SELECT p.ID AS post_id, tt.taxonomy, t.slug
+            FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+            INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+            INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+            {$wpmlJoin}
+            WHERE p.post_status = 'publish'
+              AND p.post_type IN ({$ptIn})
+              AND tt.taxonomy IN ({$txIn})
+        ";
+        $rows = $wpdb->get_results($sql);
+        if (!is_array($rows) || !$rows) {
+            return $empty;
+        }
+
+        $postMap = array();
+        foreach ($rows as $r) {
+            $pid = (int)($r->post_id ?? 0);
+            $tax = (string)($r->taxonomy ?? '');
+            $slug = (string)($r->slug ?? '');
+            if ($pid <= 0 || $tax === '' || $slug === '') {
+                continue;
+            }
+            $postMap[$pid][$tax . ':' . $slug] = $tax;
+        }
+
+        $samePairs = array();
+        $crossPairs = array();
+        $shapeCounts = array();
+        $depth3 = array();
+        foreach ($postMap as $tokensMap) {
+            $tokens = array_keys($tokensMap);
+            sort($tokens, SORT_STRING);
+            $n = count($tokens);
+            for ($i = 0; $i < $n; $i++) {
+                $a = $tokens[$i];
+                $ta = $tokensMap[$a];
+                for ($j = $i + 1; $j < $n; $j++) {
+                    $b = $tokens[$j];
+                    $tb = $tokensMap[$b];
+                    $pairKey = $a . '+' . $b;
+                    if ($ta === $tb) {
+                        $samePairs[$pairKey] = ($samePairs[$pairKey] ?? 0) + 1;
+                        $shape = $ta . ' + ' . $tb . ' (same)';
+                    } else {
+                        $crossPairs[$pairKey] = ($crossPairs[$pairKey] ?? 0) + 1;
+                        $pairTax = array($ta, $tb);
+                        sort($pairTax, SORT_STRING);
+                        $shape = $pairTax[0] . ' + ' . $pairTax[1];
+                    }
+                    $shapeCounts[$shape][$pairKey] = ($shapeCounts[$shape][$pairKey] ?? 0) + 1;
+                }
+            }
+            $lim = min($n, 18);
+            for ($i = 0; $i < $lim; $i++) {
+                for ($j = $i + 1; $j < $lim; $j++) {
+                    for ($k = $j + 1; $k < $lim; $k++) {
+                        $tripleKey = $tokens[$i] . '+' . $tokens[$j] . '+' . $tokens[$k];
+                        $depth3[$tripleKey] = ($depth3[$tripleKey] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+
+        $sameQual = 0;
+        foreach ($samePairs as $c) { if ($c >= $minResults) $sameQual++; }
+        $crossQual = 0;
+        foreach ($crossPairs as $c) { if ($c >= $minResults) $crossQual++; }
+        $d3Qual = 0;
+        foreach ($depth3 as $c) { if ($c >= $minResults) $d3Qual++; }
+
+        $shapes = array();
+        foreach ($shapeCounts as $shape => $pmap) {
+            arsort($pmap);
+            $topKey = (string)key($pmap);
+            $topVal = (int)current($pmap);
+            $pop = count($pmap);
+            $qual = 0;
+            foreach ($pmap as $c) { if ($c >= $minResults) $qual++; }
+            $shapes[] = array(
+                'shape' => $shape,
+                'is_same_taxonomy' => (strpos($shape, '(same)') !== false),
+                'populated' => $pop,
+                'qualifying' => $qual,
+                'est_all_langs' => $pop * $langCount,
+                'top_example' => $topKey . ' (' . $topVal . ')',
+            );
+        }
+        usort($shapes, static function (array $a, array $b): int {
+            $cmp = $b['populated'] <=> $a['populated'];
+            return $cmp !== 0 ? $cmp : strcmp($a['shape'], $b['shape']);
+        });
+
+        $samePop = count($samePairs);
+        $crossPop = count($crossPairs);
+        $d3Pop = count($depth3);
+
+        return array(
+            'language' => $currentLang,
+            'languages_count' => $langCount,
+            'min_results' => $minResults,
+            'posts_count' => count($postMap),
+            'same_pairs_populated' => $samePop,
+            'same_pairs_qualifying' => $sameQual,
+            'cross_pairs_populated' => $crossPop,
+            'cross_pairs_qualifying' => $crossQual,
+            'depth3_populated' => $d3Pop,
+            'depth3_qualifying' => $d3Qual,
+            'total_d2_d3_populated' => $samePop + $crossPop + $d3Pop,
+            'total_d2_d3_qualifying' => $sameQual + $crossQual + $d3Qual,
+            'est_all_langs_d2' => ($samePop + $crossPop) * $langCount,
+            'est_all_langs_d2_qualifying' => ($sameQual + $crossQual) * $langCount,
+            'shapes' => array_slice($shapes, 0, max(1, $topShapesLimit)),
+        );
+    }
 }

@@ -110,6 +110,38 @@ final class InventoryControlPage {
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $combo = DynamicTaxonomyDiscovery::discoverCombinationsForProfile($profile, array(), 3, 20);
+                    $shapes = (array)($combo['shapes'] ?? array());
+                    ?>
+                    <h3 style="margin-top:20px;">Same-Taxonomy &amp; Cross-Taxonomy <code>AND</code> Combinations (Live SQL Co-Occurrence)</h3>
+                    <p class="description">Counts only combinations actually populated by published posts in <strong><?php echo esc_html(strtoupper($curLang)); ?></strong> (<?php echo esc_html((string)($combo['posts_count'] ?? 0)); ?> posts). Depth-3 triples are capped at the first 18 sorted terms per post to bound memory.</p>
+                    <div class="dfsb-status-grid">
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Same-Tax AND Pairs</span><span class="dfsb-status-value"><?php echo esc_html((string)($combo['same_pairs_populated'] ?? 0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($combo['same_pairs_qualifying'] ?? 0)); ?> with &ge;3 posts</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Cross-Tax AND Pairs</span><span class="dfsb-status-value"><?php echo esc_html((string)($combo['cross_pairs_populated'] ?? 0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($combo['cross_pairs_qualifying'] ?? 0)); ?> with &ge;3 posts</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Depth-3 AND Triples</span><span class="dfsb-status-value"><?php echo esc_html((string)($combo['depth3_populated'] ?? 0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($combo['depth3_qualifying'] ?? 0)); ?> with &ge;3 posts</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Total Depth 2+3</span><span class="dfsb-status-value"><?php echo esc_html((string)($combo['total_d2_d3_populated'] ?? 0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($combo['total_d2_d3_qualifying'] ?? 0)); ?> qualifying (&ge;3)</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Est. Depth-2 All Langs</span><span class="dfsb-status-value"><?php echo esc_html((string)($combo['est_all_langs_d2'] ?? 0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($combo['est_all_langs_d2_qualifying'] ?? 0)); ?> qualifying &times; <?php echo esc_html((string)($combo['languages_count'] ?? 1)); ?> langs</span></div>
+                    </div>
+                    <div class="dfsb-table-scroll">
+                        <table class="widefat striped">
+                            <thead><tr><th>Shape (<code>taxA + taxB</code>)</th><th>Type</th><th>Populated (&ge;1)</th><th>Qualifying (&ge;3)</th><th>Est. All Langs</th><th>Top Example</th></tr></thead>
+                            <tbody>
+                            <?php if (!$shapes): ?>
+                                <tr><td colspan="6">No co-occurring combinations observed.</td></tr>
+                            <?php else: foreach ($shapes as $sh): ?>
+                                <tr>
+                                    <td><code><?php echo esc_html((string)$sh['shape']); ?></code></td>
+                                    <td><span class="dfsb-badge <?php echo !empty($sh['is_same_taxonomy']) ? 'dfsb-badge--readonly' : 'dfsb-badge--warn'; ?>"><?php echo !empty($sh['is_same_taxonomy']) ? 'Same-Tax AND' : 'Cross-Tax AND'; ?></span></td>
+                                    <td><?php echo esc_html((string)$sh['populated']); ?></td>
+                                    <td><?php echo esc_html((string)$sh['qualifying']); ?></td>
+                                    <td><?php echo esc_html((string)$sh['est_all_langs']); ?></td>
+                                    <td><code><?php echo esc_html((string)$sh['top_example']); ?></code></td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
             <?php
