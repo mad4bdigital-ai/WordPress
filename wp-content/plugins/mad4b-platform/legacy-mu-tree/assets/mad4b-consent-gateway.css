@@ -72,3 +72,15 @@
 
 /* Preserve consent as the interactive top layer; restore sticky on dismissal. */
 .elementor-sticky--active.mad4b-consent-obscured-sticky{visibility:hidden!important;pointer-events:none!important;}
+
+/* MAD4B compact mobile consent */
+@media(max-width:620px){
+  .mad4b-consent .mad4b-consent-banner{bottom:8px;left:8px;width:calc(100vw - 16px);padding:10px 12px;max-height:38vh;font-size:12.5px;line-height:1.4;border-radius:10px}
+  .mad4b-consent .mad4b-consent-banner h2{font-size:15px;margin:0 0 4px}
+  .mad4b-consent .mad4b-consent-banner p{font-size:12px;margin:0 0 6px;line-height:1.35}
+  .mad4b-consent .mad4b-consent-banner a{margin:0 0 6px;font-size:12px}
+  .mad4b-consent .mad4b-consent-actions{gap:6px;margin-top:4px}
+  .mad4b-consent .mad4b-consent-actions button{min-height:38px;padding:7px 10px;font-size:12px}
+  .mad4b-consent .mad4b-consent-actions [data-mad4b-choice="accept"]{min-height:40px;font-size:13px}
+  .mad4b-consent .mad4b-consent-detail{display:none}
+}
