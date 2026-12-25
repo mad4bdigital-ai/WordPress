@@ -583,7 +583,7 @@ final class MAD4B_Tour_Story_Gallery_V1 {
   if(!is_singular('tours-and-activities'))return;
   $post=get_queried_object_id();$data=self::build($post);
   if(empty($data['sections']))return;
-  $url=content_url('/mu-plugins/assets/');
+  $url=plugins_url('assets/',__FILE__);
   wp_enqueue_style('mad4b-tour-story-gallery',$url.'mad4b-tour-story-gallery.css',[],'1.0.0');
   wp_enqueue_script('mad4b-tour-story-gallery',$url.'mad4b-tour-story-gallery.1.2.0-20261111.js',[],'1.2.0',true);
   wp_add_inline_script('mad4b-tour-story-gallery','window.MAD4B_TOUR_STORY_GALLERY='.wp_json_encode($data,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_UNESCAPED_SLASHES).';','before');
