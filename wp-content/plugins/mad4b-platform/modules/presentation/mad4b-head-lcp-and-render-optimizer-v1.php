@@ -2,15 +2,16 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.0.0
+ * Version: 1.1.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.0.0';
+        public const VERSION = '1.1.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
+        public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -111,9 +112,51 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return (string) preg_replace('/<script\b/i', '<script defer', $tag, 1);
         }
 
+        /** @return string[] */
+        public static function defer_css_handles(): array {
+            $opt = function_exists('get_option') ? get_option(self::DEFER_CSS_OPTION, []) : [];
+            if (!is_array($opt) || empty($opt)) {
+                return [];
+            }
+            return array_values(array_unique(array_filter(array_map('strval', $opt))));
+        }
+
+        public static function defer_non_critical_styles(string $html, string $handle, string $href, string $media): string {
+            if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || $media === 'print') {
+                return $html;
+            }
+            $handles = self::defer_css_handles();
+            if (!$handles || !in_array($handle, $handles, true)) {
+                return $html;
+            }
+            if (stripos($html, 'onload=') !== false) {
+                return $html;
+            }
+            $safe_media = $media !== '' ? esc_attr($media) : 'all';
+            $onload = 'this.onload=null;this.media=&#39;' . $safe_media . '&#39;';
+            $replaced = 0;
+            $async = (string) preg_replace(
+                '/\bmedia=(["\'])[^"\']*\1/i',
+                'media="print" onload="' . $onload . '"',
+                $html,
+                1,
+                $replaced
+            );
+            if ($replaced === 0) {
+                $async = (string) preg_replace(
+                    '/<link\b/i',
+                    '<link media="print" onload="' . $onload . '"',
+                    $html,
+                    1
+                );
+            }
+            return $async . '<noscript>' . $html . '</noscript>';
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
+            add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
         }
     }
 
