@@ -57,7 +57,7 @@ function mad4b_tour_profit_policy_resolve_v1(int $tour_id): ?array {
  return ['scope' => 'company', 'kind' => $kind, 'percent' => $pct, 'rule_id' => (string)($policy['rule_id'] ?? 'company-global-profit-v1')];
 }
 
-function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_term_id = null): ?array {
+function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_term_id = null, array $selected_components = []): ?array {
  $mapping = mad4b_tour_cost_active_mapping_v1();
  if (!$mapping) return null;
  $amount_field = (string)$mapping['amount_field'];
@@ -78,10 +78,21 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
  $basis = $basis_field !== '' ? trim((string)get_post_meta($tour_id, $basis_field, true)) : '';
  if ($basis === '') $basis = (string)($mapping['basis'] ?? 'per_person');
 
- // Step 1: Apply effective profit policy (per-tour override > company global > fail-closed).
+ // Step 0.5: Apply multi-layer cost composition (Global -> Dimensions -> Policy -> Post Override).
+ $composition = null;
+ $effective_cost = $cost;
+ if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) {
+  $composition = MAD4B_Tour_Cost_Composition_V1::compose_cost($tour_id, $cost, $cost_currency, $selected_components);
+  if (!empty($composition['delegate_to_components'])) return null;
+  if (isset($composition['final_cost']) && is_numeric($composition['final_cost']) && (float)$composition['final_cost'] > 0) {
+   $effective_cost = round((float)$composition['final_cost'], 2);
+  }
+ }
+
+ // Step 1: Apply effective profit policy (Single Margin Owner: per-tour override > company global > fail-closed).
  $policy = mad4b_tour_profit_policy_resolve_v1($tour_id);
  if ($policy === null) return null;
- $minor = (int)round($cost * 100);
+ $minor = (int)round($effective_cost * 100);
  $pct = (int)$policy['percent'];
  $kind = (string)$policy['kind'];
  $den = $kind === 'target_margin_percent' ? (100 - $pct) : 100;
@@ -177,7 +188,9 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
   'status' => 'available',
   'source' => 'dynamic_cost_mapping',
   'mapping_key' => (string)$mapping['mapping_key'],
-  'cost' => $cost,
+  'cost' => $effective_cost,
+  'base_cost' => $cost,
+  'composition' => $composition,
   'cost_currency' => $cost_currency,
   'basis' => $basis,
   'after_profit' => $after_profit,
@@ -185,6 +198,44 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
   'dimensions' => $dimensions,
   'selling_amount' => $selling,
   'selling_currency' => $cost_currency,
+ ];
+}
+
+function mad4b_tour_simple_fallback_allowed_v1(int $tour_id): bool {
+ if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) {
+  $cfg = MAD4B_Tour_Cost_Composition_V1::get_settings();
+  if (($cfg['fallback_policy'] ?? 'next_valid_chain') === 'strict_no_simple_fallback') return false;
+ }
+ if (function_exists('shared_product_price_source_policy')) {
+  $pol = shared_product_price_source_policy((string)get_post_meta($tour_id, 'tour_mode', true));
+  if (!is_wp_error($pol) && ($pol['fallback'] ?? 'strict') !== 'next_valid') return false;
+ }
+ return true;
+}
+
+function mad4b_tour_resolve_simple_fallback_v1(int $tour_id, string $target, string $rateDisplay): ?array {
+ if (!mad4b_tour_simple_fallback_allowed_v1($tour_id)) return null;
+ $amount = get_post_meta($tour_id, 'start_price', true);
+ if (!is_numeric($amount) || (float)$amount <= 0) return null;
+ $from = strtoupper(trim((string)get_post_meta($tour_id, 'tour_base_currency', true)));
+ if ($from === '' || !array_key_exists($from, get_woocommerce_currencies())) {
+  foreach ($rateDisplay::language_ids($tour_id) as $translation) {
+   $lang = apply_filters('wpml_post_language_details', null, $translation);
+   if (!is_array($lang) || ($lang['language_code'] ?? '') !== 'en') continue;
+   $orig = get_post_meta($translation, 'start_price', true);
+   $cur  = strtoupper(trim((string)get_post_meta($translation, 'tour_base_currency', true)));
+   if (is_numeric($orig) && (float)$orig === (float)$amount && array_key_exists($cur, get_woocommerce_currencies())) {
+    $from = $cur; break;
+   }
+  }
+ }
+ if ($from === '' || !array_key_exists($from, get_woocommerce_currencies())) return null;
+ $converted = pricing_currency_convert((float)$amount, $from, $target);
+ if ($converted === null) return null;
+ return [
+  'status' => 'available', 'source' => 'simple', 'period' => 'fallback', 'currency' => $target,
+  'best' => ['rate_id' => 0, 'regular' => $converted, 'final' => $converted, 'currency' => $target, 'source_currency' => $from],
+  'rate_count' => 0,
  ];
 }
 
@@ -262,6 +313,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  $target=function_exists('pricing_display_currency')?pricing_display_currency():get_woocommerce_currency();
  $source=$authority['source']??'';
  if($source==='simple'){
+  if(!mad4b_tour_simple_fallback_allowed_v1($tour_id))return ['status'=>'unavailable','reason'=>'simple_fallback_disabled'];
   $row=reset($authority['rates']);$from=(string)($row['currency']??'');
   $amount=pricing_currency_convert($row['price']??null,$from,$target);
   if($amount===null)return ['status'=>'unavailable','reason'=>'fx_unavailable'];
@@ -339,7 +391,27 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
      'regular'=>$regular,'final'=>$final,'occupancy'=>$occupancy];
   }
  }
- if(!$eligible)return ['status'=>'unavailable','reason'=>'rate_unavailable'];
+ if(!$eligible){
+  $allow_next = !function_exists('shared_product_price_source_policy')
+   || (!is_wp_error($rp = shared_product_price_source_policy((string)get_post_meta($tour_id,'tour_mode',true))) && ($rp['fallback']??'strict')==='next_valid');
+  if($allow_next){
+   $dyn_fb = mad4b_tour_cost_mapped_selling_price_v1($tour_id);
+   if(is_array($dyn_fb) && ($dyn_fb['status']??'')==='available'){
+    $conv_fb = pricing_currency_convert($dyn_fb['selling_amount'],$dyn_fb['selling_currency'],$target);
+    if($conv_fb!==null){
+     return ['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'fallback_from_expired_rates','currency'=>$target,
+       'best'=>['rate_id'=>0,'regular'=>$conv_fb,'final'=>$conv_fb,'currency'=>$target,
+         'source_currency'=>$dyn_fb['selling_currency'],'cost'=>$dyn_fb['cost'],'cost_currency'=>$dyn_fb['cost_currency'],
+         'basis'=>$dyn_fb['basis'],'mapping_key'=>$dyn_fb['mapping_key'],'profit_policy'=>$dyn_fb['profit_policy'],
+         'dimensions'=>$dyn_fb['dimensions'],'composition'=>$dyn_fb['composition']??null],
+       'rate_count'=>0];
+    }
+   }
+   $simple_fb = mad4b_tour_resolve_simple_fallback_v1($tour_id, $target, $rateDisplay);
+   if(is_array($simple_fb)) return $simple_fb;
+  }
+  return ['status'=>'unavailable','reason'=>'rate_unavailable'];
+ }
  $current=array_values(array_filter($eligible,static fn($r)=>$r['start']<=$today));
  $period='current';
  if(!$current){
@@ -369,8 +441,26 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
  if($missing_fx)return ['status'=>'unavailable','reason'=>'fx_unavailable'];
  if(!$compare)return ['status'=>'unavailable','reason'=>'rate_unavailable'];
  usort($compare,static fn($a,$b)=>($a['final']<=>$b['final'])?:($a['start']<=>$b['start'])?:($a['rate_id']<=>$b['rate_id']));
- return ['status'=>'available','source'=>'tour-rates','period'=>$period,
+ $rate_result=['status'=>'available','source'=>'tour-rates','period'=>$period,
    'currency'=>$target,'best'=>$compare[0],'rate_count'=>count($compare)];
+ if(class_exists('MAD4B_Tour_Cost_Composition_V1',false)){
+  $dyn_cand=mad4b_tour_cost_mapped_selling_price_v1($tour_id);
+  $dyn_result=null;
+  if(is_array($dyn_cand)&&($dyn_cand['status']??'')==='available'){
+   $conv_d=pricing_currency_convert($dyn_cand['selling_amount'],$dyn_cand['selling_currency'],$target);
+   if($conv_d!==null){
+    $dyn_result=['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'dynamic_cost','currency'=>$target,
+      'best'=>['rate_id'=>0,'regular'=>$conv_d,'final'=>$conv_d,'currency'=>$target,
+        'source_currency'=>$dyn_cand['selling_currency'],'cost'=>$dyn_cand['cost'],'cost_currency'=>$dyn_cand['cost_currency'],
+        'basis'=>$dyn_cand['basis'],'mapping_key'=>$dyn_cand['mapping_key'],'profit_policy'=>$dyn_cand['profit_policy'],
+        'dimensions'=>$dyn_cand['dimensions'],'composition'=>$dyn_cand['composition']??null],
+      'rate_count'=>0];
+   }
+  }
+  $resolved=MAD4B_Tour_Cost_Composition_V1::resolve_source_priority($tour_id,$rate_result,$dyn_result);
+  if(is_array($resolved))return $resolved;
+ }
+ return $rate_result;
 }
 // Native migration: adopt only the verified predecessor, not arbitrary custom
 // shortcode owners. The historical MU file remains untouched on disk.
