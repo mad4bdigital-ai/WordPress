@@ -42,3 +42,13 @@
 - `voltagent/claude-code-skills`: curated index of 1000+ community and official agent skills.
 - `composiohq/awesome-claude-skills`: curated Claude skills directory and app automation patterns.
 - `chalarangelo/30-seconds-of-code`: JS/CSS/HTML/Node/Git coding reference articles and snippets (reference-only repository, not a `SKILL.md` package).
+
+## Added Memory, Design Critique, Video Vision & Motion Repositories (5)
+
+| Repository | Default Branch | Purpose |
+| --- | --- | --- |
+| `thedotmack/claude-mem` | `main` | Persistent context across sessions for agents (capture, AI compression, re-injection across Claude Code, Codex, Gemini, OpenClaw, Copilot, etc.) |
+| `pbakaus/impeccable` | `main` | Design vocabulary for coding agents (`polish`, `bolder`, `critique`, `audit`, catch AI slop before shipping) |
+| `jordanrendric/claude-video-vision` | `main` | Video understanding plugin with frame extraction and multimodal audio analysis |
+| `greensock/gsap-skills` | `main` | Official AI skills for GSAP (GreenSock Animation Platform best practices, animation patterns, plugin usage) |
+| `iart-ai/motion-skills` | `master` | 56 open-source skills / 19 packs for motion graphics, kinetic typography, data-viz, explainers, Reels/TikTok, WebGL, and Manim |

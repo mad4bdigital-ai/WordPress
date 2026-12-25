@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Commerce
  * Description: Pricing, travel booking and WooCommerce modules; internal staged loading.
- * Version: 0.1.54
+ * Version: 0.1.57
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -166,7 +166,7 @@ add_action('plugins_loaded', static function (): void {
 }, 25);
 
 final class MAD4B_Commerce_Modules_V1 {
- public const VERSION='0.1.54';
+ public const VERSION='0.1.57';
  public static function installed():bool {return true;}
 }
 
@@ -226,3 +226,5 @@ if (is_readable(__DIR__ . '/modules/commerce/booking-fulfillment-policy-v1.php')
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-property-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-property-cost-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-composition-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-composition-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
+if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }

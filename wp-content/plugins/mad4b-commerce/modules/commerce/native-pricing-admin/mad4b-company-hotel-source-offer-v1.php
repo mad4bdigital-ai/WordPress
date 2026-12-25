@@ -64,13 +64,25 @@ final class MAD4B_Company_Hotel_Source_Offer_V1 {
             $season=(string)($source['source_season']??'');
             if (!in_array($season,['summer','winter_2026_27','peak'],true))
                 return new WP_Error('hotel_offer_unknown_source_season');
-            $occupancy=strtolower(trim((string)($source['source_occupancy_label']??'')));
-            if (!in_array($occupancy,['single','double','triple'],true))
-                return new WP_Error('hotel_offer_unknown_source_occupancy');
-            $board=strtoupper(trim((string)($source['source_meal_label']??'')));
-            // No meal plan? Do not convert an unclassified quote to BB.
-            if ($board!=='' && !in_array($board,['BB','HB','FB','AI'],true))
-                return new WP_Error('hotel_offer_unknown_meal_plan');
+            // Shared Commerce mapping owns label semantics; never changes source data.
+            if (class_exists('MAD4B_Commerce_Source_Semantic_Map_V1',false)) {
+                $occMap=MAD4B_Commerce_Source_Semantic_Map_V1::occupancy($source['source_occupancy_label']??null);
+                if (!$occMap['valid']) return new WP_Error('hotel_offer_unknown_source_occupancy');
+                $occupancy=$occMap['normalized'];
+                $rawMeal=(string)($source['source_meal_label']??'');
+                $mealMap=MAD4B_Commerce_Source_Semantic_Map_V1::meal($rawMeal);
+                // Empty meal remains unspecified; unknown nonempty labels are rejected.
+                if (trim($rawMeal)!=='' && !$mealMap['valid'])
+                    return new WP_Error('hotel_offer_unknown_meal_plan');
+                $board=$mealMap['normalized']??'';
+            } else {
+                $occupancy=strtolower(trim((string)($source['source_occupancy_label']??'')));
+                if (!in_array($occupancy,['single','double','triple'],true))
+                    return new WP_Error('hotel_offer_unknown_source_occupancy');
+                $board=strtoupper(trim((string)($source['source_meal_label']??'')));
+                if ($board!=='' && !in_array($board,['BB','HB','FB','AI'],true))
+                    return new WP_Error('hotel_offer_unknown_meal_plan');
+            }
             $amount=$source['source_amount_usd']??null;
             if (!is_numeric($amount) || !is_finite((float)$amount) ||
                 (float)$amount<=0 || (float)$amount>100000 ||

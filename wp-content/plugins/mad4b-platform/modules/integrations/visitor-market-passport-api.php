@@ -76,12 +76,27 @@ add_action('rest_api_init',static function(){
    $state=MAD4B_Country_Switcher::context();
    $market=($action==='country'?$code:($state['country']??''));
    $profile=MAD4B_Country_Switcher::resolve($market);
+   $auto_currency = '';
+   if ($action === 'country' && $market !== '') {
+     $euro = ['AT','BE','CY','DE','EE','ES','FI','FR','GR','HR','IE','IT','LT','LU','LV','MT','NL','PT','SI','SK'];
+     $map_c = $market === 'EG' ? 'EGP' : ($market === 'GB' ? 'GBP' : (in_array($market, $euro, true) ? 'EUR' : 'USD'));
+     $wcml_s = get_option('_wcml_settings', []);
+     if (isset($wcml_s['currency_options'][$map_c])) {
+       $auto_currency = $map_c;
+       $mc = $GLOBALS['woocommerce_wpml']->multi_currency ?? null;
+       if (is_object($mc) && method_exists($mc, 'set_client_currency')) {
+         $mc->set_client_currency($map_c);
+       }
+     }
+   }
+   // mad4b_country_auto_currency
    $response=new WP_REST_Response([
     'contract'=>'visitor-preferences.v1',
     'country'=>(string)$market,'passport'=>(string)$passport,'mode'=>$mode,
     'country_flag'=>$market?MAD4B_SCP_Switcher_Sources::country_flag($market):'',
     'passport_flag'=>$passport?Travel_Booking_Traveller_Nationality_Switcher::flag_url($passport):'',
     'market_profile_id'=>$profile['profile_id']??null,
+    'currency'=>$auto_currency?:(function_exists('pricing_display_currency')?pricing_display_currency():'USD'),
     'requires_market_revalidation'=>$action==='country',
    ],200);
    $response->header('Cache-Control','private, no-store, max-age=0');

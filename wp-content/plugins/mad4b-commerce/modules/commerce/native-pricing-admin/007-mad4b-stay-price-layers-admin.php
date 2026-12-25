@@ -265,7 +265,7 @@ final class MAD4B_Stay_Layers_Admin_V1 {
         $pid=absint($_GET['mad4b_layer_property_id']??$_GET['property_id']??0);
         $uid=absint($_GET['mad4b_layer_unit_id']??$_GET['unit_id']??0);
         $day=sanitize_text_field((string)($_GET['mad4b_layer_checkin']??$_GET['checkin']??''));
-        echo '<div class="wrap"><h1>Property &amp; Unit Pricing</h1>';
+        echo '<div class="wrap"><h1>Property &amp; Unit Pricing</h1>'; echo '<p><a href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-workspace')).'">Pricing Workspace</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-pricing-control')).'">Pricing Control</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=properties&page=mad4b-property-cost-sync')).'">Property Cost Sync</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('admin.php?page=mad4b-dynamic-dimensions')).'">Dynamic Dimensions</a></p>';
         echo '<p>Company / Self Provider · Existing JetEngine Properties, Units, Property Rates · no new CPTs.</p>';
         echo '<ol><li>Unit Rate: eligible published Property Rate with linked Unit</li>';
         echo '<li>Property Rate: eligible published Rate with Property scope and no Unit link</li>';

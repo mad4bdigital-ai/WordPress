@@ -1,0 +1,34 @@
+name: MCP Control Plane & Skills Coverage Guard
+
+on:
+  pull_request:
+    paths:
+      - "wp-content/plugins/**"
+      - "wp-content/mu-plugins/**"
+      - "plugins/**"
+      - "tools/audit_mcp_skills_coverage.py"
+      - "tools/audit_remote_surface_gaps.py"
+      - ".github/workflows/mad4b-mcp-skills-coverage.yml"
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage-guard:
+    name: MCP Control Plane Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify MCP, REST, WP-CLI, Ability, Admin & Cron coverage across all plugins
+        run: |
+          python3 tools/audit_mcp_skills_coverage.py
+          python3 tools/audit_remote_surface_gaps.py

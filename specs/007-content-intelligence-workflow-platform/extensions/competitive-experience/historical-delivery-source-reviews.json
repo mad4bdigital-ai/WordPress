@@ -2211,6 +2211,36 @@
         "FEATURE007-CI"
       ],
       "review_rationale": "CI-only exact version bump successor 0.4.201 to 0.4.202 for PR #1329 pin refresh (mad4b-commerce 0.1.50 and mad4b-platform 0.2.84). No live acceptance or owner authority."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "ce3d3656fdf26e2a2c11f034a76fda2225bc3594",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker alignment 0.4.203 to 0.4.204 on PR #1339."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "7fdbde548870ab249d15366e3a5d553e15a6d24c",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker alignment 0.4.203 to 0.4.204 on PR #1339."
     }
   ]
 }
