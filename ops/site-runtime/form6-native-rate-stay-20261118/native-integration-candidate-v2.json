@@ -5,7 +5,7 @@
   "source_base_commit": "6684b010b0ecd10e524206bcfdfcb954fe3f5750",
   "files": {
     "wp-content/plugins/mad4b-commerce/legacy-mu-tree/listing-option-selection-assets/options.js": "afef3b46d9ff16bc093fef053f4b59d88deb58489dcac121eb696143de9860d7",
-    "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js": "62d0336c7d52135110c7f94eae93200933f65b6a61e262434d58b3a2213d2a64",
+    "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-fluent-quote-v1.js": "7a376e7288be97f3e2f9327dd9457668c69191a1ad85fd1340a91c14715fd213",
     "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/assets/presentation-pricing-basis-v1.css": "de5db62774124fbc8b1405855e6e64205c14591bafd5d5b8d880e2b8db2f6804"
   },
   "compatibility_quote_sha256_before": "c6d8129268014b37c07b74d26fea7edd112f52a2d14bd19abbe42fdc9f23e883",
