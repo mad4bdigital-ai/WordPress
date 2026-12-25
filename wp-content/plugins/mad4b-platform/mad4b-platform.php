@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.107
+ * Version: 0.2.108
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;

@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.12.0
+ * Version: 1.13.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.12.0';
+        public const VERSION = '1.13.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -311,7 +311,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 . '.jet-listing-grid__slider.swiper:not(.swiper-initialized)>.swiper-wrapper{flex-wrap:nowrap;}'
                 . '.jet-listing-grid__slider.swiper .jet-listing-grid__items{contain:layout style;}'
                 . '.elementor-widget-template{contain:layout style;}'
-                . '.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]{contain:layout style;min-height:1px;}';
+                . '.elementor-widget-template>.elementor-widget-container>.elementor-template>[data-elementor-type="section"]{contain:layout style;min-height:1px;}'
+                . '@media (max-width:1024px){.elementor-widget-n-menu .e-n-menu:not([data-layout])>.e-n-menu-toggle[aria-expanded="false"]+.e-n-menu-wrapper{--n-menu-wrapper-display:none;display:none;}}';
             $css = $global_guards;
             if (self::is_localized_front_page()) {
                 $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
