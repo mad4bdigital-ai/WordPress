@@ -17,11 +17,12 @@ SITES={
   'root':Path('/opt/wayfa-rebuild-20261102/site-copy/wp-content'),
   'php':'php-guxhp9y6vgh7oouuw8plxrlr'}
 }
-REPO=Path('/opt/mad4b-company-provisioning/worktrees/pr814-converged-local-20261115')
+REPO=Path(__file__).resolve().parents[2]
 CHROMIUM_REPORT_ROOT=Path('/opt/mad4b-company-provisioning/reports/dynamic-critical-css-20261116')
+_CANONICAL_415=hashlib.sha256((REPO/'wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php').read_bytes()).hexdigest()
 HOME_SHA={
- 'source':'75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794',
- 'wayfa':'cdb55bd9ab6a86df26483450e33cf0bbc91296940db51102dde082fdb839db5b'
+ 'source':_CANONICAL_415,
+ 'wayfa':_CANONICAL_415
 }
 REPORT=Path('/opt/mad4b-company-provisioning/reports/critical-css-health-v1')
 UA='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/157.0.0.0 Mobile Safari/537.36'
