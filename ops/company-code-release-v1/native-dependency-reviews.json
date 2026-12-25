@@ -1931,6 +1931,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
     ]
   },
+  "c49c0ecf1aa904351d0497f80ce254b8d2f8a010b0a6ad962e1e8af8034c007e": {
+    "reason": "Updated wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php for DFSB 0.4.35 (profiles_json taxonomy_rules schema alignment in SettingsControlController). Verified by php -l, brand prefix guard, and central staging REST tests. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
+    ]
+  },
   "c5b755818843c756896c4344387f5d661a9cde2432d851ee2d8f9feb5f222010": {
     "reason": "Reviewed native module mad4b-dynamic-field-mapping-rest-v1.php (mad4b_dynamic_field_mapping_rest_v1::mutate_registry) with dependency classes [configuration, dynamic_dispatch]. Preserves existing admin capability checks, scoped field/option storage, raised bounded query limits, and native loader boundaries without introducing unguarded public writes. Verified by hermetic fixture; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
@@ -2191,6 +2199,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "dde6c6eb007f3c600e22296be0921613765307a12e37232d82463acb1d22dd16": {
+    "reason": "Updated wp-content/plugins/dynamic-filter-seo-bridge/includes/REST/SettingsControlController.php for DFSB 0.4.35 (profiles_json taxonomy_rules schema alignment in SettingsControlController). Verified by php -l, brand prefix guard, and central staging REST tests. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
   "df35c72c7a7fc7eb91de913d516914fd3db84d2a69604137c3e5d1609272fc44": {
