@@ -49,52 +49,48 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
                 return '';
             }
         }
+        return $this->dfsbArchiveTotalCount($token);
+    }
+
+    private function dfsbArchiveTotalCount(string $token): string {
+        if (!in_array($token, array('result_count', 'result_summary'), true)) {
+            return '';
+        }
+        if ((function_exists('is_admin') && is_admin()) || !function_exists('is_post_type_archive') || !is_post_type_archive()) {
+            return '';
+        }
         $qo = function_exists('get_queried_object') ? get_queried_object() : null;
         $postType = is_object($qo) && !empty($qo->name) ? (string) $qo->name : '';
-        if ('' === $postType || !class_exists('\Jet_Engine\Query_Builder\Manager')) {
+        if ('' === $postType) {
             return '';
         }
-        $manager = \Jet_Engine\Query_Builder\Manager::instance();
-        if (!is_object($manager) || !method_exists($manager, 'get_queries')) {
+        $n = null;
+        if (defined('ICL_SITEPRESS_VERSION') && function_exists('apply_filters')) {
+            $lang = apply_filters('wpml_current_language', null);
+            global $wpdb;
+            if (is_string($lang) && '' !== $lang && is_object($wpdb) && !empty($wpdb->posts) && !empty($wpdb->prefix)) {
+                $elementType = 'post_' . $postType;
+                $sql = $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$wpdb->posts} p INNER JOIN {$wpdb->prefix}icl_translations t ON t.element_id = p.ID AND t.element_type = %s WHERE p.post_type = %s AND p.post_status = 'publish' AND t.language_code = %s",
+                    $elementType,
+                    $postType,
+                    $lang
+                );
+                $val = $wpdb->get_var($sql);
+                if (is_numeric($val)) {
+                    $n = (int) $val;
+                }
+            }
+        }
+        if (null === $n && function_exists('wp_count_posts')) {
+            $counts = wp_count_posts($postType);
+            if (is_object($counts) && isset($counts->publish) && is_numeric($counts->publish)) {
+                $n = (int) $counts->publish;
+            }
+        }
+        if (null === $n || $n < 0) {
             return '';
         }
-        $exactMatch = null;
-        $archiveMatch = null;
-        $fallbackMatch = null;
-        foreach ((array) $manager->get_queries() as $q) {
-            if (!is_object($q) || ($q->query_type ?? '') !== 'posts') {
-                continue;
-            }
-            $pts = (array) ($q->query['post_type'] ?? array());
-            if (count($pts) !== 1 || !in_array($postType, $pts, true)) {
-                continue;
-            }
-            $qid = strtolower((string) ($q->query_id ?? ''));
-            if (false !== strpos($qid, 'term') || false !== strpos($qid, 'related') || false !== strpos($qid, 'single_')) {
-                continue;
-            }
-            if (preg_match('/_query_archive$/', $qid)) {
-                $exactMatch = $q;
-                break;
-            }
-            if (null === $archiveMatch && false !== strpos($qid, 'archive')) {
-                $archiveMatch = $q;
-            } elseif (null === $fallbackMatch) {
-                $fallbackMatch = $q;
-            }
-        }
-        $matched = $exactMatch ?: ($archiveMatch ?: $fallbackMatch);
-        if (!$matched || !method_exists($matched, 'get_items_total_count')) {
-            return '';
-        }
-        if (method_exists($matched, 'setup_query')) {
-            $matched->setup_query();
-        }
-        $count = $matched->get_items_total_count();
-        if (!is_numeric($count) || (int) $count < 0) {
-            return '';
-        }
-        $n = (int) $count;
         return 'result_count' === $token
             ? (string) $n
             : sprintf(_n('%d result', '%d results', $n, 'etg-dynamic-filter-seo-bridge'), $n);
@@ -121,11 +117,15 @@ abstract class FilterValueTag extends \Elementor\Core\DynamicTags\Tag {
             return;
         }
 
-        $attrs = $this->etgBindingAttributes('token', $token, (string) $this->get_settings('fallback'));
+        $fallbackAttr = (string) $this->get_settings('fallback');
+        if ('' === trim(wp_strip_all_tags($fallbackAttr)) && in_array($token, array('result_count', 'result_summary'), true)) {
+            $fallbackAttr = $this->dfsbArchiveTotalCount($token);
+        }
+        $attrs = $this->etgBindingAttributes('token', $token, $fallbackAttr);
         if (in_array($token, array('result_count', 'result_summary'), true)) {
             // Semantic marker only: the observer reads the tag's current text so
             // AJAX updates and reset cannot leave a stale count attribute behind.
-            $attrs .= ' data-etg-dfsb-result-count=""';
+            $attrs .= ' data-dfsb-result-count="" data-etg-dfsb-result-count=""';
         }
         $tag = 'intro' === $token ? 'div' : 'span';
         $open = '<' . $tag . ' class="etg-dfsb-live-value"' . $attrs . '>';

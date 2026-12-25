@@ -215,18 +215,21 @@
       const payload=new URLSearchParams(opts.data);
       if(payload.get('action')!=='jet_smart_filters')return;
       if(!['jet-engine/tour_rates_accordion','jet-engine/tours_query_archive'].includes(payload.get('provider')))return;
-      for(const key of [...intentKeys,'mad4b_date_clear'])payload.delete('query['+key+']');
+      for(const key of [...intentKeys,'mad4b_date_clear','mad4b_currency']){
+        payload.delete('query['+key+']');
+        payload.delete(key);
+      }
       const intent=ajaxPending&&pendingAjaxIntent?pendingAjaxIntent:state;
       if(validIntent(intent)){
-        payload.set('query[mad4b_date_mode]',intent.mode);
-        payload.set('query[mad4b_date_from]',intent.from);
-        if(intent.mode==='flex')payload.set('query[mad4b_date_to]',intent.to);
-      }else payload.set('query[mad4b_date_clear]','1');
+        payload.set('mad4b_date_mode',intent.mode);
+        payload.set('mad4b_date_from',intent.from);
+        if(intent.mode==='flex')payload.set('mad4b_date_to',intent.to);
+      }else payload.set('mad4b_date_clear','1');
       const select=document.querySelector('.elementor-location-header .pricing-currency-select')
         ||document.querySelector('select.pricing-currency-select');
       const currency=select?.value||new URL(location.href).searchParams.get('wcmlc');
       if(/^(USD|EUR|EGP|GBP)$/.test(String(currency||'')))
-        payload.set('query[mad4b_currency]',currency);
+        payload.set('mad4b_currency',currency);
       opts.data=payload.toString();
     });
   }

@@ -357,7 +357,10 @@
             var target = (el.getAttribute('data-etg-dfsb-target') || '').trim().toLowerCase();
             if (target === 'href') { el.removeAttribute('href'); }
             else if (target === 'src') { el.removeAttribute('src'); el.removeAttribute('srcset'); writePresentationAttribute(el, 'attachment-id', null); }
-            else { el.innerHTML = ''; }
+            else {
+                var textFallback = (el.getAttribute('data-dfsb-fallback') || el.getAttribute('data-etg-dfsb-fallback') || '').trim();
+                if (textFallback) { el.textContent = textFallback; } else { el.innerHTML = ''; }
+            }
         }
         writePresentationAttribute(el, 'live-content', null);
         writePresentationAttribute(el, 'live-html', null);
@@ -381,7 +384,7 @@
         if (!item) { return; } var type = item.type || 'text', value = item.value == null ? '' : String(item.value); var target = (el.getAttribute('data-etg-dfsb-target') || '').trim().toLowerCase();
         if (target === 'href') { if (type === 'url' && value) { el.setAttribute('href', value); } else { restoreAttribute(el, 'href'); } return; }
         if (target === 'src') { var imageUrl = item.image && item.image.url ? String(item.image.url) : (type === 'url' ? value : ''); if (imageUrl) { el.setAttribute('src', imageUrl); el.removeAttribute('srcset'); writePresentationAttribute(el, 'attachment-id', item.image && item.image.id ? String(item.image.id) : null); } else { restoreAttribute(el, 'src'); restoreAttribute(el, 'srcset'); var initial = initialValues && initialValues.get(el); writePresentationAttribute(el, 'attachment-id', initial ? initial.attachmentId : null); } return; }
-        if (!value) { var fallback = (el.getAttribute('data-etg-dfsb-fallback') || '').trim(); if (fallback) { value = fallback; type = 'text'; } }
+        if (!value) { var fallback = (el.getAttribute('data-dfsb-fallback') || el.getAttribute('data-etg-dfsb-fallback') || '').trim(); if (fallback) { value = fallback; type = 'text'; } }
         if (type === 'html') { el.innerHTML = value; writePresentationAttribute(el, 'live-content', null); writePresentationAttribute(el, 'live-html', '1'); } else { el.textContent = value; writePresentationAttribute(el, 'live-html', null); writePresentationAttribute(el, 'live-content', '1'); } syncSectionVisibility(el);
     }
 
@@ -466,9 +469,28 @@
         delete prepared[key];
         finishPresentation(result, key);
     }
+    function setLoadingState(queryId, busy) {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return;
+        var seen = [];
+        var qid = queryId ? String(queryId) : '';
+        if (qid && typeof document.getElementById === 'function') {
+            var byId = document.getElementById(qid);
+            if (byId) seen.push(byId);
+        }
+        var grids = document.querySelectorAll('.jet-listing-grid[data-query-id]');
+        for (var i = 0; i < grids.length; i++) {
+            var el = grids[i];
+            if ((!qid || el.getAttribute('data-query-id') === qid) && seen.indexOf(el) === -1) seen.push(el);
+        }
+        for (var j = 0; j < seen.length; j++) {
+            if (seen[j].classList) seen[j].classList.toggle('dfsb-jsf-is-loading', Boolean(busy));
+            if (typeof seen[j].setAttribute === 'function') seen[j].setAttribute('aria-busy', busy ? 'true' : 'false');
+        }
+    }
     function discardNativePending(key) {
         var state = nativePending[key];
         if (state && state.deadline) window.clearTimeout(state.deadline);
+        if (state && state.settleTimer) window.clearTimeout(state.settleTimer);
         delete nativePending[key];
     }
     function nativeStart(provider, queryId) {
@@ -477,11 +499,20 @@
         // Preserve the certified direct-link initialization path.
         if (initialSemanticKeys[key] && !userFilterGesture && !eventSeenKeys[key]) return;
         var state = nativePending[key];
-        invalidatePresentationRequest(key);
-        if (state) { state.depth++; state.ambiguous = true; state.updated = false; return; }
+        if (state) {
+            if (state.settleTimer) { window.clearTimeout(state.settleTimer); state.settleTimer = null; }
+            invalidatePresentationRequest(key);
+            state.depth++; state.ambiguous = true; state.updated = false; return;
+        }
+        var currentPayload = presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key));
+        var reuseInflight = !!controllers[key] && requestPayloads[key] === currentPayload;
+        if (!reuseInflight) {
+            invalidatePresentationRequest(key);
+        }
         eventSeenKeys[key] = true;
         state = { depth: 1, ambiguous: false, updated: false };
         nativePending[key] = state;
+        setLoadingState(queryId, true);
         state.deadline = window.setTimeout(function () {
             if (nativePending[key] !== state) return;
             discardNativePending(key);
@@ -490,17 +521,41 @@
                 emitDFSBEvent('dfsb/ajax-presentation-blocked', { reason: 'native_jsf_lifecycle_timeout', group: key });
             }
         }, requestTimeoutMs * 2);
+        if (reuseInflight) {
+            if (!prepared[key]) {
+                prepared[key] = { requestId: sequences[key], body: currentPayload, committed: false, result: null };
+            }
+            return;
+        }
+        if (acceptedPayloads[key] === currentPayload && queryHasSemanticFilters(effectiveCurrentQuery(key, group))) {
+            return;
+        }
         schedule(provider, queryId);
     }
     function nativeUpdated(provider, queryId) {
+        setLoadingState(queryId, false);
         var key = groupKey(provider, queryId), state = nativePending[key];
         eventSeenKeys[key] = true;
-        if (state && state.ambiguous) { state.updated = true; return; }
+        if (state && state.ambiguous) {
+            state.updated = true;
+            if (state.settleTimer) window.clearTimeout(state.settleTimer);
+            state.settleTimer = window.setTimeout(function () {
+                if (nativePending[key] !== state) return;
+                discardNativePending(key);
+                invalidatePresentationRequest(key);
+                syncAutoBindings();
+                schedule(provider, queryId);
+            }, 150);
+            return;
+        }
         if (state) state.updated = true;
         var resolved = syncAutoBindings(), early = prepared[key], group = window.JetSmartFilters.filterGroups[key];
-        if (early && group && jsfRuntimeContract().ready && early.body === presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key))) {
+        var currentPayload = (group && jsfRuntimeContract().ready) ? presentationPayload(provider, queryId, effectiveCurrentQuery(key, group), bindings(key)) : '';
+        if (early && currentPayload && early.body === currentPayload) {
             early.committed = true;
             if (early.result) { delete prepared[key]; finishPresentation(early.result, key); }
+        } else if (currentPayload && acceptedPayloads[key] === currentPayload && queryHasSemanticFilters(effectiveCurrentQuery(key, group))) {
+            delete prepared[key];
         } else {
             invalidatePresentationRequest(key);
             schedule(provider, queryId);
@@ -508,6 +563,7 @@
         if (resolved && resolved !== key) scheduleKey(resolved);
     }
     function nativeEnd(provider, queryId) {
+        setLoadingState(queryId, false);
         var key = groupKey(provider, queryId), state = nativePending[key];
         if (!state) return;
         if (--state.depth > 0) { state.updated = false; return; }
@@ -534,6 +590,10 @@
         }
         var b = bindings(key); if (!b.tokens.length && !b.slots.length) { invalidatePresentationRequest(key); emitAutoGroupStatus(); return; }
         var body = presentationPayload(provider, queryId, currentQuery, b);
+        if (!controllers[key] && acceptedPayloads[key] === body && (!state || state.updated)) {
+            delete prepared[key];
+            return;
+        }
         if (controllers[key] && requestPayloads[key] === body) {
             if (state && !state.updated && !prepared[key]) { prepared[key] = { requestId: sequences[key], body: body, committed: false, result: null }; }
             return;
@@ -568,7 +628,7 @@
         }).then(function () { if (timeoutId) { window.clearTimeout(timeoutId); } if (requestId === sequences[key]) { delete controllers[key]; } });
     }
 
-    function schedule(provider, queryId) { var key = groupKey(provider, queryId); if (timers[key]) { window.clearTimeout(timers[key]); } timers[key] = window.setTimeout(function () { delete timers[key]; send(provider, queryId); }, 25); }
+    function schedule(provider, queryId) { var key = groupKey(provider, queryId); if (timers[key]) { window.clearTimeout(timers[key]); } timers[key] = window.setTimeout(function () { delete timers[key]; send(provider, queryId); }, userFilterGesture ? 0 : 25); }
     function scheduleKey(key) { var parts = String(key || '').split('/'); if (parts.length < 2) { return; } schedule(parts[0], parts.slice(1).join('/')); }
     // Native JSF may hydrate a multi-term deep link one checkbox at a time.
     // Coalesce only that initial burst (never normal user filtering) so a
@@ -618,8 +678,9 @@
         jsf.events.subscribe('ajaxFilters/start-loading', nativeStart);
         jsf.events.subscribe('ajaxFilters/updated', nativeUpdated);
         jsf.events.subscribe('ajaxFilters/end-loading', nativeEnd);
-        if (pathState.valid && pathState.group && groupKeys().indexOf(pathState.group) !== -1 && queryHasSemanticFilters(pathState.query)) { scheduleKey(pathState.group); }
-        groupKeys().forEach(function (key) { var parts = key.split('/'), group = jsf.filterGroups[key]; if (parts.length >= 2 && group && queryHasSemanticFilters(group.currentQuery)) { schedule(parts[0], parts.slice(1).join('/')); } });
+        var scheduledInit = {};
+        if (pathState.valid && pathState.group && groupKeys().indexOf(pathState.group) !== -1 && queryHasSemanticFilters(pathState.query)) { scheduledInit[pathState.group] = true; scheduleKey(pathState.group); }
+        groupKeys().forEach(function (key) { if (scheduledInit[key]) { return; } var parts = key.split('/'), group = jsf.filterGroups[key]; if (parts.length >= 2 && group && queryHasSemanticFilters(group.currentQuery)) { scheduledInit[key] = true; schedule(parts[0], parts.slice(1).join('/')); } });
         syncAutoBindings();
     }
 

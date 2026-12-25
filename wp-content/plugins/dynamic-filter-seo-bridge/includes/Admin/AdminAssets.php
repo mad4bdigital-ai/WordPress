@@ -8,6 +8,7 @@ final class AdminAssets {
         'dfsb-media-lab',
         'dfsb-jetengine-inspector',
         'dfsb-inventory-control',
+        'dfsb-analytics-dashboard',
         'dfsb-publication',
         'dfsb-url-architecture',
         'dfsb-usage-guide',

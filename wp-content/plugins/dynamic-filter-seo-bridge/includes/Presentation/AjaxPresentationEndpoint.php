@@ -58,6 +58,7 @@ final class AjaxPresentationEndpoint {
 
     public function assets():void{
         if(is_admin()||!function_exists('jet_smart_filters')){return;}
+        wp_enqueue_style('dfsb-ajax-loading-state',plugins_url('assets/css/ajax-loading-state.css',DFSB_MAIN_FILE),array(),\DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/css/ajax-loading-state.css'));
         $helper=plugins_url('assets/js/ajax-taxonomy-reconcile.js',DFSB_MAIN_FILE);
         wp_enqueue_script('etg-dfsb-ajax-taxonomy-reconcile',$helper,array(),\DynamicFilterSEOBridge\Runtime\AssetVersion::forPath('assets/js/ajax-taxonomy-reconcile.js'),true);
         $src=plugins_url('assets/js/ajax-filter-state.js',DFSB_MAIN_FILE);
