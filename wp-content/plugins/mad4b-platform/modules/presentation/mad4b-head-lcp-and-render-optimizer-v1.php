@@ -178,10 +178,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
                 'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                'e-animation', 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
+                'e-animation', 'swiper', 'mad4b-hero', 'e-shapes', 'widget-nested-tabs', 'base-desktop', 'base-mobile', 'elementor-gf-',
                 'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
-                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand',
+                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'e-shapes', 'widget-nested-tabs',
             ];
             foreach ($protected as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -197,8 +197,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
                 'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
                 'country-switcher', 'nationality-switcher', 'e-popup',
-                'widget-animated-headline', 'widget-call-to-action', 'widget-nested-tabs',
-                'e-shapes', 'e-transitions', 'layout-switcher', 'ajax-loading-state',
+                'widget-animated-headline', 'widget-call-to-action',
+                'e-transitions', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
                 'recipe-registry', 'field-recipe',
             ];
