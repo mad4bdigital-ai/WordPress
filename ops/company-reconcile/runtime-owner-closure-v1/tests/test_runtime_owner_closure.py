@@ -275,6 +275,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             # Pull-based Google Sheet cost sync modules (from PR #1323).
             'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php',
             # Tour cost composition, smart 3-zone guard, charm pricing (ON/OFF, matrix, dynamic rules), REST/CLI.
             'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php',
             # Neutral option dual-read/alias helper and tour pricing breakdown UI/API (PR #1326/#1327).

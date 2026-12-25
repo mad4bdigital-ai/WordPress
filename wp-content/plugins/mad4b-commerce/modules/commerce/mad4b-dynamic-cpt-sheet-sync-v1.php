@@ -23,7 +23,7 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 
 		public static function init() {
 			add_action( self::CRON_HOOK, array( __CLASS__, 'run_cron' ) );
-			add_action( 'admin_post_mad4b_dynamic_cpt_sync_now', array( __CLASS__, 'handle_admin_sync_now' ) );
+			add_action( 'admin_post_mad4b_dynamic_cpt_sync_now', array( __CLASS__, 'on_admin_post_sync' ) );
 			add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
 		}
 
@@ -259,7 +259,7 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 			self::sync_all_registered( false );
 		}
 
-		public static function handle_admin_sync_now() {
+		public static function on_admin_post_sync() {
 			if ( ! current_user_can( 'manage_options' ) ) {
 				wp_die( esc_html__( 'Unauthorized', 'mad4b-commerce' ) );
 			}
