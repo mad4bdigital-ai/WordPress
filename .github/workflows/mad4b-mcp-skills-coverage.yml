@@ -1,0 +1,25 @@
+name: MCP Control Plane & Skills Coverage Guard
+
+on:
+  pull_request:
+    paths:
+      - "wp-content/plugins/mad4b-commerce/**"
+      - "wp-content/plugins/mad4b-platform/**"
+      - "wp-content/plugins/mad4b-site-control-plane/**"
+      - "tools/audit_mcp_skills_coverage.py"
+      - ".github/workflows/mad4b-mcp-skills-coverage.yml"
+  push:
+    branches:
+      - master
+
+jobs:
+  coverage-guard:
+    name: MCP Control Plane Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify MCP Control Plane option coverage
+        run: python3 tools/audit_mcp_skills_coverage.py
