@@ -159,6 +159,9 @@ final class FilterUrlParser {
 
 	private function allowedTaxonomies(): array {
 		$allowed = function_exists( 'apply_filters' ) ? apply_filters( 'etg_filter_seo_allowed_taxonomies', $this->allowedTaxonomies ) : $this->allowedTaxonomies;
+		if ( function_exists( 'apply_filters' ) ) {
+			$allowed = apply_filters( 'dfsb_filter_seo_allowed_taxonomies', $allowed );
+		}
 		return array_values( array_filter( array_map( 'sanitize_key', (array) $allowed ) ) );
 	}
 }

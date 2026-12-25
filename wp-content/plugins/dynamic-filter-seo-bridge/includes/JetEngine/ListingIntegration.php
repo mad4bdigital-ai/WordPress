@@ -79,6 +79,41 @@ final class ListingIntegration {
         };$rowsMacro->resolver=$this->presentation;
         // Alias the exact native macro descriptors after their original registration.
         // Never alias another provider's callback or replace a pre-existing name.
+        $contextValueMacro=new class extends \Jet_Engine_Base_Macros {
+            public $integration;
+            public function macros_tag(){return'dfsb_filter_context_value';}
+            public function macros_name(){return'DFSB Filter Context Value';}
+            public function macros_args(){return array('field'=>array('label'=>'Context Field','type'=>'text','default'=>'title'),'fallback'=>array('label'=>'Fallback Value','type'=>'text','default'=>''));}
+            public function macros_callback($args=array()){
+                $fallback=isset($args['fallback'])&&is_scalar($args['fallback'])?(string)$args['fallback']:'';
+                if(!$this->integration){return$fallback;}
+                $field=sanitize_key((string)($args['field']??'title'));
+                if(''===$field){return$fallback;}
+                $ctx=$this->integration->neutralFilterContextObject();
+                if(!is_object($ctx)||!isset($ctx->{$field})||!is_scalar($ctx->{$field})){return$fallback;}
+                $val=trim((string)$ctx->{$field});
+                return''!==$val?$val:$fallback;
+            }
+        };$contextValueMacro->integration=$this;
+
+        $resultSummaryMacro=new class extends \Jet_Engine_Base_Macros {
+            public $integration;
+            public function macros_tag(){return'dfsb_filter_result_summary';}
+            public function macros_name(){return'DFSB Filter Result Summary';}
+            public function macros_args(){return array('singular'=>array('label'=>'Singular Format','type'=>'text','default'=>'%d result'),'plural'=>array('label'=>'Plural Format','type'=>'text','default'=>'%d results'),'fallback'=>array('label'=>'Fallback Value','type'=>'text','default'=>''));}
+            public function macros_callback($args=array()){
+                $fallback=isset($args['fallback'])&&is_scalar($args['fallback'])?(string)$args['fallback']:'';
+                if(!$this->integration){return$fallback;}
+                $ctx=$this->integration->neutralFilterContextObject();
+                if(!is_object($ctx)||!isset($ctx->result_count)||!is_numeric($ctx->result_count)){return$fallback;}
+                $count=(int)$ctx->result_count;
+                if($count<0){return$fallback;}
+                $singular=isset($args['singular'])&&is_scalar($args['singular'])&&(string)$args['singular']!==''?(string)$args['singular']:'%d result';
+                $plural=isset($args['plural'])&&is_scalar($args['plural'])&&(string)$args['plural']!==''?(string)$args['plural']:'%d results';
+                return sprintf($count===1?$singular:$plural,$count);
+            }
+        };$resultSummaryMacro->integration=$this;
+
         $originals=array($slotMacro,$valueMacro,$termIdMacro,$termSlugMacro,$termIdsMacro,$termSlugsMacro,$termMetaMacro,$termMetaValuesMacro,$rowsMacro);
         add_filter('jet-engine/listings/macros-list',static function($list)use($originals){
             if(!is_array($list))return $list;
@@ -113,6 +148,10 @@ final class ListingIntegration {
         try{
             $c=$this->presentation->context();if(empty($c['active'])||empty($c['in_scope'])||empty($c['runtime_ready'])||empty($c['filters'])){return false;}
             $out=array('etg_context'=>true,'authorizing'=>false,'title'=>(string)$this->presentation->value('title',$c),'intro'=>(string)$this->presentation->value('intro',$c),'keyword'=>(string)$this->presentation->value('keyword',$c),'result_count'=>(string)$this->presentation->value('result_count',$c),'query_id'=>(string)($c['query_id']??''),'provider'=>(string)($c['provider']??''),'language'=>(string)($c['language']??''));
+            $out['active_filter_count']=count((array)$c['filters']);
+            $out['has_filters']=$out['active_filter_count']>0?'yes':'no';
+            $rawCount=$out['result_count'];
+            $out['result_summary']=is_numeric($rawCount)&&((int)$rawCount)>=0?sprintf(((int)$rawCount)===1?'%d result':'%d results',(int)$rawCount):'';
             $roles=array_unique(array_merge(array_keys((array)($c['terms']??array())),array_keys((array)($c['term_sets']??array()))));
             foreach($roles as$rawRole){$role=sanitize_key((string)$rawRole);if(!$role){continue;}$term=(array)($c['terms'][$role]??array());foreach(array('term_id','name','slug','description','short_description','seo_title','meta_description','focus_keyword','location_level')as$key){$value=$term[$key]??'';if(is_scalar($value)){$out[$role.'_'.$key]=$value;}}$imageId=absint($term['image_id']??0);if($imageId){$health=MediaAssetValidator::inspect($imageId);if(!empty($health['valid'])){$out[$role.'_image_id']=$imageId;$out[$role.'_image_url']=(string)($health['url']??'');}}if(!empty($term['gallery_ids'])&&is_array($term['gallery_ids'])){$out[$role.'_gallery_ids']=implode(',',$this->healthyMediaIds($term['gallery_ids']));}
                 $set=(array)($c['term_sets'][$role]??array());if(!$set&&$term){$set=array($term);}$ids=$slugs=array();foreach(array_slice($set,0,self::MAX_MACRO_TERMS)as$item){$item=(array)$item;$id=(int)($item['term_id']??0);if($id){$ids[]=$id;}$slug=$item['slug']??'';if(is_scalar($slug)&&''!==trim((string)$slug)){$slugs[]=trim((string)$slug);}}$out[$role.'_term_ids']=implode(',',array_values(array_unique($ids)));$out[$role.'_term_slugs']=implode(',',array_values(array_unique($slugs)));

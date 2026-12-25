@@ -1,0 +1,40 @@
+.dfsb-jsf-is-loading {
+  position: relative;
+  opacity: 0.62;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.dfsb-jsf-is-loading::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 20;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.08) 0%,
+    rgba(15, 23, 42, 0.45) 50%,
+    rgba(15, 23, 42, 0.08) 100%
+  );
+  background-size: 200% 100%;
+  animation: dfsbJsfShimmer 1.1s linear infinite;
+}
+
+@keyframes dfsbJsfShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dfsb-jsf-is-loading::before {
+    animation: none;
+    background: rgba(15, 23, 42, 0.28);
+  }
+  .dfsb-jsf-is-loading {
+    transition: none;
+  }
+}

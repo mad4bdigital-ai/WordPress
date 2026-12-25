@@ -160,6 +160,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/jet-query-native-term-resolver-hermetic.php"
     ]
   },
+  "0d511dc6d342ebe1186dc9a681626e32cca40e37712c881f839f4ba5340c6e27": {
+    "reason": "Added read-only Generated Pages (tab=dimensions) diagnostic view in InventoryControlPage.php consuming DynamicTaxonomyDiscovery; preserves existing capability gates, nonces, and mutation paths. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/inventory-reconciliation-smoke.php"
+    ]
+  },
   "0ded522f7508509ce3104f502c0a27a3406e589238a2b5b445737a6065767fbf": {
     "reason": "Read-only indicative Tour price resolution preserves the native seasonal, stop-sale and currency gates; strict source rejection is not converted to direct pricing. Current-day native eligibility is intersected with the parent-scoped prepared SELECT or equivalent request-local map; unresolved language parent and empty eligibility fail closed. The hermetic fixture exercises both read paths, missing Season, explicit stop, strict fallback, permitted next_valid fallback and exact predecessor owner migration. Source review only; no live parity, financial execution or deployment authority.",
     "scope": "shared_runtime",
@@ -265,6 +273,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php"
+    ]
+  },
+  "1a731670a022da8e6e52ab4ba33551a5c366b2edbf131ffdb299630324abecae": {
+    "reason": "Exact entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.32 to 0.4.33. Existing activation, guarded bootstrap, rewrite cache invalidation and owned scheduler cleanup are unchanged. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
     ]
   },
   "1ae35bbfcf5602a832257d71506ff2d700f09a3dbae2c09a9cc63c32f9b5dfeb": {
@@ -831,6 +847,14 @@
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
     ]
   },
+  "542bd9e5488b08d73422a2847081311763efe267a0a0cffbfef0c004ebca614d": {
+    "reason": "Exact entrypoint diff advances only plugin header, DFSB_VERSION and DFSB_ASSET_VERSION from 0.4.33 to 0.4.34. Existing activation, guarded bootstrap, rewrite cache invalidation and owned scheduler cleanup are unchanged. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/asset-version-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/deactivation-rewrite-cache-hermetic.php"
+    ]
+  },
   "5521018c48068425fd0fec71fe343c69c9173a333d73d0598e1bd02b10ac2ed6": {
     "reason": "Safe lifecycle phases require durable schema completion, preserve automatic ticket/kill-switch checks, use one transport owner, require explicit Skill repair evidence and verify certification readback; terminal continuation cannot count as completed effect. Focused fixtures exercise real worker guard, transport ownership, schema completion and continuation outcomes; not live certification. CI source/fixture evidence only; no live execution authority.",
     "scope": "shared_runtime",
@@ -984,6 +1008,14 @@
       "tests/cache-query-definition-observer-hermetic.php",
       "tests/cache-query-definition-native-event-hermetic.php",
       "tests/cache-query-definition-rest-delete-hermetic.php"
+    ]
+  },
+  "6496d54373f0f4b7201048951bfc76a1c3a9467dfd116e3bd3d95345ea4c3673": {
+    "reason": "New manage_options-gated REST controller SettingsControlController.php under dfsb-admin/v1 providing governed read/update of taxonomy indexing rules via Configuration constants (syncing mirror option), read-only integration audit, and allowlisted maintenance sync (flush_discovery_cache, flush_rewrites, sync_mirror). Zero new etg_/rtg_ identifiers. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
   "65099c6f1e60f8cb7476d0f631573c274b3e78f73d9d2d4068a0008974175a87": {
@@ -1803,6 +1835,14 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/tour-card-integrity-hermetic.php"
     ]
   },
+  "b648efcb5c86a5945492e683dce652775089db8f8b52b1f27c34ee1be77f0b88": {
+    "reason": "New WPML-aware read-only DynamicTaxonomyDiscovery.php hooking neutral dfsb_filter_seo_allowed_taxonomies and reusing Configuration::OPTION_NAME/NEUTRAL_OPTION_NAME constants; zero new etg_/rtg_ identifiers and no mutations to indexing authority. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
+    ]
+  },
   "b6fe2606366e72704d0417377efc188ede9790757eb52408cbe0a5c18c8d6eab": {
     "reason": "Reviewed canonical plugin relocation of mad4b_consent_receipts::install (configuration, scheduler). Registers schema/cron only under guarded plugin lifecycle; CI source review only.",
     "scope": "shared_runtime",
@@ -1945,6 +1985,14 @@
     "tests": [
       "wp-content/plugins/mad4b-site-control-plane/tests/guided-runtime-convergence-runtime.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/post-update-continuation-guards-runtime.php"
+    ]
+  },
+  "c49c0ecf1aa904351d0497f80ce254b8d2f8a010b0a6ad962e1e8af8034c007e": {
+    "reason": "Updated wp-content/plugins/dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php for DFSB 0.4.35 (profiles_json taxonomy_rules schema alignment in SettingsControlController). Verified by php -l, brand prefix guard, and central staging REST tests. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
   "c5b755818843c756896c4344387f5d661a9cde2432d851ee2d8f9feb5f222010": {
@@ -2228,6 +2276,14 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "dde6c6eb007f3c600e22296be0921613765307a12e37232d82463acb1d22dd16": {
+    "reason": "Updated wp-content/plugins/dynamic-filter-seo-bridge/includes/REST/SettingsControlController.php for DFSB 0.4.35 (profiles_json taxonomy_rules schema alignment in SettingsControlController). Verified by php -l, brand prefix guard, and central staging REST tests. Source review only, not owner attestation or deployment authorization.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/automatic-publication-smoke.php",
+      "wp-content/plugins/dynamic-filter-seo-bridge/tests/neutral-option-mirror-smoke.php"
     ]
   },
   "df35c72c7a7fc7eb91de913d516914fd3db84d2a69604137c3e5d1609272fc44": {

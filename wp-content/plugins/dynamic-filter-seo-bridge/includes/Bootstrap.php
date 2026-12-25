@@ -11,6 +11,7 @@ use DynamicFilterSEOBridge\Admin\AdminDiscoveryController;
 use DynamicFilterSEOBridge\Admin\OperationalPage;
 use DynamicFilterSEOBridge\Admin\PublicationPage;
 use DynamicFilterSEOBridge\Admin\DynamicContentPage;
+use DynamicFilterSEOBridge\Admin\AnalyticsDashboardPage;
 use DynamicFilterSEOBridge\Admin\InventoryControlPage;
 use DynamicFilterSEOBridge\Admin\UsageGuidePage;
 use DynamicFilterSEOBridge\Admin\JetEngineInspectorPage;
@@ -23,6 +24,7 @@ use DynamicFilterSEOBridge\Context\FilterContextBuilder;
 use DynamicFilterSEOBridge\Diagnostics\DecisionLogger;
 use DynamicFilterSEOBridge\Diagnostics\RuntimeInventory;
 use DynamicFilterSEOBridge\Diagnostics\InventoryReconciler;
+use DynamicFilterSEOBridge\Diagnostics\DynamicTaxonomyDiscovery;
 use DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner;
 use DynamicFilterSEOBridge\Diagnostics\PublicationEvidenceBundle;
 use DynamicFilterSEOBridge\Elementor\Shortcodes;
@@ -129,6 +131,7 @@ final class Bootstrap {
             if($managedRoutes){$managedRoutes->register();}
         },10);
         $managedResolver=static function(string$uri)use(&$managedRoutes):?string{return$managedRoutes?$managedRoutes->technicalUriFor($uri):null;};
+        (new DynamicTaxonomyDiscovery())->registerHooks($profiles);
         $parser=new FilterUrlParser($parserTaxonomies,(array)$this->config->get('allowed_query_params',array()),(array)$this->config->get('tracking_query_params',array()),$managedResolver);
         // Recover legacy root /jsf/ links using the exact configured archive.
         // Keep the REST scope strict: the browser must navigate to the real archive.
@@ -228,6 +231,8 @@ final class Bootstrap {
         (new JetEngineInspectorPage($sourceResolver,$previewContextProvider))->register();
         (new UsageGuidePage($runtimeInventory,$catalog,$slots,$profiles))->register();
         (new InventoryControlPage($this->config,$profiles,$runtimeInventory,$profilePlanner))->register();
+        (new AnalyticsDashboardPage($this->config,$profiles))->register();
+        (new \DynamicFilterSEOBridge\REST\SettingsControlController($this->config,$profiles))->register();
         (new \DynamicFilterSEOBridge\Admin\UrlArchitecturePage())->register();
 
         // JetSmartFilters initializes its SEO feature at init -999.
