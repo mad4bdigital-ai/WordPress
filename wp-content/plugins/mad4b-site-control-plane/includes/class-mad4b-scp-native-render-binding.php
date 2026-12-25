@@ -242,6 +242,7 @@ final class MAD4B_SCP_Native_Render_Binding {
     public static function emit_decisions():void {
         if(self::$emitted||is_admin()||is_preview()||is_feed()||is_user_logged_in()||
             (function_exists('is_404')&&is_404()))return;
+        $trace_allowed = (function_exists('current_user_can') && current_user_can('manage_options')) || (!empty($_SERVER['HTTP_X_MAD4B_TRACE']) && $_SERVER['HTTP_X_MAD4B_TRACE'] === '1') || (function_exists('get_option') && get_option('mad4b_perf_public_traces_v1', 'off') === 'on'); if (!$trace_allowed) return;
         self::$emitted=true;
         $snapshot=self::decision_snapshot();
         if(!$snapshot['rows'])return;
