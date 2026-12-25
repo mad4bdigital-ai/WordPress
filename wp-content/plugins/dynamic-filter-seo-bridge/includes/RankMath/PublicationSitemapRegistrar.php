@@ -125,7 +125,7 @@ final class PublicationSitemapRegistrar {
     public function invalidateXml():void{
         $class='\\RankMath\\Sitemap\\Cache';
         if(class_exists($class)&&method_exists($class,'invalidate_storage')){
-            foreach([self::SITEMAP_TYPE,'index'] as $type){try{$class::invalidate_storage($type);}catch(\Throwable $e){}}
+            foreach([self::SITEMAP_TYPE,'index','1'] as $type){try{$class::invalidate_storage($type);}catch(\Throwable $e){}}
         }
     }
 }
