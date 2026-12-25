@@ -23,6 +23,7 @@ use DynamicFilterSEOBridge\Context\FilterContextBuilder;
 use DynamicFilterSEOBridge\Diagnostics\DecisionLogger;
 use DynamicFilterSEOBridge\Diagnostics\RuntimeInventory;
 use DynamicFilterSEOBridge\Diagnostics\InventoryReconciler;
+use DynamicFilterSEOBridge\Diagnostics\DynamicTaxonomyDiscovery;
 use DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner;
 use DynamicFilterSEOBridge\Diagnostics\PublicationEvidenceBundle;
 use DynamicFilterSEOBridge\Elementor\Shortcodes;
@@ -129,6 +130,7 @@ final class Bootstrap {
             if($managedRoutes){$managedRoutes->register();}
         },10);
         $managedResolver=static function(string$uri)use(&$managedRoutes):?string{return$managedRoutes?$managedRoutes->technicalUriFor($uri):null;};
+        (new DynamicTaxonomyDiscovery())->registerHooks($profiles);
         $parser=new FilterUrlParser($parserTaxonomies,(array)$this->config->get('allowed_query_params',array()),(array)$this->config->get('tracking_query_params',array()),$managedResolver);
         // Recover legacy root /jsf/ links using the exact configured archive.
         // Keep the REST scope strict: the browser must navigate to the real archive.

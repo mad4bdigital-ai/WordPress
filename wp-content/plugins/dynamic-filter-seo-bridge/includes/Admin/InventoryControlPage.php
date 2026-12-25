@@ -3,6 +3,7 @@ namespace DynamicFilterSEOBridge\Admin;
 
 use DynamicFilterSEOBridge\Config\Configuration;
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
+use DynamicFilterSEOBridge\Diagnostics\DynamicTaxonomyDiscovery;
 use DynamicFilterSEOBridge\Diagnostics\InventoryProfilePlanner;
 use DynamicFilterSEOBridge\Diagnostics\EvidenceProvider;
 use DynamicFilterSEOBridge\Diagnostics\RuntimeInventory;
@@ -31,7 +32,7 @@ final class InventoryControlPage {
         $globalOn=!empty($config['enabled']);
         $proposals=(array)($plan['proposals']??array());
         $readyCount=0;foreach($proposals as $proposal){if(!empty($proposal['safe_to_apply'])){$readyCount++;}}
-        $tabs=array('overview'=>'Overview','plans'=>'Profile Plans','drift'=>'Drift Triage','safety'=>'Safety Contract');
+        $tabs=array('overview'=>'Overview','dimensions'=>'Generated Pages','plans'=>'Profile Plans','drift'=>'Drift Triage','safety'=>'Safety Contract');
         $tab=AdminUi::activeTab($tabs,'overview');
         if(isset($_GET['profile'])||isset($_GET['applied'])||isset($_GET['unchanged'])||isset($_GET['error'])){$tab='plans';}
         ?>
@@ -51,9 +52,68 @@ final class InventoryControlPage {
                 <div class="dfsb-status-card"><span class="dfsb-status-label">Authority</span><span class="dfsb-status-value"><span class="dfsb-badge dfsb-badge--readonly">NON-AUTHORIZING PLAN</span></span><span class="dfsb-status-help">No taxonomy set or combination is approved here.</span></div>
             </div>
             <?php AdminUi::renderTabs(self::SLUG,$tabs,$tab); ?>
-            <?php if('overview'===$tab):$this->renderOverview($proposals,$readyCount,$globalOn);elseif('safety'===$tab):$this->renderSafety();elseif('drift'===$tab):$this->renderDriftTriage($snapshot);else:$this->renderPlans($plan,$proposals,$revision,$globalOn);endif; ?>
+            <?php if('overview'===$tab):$this->renderOverview($proposals,$readyCount,$globalOn);elseif('dimensions'===$tab):$this->renderGeneratedPages();elseif('safety'===$tab):$this->renderSafety();elseif('drift'===$tab):$this->renderDriftTriage($snapshot);else:$this->renderPlans($plan,$proposals,$revision,$globalOn);endif; ?>
         </div>
         <?php
+    }
+
+    private function renderGeneratedPages():void{
+        $profiles=$this->profiles->all();
+        if(!$profiles){echo '<div class="dfsb-empty">No profiles configured yet.</div>';return;}
+        foreach($profiles as $profileId=>$profile){
+            if(!is_array($profile)){continue;}
+            $inv=DynamicTaxonomyDiscovery::discoverForProfile($profile,100);
+            $t=(array)($inv['totals']??array());
+            $rows=(array)($inv['rows']??array());
+            $langs=(array)($inv['languages']??array('en'));
+            $curLang=(string)($inv['language']??'en');
+            ?>
+            <section class="dfsb-panel">
+                <div class="dfsb-panel__head">
+                    <div>
+                        <h2>Profile: <code><?php echo esc_html((string)$profileId); ?></code> — Dynamic Dimensions &amp; Generated Pages</h2>
+                        <p class="description">Self-discovered from public taxonomies carrying SEO/descriptive metadata (post types: <code><?php echo esc_html(implode(', ',(array)($inv['post_types']??array()))); ?></code>). Active language: <strong><?php echo esc_html(strtoupper($curLang)); ?></strong> · Languages: <code><?php echo esc_html(implode(', ',$langs)); ?></code> (<?php echo esc_html((string)($inv['languages_count']??1)); ?>). Dynamic discovery enables AJAX/presentation context automatically while SEO indexing stays fail-closed until opted in per rule.</p>
+                    </div>
+                </div>
+                <div class="dfsb-panel__body">
+                    <div class="dfsb-status-grid">
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Taxonomies w/ Meta</span><span class="dfsb-status-value"><?php echo esc_html((string)($t['taxonomies_with_meta']??0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($t['taxonomies_configured']??0)); ?> configured · <?php echo esc_html((string)($t['taxonomies_discovered_unconfigured']??0)); ?> auto-discovered</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Terms (<?php echo esc_html(strtoupper($curLang)); ?>)</span><span class="dfsb-status-value"><?php echo esc_html((string)($t['terms_total']??0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($t['terms_with_posts']??0)); ?> with active posts</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">SEO-Ready Terms</span><span class="dfsb-status-value"><?php echo esc_html((string)($t['seo_ready_terms']??0)); ?></span><span class="dfsb-status-help">Has posts &amp; SEO/descriptive meta</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Indexable Single</span><span class="dfsb-status-value"><?php echo esc_html((string)($t['index_single_ready']??0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($t['explicit_indexable_combos']??0)); ?> explicit combos approved</span></div>
+                        <div class="dfsb-status-card"><span class="dfsb-status-label">Est. All Languages</span><span class="dfsb-status-value"><?php echo esc_html((string)($t['est_multilingual_single_pages']??0)); ?></span><span class="dfsb-status-help"><?php echo esc_html((string)($t['terms_with_posts']??0)); ?> × <?php echo esc_html((string)($inv['languages_count']??1)); ?> WPML languages</span></div>
+                    </div>
+                    <div class="dfsb-table-scroll">
+                        <table class="widefat striped">
+                            <thead><tr><th>Taxonomy</th><th>Status</th><th>Terms</th><th>With Posts</th><th>SEO-Ready</th><th>Indexing Rule</th><th>Detected Meta Keys</th><th>Est. All Langs</th></tr></thead>
+                            <tbody>
+                            <?php if(!$rows): ?>
+                                <tr><td colspan="8">No public taxonomies registered for this profile.</td></tr>
+                            <?php else: foreach($rows as $row):
+                                $mode=(string)($row['seo_readiness_mode']??'no_meta');
+                                $badgeClass='dfsb-badge--readonly';$badgeLabel='No Meta';
+                                if('indexable'===$mode){$badgeClass='dfsb-badge--safe';$badgeLabel='Configured · Indexable';}
+                                elseif('ajax_only'===$mode){$badgeClass='dfsb-badge--warn';$badgeLabel='Configured · AJAX Only';}
+                                elseif('discovered_ready'===$mode){$badgeClass='dfsb-badge--readonly';$badgeLabel='Discovered · Ready';}
+                                ?>
+                                <tr>
+                                    <td><code><?php echo esc_html((string)$row['taxonomy']); ?></code><br><span class="description"><?php echo esc_html((string)$row['label']); ?></span></td>
+                                    <td><span class="dfsb-badge <?php echo esc_attr($badgeClass); ?>"><?php echo esc_html($badgeLabel); ?></span></td>
+                                    <td><?php echo esc_html((string)$row['terms_total']); ?></td>
+                                    <td><?php echo esc_html((string)$row['terms_with_posts']); ?></td>
+                                    <td><?php echo esc_html((string)$row['seo_ready_terms']); ?></td>
+                                    <td><?php echo !empty($row['index_single'])?'index_single: ON':'index_single: OFF'; ?><br><span class="description">min_results: <?php echo esc_html((string)$row['min_results']); ?></span></td>
+                                    <td><code><?php echo esc_html(implode(', ',(array)($row['detected_meta_keys']??array()))?:'—'); ?></code></td>
+                                    <td><?php echo esc_html((string)$row['est_multilingual_pages']); ?></td>
+                                </tr>
+                            <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <?php
+        }
     }
 
     private function renderOverview(array $proposals,int $readyCount,bool $globalOn):void{
