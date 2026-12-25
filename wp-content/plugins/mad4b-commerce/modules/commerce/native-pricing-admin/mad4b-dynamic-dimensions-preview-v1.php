@@ -29,9 +29,10 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 || empty($r['enabled']))
                 return new WP_Error('dimension_type_rule_invalid');
             $map[$id] = ['term_id'=>$id,'increase_percent'=>(float)$percent,
+                'priority'=>(int)($r['priority'] ?? 0),
                 'label'=>(string)($r['label'] ?? '')];
         }
-        return ['rules'=>$map,'policy'=>$v];
+        return ['rules'=>$map,'policy'=>$v,'conflict_mode'=>(string)($v['conflict_mode'] ?? 'priority_then_max')];
     }
 
     private static function raw_terms(int $id, string $taxonomy): array {
@@ -99,10 +100,29 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         $package = $resolvedPackage;
         $matching = [];
         foreach (self::raw_terms($tour,'tour-types') as $term_id) {
-            if (isset($cfg['rules'][$term_id])) $matching[] = $cfg['rules'][$term_id];
+            if (isset($cfg['rules'][$term_id])) $matching[$term_id] = $cfg['rules'][$term_id];
         }
-        if (count($matching) !== 1)
-            return new WP_Error(count($matching) ? 'dimension_type_ambiguous' : 'dimension_tour_type_not_priced');
+        if (!$matching) {
+            return new WP_Error('dimension_tour_type_not_priced');
+        }
+        $mode = (string)($cfg['conflict_mode'] ?? 'priority_then_max');
+        if (function_exists('mad4b_resolve_dimension_rule_v1')) {
+            $resolved_type = mad4b_resolve_dimension_rule_v1($matching, 'tour-types', $mode);
+        } else {
+            $ancestors = [];
+            foreach (array_keys($matching) as $mtid) {
+                foreach ((array)get_ancestors((int)$mtid, 'tour-types', 'taxonomy') as $anc) {
+                    $ancestors[(int)$anc] = true;
+                }
+            }
+            $deepest = array_diff_key($matching, $ancestors);
+            if ($deepest) $matching = $deepest;
+            $resolved_type = count($matching) === 1 ? reset($matching) : null;
+        }
+        if (!is_array($resolved_type)) {
+            return new WP_Error('dimension_type_ambiguous');
+        }
+        $matching = [$resolved_type];
         $price_source = 'tour_start_price';
         $cost_breakdown = null;
         $mapped = function_exists('mad4b_tour_cost_mapped_selling_price_v1')

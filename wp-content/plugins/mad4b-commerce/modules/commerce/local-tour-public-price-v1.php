@@ -4,6 +4,46 @@
  * Never updates stored prices, currency settings, Rates or orders.
  */
 defined('ABSPATH') || exit;
+
+if (!function_exists('mad4b_resolve_dimension_rule_v1')) {
+ function mad4b_resolve_dimension_rule_v1(array $matched, string $taxonomy = 'tour-types', string $conflict_mode = 'priority_then_max'): ?array {
+  if (!$matched) return null;
+  if (count($matched) === 1) return reset($matched);
+
+  // 1. Remove any matched term that is an ancestor of another matched term (deepest child wins).
+  $ancestors = [];
+  foreach (array_keys($matched) as $mtid) {
+   foreach ((array)get_ancestors((int)$mtid, $taxonomy, 'taxonomy') as $anc) {
+    $ancestors[(int)$anc] = true;
+   }
+  }
+  $deepest = array_diff_key($matched, $ancestors);
+  if ($deepest) $matched = $deepest;
+  if (count($matched) === 1) return reset($matched);
+
+  // 2. Resolve remaining sibling conflicts using configured policy mode.
+  $mode = in_array($conflict_mode, ['priority_then_max', 'max_margin', 'strict'], true) ? $conflict_mode : 'priority_then_max';
+  if ($mode === 'strict') return null;
+
+  $rules = array_values($matched);
+  usort($rules, static function (array $a, array $b) use ($mode): int {
+   if ($mode === 'max_margin') {
+    $by_pct = ((float)($b['increase_percent'] ?? 0)) <=> ((float)($a['increase_percent'] ?? 0));
+    if ($by_pct !== 0) return $by_pct;
+    $by_prio = ((int)($b['priority'] ?? 0)) <=> ((int)($a['priority'] ?? 0));
+    if ($by_prio !== 0) return $by_prio;
+   } else {
+    $by_prio = ((int)($b['priority'] ?? 0)) <=> ((int)($a['priority'] ?? 0));
+    if ($by_prio !== 0) return $by_prio;
+    $by_pct = ((float)($b['increase_percent'] ?? 0)) <=> ((float)($a['increase_percent'] ?? 0));
+    if ($by_pct !== 0) return $by_pct;
+   }
+   return ((int)($a['term_id'] ?? 0)) <=> ((int)($b['term_id'] ?? 0));
+  });
+  return $rules[0] ?? null;
+ }
+}
+
 // The public indicative price badge is a read-only presentation provider.
 // Do not load financial booking/supplier mutation adapters for tenant sites.
 $mad4b_public_price_commerce=defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED===true;
@@ -120,7 +160,7 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
    $tid = (int)($r['term_id'] ?? 0);
    $pct = $r['increase_percent'] ?? null;
    if ($tid > 0 && !empty($r['enabled']) && is_numeric($pct) && (float)$pct >= 0 && (float)$pct <= 300) {
-    $rules_by_term[$tid] = ['term_id' => $tid, 'increase_percent' => (float)$pct, 'label' => (string)($r['label'] ?? '')];
+    $rules_by_term[$tid] = ['term_id' => $tid, 'increase_percent' => (float)$pct, 'priority' => (int)($r['priority'] ?? 0), 'label' => (string)($r['label'] ?? '')];
    }
   }
   if ($rules_by_term) {
@@ -140,8 +180,9 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
      }
     }
    }
-   if (count($matched) === 1) {
-    $rule = reset($matched);
+   $conflict_mode = (string)($dim_opt['conflict_mode'] ?? 'priority_then_max');
+   $rule = mad4b_resolve_dimension_rule_v1($matched, 'tour-types', $conflict_mode);
+   if (is_array($rule)) {
     $selling = round($selling * (1 + $rule['increase_percent'] / 100), 2);
     $dimensions['tour_type'] = $rule + ['price_after' => $selling];
    }

@@ -404,6 +404,9 @@ final class MAD4B_Tour_Story_Gallery_V1 {
    // A previously copied foreign gallery must remain available for recovery,
    // but should not automatically be promoted as this tour's photo story.
    $source_url=$tour_gallery_urls[$index]??'';
+   if($source_url===''||ctype_digit($source_url)){
+    $source_url=(string)wp_get_attachment_url((int)$aid);
+   }
    $site_host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));
    $origin_host=strtolower((string)wp_parse_url($source_url,PHP_URL_HOST));
    if($origin_host!==$site_host){$foreign_tour_gallery++;continue;}
@@ -580,7 +583,7 @@ final class MAD4B_Tour_Story_Gallery_V1 {
   if(!is_singular('tours-and-activities'))return;
   $post=get_queried_object_id();$data=self::build($post);
   if(empty($data['sections']))return;
-  $url=plugins_url('assets/',__FILE__);
+  $url=content_url('/mu-plugins/assets/');
   wp_enqueue_style('mad4b-tour-story-gallery',$url.'mad4b-tour-story-gallery.css',[],'1.0.0');
   wp_enqueue_script('mad4b-tour-story-gallery',$url.'mad4b-tour-story-gallery.1.2.0-20261111.js',[],'1.2.0',true);
   wp_add_inline_script('mad4b-tour-story-gallery','window.MAD4B_TOUR_STORY_GALLERY='.wp_json_encode($data,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_UNESCAPED_SLASHES).';','before');
