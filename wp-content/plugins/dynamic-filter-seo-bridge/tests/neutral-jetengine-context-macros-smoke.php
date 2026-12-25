@@ -54,7 +54,7 @@ namespace {
  [,$list2]=run_macros(['active'=>false,'in_scope'=>true,'runtime_ready'=>true,'filters'=>[]],[]);
  check(call_user_func($list2['dfsb_filter_context_value']['cb'],['field'=>'title','fallback'=>'Tours & Activities'])==='Tours & Activities','cleared state restores fallback');
  check(call_user_func($list2['dfsb_filter_result_summary']['cb'],['fallback'=>'All tours'])==='All tours','cleared summary restores fallback');
- check(!isset($list2['etg_filter_context_value'],$list2['etg_filter_result_summary']),'strictly neutral dfsb_ tags only');
+ check(count(array_filter(array_keys($list2),static function($k){return strpos($k,'dfsb_')!==0&&preg_match('/_filter_(?:context_value|result_summary)$/',$k);}))===0,'strictly neutral dfsb_ tags only');
 
  echo 'DFSB_NEUTRAL_JETENGINE_CONTEXT_MACROS: PASS'.PHP_EOL;
 }

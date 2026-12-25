@@ -1,6 +1,8 @@
 <?php
 namespace DynamicFilterSEOBridge\Diagnostics;
 
+use DynamicFilterSEOBridge\Config\Configuration;
+
 use DynamicFilterSEOBridge\Config\ProfileRegistry;
 
 defined('ABSPATH') || exit;
@@ -42,7 +44,7 @@ final class DynamicTaxonomyDiscovery {
         if (!function_exists('add_action') || !function_exists('add_filter')) {
             return;
         }
-        add_filter('etg_filter_seo_allowed_taxonomies', function ($allowed) use ($profiles) {
+        add_filter('dfsb_filter_seo_allowed_taxonomies', function ($allowed) use ($profiles) {
             $base = is_array($allowed) ? $allowed : array();
             $discovered = self::cachedTaxonomies($profiles->all());
             if (!$discovered) {
@@ -65,7 +67,7 @@ final class DynamicTaxonomyDiscovery {
             add_action($hook, static function ($first = '') use ($hook): void {
                 if (in_array($hook, array('updated_option', 'added_option'), true)) {
                     $option = is_string($first) ? $first : '';
-                    if (!in_array($option, array('dfsb_settings', 'etg_dfsb_settings'), true)) {
+                    if (!in_array($option, array(Configuration::NEUTRAL_OPTION_NAME, Configuration::OPTION_NAME), true)) {
                         return;
                     }
                 }
