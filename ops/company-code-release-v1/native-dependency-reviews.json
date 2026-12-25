@@ -654,6 +654,13 @@
       "tests/mad4b-uael-home-selective-hermetic.php"
     ]
   },
+  "3db685f5442724e2a9998dbfe4fb83c89ed7893c46d55486873f1b038e870588": {
+    "reason": "Reviewed mad4b_tour_cost_sheet_sync_v1::sync_tour pricing source-mode guard in PR #1339 (commit bfb0fc2c). Honors mad4b_pricing_source_mode_v1 precedence (post > term > cpt > default_mode) so internal_wp tours are never overwritten by external Google Sheet sync. CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
+    ]
+  },
   "3deecef684fada968413c6b12c75dbb40300b87b978fc51cd90d13118042b8b7": {
     "reason": "Subject-specific media pool uses a prepared SELECT, verified local origins and review-only candidates; fixture verifies hint validation and failed-query behavior.",
     "scope": "shared_runtime",
@@ -746,6 +753,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/commerce-composition/tests/advance-receipt-continuity-contract.php"
+    ]
+  },
+  "46d3ef3c17ad284d1fa1ef5e142e4d3b057b08c82befab0a8c42b41fa77aac91": {
+    "reason": "Reviewed mad4b_dynamic_cpt_sheet_sync_v1::sync_cpt pricing source-mode guard in PR #1339 (commit bfb0fc2c). Skips external Google Sheet writes with status skipped_internal_source when mad4b_pricing_source_mode_v1 resolves internal_wp for the post, term, or CPT scope. CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
     ]
   },
   "47c793372c918f66c9fa6b4581ce62958fddc27643015ec19153ebe9f62a059d": {
@@ -1161,6 +1175,13 @@
     "scope": "shared_runtime",
     "tests": [
       "tests/request-lifecycle-source-reconciliation-hermetic.php"
+    ]
+  },
+  "70253cdd4cd3b32cb2b2fde33bd9cc2038aa0f2d53a5efc5549407bcea055e13": {
+    "reason": "Reviewed mad4b_pricing_source_mode_v1::set_mode in PR #1339 (commit bfb0fc2c). Persists hierarchical external_sheet/internal_wp pricing source overrides in mad4b_pricing_source_mode_v1 behind manage_options/REST permission checks with clear audit trail and WP-CLI parity. CI source review only, no live runtime certification.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php"
     ]
   },
   "707acfc79c2d212773b98b141338c4c6e0f6b79eb80f021a56d19c5b9b70216e": {
@@ -1591,7 +1612,7 @@
     "reason": "Reviewed PR #1339 source dependency in wp-content/mu-plugins/mad4b-tour-story-gallery.php (mad4b_tour_story_gallery_v1::build) with classes [configuration, dynamic_dispatch, field_storage, taxonomy, translation]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/source-restoration.json"
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-role-portability-hermetic.php"
     ]
   },
   "9fe5922b62b90368a0febfa9153ad268649ed58cbaba0463921333c9b343ca25": {
@@ -1874,7 +1895,7 @@
     "reason": "Reviewed PR #1339 source dependency in wp-content/mu-plugins/mad4b-tour-story-gallery.php (@file-or-unattributed) with classes [configuration, hook, provider_configuration]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/source-restoration.json"
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-role-portability-hermetic.php"
     ]
   },
   "b4aa5a175cb718952d14cf9fd0d098807b0faba20a0cef98316ba07d976f7bce": {
@@ -2345,7 +2366,7 @@
     "reason": "Reviewed PR #1339 source dependency in wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-story-gallery.php (@file-or-unattributed) with classes [configuration, hook, provider_configuration]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/source-restoration.json"
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-role-portability-hermetic.php"
     ]
   },
   "dde6c6eb007f3c600e22296be0921613765307a12e37232d82463acb1d22dd16": {
@@ -2622,7 +2643,7 @@
     "reason": "Reviewed PR #1339 source dependency in wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/mad4b-tour-story-gallery.php (mad4b_tour_story_gallery_v1::build) with classes [configuration, dynamic_dispatch, field_storage, taxonomy, translation]. Preserves existing capability checks, DB-driven config boundaries, and explicit REST/WP-CLI/cron scopes without introducing unguarded public writes; CI source review only, no live runtime certification.",
     "scope": "shared_runtime",
     "tests": [
-      "wp-content/plugins/mad4b-platform/modules/presentation/tour-sections/source-restoration.json"
+      "wp-content/plugins/mad4b-platform/tests/native-presentation-role-portability-hermetic.php"
     ]
   },
   "f4ab9f8bf7754db86c0d97a7c4b2c2130af74d854cff9f2ac9ea3519064684eb": {
