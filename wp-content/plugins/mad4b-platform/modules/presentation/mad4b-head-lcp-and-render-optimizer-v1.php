@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.5.0
+ * Version: 1.6.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.5.0';
+        public const VERSION = '1.6.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -135,8 +135,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if ($h === 'jet-plugins' || strpos(strtolower($tag), 'jet-plugins') !== false) {
                 return false;
             }
-            // Safe semantic plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|sticky-header|chosen|swiper|jet-search|jet-blog|jet-blocks|jet-tabs|jet-menu|jet-woo|wpml-legacy|wcml)/i', $h . ' ' . $tag)) {
+            // CLS guard: never defer layout/sticky/header/tab/navigation scripts that compute element heights
+            if (preg_match('/(sticky|jsticky|jet-blocks|jet-tabs|jet-search|navigation)/i', $h . ' ' . $tag)) {
+                return false;
+            }
+            // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
@@ -170,11 +174,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          */
         public static function is_semantically_deferrable_css(string $handle, string $href): bool {
             $hay = strtolower($handle . ' ' . $href);
-            // Protected critical paint handles — never auto-defer
+            // Protected critical paint & CLS-sensitive handles — NEVER defer (semantic OR DB override)
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'e-animation',
-                'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
+                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search', 'jet-blocks',
+                'e-animation', 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
+                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
+                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand',
             ];
             foreach ($protected as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -187,14 +194,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'cookie', 'social-share', 'teammember-social', 'fluentform', 'fluent-phone',
                 'mad4b-age-fluent', 'cms-navigation', 'woo-product-grid', 'jet-woo-builder-astra',
                 'jet-blog', 'magnific', 'lightbox', 'datepicker', 'tooltip',
-                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
                 'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
-                'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract', 'listing-card-actions',
-                'city-geometry-parity', 'country-switcher', 'nationality-switcher', 'e-popup',
+                'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
+                'country-switcher', 'nationality-switcher', 'e-popup',
                 'widget-animated-headline', 'widget-call-to-action', 'widget-nested-tabs',
                 'e-shapes', 'e-transitions', 'layout-switcher', 'ajax-loading-state',
-                'archive-editorial', 'unified-date', 'hfe-widget-blockquote', 'hfe-elementor-icons',
-                'uael-nav-menu-icons', 'mad4b-tour-brand', 'recipe-registry', 'field-recipe',
+                'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
+                'recipe-registry', 'field-recipe',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) {
@@ -235,6 +241,19 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         public static function defer_non_critical_styles(string $html, string $handle, string $href, string $media): string {
             if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || $media === 'print') {
                 return $html;
+            }
+            $hay = strtolower($handle . ' ' . $href);
+            $cls_never_defer = [
+                'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
+                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search', 'jet-blocks',
+                'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general',
+                'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
+                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'swiper', 'mad4b-hero',
+            ];
+            foreach ($cls_never_defer as $tok) {
+                if (strpos($hay, $tok) !== false) {
+                    return $html;
+                }
             }
             $explicit = self::defer_css_handles();
             $should_defer = in_array($handle, $explicit, true) || self::is_semantically_deferrable_css($handle, $href);
@@ -292,9 +311,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if (is_array($cfg) && array_key_exists('enabled', $cfg) && !$cfg['enabled']) {
                 return;
             }
-            $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(2, (int) $cfg['skip_top_sections']) : 3;
+            $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(5, (int) $cfg['skip_top_sections']) : 6;
             $nth  = $skip + 1;
-            $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(200, (int) $cfg['intrinsic_height']) : 600;
+            $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
             echo '<style id="mad4b-cv-below-fold-v1">'
                 . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
                 . '[data-elementor-type="footer"]'
