@@ -196,7 +196,7 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
             }
         }
         // 16. Published DFSB rows referencing an inactive destination.
-        if ($has_disc && $has_pub && function_exists('destinations_activation_allowed') && is_object($wpdb) && method_exists($wpdb, 'get_col') && method_exists($wpdb, 'prepare')) {
+        if ($has_disc && $has_pub && (function_exists('destinations_activation_allowed') || function_exists('shared_presentation_native_destination_sale_authorized_v1')) && is_object($wpdb) && method_exists($wpdb, 'get_col') && method_exists($wpdb, 'prepare')) {
             $pub_payloads = $wpdb->get_col($wpdb->prepare(
                 "SELECT d.payload FROM `{$pub_table}` p JOIN `{$disc_table}` d ON d.scope_key = p.scope_key AND d.signature_key = p.signature_key WHERE p.expires_at > %d LIMIT 5000",
                 time()
@@ -233,7 +233,9 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
                         }
                         if ($tid <= 0) continue;
                         if (!array_key_exists($tid, $dest_allowed_cache)) {
-                            $dest_allowed_cache[$tid] = (bool) destinations_activation_allowed($tid);
+                            $act_ok = !function_exists('destinations_activation_allowed') || (bool) destinations_activation_allowed($tid);
+                            $sale_ok = !function_exists('shared_presentation_native_destination_sale_authorized_v1') || (bool) shared_presentation_native_destination_sale_authorized_v1((string) $tid);
+                            $dest_allowed_cache[$tid] = ($act_ok && $sale_ok);
                         }
                         if (!$dest_allowed_cache[$tid]) {
                             $row_has_inactive = true;
@@ -249,7 +251,7 @@ final class MAD4B_SCP_DFSB_Publication_Alerts {
                         7,
                         'dfsb_destination_inactive_in_pub',
                         'high',
-                        sprintf('DFSB published rows reference inactive destination (%d active)', $inactive_pub_rows),
+                        sprintf('DFSB published rows reference inactive/unauthorized destination (%d active)', $inactive_pub_rows),
                         array(
                             'inactive_pub_rows' => $inactive_pub_rows,
                             'checked_pub_rows' => count($pub_payloads),
