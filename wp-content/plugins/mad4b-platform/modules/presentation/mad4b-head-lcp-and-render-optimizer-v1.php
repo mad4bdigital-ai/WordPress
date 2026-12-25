@@ -2,16 +2,17 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.1.0
+ * Version: 1.2.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.1.0';
+        public const VERSION = '1.2.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
+        public const ZERO_CONST_ANIM_OPTION = 'mad4b_perf_disable_grid_invisible_v1';
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -121,12 +122,73 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return array_values(array_unique(array_filter(array_map('strval', $opt))));
         }
 
+        /**
+         * Zero-constant semantic classifier: auto-identifies non-ATF / interaction-only stylesheets
+         * across any WordPress site without requiring hardcoded site-specific handle lists.
+         */
+        public static function is_semantically_deferrable_css(string $handle, string $href): bool {
+            $hay = strtolower($handle . ' ' . $href);
+            // Protected critical paint handles — never auto-defer
+            $protected = [
+                'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
+                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'e-animation',
+                'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile', 'elementor-gf-',
+            ];
+            foreach ($protected as $tok) {
+                if (strpos($hay, $tok) !== false) {
+                    return false;
+                }
+            }
+            // Safe interaction-only / below-the-fold semantic patterns
+            $deferrable = [
+                'flatpickr', 'chosen', 'select2', 'mad4b-footer', 'consent-gateway',
+                'cookie', 'social-share', 'teammember-social', 'fluentform', 'fluent-phone',
+                'mad4b-age-fluent', 'cms-navigation', 'woo-product-grid', 'jet-woo-builder-astra',
+                'jet-blog', 'magnific', 'lightbox', 'datepicker', 'tooltip',
+            ];
+            foreach ($deferrable as $tok) {
+                if (strpos($hay, $tok) !== false) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Zero-constant Elementor entrance-animation guard: prevents listing grids and
+         * headings on public front pages from rendering with elementor-invisible / visibility:hidden.
+         */
+        public static function strip_blocking_entrance_animation($element): void {
+            if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || !is_object($element)) {
+                return;
+            }
+            if (function_exists('get_option') && get_option(self::ZERO_CONST_ANIM_OPTION, 'on') !== 'on') {
+                return;
+            }
+            if (!self::is_localized_front_page()) {
+                return;
+            }
+            if (!method_exists($element, 'get_name') || !method_exists($element, 'get_settings') || !method_exists($element, 'remove_render_attribute')) {
+                return;
+            }
+            $name = (string) $element->get_name();
+            if (!in_array($name, ['jet-listing-grid', 'loop-grid', 'posts', 'heading'], true)) {
+                return;
+            }
+            $anim = (string) $element->get_settings('_animation');
+            if ($anim !== '' && $anim !== 'none') {
+                $element->remove_render_attribute('_wrapper', 'class', 'elementor-invisible');
+                $element->remove_render_attribute('_wrapper', 'class', 'animated-slow');
+            }
+        }
+
         public static function defer_non_critical_styles(string $html, string $handle, string $href, string $media): string {
             if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || $media === 'print') {
                 return $html;
             }
-            $handles = self::defer_css_handles();
-            if (!$handles || !in_array($handle, $handles, true)) {
+            $explicit = self::defer_css_handles();
+            $should_defer = in_array($handle, $explicit, true) || self::is_semantically_deferrable_css($handle, $href);
+            if (!$should_defer) {
                 return $html;
             }
             if (stripos($html, 'onload=') !== false) {
@@ -157,6 +219,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
+            add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
         }
     }
 
