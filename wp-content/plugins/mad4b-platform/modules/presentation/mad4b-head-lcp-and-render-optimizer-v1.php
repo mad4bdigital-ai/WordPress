@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.4.0
+ * Version: 1.5.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.4.0';
+        public const VERSION = '1.5.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -100,14 +100,52 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return array_values(array_unique(array_filter(array_map('strval', $opt))));
         }
 
+        /**
+         * Returns true when a frontend script is safe to defer without blocking HTML parsing.
+         * Defer preserves strict document execution order after parse completes.
+         */
+        public static function is_semantically_deferrable_script(string $handle, string $tag): bool {
+            if (in_array($handle, self::defer_handles(), true)) {
+                return true;
+            }
+            $h = strtolower($handle);
+            // Critical core/bootstrap scripts stay synchronous to preserve inline dependent snippets
+            $protected = [
+                'jquery', 'jquery-core', 'jquery-migrate',
+                'wp-hooks', 'wp-i18n',
+                'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend',
+                'astra-theme-js',
+            ];
+            if (in_array($h, $protected, true)) {
+                return false;
+            }
+            // Protect any consent/privacy gate or header preference script
+            if (preg_match('/(consent|privacy|cookie|header-context|header-market|preferences)/i', $h . ' ' . $tag)) {
+                return false;
+            }
+            // Only defer classic external scripts from plugins/mu-plugins/theme (skip inline/module)
+            if (stripos($tag, 'src=') === false || stripos($tag, 'type="module"') !== false || stripos($tag, "type='module'") !== false) {
+                return false;
+            }
+            // Skip known non-deferrable jQuery UI core/widget if inline code depends on it immediately
+            if (strpos($h, 'jquery-ui-') === 0) {
+                return false;
+            }
+            // Safe semantic plugin/UI/attribution/bridge/footer/accessibility scripts
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|sticky-header|chosen|swiper|jet-search|jet-blog|jet-blocks|jet-tabs|jet-menu|jet-woo|wpml-legacy|wcml)/i', $h . ' ' . $tag)) {
+                return true;
+            }
+            return false;
+        }
+
         public static function add_defer_to_non_critical_scripts(string $tag, string $handle): string {
             if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
                 return $tag;
             }
-            if (!in_array($handle, self::defer_handles(), true)) {
+            if (preg_match('/\s(defer|async)\b/i', $tag)) {
                 return $tag;
             }
-            if (preg_match('/\s(defer|async)\b/i', $tag)) {
+            if (!self::is_semantically_deferrable_script($handle, $tag)) {
                 return $tag;
             }
             return (string) preg_replace('/<script\b/i', '<script defer', $tag, 1);
