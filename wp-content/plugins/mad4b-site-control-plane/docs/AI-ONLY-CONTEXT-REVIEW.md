@@ -18,7 +18,7 @@
 
 The AI review worker is no longer intrinsically restricted to `WP_ENVIRONMENT_TYPE=local`. Local's existing `MAD4B_LOCAL_CLIENT_SITE_UUID` and managed vault remain backward-compatible. For Staging or Production, an operator must explicitly configure **all** of the following in the site's trusted server configuration:
 
-- `MAD4B_AI_REVIEW_CROSS_ENV_ENABLED` must be boolean `true`.
+- Database option `mad4b_scp_ai_review_cross_env_v1` (`enabled: true`, dynamic `site_uuid` fallback to `MAD4B_SCP_Site_Profile::site_uuid()`), OR optional `wp-config.php` fallback `MAD4B_AI_REVIEW_CROSS_ENV_ENABLED` (`true`).
 - `MAD4B_AI_REVIEW_SITE_UUID` must equal the enrolled canonical Site Profile UUID.
 - The canonical site URL must use HTTPS, with TLS correctly reported on inbound REST requests.
 - `MAD4B_AI_REVIEW_VAULT_PATH` must reference `ai-only-review.json` inside a non-public, restricted vault directory; the file must be owner-only (0600).

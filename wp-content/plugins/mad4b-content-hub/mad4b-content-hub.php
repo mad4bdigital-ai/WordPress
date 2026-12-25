@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Shared Content Hub (Central Controller)
  * Description: Central-only candidate discovery and cost-safe tenant pricing simulation.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Author: MAD4B
  */
 defined('ABSPATH') || exit;
@@ -54,7 +54,8 @@ final class MAD4B_Content_Hub {
         // A runtime environment label is metadata, not central identity.
         // Require the independent controller identity plus a currently
         // authority-ready enrolled Site Profile and exact origin instead.
-        if(getenv('MAD4B_CENTRAL_HUB_ENABLED')!=='1'
+        $hub_cfg=function_exists('get_option')?get_option('mad4b_central_hub_config_v1',array()):array();
+        if(getenv('MAD4B_CENTRAL_HUB_ENABLED')!=='1' && !(is_array($hub_cfg)&&!empty($hub_cfg['enabled']))
             || !class_exists('MAD4B_SCP_Site_Profile'))return false;
         $p=MAD4B_SCP_Site_Profile::status();
         $path='/run/secrets/mad4b-hub-central-identity';

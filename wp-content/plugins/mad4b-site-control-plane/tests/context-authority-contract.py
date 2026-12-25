@@ -131,7 +131,7 @@ require(authority, "'human_and_ai'", "additive Human + AI review mode")
 require(authority, "mad4b_context_ai_review_confirmation_required", "explicit AI review delegation confirmation")
 require(authority, "mad4b_context_ai_review_governance_mutation_forbidden", "AI governance metadata mutation denial")
 require(authority, "mad4b_context_ai_review_site_scope_required", "verified environment-neutral AI review scope boundary")
-require(authority, "MAD4B_AI_REVIEW_CROSS_ENV_ENABLED", "explicit cross-environment AI review opt-in")
+require(authority, "MAD4B_SCP_AI_Only_Local_Activation::site_bound()", "delegated cross-environment AI review site binding")
 require(authority, "MAD4B_SCP_AI_Only_Local_Activation::site_bound()", "exact enrolled site binding for Production review")
 require(ai_review_runtime, "Production with Staging-only exact grant must remain blocked.", "cross-environment grant negative test")
 require(authority, "mad4b_context_ai_review_agent_not_profile_owned", "AI review canonical Site Profile agent boundary")
@@ -827,3 +827,12 @@ transaction_fault_runtime = root / "tests/content-job-transaction-fault-runtime.
 subprocess.run(["php", str(transaction_fault_runtime)], check=True)
 
 print("mad4b.site-control-plane.context-authority-contract.v73: PASS")
+
+# DB-driven cross-env AI review opt-in (with optional constant fallback)
+import os as _os
+_base_dir = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+for _rel in ("includes/class-mad4b-scp-ai-only-local-activation.php", "includes/class-mad4b-scp-ai-only-early-auth-guard.php"):
+    _src = open(_os.path.join(_base_dir, _rel), encoding="utf-8").read()
+    require(_src, "mad4b_scp_ai_review_cross_env_v1", f"DB-driven cross-env option in {_rel}")
+    require(_src, "MAD4B_AI_REVIEW_CROSS_ENV_ENABLED", f"optional constant fallback in {_rel}")
+print("mad4b.site-control-plane.cross-env-db-option-contract: PASS")

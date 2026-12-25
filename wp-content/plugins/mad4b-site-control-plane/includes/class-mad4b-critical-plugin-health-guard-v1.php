@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.1.0';
+        public const VERSION = '1.3.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -108,16 +108,232 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             return $alerts;
         }
 
+
+        /**
+         * Evaluate cache coherence state strictly read-only.
+         *
+         * Detects:
+         * - litespeed-cache active on Nginx (causes private Cache-Control & header bloat)
+         * - litespeed-cache inactive on LiteSpeed (causes 10-20s uncached TTFB)
+         * - Abnormal cache-ttl_pub / cache-ttl_frontpage (>30d typo or <60s)
+         * - Missing object-cache.php drop-in when WP_CACHE + object cache are enabled
+         * - Unverified edge isolation guard (intentional private header on LiteSpeed)
+         *
+         * @param array<int,string>|null      $active_plugins Optional active plugin slugs.
+         * @param callable(string):bool|null  $file_exists_fn Optional plugin file predicate.
+         * @param array<string,mixed>|null    $context        Optional server/option overrides for testing.
+         * @return array<int,array<string,mixed>>
+         */
+        public static function collect_cache_alerts(?array $active_plugins = null, ?callable $file_exists_fn = null, ?array $context = null): array
+        {
+            if ($active_plugins === null) {
+                $raw = function_exists('get_option') ? get_option('active_plugins', []) : [];
+                $active_plugins = is_array($raw) ? $raw : [];
+            }
+            $active_map = [];
+            foreach ($active_plugins as $slug) {
+                if (is_string($slug) && $slug !== '') {
+                    $active_map[$slug] = true;
+                }
+            }
+
+            $plugin_dir = defined('WP_PLUGIN_DIR') ? rtrim((string) WP_PLUGIN_DIR, '/') : '';
+            $exists = $file_exists_fn ?? static function (string $slug) use ($plugin_dir): bool {
+                return $plugin_dir === '' ? true : file_exists($plugin_dir . '/' . ltrim($slug, '/'));
+            };
+
+            $server_sw = isset($context['server_software'])
+                ? strtolower((string) $context['server_software'])
+                : strtolower((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+            $is_nginx = strpos($server_sw, 'nginx') !== false && strpos($server_sw, 'litespeed') === false;
+            $is_litespeed = strpos($server_sw, 'litespeed') !== false;
+
+            $ls_slug = 'litespeed-cache/litespeed-cache.php';
+            $ls_active = !empty($active_map[$ls_slug]);
+            $ls_present = (bool) $exists($ls_slug);
+
+            $get_opt = isset($context['get_option']) && is_callable($context['get_option'])
+                ? $context['get_option']
+                : static function (string $key, $default = null) {
+                    return function_exists('get_option') ? get_option($key, $default) : $default;
+                };
+
+            $site = function_exists('home_url') ? (string) home_url('/') : '';
+            $alerts = [];
+
+            if ($ls_active && $is_nginx) {
+                $alerts[] = [
+                    'source'       => self::ALERT_SOURCE,
+                    'code'         => 'cache_litespeed_active_on_nginx',
+                    'severity'     => 'warning',
+                    'plugin_slug'  => $ls_slug,
+                    'plugin_label' => 'LiteSpeed Cache',
+                    'site'         => $site,
+                    'impact'       => 'Triggers LITESPEED_ON on Nginx FastCGI, forcing private Cache-Control and emitting redundant X-LiteSpeed-* headers.',
+                    'remediation'  => 'Deactivate litespeed-cache on Nginx origins; rely on Nginx FastCGI cache and mad4b-cache-lifecycle.',
+                ];
+            }
+
+            if (!$ls_active && $ls_present && $is_litespeed) {
+                $alerts[] = [
+                    'source'       => self::ALERT_SOURCE,
+                    'code'         => 'cache_litespeed_inactive_on_litespeed',
+                    'severity'     => 'critical',
+                    'plugin_slug'  => $ls_slug,
+                    'plugin_label' => 'LiteSpeed Cache',
+                    'site'         => $site,
+                    'impact'       => 'Origin page cache is disabled on LiteSpeed, causing severe TTFB spikes (10-20s uncached renders).',
+                    'remediation'  => 'Activate litespeed-cache, set cache-ttl_pub/frontpage to 604800, and purge all caches.',
+                ];
+            }
+
+            foreach (['litespeed.conf.cache-ttl_pub', 'litespeed.conf.cache-ttl_frontpage'] as $ttl_key) {
+                $raw_ttl = $get_opt($ttl_key, null);
+                if ($raw_ttl !== null && $raw_ttl !== '' && is_numeric($raw_ttl)) {
+                    $ttl = (int) $raw_ttl;
+                    if ($ttl > 2592000 || ($ttl > 0 && $ttl < 60)) {
+                        $alerts[] = [
+                            'source'       => self::ALERT_SOURCE,
+                            'code'         => 'cache_ttl_out_of_bounds',
+                            'severity'     => 'warning',
+                            'option_name'  => $ttl_key,
+                            'option_value' => $ttl,
+                            'site'         => $site,
+                            'impact'       => sprintf('Option %s=%d is outside safe bounds (60..2592000s), risking stale pages or cache thrashing.', $ttl_key, $ttl),
+                            'remediation'  => sprintf('Set %s to 604800 (7 days) unless an explicit override is documented.', $ttl_key),
+                        ];
+                    }
+                }
+            }
+
+            $wp_cache_on = isset($context['wp_cache']) ? (bool) $context['wp_cache'] : (defined('WP_CACHE') && WP_CACHE);
+            $obj_enabled = in_array((string) $get_opt('litespeed.conf.object', '0'), ['1', 'true'], true);
+            $dropin_present = isset($context['object_cache_dropin'])
+                ? (bool) $context['object_cache_dropin']
+                : (defined('WP_CONTENT_DIR') && is_file(rtrim((string) WP_CONTENT_DIR, '/') . '/object-cache.php'));
+
+            if ($wp_cache_on && $obj_enabled && !$dropin_present) {
+                $alerts[] = [
+                    'source'       => self::ALERT_SOURCE,
+                    'code'         => 'cache_object_dropin_missing',
+                    'severity'     => 'warning',
+                    'site'         => $site,
+                    'impact'       => 'WP_CACHE and litespeed.conf.object are enabled, but wp-content/object-cache.php is missing.',
+                    'remediation'  => 'Deploy the object-cache.php drop-in or disable litespeed.conf.object.',
+                ];
+            }
+
+            $edge_iso = $get_opt('mad4b_cache_lifecycle_edge_isolation_verified_v1', false);
+            if ($ls_active && $is_litespeed && $edge_iso !== true) {
+                $alerts[] = [
+                    'source'       => self::ALERT_SOURCE,
+                    'code'         => 'cache_edge_isolation_unverified',
+                    'severity'     => 'info',
+                    'option_name'  => 'mad4b_cache_lifecycle_edge_isolation_verified_v1',
+                    'site'         => $site,
+                    'impact'       => 'Origin LiteSpeed cache is active, while CDN edge receives private, max-age=0 to prevent currency/nationality leaks.',
+                    'remediation'  => 'Keep false until CDN Cache-Vary/edge key isolation for currency and nationality cookies is verified.',
+                ];
+            }
+
+            return $alerts;
+        }
+
         /**
          * Append discovered critical-plugin alerts to Mad4b Site Control Plane alerts list.
          *
          * @param mixed $existing
          * @return array<int,array<string,mixed>>
          */
+        
+        /**
+         * Collect read-only CSS unification and Elementor ownership alerts for Control Plane awareness.
+         *
+         * @param array<int,string>|null $active_plugins
+         * @param array<string,mixed>|null $context
+         * @return array<int,array<string,mixed>>
+         */
+        public static function collect_css_unification_alerts(?array $active_plugins = null, ?array $context = null): array
+        {
+            $alerts = [];
+            $ctx = is_array($context) ? $context : [];
+            $get_opt = isset($ctx['get_option']) && is_callable($ctx['get_option'])
+                ? $ctx['get_option']
+                : static function (string $name, $default = false) {
+                    return function_exists('get_option') ? get_option($name, $default) : $default;
+                };
+            $server = isset($ctx['server']) ? strtolower((string) $ctx['server']) : strtolower((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+            $is_nginx = strpos($server, 'nginx') !== false;
+            $active = $active_plugins;
+            if ($active === null) {
+                $raw = $get_opt('active_plugins', []);
+                $active = is_array($raw) ? array_map('strval', $raw) : [];
+            }
+            $has_plugin = static function (string $needle) use ($active): bool {
+                foreach ($active as $slug) {
+                    if (strpos($slug, $needle) !== false) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            $policy = $get_opt('mad4b_css_unification_policy_v1', null);
+            if (!is_array($policy)) {
+                $alerts[] = [
+                    'code'        => 'css_unification_policy_unconfigured',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Configure brand CSS unification policy under Settings > MAD4B CSS Unification.',
+                ];
+                return $alerts;
+            }
+            if (empty($policy['enabled'])) {
+                $alerts[] = [
+                    'code'        => 'css_unification_layer_disabled',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Enable the brand CSS unification layer under Settings > MAD4B CSS Unification.',
+                ];
+            }
+            if ($has_plugin('header-footer-elementor/') && empty($policy['dequeue_stale_hfe_elementor_overrides'])) {
+                $alerts[] = [
+                    'code'        => 'css_hfe_override_unprotected',
+                    'severity'    => 'warning',
+                    'option_name' => 'mad4b_css_unification_policy_v1',
+                    'remediation' => 'Enable dequeue_stale_hfe_elementor_overrides to prevent HFE 3.x CSS from overriding Elementor 4.x.',
+                ];
+            }
+            if ($is_nginx && (int) $get_opt('litespeed.conf.optm-css_comb', 0) === 1) {
+                $alerts[] = [
+                    'code'        => 'css_stale_litespeed_combine_on_nginx',
+                    'severity'    => 'warning',
+                    'option_name' => 'litespeed.conf.optm-css_comb',
+                    'remediation' => 'Set litespeed.conf.optm-css_comb to 0 on Nginx origins.',
+                ];
+            }
+            if ($has_plugin('elementor/')) {
+                $kit_id = (int) $get_opt('elementor_active_kit', 0);
+                if ($kit_id > 0 && function_exists('wp_upload_dir')) {
+                    $uploads = wp_upload_dir();
+                    $kit_file = rtrim((string) ($uploads['basedir'] ?? ''), '/') . '/elementor/css/post-' . $kit_id . '.css';
+                    if (!file_exists($kit_file) || (int) filesize($kit_file) <= 0) {
+                        $alerts[] = [
+                            'code'        => 'css_elementor_kit_missing_or_empty',
+                            'severity'    => 'critical',
+                            'kit_id'      => $kit_id,
+                            'remediation' => 'Regenerate Elementor CSS files so post-' . $kit_id . '.css exists and is non-empty.',
+                        ];
+                    }
+                }
+            }
+            return $alerts;
+        }
+
         public static function merge_control_plane_alerts($existing): array
         {
             $list = is_array($existing) ? $existing : [];
-            $alerts = self::collect_alerts();
+            $alerts = array_merge(self::collect_alerts(), self::collect_cache_alerts(), self::collect_css_unification_alerts());
             if (!$alerts) {
                 return $list;
             }
@@ -153,8 +369,11 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
 
         public static function audit_payload(): array
         {
-            $alerts = self::collect_alerts();
-            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'alerts' => $alerts];
+            $plugin_alerts = self::collect_alerts();
+            $cache_alerts = self::collect_cache_alerts();
+            $css_alerts = self::collect_css_unification_alerts();
+            $alerts = array_merge($plugin_alerts, $cache_alerts);
+            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'alerts' => $alerts];
         }
 
         public static function register_rest_routes(): void
