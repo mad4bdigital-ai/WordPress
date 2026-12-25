@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.7.0';
+        public const VERSION = '1.8.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -559,6 +559,63 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                         'count'    => $oversized_count,
                     ];
                 }
+            }
+
+
+            // 1. ATF inline CSS budget guard (prevents Style & Layout bloat on mobile 4x CPU)
+            if (function_exists('get_option')) {
+                $atf_policy = get_option('mad4b_atf_css_policy_v1', null);
+                if (is_array($atf_policy) && !empty($atf_policy['enabled'])) {
+                    $max_total = isset($atf_policy['max_total_bytes']) ? (int) $atf_policy['max_total_bytes'] : 0;
+                    if ($max_total === 0 || $max_total > 260000) {
+                        $alerts[] = [
+                            'code'     => 'atf_inline_css_bloat',
+                            'severity' => 'warning',
+                            'message'  => 'mad4b_atf_css_policy_v1 max_total_bytes is unbounded or >260 KiB, risking mobile Style & Layout regression.',
+                            'value'    => $max_total,
+                        ];
+                    }
+                }
+            }
+
+            // 2. Served WebP twin size guard (>260 KiB indicates unresized huge photo)
+            if (function_exists('wp_upload_dir')) {
+                $ud = wp_upload_dir();
+                $basedir = is_array($ud) && !empty($ud['basedir']) ? rtrim((string) $ud['basedir'], '/') : '';
+                if ($basedir !== '') {
+                    $webpc_dir = dirname($basedir) . '/uploads-webpc/uploads';
+                    $huge_webp = 0;
+                    if (is_dir($webpc_dir)) {
+                        $ym = gmdate('Y/m');
+                        $scan_dir = $webpc_dir . '/' . $ym;
+                        if (is_dir($scan_dir)) {
+                            foreach (@scandir($scan_dir) ?: [] as $fn) {
+                                if ($fn === '.' || $fn === '..' || substr($fn, -5) !== '.webp') continue;
+                                $fp = $scan_dir . '/' . $fn;
+                                if (is_file($fp) && @filesize($fp) > 266240) {
+                                    $huge_webp++;
+                                }
+                            }
+                        }
+                    }
+                    if ($huge_webp > 0) {
+                        $alerts[] = [
+                            'code'     => 'oversized_webp_twin_media',
+                            'severity' => 'info',
+                            'message'  => 'Served WebP twins (>260 KiB) found in current month uploads-webpc; resize to max 1200px and re-encode.',
+                            'count'    => $huge_webp,
+                        ];
+                    }
+                }
+            }
+
+            // 3. Carousel ARIA normalizer presence guard (W3C ul[role=presentation] + div[role=region])
+            if (class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1') && !method_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', 'emit_carousel_aria_normalizer')) {
+                $alerts[] = [
+                    'code'     => 'carousel_aria_normalizer_missing',
+                    'severity' => 'warning',
+                    'message'  => 'MAD4B_Head_LCP_And_Render_Optimizer_V1 lacks emit_carousel_aria_normalizer for Swiper ARIA tree validity.',
+                ];
             }
 
             return $alerts;
