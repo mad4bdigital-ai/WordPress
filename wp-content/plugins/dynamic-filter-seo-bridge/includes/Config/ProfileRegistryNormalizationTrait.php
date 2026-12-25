@@ -51,7 +51,7 @@ trait ProfileRegistryNormalizationTrait {
 			'result_count_parity_verified'=>$this->boolValue($publication['result_count_parity_verified']??false),
 			'result_count_parity_evidence_id'=>$this->evidenceId($publication['result_count_parity_evidence_id']??''),
 			'max_preview_urls'=>$this->boundedInt($publication['max_preview_urls']??50,1,100),
-			'max_publication_urls'=>$this->boundedInt($publication['max_publication_urls']??100,1,500),
+			'max_publication_urls'=>$this->boundedInt($publication['max_publication_urls']??100,1,50000),
 		);
 		if(!empty($out['inherit_global_defaults'])){$out=$this->applyGlobalDefaults($out);}
 		$out=$this->filterAllowedTaxonomySets($out);return $out;
