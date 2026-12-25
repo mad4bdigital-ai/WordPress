@@ -32,7 +32,8 @@ final class PublicationSitemapRegistrar {
         // can connect unlike object types, so unknown dependencies stay global.
         foreach(['jet-engine/relation/update/after','jet-engine/relation/delete/after','jet-engine/relation/update-all-meta/after','jet-engine/relations/before-relation-delete'] as $hook)
             add_action($hook,array($this,'invalidate'),20,0);
-		foreach(array('created_term','delete_term','added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
+		foreach(array('created_term','delete_term') as $hook){add_action($hook,array($this,'invalidate'),20,10);}
+		foreach(array('added_term_meta','updated_term_meta','deleted_term_meta') as $hook){add_action($hook,array($this,'termMetaChanged'),20,3);}
 		add_action('update_option_'.Configuration::OPTION_NAME,array($this,'invalidate'),20,3);
 	}
     public function beforeTermEdit($termId,$taxonomy):void{
@@ -74,8 +75,25 @@ final class PublicationSitemapRegistrar {
         if($before->post_type!==$after->post_type)$this->invalidatePostTypes([(string)$before->post_type,(string)$after->post_type]);
     }
     public function objectTermsChanged($objectId):void{$this->postChanged($objectId);}
+    private static function isIgnorableMetaKey($key):bool{
+        if(!is_string($key)||$key==='')return false;
+        if(in_array($key,[
+            '_edit_lock','_edit_last','_encloseme','_pingme','_wp_old_date',
+            '_wp_trash_meta_time','_wp_trash_meta_status',
+            '_elementor_element_cache','_elementor_css','_elementor_page_assets',
+            'rank_math_internal_links_processed','rank_math_analytic_object_id','rank_math_seo_score',
+        ],true))return true;
+        foreach(['_oembed_','_transient_','_site_transient_'] as $prefix){
+            if(strpos($key,$prefix)===0)return true;
+        }
+        return false;
+    }
+    public function termMetaChanged($metaId,$termId,$key):void{
+        if(self::isIgnorableMetaKey($key))return;
+        $this->invalidate();
+    }
     public function postMetaChanged($metaId,$postId,$key):void{
-        if(in_array($key,['_edit_lock','_edit_last'],true))return;
+        if(self::isIgnorableMetaKey($key))return;
         // A metadata hook may run inside the caller's database transaction.
         // Do not delete publication or Rank Math storage from that save stack.
         // Preserve conservative dependency coverage, coalesced per request.
