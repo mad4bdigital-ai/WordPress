@@ -318,3 +318,28 @@ if ( ! class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
 
 	MAD4B_Dynamic_CPT_Sheet_Sync_V1::init();
 }
+
+if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( 'MAD4B_Dynamic_CPT_Sheet_Sync_V1', false ) ) {
+	WP_CLI::add_command(
+		'mad4b dynamic-cpt-sync',
+		function ( $args, $assoc_args ) {
+			$sub = isset( $args[0] ) ? strtolower( (string) $args[0] ) : 'status';
+			if ( 'apply' === $sub ) {
+				$cpt   = isset( $assoc_args['cpt'] ) ? sanitize_key( (string) $assoc_args['cpt'] ) : '';
+				$force = isset( $assoc_args['force'] );
+				$res   = '' !== $cpt
+					? MAD4B_Dynamic_CPT_Sheet_Sync_V1::sync_cpt( $cpt, $force )
+					: MAD4B_Dynamic_CPT_Sheet_Sync_V1::sync_all_registered( $force );
+				WP_CLI::line( wp_json_encode( $res ) );
+				return;
+			}
+			$out = array(
+				'provider_available' => MAD4B_Dynamic_CPT_Sheet_Sync_V1::provider_available(),
+				'registered_cpts'    => array_keys( MAD4B_Dynamic_CPT_Sheet_Sync_V1::get_registered_cpts() ),
+				'cron_enabled'       => (bool) get_option( MAD4B_Dynamic_CPT_Sheet_Sync_V1::CRON_ENABLED_OPTION, false ),
+				'last_reports'       => get_option( MAD4B_Dynamic_CPT_Sheet_Sync_V1::REPORT_OPTION, array() ),
+			);
+			WP_CLI::line( wp_json_encode( $out ) );
+		}
+	);
+}

@@ -12,14 +12,20 @@ on:
     branches:
       - master
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   coverage-guard:
     name: MCP Control Plane Coverage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify MCP Control Plane option coverage
+      - name: Verify MCP, REST, WP-CLI, Admin & Cron coverage
         run: python3 tools/audit_mcp_skills_coverage.py
