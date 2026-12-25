@@ -213,20 +213,75 @@ final class MAD4B_Dynamic_Dimensions_V1 {
     }
     public static function page() {
         if (!current_user_can('commerce_manage_pricing')) wp_die('Pricing permission required');
+        $notice = '';
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mad4b_dd_nonce'])
+            && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_dd_nonce'])), 'mad4b_dd_save')) {
+            $opt = get_option(self::OPT, []);
+            if (is_array($opt)) {
+                $cm = sanitize_key(wp_unslash($_POST['dd_conflict_mode'] ?? 'priority_then_max'));
+                if (in_array($cm, ['priority_then_max', 'max_margin', 'strict'], true)) {
+                    $opt['conflict_mode'] = $cm;
+                }
+                $in_prio = isset($_POST['dd_priority']) && is_array($_POST['dd_priority']) ? wp_unslash($_POST['dd_priority']) : [];
+                $in_pct  = isset($_POST['dd_percent']) && is_array($_POST['dd_percent']) ? wp_unslash($_POST['dd_percent']) : [];
+                $in_en   = isset($_POST['dd_enabled']) && is_array($_POST['dd_enabled']) ? wp_unslash($_POST['dd_enabled']) : [];
+                if (!empty($opt['rules']) && is_array($opt['rules'])) {
+                    foreach ($opt['rules'] as $idx => $rule) {
+                        if (!is_array($rule)) continue;
+                        $tid = (string)((int)($rule['term_id'] ?? 0));
+                        if (isset($in_prio[$tid])) $opt['rules'][$idx]['priority'] = (int)$in_prio[$tid];
+                        if (isset($in_pct[$tid]) && is_numeric($in_pct[$tid])) $opt['rules'][$idx]['increase_percent'] = max(0.0, min(500.0, (float)$in_pct[$tid]));
+                        $opt['rules'][$idx]['enabled'] = !empty($in_en[$tid]);
+                    }
+                }
+                update_option(self::OPT, $opt, false);
+                $notice = '<div class="notice notice-success"><p>Saved Dynamic Dimensions conflict mode &amp; rule priorities.</p></div>';
+            }
+        }
         $cfg=self::settings();
-        echo '<div class="wrap"><h1>Dynamic Pricing — Tour Type + Package Level</h1>';
-        echo '<p>Source-backed <strong>read-only preview</strong>: Base Price × Tour Type markup × Package Level markup. No checkout, booking or public price changes.</p>';
+        $raw_opt=get_option(self::OPT,[]);
+        $raw_rules=(is_array($raw_opt)&&!empty($raw_opt['rules'])&&is_array($raw_opt['rules']))?$raw_opt['rules']:[];
+        echo '<div class="wrap"><h1>Dynamic Pricing — Tour Type + Package Level</h1>' . $notice;
+        echo '<p><a href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-workspace')).'">Pricing Workspace</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-pricing-control')).'">Pricing Control</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition')).'">Cost Composition</a></p>';
+        echo '<p>Source-backed preview: Base Price × Tour Type markup × Package Level markup. Edit conflict policy and rule priorities below without WP-CLI.</p>';
         if (is_wp_error($cfg)) {echo '<p>'.esc_html($cfg->get_error_code()).'</p></div>';return;}
-        echo '<h2>Tour Type rules</h2><table class="widefat striped" style="max-width:780px"><thead><tr><th>Type</th><th>Term ID</th><th>Markup</th></tr></thead><tbody>';
-        foreach ($cfg['rules'] as $r) echo '<tr><td>'.esc_html($r['label']).'</td><td>'.(int)$r['term_id'].'</td><td>+'.esc_html((string)$r['increase_percent']).'%</td></tr>';
-        echo '</tbody></table><h2>Package Level rules (native JetEngine)</h2><table class="widefat striped" style="max-width:780px"><thead><tr><th>Level</th><th>Markup</th></tr></thead><tbody>';
+        $cur_cm=(string)($cfg['conflict_mode'] ?? 'priority_then_max');
+        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;">';
+        echo '<h2 style="margin-top:0;">1. Conflict Policy &amp; Tour Type Rules</h2>';
+        echo '<form method="post">';
+        wp_nonce_field('mad4b_dd_save', 'mad4b_dd_nonce');
+        echo '<p><label><strong>Sibling Conflict Mode:</strong> <select name="dd_conflict_mode">';
+        foreach (['priority_then_max'=>'Priority, then Max Markup (default)','max_margin'=>'Highest Markup Wins (max_margin)','strict'=>'Strict (Fail closed if ambiguous)'] as $k=>$lbl) {
+            echo '<option value="'.esc_attr($k).'"'.selected($cur_cm,$k,false).'>'.esc_html($lbl).'</option>';
+        }
+        echo '</select></label></p>';
+        echo '<details style="margin:4px 0 12px;"><summary style="cursor:pointer;color:#2271b1;font-size:12px;">&#9432; Explain conflict resolution with example</summary><div style="background:#f6f7f7;border-left:3px solid #2271b1;padding:6px 10px;margin-top:4px;font-size:12px;line-height:1.5;">';
+        echo '<strong>1. Deepest child always wins first</strong> (e.g. <em>Nile Cruises</em> + child <em>Luxury Nile Cruises</em> &rarr; picks <strong>Luxury Nile Cruises</strong>).<br>';
+        echo '<strong>2. If two siblings match</strong> (e.g. <em>Packages</em> [prio 500, +20%] &amp; <em>Combined Tours</em> [prio 400, +25%]):<br>';
+        echo '&bull; <code>priority_then_max</code> &rarr; picks <strong>Packages (+20%)</strong> (higher priority 500 &gt; 400).<br>';
+        echo '&bull; <code>max_margin</code> &rarr; picks <strong>Combined Tours (+25%)</strong> (higher markup).<br>';
+        echo '&bull; <code>strict</code> &rarr; returns <code>NULL_AMBIGUOUS</code> (no automatic guess).</div></details>';
+        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Type</th><th>Term ID</th><th>Priority</th><th>Markup %</th></tr></thead><tbody>';
+        foreach ($raw_rules as $r) {
+            if (!is_array($r)) continue;
+            $tid=(int)($r['term_id']??0);
+            if ($tid<=0) continue;
+            echo '<tr><td><input type="checkbox" name="dd_enabled['.$tid.']" value="1"'.checked(!empty($r['enabled']),true,false).' /></td>';
+            echo '<td>'.esc_html((string)($r['label']??'')).'</td><td>'.$tid.'</td>';
+            echo '<td><input type="number" class="small-text" name="dd_priority['.$tid.']" value="'.esc_attr((string)((int)($r['priority']??0))).'" /></td>';
+            echo '<td><input type="number" step="0.1" min="0" max="500" class="small-text" name="dd_percent['.$tid.']" value="'.esc_attr((string)($r['increase_percent']??0)).'" /> %</td></tr>';
+        }
+        echo '</tbody></table>';
+        submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
+        echo '</form></div>';
+        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)</h2><table class="widefat striped"><thead><tr><th>Level</th><th>Markup</th></tr></thead><tbody>';
         foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows',[]) as $r) {
             if (!is_array($r)||empty($r['enabled']))continue;
             $t=get_term((int)($r['package_term_id']??0),'package_levels');
             $name=$t instanceof WP_Term?$t->name:(string)($r['package_term_id']??'');
             echo '<tr><td>'.esc_html($name).'</td><td>+'.esc_html((string)((float)$r['percent']-100)).'%</td></tr>';
         }
-        echo '</tbody></table><h2>Quote preview</h2><form method="get">';
+        echo '</tbody></table></div><div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">3. Quote preview</h2><form method="get">';
         echo '<input type="hidden" name="page" value="mad4b-dynamic-dimensions"><label for="dd-tour">Tour ID </label> <input id="dd-tour" type="number" min="1" name="tour_id" required value="'.esc_attr((string)absint($_GET['tour_id']??0)).'"> ';
         echo '<label for="dd-package">Package Term ID </label> <input id="dd-package" type="number" min="1" name="package_term_id" required value="'.esc_attr((string)absint($_GET['package_term_id']??0)).'"> ';
         submit_button('Preview', 'secondary', 'submit', false);echo '</form>';
@@ -236,7 +291,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 is_wp_error($v)?$v->get_error_code():wp_json_encode($v,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)
             ).'</pre>';
         }
-        echo '</div>';
+        echo '</div></div>';
     }
 }
 add_action('rest_api_init',['MAD4B_Dynamic_Dimensions_V1','route']);
