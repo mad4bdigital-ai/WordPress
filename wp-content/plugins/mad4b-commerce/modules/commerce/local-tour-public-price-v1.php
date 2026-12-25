@@ -277,12 +277,13 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    $target_dyn=function_exists('pricing_display_currency')?pricing_display_currency():get_woocommerce_currency();
    $converted=pricing_currency_convert($dyn['selling_amount'],$dyn['selling_currency'],$target_dyn);
    if($converted!==null){
-    return ['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'dynamic_cost','currency'=>$target_dyn,
+    $res_dyn=['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'dynamic_cost','currency'=>$target_dyn,
       'best'=>['rate_id'=>0,'regular'=>$converted,'final'=>$converted,'currency'=>$target_dyn,
         'source_currency'=>$dyn['selling_currency'],'cost'=>$dyn['cost'],'cost_currency'=>$dyn['cost_currency'],
         'basis'=>$dyn['basis'],'mapping_key'=>$dyn['mapping_key'],'profit_policy'=>$dyn['profit_policy'],
         'dimensions'=>$dyn['dimensions']],
       'rate_count'=>0];
+    return class_exists('MAD4B_Tour_Cost_Composition_V1',false)?MAD4B_Tour_Cost_Composition_V1::apply_charm_pricing_to_result($tour_id,$res_dyn):$res_dyn;
    }
   }
  }
@@ -317,9 +318,10 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
   $row=reset($authority['rates']);$from=(string)($row['currency']??'');
   $amount=pricing_currency_convert($row['price']??null,$from,$target);
   if($amount===null)return ['status'=>'unavailable','reason'=>'fx_unavailable'];
-  return ['status'=>'available','source'=>'simple','period'=>'fallback','currency'=>$target,
+  $res_s=['status'=>'available','source'=>'simple','period'=>'fallback','currency'=>$target,
     'best'=>['rate_id'=>0,'regular'=>$amount,'final'=>$amount,'currency'=>$target,'source_currency'=>$from],
     'rate_count'=>0];
+  return class_exists('MAD4B_Tour_Cost_Composition_V1',false)?MAD4B_Tour_Cost_Composition_V1::apply_charm_pricing_to_result($tour_id,$res_s):$res_s;
  }
  if($source!=='tour-rates')return ['status'=>'unavailable','reason'=>'unknown_source'];
  $ids=$rateDisplay::language_ids($tour_id);
@@ -400,12 +402,13 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    if(is_array($dyn_fb) && ($dyn_fb['status']??'')==='available'){
     $conv_fb = pricing_currency_convert($dyn_fb['selling_amount'],$dyn_fb['selling_currency'],$target);
     if($conv_fb!==null){
-     return ['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'fallback_from_expired_rates','currency'=>$target,
+     $res_fb=['status'=>'available','source'=>'dynamic_cost_mapping','period'=>'fallback_from_expired_rates','currency'=>$target,
        'best'=>['rate_id'=>0,'regular'=>$conv_fb,'final'=>$conv_fb,'currency'=>$target,
          'source_currency'=>$dyn_fb['selling_currency'],'cost'=>$dyn_fb['cost'],'cost_currency'=>$dyn_fb['cost_currency'],
          'basis'=>$dyn_fb['basis'],'mapping_key'=>$dyn_fb['mapping_key'],'profit_policy'=>$dyn_fb['profit_policy'],
          'dimensions'=>$dyn_fb['dimensions'],'composition'=>$dyn_fb['composition']??null],
        'rate_count'=>0];
+     return class_exists('MAD4B_Tour_Cost_Composition_V1',false)?MAD4B_Tour_Cost_Composition_V1::apply_charm_pricing_to_result($tour_id,$res_fb):$res_fb;
     }
    }
    $simple_fb = mad4b_tour_resolve_simple_fallback_v1($tour_id, $target, $rateDisplay);
@@ -459,7 +462,7 @@ function shared_lab_tour_price_resolve_uncached(int $tour_id, ?string $day = nul
    }
   }
   $resolved=MAD4B_Tour_Cost_Composition_V1::resolve_source_priority($tour_id,$rate_result,$dyn_result);
-  if(is_array($resolved))return $resolved;
+  if(is_array($resolved))return MAD4B_Tour_Cost_Composition_V1::apply_charm_pricing_to_result($tour_id,$resolved);
  }
  return $rate_result;
 }

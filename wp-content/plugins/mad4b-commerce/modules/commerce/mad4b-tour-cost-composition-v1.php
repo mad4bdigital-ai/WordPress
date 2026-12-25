@@ -14,6 +14,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
         const META_BASELINE_COST = 'tour_cost_baseline_transport_cost';
         const META_NOTE          = 'tour_cost_composition_note';
         const META_SOURCE_OVR    = 'tour_price_source_override';
+        const META_CHARM_OVR     = 'tour_charm_pricing_override';
         const NONCE_SAVE         = 'mad4b_tour_cost_composition_save';
         const NONCE_REFRESH      = 'mad4b_tour_cost_registry_refresh';
         const NONCE_METABOX      = 'mad4b_tour_cost_composition_metabox';
@@ -45,6 +46,12 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 'min_floor_margin_percent'    => 12,
                 'sale_respect_min_floor'      => true,
                 'floor_recovery_target'       => 'min_floor_price',
+                'charm_pricing_enabled'       => false,
+                'charm_pricing_mode'          => 'tier_aware',
+                'charm_respect_min_floor'     => true,
+                'charm_egp_step'              => 50,
+                'charm_custom_rules'          => array(),
+                'charm_preview_samples'       => '40,70,80,100,113,250,500,1000,2386',
                 'dimension_rules'             => array(
                     'tour_mode:activity'       => array( 'mode' => 'base_plus_optional_upgrades', 'included_components' => array( 'transfer', 'tickets', 'guide' ) ),
                     'tour_mode:package'        => array( 'mode' => 'base_plus_components', 'included_components' => array() ),
@@ -304,6 +311,141 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             );
             return $chosen;
         }
+        public static function sanitize_custom_charm_rules( $raw ): array {
+            if ( ! is_array( $raw ) ) { return array(); }
+            $out = array(); $res = array( 'nearest_int', 'charm_9', 'charm_7', 'tier_aware', 'prestige_round', 'inherit', 'off' );
+            foreach ( $raw as $row ) {
+                if ( ! is_array( $row ) ) { continue; }
+                $slug = sanitize_key( (string) ( $row['slug'] ?? '' ) );
+                if ( '' === $slug || in_array( $slug, $res, true ) ) { continue; }
+                $label = sanitize_text_field( (string) ( $row['label'] ?? $slug ) );
+                $step = max( 5, min( 10000, (int) ( $row['step'] ?? 10 ) ) );
+                $end = max( 0, min( $step - 1, (int) ( $row['ending'] ?? 0 ) ) );
+                $mt = in_array( $row['mode_type'] ?? 'ending', array( 'ending', 'multiple' ), true ) ? (string) $row['mode_type'] : 'ending';
+                $cur = strtoupper( preg_replace( '/[^A-Z]/', '', (string) ( $row['currency'] ?? 'ALL' ) ) );
+                if ( '' === $cur ) { $cur = 'ALL'; }
+                $out[ $slug ] = array( 'slug' => $slug, 'label' => '' !== $label ? $label : $slug, 'mode_type' => $mt, 'step' => $step, 'ending' => $end, 'currency' => $cur, 'min_amount' => max( 0, (float) ( $row['min_amount'] ?? 0 ) ), 'max_amount' => max( 0, (float) ( $row['max_amount'] ?? 0 ) ), 'enabled' => ! isset( $row['enabled'] ) || ! empty( $row['enabled'] ) );
+            }
+            return $out;
+        }
+        public static function charm_modes(): array {
+            $modes = array(
+                'nearest_int'    => 'Nearest Integer (OFF rounding, e.g. 80 / 100 / 2,235)',
+                'charm_9'        => 'Charm 9 (e.g. 79 / 99 / 109 / 2,239)',
+                'charm_7'        => 'Charm 7 (e.g. 77 / 97 / 117 / 2,237)',
+                'tier_aware'     => 'Tier-Aware Smart (9 for USD/EUR/GBP; step-10 for EGP)',
+                'prestige_round' => 'Prestige Round (5 / 10 / EGP step for luxury)',
+            );
+            $cfg = self::get_settings();
+            foreach ( self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ) as $slug => $r ) {
+                if ( empty( $r['enabled'] ) ) { continue; }
+                $d = ( 'multiple' === $r['mode_type'] ) ? 'x' . $r['step'] : 'end ' . $r['ending'] . '/' . $r['step'];
+                $modes[ $slug ] = $r['label'] . ' [Custom: ' . $d . ', ' . $r['currency'] . ']';
+            }
+            if ( function_exists( 'apply_filters' ) ) {
+                $f = apply_filters( 'mad4b_charm_pricing_modes', $modes );
+                if ( is_array( $f ) && ! empty( $f ) ) { $modes = $f; }
+            }
+            return $modes;
+        }
+        public static function effective_charm_mode( int $tour_id = 0 ): string {
+            $modes = self::charm_modes();
+            if ( $tour_id > 0 ) {
+                $ovr = sanitize_key( (string) get_post_meta( $tour_id, self::META_CHARM_OVR, true ) );
+                if ( 'off' === $ovr ) { return 'nearest_int'; }
+                if ( '' !== $ovr && 'inherit' !== $ovr && isset( $modes[ $ovr ] ) ) { return $ovr; }
+            }
+            $cfg = self::get_settings();
+            if ( empty( $cfg['charm_pricing_enabled'] ) ) { return 'nearest_int'; }
+            $gm = sanitize_key( (string) ( $cfg['charm_pricing_mode'] ?? 'tier_aware' ) );
+            return isset( $modes[ $gm ] ) ? $gm : 'nearest_int';
+        }
+        public static function apply_charm_pricing( float $amount, string $currency = 'USD', float $min_floor = 0.0, int $tour_id = 0, ?string $force_mode = null ): array {
+            $cur = strtoupper( trim( $currency ) ); $modes = self::charm_modes();
+            $mode = ( null !== $force_mode && '' !== $force_mode && isset( $modes[ $force_mode ] ) ) ? $force_mode : self::effective_charm_mode( $tour_id );
+            $cfg = self::get_settings(); $rf = ! empty( $cfg['charm_respect_min_floor'] ); $egp_step = max( 10, (int) ( $cfg['charm_egp_step'] ?? 50 ) ); $bumped = false;
+            if ( $amount <= 0 || 'nearest_int' === $mode ) {
+                return array( 'amount' => (float) round( $amount, 0 ), 'raw' => $amount, 'mode' => $mode, 'bumped_for_floor' => false, 'min_floor' => $min_floor, 'currency' => $cur );
+            }
+            $is_egp = ( 'EGP' === $cur ); $cand = (float) round( $amount, 0 );
+            if ( 'charm_9' === $mode || 'charm_7' === $mode ) {
+                $digit = ( 'charm_7' === $mode ) ? 7 : 9; $high = floor( $amount / 10 ) * 10 + $digit;
+                if ( $high < $amount - 5 ) { $high += 10; }
+                $low = $high - 10; $cand = ( $low > 0 && abs( $amount - $low ) <= abs( $high - $amount ) ) ? $low : $high;
+                if ( $rf && $min_floor > 0 && $cand < $min_floor ) { while ( $cand < $min_floor ) { $cand += 10; } $bumped = true; }
+            } elseif ( 'tier_aware' === $mode ) {
+                $step = $is_egp ? $egp_step : 10; $end = $is_egp ? ( $step - 10 ) : 9;
+                $high = floor( $amount / $step ) * $step + $end; $low = $high - $step;
+                $cand = ( $low > 0 && abs( $amount - $low ) <= abs( $high - $amount ) ) ? $low : $high;
+                if ( $rf && $min_floor > 0 && $cand < $min_floor ) { while ( $cand < $min_floor ) { $cand += $step; } $bumped = true; }
+            } elseif ( 'prestige_round' === $mode ) {
+                $step = $is_egp ? $egp_step : ( $amount < 500 ? 5 : 10 );
+                $cand = max( (float) $step, (float) ( round( $amount / $step ) * $step ) );
+                if ( $rf && $min_floor > 0 && $cand < $min_floor ) { $cand = (float) ( ceil( $min_floor / $step ) * $step ); $bumped = true; }
+            } else {
+                $custom = self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ); $done = false;
+                if ( isset( $custom[ $mode ] ) && ! empty( $custom[ $mode ]['enabled'] ) ) {
+                    $r = $custom[ $mode ];
+                    if ( ( 'ALL' === $r['currency'] || $r['currency'] === $cur ) && ( $r['min_amount'] <= 0 || $amount >= $r['min_amount'] ) && ( $r['max_amount'] <= 0 || $amount <= $r['max_amount'] ) ) {
+                        $step = max( 5, (int) $r['step'] );
+                        if ( 'multiple' === $r['mode_type'] ) {
+                            $cand = max( (float) $step, (float) ( round( $amount / $step ) * $step ) );
+                            if ( $rf && $min_floor > 0 && $cand < $min_floor ) { $cand = (float) ( ceil( $min_floor / $step ) * $step ); $bumped = true; }
+                        } else {
+                            $end = max( 0, min( $step - 1, (int) $r['ending'] ) ); $high = floor( $amount / $step ) * $step + $end;
+                            if ( $high < $amount - ( $step / 2 ) ) { $high += $step; }
+                            $low = $high - $step; $cand = ( $low > 0 && abs( $amount - $low ) <= abs( $high - $amount ) ) ? $low : $high;
+                            if ( $rf && $min_floor > 0 && $cand < $min_floor ) { while ( $cand < $min_floor ) { $cand += $step; } $bumped = true; }
+                        }
+                        $done = true;
+                    }
+                }
+                if ( ! $done && function_exists( 'apply_filters' ) ) {
+                    $ext = apply_filters( 'mad4b_charm_pricing_apply_custom', null, $amount, $mode, array( 'currency' => $cur, 'min_floor' => $min_floor, 'respect_floor' => $rf, 'tour_id' => $tour_id, 'egp_step' => $egp_step ) );
+                    if ( is_numeric( $ext ) && (float) $ext > 0 ) {
+                        $cand = (float) round( (float) $ext, 0 );
+                        if ( $rf && $min_floor > 0 && $cand < $min_floor ) { $cand = (float) ceil( $min_floor ); $bumped = true; }
+                    }
+                }
+            }
+            return array( 'amount' => (float) round( $cand, 0 ), 'raw' => $amount, 'mode' => $mode, 'bumped_for_floor' => $bumped, 'min_floor' => $min_floor, 'currency' => $cur );
+        }
+        public static function apply_charm_pricing_to_result( int $tour_id, ?array $res ): ?array {
+            if ( ! is_array( $res ) || ( $res['status'] ?? '' ) !== 'available' || ! isset( $res['best']['final'] ) ) {
+                return $res;
+            }
+            $mode = self::effective_charm_mode( $tour_id );
+            if ( 'nearest_int' === $mode ) {
+                return $res;
+            }
+            $cur       = strtoupper( (string) ( $res['currency'] ?? ( $res['best']['currency'] ?? 'USD' ) ) );
+            $final_raw = (float) $res['best']['final'];
+            $reg_raw   = isset( $res['best']['regular'] ) ? (float) $res['best']['regular'] : $final_raw;
+            $min_floor = 0.0;
+            if ( isset( $res['priority_resolution']['min_floor_price'] ) && (float) $res['priority_resolution']['min_floor_price'] > 0 ) {
+                $min_floor = (float) $res['priority_resolution']['min_floor_price'];
+            } elseif ( isset( $res['best']['cost'] ) && (float) $res['best']['cost'] > 0 ) {
+                $cfg       = self::get_settings();
+                $floor_pct = (float) ( $cfg['min_floor_margin_percent'] ?? 12 );
+                $cost_raw  = (float) $res['best']['cost'];
+                $cost_cur  = strtoupper( (string) ( $res['best']['cost_currency'] ?? ( $res['best']['source_currency'] ?? $cur ) ) );
+                $cost_in_cur = $cost_raw;
+                if ( '' !== $cost_cur && $cost_cur !== $cur && function_exists( 'pricing_currency_convert' ) ) {
+                    $cv = pricing_currency_convert( $cost_raw, $cost_cur, $cur );
+                    $cost_in_cur = ( null !== $cv ) ? (float) $cv : 0.0;
+                }
+                if ( $cost_in_cur > 0 && $floor_pct < 99 ) {
+                    $min_floor = (float) round( $cost_in_cur / ( 1 - $floor_pct / 100 ), 0 );
+                }
+            }
+            $charm = self::apply_charm_pricing( $final_raw, $cur, $min_floor, $tour_id );
+            $res['best']['final'] = $charm['amount'];
+            if ( abs( $reg_raw - $final_raw ) < 0.01 || $reg_raw < $charm['amount'] ) {
+                $res['best']['regular'] = $charm['amount'];
+            }
+            $res['best']['charm_pricing'] = $charm;
+            return $res;
+        }
         public static function audit_cost_source_registry(): array {
             $raw = get_option( 'mad4b_cost_source_registry_v1', array() );
             $stale = array(); $valid = array(); $errors = array();
@@ -381,6 +523,11 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             echo '</select> &nbsp; Explicit Baseline Cost (USD): <input type="number" step="0.01" min="0" class="small-text" name="' . self::META_BASELINE_COST . '" value="' . esc_attr( $bcost ) . '" /></td></tr>';
             $sovr = (string) get_post_meta( $post->ID, self::META_SOURCE_OVR, true );
             echo '<tr><th>Tour Rates vs Dynamic Cost</th><td><select name="' . self::META_SOURCE_OVR . '"><option value="inherit"' . selected( '' === $sovr || 'inherit' === $sovr, true, false ) . '>Inherit Global Weights &amp; Guard</option><option value="prefer_tour_rates"' . selected( $sovr, 'prefer_tour_rates', false ) . '>Prefer Active Tour Rates</option><option value="prefer_dynamic_cost"' . selected( $sovr, 'prefer_dynamic_cost', false ) . '>Prefer Dynamic Cost (tour_start_cost)</option><option value="enforce_cost_floor"' . selected( $sovr, 'enforce_cost_floor', false ) . '>Enforce Cost Margin Floor</option></select></td></tr>';
+            $covr = (string) get_post_meta( $post->ID, self::META_CHARM_OVR, true );
+            $ceff = self::effective_charm_mode( (int) $post->ID );
+            echo '<tr><th>Marketing Charm Rounding</th><td><select name="' . self::META_CHARM_OVR . '"><option value="inherit"' . selected( '' === $covr || 'inherit' === $covr, true, false ) . '>Inherit Global (ON/OFF &amp; Strategy)</option><option value="off"' . selected( $covr, 'off', false ) . '>OFF — Disable Charm Rounding</option>';
+            foreach ( self::charm_modes() as $cmk => $cmlbl ) { if ( 'nearest_int' === $cmk ) { continue; } echo '<option value="' . esc_attr( $cmk ) . '" ' . selected( $covr, $cmk, false ) . '>ON — ' . esc_html( $cmlbl ) . '</option>'; }
+            echo '</select> <span class="description">Effective: <code>' . esc_html( 'nearest_int' === $ceff ? 'OFF' : $ceff ) . '</code></span></td></tr>';
             echo '<tr><th>Audit Note</th><td><input type="text" class="regular-text" name="' . self::META_NOTE . '" value="' . esc_attr( $note ) . '" /></td></tr></tbody></table>';
         }
         public static function save_meta_box( $post_id ) {
@@ -395,6 +542,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             if ( isset( $_POST[ self::META_BASELINE_TERM ] ) ) { $bt = (int) $_POST[ self::META_BASELINE_TERM ]; if ( $bt > 0 ) { update_post_meta( $post_id, self::META_BASELINE_TERM, $bt ); } else { delete_post_meta( $post_id, self::META_BASELINE_TERM ); } }
             if ( isset( $_POST[ self::META_BASELINE_COST ] ) ) { $raw = trim( (string) wp_unslash( $_POST[ self::META_BASELINE_COST ] ) ); if ( '' !== $raw && is_numeric( $raw ) && (float) $raw >= 0 ) { update_post_meta( $post_id, self::META_BASELINE_COST, round( (float) $raw, 2 ) ); } else { delete_post_meta( $post_id, self::META_BASELINE_COST ); } }
             if ( isset( $_POST[ self::META_SOURCE_OVR ] ) ) { $so = sanitize_key( wp_unslash( $_POST[ self::META_SOURCE_OVR ] ) ); if ( in_array( $so, array( 'prefer_tour_rates', 'prefer_dynamic_cost', 'enforce_cost_floor' ), true ) ) { update_post_meta( $post_id, self::META_SOURCE_OVR, $so ); } else { delete_post_meta( $post_id, self::META_SOURCE_OVR ); } }
+            if ( isset( $_POST[ self::META_CHARM_OVR ] ) ) { $co = sanitize_key( wp_unslash( $_POST[ self::META_CHARM_OVR ] ) ); if ( 'off' === $co || ( 'inherit' !== $co && isset( self::charm_modes()[ $co ] ) ) ) { update_post_meta( $post_id, self::META_CHARM_OVR, $co ); } else { delete_post_meta( $post_id, self::META_CHARM_OVR ); } }
             if ( isset( $_POST[ self::META_NOTE ] ) ) { update_post_meta( $post_id, self::META_NOTE, sanitize_text_field( wp_unslash( $_POST[ self::META_NOTE ] ) ) ); }
         }
         public static function register_admin_menu() {
@@ -425,6 +573,16 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $cfg['min_floor_margin_percent'] = max( 0, min( 60, (int) ( $_POST['min_floor_margin_percent'] ?? 12 ) ) );
             $cfg['sale_respect_min_floor'] = ! empty( $_POST['sale_respect_min_floor'] );
             $cfg['floor_recovery_target'] = in_array( $_POST['floor_recovery_target'] ?? '', array( 'min_floor_price', 'target_margin_price' ), true ) ? (string) $_POST['floor_recovery_target'] : 'min_floor_price';
+            $cfg['charm_pricing_enabled'] = ! empty( $_POST['charm_pricing_enabled'] );
+            $cfg['charm_respect_min_floor'] = ! empty( $_POST['charm_respect_min_floor'] );
+            $cfg['charm_egp_step'] = max( 10, min( 500, (int) ( $_POST['charm_egp_step'] ?? 50 ) ) );
+            $rs = sanitize_text_field( wp_unslash( $_POST['charm_preview_samples'] ?? '40,70,80,100,113,250,500,1000,2386' ) );
+            $cfg['charm_preview_samples'] = '' !== trim( $rs ) ? $rs : '40,70,80,100,113,250,500,1000,2386';
+            $rc = isset( $_POST['charm_custom_rules'] ) && is_array( $_POST['charm_custom_rules'] ) ? wp_unslash( $_POST['charm_custom_rules'] ) : array();
+            $cfg['charm_custom_rules'] = self::sanitize_custom_charm_rules( $rc );
+            $cm = sanitize_key( wp_unslash( $_POST['charm_pricing_mode'] ?? 'tier_aware' ) );
+            $am = array_merge( array( 'nearest_int' => '', 'charm_9' => '', 'charm_7' => '', 'tier_aware' => '', 'prestige_round' => '' ), $cfg['charm_custom_rules'] );
+            $cfg['charm_pricing_mode'] = isset( $am[ $cm ] ) ? $cm : 'tier_aware';
             $new_dims = array();
             $raw_dims = isset( $_POST['dim_mode'] ) && is_array( $_POST['dim_mode'] ) ? wp_unslash( $_POST['dim_mode'] ) : array();
             $raw_inc = isset( $_POST['dim_inc'] ) && is_array( $_POST['dim_inc'] ) ? wp_unslash( $_POST['dim_inc'] ) : array();
@@ -466,7 +624,16 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
             $mfm = (int) ( $cfg['min_floor_margin_percent'] ?? 12 );
             $frt = (string) ( $cfg['floor_recovery_target'] ?? 'min_floor_price' );
             echo '<tr><th>Tour Rates vs Cost Margin Guard</th><td><select name="rate_vs_cost_guard"><option value="smart_tiered_guard"' . selected( $rg, 'smart_tiered_guard', false ) . '>Smart 3-Zone Margin Guard (Healthy / Soft Tolerance / Hard Breach)</option><option value="allow_rate_with_warning"' . selected( $rg, 'allow_rate_with_warning', false ) . '>Allow Tour Rates (flag margin erosion warning)</option><option value="enforce_cost_floor"' . selected( $rg, 'enforce_cost_floor', false ) . '>Enforce Target Margin Floor (strict)</option><option value="prefer_dynamic_cost"' . selected( $rg, 'prefer_dynamic_cost', false ) . '>Always Prefer Dynamic Cost when tour_start_cost exists</option></select>';
-            echo '<p style="margin-top:8px;">Hard Floor Margin %: <input type="number" min="0" max="60" class="small-text" name="min_floor_margin_percent" value="' . $mfm . '" />% &nbsp; Recovery Target: <select name="floor_recovery_target"><option value="min_floor_price"' . selected( $frt, 'min_floor_price', false ) . '>Soft Recovery (Min Floor Price)</option><option value="target_margin_price"' . selected( $frt, 'target_margin_price', false ) . '>Full Target Margin Price</option></select> &nbsp; <label><input type="checkbox" name="sale_respect_min_floor" value="1" ' . checked( ! empty( $cfg['sale_respect_min_floor'] ), true, false ) . ' /> Allow active sale rates above cost</label></p></td></tr></tbody></table>';
+            echo '<p style="margin-top:8px;">Hard Floor Margin %: <input type="number" min="0" max="60" class="small-text" name="min_floor_margin_percent" value="' . $mfm . '" />% &nbsp; Recovery Target: <select name="floor_recovery_target"><option value="min_floor_price"' . selected( $frt, 'min_floor_price', false ) . '>Soft Recovery (Min Floor Price)</option><option value="target_margin_price"' . selected( $frt, 'target_margin_price', false ) . '>Full Target Margin Price</option></select> &nbsp; <label><input type="checkbox" name="sale_respect_min_floor" value="1" ' . checked( ! empty( $cfg['sale_respect_min_floor'] ), true, false ) . ' /> Allow active sale rates above cost</label></p></td></tr>';
+            $cpe = ! empty( $cfg['charm_pricing_enabled'] );
+            $cpm = (string) ( $cfg['charm_pricing_mode'] ?? 'tier_aware' ); $ces = (int) ( $cfg['charm_egp_step'] ?? 50 );
+            $cps = (string) ( $cfg['charm_preview_samples'] ?? '40,70,80,100,113,250,500,1000,2386' );
+            $bdg = $cpe ? '<span style="padding:2px 8px;border-radius:10px;background:#d1fae5;color:#065f46;font-weight:600;margin-left:6px;">ON</span>' : '<span style="padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;font-weight:600;margin-left:6px;">OFF</span>';
+            echo '<tr><th>Marketing Charm Rounding</th><td><label style="font-weight:600;"><input type="checkbox" name="charm_pricing_enabled" value="1" ' . checked( $cpe, true, false ) . ' /> Enable Marketing Charm Pricing (ON / OFF)</label>' . $bdg;
+            echo '<p style="margin-top:8px;">Strategy: <select name="charm_pricing_mode">';
+            foreach ( self::charm_modes() as $cmk => $cmlbl ) { echo '<option value="' . esc_attr( $cmk ) . '" ' . selected( $cpm, $cmk, false ) . '>' . esc_html( $cmlbl ) . '</option>'; }
+            echo '</select> &nbsp; EGP Step: <input type="number" min="10" max="500" step="10" class="small-text" name="charm_egp_step" value="' . $ces . '" /> &nbsp; <label><input type="checkbox" name="charm_respect_min_floor" value="1" ' . checked( ! empty( $cfg['charm_respect_min_floor'] ), true, false ) . ' /> Never drop below min floor margin</label></p>';
+            echo '<p style="margin-top:6px;">Preview Samples: <input type="text" class="regular-text" name="charm_preview_samples" value="' . esc_attr( $cps ) . '" /> <span class="description">Save to update conversion grid.</span></p></td></tr></tbody></table>';
             echo '<h2>2. Dimension Rules (Tour Mode &amp; Tour Types)</h2><table class="widefat striped"><thead><tr><th>Dimension</th><th>Composition Mode</th><th>Included in Base Cost</th></tr></thead><tbody>';
             $dim_keys = array( 'tour_mode:activity' => 'Tour Mode: Activity', 'tour_mode:package' => 'Tour Mode: Package', 'tour_mode:combined' => 'Tour Mode: Combined' );
             $terms = get_terms( array( 'taxonomy' => 'tour-types', 'hide_empty' => false ) );
@@ -479,7 +646,49 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 foreach ( $cats as $ck => $clbl ) { echo '<label style="margin-right:10px;"><input type="checkbox" name="dim_inc[' . esc_attr( $dk ) . '][]" value="' . esc_attr( $ck ) . '" ' . checked( in_array( $ck, (array) ( $cur['included_components'] ?? array() ), true ), true, false ) . ' /> ' . esc_html( $ck ) . '</label>'; }
                 echo '</td></tr>';
             }
-            echo '</tbody></table>'; submit_button( 'Save Composition Rules' ); echo '</form></div>';
+            echo '</tbody></table>';
+            $am = self::charm_modes();
+            $sv = array_values( array_filter( array_map( 'floatval', preg_split( '/[\s,;]+/', $cps ) ), function( $v ) { return $v > 0; } ) );
+            if ( empty( $sv ) ) { $sv = array( 40, 70, 80, 100, 113, 250, 500, 1000, 2386 ); }
+            echo '<h2 style="margin-top:24px;">3. Charm Pricing Value Conversion Matrix (Live Preview)</h2>';
+            echo '<p class="description">Status: <strong>' . ( $cpe ? 'ON (' . esc_html( $cpm ) . ')' : 'OFF (raw nearest_int)' ) . '</strong>. Highlighted column = active strategy. Includes <code>4970 EGP</code> row.</p>';
+            echo '<div style="overflow-x:auto;"><table class="widefat striped"><thead><tr><th>Raw</th><th>Cur</th>';
+            foreach ( $am as $mk => $ml ) {
+                $act = ( $cpe && $mk === $cpm ) || ( ! $cpe && 'nearest_int' === $mk );
+                echo '<th' . ( $act ? ' style="background:#dbeafe;color:#1e3a8a;font-weight:700;"' : '' ) . '>' . esc_html( $mk ) . ( $act ? ' ★' : '' ) . '</th>';
+            }
+            echo '</tr></thead><tbody>';
+            $mrows = array(); foreach ( $sv as $v ) { $mrows[] = array( $v, 'USD' ); } $mrows[] = array( 4970.0, 'EGP' );
+            foreach ( $mrows as $mr ) {
+                echo '<tr><td><strong>' . esc_html( number_format( $mr[0], 0 ) ) . '</strong></td><td><code>' . esc_html( $mr[1] ) . '</code></td>';
+                foreach ( $am as $mk => $ml ) {
+                    $sim = self::apply_charm_pricing( $mr[0], $mr[1], 0.0, 0, $mk );
+                    $d = (int) round( $sim['amount'] - $mr[0] ); $ds = 0 === $d ? '0' : ( $d > 0 ? '+' . $d : (string) $d );
+                    $act = ( $cpe && $mk === $cpm ) || ( ! $cpe && 'nearest_int' === $mk );
+                    echo '<td' . ( $act ? ' style="background:#eff6ff;font-weight:600;"' : '' ) . '>' . esc_html( number_format( $sim['amount'], 0 ) ) . ' <span style="color:#6b7280;font-size:11px;">(' . esc_html( $ds ) . ')</span></td>';
+                }
+                echo '</tr>';
+            }
+            echo '</tbody></table></div>';
+            $crules = array_values( self::sanitize_custom_charm_rules( $cfg['charm_custom_rules'] ?? array() ) );
+            $crules[] = array( 'slug' => '', 'label' => '', 'mode_type' => 'ending', 'step' => 10, 'ending' => 9, 'currency' => 'ALL', 'min_amount' => 0, 'max_amount' => 0, 'enabled' => true );
+            echo '<h2 style="margin-top:24px;">4. Dynamic Custom Charm Strategies (Growth Registry)</h2>';
+            echo '<p class="description">Add custom rules without code changes (they auto-register in global dropdown, tour metabox &amp; matrix). Developers can also hook <code>mad4b_charm_pricing_modes</code> &amp; <code>mad4b_charm_pricing_apply_custom</code>.</p>';
+            echo '<table class="widefat striped"><thead><tr><th>On</th><th>Slug</th><th>Label</th><th>Type</th><th>Step</th><th>Ending</th><th>Cur</th><th>Min</th><th>Max</th><th></th></tr></thead><tbody>';
+            foreach ( $crules as $i => $cr ) {
+                echo '<tr><td><input type="checkbox" name="charm_custom_rules[' . $i . '][enabled]" value="1" ' . checked( ! empty( $cr['enabled'] ), true, false ) . ' /></td>';
+                echo '<td><input type="text" style="width:110px;" name="charm_custom_rules[' . $i . '][slug]" value="' . esc_attr( $cr['slug'] ) . '" placeholder="luxury_95" /></td>';
+                echo '<td><input type="text" style="width:130px;" name="charm_custom_rules[' . $i . '][label]" value="' . esc_attr( $cr['label'] ) . '" placeholder="Luxury 95" /></td>';
+                echo '<td><select name="charm_custom_rules[' . $i . '][mode_type]"><option value="ending"' . selected( $cr['mode_type'], 'ending', false ) . '>Ending</option><option value="multiple"' . selected( $cr['mode_type'], 'multiple', false ) . '>Multiple</option></select></td>';
+                echo '<td><input type="number" min="5" max="10000" class="small-text" name="charm_custom_rules[' . $i . '][step]" value="' . (int) $cr['step'] . '" /></td>';
+                echo '<td><input type="number" min="0" max="9999" class="small-text" name="charm_custom_rules[' . $i . '][ending]" value="' . (int) $cr['ending'] . '" /></td>';
+                echo '<td><input type="text" style="width:55px;" name="charm_custom_rules[' . $i . '][currency]" value="' . esc_attr( $cr['currency'] ) . '" /></td>';
+                echo '<td><input type="number" min="0" class="small-text" name="charm_custom_rules[' . $i . '][min_amount]" value="' . esc_attr( (string) $cr['min_amount'] ) . '" /></td>';
+                echo '<td><input type="number" min="0" class="small-text" name="charm_custom_rules[' . $i . '][max_amount]" value="' . esc_attr( (string) $cr['max_amount'] ) . '" /></td>';
+                echo '<td><button type="button" class="button link-delete" onclick="this.closest(\'tr\').remove();">Remove</button></td></tr>';
+            }
+            echo '</tbody></table>';
+            submit_button( 'Save Composition Rules' ); echo '</form></div>';
         }
         public static function wp_cli_command( $args, $assoc_args ) {
             $sub = (string) ( $args[0] ?? 'audit' );
