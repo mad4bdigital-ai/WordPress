@@ -3381,6 +3381,10 @@ final class MAD4B_SCP_Google_Drive_Context {
 	private static function gemini_extractor_enabled() {
 		if ( class_exists( 'MAD4B_SCP_AI_Model_Router' ) )
 			return MAD4B_SCP_AI_Model_Router::gemini_extraction_enabled();
+		$router_cfg = function_exists( 'get_option' ) ? get_option( 'mad4b_scp_ai_model_router_v1', array() ) : array();
+		if ( is_array( $router_cfg ) && ( ! empty( $router_cfg['enabled'] ) || ! empty( $router_cfg['gemini_enabled'] ) ) ) {
+			return true;
+		}
 		return defined( 'MAD4B_CONTEXT_GEMINI_ENABLED' )
 			&& true === (bool) constant( 'MAD4B_CONTEXT_GEMINI_ENABLED' );
 	}

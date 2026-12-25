@@ -18,7 +18,7 @@ final class MAD4B_SEO_Content_Lifecycle {
     public static function can_write() {
         return self::can_read() && current_user_can('manage_options') &&
             MAD4B_Content_Creation_Control_Bridge::can_write() &&
-            getenv('MAD4B_CENTRAL_HUB_ENABLED')==='1';
+            (getenv('MAD4B_CENTRAL_HUB_ENABLED')==='1' || (function_exists('get_option') && !empty((get_option('mad4b_central_hub_config_v1', array()))['enabled'])));
     }
     private static function error($code,$message='SEO cycle cannot continue') {
         return new WP_Error('mad4b_seo_cycle_'.$code,$message,['status'=>409]);
