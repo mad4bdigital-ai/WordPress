@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.8.0';
+        public const VERSION = '1.8.1';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -615,6 +615,16 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                     'code'     => 'carousel_aria_normalizer_missing',
                     'severity' => 'warning',
                     'message'  => 'MAD4B_Head_LCP_And_Render_Optimizer_V1 lacks emit_carousel_aria_normalizer for Swiper ARIA tree validity.',
+                ];
+            }
+
+
+            // 4. Dimension-aware media optimizer guard
+            if (!class_exists('MAD4B_Adaptive_Media_Optimizer_V1')) {
+                $alerts[] = [
+                    'code'     => 'adaptive_media_optimizer_missing',
+                    'severity' => 'info',
+                    'message'  => 'MAD4B_Adaptive_Media_Optimizer_V1 is not loaded; new uploads will not auto-generate bounded WebP twins.',
                 ];
             }
 
