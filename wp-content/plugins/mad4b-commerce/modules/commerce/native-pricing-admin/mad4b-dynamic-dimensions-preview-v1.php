@@ -248,6 +248,26 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         echo '<p>Source-backed preview: Base Price × Tour Type markup × Package Level markup. Edit conflict policy and rule priorities below without WP-CLI.</p>';
         if (is_wp_error($cfg)) {echo '<p>'.esc_html($cfg->get_error_code()).'</p></div>';return;}
         $cur_cm=(string)($cfg['conflict_mode'] ?? 'priority_then_max');
+        $dim_prefs = get_option('mad4b_pricing_dimension_preferences_v1', []);
+        $dim_mode = is_array($dim_prefs) ? (string)($dim_prefs['mode'] ?? 'unknown') : 'unknown';
+        $dim_enabled = (is_array($dim_prefs) && isset($dim_prefs['enabled_ids']) && is_array($dim_prefs['enabled_ids'])) ? array_values(array_unique(array_map('strval', $dim_prefs['enabled_ids']))) : [];
+        $dim_supported = ['taxonomy:tour-types', 'taxonomy:package_levels'];
+        $dim_unwired = array_values(array_diff($dim_enabled, $dim_supported));
+        echo '<div style="background:#fff;border:1px solid '.($dim_unwired ? '#dba617' : '#c3c4c7').';border-left-width:4px;border-left-color:'.($dim_unwired ? '#dba617' : '#00a32a').';padding:10px 16px;margin-bottom:14px;max-width:860px;font-size:12px;">';
+        echo '<strong>Active Dimensions (from <a href="'.esc_url(admin_url('admin.php?page=dynamic-pricing-controls')).'">Pricing Controls</a>)</strong> &mdash; Mode: <code>'.esc_html($dim_mode).'</code> &middot; Enabled: '.count($dim_enabled).'<br>';
+        $dim_pills = [];
+        foreach ($dim_enabled as $did) {
+            $wired = in_array($did, $dim_supported, true);
+            $bg = $wired ? '#edfaef' : '#fcf0f1';
+            $fg = $wired ? '#1e4620' : '#8a2424';
+            $tag = $wired ? 'wired' : 'not yet wired';
+            $dim_pills[] = '<span style="display:inline-block;background:'.$bg.';color:'.$fg.';border-radius:3px;padding:1px 7px;margin:4px 4px 0 0;"><code>'.esc_html($did).'</code> ('.$tag.')</span>';
+        }
+        echo implode('', $dim_pills);
+        if ($dim_unwired) {
+            echo '<div style="margin-top:6px;color:#8a6d00;"><strong>Note:</strong> Newly enabled dimension(s) detected in Pricing Controls that are not yet wired into this two-dimension formula (<code>tour_type</code> + <code>package_level</code>). They are surfaced here automatically, and will not affect pricing until a rule handler is added.</div>';
+        }
+        echo '</div>';
         echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;">';
         echo '<h2 style="margin-top:0;">1. Conflict Policy &amp; Tour Type Rules</h2>';
         echo '<form method="post">';
@@ -296,14 +316,33 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         echo '<p style="font-size:11px;color:#646970;margin:-6px 0 12px;">WPML translations are consolidated into one row per Tour Type. Saving updates all linked language Term IDs together.</p>';
         submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
         echo '</form></div>';
-        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)</h2><table class="widefat striped"><thead><tr><th>Level</th><th>Markup</th></tr></thead><tbody>';
+        $pkg_grouped = [];
         foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows',[]) as $r) {
-            if (!is_array($r)||empty($r['enabled']))continue;
-            $t=get_term((int)($r['package_term_id']??0),'package_levels');
-            $name=$t instanceof WP_Term?$t->name:(string)($r['package_term_id']??'');
-            echo '<tr><td>'.esc_html($name).'</td><td>+'.esc_html((string)((float)$r['percent']-100)).'%</td></tr>';
+            if (!is_array($r) || empty($r['enabled'])) continue;
+            $tid = (int)($r['package_term_id'] ?? 0);
+            if ($tid <= 0) continue;
+            $canon = (int)apply_filters('wpml_object_id', $tid, 'package_levels', false, 'en');
+            $ld = apply_filters('wpml_element_language_details', null, ['element_id' => $tid, 'element_type' => 'tax_package_levels']);
+            $lang = strtoupper(is_object($ld) ? (string)($ld->language_code ?? 'en') : 'en');
+            $t = get_term($tid, 'package_levels');
+            $name = $t instanceof WP_Term ? $t->name : (string)$tid;
+            $en_term = ($canon > 0) ? get_term($canon, 'package_levels') : null;
+            $canon_name = ($en_term instanceof WP_Term) ? $en_term->name : $name;
+            $gkey = $canon > 0 ? ('c_' . $canon) : ('l_' . strtolower($name));
+            if (!isset($pkg_grouped[$gkey])) {
+                $pkg_grouped[$gkey] = ['name' => $canon_name, 'markup' => (float)$r['percent'] - 100.0, 'members' => []];
+            }
+            $pkg_grouped[$gkey]['members'][] = ['tid' => $tid, 'lang' => $lang];
         }
-        echo '</tbody></table></div><div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">3. Quote preview</h2><form method="get">';
+        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)</h2><table class="widefat striped" style="margin-bottom:8px;"><thead><tr><th>Level</th><th>Synced WPML Terms</th><th>Markup</th></tr></thead><tbody>';
+        foreach ($pkg_grouped as $pg) {
+            $badges = [];
+            foreach ($pg['members'] as $m) {
+                $badges[] = '<span style="display:inline-block;background:#f0f0f1;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px;">' . esc_html($m['lang']) . ' #' . (int)$m['tid'] . '</span>';
+            }
+            echo '<tr><td><strong>'.esc_html($pg['name']).'</strong></td><td>'.implode('', $badges).'</td><td>+'.esc_html((string)$pg['markup']).'%</td></tr>';
+        }
+        echo '</tbody></table><p style="font-size:11px;color:#646970;margin:0;">WPML translations are consolidated into one row per Package Level (read from Pricing Controls). To edit percentages, use <a href="'.esc_url(admin_url('admin.php?page=dynamic-pricing-controls')).'">Pricing Controls</a>.</p></div><div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">3. Quote preview</h2><form method="get">';
         echo '<input type="hidden" name="page" value="mad4b-dynamic-dimensions"><label for="dd-tour">Tour ID </label> <input id="dd-tour" type="number" min="1" name="tour_id" required value="'.esc_attr((string)absint($_GET['tour_id']??0)).'"> ';
         echo '<label for="dd-package">Package Term ID </label> <input id="dd-package" type="number" min="1" name="package_term_id" required value="'.esc_attr((string)absint($_GET['package_term_id']??0)).'"> ';
         submit_button('Preview', 'secondary', 'submit', false);echo '</form>';
