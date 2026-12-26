@@ -5,7 +5,7 @@
     "mad4b-commerce": 59,
     "mad4b-platform": 320
   },
-  "ordered_entries_sha256": "b3eb6e5c50c2b7d7418af9810dce273ae76f07611937c3ed92af45a4433959e1",
+  "ordered_entries_sha256": "3c7250c152979c3f2edb2db5cdfa931b750fcd70716db06a653b904d8e94f4cd",
   "ordered_entries": [
     [
       "00-mu-plugins-control.php",
