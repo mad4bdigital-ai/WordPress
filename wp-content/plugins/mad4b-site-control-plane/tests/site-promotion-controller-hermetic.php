@@ -117,3 +117,9 @@ assert_true( 4 === count( $rw['rewrite_pairs'] ) && true === $rw['requires_owner
 assert_true( true === MAD4B_SCP_Site_Promotion_Smoke::evaluate( array( 'http_status' => 200, 'title_present' => true, 'fatal_error_count' => 0, 'staging_url_leaks' => 0, 'wpml_ok' => true, 'opcache_reloaded' => true ) )['passed'], 'smoke pass' );
 assert_true( false === MAD4B_SCP_Site_Promotion_Smoke::evaluate( array( 'http_status' => 500, 'title_present' => false, 'fatal_error_count' => 1, 'staging_url_leaks' => 2 ) )['passed'], 'smoke fail' );
 echo "PASS site-promotion-extensions (cases 7-11)\n";
+
+require_once __DIR__ . '/../includes/class-mad4b-scp-ability-categories.php';
+assert_true( 4 === count( MAD4B_SCP_Site_Promotion_Admin::actions() ), 'expected 4 admin_post UI actions' );
+$cats = MAD4B_SCP_Ability_Categories::definitions();
+assert_true( isset( $cats['mad4b-read'], $cats['mad4b-write'], $cats['mad4b-admin'], $cats['mad4b-site-control-plane'] ), 'core ability categories must be natively owned' );
+echo "PASS admin-actions-and-native-categories (cases 12-13)\n";

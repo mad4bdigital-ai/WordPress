@@ -575,6 +575,7 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-snapshot.p
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-rewrite.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-smoke.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-admin.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-ability-categories.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operator-control-center.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-request-generation.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-error-contract-registry.php';
@@ -904,6 +905,7 @@ MAD4B_SCP_Production_Certification::boot();
 MAD4B_SCP_Production_Readiness_Evaluator::boot();
 MAD4B_SCP_Site_Promotion_Controller::boot();
 MAD4B_SCP_Site_Promotion_Registry::boot();
+MAD4B_SCP_Ability_Categories::boot();
 MAD4B_SCP_Site_Promotion_Admin::boot();
 MAD4B_SCP_Operator_Control_Center::boot();
 MAD4B_SCP_Automation_SLO::boot();
