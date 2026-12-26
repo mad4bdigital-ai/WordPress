@@ -2241,6 +2241,36 @@
         "PLATFORM-01"
       ],
       "review_rationale": "CI-only version marker alignment 0.4.203 to 0.4.204 on PR #1339."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "fb78c510eeafe0398532d60aa8055d14750429e1",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker and runtime metadata alignment on PR #1345; verified by tests/test_mad4b_plugin_numeric_versions.py."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "40a0c241a1fa9e4596e49321d954bac1d4aea6c8",
+      "regression_tests": [
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "review_rationale": "CI-only version marker and runtime metadata alignment on PR #1345; verified by tests/test_mad4b_plugin_numeric_versions.py."
     }
   ]
 }
