@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.26.0
+ * Version: 1.27.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.26.0';
+        public const VERSION = '1.27.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -1028,7 +1028,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                             if (!array_key_exists($rel, $cache)) {
                                 $base = $uploads_dir . ltrim($rel, '/');
                                 $rep = '';
-                                foreach (['.mad4b-768.webp', '.mad4b-640.webp'] as $sfx) {
+                                foreach (['.mad4b-768.webp', '.mad4b-640.webp', '.webp'] as $sfx) {
                                     $cand = $base . $sfx;
                                     if (!is_link($cand) && is_file($cand) && @filesize($cand) > 0) {
                                         $rep = $sfx;
@@ -1077,9 +1077,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $tag = $e[0]; $pos = (int) $e[1]; $in_ns = false;
                 foreach ($ns_ranges as $r) { if ($pos >= $r[0] && $pos < $r[1]) { $in_ns = true; break; } }
                 if ($in_ns || stripos($tag, 'onload=') !== false || stripos($tag, 'data-no-optimize') !== false) { continue; }
+                $media_attr = '';
                 if (preg_match('/\bmedia\s*=\s*["\']([^"\']+)["\']/i', $tag, $mm)) {
-                    $mv = strtolower(trim($mm[1]));
-                    if ($mv !== '' && $mv !== 'all' && $mv !== 'screen') { continue; }
+                    $mv_raw = trim($mm[1]);
+                    $mv = strtolower($mv_raw);
+                    if ($mv === 'print' || $mv === 'not all') { continue; }
+                    if ($mv !== '' && $mv !== 'all' && $mv !== 'screen') {
+                        $media_attr = ' media="' . esc_attr($mv_raw) . '"';
+                    }
                 }
                 if (!preg_match('/\bhref\s*=\s*["\']([^"\']+)["\']/i', $tag, $hm)) { continue; }
                 $href = html_entity_decode(trim($hm[1]), ENT_QUOTES, 'UTF-8');
@@ -1099,8 +1104,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return 'url(' . $um[1] . $dir_url . $u . $um[1] . ')';
                 }, $css);
                 $css = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('#/\*[^!].*?\*/#s', '', $css)));
-                if ($css === '') { continue; }
-                $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => strlen($css), 'rep' => '<style data-mad4b-micro-css="1" data-no-optimize="1" data-src-base="' . esc_attr(basename($f)) . '">' . $css . '</style>'];
+                if ($css === '') {
+                    // Comment-only anchor stylesheet (0 CSS rules): eliminate the pointless render-blocking HTTP request.
+                    $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => 0, 'rep' => ''];
+                    continue;
+                }
+                $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => strlen($css), 'rep' => '<style' . $media_attr . ' data-mad4b-micro-css="1" data-no-optimize="1" data-src-base="' . esc_attr(basename($f)) . '">' . $css . '</style>'];
             }
             if (!$cands) { return $html; }
             usort($cands, static function (array $a, array $b): int { return ($a['size'] <=> $b['size']) ?: ($a['pos'] <=> $b['pos']); });
