@@ -225,6 +225,7 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'registered_post_types'        => function_exists( 'get_post_types' ) ? array_values( get_post_types( array(), 'names' ) ) : array(),
 			'registered_taxonomies'        => function_exists( 'get_taxonomies' ) ? array_values( get_taxonomies( array(), 'names' ) ) : array(),
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
+			'channel_policy_audit'     => self::audit_channel_mode_conflicts(),
 			'render_guards'            => $render_guards,
 			'warnings'                 => $warnings,
 			'alerts'                   => $alerts,
@@ -504,6 +505,34 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 					);
 				}
 			}
+		}
+		$channel_audit = self::audit_channel_mode_conflicts();
+		if ( empty( $channel_audit['commerce_runtime_enabled'] ) ) {
+			$alerts[] = array(
+				'id'       => 'guard.commerce_runtime_disabled',
+				'severity' => 'critical',
+				'category' => 'render_guard',
+				'surfaces' => array( 'header', 'top_bar', 'hero_tabs', 'search', 'archive' ),
+				'message'  => 'MAD4B_COMMERCE_RUNTIME_ENABLED is not true; 098-service-visibility-elementor.php guards return early.',
+			);
+		}
+		foreach ( $channel_audit['fallback_services'] as $svc ) {
+			$alerts[] = array(
+				'id'       => 'policy.channel_mode_fallback.' . $svc,
+				'severity' => 'warning',
+				'category' => 'service_channel',
+				'surfaces' => array( 'header', 'hero_tabs', 'search', 'archive' ),
+				'message'  => 'Service is in legacy active_services without explicit ' . $svc . '_channel_mode.',
+			);
+		}
+		foreach ( $channel_audit['discovery_conflicts'] as $svc ) {
+			$alerts[] = array(
+				'id'       => 'policy.discovery_surface_conflict.' . $svc,
+				'severity' => 'warning',
+				'category' => 'service_channel',
+				'surfaces' => array( 'hero_tabs', 'search', 'archive' ),
+				'message'  => 'Service appears in discovery_surfaces while channel mode is not standalone_and_tour.',
+			);
 		}
 		return $alerts;
 	}
@@ -1023,4 +1052,101 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			WP_CLI::line( function_exists( 'wp_json_encode' ) ? wp_json_encode( $payload ) : json_encode( $payload ) );
 		}
 	}
+	/**
+	 * Read-only audit of channel mode fallback risks, discovery conflicts, and runtime guard flag.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function audit_channel_mode_conflicts() {
+		$settings = function_exists( 'get_option' ) ? get_option( 'service-activation', array() ) : array();
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+		$owners = array(
+			'tours'           => 'tour',
+			'properties'      => 'property',
+			'transportations' => 'transportation',
+			'visas'           => 'visa',
+		);
+		$active_legacy = array_map( 'strval', (array) ( $settings['active_services'] ?? array() ) );
+		$modes_map     = isset( $settings['service_channel_modes'] ) && is_array( $settings['service_channel_modes'] ) ? $settings['service_channel_modes'] : array();
+		$surfaces      = array_map( 'strval', (array) ( $settings['discovery_surfaces'] ?? array() ) );
+
+		$fallback  = array();
+		$conflicts = array();
+		$effective = array();
+		foreach ( $owners as $owner => $surface_key ) {
+			$direct = $settings[ $owner . '_channel_mode' ] ?? null;
+			$mapped = $modes_map[ $owner ] ?? null;
+			$has_explicit = ( is_string( $direct ) && $direct !== '' ) || ( is_string( $mapped ) && $mapped !== '' );
+			if ( is_string( $direct ) && $direct !== '' ) {
+				$mode = $direct;
+			} elseif ( is_string( $mapped ) && $mapped !== '' ) {
+				$mode = $mapped;
+			} else {
+				$mode = in_array( $owner, $active_legacy, true ) ? 'standalone_and_tour' : 'disabled';
+			}
+			$effective[ $owner ] = $mode;
+			if ( ! $has_explicit && in_array( $owner, $active_legacy, true ) ) {
+				$fallback[] = $owner;
+			}
+			if ( in_array( $surface_key, $surfaces, true ) && $mode !== 'standalone_and_tour' ) {
+				$conflicts[] = $owner;
+			}
+		}
+
+		return array(
+			'commerce_runtime_enabled' => defined( 'MAD4B_COMMERCE_RUNTIME_ENABLED' ) && MAD4B_COMMERCE_RUNTIME_ENABLED,
+			'effective_modes'          => $effective,
+			'fallback_services'        => $fallback,
+			'discovery_conflicts'      => $conflicts,
+		);
+	}
+
+	/**
+	 * Read-only scan of Elementor data nodes for nested-tabs items missing service_visibility_key.
+	 *
+	 * @param array<int,mixed> $nodes
+	 * @return array<string,mixed>
+	 */
+	public static function audit_nested_tabs_visibility_gaps( $nodes ) {
+		$unscoped = array();
+		$walk     = static function ( $items ) use ( &$walk, &$unscoped ) {
+			if ( ! is_array( $items ) ) {
+				return;
+			}
+			foreach ( $items as $item ) {
+				if ( ! is_array( $item ) ) {
+					continue;
+				}
+				if ( ( $item['widgetType'] ?? '' ) === 'nested-tabs' ) {
+					$tabs = $item['settings']['tabs'] ?? array();
+					if ( is_array( $tabs ) ) {
+						foreach ( $tabs as $idx => $tab ) {
+							if ( ! is_array( $tab ) ) {
+								continue;
+							}
+							$key = trim( (string) ( $tab['service_visibility_key'] ?? '' ) );
+							if ( $key === '' ) {
+								$unscoped[] = array(
+									'widget_id' => (string) ( $item['id'] ?? '' ),
+									'tab_index' => (int) $idx,
+									'tab_title' => (string) ( $tab['tab_title'] ?? '' ),
+								);
+							}
+						}
+					}
+				}
+				if ( isset( $item['elements'] ) && is_array( $item['elements'] ) ) {
+					$walk( $item['elements'] );
+				}
+			}
+		};
+		$walk( $nodes );
+		return array(
+			'unscoped_tabs_count' => count( $unscoped ),
+			'unscoped_tabs'       => $unscoped,
+		);
+	}
+
 }
