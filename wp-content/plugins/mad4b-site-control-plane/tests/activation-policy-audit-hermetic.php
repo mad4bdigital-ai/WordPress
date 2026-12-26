@@ -142,7 +142,7 @@ if ( empty( $crit_only['alerts'] ) || $crit_only['alert_summary']['warning'] !==
 	exit( 1 );
 }
 $sec_only = MAD4B_SCP_Activation_Policy_Audit::build_snapshot( array( 'section' => 'extensibility_filters' ) );
-if ( ( $sec_only['section'] ?? '' ) !== 'extensibility_filters' || count( $sec_only['data'] ) !== 5 ) {
+if ( ( $sec_only['section'] ?? '' ) !== 'extensibility_filters' || count( $sec_only['data'] ) !== 6 ) {
 	fwrite( STDERR, "FAIL section filter\n" );
 	exit( 1 );
 }
@@ -150,4 +150,4 @@ if ( empty( $snap4['alert_taxonomy_buckets']['by_surface'] ) || empty( $snap4['a
 	fwrite( STDERR, "FAIL alert taxonomy buckets\n" );
 	exit( 1 );
 }
-echo "PASS dynamic-filters-and-taxonomy-buckets (severity, section, buckets, 5 extensibility hooks)\n";
+echo "PASS dynamic-filters-and-taxonomy-buckets (severity, section, buckets, 6 extensibility hooks)\n";
