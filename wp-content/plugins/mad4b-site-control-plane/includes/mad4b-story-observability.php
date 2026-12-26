@@ -449,17 +449,35 @@ final class MAD4B_Story_Observability_V2 {
                 $photoCount+=(int)($summary['photo_count']??0);
             }
             $browser=self::browser_health();
-            $eligible=match($code){
-                'story_monitor_stale'=>!empty($health['stale']),
-                'story_monitor_alerts_truncated'=>$allCount>self::MAX_EXPOSED,
-                'story_provenance_review_required'=>$photoCount>=20&&$unknown/$photoCount>=0.75,
-                'story_browser_popup_failure'=>$browser['status']==='failed',
-                'story_browser_qa_stale'=>$browser['status']==='stale',
-                'story_browser_qa_missing'=>$browser['status']==='missing',
-                'story_browser_qa_suspected_failure'=>$browser['status']==='suspected_failure',
-                'story_browser_environment_inconclusive'=>$browser['status']==='inconclusive',
-                default=>false
-            };
+            switch($code){
+                case 'story_monitor_stale':
+                    $eligible=!empty($health['stale']);
+                    break;
+                case 'story_monitor_alerts_truncated':
+                    $eligible=$allCount>self::MAX_EXPOSED;
+                    break;
+                case 'story_provenance_review_required':
+                    $eligible=$photoCount>=20&&$unknown/$photoCount>=0.75;
+                    break;
+                case 'story_browser_popup_failure':
+                    $eligible=$browser['status']==='failed';
+                    break;
+                case 'story_browser_qa_stale':
+                    $eligible=$browser['status']==='stale';
+                    break;
+                case 'story_browser_qa_missing':
+                    $eligible=$browser['status']==='missing';
+                    break;
+                case 'story_browser_qa_suspected_failure':
+                    $eligible=$browser['status']==='suspected_failure';
+                    break;
+                case 'story_browser_environment_inconclusive':
+                    $eligible=$browser['status']==='inconclusive';
+                    break;
+                default:
+                    $eligible=false;
+                    break;
+            }
             // The browser popup failure is a HIGH severity signal in this
             // provider's own immutable code contract. Never downgrade it
             // during validation or throw from a legitimate readiness scan.
@@ -499,11 +517,14 @@ final class MAD4B_Story_Observability_V2 {
         }
         $provenancePending=$photoCount>=20&&$unknown/$photoCount>=0.75;
         $browser=self::browser_health();
-        $browserCode=match($browser['status']){
-          'failed'=>'story_browser_popup_failure','stale'=>'story_browser_qa_stale',
-          'missing'=>'story_browser_qa_missing',
-          'suspected_failure'=>'story_browser_qa_suspected_failure',
-          'inconclusive'=>'story_browser_environment_inconclusive',default=>''};
+        switch($browser['status']){
+          case 'failed': $browserCode='story_browser_popup_failure'; break;
+          case 'stale': $browserCode='story_browser_qa_stale'; break;
+          case 'missing': $browserCode='story_browser_qa_missing'; break;
+          case 'suspected_failure': $browserCode='story_browser_qa_suspected_failure'; break;
+          case 'inconclusive': $browserCode='story_browser_environment_inconclusive'; break;
+          default: $browserCode=''; break;
+        }
         $reserved=(int)$exceeds+(int)$needsFresh+(int)$provenancePending+(int)($browserCode!=='');
         $totalFound=count($all);
         $all=array_slice($all,0,max(0,$max-$reserved));

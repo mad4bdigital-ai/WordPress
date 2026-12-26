@@ -380,7 +380,7 @@ final class MAD4B_Elementor_Widget_CSS_Integrity_V1 {
             }
         }
     }
-}}
+}
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_before'],8);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'native_empty_design_sync_after'],12);
 add_action('wp_enqueue_scripts',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'verify_and_repair'],25);
@@ -388,3 +388,4 @@ add_action('added_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'tr
 add_action('updated_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('deleted_post_meta',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'track_elementor_source'],10,4);
 add_action('admin_init',[MAD4B_Elementor_Widget_CSS_Integrity_V1::class,'maybe_admin_reconcile'],90);
+}
