@@ -5,7 +5,7 @@
  * Description: Operator-facing interface only; financial accounting remains in MU 278.
  */
 defined('ABSPATH') || exit;
-$m4b_qa = is_file(__DIR__.'/mad4b-trip-ui-v1/query-adapter.php') ? __DIR__.'/mad4b-trip-ui-v1/query-adapter.php' : (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-trip-ui-v1/query-adapter.php';
+$m4b_qa = is_file(__DIR__.'/mad4b-trip-ui-v1/query-adapter.php') ? __DIR__.'/mad4b-trip-ui-v1/query-adapter.php' : (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : (defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR . '/mu-plugins' : dirname(__DIR__, 4) . '/mu-plugins')).'/mad4b-trip-ui-v1/query-adapter.php';
 if (is_file($m4b_qa)) require_once $m4b_qa;
 unset($m4b_qa);
 final class MAD4B_Trip_Order_UI_V1 {

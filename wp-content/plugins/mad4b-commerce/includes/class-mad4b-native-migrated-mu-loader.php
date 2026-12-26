@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 
 if (!function_exists('mad4b_boot_native_modules_commerce')) {
     function mad4b_boot_native_modules_commerce(string $plugin_dir): array {
-        if (!function_exists('add_filter') || !function_exists('add_action')) {
+        if (!defined('WP_CONTENT_DIR') || !function_exists('add_filter') || !function_exists('add_action')) {
             return [];
         }
         $modules = [
