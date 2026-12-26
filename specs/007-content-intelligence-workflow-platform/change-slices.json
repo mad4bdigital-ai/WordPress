@@ -12194,6 +12194,17 @@
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-admin-ui.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-opt-in.php"
       ]
+    },
+    {
+      "id": "pr1345-readiness-surface-contract-test-slice",
+      "semantic_unit": "PR #1345 hermetic readiness surface contract test (Python runner)",
+      "revert_boundary": "Revert pr1345-readiness-surface-contract-test-slice independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
