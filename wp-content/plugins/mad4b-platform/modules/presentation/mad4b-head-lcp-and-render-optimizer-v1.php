@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.20.2
+ * Version: 1.20.3
  */
 defined('ABSPATH') || exit;
 
@@ -566,6 +566,29 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }, $html);
         }
 
+        /**
+         * Guarantees Elementor Pro script execution order when elementor-pro-frontend-js
+         * is deferred while pro-elements-handlers-js is synchronous (prevents
+         * ReferenceError: elementorProFrontend is not defined).
+         */
+        public static function normalize_elementor_pro_defer_order(string $html): string {
+            if (!preg_match('/<script\b[^>]*\bid\s*=\s*["\']elementor-pro-frontend-js["\'][^>]*\bdefer\b[^>]*>/i', $html)) {
+                return $html;
+            }
+            return (string) preg_replace_callback(
+                '/<script\b[^>]*\bid\s*=\s*["\']pro-elements-handlers-js["\'][^>]*>/i',
+                static function (array $m): string {
+                    $tag = $m[0];
+                    if (stripos($tag, 'src=') === false || preg_match('/\s(defer|async)\b/i', $tag)) {
+                        return $tag;
+                    }
+                    return (string) preg_replace('/<script\b/i', '<script defer', $tag, 1);
+                },
+                $html,
+                1
+            );
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
                 return;
@@ -579,6 +602,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 }
                 if (stripos($html, 'transitions') !== false) {
                     $html = self::normalize_render_blocking_css_tag($html);
+                }
+                if (stripos($html, 'pro-elements-handlers-js') !== false && stripos($html, 'elementor-pro-frontend-js') !== false) {
+                    $html = self::normalize_elementor_pro_defer_order($html);
                 }
                 return $html;
             });
