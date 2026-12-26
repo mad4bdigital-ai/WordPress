@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.24.0
+ * Version: 1.25.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.24.0';
+        public const VERSION = '1.25.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -194,10 +194,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 && !(function_exists('is_account_page') && is_account_page());
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
+                'jet-engine-frontend', 'jet-blocks',
                 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
-                'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
-                'sticky-header', 'country-switcher', 'nationality-switcher',
+                'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs',
+                'sticky-header', 'country-switcher',
                 'widget-animated-headline', 'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
             ];
             if (!$is_non_wc_front) {
@@ -226,6 +226,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'mad4b-tour-brand', 'tour-brand.css',
                 'featured-listing-banner-parity.css', 'featured-listing-parity.css',
                 'mad4b-tour-query-tree.css', 'mad4b-layout-interaction.css',
+                'jet-search.css', 'jet-search-css', 'mad4b-consent-gateway', 'consent-gateway',
+                'nationality.css', 'preferences.css', 'product-navigation.css',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) { return true; }
@@ -309,9 +311,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     && !(function_exists('is_account_page') && is_account_page());
                 $cls_never_defer = [
                     'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                    'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                    'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
-                    'sticky-header', 'country-switcher', 'nationality-switcher',
+                    'jet-engine-frontend', 'jet-blocks',
+                    'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs',
+                    'sticky-header', 'country-switcher',
                     'widget-animated-headline', 'swiper', 'mad4b-hero',
                     'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
                 ];
@@ -927,7 +929,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
                         // Responsive <link rel="preload"> aligned with exact mobile/tablet/desktop visible columns
                         if ($pos <= $n_mob) {
-                            $prio = ($pos === 1) ? ' fetchpriority="high"' : '';
+                            $prio = ($pos === 1 && stripos($html, 'data-mad4b-static-lcp="1"') === false) ? ' fetchpriority="high"' : '';
                             if ($item['mob'] !== $item['desk']) {
                                 if (!isset($seen_preloads[$item['mob']])) {
                                     $seen_preloads[$item['mob']] = true;
@@ -999,8 +1001,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $content_url = rtrim((string) content_url(), '/');
             $content_path = (string) parse_url($content_url, PHP_URL_PATH);
             if ($content_dir === '' || $content_path === '') { return $html; }
-            $max_file = 6144;
-            $max_total = 65536;
+            $max_file = 3072;
+            $max_total = 20480;
             $ns_ranges = [];
             if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
                 foreach ($nsm[0] as $e) { $ns_ranges[] = [(int) $e[1], (int) $e[1] + strlen($e[0])]; }
