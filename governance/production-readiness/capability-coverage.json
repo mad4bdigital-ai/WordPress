@@ -38902,60 +38902,6 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Small admin UI presentation update (3 lines changed vs archival ancestor) under existing governance/platform controls.",
       "review_rationale": "CI-only exact-source review for admin experience UI refinement; no write/auth boundary changes."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/assets/admin-workspace.css",
-      "source_blob_sha": "c50664d287b1c26a090965c3e908411605d7e61b",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Static admin CSS styling addition (30 lines vs archival ancestor) with zero runtime execution authority.",
-      "review_rationale": "CI-only exact-source review for admin-workspace.css styling updates."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
-      "source_blob_sha": "fb78c510eeafe0398532d60aa8055d14750429e1",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Release build marker text update (release=0.4.213) matching plugin version header.",
-      "review_rationale": "CI-only exact-source review for 1-line release=0.4.213 build evidence marker."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
-      "source_blob_sha": "40a0c241a1fa9e4596e49321d954bac1d4aea6c8",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
-      ],
-      "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Documentation-only README update (15 insertions, 1 deletion) with zero executable impact.",
-      "review_rationale": "CI-only exact-source review for README.md documentation update."
     }
   ],
   "code_change_rules": {
