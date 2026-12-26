@@ -104,7 +104,7 @@ final class MAD4B_SCP_Site_Promotion_Admin {
 		wp_nonce_field( self::ACTION_SAVE_PAIR );
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION_SAVE_PAIR ) . '" />';
 		echo '<p><input name="pair_id" placeholder="pair_id" required /> <input name="label" placeholder="label" /> <select name="hosting_type"><option value="hostinger">hostinger</option><option value="vps">vps</option></select></p>';
-		echo '<p><input name="source_url" placeholder="https://staging.example.com" size="35" required /> → <input name="target_url" placeholder="https://example.com" size="35" required /></p>';
+		echo '<p><input name="source_url" placeholder="Source URL (https://...)" size="35" required /> → <input name="target_url" placeholder="Target URL (https://...)" size="35" required /></p>';
 		echo '<p><input name="source_path" placeholder="/home/.../public_html/staging" size="42" required /> → <input name="target_path" placeholder="/home/.../public_html" size="42" required /></p>';
 		echo '<p><button class="button button-primary" type="submit">Save Pair (wp-config excluded)</button></p></form>';
 		echo '<h2>2. Run Preflight / Snapshot / Rewrite Plan</h2><form method="post" action="' . esc_url( $post ) . '">';
