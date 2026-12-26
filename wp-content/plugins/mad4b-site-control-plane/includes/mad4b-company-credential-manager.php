@@ -97,7 +97,7 @@ final class MAD4B_Company_Credential_Manager {
     private static function err(string $code,int $status=400):WP_Error {
         return new WP_Error('mad4b_credential_'.$code,'Credential management operation was not admitted.', ['status'=>$status,'code'=>$code]);
     }
-    private static function identity(string $company,string $environment,string $uuid):array|WP_Error {
+    private static function identity(string $company,string $environment,string $uuid) {
         if(!preg_match('/^[a-z0-9][a-z0-9-]{0,75}$/D',$company)
             ||!in_array($environment,['production','staging','development','local'],true)
             ||!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$uuid))return self::err('target_identity_invalid',422);
@@ -182,7 +182,7 @@ final class MAD4B_Company_Credential_Manager {
     private static function approved_fields(array $a,array $allowed):bool {
         return !array_diff(array_keys($a),$allowed);
     }
-    public static function plan(array $input):array|WP_Error {
+    public static function plan(array $input) {
         if(!self::can())return self::err('not_authorized',403);
         if(!self::approved_fields($input,['company_code','environment','site_uuid','provider_id','mode','intent_key','expires_days','purpose']))
             return self::err('metadata_only_input_required',422);
@@ -315,7 +315,7 @@ final class MAD4B_Company_Credential_Manager {
         }
         return ['verified'=>false,'reason'=>'target_not_collected'];
     }
-    private static function with_lock(callable $callback):array|WP_Error {
+    private static function with_lock(callable $callback) {
         global $wpdb;
         $name='mad4b_credential_manager_'.get_current_blog_id();
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,3)',$name))!==1)return self::err('busy',409);
@@ -335,7 +335,7 @@ final class MAD4B_Company_Credential_Manager {
             'secret_value_logged'=>false];
         update_option(self::AUDIT,array_slice($events,-1000),false);
     }
-    public static function draft(array $input):array|WP_Error {
+    public static function draft(array $input) {
         $plan=self::plan($input);if(is_wp_error($plan))return $plan;
         return self::with_lock(static function()use($plan){
             $all=(array)get_option(self::STORE,[]);
@@ -375,7 +375,7 @@ final class MAD4B_Company_Credential_Manager {
             'credential_copied'=>false,'secret_value_exposed'=>false,
             'provider_settings_changed'=>false];
     }
-    public static function grants(int $page=1,int $perPage=20):array|WP_Error {
+    public static function grants(int $page=1,int $perPage=20) {
         if(!self::can())return self::err('not_authorized',403);
         $page=max(1,$page);$perPage=max(1,min(100,$perPage));
         $all=(array)get_option(self::STORE,[]);$rows=array_reverse(array_values($all));
@@ -383,7 +383,7 @@ final class MAD4B_Company_Credential_Manager {
         return ['contract'=>self::CONTRACT,'items'=>$items,'pagination'=>['page'=>$page,'per_page'=>$perPage,
                 'total'=>count($rows),'pages'=>(int)ceil(count($rows)/$perPage)],'secret_values_included'=>false];
     }
-    public static function transition(string $id,string $action,int $expectedVersion):array|WP_Error {
+    public static function transition(string $id,string $action,int $expectedVersion) {
         if(!self::can())return self::err('not_authorized',403);
         if(!preg_match('/^ccg\.[a-f0-9]{48}$/D',$id)||!in_array($action,['approve','activate','revoke','renew'],true)||$expectedVersion<1)
             return self::err('invalid_transition_input',422);

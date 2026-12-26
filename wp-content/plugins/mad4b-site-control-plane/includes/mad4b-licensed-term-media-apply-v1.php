@@ -11,7 +11,7 @@ final class MAD4B_Licensed_Term_Media_Apply_V1 {
  const ALLOWED_SOURCE='/tmp/mad4b-licensed-media-queue/';
  const CREDIT_OPTION='mad4b_licensed_media_credits_v1';
  private static function fail(string $code):WP_Error{return new WP_Error($code,$code);}
- public static function validate(array $request):array|WP_Error {
+ public static function validate(array $request) {
   $expected=['contract','site_uuid','taxonomy','term_id','expected_featured_image','sha256','local_filename','source_url','author','license_url','license_label','subject','approval_reference'];
   $keys=array_keys($request);sort($keys);sort($expected);
   if($keys!==$expected||($request['contract']??'')!==self::CONTRACT)return self::fail('licensed_term_media_schema_invalid');
@@ -46,7 +46,7 @@ final class MAD4B_Licensed_Term_Media_Apply_V1 {
    'observation_only'=>true,'execution_authorized'=>false,'rights_verified'=>false,
    'write_executed'=>false,'human_approval_verified'=>false,'execution_requires_signed_host_operation'=>true];
  }
- public static function execute(array $request):array|WP_Error {
+ public static function execute(array $request) {
   if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)||!is_callable(['MAD4B_Universal_Media_Apply_V1','signed_transport_request_active'])||!MAD4B_Universal_Media_Apply_V1::signed_transport_request_active())return self::fail('licensed_term_media_signed_host_required');
   $v=self::validate($request);if(is_wp_error($v))return $v;
   // This method MUST NOT be exposed through generic REST, an unauthenticated

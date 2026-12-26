@@ -257,14 +257,14 @@ final class MAD4B_Credential_Provider_Adapters {
         return is_dir($dir)&&!is_link($dir)&&is_writable($dir)&&
             ((fileperms($dir)&0777)===0700);
     }
-    private static function recipient_seed():string|WP_Error {
+    private static function recipient_seed() {
         $path=self::ROOT.'/recipient.seed';
         if(!is_file($path)||is_link($path)||((fileperms($path)&0077)!==0))return self::deny('recipient_private_key_missing');
         $b=@file_get_contents($path);
         if(!is_string($b)||!preg_match('/^[a-f0-9]{64}$/D',$b))return self::deny('recipient_private_key_invalid');
         return hex2bin($b);
     }
-    private static function encryption_key():string|WP_Error {
+    private static function encryption_key() {
         $seed=self::recipient_seed();if(is_wp_error($seed))return $seed;
         return sodium_crypto_generichash('MAD4B-VAULT-STAGING-V1|'.self::uuid(),$seed,
             SODIUM_CRYPTO_SECRETBOX_KEYBYTES);
@@ -351,7 +351,7 @@ final class MAD4B_Credential_Provider_Adapters {
         try{return $cb();}finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
     }
     /** Called only after a separately trusted, signed and decrypted fixture envelope. */
-    public static function stage_fixture(array $header,string $secret):array|WP_Error {
+    public static function stage_fixture(array $header,string $secret) {
         if(!self::trusted())return self::deny('trusted_host_lane_required',403);
         if(($header['provider_id']??'')!=='mad4b_test_fixture'||
             ($header['mode']??'')!=='test_fixture'||empty($header['test_only'])||
@@ -397,7 +397,7 @@ final class MAD4B_Credential_Provider_Adapters {
                 'fixture_only'=>true,'vendor_credential_written'=>false];
         });
     }
-    private static function decrypt_fixture(array $record):string|WP_Error {
+    private static function decrypt_fixture(array $record) {
         $id=$record['id']??'';
         if(!is_string($id)||!preg_match('/^[a-f0-9]{64}$/D',$id))return self::deny('invalid_stage_id');
         $path=self::path($id);
@@ -412,7 +412,7 @@ final class MAD4B_Credential_Provider_Adapters {
             !hash_equals((string)($record['fixture_digest']??''),hash('sha256',$clear)))return self::deny('stage_decrypt_or_canary_validation_failed');
         return $clear;
     }
-    public static function transition(string $id,string $action,int $version):array|WP_Error {
+    public static function transition(string $id,string $action,int $version) {
         if(!self::trusted())return self::deny('host_only',403);
         if(!preg_match('/^[a-f0-9]{64}$/D',$id)||!in_array($action,['verify','activate','rollback','revoke'],true)||$version<1)
             return self::deny('invalid_transition');

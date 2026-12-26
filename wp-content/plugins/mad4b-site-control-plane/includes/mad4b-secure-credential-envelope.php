@@ -67,7 +67,7 @@ final class MAD4B_Secure_Credential_Envelope {
         if(!is_dir($dir)&&!@mkdir($dir,0700,false))return false;
         return is_dir($dir)&&!is_link($dir)&&is_writable($dir)&&((fileperms($dir)&0777)===0700);
     }
-    private static function seed(string $role,bool $create=false):string|WP_Error {
+    private static function seed(string $role,bool $create=false) {
         if(!in_array($role,['recipient','issuer'],true))return self::error('invalid_key_role');
         if($role==='issuer'&&!self::source())return self::error('issuer_only_central',403);
         if($role==='recipient'&&self::source())return self::error('recipient_only_company',403);
@@ -97,7 +97,7 @@ final class MAD4B_Secure_Credential_Envelope {
     public static function trusted_cli():bool {
         return defined('WP_CLI')&&WP_CLI===true&&PHP_SAPI==='cli';
     }
-    public static function initialize():array|WP_Error {
+    public static function initialize() {
         if(!self::trusted_cli())return self::error('initialization_not_authorized',403);
         if(!function_exists('sodium_crypto_box_seed_keypair')||!function_exists('sodium_crypto_sign_seed_keypair'))return self::error('sodium_missing',503);
         $role=self::source()?'issuer':'recipient';$seed=self::seed($role,true);
@@ -109,7 +109,7 @@ final class MAD4B_Secure_Credential_Envelope {
             'public_key_fingerprint'=>hash('sha256',$public),'secret_key_exposed'=>false,
             'storage'=>'host_private_mount_not_web_root'];
     }
-    private static function public_from_seed(string $seed,string $role):string|WP_Error {
+    private static function public_from_seed(string $seed,string $role) {
         try{
             if($role==='issuer'){
                 $pair=sodium_crypto_sign_seed_keypair($seed);
@@ -141,7 +141,7 @@ final class MAD4B_Secure_Credential_Envelope {
         return $result;
     }
     /** Initial enrollment only from an authenticated host operator, never from the encrypted payload. */
-    public static function trust_source(string $issuerPublicB64,string $sourceUuid):array|WP_Error {
+    public static function trust_source(string $issuerPublicB64,string $sourceUuid) {
         if(self::source()||!self::trusted_cli())return self::error('trust_operation_unavailable',403);
         $pub=base64_decode($issuerPublicB64,true);
         if(!is_string($pub)||strlen($pub)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES||
@@ -164,7 +164,7 @@ final class MAD4B_Secure_Credential_Envelope {
      * issuer public key for one exact recipient; no private key is transferred.
      * A prepared proposal NEVER activates or changes the current signing key.
      */
-    public static function sign_rotation_proposal(string $nextPublicB64,string $targetUuid,int $expiresAt):array|WP_Error {
+    public static function sign_rotation_proposal(string $nextPublicB64,string $targetUuid,int $expiresAt) {
         if(!self::source()||!self::trusted_cli())return self::error('rotation_issuer_host_lane_required',403);
         $public=base64_decode($nextPublicB64,true);
         if(!is_string($public)||strlen($public)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES||
@@ -195,7 +195,7 @@ final class MAD4B_Secure_Credential_Envelope {
         return ['body'=>$body,'signature_base64'=>base64_encode($signed),
             'private_key_exported'=>false,'active_key_switched'=>false];
     }
-    public static function prepare_next_issuer(array $proposal):array|WP_Error {
+    public static function prepare_next_issuer(array $proposal) {
         if(self::source()||!self::trusted_cli())return self::error('recipient_host_lane_required',403);
         if(array_diff(array_keys($proposal),['body','signature_base64'])||count($proposal)!==2||
             !is_array($proposal['body']??null)||!is_string($proposal['signature_base64']??null))
@@ -257,7 +257,7 @@ final class MAD4B_Secure_Credential_Envelope {
             'source_site_uuid'=>(string)($doc['source_site_uuid']??''),
             'live_key_rotated'=>false,'private_key_exposed'=>false];
     }
-    private static function pinned():array|WP_Error {
+    private static function pinned() {
         $file=self::key_dir().'/trusted-source-public.json';
         if(!is_file($file)||is_link($file)||!is_readable($file))return self::error('source_not_enrolled',403);
         $data=json_decode((string)file_get_contents($file),true);
@@ -292,7 +292,7 @@ final class MAD4B_Secure_Credential_Envelope {
         return true;
     }
     /** Called inside a trusted native provider adapter, never exposed by REST/Abilities. */
-    public static function seal(string $secret,array $header,string $targetPublicB64):array|WP_Error {
+    public static function seal(string $secret,array $header,string $targetPublicB64) {
         if(!self::source()||!self::trusted_cli())return self::error('issuer_native_lane_required',403);
         if(!self::exact_header($header)||
             !hash_equals((string)(self::profile()['site_uuid']??''),$header['issuer_site_uuid'])||
@@ -315,7 +315,7 @@ final class MAD4B_Secure_Credential_Envelope {
             'issuer_signature_base64'=>base64_encode($signature)];
     }
     /** Synthetic fixture only; verifies signature and target before decrypting. */
-    public static function receive_fixture(array $envelope):array|WP_Error {
+    public static function receive_fixture(array $envelope) {
         if(!self::trusted_cli()||self::source())return self::error('recipient_native_lane_required',403);
         if(array_diff(array_keys($envelope),['contract','header','ciphertext_base64','issuer_signature_base64'])||
             count($envelope)!==4||($envelope['contract']??'')!==self::CONTRACT||

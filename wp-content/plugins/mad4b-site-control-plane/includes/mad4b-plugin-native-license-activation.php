@@ -64,7 +64,7 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
             'time_utc'=>gmdate('c'),'contains_key'=>false,'vendor_error_included'=>false];
         update_option(self::AUDIT,array_slice($events,-60),false);
     }
-    public static function fluent_form_activate(string $raw):array|WP_Error {
+    public static function fluent_form_activate(string $raw) {
         if(!self::allowed())return new WP_Error('mad4b_activation_forbidden','Authenticated company administrator required.');
         $key=trim($raw);
         if(strlen($key)<12 || strlen($key)>512 || preg_match('/[\x00-\x20\x7F]/',$key))
@@ -125,7 +125,7 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
      * The legacy LicenseActivator operates on a removed top-level 'license'
      * field and MUST NOT be used for the current PMXI core product.
      */
-    private static function wp_import_activate_current(string $key):array|WP_Error {
+    private static function wp_import_activate_current(string $key) {
         $option='PMXI_Plugin_Options';
         $class='Wpai\\App\\License\\Licensing';
         $responseAdapter='Wpai\\App\\License\\ResponseAdapter';
@@ -224,7 +224,7 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
     /** Vendor-native import/export activation from key entered ON RECIPIENT.
      * Never pulls a source-side key and never accepts a preselected status.
      */
-    public static function wp_all_activate(string $provider,string $raw):array|WP_Error {
+    public static function wp_all_activate(string $provider,string $raw) {
         if(!self::allowed())return new WP_Error('mad4b_activation_forbidden','Authenticated company admin required.');
         if(!in_array($provider,['wp_all_import_pro','wp_all_export_pro'],true))
             return new WP_Error('mad4b_vendor_provider_invalid','This vendor adapter is not installed.');

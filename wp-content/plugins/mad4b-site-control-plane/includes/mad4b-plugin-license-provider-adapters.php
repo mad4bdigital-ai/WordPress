@@ -266,7 +266,7 @@ final class MAD4B_Plugin_License_Provider_Adapters {
             [__CLASS__,'render_readiness']);
     }
     /** A real actionable transfer REQUEST, not an unverified secret copy. */
-    public static function request_transfer(array $input):array|WP_Error {
+    public static function request_transfer(array $input) {
         if(!current_user_can('manage_options') ||
             !class_exists('MAD4B_Company_Credential_Manager') ||
             !MAD4B_Company_Credential_Manager::central())
@@ -398,7 +398,7 @@ final class MAD4B_Plugin_License_Provider_Adapters {
     /** A first-party remote activation preflight, with NO credential transfer.
      * This does not pretend to execute unregistered 312/313 write operations.
      */
-    public static function remote_activation_preflight(string $company,string $environment,string $provider):array|WP_Error {
+    public static function remote_activation_preflight(string $company,string $environment,string $provider) {
         if(!current_user_can('manage_options') ||
            !class_exists('MAD4B_Company_Credential_Manager') ||
            !MAD4B_Company_Credential_Manager::central())
