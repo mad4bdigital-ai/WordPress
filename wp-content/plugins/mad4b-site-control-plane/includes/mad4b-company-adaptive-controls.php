@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Company Adaptive Controls
+ * Module Name: MAD4B Company Adaptive Controls
  * Description: Company-owned JetEngine AJAX listing policy and inheritable seasonal vs hotel-rate pricing-source selection.
  * Version: 1.1.2
  */

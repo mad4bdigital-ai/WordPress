@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Company Credential Receipts
+ * Module Name: MAD4B Company Credential Receipts
  * Description: Site-local read-only view of delegated credentials and verified dataset provenance.
  * Version: 0.1.0
  */

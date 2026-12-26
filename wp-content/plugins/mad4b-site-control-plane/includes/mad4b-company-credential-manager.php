@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Company Credential Manager
+ * Module Name: MAD4B Company Credential Manager
  * Description: Central, site-bound company credential governance. Metadata only; never returns or accepts provider secrets.
  * Version: 0.1.0
  */

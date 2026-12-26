@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Company Native Plugin License Activation
+ * Module Name: MAD4B Company Native Plugin License Activation
  * Description: Authenticated, recipient-local vendor activation. Never retrieves source secrets or fakes active status.
  * Version: 0.14.0
  */

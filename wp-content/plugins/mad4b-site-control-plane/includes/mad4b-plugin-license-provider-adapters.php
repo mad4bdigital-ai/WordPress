@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Plugin License Provider Adapters
+ * Module Name: MAD4B Plugin License Provider Adapters
  * Description: Nonsecret plugin-license discovery and governed company catalog, without credential transfer.
  * Version: 0.8.0
  */

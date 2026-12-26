@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Translation Execution Governance
+ * Module Name: MAD4B Translation Execution Governance
  * Description: Source-scoped notification-only deferral for existing translation jobs, independent of original queue and Readiness alerts.
  * Version: 1.0.0
  */

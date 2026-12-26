@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Secure Credential Envelope
+ * Module Name: MAD4B Secure Credential Envelope
  * Description: Recipient-bound, signed, one-time envelopes; vendor credential installation disabled without a certified native provider adapter.
  * Version: 0.1.0
  */

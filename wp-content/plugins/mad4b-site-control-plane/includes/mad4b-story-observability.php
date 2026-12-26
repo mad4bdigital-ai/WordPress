@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Story & Media Observability
+ * Module Name: MAD4B Story & Media Observability
  * Description: Bounded per-tour media, itinerary, provenance, locale parity and gallery health monitoring; read-only to content.
  * Version: 2.0.0
  */

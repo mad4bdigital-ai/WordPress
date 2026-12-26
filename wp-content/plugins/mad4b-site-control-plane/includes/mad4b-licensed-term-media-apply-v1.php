@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Licensed Term Media Apply
+ * Module Name: MAD4B Licensed Term Media Apply
  * Description: Scoped media write contract for licensed taxonomy assets; no frontend runtime work.
  * Version: 1.0.0
  */

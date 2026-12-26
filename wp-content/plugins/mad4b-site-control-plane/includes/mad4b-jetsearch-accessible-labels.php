@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B JetSearch Accessible Labels
+ * Module Name: MAD4B JetSearch Accessible Labels
  * Description: Add effective labels at render time, without JavaScript, extra CSS, or DOM traversal.
  * Version: 0.1.0
  */

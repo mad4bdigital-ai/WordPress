@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Configuration Jobs
+ * Module Name: MAD4B Configuration Jobs
  * Description: Plugin-neutral operational alerts and non-executing configuration tasks.
  * Version: 0.3.0
  */

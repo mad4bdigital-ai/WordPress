@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B MCP Entity Reference Labels V1
+ * Module Name: MAD4B MCP Entity Reference Labels V1
  * Version: 1.0.0
  * Description: Governed read-only batch ID + human name + type resolver for MCP consumers.
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B GTM Consent Governance
+ * Module Name: MAD4B GTM Consent Governance
  * Description: Tenant-local public GTM inventory, immutable published-version fingerprints, and fail-closed partial-consent eligibility.
  * Version: 0.2.0
  */

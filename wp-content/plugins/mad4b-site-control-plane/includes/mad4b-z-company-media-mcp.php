@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Company Media Review MCP Client
+ * Module Name: MAD4B Company Media Review MCP Client
  * Description: Exact Site-Profile-bound company-only media policy read/plan/apply Abilities over existing OAuth/MCP.
  * Version: 1.0.0
  */

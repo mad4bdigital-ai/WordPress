@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Wayfa — Stable First-Paint Controls
+ * Module Name: Wayfa — Stable First-Paint Controls
  * Version: 1.1.0
  * Description: Initialize share rail styling before JavaScript; retain the native WPML language selector.
  */

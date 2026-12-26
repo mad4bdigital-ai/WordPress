@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Original Executor-Time Resource CAS V1
+ * Module Name: MAD4B Original Executor-Time Resource CAS V1
  * Description: Signed original-job-scoped, one-use transactional CAS for an exact WordPress resource. No public write routes.
  * Version: 1.0.5
  */

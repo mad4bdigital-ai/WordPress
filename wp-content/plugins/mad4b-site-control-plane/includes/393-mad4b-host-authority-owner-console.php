@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Host Authority — Owner Bootstrap Console
+ * Module Name: MAD4B Host Authority — Owner Bootstrap Console
  * Description: Owner-session-only UI for Original305 first Host Anchor request (All Royal Egypt Staging). Never issues host authority.
  * Version: 1.0.0
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Credential Provider Adapters
+ * Module Name: MAD4B Credential Provider Adapters
  * Description: Provider-specific nonsecret health evidence and synthetic secure staging canary.
  * Version: 0.3.0
  */

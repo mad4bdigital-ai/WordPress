@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Tour Leader — Itinerary Source Audit
+ * Module Name: MAD4B Tour Leader — Itinerary Source Audit
  * Description: Source-backed Tour Leader candidate discovery, separate from tourist guides, transport, and financial billing.
  * Version: 1.1.0
  */

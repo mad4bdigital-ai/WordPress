@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Optional Company Authorization Requests (Central)
+ * Module Name: MAD4B Optional Company Authorization Requests (Central)
  * Description: Opt-in company owner email request; never an execution grant or router gate.
  * Version: 1.0.0
  */
