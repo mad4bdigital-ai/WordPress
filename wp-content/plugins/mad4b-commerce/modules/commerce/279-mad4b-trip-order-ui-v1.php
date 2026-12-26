@@ -1,11 +1,13 @@
 <?php
 /**
  * Plugin Name: MAD4B Trip Order — Scenario-driven Admin UI
- * Version: 1.3.2
+ * Version: 1.3.3
  * Description: Operator-facing interface only; financial accounting remains in MU 278.
  */
 defined('ABSPATH') || exit;
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-trip-ui-v1/query-adapter.php';
+$m4b_qa = is_file(__DIR__.'/mad4b-trip-ui-v1/query-adapter.php') ? __DIR__.'/mad4b-trip-ui-v1/query-adapter.php' : (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-trip-ui-v1/query-adapter.php';
+if (is_file($m4b_qa)) require_once $m4b_qa;
+unset($m4b_qa);
 final class MAD4B_Trip_Order_UI_V1 {
     private const BOX='mad4b_trip_amendments_v1';
     public static function boot():void {
@@ -46,6 +48,9 @@ final class MAD4B_Trip_Order_UI_V1 {
         $parentId=absint($_POST['order_id']??0);
         $childId=absint($_POST['invoice_id']??0);
         check_admin_referer('mad4b_trip_amend_'.$parentId);
+        if(!MAD4B_Trip_Order_Amendments_V1::canAccessOrder($parentId) ||
+           !MAD4B_Trip_Order_Amendments_V1::canAccessOrder($childId))
+            wp_die('Linked order scope denied','Denied',['response'=>403]);
         $parent=wc_get_order($parentId);
         $child=wc_get_order($childId);
         if(!$parent||!$child||(int)$child->get_meta('_mad4b_trip_parent_order_id',true)!==$parentId)
@@ -91,7 +96,8 @@ final class MAD4B_Trip_Order_UI_V1 {
         $paid=!empty($s['original_paid']);$agreed=!empty($s['agreed']);
         $due=round((float)($s['due']??0),2);$credit=(float)($s['credit']??0);
         $revise=$canEdit&&!$closed&&!$pending;
-        $issue=$revise&&$paid&&$agreed&&$due>0;
+        $executionGated=$order->get_meta('_commerce_composition_execution_gate',true)==='required';
+        $issue=$revise&&$paid&&$agreed&&$due>0&&!$executionGated;
         $invoices=self::pendingValidity($s);
         $good=array_filter($invoices,static fn($x)=>$x['valid']&&$x['status']==='pending');
         $send=$canEdit&&!$closed&&count($invoices)===1&&count($good)===1;
@@ -118,6 +124,10 @@ final class MAD4B_Trip_Order_UI_V1 {
             $state=['review','Final trip price not agreed',
                 'A payment was received, but the revised trip price still needs traveler agreement.',
                 'Review services, then approve the final amount.'];
+        }elseif($due>0&&$executionGated){
+            $state=['needs_reconciliation','Native execution approval required',
+                'The parent order is governed by the native commercial execution gate.',
+                'Use the original approved financial execution path.'];
         }elseif($due>0){
             $state=['ready','Balance invoice can be created',
                 'The amount is agreed and the verified payment has been credited.',
@@ -133,6 +143,7 @@ final class MAD4B_Trip_Order_UI_V1 {
             ($closed?'Original request is closed':($pending?'Resolve the current invoice first':
             (!$paid?'No verified original payment':(!$agreed?'Approve the final price first':
             ($due<=0?'There is no positive balance due':'Pricing permission required')))));
+        if($executionGated)$reasonIssue='Native commercial execution gate requires the original approved path';
         return ['code'=>$state[0],'title'=>$state[1],'message'=>$state[2],'next'=>$state[3],
             'edit'=>$canEdit,'revise'=>$revise,'issue'=>$issue,'send'=>$send,
             'pending_items'=>$invoices,'reason_revise'=>$reasonRevise,
@@ -204,18 +215,20 @@ final class MAD4B_Trip_Order_UI_V1 {
     }
     public static function render($object):void {
         $o=$object instanceof WC_Order?$object:($object instanceof WP_Post?wc_get_order($object->ID):null);
-        if(!$o || !MAD4B_Trip_Order_Amendments_V1::eligible($o)){
+        if(!$o instanceof WC_Order || !MAD4B_Trip_Order_Amendments_V1::canAccessOrder($o->get_id()))return;
+        if(!MAD4B_Trip_Order_Amendments_V1::eligible($o)){
             echo '<p>Only signed travel-request orders support these adjustments.</p>';return;
         }
         $s=MAD4B_Trip_Order_Amendments_V1::statement($o);
         if(is_wp_error($s)){echo '<p role="alert">'.esc_html($s->get_error_message()).'</p>';return;}
+        if(!MAD4B_Trip_Order_Amendments_V1::canAccessStatement($s))return;
         $can=current_user_can('manage_woocommerce')&&current_user_can('commerce_manage_pricing');
         $ux=self::scenario($o,$s,$can);
         $id=(int)$o->get_id();$rev=(int)$s['revision'];$cur=(string)$s['currency'];
         $nonce=wp_create_nonce('mad4b_trip_amend_'.$id);
         $taxParts=self::taxParts($o,$s);
         $original=MAD4B_Trip_Order_Native_Query_V1::originalOrder($o,$s);
-        include (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-trip-ui-v1/panel.php';
+        include __DIR__.'/mad4b-trip-ui-v1/panel.php';
     }
 }
 add_action('plugins_loaded',['MAD4B_Trip_Order_UI_V1','boot'],30);

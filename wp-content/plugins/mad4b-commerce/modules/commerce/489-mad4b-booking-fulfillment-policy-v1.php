@@ -1,6 +1,7 @@
 <?php
 /** Site-scoped Booking Fulfillment Policy. Controls intent routing, not prices or checkout. */
 defined('ABSPATH') || exit;
+if (!class_exists('MAD4B_Pricing_Page_Context_V1', false)) { $m4b_ctx = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/000-mad4b-pricing-page-context.php'; if (is_file($m4b_ctx)) require_once $m4b_ctx; unset($m4b_ctx); }
 if(!class_exists('MAD4B_Booking_Fulfillment_Policy_V1')){
 final class MAD4B_Booking_Fulfillment_Policy_V1 {
  const OPTION='etg-dynamic-pricing-controls_booking_fulfillment_mode';
@@ -13,8 +14,13 @@ final class MAD4B_Booking_Fulfillment_Policy_V1 {
  }
  public static function mode($mode):bool{return is_string($mode)&&in_array($mode,self::VALUES,true);}
  public static function global_mode():string{
-  $value=get_option(self::OPTION,'inquiry_only');
-  return self::mode($value)?$value:'inquiry_only';
+  return self::global_observation()['mode'];
+ }
+ public static function global_observation():array{
+  $r=function_exists('shared_product_pricing_policy_observation_v1')
+   ?shared_product_pricing_policy_observation_v1('booking_fulfillment_mode','inquiry_only')
+   :['state'=>'legacy_compatibility','source'=>self::OPTION,'value'=>get_option(self::OPTION,'inquiry_only')];
+  return ['mode'=>self::mode($r['value'])?$r['value']:'inquiry_only','source'=>$r['source'],'state'=>$r['state']];
  }
  public static function resolve(int $tour,int $rate=0):array|WP_Error{
   if(!class_exists('MAD4B_Unified_Booking_Fulfillment_V2'))

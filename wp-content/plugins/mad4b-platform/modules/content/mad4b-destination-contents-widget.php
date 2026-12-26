@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Dynamic Destination Contents — Elementor
  * Description: Native Elementor dynamic, nested destination TOC; progressive enhancement of existing Elementor anchors.
- * Version: 1.1.0
+ * Version: 1.1.1
  */
 defined('ABSPATH') || exit;
 
@@ -24,20 +24,23 @@ final class MAD4B_Destination_Contents_Loader {
         return isset(self::labels()[$lang]) ? $lang : 'en';
     }
     public static function assets(): void {
-        $dir=WPMU_PLUGIN_DIR.'/assets/';
-        $base=content_url('/mu-plugins/assets/');
+        if(!function_exists('mad4b_native_navigation_asset_v1'))return;
         foreach ([
             'mad4b-destination-contents-native.css'=>'css',
             'mad4b-destination-contents-native.js'=>'js'
         ] as $name=>$type) {
-            if (!is_readable($dir.$name)) continue;
-            if ($type==='css') wp_register_style('mad4b-destination-contents-native',$base.$name,[],(string)filemtime($dir.$name));
-            else wp_register_script('mad4b-destination-contents-native',$base.$name,[],(string)filemtime($dir.$name),true);
+            $asset=mad4b_native_navigation_asset_v1($name);
+            if (!$asset) continue;
+            if ($type==='css') wp_register_style('mad4b-destination-contents-native',$asset['url'],[],(string)filemtime($asset['path']));
+            else wp_register_script('mad4b-destination-contents-native',$asset['url'],[],(string)filemtime($asset['path']),true);
         }
     }
     public static function widget($widgets): void {
         if (!class_exists('\Elementor\Widget_Base')) return;
-        require_once WPMU_PLUGIN_DIR.'/assets/class-mad4b-destination-contents-widget.php';
+        if(!function_exists('mad4b_native_navigation_asset_v1'))return;
+        $asset=mad4b_native_navigation_asset_v1('class-mad4b-destination-contents-widget.php');
+        if(!$asset)return;
+        require_once $asset['path'];
         $widgets->register(new \MAD4B_Destination_Contents_Widget());
     }
     public static function disable_old_js(): void {
