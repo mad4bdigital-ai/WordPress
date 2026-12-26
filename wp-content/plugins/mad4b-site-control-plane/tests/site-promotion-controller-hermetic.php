@@ -68,3 +68,34 @@ assert_true( $st['plan_digest'] === $p3a['plan_digest'], 'status digest must mat
 assert_true( 0 === $st['blocker_count'], 'valid candidate has 0 blockers' );
 
 echo "PASS site-promotion-controller-hermetic (4 cases)\n";
+
+// 5. Hostinger ETG staging -> production path & URL relocation plan
+$p5 = MAD4B_SCP_Site_Promotion_Controller::build_plan( array(
+	'environment' => 'staging',
+	'candidate'   => 'cand-etg-20261226',
+	'build'       => 'build-e3e974a88c',
+	'source_url'  => 'https://staging.egypttourgates.com/',
+	'target_url'  => 'https://egypttourgates.com/',
+	'source_path' => '/home/u783534439/domains/egypttourgates.com/public_html/staging/',
+	'target_path' => '/home/u783534439/domains/egypttourgates.com/public_html/',
+) );
+assert_true( true === $p5['eligible'], 'valid ETG relocation plan must be eligible' );
+assert_true( true === $p5['checks']['relocation']['wp_config_excluded'], 'wp-config.php must be excluded' );
+assert_true( 4 === count( $p5['checks']['relocation']['rewrite_pairs'] ), 'expected 4 rewrite pairs (url + path + json-escaped)' );
+assert_true( 4 === count( $p5['checks']['relocation']['dry_run_commands'] ), 'expected 4 dry-run commands' );
+
+// 6. Identical source/target URL or path -> blocked
+$p6 = MAD4B_SCP_Site_Promotion_Controller::build_plan( array(
+	'environment' => 'staging',
+	'candidate'   => 'cand-etg-20261226',
+	'build'       => 'build-e3e974a88c',
+	'source_url'  => 'https://staging.egypttourgates.com',
+	'target_url'  => 'https://staging.egypttourgates.com',
+	'source_path' => '/home/u783534439/domains/egypttourgates.com/public_html/staging',
+) );
+assert_true( false === $p6['eligible'], 'identical URL and incomplete path pair must block' );
+$codes6 = array_column( $p6['blockers'], 'code' );
+assert_true( in_array( 'same_source_target_url', $codes6, true ), 'same_source_target_url expected' );
+assert_true( in_array( 'missing_relocation_path_pair', $codes6, true ), 'missing_relocation_path_pair expected' );
+
+echo "PASS hostinger-relocation-planning (cases 5-6)\n";

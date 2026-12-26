@@ -166,6 +166,8 @@ final class MAD4B_SCP_Site_Promotion_Controller {
 
 		$plugin_parity = self::evaluate_plugin_parity( $installed_plugins, $target_plugins, $blockers, $warnings );
 
+		$relocation = self::evaluate_relocation( $input, $blockers );
+
 		$governance = array(
 			'production_policy'       => 'deny',
 			'staging_authority_carry' => false,
@@ -181,7 +183,11 @@ final class MAD4B_SCP_Site_Promotion_Controller {
 			'verify_signed_release_provenance',
 			'verify_plugin_version_parity',
 			'verify_wp_config_env',
+			'exclude_wp_config_from_sync',
+			'search_replace_dry_run_urls_and_paths',
+			'search_replace_dry_run_elementor_json_escaped',
 			'verify_urls_no_staging_leak',
+			'regenerate_elementor_css_post_rewrite',
 			'owner_attest_exact_head_sha',
 			'opcache_reload_post_deploy',
 		);
@@ -202,6 +208,7 @@ final class MAD4B_SCP_Site_Promotion_Controller {
 					'build'     => $build,
 				),
 				'plugin_parity' => $plugin_parity,
+				'relocation'    => $relocation,
 				'governance'    => $governance,
 			),
 			'blockers'                => $blockers,
@@ -211,6 +218,80 @@ final class MAD4B_SCP_Site_Promotion_Controller {
 
 		$payload['plan_digest'] = hash( 'sha256', self::canonical_json( $payload ) );
 		return $payload;
+	}
+
+	private static function evaluate_relocation( array $input, array &$blockers ) {
+		$src_url  = rtrim( trim( (string) ( $input['source_url'] ?? '' ) ), '/' );
+		$tgt_url  = rtrim( trim( (string) ( $input['target_url'] ?? '' ) ), '/' );
+		$src_path = rtrim( trim( (string) ( $input['source_path'] ?? '' ) ), '/' );
+		$tgt_path = rtrim( trim( (string) ( $input['target_path'] ?? '' ) ), '/' );
+
+		$pairs            = array();
+		$dry_run_commands = array();
+		$ok               = true;
+
+		if ( ( '' !== $src_url ) !== ( '' !== $tgt_url ) ) {
+			$ok = false;
+			$blockers[] = array(
+				'code'    => 'missing_relocation_url_pair',
+				'message' => 'Both source_url and target_url must be provided together for URL rewrite planning.',
+			);
+		} elseif ( '' !== $src_url && $src_url === $tgt_url ) {
+			$ok = false;
+			$blockers[] = array(
+				'code'    => 'same_source_target_url',
+				'message' => 'source_url and target_url must differ for cross-environment promotion.',
+			);
+		} elseif ( '' !== $src_url ) {
+			$pairs[] = array( 'kind' => 'url', 'from' => $src_url, 'to' => $tgt_url );
+			$pairs[] = array(
+				'kind' => 'url_json_escaped',
+				'from' => str_replace( '/', '\/', $src_url ),
+				'to'   => str_replace( '/', '\/', $tgt_url ),
+			);
+		}
+
+		if ( ( '' !== $src_path ) !== ( '' !== $tgt_path ) ) {
+			$ok = false;
+			$blockers[] = array(
+				'code'    => 'missing_relocation_path_pair',
+				'message' => 'Both source_path and target_path must be provided together for Hostinger path relocation planning.',
+			);
+		} elseif ( '' !== $src_path && $src_path === $tgt_path ) {
+			$ok = false;
+			$blockers[] = array(
+				'code'    => 'same_source_target_path',
+				'message' => 'source_path and target_path must differ for cross-environment promotion.',
+			);
+		} elseif ( '' !== $src_path ) {
+			$pairs[] = array( 'kind' => 'path', 'from' => $src_path, 'to' => $tgt_path );
+			$pairs[] = array(
+				'kind' => 'path_json_escaped',
+				'from' => str_replace( '/', '\/', $src_path ),
+				'to'   => str_replace( '/', '\/', $tgt_path ),
+			);
+		}
+
+		$wp_path = '' !== $tgt_path ? $tgt_path : '<TARGET_WP_PATH>';
+		foreach ( $pairs as $pair ) {
+			$dry_run_commands[] = sprintf(
+				"wp --path=%s search-replace %s %s --all-tables-with-prefix --precise --skip-columns=guid --dry-run",
+				escapeshellarg( $wp_path ),
+				escapeshellarg( $pair['from'] ),
+				escapeshellarg( $pair['to'] )
+			);
+		}
+
+		return array(
+			'ok'                 => $ok,
+			'source_url'         => $src_url,
+			'target_url'         => $tgt_url,
+			'source_path'        => $src_path,
+			'target_path'        => $tgt_path,
+			'wp_config_excluded' => true,
+			'rewrite_pairs'      => $pairs,
+			'dry_run_commands'   => $dry_run_commands,
+		);
 	}
 
 	private static function evaluate_plugin_parity( array $installed, array $target, array &$blockers, array &$warnings ) {
