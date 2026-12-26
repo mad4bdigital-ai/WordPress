@@ -306,10 +306,12 @@ final class MAD4B_Object_Cache_Backend_Compat_V1 {
             ];
         }
 
-        $endpoint = $use_host . ':' . $use_port;
+        $is_ipv6 = (strpos($use_host, ':') !== false) && ($use_host[0] !== '[');
+        $connect_host = $is_ipv6 ? '[' . $use_host . ']' : $use_host;
+        $endpoint = $connect_host . ':' . $use_port;
         $errno = 0;
         $errstr = '';
-        $fp = @fsockopen($use_host, $use_port, $errno, $errstr, 1.0);
+        $fp = @fsockopen($connect_host, $use_port, $errno, $errstr, 1.0);
         if ($fp) {
             fclose($fp);
             return [
