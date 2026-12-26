@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Tour Gallery Popup Layout
  * Description: Responsive, scroll-safe Elementor/UAEL tour gallery dialog; does not alter gallery data or other popups.
- * Version: 1.4.1
+ * Version: 1.4.2
  */
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', static function (): void {
@@ -22,7 +22,7 @@ body.single-tours-and-activities .elementor-popup-modal:has(.elementor-widget-ua
 body.single-tours-and-activities .elementor-popup-modal:has(.elementor-widget-uael-image-gallery) .dialog-message {
     width: 100% !important;
     max-height: calc(100dvh - 40px) !important;
-    min-height: 0 !important;
+    min-height: min(320px, 50dvh) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     padding: 18px 20px !important;
@@ -249,3 +249,83 @@ foreach(['added_post_meta','updated_post_meta'] as $event)
     add_action($event,[MAD4B_JetEngine_Elementor_Frame_Focus_V2::class,'stamp'],90,4);
 foreach(['added_post_meta','updated_post_meta','deleted_post_meta'] as $event)
     add_action($event,[MAD4B_JetEngine_Elementor_Frame_Focus_V2::class,'invalidate_after_change'],120,4);
+
+add_action('wp_footer', static function (): void {
+    if (!is_singular('tours-and-activities')) return;
+    ?>
+<script id="mad4b-tour-gallery-popup-hydrate" data-no-optimize="1" data-no-defer="1" data-cfasync="false">(function(){
+  'use strict';
+  function relayoutModal(modal){
+    if(!modal||!modal.querySelector)return;
+    var grids=modal.querySelectorAll('.uael-img-masonry-wrap');
+    if(!grids.length)return;
+    var imgs=modal.querySelectorAll('img');
+    var pending=false;
+    imgs.forEach(function(img){
+      var ds=img.getAttribute('data-src');
+      var dss=img.getAttribute('data-srcset');
+      var dsz=img.getAttribute('data-sizes');
+      if(ds && (img.getAttribute('data-lazyloaded')==='1' || (img.getAttribute('src')||'').indexOf('data:image/gif')===0)){
+        if(dss)img.setAttribute('srcset',dss);
+        if(dsz)img.setAttribute('sizes',dsz);
+        img.setAttribute('src',ds);
+        img.removeAttribute('data-lazyloaded');
+        img.classList.add('entered','litespeed-loaded');
+        pending=true;
+      }
+      if(!img.complete && img.dataset.mad4bGalBound!=='1'){
+        img.dataset.mad4bGalBound='1';
+        var onDone=function(){runIsotope(grids);};
+        img.addEventListener('load',onDone,{once:true});
+        img.addEventListener('error',onDone,{once:true});
+      }
+    });
+    runIsotope(grids);
+    if(pending){
+      window.setTimeout(function(){runIsotope(grids);},80);
+      window.setTimeout(function(){runIsotope(grids);},300);
+      window.setTimeout(function(){runIsotope(grids);},700);
+    }else{
+      window.setTimeout(function(){runIsotope(grids);},80);
+    }
+  }
+  function runIsotope(grids){
+    grids.forEach(function(grid){
+      if(window.jQuery){
+        var $g=window.jQuery(grid);
+        if(typeof $g.isotope==='function' && $g.data('isotope')){
+          try{$g.isotope('layout');}catch(e){}
+        }
+      }
+      var h=parseFloat(grid.style.height||'');
+      if(!isNaN(h)&&h<20){
+        grid.style.height='auto';
+        grid.querySelectorAll('.uael-grid-item').forEach(function(it){
+          if(it.style.position==='absolute'){
+            it.style.position='relative';
+            it.style.left='auto';
+            it.style.top='auto';
+            it.style.transform='none';
+          }
+        });
+      }
+    });
+  }
+  function handleShow(ev){
+    var id=ev&&ev.detail&&ev.detail.id;
+    var modal=id?document.getElementById('elementor-popup-modal-'+id):null;
+    if(modal){relayoutModal(modal);return;}
+    document.querySelectorAll('.elementor-popup-modal').forEach(function(m){
+      if(m.style.display!=='none'&&m.querySelector('.uael-img-masonry-wrap'))relayoutModal(m);
+    });
+  }
+  window.addEventListener('elementor/popup/show',handleShow);
+  if(window.jQuery){
+    window.jQuery(document).on('elementor/popup/show',function(_e,id){
+      var modal=id?document.getElementById('elementor-popup-modal-'+id):null;
+      if(modal)relayoutModal(modal);
+    });
+  }
+})();</script>
+    <?php
+}, 90);
