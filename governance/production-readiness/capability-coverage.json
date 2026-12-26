@@ -39339,9 +39339,36 @@
       "live_evidence_required": true,
       "control_ids": [
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
-      "review_rationale": "CI-only SCP 0.4.214 version bump on PR #1346; verified by version, catalog, hotpath, orchestration, and full-staging-authority contracts."
+      "review_rationale": "CI-only SCP 0.4.214 version bump on PR #1346; verified by version, catalog, hotpath, orchestration, and full-staging-authority contracts. No live certification or Production authorization.",
+      "prior_source_blob_sha": "d4948add6356197da76499676c9b48dc1003135e",
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover version-only release marker bump 0.4.213 to 0.4.214."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-abilities.php",
+      "source_blob_sha": "f99bff8eb02a2c67cd19fa2ae58f5a0fee53eda0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py",
+        "tests/test_abilities_registration_trait_parity.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing MCP-01, EXECUTION-01, governance, platform, and security controls govern ability category guards and registration.",
+      "review_rationale": "CI-only review of guard for ability categories and mad4b-control-plane registration in commit 6a0c667c62 on PR #1346; no execution grant or Production authority added."
     }
   ],
   "code_change_rules": {
