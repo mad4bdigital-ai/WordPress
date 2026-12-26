@@ -39345,6 +39345,29 @@
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover non-authorizing site-promotion controller bootstrap wiring and 0.4.213 to 0.4.214 version bump."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "848bc665b6d1c15711f0468e41c8fda26a57b32a",
+      "prior_source_blob_sha": "7037aa61029069bb74777bc98eabaaa2607e8cdb",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover read-only, non-authorizing activation-policy audit bootstrap wiring.",
+      "review_rationale": "CI-only bootstrap wiring of MAD4B_SCP_Activation_Policy_Audit::init() on PR #1347; verified by hermetic audit, promotion, admin-route, and G6 contracts. No live certification or Production authorization."
     }
   ],
   "code_change_rules": {
