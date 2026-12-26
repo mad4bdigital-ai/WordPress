@@ -111,6 +111,22 @@ for rel_path, expected in (
     if fp.is_file():
         require(expected in fp.read_text(encoding="utf-8"), f"{rel_path} must guard QUIC/LSCWP optm flags behind LSCWP_V")
 
+
+# 6. Native VPS Nginx purge bridge in mad4b-cache-control-v1.php (no LiteSpeed/QUIC dependency)
+cc_path = ROOT / "wp-content/mu-plugins/mad4b-cache-control-v1.php"
+require(cc_path.is_file(), "missing wp-content/mu-plugins/mad4b-cache-control-v1.php")
+if cc_path.is_file():
+    cc_src = cc_path.read_text(encoding="utf-8")
+    for tok in (
+        "function queue_compat_purge_url",
+        "function queue_compat_purge_post",
+        "function flush_compat_purge_queue",
+        "if (!defined('LSCWP_V')) {",
+        "add_action('litespeed_purge_url',[self::class,'queue_compat_purge_url'],10,1);",
+        "add_action('litespeed_purge_post',[self::class,'queue_compat_purge_post'],10,1);",
+    ):
+        require(tok in cc_src, f"mad4b-cache-control-v1.php missing VPS purge bridge token: {tok}")
+
 if errors:
     for e in errors:
         print(f"FAIL: {e}", file=sys.stderr)
