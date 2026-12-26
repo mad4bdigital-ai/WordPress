@@ -99,3 +99,21 @@ assert_true( in_array( 'same_source_target_url', $codes6, true ), 'same_source_t
 assert_true( in_array( 'missing_relocation_path_pair', $codes6, true ), 'missing_relocation_path_pair expected' );
 
 echo "PASS hostinger-relocation-planning (cases 5-6)\n";
+
+foreach ( array( 'provenance', 'registry', 'snapshot', 'rewrite', 'smoke', 'admin' ) as $mod ) {
+	require_once __DIR__ . '/../includes/class-mad4b-scp-site-promotion-' . $mod . '.php';
+}
+$pv_ok = MAD4B_SCP_Site_Promotion_Provenance::validate( array( 'candidate' => 'cand-site-20261226', 'build' => 'build-e3e974a88c', 'source_commit_sha' => 'e3e974a88c118b89d4da59f5bd4c3e0edf387948', 'archive_sha256' => str_repeat( 'a', 64 ) ) );
+assert_true( true === $pv_ok['ok'] && false === $pv_ok['signature_verified'], 'provenance must stay unverified without external verifier' );
+$rg_ok = MAD4B_SCP_Site_Promotion_Registry::validate_pair( array( 'pair_id' => 'demo-hostinger-pair', 'hosting_type' => 'hostinger', 'source_url' => 'https://staging.example.com', 'target_url' => 'https://example.com', 'source_path' => '/home/u100/domains/example.com/public_html/staging', 'target_path' => '/home/u100/domains/example.com/public_html', 'wp_config_policy' => 'exclude' ) );
+assert_true( true === $rg_ok['ok'] && false === $rg_ok['pair']['enabled'], 'valid pair defaults enabled=false' );
+$rg_bad = MAD4B_SCP_Site_Promotion_Registry::validate_pair( array( 'pair_id' => 'demo-hostinger-pair', 'source_url' => 'https://example.com', 'target_url' => 'https://example.com', 'source_path' => '/a', 'target_path' => '/a', 'wp_config_policy' => 'overwrite' ) );
+assert_true( false === $rg_bad['ok'], 'overwrite wp_config_policy must fail' );
+$sn = MAD4B_SCP_Site_Promotion_Snapshot::build_commands( '/home/u100/domains/example.com/public_html', '/tmp/snap' );
+assert_true( true === $sn['wp_config_excluded'] && false === $sn['authorizing'], 'snapshot excludes wp-config' );
+assert_true( true === MAD4B_SCP_Site_Promotion_Snapshot::validate_manifest( array( 'db_sha256' => str_repeat( 'b', 64 ), 'files_sha256' => str_repeat( 'c', 64 ), 'wp_config_excluded' => true ) )['ok'], 'snapshot manifest valid' );
+$rw = MAD4B_SCP_Site_Promotion_Rewrite::build_plan( array( 'source_url' => 'https://staging.example.com', 'target_url' => 'https://example.com', 'source_path' => '/home/u100/domains/example.com/public_html/staging', 'target_path' => '/home/u100/domains/example.com/public_html' ) );
+assert_true( 4 === count( $rw['rewrite_pairs'] ) && true === $rw['requires_owner_approval'], 'rewrite plan requires 4 pairs and approval' );
+assert_true( true === MAD4B_SCP_Site_Promotion_Smoke::evaluate( array( 'http_status' => 200, 'title_present' => true, 'fatal_error_count' => 0, 'staging_url_leaks' => 0, 'wpml_ok' => true, 'opcache_reloaded' => true ) )['passed'], 'smoke pass' );
+assert_true( false === MAD4B_SCP_Site_Promotion_Smoke::evaluate( array( 'http_status' => 500, 'title_present' => false, 'fatal_error_count' => 1, 'staging_url_leaks' => 2 ) )['passed'], 'smoke fail' );
+echo "PASS site-promotion-extensions (cases 7-11)\n";
