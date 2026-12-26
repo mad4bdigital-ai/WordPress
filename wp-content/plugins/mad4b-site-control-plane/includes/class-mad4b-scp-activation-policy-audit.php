@@ -178,6 +178,8 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'wpml_status'                  => self::collect_wpml_status(),
 			'provider_options'             => self::collect_provider_options(),
 			'plugin_provider_inventory'    => self::collect_plugin_provider_inventory(),
+			'all_active_plugins_count'     => count( $all_plugins = self::discover_all_active_plugins() ),
+			'all_active_plugins'           => $all_plugins,
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
 			'render_guards'            => $render_guards,
 			'warnings'                 => $warnings,
@@ -550,5 +552,47 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'rank_math'         => array( 'detected' => defined( 'RANK_MATH_VERSION' ), 'version' => defined( 'RANK_MATH_VERSION' ) ? (string) RANK_MATH_VERSION : '' ),
 			'fluent_forms'      => array( 'detected' => defined( 'FLUENTFORM_VERSION' ), 'version' => defined( 'FLUENTFORM_VERSION' ) ? (string) FLUENTFORM_VERSION : '' ),
 		);
+	}
+
+	/**
+	 * Dynamically discover ALL active plugins on the site (single-site + multisite network-active).
+	 * Never limited to a hardcoded provider allowlist; returns metadata only (no secrets).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function discover_all_active_plugins() {
+		$single = function_exists( 'get_option' ) ? (array) get_option( 'active_plugins', array() ) : array();
+		$net    = function_exists( 'is_multisite' ) && is_multisite() && function_exists( 'get_site_option' )
+			? array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) )
+			: array();
+		$all_files = array_values( array_unique( array_filter( array_merge( $single, $net ), 'is_string' ) ) );
+		sort( $all_files );
+
+		$plugin_dir = defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : '';
+		$out = array();
+		foreach ( $all_files as $file ) {
+			$slug = strpos( $file, '/' ) !== false ? dirname( $file ) : basename( $file, '.php' );
+			$name = $slug;
+			$ver  = '';
+			$full = ( '' !== $plugin_dir ) ? $plugin_dir . '/' . $file : '';
+			if ( '' !== $full && is_file( $full ) && function_exists( 'get_file_data' ) ) {
+				$hdr = get_file_data( $full, array( 'Name' => 'Plugin Name', 'Version' => 'Version' ) );
+				if ( ! empty( $hdr['Name'] ) ) {
+					$name = (string) $hdr['Name'];
+				}
+				if ( ! empty( $hdr['Version'] ) ) {
+					$ver = (string) $hdr['Version'];
+				}
+			}
+			$out[] = array(
+				'file'           => $file,
+				'slug'           => $slug,
+				'name'           => $name,
+				'version'        => $ver,
+				'network_active' => in_array( $file, $net, true ),
+				'is_mad4b'       => ( 0 === strpos( $slug, 'mad4b-' ) || 'dynamic-filter-seo-bridge' === $slug ),
+			);
+		}
+		return $out;
 	}
 }

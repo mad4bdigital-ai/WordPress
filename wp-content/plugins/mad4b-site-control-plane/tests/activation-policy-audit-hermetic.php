@@ -107,3 +107,16 @@ if ( ! in_array( 'provider.not_detected.mad4b_platform', $ids2, true ) || ! in_a
 	exit( 1 );
 }
 echo "PASS plugin-and-provider-awareness-audit (15 plugins/providers, 12 config options)\n";
+
+$GLOBALS['mock_options']['active_plugins'] = array(
+	'mad4b-platform/mad4b-platform.php',
+	'jet-engine/jet-engine.php',
+	'custom-vendor-addon/custom-vendor-addon.php',
+);
+$snap3 = MAD4B_SCP_Activation_Policy_Audit::build_snapshot();
+$slugs3 = array_column( $snap3['all_active_plugins'], 'slug' );
+if ( $snap3['all_active_plugins_count'] !== 3 || ! in_array( 'custom-vendor-addon', $slugs3, true ) ) {
+	fwrite( STDERR, 'FAIL dynamic plugin discovery: ' . json_encode( $slugs3 ) . "\n" );
+	exit( 1 );
+}
+echo "PASS dynamic-all-active-plugins-discovery (3/3 including arbitrary custom-vendor-addon)\n";
