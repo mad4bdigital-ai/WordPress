@@ -281,16 +281,28 @@ def registered_component_files(component: dict) -> list[str]:
             "RELEASE_COMPONENT_FILES_INVALID")
     files = [exact_relative(x) for x in files]
     fail_if(len(set(files)) != len(files), "RELEASE_COMPONENT_DUPLICATE_PATH")
+    def is_migrated_mu_module_php(parts: tuple[str, ...]) -> bool:
+        return (
+            len(parts) == 6 and
+            parts[:4] == ("wp-content", "plugins", "mad4b-platform", "modules") and
+            re.fullmatch(r"[a-z][a-z0-9-]{1,40}", parts[4]) is not None and
+            native_mad4b_mu_root_loader(parts[5])
+        )
     loaders = {
         PurePosixPath(x).name[:-4]
         for x in files
-        if len(PurePosixPath(x).parts) == 3 and
-        PurePosixPath(x).parts[:2] == ("wp-content", "mu-plugins") and
-        native_mad4b_mu_root_loader(PurePosixPath(x).name)
+        if (
+            (len(PurePosixPath(x).parts) == 3 and
+             PurePosixPath(x).parts[:2] == ("wp-content", "mu-plugins") and
+             native_mad4b_mu_root_loader(PurePosixPath(x).name))
+            or is_migrated_mu_module_php(PurePosixPath(x).parts)
+        )
     }
     fail_if(not loaders, "RELEASE_COMPONENT_NO_ROOT_PHP_LOADER")
     for target in files:
         parts = PurePosixPath(target).parts
+        if is_migrated_mu_module_php(parts) and permitted_target(target):
+            continue
         fail_if(not permitted_target(target) or
                 parts[:2] != ("wp-content", "mu-plugins") or
                 not (native_mad4b_mu_root_loader(parts[2])
@@ -380,9 +392,17 @@ def registered_release_targets(policy: dict, entry: dict, commit: str,
         # but only after checking an exact matching root PHP loader inside the
         # same immutable component. Portable plugins retain their separate
         # capability and manifest ownership checks below.
-        mu_only = all(isinstance(value, str) and
-                      value.startswith("wp-content/mu-plugins/")
-                      for value in files)
+        mu_only = set(component) == {"id", "files"} and all(
+            isinstance(value, str) and (
+                value.startswith("wp-content/mu-plugins/") or (
+                    len(PurePosixPath(value).parts) == 6
+                    and PurePosixPath(value).parts[:4] == ("wp-content", "plugins", "mad4b-platform", "modules")
+                    and re.fullmatch(r"[a-z][a-z0-9-]{1,40}", PurePosixPath(value).parts[4]) is not None
+                    and native_mad4b_mu_root_loader(PurePosixPath(value).parts[5])
+                )
+            )
+            for value in files
+        )
         if mu_only:
             files = registered_component_files(component)
         capabilities = component.get("capabilities")
@@ -413,7 +433,14 @@ def registered_release_targets(policy: dict, entry: dict, commit: str,
                 fail_if(not first_party_plugin_slug(plugin) and
                         not requires_exact_plugin_catalog(target),
                         "RELEASE_COMPONENT_PLUGIN_SCOPE_INVALID")
-                plugin_ids.add(plugin)
+                if not (
+                    len(parts) == 6
+                    and parts[:4] == ("wp-content", "plugins", "mad4b-platform", "modules")
+                    and re.fullmatch(r"[a-z][a-z0-9-]{1,40}", parts[4]) is not None
+                    and native_mad4b_mu_root_loader(parts[5])
+                    and set(component) == {"id", "files"}
+                ):
+                    plugin_ids.add(plugin)
             # The catalog is a bounded eligibility declaration, not a
             # request to read or deploy every registered component. Keep
             # unrequested components independent: each requested source blob
