@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Booking Operations — WooCommerce Order Workspace
  * Description: Original-source, revisioned, nonfinancial operations planning directly inside the native WooCommerce order editor (HPOS/legacy).
- * Version: 1.3.0
+ * Version: 1.3.1
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Booking_Operations_Order_V1',false)) {
@@ -99,6 +99,10 @@ final class MAD4B_Booking_Operations_Order_V1 {
    if(!function_exists('wc_get_order')||$id<=0)return self::problem('operations_order_required');
    $order=wc_get_order($id);
    if(!($order instanceof WC_Order))return self::problem('operations_order_not_found');
+   if(!current_user_can('edit_post',$id))return self::problem('operations_order_scope_denied');
+   $order->read_meta_data(true);
+   if((int)$order->get_meta('_mad4b_trip_parent_order_id',true)>0)
+      return self::problem('operations_root_order_required');
    if((int)$order->get_meta('_request_form_id')!==6||
        (int)$order->get_meta('_request_submission_id')<1||
        (int)$order->get_meta('_request_source_id')<1)
@@ -128,6 +132,13 @@ final class MAD4B_Booking_Operations_Order_V1 {
    $submission=(int)$order->get_meta('_request_submission_id');
    $context=call_user_func(['Commerce\\Composition\\RequestAdvancePayments','submissionContext'],6,$submission);
    if(is_wp_error($context))return self::problem('operations_form6_intent_unavailable');
+   if((int)($context['source_id']??0)!==$tour ||
+      (int)($party['order_id']??0)!==$orderId ||
+      (int)($party['submission_id']??0)!==$submission)
+      return self::problem('operations_original_request_link_conflict');
+   $counts=MAD4B_Transport_Request_Party_Context_V1::counts((array)($context['data']??[]));
+   if(is_wp_error($counts)||$counts!==$party['counts'])
+      return self::problem('operations_original_request_party_conflict');
    $travelDate=(string)($context['intent']['travel_date']??'');
    if($travelDate!==''&&!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$travelDate))$travelDate='';
    $itinerarySource=class_exists('MAD4B_Guide_Service_Composition_V1',false)?
@@ -222,6 +233,7 @@ final class MAD4B_Booking_Operations_Order_V1 {
    $rows=$extrasEvidence['rows'];
    $receipt=[
      'tour'=>$nativeTour,'source_tour'=>$tour,'rate'=>$rate,'rate_status'=>$rateStatus,'program'=>$program,
+     'order_id'=>$orderId,'order_status'=>$order->get_status(),'submission_id'=>$submission,'travel_date'=>$travelDate,
      'party'=>array_intersect_key($party,['counts'=>1,'source_tour_id'=>1,'status'=>1]),
      'itinerary_source'=>$itineraryProof,'itinerary'=>$itinerary,
      'rate_stages'=>$rateStages,'optional_extras'=>$extraSchedule,
@@ -427,9 +439,25 @@ final class MAD4B_Booking_Operations_Order_V1 {
    return self::base('template','','',0,'');
  }
  public static function save(int $id,int $expected,string $fingerprint,array $lines):array|WP_Error{
+   if(!self::allowed()||$id<1||!current_user_can('edit_post',$id))
+      return self::problem('operations_order_scope_denied');
+   if($expected<0||$expected===PHP_INT_MAX)
+      return self::problem('operations_revision_invalid');
+   global $wpdb;
+   $lock='mad4b_ops_'.substr(hash('sha256',$wpdb->prefix.':'.$id),0,40);
+   if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!=='1')
+      return self::problem('operations_save_busy_reload_order');
+   try {
+      return self::saveLocked($id,$expected,$fingerprint,$lines);
+   } finally {
+      $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));
+   }
+ }
+ private static function saveLocked(int $id,int $expected,string $fingerprint,array $lines):array|WP_Error{
    $source=self::source($id);
    if(is_wp_error($source))return $source;
-   $order=wc_get_order($id);
+   $order=self::order($id);
+   if(is_wp_error($order))return $order;
    $current=$order->get_meta(self::META,true);
    if(!is_array($current))$current=[];
    if((int)($current['revision']??0)!==$expected)
@@ -456,7 +484,12 @@ final class MAD4B_Booking_Operations_Order_V1 {
       'commercial_authority'=>false
    ];
    $order->update_meta_data(self::HISTORY,$history);
-   $order->save();
+   // Persist only operations metadata via Woo CRUD, not order totals/items.
+   $order->save_meta_data();
+   $order->read_meta_data(true);
+   if($order->get_meta(self::META,true)!==$receipt ||
+      $order->get_meta(self::HISTORY,true)!==$history)
+      return self::problem('operations_save_readback_mismatch');
    $order->add_order_note('MAD4B Operations planning revision '.$rev.
        ' saved by operator #'.get_current_user_id().
        '. This does not approve prices, booking, supplier stock or payment.',0,true);
@@ -488,16 +521,23 @@ final class MAD4B_Booking_Operations_Order_V1 {
      $r=self::save($id,(int)($data['revision']??-1),
        (string)($data['source_fingerprint']??''),$data['lines']);
    }else $r=self::problem('operations_task_unknown');
-   if(is_wp_error($r))wp_send_json_error(['code'=>$r->get_error_code()],422);
+   if(is_wp_error($r)){
+     $code=$r->get_error_code();
+     $status=in_array($code,['operations_save_busy_reload_order','operations_revision_conflict_reload_order',
+        'operations_original_data_changed_reload_order'],true)?409:
+        (in_array($code,['operations_order_scope_denied','operations_permission_denied',
+          'transport_order_scope_denied'],true)?403:422);
+     wp_send_json_error(['code'=>$code],$status);
+   }
    wp_send_json_success($r);
  }
  public static function registerBox():void{
    if(!self::allowed())return;
    // Already embedded inside 279's original Woo order window. Only use a
    // standalone meta box on sites without the established financial editor.
-   if(class_exists('MAD4B_Trip_Order_UI_V1',false)&&
+   if(current_user_can('manage_woocommerce')&&class_exists('MAD4B_Trip_Order_UI_V1',false)&&
       class_exists('MAD4B_Trip_Order_Amendments_V1',false))return;
-   $hpos=class_exists('Automattic\\WooCommerce\\Utilities\\OrderUtil') &&
+   $hpos=class_exists('Automattic\WooCommerce\Utilities\OrderUtil') &&
         \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
    add_meta_box('mad4b_booking_operations_order_v1',
        'MAD4B Operations — Included / Optional / Dispatch',
@@ -508,7 +548,7 @@ final class MAD4B_Booking_Operations_Order_V1 {
    if(!self::allowed())return;
    $id=$object instanceof WC_Order?$object->get_id():
        ($object instanceof WP_Post?$object->ID:0);
-   if(!$id)return;
+   if(!$id||!current_user_can('edit_post',$id))return;
    $o=wc_get_order($id);
    if(!$o || (int)$o->get_meta('_request_form_id')!==6){
        echo '<p>Original Fluent Form 6 linked Order required. This workspace never invents a traveler source.</p>';
@@ -530,7 +570,7 @@ final class MAD4B_Booking_Operations_Order_V1 {
    $url=content_url('mu-plugins/mad4b-booking-operations-order-v1.js');
    wp_enqueue_style('mad4b-booking-operations-order-v1',
       content_url('mu-plugins/mad4b-booking-operations-order-v1.css'),[],'1.1.0');
-   wp_enqueue_script('mad4b-booking-operations-order-v1',$url,[],'1.3.0',true);
+   wp_enqueue_script('mad4b-booking-operations-order-v1',$url,[],'1.3.1',true);
    wp_localize_script('mad4b-booking-operations-order-v1','MAD4BOperationsOrder',[
       'ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce(self::ACTION),
    ]);
@@ -545,4 +585,3 @@ final class MAD4B_Booking_Operations_Order_V1 {
 }
 MAD4B_Booking_Operations_Order_V1::boot();
 }
-

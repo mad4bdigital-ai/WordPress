@@ -16,17 +16,45 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   if(!is_array($rows)||count($rows)!==1)return self::err('meta_missing_or_duplicate');
   return ['meta_id'=>(int)$rows[0]['meta_id'],'serialized'=>$rows[0]['meta_value'],'value'=>maybe_unserialize($rows[0]['meta_value'])];
  }
- private static function actor():array|WP_Error {
-  if(!class_exists('MAD4B_SCP_Host_Agent_Bridge',false)||!MAD4B_SCP_Host_Agent_Bridge::active()||!class_exists('MAD4B_SCP_Context_Authority',false))return self::err('signed_host_required');
-  $policy=MAD4B_SCP_Context_Authority::ai_review_policy_status();
-  $agent=MAD4B_SCP_Host_Agent_Bridge::agent();$site=MAD4B_SCP_Host_Agent_Bridge::site();
-  if(!is_array($policy)||!($policy['ready']??false)||($policy['mode']??'')!=='ai_only'||!is_array($agent)||!is_array($site)||!hash_equals((string)($policy['ai_agent_public_id']??''),(string)($agent['public_id']??'')))return self::err('ai_delegate_unavailable');
-  return ['site_uuid'=>$site['site_uuid'],'agent_public_id'=>$agent['public_id']];
+ /** Confirm both row identity and exact stored bytes, including rollback. */
+ private static function exact_readback(array $target,string $field,int $meta_id,string $serialized):bool {
+  $row=self::read_raw($target,$field);
+  return !is_wp_error($row)&&$row['meta_id']===$meta_id&&$row['serialized']===$serialized;
  }
- private static function context(array $payload,array $target,string $adapter):array|WP_Error {
+ private static function actor():array|WP_Error {
+  if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
+    ||!is_callable(['MAD4B_Universal_Media_Apply_V1','signed_media_reviewer'])
+    ||!class_exists('MAD4B_SCP_Context_Authority',false))return self::err('signed_host_required');
+  $actor=MAD4B_Universal_Media_Apply_V1::signed_media_reviewer();
+  if(is_wp_error($actor))return self::err($actor->get_error_code()==='mad4b_media_signed_host_required'?'signed_host_required':'ai_delegate_unavailable');
+  if(!is_array($actor)||!is_string($actor['site_uuid']??null)||$actor['site_uuid']===''
+   ||!is_string($actor['agent_public_id']??null)||$actor['agent_public_id']==='')return self::err('ai_delegate_unavailable');
+  return ['site_uuid'=>$actor['site_uuid'],'agent_public_id'=>$actor['agent_public_id']];
+ }
+ /** Observation is not a mutation principal. Verify exact site and public target. */
+ private static function observation_site(array $target):array|WP_Error {
+  if(!class_exists('MAD4B_SCP_Site_Profile',false))return self::err('site_mismatch');
+  $site=MAD4B_SCP_Site_Profile::status();
+  if(!is_array($site)||empty($site['configured'])||empty($site['authority_ready'])
+   ||empty($site['deployment_binding_match'])||empty($site['origin_match'])||empty($site['environment_match'])
+   ||empty($site['same_origin_clone_protection'])||!empty($site['mutation_pending_audit'])
+   ||!is_string($site['site_uuid']??null)||$site['site_uuid']==='')return self::err('site_mismatch');
+  if(!self::keys_match($target,['kind','type','id'])||!in_array($target['kind'],['post','term'],true)
+   ||!is_string($target['type'])||!preg_match('/^[a-zA-Z0-9_-]{2,80}$/D',$target['type'])
+   ||!is_int($target['id'])||$target['id']<1)return self::err('target_invalid');
+  if($target['kind']==='post'){
+   $object=get_post($target['id']);$type=get_post_type_object($target['type']);
+   if(!$object||($object->post_type??null)!==$target['type']||!$type||empty($type->public))return self::err('target_invalid');
+  }else{
+   $object=get_term($target['id'],$target['type']);$type=get_taxonomy($target['type']);
+   if(!$object instanceof WP_Term||($object->taxonomy??null)!==$target['type']||!$type||empty($type->public))return self::err('target_invalid');
+  }
+  return ['site_uuid'=>$site['site_uuid']];
+ }
+ private static function context(array $payload,array $target,string $adapter,bool $observation=false):array|WP_Error {
   if(!self::keys_match($payload,['contract','site_uuid','field','attachment_id','sha256','expected_value_sha256','operation']))return self::err('payload_keys_invalid');
   if(($payload['contract']??'')!=='mad4b.media.composite-attachment.v1')return self::err('contract_invalid');
-  $actor=self::actor();if(is_wp_error($actor))return $actor;
+  $actor=$observation?self::observation_site($target):self::actor();if(is_wp_error($actor))return $actor;
   if(!is_string($payload['site_uuid'])||!hash_equals((string)$actor['site_uuid'],$payload['site_uuid']))return self::err('site_mismatch');
   $field=$payload['field'];
   if(!is_string($field)||!preg_match('/^[a-zA-Z_][a-zA-Z0-9_-]{1,79}$/D',$field))return self::err('field_invalid');
@@ -104,8 +132,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    $count=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$old,$raw['meta_id'],$before));
    if($count!==1)throw new RuntimeException('revoke_cas_failed');$changed=true;
    wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-   $verified=self::read_raw($target,$field);
-   if(is_wp_error($verified)||$verified['serialized']!==$old)throw new RuntimeException('revoke_readback_failed');
+   if(!self::exact_readback($target,$field,$raw['meta_id'],$old))throw new RuntimeException('revoke_readback_failed');
    $audit=MAD4B_SCP_Audit::record('mad4b/composite-media-restored',['identity_sha256'=>$identitySha,'site_uuid'=>$actor['site_uuid'],'meta_id'=>$raw['meta_id'],'receipt_sha256'=>$receiptSha]);
    if(is_wp_error($audit))throw new RuntimeException('revoke_audit_failed');
    $approval['status']='restored';$backup['state']='restored';$idx['status']='restored';
@@ -116,7 +143,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($changed){
     $back=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$before,$raw['meta_id'],$old));
     wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-    if($back!==1)return self::err('revoke_rollback_failed_manual_recovery');
+    if($back!==1||!self::exact_readback($target,$field,$raw['meta_id'],$before))return self::err('revoke_rollback_failed_manual_recovery');
    }
    foreach($savedLedger as $k=>$v){if(get_option($k,false)!==$v && !update_option($k,$v,false))return self::err('revoke_ledger_recovery_failed');}
    return self::err('revoke_failed_no_change');
@@ -126,9 +153,18 @@ final class MAD4B_Composite_Media_Adapter_V1 {
   if($action==='revoke')return self::revoke($payload,$target,$adapter);
   $asset=$action==='review'?($payload['asset']??null):$payload;
   if(!is_array($asset))return self::err('asset_missing');
+  if($action==='preflight'){
+   $cx=self::context($asset,$target,$adapter,true);if(is_wp_error($cx))return $cx;
+   if(!self::exact_readback($target,$cx['field'],$cx['raw']['meta_id'],$cx['raw']['serialized']))return self::err('raw_meta_drift');
+   $site=self::observation_site($target);
+   if(is_wp_error($site)||$site!==$cx['actor'])return self::err('site_mismatch');
+   return ['status'=>'preflight_valid','identity_sha256'=>self::hash($cx['identity']),
+    'old_sha256'=>$cx['plan']['old_sha256'],'new_sha256'=>$cx['plan']['new_sha256'],
+    'observation_only'=>true,'signed_request_required'=>true,'execution_authorized'=>false,
+    'approval_verified'=>false,'rights_verified'=>false,'write_executed'=>false];
+  }
   $cx=self::context($asset,$target,$adapter);if(is_wp_error($cx))return $cx;
   $key=self::LEDGER.self::hash($cx['identity']);
-  if($action==='preflight')return ['status'=>'preflight_valid','identity_sha256'=>self::hash($cx['identity']),'new_sha256'=>$cx['plan']['new_sha256'],'write_executed'=>false];
   if(!class_exists('MAD4B_SCP_Audit',false))return self::err('audit_unavailable');
   if($action==='review'){
    if(!self::keys_match($payload,['asset','review']))return self::err('review_schema_invalid');
@@ -160,8 +196,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($count!==1)throw new RuntimeException('atomic_compare_swap_failed');
    $changed=true;
    wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-   $now=self::read_raw($target,$cx['field']);
-   if(is_wp_error($now)||!hash_equals(self::hash($cx['plan']['value']),self::hash($now['value'])))throw new RuntimeException('readback_failed');
+   if(!self::exact_readback($target,$cx['field'],$id,$new))throw new RuntimeException('readback_failed');
    $receipt=['site_uuid'=>$cx['actor']['site_uuid'],'target'=>$target,'adapter'=>$adapter,'identity_sha256'=>self::hash($cx['identity']),'old_sha256'=>$cx['plan']['old_sha256'],'new_sha256'=>$cx['plan']['new_sha256'],'meta_id'=>$id,'status'=>'applied_verified','rollback_preimage'=>$old];
    $audit=MAD4B_SCP_Audit::record('mad4b/composite-media-applied',['identity_sha256'=>$receipt['identity_sha256'],'site_uuid'=>$cx['actor']['site_uuid'],'meta_id'=>$id]);
    if(is_wp_error($audit))throw new RuntimeException('audit_failed');
@@ -177,7 +212,7 @@ final class MAD4B_Composite_Media_Adapter_V1 {
    if($changed){
     $reverted=$wpdb->query($wpdb->prepare("UPDATE {$table} SET meta_value=%s WHERE meta_id=%d AND BINARY meta_value=BINARY %s",$old,$id,$new));
     wp_cache_delete($target['id'],$target['kind']==='term'?'term_meta':'post_meta');
-    if($reverted!==1){$backup['state']='rollback_failed';update_option($backupKey,$backup,false);return self::err('rollback_failed_manual_recovery_required');}
+    if($reverted!==1||!self::exact_readback($target,$cx['field'],$id,$old)){$backup['state']='rollback_failed';update_option($backupKey,$backup,false);return self::err('rollback_failed_manual_recovery_required');}
    }
    // A metadata rollback must also return the review ledger to its approved
    // state, so the one-time approval is not falsely consumed by a failed apply.

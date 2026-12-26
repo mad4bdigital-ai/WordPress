@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Advance Checkout Responsive UI
  * Description: A scoped presentation layer for advance order-pay, retaining WooCommerce/Stripe controls and the original legal snapshot.
- * Version: 1.4.0
+ * Version: 1.4.1
  */
 defined('ABSPATH') || exit;
 
@@ -32,7 +32,14 @@ final class MAD4B_Advance_Checkout_UI {
         $o = self::order();
         return $o instanceof \WC_Order
             && class_exists('\Commerce\Composition\RequestAdvancePayments')
-            && \Commerce\Composition\RequestAdvancePayments::isAdvance($o);
+            && \Commerce\Composition\RequestAdvancePayments::isAdvance($o)
+            && self::validOrderKey($o);
+    }
+    private static function validOrderKey($o):bool {
+        $key=$_GET['key']??null;
+        $saved=(string)$o->get_order_key();
+        return $saved!=='' && is_string($key) && strlen($key)<=256 &&
+            hash_equals($saved,(string)wp_unslash($key));
     }
     /** Use the immutable order payment schedule, not the generic 50% policy. */
     private static function fullDueNow($order):bool {
@@ -47,7 +54,8 @@ final class MAD4B_Advance_Checkout_UI {
             : (string)$text;
     }
     public static function fullOrderTotals($rows,$order,$tax='') {
-        if (self::active() && self::fullDueNow($order)) {
+        if (self::active() && $order instanceof \WC_Order &&
+            $order->get_id()===self::order()->get_id() && self::fullDueNow($order)) {
             if (isset($rows['order_total']))
                 $rows['order_total']['label']=__('Full Est. Payment Due:','commerce-composition');
             if (isset($rows['request_balance'])) {
@@ -59,7 +67,9 @@ final class MAD4B_Advance_Checkout_UI {
     }
     public static function boot():void {
         // The existing payment validation, policy fingerprint and Woo/Stripe flow are unchanged.
-        remove_action('woocommerce_pay_order_before_submit', ['Commerce\Composition\RequestAdvancePayments','terms'], 10);
+        $native=['Commerce\Composition\RequestAdvancePayments','terms'];
+        if(!is_callable($native)||has_action('woocommerce_pay_order_before_submit',$native)!==10)return;
+        remove_action('woocommerce_pay_order_before_submit',$native,10);
         add_action('woocommerce_pay_order_before_submit',[self::class,'terms'],10);
         add_filter('woocommerce_checkout_show_terms',[self::class,'nativeTermsVisibility'],1000,1);
         add_action('woocommerce_pay_order_before_payment',[self::class,'heading'],10);
@@ -74,10 +84,15 @@ final class MAD4B_Advance_Checkout_UI {
     }
     public static function assets():void {
         if (!self::active())return;
-        $file=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-advance-checkout-ux.css';
-        if (!is_file($file))return;
+        $relative='plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-advance-checkout-ux.css';
+        $file=WP_CONTENT_DIR.'/'.$relative;
+        if (!is_readable($file)) {
+            $relative='mu-plugins/assets/mad4b-advance-checkout-ux.css';
+            $file=WP_CONTENT_DIR.'/'.$relative;
+        }
+        if (!is_readable($file))return;
         wp_enqueue_style('mad4b-advance-checkout-ux',
-            plugins_url('assets/mad4b-advance-checkout-ux.css', __FILE__),
+            content_url($relative),
             [],(string)filemtime($file));
     }
     public static function heading():void {
@@ -130,12 +145,8 @@ final class MAD4B_Advance_Checkout_UI {
         if ($fid<1 || $sid<1 || $source<1) return null;
         $verified=\Commerce\Composition\RequestAdvancePayments::submissionContext($fid,$sid);
         if (is_wp_error($verified) || (int)($verified['source_id']??0)!==$source) return null;
-        global $wpdb;
-        $json=$wpdb->get_var($wpdb->prepare(
-            "SELECT response FROM {$wpdb->prefix}fluentform_submissions WHERE id=%d AND form_id=%d LIMIT 1",
-            $sid,$fid
-        ));
-        $response=is_string($json)?json_decode($json,true):null;
+        if ((int)$o->get_meta('_request_rate_id')!==(int)($verified['rate_id']??0))return null;
+        $response=$verified['data']??null;
         if(!is_array($response))return null;
         $ref=$o->get_meta('_mad4b_single_fluent_reference_v1');
         $cfg=class_exists('\Commerce\Composition\SingleFluentPaymentRouter')
@@ -158,12 +169,8 @@ final class MAD4B_Advance_Checkout_UI {
                (int)($ref['source']??0)!==$source ||
                (int)($ref['rate']??0)!==(int)($verified['rate_id']??0) ||
                ($ref['date']??'')!==$date)return null;
-            $intent=$response['_shared_tour_booking_intent_v2']??null;
-            if(!is_array($intent)||!is_string($intent['_request_advance_seal']??null))return null;
-            $seal=$intent['_request_advance_seal'];
-            unset($intent['_request_advance_seal']);
-            $sealExpected=\Commerce\Composition\RequestAdvancePayments::sealIntent($intent,$fid)['_request_advance_seal'];
-            if(!hash_equals($sealExpected,$seal) ||
+            $intent=$verified['intent']??null;
+            if(!is_array($intent)||
                ($intent['travel_date']??'')!==$date ||
                (int)($intent['tour_id']??0)!==$source ||
                (int)($intent['rate_id']??0)!==(int)($ref['rate']??0))return null;
@@ -173,7 +180,12 @@ final class MAD4B_Advance_Checkout_UI {
 
     public static function terms():void {
         $o=self::order();
-        if (!$o || !\Commerce\Composition\RequestAdvancePayments::isAdvance($o))return;
+        if (!self::active()) {
+            // Preserve the original native consent owner outside qualified UI context.
+            if(is_callable(['Commerce\Composition\RequestAdvancePayments','terms']))
+                \Commerce\Composition\RequestAdvancePayments::terms();
+            return;
+        }
         $snapshot=$o->get_meta('_request_customer_policy_snapshot');
         $snap=is_array($snapshot)?$snapshot:[];
         $rules=(array)($snap['rules']??[]);

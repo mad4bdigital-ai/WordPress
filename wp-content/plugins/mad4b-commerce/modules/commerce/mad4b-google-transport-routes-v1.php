@@ -47,10 +47,41 @@ final class MAD4B_Google_Transport_Routes_V1{
   if($from<1||$to<1||$from===$to)return new WP_Error('google_routes_distinct_endpoints_required');
   $a=self::coordinates($from);if(is_wp_error($a))return $a;
   $b=self::coordinates($to);if(is_wp_error($b))return $b;
-  $payload=['origin'=>['location'=>['latLng'=>$a]],
-      'destination'=>['location'=>['latLng'=>$b]],
+  return self::compute([$a,$b],'native_destination_term_centroids_not_door_to_door');
+ }
+ /** Re-resolve native references, never send browser-provided coordinates. */
+ public static function segment_route(int $source,array $input):array|WP_Error {
+  if(!class_exists('MAD4B_Transport_Distance_Time_V1',false)||!MAD4B_Transport_Distance_Time_V1::permitted())return new WP_Error('google_routes_segment_forbidden');
+  if(!class_exists('MAD4B_Transport_Cost_Bridge_V1',false))return new WP_Error('google_routes_segment_provider_missing');
+  $sector=MAD4B_Transport_Cost_Bridge_V1::resolve_geographic_segment($source,$input);if(is_wp_error($sector))return $sector;
+  if(!$sector||$sector['mode']!=='road')return new WP_Error('google_routes_segment_invalid');
+  if(class_exists('MAD4B_Package_Transport_Needs_V2',false)){
+   $boundary=MAD4B_Package_Transport_Needs_V2::scope((int)$input['from_term_id'],(int)$input['to_term_id']);
+   if(($boundary['scope']??'unknown')==='international')return new WP_Error('international_road_route_requires_manual_review');
+  }
+  if(count($sector['points'])>27)return new WP_Error('google_routes_segment_waypoint_limit');
+  $coords=[];$precision='native_geographic_points';
+  foreach($sector['points'] as $point){
+   $c=$point['coordinates']??null;
+   if(!is_array($c)||!is_numeric($c['latitude']??null)||!is_numeric($c['longitude']??null)||!is_finite((float)$c['latitude'])||!is_finite((float)$c['longitude'])||abs((float)$c['latitude'])>90||abs((float)$c['longitude'])>180)return new WP_Error('google_routes_segment_coordinates_missing');
+   if($point['kind']==='destination')$precision='includes_native_destination_centroids';
+   $coords[]=['latitude'=>(float)$c['latitude'],'longitude'=>(float)$c['longitude']];
+  }
+  if(!self::configured())return new WP_Error('google_routes_server_key_not_configured');
+  // Only within this PHP request: never persist Google response content.
+  static $memo=[];$key=hash('sha256',wp_json_encode([$sector['segment_identity'],$coords,$precision]));
+  if(isset($memo[$key]))return array_replace($memo[$key],['request_local_reuse'=>true]);
+  $route=self::compute($coords,$precision);if(is_wp_error($route))return $route;
+  $route+=['segment_identity'=>$sector['segment_identity'],'waypoint_count'=>count($coords),'request_local_reuse'=>false];
+  if(count($memo)<30)$memo[$key]=$route;
+  return $route;
+ }
+ private static function compute(array $coords,string $precision):array|WP_Error {
+  $payload=['origin'=>['location'=>['latLng'=>$coords[0]]],
+      'destination'=>['location'=>['latLng'=>$coords[count($coords)-1]]],
       'travelMode'=>'DRIVE','routingPreference'=>'TRAFFIC_UNAWARE',
       'computeAlternativeRoutes'=>false,'units'=>'METRIC'];
+  if(count($coords)>2)$payload['intermediates']=array_map(static fn($c)=>['location'=>['latLng'=>$c]],array_slice($coords,1,-1));
   $r=wp_safe_remote_post(self::API,[
     'timeout'=>9,'redirection'=>0,'sslverify'=>true,'blocking'=>true,
     'headers'=>['Content-Type'=>'application/json','X-Goog-Api-Key'=>self::key(),
@@ -75,7 +106,7 @@ final class MAD4B_Google_Transport_Routes_V1{
     'distance_km'=>round(((float)$metres)/1000,2),
     'drive_minutes'=>(int)ceil(((float)$m[1])/60),
     'traffic_mode'=>'TRAFFIC_UNAWARE',
-    'waypoint_precision'=>'native_destination_term_centroids_not_door_to_door',
+    'waypoint_precision'=>$precision,
     'road_network'=>true,'live_traffic'=>false,
     'google_content_persisted'=>false,'api_key_exposed'=>false,
     'provider_pricing_authorized'=>false];
@@ -95,6 +126,7 @@ final class MAD4B_Google_Transport_Routes_V1{
      !in_array($road,MAD4B_Transport_Distance_Time_V1::ROADS,true)||
      !in_array($serviceKind,['any','transfer','sightseeing','facility','extra'],true))
    return $base+['status'=>'vehicle_road_or_kind_invalid'];
+  if($from<1||$to<1||$from===$to)return $base+['status'=>'distinct_destinations_required'];
   if(!(get_term($from,'destinations') instanceof WP_Term)||
      !(get_term($to,'destinations') instanceof WP_Term))
    return $base+['status'=>'endpoint_missing'];
@@ -104,61 +136,25 @@ final class MAD4B_Google_Transport_Routes_V1{
     return $base+['status'=>'international_road_route_requires_manual_review',
      'boundary'=>$boundary['scope']];
   }
-  $policy=MAD4B_Transport_Distance_Time_V1::current();
-  if(($policy['vehicle_profile_owner']??'')==='invalid_term_meta_no_fallback')
-   return $base+['status'=>'vehicle_profile_invalid'];
-  $profile=$policy['profiles'][$vehicle]??null;
-  $calibrated=is_array($profile)&&($profile['per_km']??0)>0&&
-    ($profile['per_drive_min']??0)>0;
-  // Google road-network metrics always take precedence when a calibrated
-  // km/min vehicle rate exists. No fixed PDF route cost is added to Google.
-  $geometry=$returnToOrigin ? new WP_Error('return_route_requires_multi_leg_routing') :
-    (!in_array($serviceKind,['any','transfer'],true) ?
-      new WP_Error('multi_stop_service_needs_route_evidence') :
-      ($calibrated?self::route($from,$to):
-        new WP_Error('vehicle_km_min_rates_missing')));
-  if(!is_wp_error($geometry)){
-   $input=['from_term_id'=>$from,'to_term_id'=>$to,'vehicle'=>$vehicle,
-    'service'=>'transfer','road'=>$road,'night'=>false,'peak'=>false,
-    'km'=>$geometry['distance_km'],'drive_min'=>$geometry['drive_minutes']];
-   $quote=MAD4B_Transport_Distance_Time_V1::calculate($input);
-   if(is_wp_error($quote))return $base+['status'=>$quote->get_error_code(),
-    'routing_provider_status'=>'google_routes_ok'];
-   return $base+[
-    'status'=>'google_road_cost_draft_only','route'=>$geometry,
-    'distance_km'=>$quote['distance_km'],'drive_minutes'=>$quote['drive_minutes'],
-    'per_km_egp'=>(float)$profile['per_km'],
-    'per_drive_min_egp'=>(float)$profile['per_drive_min'],
-    'cost_estimate_egp'=>$quote['estimated_operating_cost_egp'],
-    'native_cost_line_items'=>$quote['line_items'],
-    'dispatch_base'=>$quote['dispatch_base'],
-    'distance_source'=>'google_routes_road_network_traffic_unaware',
-    'route_label'=>'Google Maps Platform Routes API',
-    'attribution'=>'Google Maps Platform',
-    'native_pricing_authority'=>'MAD4B_Transport_Distance_Time_V1',
-    'price_currency'=>'EGP','price_role'=>'self_cost',
-    'profile_basis'=>$quote['profile_basis'],
-    'pdf_source_quote_added_to_google_cost'=>false
-   ];
-  }
-  $reason=$geometry->get_error_code();
+  $reason='not_requested_route_price_priority';
   $pdf=class_exists('MAD4B_Transport_PDF_Route_Fallback_V1',false)
     ?MAD4B_Transport_PDF_Route_Fallback_V1::resolve(
       $from,$to,$vehicle,$serviceKind,$pdfSourceKey,$returnToOrigin)
     :['status'=>'pdf_fallback_provider_missing','alternatives'=>[]];
   $pdfStatus=(string)($pdf['status']??'pdf_fallback_unknown');
   $common=[
-   'google_unavailable_reason'=>$reason,
+   'google_unavailable_reason'=>null,
+   'price_source_priority'=>['fixed_route','distance_time'],
    'pdf_resolution_status'=>$pdfStatus,
    'pdf_alternatives'=>array_values((array)($pdf['alternatives']??[])),
    'alternative_prices_are_indicative_only'=>true,
    'pdf_source_post_assigned'=>false,
    'fixed_pdf_price_added_to_km_min'=>false,
    'distance_km'=>null,'drive_minutes'=>null,
-   'distance_source'=>'unavailable_no_google_network_metric',
+   'distance_source'=>'not_required_for_fixed_route_price',
    'price_currency'=>'EGP','price_role'=>'self_cost',
    'route'=>['provider'=>'transportation_pdf_2026','status'=>$pdfStatus,
-    'google_unavailable_reason'=>$reason,'road_network'=>false,
+    'google_unavailable_reason'=>null,'road_network'=>false,
     'route_distance_not_known'=>true,'return_to_origin'=>$returnToOrigin],
    'fallback_automatic_commercial_approval'=>false
   ];
@@ -166,6 +162,8 @@ final class MAD4B_Google_Transport_Routes_V1{
    $cost=(float)$pdf['cost_after_discount_egp'];
    return $base+[
      'status'=>'pdf_route_cost_fallback_draft_only',
+     'selected_price_source'=>'fixed_route',
+     'google_route_requested'=>false,
      'cost_estimate_egp'=>$cost,
      'company_cost_egp'=>$cost,
      'pdf_company_profit_applied_to_cost'=>false,
@@ -190,23 +188,66 @@ final class MAD4B_Google_Transport_Routes_V1{
      'per_km_egp'=>null,'per_drive_min_egp'=>null,
      'route_label'=>'Transportation 2026 PDF',
      'attribution'=>'MAD4B Self Transportation PDF',
-     'operator_selection_verified'=>true,
+     'operator_selection_verified'=>$pdfSourceKey!==''&&$pdfSourceKey===($pdf['selected_source_key']??null),
      'supplier_date_capacity_verified'=>false
    ]+$common;
   }
   if($pdfStatus==='pdf_route_choice_required')
    return $base+['status'=>'pdf_route_choice_required',
     'required_action'=>'choose_pdf_route_variant_for_price_preview']+$common;
+  if($pdfSourceKey!==''||$pdfStatus==='pdf_route_selection_out_of_scope')return $base+[
+   'status'=>'pdf_route_selection_out_of_scope','requires_manual_route_review'=>true]+$common;
+  $policy=MAD4B_Transport_Distance_Time_V1::current();
+  if(($policy['vehicle_profile_owner']??'')==='invalid_term_meta_no_fallback')
+   return $base+['status'=>'vehicle_profile_invalid'];
+  $profile=$policy['profiles'][$vehicle]??null;
+  $calibrated=is_array($profile)&&($profile['per_km']??0)>0&&
+    ($profile['per_drive_min']??0)>0;
+  // Distance & Time is the secondary source, only after fixed route resolution.
+  $geometry=$returnToOrigin ? new WP_Error('return_route_requires_multi_leg_routing') :
+    (!in_array($serviceKind,['any','transfer'],true) ?
+      new WP_Error('multi_stop_service_needs_route_evidence') :
+      ($calibrated?self::route($from,$to):
+        new WP_Error('vehicle_km_min_rates_missing')));
+  if(!is_wp_error($geometry)){
+   $input=['from_term_id'=>$from,'to_term_id'=>$to,'vehicle'=>$vehicle,
+    'service'=>'transfer','road'=>$road,'night'=>false,'peak'=>false,
+    'km'=>$geometry['distance_km'],'drive_min'=>$geometry['drive_minutes']];
+   $quote=MAD4B_Transport_Distance_Time_V1::calculate($input);
+   if(is_wp_error($quote))return $base+['status'=>$quote->get_error_code(),
+    'routing_provider_status'=>'google_routes_ok'];
+   return $base+[
+    'status'=>'google_road_cost_draft_only',
+    'selected_price_source'=>'distance_time',
+    'price_source_priority'=>['fixed_route','distance_time'],
+    'pdf_resolution_status'=>$pdfStatus,'route'=>$geometry,
+    'distance_km'=>$quote['distance_km'],'drive_minutes'=>$quote['drive_minutes'],
+    'per_km_egp'=>(float)$profile['per_km'],
+    'per_drive_min_egp'=>(float)$profile['per_drive_min'],
+    'cost_estimate_egp'=>$quote['estimated_operating_cost_egp'],
+    'native_cost_line_items'=>$quote['line_items'],
+    'dispatch_base'=>$quote['dispatch_base'],
+    'distance_source'=>'google_routes_road_network_traffic_unaware',
+    'route_label'=>'Google Maps Platform Routes API',
+    'attribution'=>'Google Maps Platform',
+    'native_pricing_authority'=>'MAD4B_Transport_Distance_Time_V1',
+    'price_currency'=>'EGP','price_role'=>'self_cost',
+    'profile_basis'=>$quote['profile_basis'],
+    'pdf_source_quote_added_to_google_cost'=>false
+   ];
+  }
   return $base+[
    'status'=>$pdfStatus==='pdf_route_selection_out_of_scope'
      ?'pdf_route_selection_out_of_scope':'no_verified_pdf_route_cost',
+   'google_unavailable_reason'=>$geometry->get_error_code(),
+   'price_source_priority'=>['fixed_route','distance_time'],
    'requires_manual_route_review'=>true,
    'no_unverified_geodesic_price_substituted'=>true
   ]+$common;
  }
 
  private static function userContext(int $tour,int $rate,int $program):bool{
-  if(!is_user_logged_in())return false;
+  if(!is_user_logged_in()||!class_exists('MAD4B_Transport_Distance_Time_V1',false)||!MAD4B_Transport_Distance_Time_V1::permitted())return false;
   if($rate&&get_post_type($rate)==='tour-rates'&&current_user_can('edit_post',$rate))return true;
   if($tour&&get_post_type($tour)==='tours-and-activities'&&current_user_can('edit_post',$tour))return true;
   if($program&&get_term($program,'programs') instanceof WP_Term&&current_user_can('edit_term',$program))return true;
@@ -254,7 +295,7 @@ final class MAD4B_Google_Transport_Routes_V1{
     [__CLASS__,'showBox'],'tour-rates','normal','default');
  }
  public static function showBox($post):void{
-  if(!current_user_can('edit_post',$post->ID))return;
+  if(!self::userContext(0,(int)$post->ID,0))return;
   echo '<p>Choose a saved transport-demand day and vehicle. Google road metrics apply when Routes API is configured. Quotes never modify this Rate.</p>';
   if(!class_exists('MAD4B_Package_Transport_Needs_V2',false))return;
   $model=MAD4B_Package_Transport_Needs_V2::ratePreview((int)$post->ID);$found=0;
@@ -275,10 +316,10 @@ final class MAD4B_Google_Transport_Routes_V1{
   $tour=$id&&get_post_type($id)==='tours-and-activities'?$id:0;
   $program=($hook==='term.php'&&sanitize_key((string)($_GET['taxonomy']??''))==='programs')?
     absint($_GET['tag_ID']??0):0;
-  if(!self::userContext($tour,$rate,$program))return;
+  if(!self::userContext($tour,$rate,$program)||!is_file(__DIR__.'/mad4b-google-transport-route-preview-v1.js'))return;
   $handle='mad4b-google-transport-route-preview-v1';
   wp_enqueue_script($handle,set_url_scheme(content_url('mu-plugins/mad4b-google-transport-route-preview-v1.js'),'https'),
-     ['jquery'],'1.2.0',true);
+     ['jquery'],(string)filemtime(__DIR__.'/mad4b-google-transport-route-preview-v1.js'),true);
   wp_add_inline_script($handle,'window.MAD4BGoogleRouteCostV1='.
     wp_json_encode(['url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce(self::AJAX),
      'tour_id'=>$tour,'rate_id'=>$rate,'program_id'=>$program,
@@ -340,4 +381,3 @@ final class MAD4B_Google_Transport_Routes_V1{
 }
 MAD4B_Google_Transport_Routes_V1::boot();
 }
-

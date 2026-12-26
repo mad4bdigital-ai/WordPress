@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Early Payment Benefits
  * Description: Optional company-owned early advance-payment loyalty policy, tour/rate overrides and two customer views.
- * Version: 1.1.0
+ * Version: 1.1.1
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Early_Payment_Benefits_V1', false)) {
@@ -138,7 +138,9 @@ final class MAD4B_Early_Payment_Benefits_V1 {
         if(!$o instanceof \WC_Order||!$o->needs_payment()||
             !class_exists('MAD4B_Tour_Form6_Submission_Mode_V1'))return false;
         $tour=(int)$o->get_meta('_request_source_id');
-        return MAD4B_Tour_Form6_Submission_Mode_V1::inspect($tour)['mode']==='advance_checkout';
+        return class_exists('Commerce\Composition\RequestAdvancePayments') &&
+            \Commerce\Composition\RequestAdvancePayments::paymentLinkBlocker($o)===null &&
+            MAD4B_Tour_Form6_Submission_Mode_V1::inspect($tour)['mode']==='advance_checkout';
     }
     public static function offer($order,bool $requireGateway=true):?array {
         if(!$order instanceof \WC_Order||
@@ -164,7 +166,7 @@ final class MAD4B_Early_Payment_Benefits_V1 {
         return is_array($raw)&&is_string($raw['state']??null)?$raw:['state'=>'offered'];
     }
     public static function decidePayment(array $offer,int $paidAt,bool $enabled):string {
-        if($paidAt<1)return 'payment_unverified';
+        if($paidAt<1||$paidAt<(int)($offer['issued_at']??0))return 'payment_unverified';
         if(!$enabled)return 'disabled_before_payment';
         return $paidAt<=(int)($offer['expires_at']??0)?'qualified_for_service':'expired';
     }
@@ -177,7 +179,7 @@ final class MAD4B_Early_Payment_Benefits_V1 {
     }
     private static function verifiedSnapshot($order):?array {
         if(!$order instanceof \WC_Order ||
-            !class_exists('\\Commerce\\Composition\\RequestAdvancePayments')||
+            !class_exists('\Commerce\Composition\RequestAdvancePayments')||
             !\Commerce\Composition\RequestAdvancePayments::isAdvance($order))return null;
         $offer=$order->get_meta(self::ORDER_META);
         if(!is_array($offer)||($offer['contract']??'')!=='commerce.early-payment-benefits.v1'
@@ -210,8 +212,9 @@ final class MAD4B_Early_Payment_Benefits_V1 {
         $fid=(int)$order->get_meta('_request_form_id');
         $sid=(int)$order->get_meta('_request_submission_id');
         if(!$taskId||!$fid||!$sid||
-            !class_exists('\\Commerce\\Composition\\FluentBoardsTaskBridge')||
-            !class_exists('\\FluentBoards\\App\\Models\\Task'))return false;
+            !class_exists('\Commerce\Composition\FluentBoardsTaskBridge')||
+            !class_exists('\FluentBoards\App\Models\Task')||
+            !is_callable(['Commerce\Composition\FluentBoardsTaskBridge','taskForSubmission']))return false;
         try {
             if(\Commerce\Composition\FluentBoardsTaskBridge::taskForSubmission($fid,$sid)!==$taskId)
                 return false;
@@ -237,10 +240,13 @@ final class MAD4B_Early_Payment_Benefits_V1 {
     /** Manual service fulfilment is distinct from advance receipt and trip confirmation. */
     public static function fulfill(int $orderId,int $actor):array|\WP_Error {
         if($orderId<1||$actor<1||get_current_user_id()!==$actor||
-            !current_user_can('commerce_manage_request_tasks'))
+            !current_user_can('commerce_manage_request_tasks')||
+            !class_exists('MAD4B_Lifecycle_Access')||
+            !MAD4B_Lifecycle_Access::can('commerce_manage_request_tasks')||
+            !current_user_can('edit_post',$orderId))
             return new \WP_Error('early_benefit_fulfilment_permission_denied');
         global $wpdb;
-        $lock='mad4b_early_benefit_'.(int)$orderId;
+        $lock='mad4b_early_benefit_'.substr(hash('sha256',$wpdb->prefix.':'.$orderId),0,40);
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!==1)
             return new \WP_Error('early_benefit_fulfilment_busy');
         try {return self::fulfillLocked($orderId,$actor);}
@@ -248,8 +254,13 @@ final class MAD4B_Early_Payment_Benefits_V1 {
     }
     private static function fulfillLocked(int $orderId,int $actor):array|\WP_Error {
         $o=wc_get_order($orderId);
-        if(!$o||!self::verifiedSnapshot($o))return new \WP_Error('early_benefit_order_invalid');
+        if(!$o)return new \WP_Error('early_benefit_order_invalid');
+        $o->read_meta_data(true);
+        $offer=self::verifiedSnapshot($o);
+        if(!$offer)return new \WP_Error('early_benefit_order_invalid');
         $claim=self::claimState($o);
+        if(($claim['offer_fingerprint']??'')!==$offer['fingerprint'])
+            return new \WP_Error('early_benefit_claim_source_conflict');
         if(($claim['state']??'')==='fulfilled')return ['status'=>'already_fulfilled'];
         if(($claim['state']??'')!=='qualified_for_service'||
            !$o->get_date_paid('edit')||
@@ -260,7 +271,10 @@ final class MAD4B_Early_Payment_Benefits_V1 {
         $claim['fulfilled_at']=gmdate('c');
         $claim['updated_utc']=$claim['fulfilled_at'];
         $o->update_meta_data(self::STATE_META,$claim);
-        $o->save();
+        $o->save_meta_data();
+        $o->read_meta_data(true);
+        if($o->get_meta(self::STATE_META,true)!==$claim)
+            return new \WP_Error('early_benefit_save_readback_mismatch');
         $o->add_order_note('MAD4B loyalty service benefit fulfilled by authorized operations user #'.$actor.'. Booking confirmation remains separate.',false,false);
         self::syncExistingBoardTask($o,$claim);
         do_action('mad4b_early_payment_benefit_fulfilled',$orderId,$actor);
@@ -351,7 +365,9 @@ final class MAD4B_Early_Payment_Benefits_V1 {
     }
     public static function markReceived($orderId):void {
         $o=wc_get_order(absint($orderId));
-        if(!$o||!$o->get_date_paid('edit'))return;
+        if(!$o||!$o->get_date_paid('edit')||
+            !in_array($o->get_status(),wc_get_is_paid_statuses(),true)||
+            (float)$o->get_total_refunded()+0.001>=(float)$o->get_total())return;
         $offer=self::verifiedSnapshot($o);
         if(!$offer)return;
         if(self::claimState($o)['state']!=='offered')return; // idempotent
@@ -481,7 +497,7 @@ final class MAD4B_Early_Payment_Benefits_V1 {
           'limit'=>25,'page'=>$page,'paginate'=>true,'orderby'=>'date','order'=>'DESC',
           'status'=>array_keys(wc_get_order_statuses()),
         ];
-        $hpos=class_exists('\\Automattic\\WooCommerce\\Utilities\\OrderUtil') &&
+        $hpos=class_exists('\Automattic\WooCommerce\Utilities\OrderUtil') &&
             \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
         if($hpos)$query['meta_query']=[['key'=>self::STATE_META,'compare'=>'EXISTS']];
         else {$query['meta_key']=self::STATE_META;$query['meta_compare']='EXISTS';}
@@ -490,7 +506,7 @@ final class MAD4B_Early_Payment_Benefits_V1 {
         echo '<table class="widefat striped"><thead><tr><th>Advance order</th><th>Benefit state</th><th>Board task</th><th>Action</th></tr></thead><tbody>';
         $count=0;
         foreach((array)($orders->orders??[]) as $o){
-            if(!self::verifiedSnapshot($o))continue;
+            if(!current_user_can('edit_post',$o->get_id())||!self::verifiedSnapshot($o))continue;
             $claim=self::claimState($o);
             $state=(string)($claim['state']??'');
             if(!in_array($state,['qualified_for_service','fulfilled','reversed_after_refund'],true))continue;
@@ -549,9 +565,14 @@ final class MAD4B_Early_Payment_Benefits_V1 {
             $order=wc_get_order(absint(get_query_var('order-pay')));
             if(!self::offer($order))return;
         }else return;
-        $path=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-early-payment-benefits-v1.css';
+        $relative='plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-early-payment-benefits-v1.css';
+        $path=WP_CONTENT_DIR.'/'.$relative;
+        if(!is_readable($path)){
+            $relative='mu-plugins/assets/mad4b-early-payment-benefits-v1.css';
+            $path=WP_CONTENT_DIR.'/'.$relative;
+        }
         if(is_readable($path))wp_enqueue_style('mad4b-early-payment-benefits',
-          content_url('mu-plugins/assets/mad4b-early-payment-benefits-v1.css'),[],(string)filemtime($path));
+          content_url($relative),[],(string)filemtime($path));
     }
     public static function boot():void {
         add_filter('commerce_composition_request_advance_policy',[self::class,'extendAdvancePolicy'],30,3);
