@@ -6,7 +6,7 @@
  */
 defined('ABSPATH') || exit;
 final class MAD4B_Autonomous_CSS_V1 {
- const POLICY=WPMU_PLUGIN_DIR.'/mad4b-css-autonomous-policy.json';
+ const POLICY=__DIR__.'/mad4b-css-autonomous-policy.json';
  const SAFE_MODES=['canary-v1','native-v1'];
  private static $route=null;
  private static $assets=[];

@@ -19,7 +19,7 @@ final class MAD4B_Company_Seed_Admission_V1 {
   if(untrailingslashit(home_url('/'))!=='https://tours.dev.mad4b.com'
     ||!is_array($profile)||empty($profile['origin_match'])||empty($profile['environment_match']))
    return $result+['reason'=>'NOT_ORIGINAL_DEMO_SOURCE'];
-  $inventoryFile=WPMU_PLUGIN_DIR.'/company-seed-inventory-summary.json';
+  $inventoryFile=is_readable(__DIR__.'/company-seed-inventory-summary.json')?__DIR__.'/company-seed-inventory-summary.json':(WPMU_PLUGIN_DIR.'/company-seed-inventory-summary.json');
   if(is_readable($inventoryFile) && !is_link($inventoryFile)) {
    $raw=file_get_contents($inventoryFile,false,null,0,16384);
    $inventory=is_string($raw)?json_decode($raw,true):null;

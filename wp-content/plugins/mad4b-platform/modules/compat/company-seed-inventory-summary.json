@@ -1,0 +1,33 @@
+{
+  "contract": "mad4b.company-live-demo-seed-inventory-summary.v1",
+  "source_origin": "https://tours.dev.mad4b.com",
+  "source_provider_graph_sha256": "257fbee414d06593d1bbfc87c49f645cac60a59c70dc2fdb74d7e0f8e7a07dc2",
+  "bundle_catalog_sha256": "2c873762c33e3b78f51881a82cee6f314d83e07787cbb8d0a4667fe0c4c776fc",
+  "classification_counts": {
+    "central_control_candidate": 109,
+    "host_specific_candidate": 19,
+    "tenant_portable_candidate": 354,
+    "tenant_specific_or_lab_candidate": 30
+  },
+  "classification_coverage": 512,
+  "silently_excluded_components": 0,
+  "review_required_count": 0,
+  "bundle_order": [
+    "identity",
+    "runtime",
+    "schema",
+    "content",
+    "localization",
+    "media",
+    "presentation",
+    "navigation",
+    "forms",
+    "discovery",
+    "browser",
+    "accommodation",
+    "transport",
+    "commerce"
+  ],
+  "actual_sealed_seed_created": false,
+  "publication_authorized": false
+}

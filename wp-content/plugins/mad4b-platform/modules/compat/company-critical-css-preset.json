@@ -1,0 +1,24 @@
+{
+  "contract": "mad4b.company-critical-css-preset.v1",
+  "enabled": true,
+  "environment": "staging",
+  "site_host": "tours.dev.mad4b.com",
+  "uael_version": "1.44.3",
+  "handles": [
+    "uael-frontend"
+  ],
+  "routes": [
+    {
+      "path": "/",
+      "language": "en",
+      "page_id": 35138
+    }
+  ],
+  "document_guard": {
+    "35138": "23f5850b09f7f62fabf8c9b2f66890a40aad38adc782fd7109635ba977032133",
+    "26212": "17c60edd8e14561c7cee5b9ba4a48f6e31e73fcf76aa72cfe26dd2f955d52a3e",
+    "25927": "d9e9219164f5f3a6c8ff7aaae1c25ec8df55d8d6e5df9517f9564c8b239d1748",
+    "25917": "3dfbb5f6d6f24bd1b715b754e6a1efeb2b0f7a0c89e84e040488385e2bf568cd"
+  },
+  "defer_webfontloader": true
+}

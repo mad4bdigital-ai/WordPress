@@ -1,0 +1,26 @@
+{
+  "contract": "mad4b.company-performance-fragments.v1",
+  "enabled": true,
+  "environment": "staging",
+  "site_host": "tours.dev.mad4b.com",
+  "page_paths": [
+    "/"
+  ],
+  "language": "en",
+  "fragment_ttl_seconds": 20,
+  "scope": "anonymous_get_without_cookie_or_authorization",
+  "cache_targets": [
+    "mega_menu_markup",
+    "individual_attractions_cards"
+  ],
+  "unsafe_dynamic_injections": "never_cache",
+  "targets": {
+    "menu_document_id": 26212,
+    "menu_widget_id": "6072b3f",
+    "attractions_document_id": 25927,
+    "attractions_widget_id": "78d62e0",
+    "attractions_listing_id": 45938,
+    "attractions_taxonomy": "destinations"
+  },
+  "geo_policy": "static_base_only"
+}
