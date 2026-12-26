@@ -11032,6 +11032,25 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "Governed remote service module loaded via google-drive-context.php exposing Google Sheets REST/WP-CLI/Abilities ops.",
       "review_rationale": "CI-only review of service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-sheets-remote.php on PR #1326; verified by google-sheets-remote-contract.php. No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/cls-telemetry",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "CLS telemetry endpoint inside critical plugin health guard is covered by existing governance, platform, and security controls.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/cls-telemetry backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php. No live certification or Production authorization."
     }
   ],
   "lifecycle": [],
@@ -38902,6 +38921,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Small admin UI presentation update (3 lines changed vs archival ancestor) under existing governance/platform controls.",
       "review_rationale": "CI-only exact-source review for admin experience UI refinement; no write/auth boundary changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
+      "source_blob_sha": "0745fab846ad257c1746ec69cd72f893408ffe34",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Critical plugin health guard changes remain within existing governance, platform, and security controls.",
+      "review_rationale": "CI-only exact-source review backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php (CANDIDATE_PASS_REVIEW_REQUIRED 1/1 in CI). No live certification or Production authorization."
     }
   ],
   "code_change_rules": {
