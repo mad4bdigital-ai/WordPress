@@ -10,7 +10,7 @@
  const activeUrlContext=()=>{
   const p=new URLSearchParams(location.search);
   const out={};
-  const wcmlc=(p.get('wcmlc')||'').trim().toUpperCase();
+  const wcmlc=((p.get('wcmlc')||cfg.displayCurrency||'').trim().toUpperCase());
   if(/^[A-Z]{3}$/.test(wcmlc))out.wcmlc=wcmlc;
   const lang=(p.get('lang')||document.documentElement.lang||'').trim().slice(0,2).toLowerCase();
   if(/^[a-z]{2}$/.test(lang))out.lang=lang;
@@ -532,11 +532,27 @@
        it:['Subtotale imposte escluse','Totale stimato tasse incluse']
      };
      const labels=terms[language]||terms.en;
-     const values=[
+     const itemTerms={
+       en:['Base tour','Optional extras'],
+       ar:['الرحلة الأساسية','الإضافات الاختيارية'],
+       es:['Tour base','Extras opcionales'],
+       fr:['Circuit de base','Options supplémentaires'],
+       de:['Basistour','Optionale Extras'],
+       it:['Tour base','Extra opzionali']
+     };
+     const itemLabels=itemTerms[language]||itemTerms.en;
+     const linesArr=Array.isArray(data.lines)?data.lines:[];
+     const baseLineAmt=linesArr.filter(l=>l&&l.kind==='base'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const extrasLineAmt=linesArr.filter(l=>l&&l.kind==='extra'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const values=[];
+     if(extrasLineAmt>0&&baseLineAmt>0){
+       values.push([itemLabels[0],baseLineAmt],[itemLabels[1],extrasLineAmt]);
+     }
+     values.push(
        [labels[0],wooTax.subtotal],
        [String(wooTax.label||'Tax'),wooTax.tax_total],
        [labels[1],wooTax.total_with_tax]
-     ];
+     );
      for(const [title,value] of values){
        const line=document.createElement('div');
        line.className='shared-woo-tax-line';
@@ -1206,13 +1222,20 @@
      response=await fetch(qUrl,qInit);
    }
    const data=await response.json();if(seq!==state.seq)return;
-   if(!response.ok||data.status!=='price_preview_only'){
-
+   const isPartialExtras=response.ok&&
+     data.status==='partial_price_preview_only'&&
+     data.display_kind==='partial_price_excludes_request_only_extras'&&
+     data.checkout_ready===false&&data.order_created===false&&
+     Number.isFinite(Number(data.display_amount))&&Number(data.display_amount)>0&&
+     /^[A-Z]{3}$/.test(data.currency||'');
+   if(!response.ok||(data.status!=='price_preview_only'&&!isPartialExtras)){
      if(seq===state.seq)state.output.textContent=t('priceOnRequest');
      return;
    }
-   showPrice(state,data,Boolean(data.component_adjustments_certified===false));
-   state.panel.dataset.priceScope='nonbinding_tour_estimate';
+   showPrice(state,data,Boolean(isPartialExtras||data.component_adjustments_certified===false));
+   state.panel.dataset.priceScope=isPartialExtras
+     ?'partial_price_excludes_request_only_extras'
+     :'nonbinding_tour_estimate';
    state.lastSettledPriceSignature=state.activePriceSignature;
    // Read-only UI event for the existing Form #6 submission-mode controller.
    // The server still rechecks/signs any submitted financial intent.
