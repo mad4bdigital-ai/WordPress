@@ -227,7 +227,7 @@ final class MAD4B_Company_Legal_Documents {
         $post=get_post(get_queried_object_id());
         if(!$post||!str_contains((string)$post->post_content,'[mad4b_company_legal_document'))return;
         $path=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-company-legal.css';
-        if(is_file($path))wp_enqueue_style('mad4b-company-legal',((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins')) . '/assets/mad4b-company-legal.css'),[],(string)filemtime($path));
+        if(is_file($path))wp_enqueue_style('mad4b-company-legal',plugins_url('assets/mad4b-company-legal.css', __FILE__),[],(string)filemtime($path));
     }
     public static function boot():void {
         add_shortcode(self::SHORTCODE,[self::class,'render']);

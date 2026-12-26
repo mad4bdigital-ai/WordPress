@@ -8314,5 +8314,39 @@
     "central": 0,
     "wayfa": 0,
     "almallah": 0
-  }
+  },
+  "native_loader_installed": {
+    "central": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ],
+    "wayfa": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ],
+    "almallah": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ],
+    "hosting-2": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ],
+    "hosting-3": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ],
+    "hosting-4": [
+      "mad4b-commerce",
+      "mad4b-platform",
+      "mad4b-site-control-plane"
+    ]
+  },
+  "assets_localized_to_owning_plugins": true,
+  "updated_at": "2026-12-26T16:50:11Z"
 }

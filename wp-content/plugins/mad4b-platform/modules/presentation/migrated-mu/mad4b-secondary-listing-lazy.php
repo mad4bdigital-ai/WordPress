@@ -886,6 +886,6 @@ add_action( 'jet-engine/listing/grid/after', static function ( $render ) {
 add_action( 'wp_enqueue_scripts', static function () {
     if ( ! mad4b_secondary_grid_inner_enabled() || ! mad4b_secondary_grid_lazy_context() ) { return; }
     wp_register_script( 'mad4b-secondary-inner-native-v1',
-        trailingslashit((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins'))) . 'assets/mad4b-secondary-inner-native-v1.js',
+        plugin_dir_url(__FILE__) . 'assets/mad4b-secondary-inner-native-v1.js',
         ['jquery'], '1.0.8', true );
 }, 999 );

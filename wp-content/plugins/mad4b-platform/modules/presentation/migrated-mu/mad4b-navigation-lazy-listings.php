@@ -52,7 +52,7 @@ final class MAD4B_Navigation_Lazy_Listings_V1 {
    $legacy=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-navigation-lazy-listings.js';
    do_action('mad4b/navigation/immutable_asset_missing',$short);
    if(!is_readable($legacy))return;
-   $src=trailingslashit((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins'))).'assets/mad4b-navigation-lazy-listings.js';
+   $src=plugin_dir_url(__FILE__).'assets/mad4b-navigation-lazy-listings.js';
   }
   wp_enqueue_script('mad4b-navigation-lazy-listings',$src,[],null,false);
  }

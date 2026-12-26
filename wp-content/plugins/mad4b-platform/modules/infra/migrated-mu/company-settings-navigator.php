@@ -27,7 +27,7 @@ add_action('admin_enqueue_scripts', static function () {
     ];
     $slug=$_GET['page']??'';
     if (!is_string($slug)||!isset($groups[$slug])) return;
-    $base=trailingslashit((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins'))).'company-settings-navigator/';
+    $base=plugin_dir_url(__FILE__).'company-settings-navigator/';
     wp_enqueue_style('company-settings-navigator',$base.'panel.css',[],filemtime((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/company-settings-navigator/panel.css'));
     wp_enqueue_script('company-settings-navigator',$base.'panel.js',[],filemtime((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/company-settings-navigator/panel.js'),true);
     wp_add_inline_script('company-settings-navigator','window.companySettingsGroups='.wp_json_encode($groups[$slug]).';','before');

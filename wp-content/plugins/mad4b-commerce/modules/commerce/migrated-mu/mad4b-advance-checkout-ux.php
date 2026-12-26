@@ -77,7 +77,7 @@ final class MAD4B_Advance_Checkout_UI {
         $file=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-advance-checkout-ux.css';
         if (!is_file($file))return;
         wp_enqueue_style('mad4b-advance-checkout-ux',
-            ((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins')) . '/assets/mad4b-advance-checkout-ux.css'),
+            plugins_url('assets/mad4b-advance-checkout-ux.css', __FILE__),
             [],(string)filemtime($file));
     }
     public static function heading():void {
