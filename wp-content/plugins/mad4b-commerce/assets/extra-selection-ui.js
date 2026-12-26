@@ -28,7 +28,20 @@
   if(!matches.length)return;
   if(d.selected)selected.add(id);else selected.delete(id);syncAll();
  });
- document.addEventListener('jet-filter-content-rendered',syncAll);
- document.addEventListener('DOMContentLoaded',syncAll);
- if(document.readyState!=='loading')syncAll();
+ function hydrateFromBroker(){
+  try{
+   const snap=window.SharedPresentationSelectionV1?.getSnapshot?.();
+   if(!snap||!Array.isArray(snap.extras))return;
+   for(const rawId of snap.extras){
+    const id=String(rawId||'');
+    if(!valid(id))continue;
+    const matches=[...document.querySelectorAll(groups)].filter(x=>x.dataset.extraActions===id&&(!snap.tourId||x.dataset.parentTour===String(snap.tourId)));
+    if(matches.length)selected.add(id);
+   }
+  }catch(_){}
+  syncAll();
+ }
+ document.addEventListener('jet-filter-content-rendered',hydrateFromBroker);
+ document.addEventListener('DOMContentLoaded',hydrateFromBroker);
+ if(document.readyState!=='loading')hydrateFromBroker();
 })();
