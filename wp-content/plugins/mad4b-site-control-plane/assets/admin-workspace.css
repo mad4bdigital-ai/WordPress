@@ -101,3 +101,33 @@
 .mad4b-approval-impact code {overflow-wrap:anywhere;}
 @media (max-width:782px){.mad4b-workspace-page .mad4b-guided-steps{grid-template-columns:1fr}.mad4b-workspace-page .mad4b-guided-step .button{width:100%;justify-content:center}}
 @media (forced-colors:active){.mad4b-workspace-page .mad4b-guided-step.is-next{border:3px solid Highlight}}
+
+/* Unified Context Authority lifecycle & compact technical disclosures (RTL-safe). */
+.mad4b-workspace-page .mad4b-context-live-reconciliation { margin-block: 12px; padding: 10px 14px; border-radius: var(--mad4b-radius); }
+.mad4b-workspace-page .mad4b-context-ownership-lifecycle { margin-block: 14px 18px; padding: 18px 20px; background: var(--mad4b-surface); border: 1px solid var(--mad4b-border); border-inline-start: 4px solid var(--mad4b-warning); border-radius: var(--mad4b-radius); }
+.mad4b-workspace-page .mad4b-context-ownership-lifecycle h2 { margin: 0 0 10px; font-size: 16px; }
+.mad4b-workspace-page .mad4b-ownership-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.mad4b-workspace-page .mad4b-context-ownership-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin: 12px 0; padding: 0; list-style-position: inside; }
+.mad4b-workspace-page .mad4b-context-ownership-steps li { padding: 10px 12px; background: #f6f7f7; border: 1px solid var(--mad4b-border); border-radius: 6px; font-size: 13px; line-height: 1.5; }
+.mad4b-workspace-page .mad4b-context-ownership-steps li[aria-current="step"] { background: #fff5e5; border-color: var(--mad4b-warning); font-weight: 600; }
+.mad4b-workspace-page .mad4b-context-ownership-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 12px; }
+.mad4b-workspace-page .mad4b-tech-details { margin-block: 10px 4px; padding: 8px 12px; background: #f6f7f7; border: 1px solid var(--mad4b-border); border-radius: 6px; font-size: 12px; }
+.mad4b-workspace-page .mad4b-tech-details summary { cursor: pointer; font-weight: 600; color: var(--mad4b-muted); min-height: 28px; display: list-item; }
+.mad4b-workspace-page .mad4b-tech-details code { overflow-wrap: anywhere; }
+@media (max-width: 782px) { .mad4b-workspace-page .mad4b-context-ownership-steps { grid-template-columns: 1fr; } .mad4b-workspace-page .mad4b-context-ownership-lifecycle { padding: 14px; } }
+
+/* Unified Site Profile workspace layout (RTL-safe, responsive). */
+.mad4b-site-profile-workspace { max-width: 1200px; }
+.mad4b-site-profile-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-block: 16px; }
+.mad4b-site-profile-kpi { padding: 14px 16px; background: var(--mad4b-surface, #fff); border: 1px solid var(--mad4b-border, #c3c4c7); border-inline-start: 4px solid var(--mad4b-primary, #135e96); border-radius: var(--mad4b-radius, 8px); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mad4b-site-profile-kpi.is-ok { border-inline-start-color: var(--mad4b-success, #116329); }
+.mad4b-site-profile-kpi.is-warn { border-inline-start-color: var(--mad4b-warning, #754700); }
+.mad4b-site-profile-kpi.is-muted { border-inline-start-color: #8c8f94; }
+.mad4b-site-profile-kpi span { font-size: 12px; color: var(--mad4b-muted, #50575e); font-weight: 600; }
+.mad4b-site-profile-kpi strong { font-size: 16px; color: var(--mad4b-ink, #1d2327); overflow-wrap: anywhere; }
+.mad4b-site-profile-kpi small { font-size: 12px; color: var(--mad4b-muted, #50575e); overflow-wrap: anywhere; }
+.mad4b-site-profile-card { margin-block: 14px; padding: 16px 20px; background: var(--mad4b-surface, #fff); border: 1px solid var(--mad4b-border, #c3c4c7); border-radius: var(--mad4b-radius, 8px); max-width: 100%; box-sizing: border-box; }
+.mad4b-site-profile-card > h2 { margin-top: 0; font-size: 16px; }
+.mad4b-site-profile-card > summary { cursor: pointer; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
+.mad4b-site-profile-check { display: flex; align-items: center; gap: 8px; margin-block: 6px; }
+@media (max-width: 782px) { .mad4b-site-profile-card { padding: 14px; } }

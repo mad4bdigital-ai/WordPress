@@ -663,6 +663,43 @@ final class MAD4B_Cache_Control_V1 {
         echo '</div>';
     }
 
+    /** @var array<string, true> */
+    private static array $compat_purge_paths = [];
+
+    public static function queue_compat_purge_url($url): void {
+        if (!is_string($url) || $url === '') {
+            return;
+        }
+        $path = self::path_from_url($url);
+        if ($path !== null && self::is_safe_public_path($path)) {
+            self::$compat_purge_paths[$path] = true;
+        }
+    }
+
+    public static function queue_compat_purge_post($post_id): void {
+        $id = (int) $post_id;
+        if ($id <= 0 || !function_exists('get_permalink')) {
+            return;
+        }
+        $link = get_permalink($id);
+        if (is_string($link) && $link !== '') {
+            self::queue_compat_purge_url($link);
+        }
+    }
+
+    public static function flush_compat_purge_queue(): array {
+        if (!self::$compat_purge_paths) {
+            return ['status' => 'empty', 'paths' => 0];
+        }
+        $paths = array_keys(self::$compat_purge_paths);
+        self::$compat_purge_paths = [];
+        $last = ['status' => 'empty', 'paths' => 0];
+        foreach (array_chunk($paths, self::MAX_PATHS) as $chunk) {
+            $last = self::socket_purge($chunk);
+        }
+        return $last;
+    }
+
     public static function boot(): void {
         add_action('admin_menu',static function(): void {
             add_submenu_page('tools.php','MAD4B Cache Control','MAD4B Cache Control',
@@ -670,6 +707,14 @@ final class MAD4B_Cache_Control_V1 {
         });
         add_action('admin_post_mad4b_cache_control_preview',[self::class,'request_preview']);
         add_action('admin_post_mad4b_cache_control_apply',[self::class,'request_apply']);
+        // Native VPS Nginx purge bridge: when LiteSpeed Cache plugin is absent,
+        // route litespeed_purge_url/post calls to the local FastCGI origin socket
+        // without requiring LiteSpeed/QUIC.cloud.
+        if (!defined('LSCWP_V')) {
+            add_action('litespeed_purge_url',[self::class,'queue_compat_purge_url'],10,1);
+            add_action('litespeed_purge_post',[self::class,'queue_compat_purge_post'],10,1);
+            add_action('shutdown',[self::class,'flush_compat_purge_queue'],99);
+        }
     }
 }
 MAD4B_Cache_Control_V1::boot();

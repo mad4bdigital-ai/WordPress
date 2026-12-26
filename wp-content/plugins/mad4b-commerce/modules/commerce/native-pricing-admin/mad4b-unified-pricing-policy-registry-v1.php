@@ -70,6 +70,10 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
             $enabled=($dynamic['enabled']??false)===true;
             $preview=($dynamic['preview_only']??false)===true
                 &&($dynamic['commercial_active']??true)===false;
+            $commercial_mode=($dynamic['commercial_active']??false)===true
+                &&($dynamic['preview_only']??true)===false;
+            $mode_valid=$preview||$commercial_mode;
+            $runtime_label=$commercial_mode?'commercial_active':'preview_only';
             $grouper=[];
             foreach((array)($dynamic['type_rules']??[]) as $item){
                 if(!is_array($item)){$warnings[]='tour_type_row_invalid';continue;}
@@ -90,18 +94,18 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
                 $pct=$items[0]['pct'];
                 $validAmount=is_numeric($pct)&&is_finite((float)$pct)
                     &&(float)$pct>=0&&(float)$pct<=300;
-                $status=!$valid||!$enabled||!$preview||!$same||!$validAmount
+                $status=!$valid||!$enabled||!$mode_valid||!$same||!$validAmount
                     ?'blocked_source_or_conflict'
-                    :($items[0]['enabled']?'preview_eligible':'disabled');
+                    :($items[0]['enabled']?($commercial_mode?'active_commercial':'preview_eligible'):'disabled');
                 $add(self::record('tour_type',strval($canonical),
                     $term->name,'mad4b_dynamic_dimension_markup_v1',
                     'taxonomy:tour-types',$status,
                     $validAmount?'+'.(float)$pct.'%':'invalid',
                     ['term_id'=>$canonical,'source_term_ids'=>array_column($items,'id'),
                     'percent'=>$validAmount?(float)$pct:null,
-                    'duplicates_consolidated'=>count($items)>1,'runtime'=>'preview_only']));
+                    'duplicates_consolidated'=>count($items)>1,'runtime'=>$runtime_label]));
             }
-            if(!$valid||!$preview)$warnings[]='tour_type_controller_invalid_or_not_preview_only';
+            if(!$valid||!$mode_valid)$warnings[]='tour_type_controller_invalid_or_not_preview_only';
         }
 
         // Native JetEngine Package Levels, canonicalized across WPML language terms.

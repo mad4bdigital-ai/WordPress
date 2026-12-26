@@ -183,6 +183,38 @@
       ],
       "review_rationale": "Exact workflow delta retains the existing closed reviewable source universe, immutable review history, exact committed blob checks, mapped regressions and non-authorizing status. Derives required rows from the actual changed members, with missing, duplicate, foreign, unchanged, forged and authorizing rows rejected. CI tests exercise full and partial scopes. No owner or deployment authorization.",
       "prior_source_blob_sha": "e3767832dfe673b2d099504cbb294c7ed8d7ea3a"
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "fb78c510eeafe0398532d60aa8055d14750429e1",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review for 1-line release=0.4.213 runtime build evidence marker; non-runtime file kept out of capability-coverage.json."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "40a0c241a1fa9e4596e49321d954bac1d4aea6c8",
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "FEATURE007-CI"
+      ],
+      "review_rationale": "CI-only successor review for README.md documentation update; non-runtime file kept out of capability-coverage.json."
     }
   ]
 }

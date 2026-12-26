@@ -163,7 +163,7 @@ final class MAD4B_SCP_Provider_Opt_In {
         if ( ! is_array( $status ) || empty( $status['count'] ) ) return;
         echo '<details class="mad4b-scp-panel mad4b-provider-optin" data-mad4b-provider-optin>';
         echo '<summary><strong>' . esc_html__( 'Provider setup needed', 'mad4b-site-control-plane' )
-            . '</strong> (' . esc_html( (string) $status['count'] ) . ') â€” '
+            . '</strong> (' . esc_html( (string) $status['count'] ) . ') — '
             . esc_html__( 'Choose a secure connection action; no credentials are collected here.', 'mad4b-site-control-plane' )
             . '</summary><ul>';
         foreach ( $status['items'] as $item ) {
@@ -174,7 +174,7 @@ final class MAD4B_SCP_Provider_Opt_In {
             elseif ( 'mad4b-search-intelligence' === $item['handoff_page'] )
                 $url = add_query_arg( 'section', 'providers', $url ) . '#search-providers';
             echo '<li><strong>' . esc_html( $item['label'] ) . '</strong>: '
-                . esc_html( $item['state'] ) . ' â€” ' . esc_html( $item['detail'] )
+                . esc_html( $item['state'] ) . ' — ' . esc_html( $item['detail'] )
                 . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open secure setup', 'mad4b-site-control-plane' ) . '</a></li>';
         }
         echo '</ul></details>';

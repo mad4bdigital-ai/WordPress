@@ -49,6 +49,8 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'context/brand-core-control-loop',
 				'context/legacy-reconciliation-census',
 				'context/legacy-owner-transfer-discover',
+				'context/foreign-recycle-plan',
+				'context/foreign-recycle-status',
 				'context/legacy-owner-transfer-plan',
                 'context/native-owner-transfer-plan',
                 'context/native-owner-transfer-readback',
@@ -72,6 +74,10 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'context/brand-profile-save',
 				'context/governed-source-upsert',
 				'context/legacy-owner-transfer-apply',
+				'context/foreign-recycle-apply',
+				'context/update-source-policy',
+				'context/remove-source',
+				'context/review-policy-save',
                 'context/native-owner-transfer-apply',
 				'context/remote-owner-review-apply',
 				'context/create-drive-asset',
@@ -87,13 +93,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	public function register_abilities() {
-		$this->add_ability(
-			'context/status',
-			'Context Authority Status',
-			'context_status',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/status', 'Context Authority Status', 'context_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/assets',
 			'List Context Assets',
@@ -109,13 +109,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/review-queue',
-			'Context Review Queue',
-			'context_review_queue',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/review-queue', 'Context Review Queue', 'context_review_queue', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/remote-owner-review-plan',
 			'Plan One Exact Remote Owner Context Review',
@@ -139,13 +133,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/brand-core-coverage',
-			'Brand Core Context Coverage',
-			'brand_core_coverage',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/brand-core-coverage', 'Brand Core Context Coverage', 'brand_core_coverage', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/brand-core-convergence-plan',
 			'Plan Brand Core Creation and Convergence',
@@ -158,27 +146,11 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/brand-core-control-loop',
-			'Recover and Certify Brand Core from Existing Authority',
-			'brand_core_control_loop',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/legacy-reconciliation-census',
-			'Review Quarantined Legacy Brand Counts',
-			'legacy_reconciliation_census',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/legacy-owner-transfer-discover',
-			'Discover Unbound Legacy Sources Requiring Owner Review',
-			'legacy_owner_transfer_discover',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/brand-core-control-loop', 'Recover and Certify Brand Core from Existing Authority', 'brand_core_control_loop', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/legacy-reconciliation-census', 'Review Quarantined Legacy Brand Counts', 'legacy_reconciliation_census', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/legacy-owner-transfer-discover', 'Discover Unbound Legacy Sources Requiring Owner Review', 'legacy_owner_transfer_discover', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/foreign-recycle-plan', 'Plan Foreign Legacy Context Archive Cleanup', 'foreign_recycle_plan', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/foreign-recycle-status', 'Foreign Legacy Context Recycle Archive Status', 'foreign_recycle_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/legacy-owner-transfer-plan',
 			'Plan One Reviewed Unbound Legacy Context Source',
@@ -247,20 +219,8 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'source_id' => array( 'type' => 'string', 'maxLength' => 64 ),
 			), array( 'lane' ) )
 		);
-		$this->add_ability(
-			'context/google-drive-status',
-			'Google Drive Context Connection Status',
-			'google_drive_status',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/runtime-readiness',
-			'Context Runtime Readiness',
-			'context_runtime_readiness',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/google-drive-status', 'Google Drive Context Connection Status', 'google_drive_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/runtime-readiness', 'Context Runtime Readiness', 'context_runtime_readiness', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/conflicts',
 			'Context Conflict Report',
@@ -316,13 +276,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 		);
 
 
-		$this->add_ability(
-			'context/provider-capabilities',
-			'Context Provider Capabilities',
-			'context_provider_capabilities',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/provider-capabilities', 'Context Provider Capabilities', 'context_provider_capabilities', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 
 		$this->add_ability(
 			'context/brand-gap-plan',
@@ -412,6 +366,52 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'confirmation' => array( 'type'=>'string', 'enum'=>array('I REVIEWED EXACT BRAND SOURCE') ),
 			), array('asset_id','expected_plan_sha256','decision','confirmation') ),
 			'write', false, true, false
+		);
+		$this->add_ability(
+			'context/update-source-policy',
+			'Update Context Source Write Policy',
+			'update_source_policy',
+			$write_permission,
+			$this->schema( array(
+				'source_id'              => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'write_policy'           => array( 'type' => 'string', 'enum' => array( 'read_only', 'repair_existing', 'managed_library' ) ),
+				'write_policy_confirmed' => array( 'type' => 'boolean', 'default' => false ),
+			), array( 'source_id', 'write_policy' ) ),
+			'write', true, false, false
+		);
+		$this->add_ability(
+			'context/remove-source',
+			'Remove Registered Context Source',
+			'remove_source',
+			$write_permission,
+			$this->schema( array(
+				'source_id'      => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'confirm_remove' => array( 'type' => 'boolean' ),
+			), array( 'source_id', 'confirm_remove' ) ),
+			'write', true, true, false
+		);
+		$this->add_ability(
+			'context/review-policy-save',
+			'Save Context Review Policy',
+			'review_policy_save',
+			$write_permission,
+			$this->schema( array(
+				'review_mode'                  => array( 'type' => 'string', 'enum' => array( 'human_only', 'ai_assisted', 'ai_only' ) ),
+				'ai_agent_public_id'           => array( 'type' => 'string', 'default' => '' ),
+				'confirm_ai_review_delegation' => array( 'type' => 'boolean', 'default' => false ),
+			), array( 'review_mode' ) ),
+			'write', true, false, false
+		);
+		$this->add_ability(
+			'context/foreign-recycle-apply',
+			'Archive Verified Foreign Legacy Context References',
+			'foreign_recycle_apply',
+			$write_permission,
+			$this->schema( array(
+				'expected_registry_revision' => array( 'type' => 'integer', 'minimum' => 0 ),
+				'expected_inventory_sha256'  => array( 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+			), array( 'expected_registry_revision', 'expected_inventory_sha256' ) ),
+			'write', true, false, false
 		);
 		$this->add_ability(
 			'context/legacy-owner-transfer-apply',
@@ -638,7 +638,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				!empty($site['origin_match']) && !empty($site['environment_match']) ? true
 				: new WP_Error('mad4b_brand_registry_staging_only','Governed Brand Registry writes are exact Staging only.');
 		}
-		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply' ), true ) ) {
+		if ( in_array( $ability_name, array( 'context/brand-draft-append', 'context/brand-draft-create', 'context/source-scan-apply', 'context/foreign-recycle-apply', 'context/update-source-policy', 'context/remove-source', 'context/review-policy-save' ), true ) ) {
 			return true;
 		}
 		if ( 'context/create-drive-asset' === $ability_name ) {
@@ -1002,6 +1002,46 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 	public function legacy_reconciliation_census( $input = array() ) {
 		if ( !is_array($input) || $input ) return new WP_Error('mad4b_brand_census_input_invalid','Census is read-only.');
 		return MAD4B_SCP_Context_Authority::legacy_reconciliation_census();
+	}
+	public function update_source_policy( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		return MAD4B_SCP_Context_Authority::update_source_write_policy(
+			isset( $input['source_id'] ) ? (string) $input['source_id'] : '',
+			isset( $input['write_policy'] ) ? (string) $input['write_policy'] : 'read_only',
+			! empty( $input['write_policy_confirmed'] )
+		);
+	}
+	public function remove_source( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		if ( empty( $input['confirm_remove'] ) ) {
+			return new WP_Error( 'mad4b_context_source_remove_confirmation_required', 'Confirm source removal first.' );
+		}
+		return MAD4B_SCP_Context_Authority::remove_source(
+			isset( $input['source_id'] ) ? (string) $input['source_id'] : ''
+		);
+	}
+	public function review_policy_save( $input = array() ) {
+		$input = is_array( $input ) ? $input : array();
+		return MAD4B_SCP_Context_Authority::set_review_policy(
+			isset( $input['review_mode'] ) ? (string) $input['review_mode'] : 'human_only',
+			isset( $input['ai_agent_public_id'] ) ? (string) $input['ai_agent_public_id'] : '',
+			! empty( $input['confirm_ai_review_delegation'] )
+		);
+	}
+	public function foreign_recycle_plan( $input = array() ) {
+		return MAD4B_SCP_Context_Authority::foreign_recycle_plan();
+	}
+	public function foreign_recycle_status( $input = array() ) {
+		return MAD4B_SCP_Context_Authority::foreign_recycle_archive_status();
+	}
+	public function foreign_recycle_apply( $input = array() ) {
+		if ( ! is_array( $input ) ) {
+			return new WP_Error( 'mad4b_recycle_exact_plan_required', 'Exact read-only plan and revision required.' );
+		}
+		return MAD4B_SCP_Context_Authority::foreign_recycle_apply( array(
+			'expected_registry_revision' => isset( $input['expected_registry_revision'] ) ? (int) $input['expected_registry_revision'] : -1,
+			'expected_inventory_sha256'  => isset( $input['expected_inventory_sha256'] ) ? (string) $input['expected_inventory_sha256'] : '',
+		) );
 	}
 	public function legacy_owner_transfer_discover( $input = array() ) {
 		return MAD4B_SCP_Context_Authority::legacy_owner_transfer_discover($input);

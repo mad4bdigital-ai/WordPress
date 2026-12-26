@@ -45,6 +45,153 @@ final class MAD4B_SCP_Context_Authority {
 		if ( self::$booted ) return;
 		self::$booted = true;
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_ability' ), 9 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_foreign_recycle_rest_routes' ), 30 );
+	}
+
+	/**
+	 * REST endpoints exposing foreign context recycle inspection and cleanup.
+	 */
+	public static function register_foreign_recycle_rest_routes() {
+		if ( ! function_exists( 'register_rest_route' ) ) return;
+		$can_read  = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_read' ) : '__return_false';
+		$can_write = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_write' ) : '__return_false';
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/plan', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				$result = self::foreign_recycle_plan();
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/status', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				$result = self::foreign_recycle_archive_status();
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/apply', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'expected_registry_revision' => array(
+					'required' => true,
+					'type'     => 'integer',
+					'minimum'  => 0,
+				),
+				'expected_inventory_sha256' => array(
+					'required' => true,
+					'type'     => 'string',
+					'pattern'  => '^[a-f0-9]{64}$',
+				),
+			),
+			'callback'            => static function ( $request ) {
+				$payload = array(
+					'expected_registry_revision' => (int) $request->get_param( 'expected_registry_revision' ),
+					'expected_inventory_sha256'  => (string) $request->get_param( 'expected_inventory_sha256' ),
+				);
+				$result = self::foreign_recycle_apply( $payload );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/sources/policy', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'source_id'              => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'write_policy'           => array( 'required' => true, 'type' => 'string', 'enum' => array( 'read_only', 'repair_existing', 'managed_library' ) ),
+				'write_policy_confirmed' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
+			),
+			'callback'            => static function ( $request ) {
+				$result = self::update_source_write_policy(
+					(string) $request->get_param( 'source_id' ),
+					(string) $request->get_param( 'write_policy' ),
+					(bool) $request->get_param( 'write_policy_confirmed' )
+				);
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/sources/remove', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'source_id'      => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
+				'confirm_remove' => array( 'required' => true, 'type' => 'boolean' ),
+			),
+			'callback'            => static function ( $request ) {
+				if ( true !== (bool) $request->get_param( 'confirm_remove' ) ) {
+					return new WP_Error( 'mad4b_context_source_remove_confirmation_required', 'Confirm source removal first.', array( 'status' => 400 ) );
+				}
+				$result = self::remove_source( (string) $request->get_param( 'source_id' ) );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::review_policy() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'review_mode'                  => array( 'required' => true, 'type' => 'string', 'enum' => array( 'human_only', 'ai_assisted', 'ai_only' ) ),
+				'ai_agent_public_id'           => array( 'required' => false, 'type' => 'string', 'default' => '' ),
+				'confirm_ai_review_delegation' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
+			),
+			'callback'            => static function ( $request ) {
+				$result = self::set_review_policy(
+					(string) $request->get_param( 'review_mode' ),
+					(string) $request->get_param( 'ai_agent_public_id' ),
+					(bool) $request->get_param( 'confirm_ai_review_delegation' )
+				);
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/status', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::status() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/sources', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::sources() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/review-queue', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::review_queue() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/profile', array(
+			'methods'             => 'GET',
+			'permission_callback' => $can_read,
+			'callback'            => static function () {
+				return rest_ensure_response( self::profile() );
+			},
+		) );
+		register_rest_route( 'mad4b/v1', '/context/profile', array(
+			'methods'             => 'POST',
+			'permission_callback' => $can_write,
+			'args'                => array(
+				'brand_name' => array( 'required' => true, 'type' => 'string' ),
+				'options'    => array( 'required' => false, 'type' => 'object', 'default' => array() ),
+			),
+			'callback'            => static function ( $request ) {
+				$opts = $request->get_param( 'options' );
+				$result = self::save_profile( (string) $request->get_param( 'brand_name' ), is_array( $opts ) ? $opts : array() );
+				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
+			},
+		) );
 	}
 
 	public static function register_ability() {

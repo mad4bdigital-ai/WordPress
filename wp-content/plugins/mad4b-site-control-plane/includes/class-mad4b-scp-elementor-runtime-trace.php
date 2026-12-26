@@ -156,6 +156,7 @@ final class MAD4B_SCP_Elementor_Runtime_Trace {
 
     public static function emit(): void {
         if (self::$emitted || !self::$registered || !self::$events) return;
+        $trace_allowed = (function_exists('current_user_can') && current_user_can('manage_options')) || (!empty($_SERVER['HTTP_X_MAD4B_TRACE']) && $_SERVER['HTTP_X_MAD4B_TRACE'] === '1') || (function_exists('get_option') && get_option('mad4b_perf_public_traces_v1', 'off') === 'on'); if (!$trace_allowed) return;
         self::$emitted = true;
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
         $json = function_exists('wp_json_encode') ? wp_json_encode(self::snapshot(), $flags) : json_encode(self::snapshot(), $flags);

@@ -10,6 +10,10 @@ if (!class_exists('MAD4B_Dynamic_Dimensions_V1', false)) {
 final class MAD4B_Dynamic_Dimensions_V1 {
     const OPTION = 'mad4b_dynamic_dimension_markup_v1';
     const VERSION = 'mad4b.dynamic-dimensions.v1';
+    private static function shared_package_pricing_rows(): array {
+        return (array) get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', []);
+    }
+
 
     public static function settings() {
         $v = get_option(self::OPTION, []);
@@ -150,21 +154,25 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         }
         $type = $matching[0];
         $classified = round($base * (1+$type['increase_percent']/100),2);
-        if (!function_exists('shared_product_package_level_preview'))
-            return new WP_Error('dimension_native_package_provider_missing');
-
-        // WPML term ownership is language-specific; preserve caller language.
-        $before = (string)apply_filters('wpml_current_language',null);
         $details = apply_filters('wpml_post_language_details',null,$tour);
         $language = is_array($details) ? (string)($details['language_code'] ?? '') : '';
-        try {
-            if ($language && $language !== $before) do_action('wpml_switch_language',$language);
-            $native = shared_product_package_level_preview($tour,null,$package,$classified);
-        } finally {
-            if ($language && $language !== $before && $before) do_action('wpml_switch_language',$before);
+        $stack_mode = (string)($cfg['policy']['stack_mode'] ?? 'latest_sync_override');
+        if ($stack_mode === 'latest_sync_override') {
+            $native = ['percent' => 100.0, 'adjusted_amount' => $classified, 'overridden_by' => 'tour_type_latest_sync'];
+            $final = $classified;
+        } else {
+            if (!function_exists('shared_product_package_level_preview'))
+                return new WP_Error('dimension_native_package_provider_missing');
+            $before = (string)apply_filters('wpml_current_language',null);
+            try {
+                if ($language && $language !== $before) do_action('wpml_switch_language',$language);
+                $native = shared_product_package_level_preview($tour,null,$package,$classified);
+            } finally {
+                if ($language && $language !== $before && $before) do_action('wpml_switch_language',$before);
+            }
+            if (is_wp_error($native)) return $native;
+            $final = round((float)($native['adjusted_amount'] ?? 0),2);
         }
-        if (is_wp_error($native)) return $native;
-        $final = round((float)($native['adjusted_amount'] ?? 0),2);
         if ($final <= 0) return new WP_Error('dimension_calculation_invalid');
 
         return [
@@ -178,7 +186,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 'increase_percent'=>$type['increase_percent'],'price_after'=>$classified
             ],'package_level'=>[
                 'term_id'=>$package,'factor_percent'=>(float)$native['percent'],
-                'increase_percent'=>(float)$native['percent']-100,
+                'increase_percent'=>(float)$native['percent']-100,'overridden_by'=>(string)($native['overridden_by']??''),
             ],'final_preview_price'=>$final,
             'checkout_ready'=>false,'commercial_active'=>false,
             'published_tour_prices_changed'=>false,
@@ -186,23 +194,96 @@ final class MAD4B_Dynamic_Dimensions_V1 {
     }
 
     public static function route() {
+        $perm = static function(){
+            return current_user_can('commerce_manage_pricing')
+                && (current_user_can('manage_woocommerce')
+                || current_user_can('mad4b_manage_company_operations'));
+        };
         register_rest_route('mad4b-pricing/v1','/dimension-markup-preview',[
-            'methods'=>'GET',
-            'permission_callback'=>static function(){
-                return current_user_can('commerce_manage_pricing')
-                    && (current_user_can('manage_woocommerce')
-                    || current_user_can('mad4b_manage_company_operations'));
-            },
+            'methods'=>'GET','permission_callback'=>$perm,
             'callback'=>static function($request){
-                $result=self::preview(absint($request->get_param('tour_id')),
-                    absint($request->get_param('package_term_id')));
+                $result=self::preview(absint($request->get_param('tour_id')),absint($request->get_param('package_term_id')));
                 return is_wp_error($result) ? $result : rest_ensure_response($result);
             },
+            'args'=>['tour_id'=>['required'=>true,'sanitize_callback'=>'absint'],'package_term_id'=>['required'=>true,'sanitize_callback'=>'absint']]
+        ]);
+        register_rest_route('mad4b-pricing/v1','/dimension-tour-search',[
+            'methods'=>'GET','permission_callback'=>$perm,
+            'callback'=>static function($request){
+                return rest_ensure_response(self::search_tours([
+                    'search'=>(string)$request->get_param('search'),
+                    'tour_type'=>absint($request->get_param('tour_type')),
+                    'package_level'=>absint($request->get_param('package_level')),
+                    'language'=>sanitize_key((string)$request->get_param('language')),
+                    'page'=>max(1,absint($request->get_param('page'))),
+                    'per_page'=>min(20,max(1,absint($request->get_param('per_page')?:8))),
+                ]));
+            },
             'args'=>[
-                'tour_id'=>['required'=>true,'sanitize_callback'=>'absint'],
-                'package_term_id'=>['required'=>true,'sanitize_callback'=>'absint']
+                'search'=>['default'=>'','sanitize_callback'=>'sanitize_text_field'],
+                'tour_type'=>['default'=>0,'sanitize_callback'=>'absint'],
+                'package_level'=>['default'=>0,'sanitize_callback'=>'absint'],
+                'language'=>['default'=>'','sanitize_callback'=>'sanitize_key'],
+                'page'=>['default'=>1,'sanitize_callback'=>'absint'],
+                'per_page'=>['default'=>8,'sanitize_callback'=>'absint'],
             ]
         ]);
+    }
+
+    public static function search_tours(array $args): array {
+        $search = trim((string)($args['search'] ?? ''));
+        $tour_type = (int)($args['tour_type'] ?? 0);
+        $pkg_level = (int)($args['package_level'] ?? 0);
+        $lang = strtolower(trim((string)($args['language'] ?? '')));
+        $page = max(1, (int)($args['page'] ?? 1));
+        $per_page = min(20, max(1, (int)($args['per_page'] ?? 8)));
+        $pkg_markup = [];
+        foreach (self::shared_package_pricing_rows() as $r) {
+            if (!is_array($r) || empty($r['enabled'])) continue;
+            $ptid = (int)($r['package_term_id'] ?? 0);
+            if ($ptid > 0) $pkg_markup[$ptid] = round((float)($r['percent'] ?? 100) - 100.0, 2);
+        }
+        $q_args = ['post_type'=>'tours-and-activities','post_status'=>'publish','posts_per_page'=>$per_page,'paged'=>$page,'orderby'=>'title','order'=>'ASC','suppress_filters'=>($lang===''||$lang==='all')];
+        if ($search !== '') { if (ctype_digit($search)) $q_args['post__in']=[(int)$search]; else $q_args['s']=$search; }
+        $tax_query = [];
+        foreach ([[$tour_type,'tour-types','tax_tour-types'],[$pkg_level,'package_levels','tax_package_levels']] as $tf) {
+            if ($tf[0] <= 0) continue;
+            $ids = [$tf[0]];
+            $tr = apply_filters('wpml_get_element_translations', null, (int)apply_filters('wpml_element_trid', null, $tf[0], $tf[2]), $tf[2]);
+            if (is_array($tr)) { foreach ($tr as $row) { if (!empty($row->element_id)) $ids[] = (int)$row->element_id; } }
+            $tax_query[] = ['taxonomy'=>$tf[1],'field'=>'term_id','terms'=>array_values(array_unique($ids))];
+        }
+        if ($tax_query) { if (count($tax_query)>1) $tax_query['relation']='AND'; $q_args['tax_query']=$tax_query; }
+        $before_lang = (string)apply_filters('wpml_current_language', null);
+        $switched = false;
+        try {
+            if ($lang !== '' && $lang !== 'all' && $lang !== $before_lang) { do_action('wpml_switch_language', $lang); $switched = true; }
+            $q = new WP_Query($q_args);
+        } finally { if ($switched && $before_lang !== '') do_action('wpml_switch_language', $before_lang); }
+        $items = [];
+        foreach ($q->posts as $p) {
+            $pid = (int)$p->ID;
+            $ld = apply_filters('wpml_post_language_details', null, $pid);
+            $plang = is_array($ld) ? strtoupper((string)($ld['language_code'] ?? 'en')) : 'EN';
+            $sp = get_post_meta($pid, 'start_price', true);
+            $tts = wp_get_post_terms($pid, 'tour-types', ['fields'=>'names']);
+            $pls = [];
+            foreach (self::raw_terms($pid, 'package_levels') as $ptid) {
+                $pt = get_term($ptid, 'package_levels');
+                $mk = $pkg_markup[$ptid] ?? null;
+                if ($mk === null) { $c = (int)apply_filters('wpml_object_id', $ptid, 'package_levels', false, 'en'); if ($c > 0 && isset($pkg_markup[$c])) $mk = $pkg_markup[$c]; }
+                $pls[] = ['term_id'=>$ptid,'name'=>$pt instanceof WP_Term ? $pt->name : ('#'.$ptid),'markup_percent'=>$mk];
+            }
+            $items[] = [
+                'id'=>$pid,'title'=>html_entity_decode(get_the_title($pid), ENT_QUOTES, 'UTF-8'),
+                'lang'=>$plang,'thumb'=>get_the_post_thumbnail_url($pid,'thumbnail') ?: '',
+                'start_price'=>is_numeric($sp) ? round((float)$sp, 2) : null,
+                'currency'=>(string)get_post_meta($pid,'tour_base_currency',true),
+                'tour_types'=>is_array($tts) ? array_values($tts) : [],
+                'package_levels'=>$pls,
+            ];
+        }
+        return ['total'=>(int)$q->found_posts,'page'=>$page,'pages'=>max(1,(int)$q->max_num_pages),'per_page'=>$per_page,'items'=>$items];
     }
 
     public static function menu() {
@@ -214,38 +295,62 @@ final class MAD4B_Dynamic_Dimensions_V1 {
     public static function page() {
         if (!current_user_can('commerce_manage_pricing')) wp_die('Pricing permission required');
         $notice = '';
-        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mad4b_dd_nonce'])
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['mad4b_dd_nonce'])
             && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_dd_nonce'])), 'mad4b_dd_save')) {
-            $opt = get_option(self::OPT, []);
+            $opt = get_option(self::OPTION, []);
             if (is_array($opt)) {
                 $cm = sanitize_key(wp_unslash($_POST['dd_conflict_mode'] ?? 'priority_then_max'));
                 if (in_array($cm, ['priority_then_max', 'max_margin', 'strict'], true)) {
                     $opt['conflict_mode'] = $cm;
                 }
+                $sm = sanitize_key(wp_unslash($_POST['dd_stack_mode'] ?? 'latest_sync_override'));
+                if (in_array($sm, ['latest_sync_override', 'compound'], true)) { $opt['stack_mode'] = $sm; }
                 $in_prio = isset($_POST['dd_priority']) && is_array($_POST['dd_priority']) ? wp_unslash($_POST['dd_priority']) : [];
                 $in_pct  = isset($_POST['dd_percent']) && is_array($_POST['dd_percent']) ? wp_unslash($_POST['dd_percent']) : [];
                 $in_en   = isset($_POST['dd_enabled']) && is_array($_POST['dd_enabled']) ? wp_unslash($_POST['dd_enabled']) : [];
-                if (!empty($opt['rules']) && is_array($opt['rules'])) {
-                    foreach ($opt['rules'] as $idx => $rule) {
+                if (!empty($opt['type_rules']) && is_array($opt['type_rules'])) {
+                    $in_groups = isset($_POST['dd_group_ids']) && is_array($_POST['dd_group_ids']) ? wp_unslash($_POST['dd_group_ids']) : [];
+                    foreach ($opt['type_rules'] as $idx => $rule) {
                         if (!is_array($rule)) continue;
                         $tid = (string)((int)($rule['term_id'] ?? 0));
-                        if (isset($in_prio[$tid])) $opt['rules'][$idx]['priority'] = (int)$in_prio[$tid];
-                        if (isset($in_pct[$tid]) && is_numeric($in_pct[$tid])) $opt['rules'][$idx]['increase_percent'] = max(0.0, min(500.0, (float)$in_pct[$tid]));
-                        $opt['rules'][$idx]['enabled'] = !empty($in_en[$tid]);
+                        $key = isset($in_groups[$tid]) ? (string)$in_groups[$tid] : $tid;
+                        if (isset($in_prio[$key])) $opt['type_rules'][$idx]['priority'] = (int)$in_prio[$key];
+                        if (isset($in_pct[$key]) && is_numeric($in_pct[$key])) { $pct_val = max(0.0, min(300.0, (float)$in_pct[$key])); $opt['type_rules'][$idx]['increase_percent'] = $pct_val; $opt['type_rules'][$idx]['factor_percent'] = round(100.0 + $pct_val, 4); }
+                        $opt['type_rules'][$idx]['enabled'] = !empty($in_en[$key]);
                     }
                 }
-                update_option(self::OPT, $opt, false);
+                update_option(self::OPTION, $opt, false);
                 $notice = '<div class="notice notice-success"><p>Saved Dynamic Dimensions conflict mode &amp; rule priorities.</p></div>';
             }
         }
         $cfg=self::settings();
-        $raw_opt=get_option(self::OPT,[]);
-        $raw_rules=(is_array($raw_opt)&&!empty($raw_opt['rules'])&&is_array($raw_opt['rules']))?$raw_opt['rules']:[];
+        $raw_opt=get_option(self::OPTION,[]);
+        $raw_rules=(is_array($raw_opt)&&!empty($raw_opt['type_rules'])&&is_array($raw_opt['type_rules']))?$raw_opt['type_rules']:[];
         echo '<div class="wrap"><h1>Dynamic Pricing — Tour Type + Package Level</h1>' . $notice;
         echo '<p><a href="'.esc_url(admin_url('admin.php?page=mad4b-pricing-workspace')).'">Pricing Workspace</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-pricing-control')).'">Pricing Control</a> &nbsp;|&nbsp; <a href="'.esc_url(admin_url('edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition')).'">Cost Composition</a></p>';
         echo '<p>Source-backed preview: Base Price × Tour Type markup × Package Level markup. Edit conflict policy and rule priorities below without WP-CLI.</p>';
         if (is_wp_error($cfg)) {echo '<p>'.esc_html($cfg->get_error_code()).'</p></div>';return;}
         $cur_cm=(string)($cfg['conflict_mode'] ?? 'priority_then_max');
+        $dim_prefs = get_option('mad4b_pricing_dimension_preferences_v1', []);
+        $dim_mode = is_array($dim_prefs) ? (string)($dim_prefs['mode'] ?? 'unknown') : 'unknown';
+        $dim_enabled = (is_array($dim_prefs) && isset($dim_prefs['enabled_ids']) && is_array($dim_prefs['enabled_ids'])) ? array_values(array_unique(array_map('strval', $dim_prefs['enabled_ids']))) : [];
+        $dim_supported = ['taxonomy:tour-types', 'taxonomy:package_levels'];
+        $dim_unwired = array_values(array_diff($dim_enabled, $dim_supported));
+        echo '<div style="background:#fff;border:1px solid '.($dim_unwired ? '#dba617' : '#c3c4c7').';border-left-width:4px;border-left-color:'.($dim_unwired ? '#dba617' : '#00a32a').';padding:10px 16px;margin-bottom:14px;max-width:860px;font-size:12px;">';
+        echo '<strong>Active Dimensions (from <a href="'.esc_url(admin_url('admin.php?page=dynamic-pricing-controls')).'">Pricing Controls</a>)</strong> &mdash; Mode: <code>'.esc_html($dim_mode).'</code> &middot; Enabled: '.count($dim_enabled).'<br>';
+        $dim_pills = [];
+        foreach ($dim_enabled as $did) {
+            $wired = in_array($did, $dim_supported, true);
+            $bg = $wired ? '#edfaef' : '#fcf0f1';
+            $fg = $wired ? '#1e4620' : '#8a2424';
+            $tag = $wired ? 'wired' : 'not yet wired';
+            $dim_pills[] = '<span style="display:inline-block;background:'.$bg.';color:'.$fg.';border-radius:3px;padding:1px 7px;margin:4px 4px 0 0;"><code>'.esc_html($did).'</code> ('.$tag.')</span>';
+        }
+        echo implode('', $dim_pills);
+        if ($dim_unwired) {
+            echo '<div style="margin-top:6px;color:#8a6d00;"><strong>Note:</strong> Newly enabled dimension(s) detected in Pricing Controls that are not yet wired into this two-dimension formula (<code>tour_type</code> + <code>package_level</code>). They are surfaced here automatically, and will not affect pricing until a rule handler is added.</div>';
+        }
+        echo '</div>';
         echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;">';
         echo '<h2 style="margin-top:0;">1. Conflict Policy &amp; Tour Type Rules</h2>';
         echo '<form method="post">';
@@ -254,6 +359,9 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         foreach (['priority_then_max'=>'Priority, then Max Markup (default)','max_margin'=>'Highest Markup Wins (max_margin)','strict'=>'Strict (Fail closed if ambiguous)'] as $k=>$lbl) {
             echo '<option value="'.esc_attr($k).'"'.selected($cur_cm,$k,false).'>'.esc_html($lbl).'</option>';
         }
+        echo '</select></label> &nbsp; <label><strong>Rule Stacking:</strong> <select name="dd_stack_mode">';
+        $cur_sm = (string)($raw_opt['stack_mode'] ?? 'latest_sync_override');
+        foreach (['latest_sync_override'=>'Override: Latest Sync Wins (no stacking)','compound'=>'Compound: Multiply Tour Type × Package Level'] as $sk=>$sl) { echo '<option value="'.esc_attr($sk).'"'.selected($cur_sm,$sk,false).'>'.esc_html($sl).'</option>'; }
         echo '</select></label></p>';
         echo '<details style="margin:4px 0 12px;"><summary style="cursor:pointer;color:#2271b1;font-size:12px;">&#9432; Explain conflict resolution with example</summary><div style="background:#f6f7f7;border-left:3px solid #2271b1;padding:6px 10px;margin-top:4px;font-size:12px;line-height:1.5;">';
         echo '<strong>1. Deepest child always wins first</strong> (e.g. <em>Nile Cruises</em> + child <em>Luxury Nile Cruises</em> &rarr; picks <strong>Luxury Nile Cruises</strong>).<br>';
@@ -261,37 +369,124 @@ final class MAD4B_Dynamic_Dimensions_V1 {
         echo '&bull; <code>priority_then_max</code> &rarr; picks <strong>Packages (+20%)</strong> (higher priority 500 &gt; 400).<br>';
         echo '&bull; <code>max_margin</code> &rarr; picks <strong>Combined Tours (+25%)</strong> (higher markup).<br>';
         echo '&bull; <code>strict</code> &rarr; returns <code>NULL_AMBIGUOUS</code> (no automatic guess).</div></details>';
-        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Type</th><th>Term ID</th><th>Priority</th><th>Markup %</th></tr></thead><tbody>';
+        $grouped = [];
         foreach ($raw_rules as $r) {
             if (!is_array($r)) continue;
-            $tid=(int)($r['term_id']??0);
-            if ($tid<=0) continue;
-            echo '<tr><td><input type="checkbox" name="dd_enabled['.$tid.']" value="1"'.checked(!empty($r['enabled']),true,false).' /></td>';
-            echo '<td>'.esc_html((string)($r['label']??'')).'</td><td>'.$tid.'</td>';
-            echo '<td><input type="number" class="small-text" name="dd_priority['.$tid.']" value="'.esc_attr((string)((int)($r['priority']??0))).'" /></td>';
-            echo '<td><input type="number" step="0.1" min="0" max="500" class="small-text" name="dd_percent['.$tid.']" value="'.esc_attr((string)($r['increase_percent']??0)).'" /> %</td></tr>';
+            $tid = (int)($r['term_id'] ?? 0);
+            if ($tid <= 0) continue;
+            $canon = (int)apply_filters('wpml_object_id', $tid, 'tour-types', false, 'en');
+            $label = trim((string)($r['label'] ?? ''));
+            $gkey = $canon > 0 ? ('c_' . $canon) : ('l_' . strtolower($label !== '' ? $label : (string)$tid));
+            $lang = strtoupper((string)($r['language'] ?? 'en'));
+            if (!isset($grouped[$gkey])) {
+                $grouped[$gkey] = ['key' => ($canon > 0 ? $canon : $tid), 'label' => $label, 'enabled' => !empty($r['enabled']), 'priority' => (int)($r['priority'] ?? 0), 'percent' => (float)($r['increase_percent'] ?? 0), 'members' => []];
+            }
+            $grouped[$gkey]['members'][] = ['tid' => $tid, 'lang' => $lang];
+            if (!empty($r['enabled'])) $grouped[$gkey]['enabled'] = true;
+        }
+        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>On</th><th>Type</th><th>Synced WPML Terms</th><th>Priority</th><th>Markup %</th></tr></thead><tbody>';
+        foreach ($grouped as $g) {
+            $k = (int)$g['key'];
+            $badges = [];
+            $hidden = '';
+            foreach ($g['members'] as $m) {
+                $badges[] = '<span style="display:inline-block;background:#f0f0f1;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px;">' . esc_html($m['lang']) . ' #' . (int)$m['tid'] . '</span>';
+                $hidden .= '<input type="hidden" name="dd_group_ids[' . (int)$m['tid'] . ']" value="' . $k . '" />';
+            }
+            echo '<tr><td>' . $hidden . '<input type="checkbox" name="dd_enabled['.$k.']" value="1"'.checked($g['enabled'],true,false).' /></td>';
+            echo '<td><strong>'.esc_html($g['label']).'</strong></td><td>'.implode('', $badges).'</td>';
+            echo '<td><input type="number" class="small-text" name="dd_priority['.$k.']" value="'.esc_attr((string)$g['priority']).'" /></td>';
+            echo '<td><input type="number" step="0.1" min="0" max="300" class="small-text" name="dd_percent['.$k.']" value="'.esc_attr((string)$g['percent']).'" /> %</td></tr>';
         }
         echo '</tbody></table>';
+        echo '<p style="font-size:11px;color:#646970;margin:-6px 0 12px;">WPML translations are consolidated into one row per Tour Type. Saving updates all linked language Term IDs together.</p>';
         submit_button('Save Conflict Mode & Rule Priorities', 'primary', 'submit', false);
         echo '</form></div>';
-        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)</h2><table class="widefat striped"><thead><tr><th>Level</th><th>Markup</th></tr></thead><tbody>';
-        foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows',[]) as $r) {
-            if (!is_array($r)||empty($r['enabled']))continue;
-            $t=get_term((int)($r['package_term_id']??0),'package_levels');
-            $name=$t instanceof WP_Term?$t->name:(string)($r['package_term_id']??'');
-            echo '<tr><td>'.esc_html($name).'</td><td>+'.esc_html((string)((float)$r['percent']-100)).'%</td></tr>';
+        $pkg_grouped = [];
+        foreach (self::shared_package_pricing_rows() as $r) {
+            if (!is_array($r) || empty($r['enabled'])) continue;
+            $tid = (int)($r['package_term_id'] ?? 0);
+            if ($tid <= 0) continue;
+            $canon = (int)apply_filters('wpml_object_id', $tid, 'package_levels', false, 'en');
+            $ld = apply_filters('wpml_element_language_details', null, ['element_id' => $tid, 'element_type' => 'tax_package_levels']);
+            $lang = strtoupper(is_object($ld) ? (string)($ld->language_code ?? 'en') : 'en');
+            $t = get_term($tid, 'package_levels');
+            $name = $t instanceof WP_Term ? $t->name : (string)$tid;
+            $en_term = ($canon > 0) ? get_term($canon, 'package_levels') : null;
+            $canon_name = ($en_term instanceof WP_Term) ? $en_term->name : $name;
+            $gkey = $canon > 0 ? ('c_' . $canon) : ('l_' . strtolower($name));
+            if (!isset($pkg_grouped[$gkey])) {
+                $pkg_grouped[$gkey] = ['name' => $canon_name, 'markup' => (float)$r['percent'] - 100.0, 'members' => []];
+            }
+            $pkg_grouped[$gkey]['members'][] = ['tid' => $tid, 'lang' => $lang];
         }
-        echo '</tbody></table></div><div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">3. Quote preview</h2><form method="get">';
-        echo '<input type="hidden" name="page" value="mad4b-dynamic-dimensions"><label for="dd-tour">Tour ID </label> <input id="dd-tour" type="number" min="1" name="tour_id" required value="'.esc_attr((string)absint($_GET['tour_id']??0)).'"> ';
-        echo '<label for="dd-package">Package Term ID </label> <input id="dd-package" type="number" min="1" name="package_term_id" required value="'.esc_attr((string)absint($_GET['package_term_id']??0)).'"> ';
-        submit_button('Preview', 'secondary', 'submit', false);echo '</form>';
-        if (!empty($_GET['tour_id'])&&!empty($_GET['package_term_id'])) {
-            $v=self::preview(absint($_GET['tour_id']),absint($_GET['package_term_id']));
-            echo '<pre style="background:#fff;padding:12px;max-width:780px;overflow:auto">'.esc_html(
-                is_wp_error($v)?$v->get_error_code():wp_json_encode($v,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)
-            ).'</pre>';
+        $is_ov_mode = ((string)($raw_opt['stack_mode'] ?? 'latest_sync_override') === 'latest_sync_override');
+        echo '<div style="background:#fff;border:1px solid #c3c4c7;padding:12px 18px;margin-bottom:18px;max-width:860px;"><h2 style="margin-top:0;">2. Package Level rules (native JetEngine)'.($is_ov_mode?' <span style="display:inline-block;background:#fcf9e8;color:#8a6d00;border:1px solid #dba617;border-radius:3px;padding:1px 7px;font-size:11px;font-weight:500;vertical-align:middle;margin-left:6px;">Overridden by latest Tour Type sync</span>':'').'</h2><table class="widefat striped" style="margin-bottom:8px;"><thead><tr><th>Level</th><th>Synced WPML Terms</th><th>Stored Markup</th><th>Effective Status</th></tr></thead><tbody>';
+        foreach ($pkg_grouped as $pg) {
+            $badges = [];
+            foreach ($pg['members'] as $m) {
+                $badges[] = '<span style="display:inline-block;background:#f0f0f1;border-radius:3px;padding:1px 6px;margin-right:4px;font-size:11px;">' . esc_html($m['lang']) . ' #' . (int)$m['tid'] . '</span>';
+            }
+            $mk_cell = $is_ov_mode ? '<span style="text-decoration:line-through;color:#8c8f94;">+'.esc_html((string)$pg['markup']).'%</span>' : '+'.esc_html((string)$pg['markup']).'%';
+            $st_cell = $is_ov_mode ? '<span style="color:#8a6d00;font-size:11px;"><strong>+0% active</strong> (fallback only)</span>' : '<span style="color:#1e4620;font-size:11px;"><strong>Active (compound)</strong></span>';
+            echo '<tr><td><strong>'.esc_html($pg['name']).'</strong></td><td>'.implode('', $badges).'</td><td>'.$mk_cell.'</td><td>'.$st_cell.'</td></tr>';
         }
-        echo '</div></div>';
+        echo '</tbody></table><p style="font-size:11px;color:#646970;margin:0;">WPML translations are consolidated into one row per Package Level (read from Pricing Controls). To edit percentages, use <a href="'.esc_url(admin_url('admin.php?page=dynamic-pricing-controls')).'">Pricing Controls</a>.</p></div>';
+        $filter_langs = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
+        $lang_opts = ['all' => 'All languages'];
+        if (is_array($filter_langs)) { foreach ($filter_langs as $lc => $ld) { $lang_opts[strtolower((string)$lc)] = strtoupper((string)$lc) . ' — ' . (string)($ld['native_name'] ?? $lc); } }
+        $tt_opts = []; foreach ($grouped as $g) { $tt_opts[] = ['id'=>(int)$g['key'],'label'=>(string)$g['label']]; }
+        $pl_opts = [];
+        foreach ($pkg_grouped as $pg) {
+            $eid = (int)($pg['members'][0]['tid'] ?? 0);
+            foreach ($pg['members'] as $m) { if ($m['lang'] === 'EN') { $eid = (int)$m['tid']; break; } }
+            if ($eid > 0) $pl_opts[] = ['id'=>$eid,'label'=>(string)$pg['name'].($is_ov_mode?' (fallback +'.(string)$pg['markup'].'%)':' (+'.(string)$pg['markup'].'%)')];
+        }
+        $s_url = esc_url_raw(rest_url('mad4b-pricing/v1/dimension-tour-search'));
+        $p_url = esc_url_raw(rest_url('mad4b-pricing/v1/dimension-markup-preview'));
+        $rn = wp_create_nonce('wp_rest');
+        $it = absint($_GET['tour_id'] ?? 0); $ip = absint($_GET['package_term_id'] ?? 0);
+        echo '<div id="mad4b-dd-preview-app" style="background:#fff;border:1px solid #c3c4c7;padding:14px 18px;margin-bottom:18px;max-width:860px;">';
+        echo '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h2 style="margin:0;">3. Quote preview</h2><button type="button" id="dd-clear-btn" class="button button-small">Clear</button></div>';
+        echo '<div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px;">';
+        echo '<input type="search" id="dd-search-input" placeholder="Search published tours or enter ID..." style="width:100%;" />';
+        echo '<select id="dd-filter-lang">'; foreach ($lang_opts as $lc=>$ll) echo '<option value="'.esc_attr($lc).'">'.esc_html($ll).'</option>'; echo '</select>';
+        echo '<select id="dd-filter-tt"><option value="0">All Tour Types</option>'; foreach ($tt_opts as $o) echo '<option value="'.(int)$o['id'].'">'.esc_html($o['label']).'</option>'; echo '</select>';
+        echo '<select id="dd-filter-pl"><option value="0">All Package Levels</option>'; foreach ($pl_opts as $o) echo '<option value="'.(int)$o['id'].'">'.esc_html($o['label']).'</option>'; echo '</select></div>';
+        echo '<div style="display:grid;grid-template-columns:1.15fr 1fr;gap:14px;align-items:start;">';
+        echo '<div style="border:1px solid #dcdcde;border-radius:4px;background:#f9f9fa;"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:1px solid #dcdcde;font-size:12px;"><strong id="dd-results-meta">Loading...</strong><span><button type="button" class="button button-small" id="dd-prev-page" disabled>&lsaquo;</button> <span id="dd-page-info">1/1</span> <button type="button" class="button button-small" id="dd-next-page" disabled>&rsaquo;</button></span></div><div id="dd-tour-list" style="max-height:360px;overflow-y:auto;padding:6px;"></div></div>';
+        echo '<div style="border:1px solid #dcdcde;border-radius:4px;padding:12px;background:#fff;"><div id="dd-selected-box" style="font-size:12px;color:#646970;">Select a tour to preview its Tour Type + Package Level calculation.</div><div id="dd-pkg-pills" style="margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;"></div><div id="dd-quote-result" style="margin-top:8px;"></div>';
+        echo '<details style="margin-top:10px;font-size:11px;color:#646970;"><summary style="cursor:pointer;">Manual IDs / Raw JSON</summary><div style="display:flex;gap:6px;margin-top:6px;"><input id="dd-manual-tour" type="number" min="1" placeholder="Tour ID" value="'.esc_attr($it?:'').'" style="width:90px;"><input id="dd-manual-pkg" type="number" min="1" placeholder="Pkg ID" value="'.esc_attr($ip?:'').'" style="width:90px;"><button type="button" id="dd-manual-btn" class="button button-small">Preview</button></div><pre id="dd-raw-json" style="background:#f6f7f7;padding:8px;max-height:180px;overflow:auto;margin-top:6px;display:none;"></pre></details></div></div></div>';
+        echo '<script>(function(){var ovM='.($is_ov_mode?'true':'false').',sU='.wp_json_encode($s_url).',pU='.wp_json_encode($p_url).',nc='.wp_json_encode($rn).',st={page:1,pages:1,sel:null,pkg:'.(int)$ip.',tm:null};'
+            .'var $=function(i){return document.getElementById(i);},E=function(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML;};'
+            .'function q(u,p){return u+(u.indexOf("?")>-1?"&":"?")+p;}'
+            .'function load(pg){st.page=pg||1;$("dd-results-meta").textContent="Searching...";var p=new URLSearchParams({search:$("dd-search-input").value.trim(),language:$("dd-filter-lang").value,tour_type:$("dd-filter-tt").value,package_level:$("dd-filter-pl").value,page:st.page,per_page:8});'
+            .'fetch(q(sU,p.toString()),{headers:{"X-WP-Nonce":nc}}).then(function(r){return r.json();}).then(function(d){'
+            .'st.pages=d.pages||1;$("dd-results-meta").textContent=(d.total||0)+" match"+(d.total===1?"":"es");$("dd-page-info").textContent=(d.page||1)+"/"+st.pages;$("dd-prev-page").disabled=(d.page||1)<=1;$("dd-next-page").disabled=(d.page||1)>=st.pages;'
+            .'var b=$("dd-tour-list");b.innerHTML="";if(!d.items||!d.items.length){b.innerHTML="<div style=\"padding:12px;color:#646970;font-size:12px;\">No matching tours.</div>";return;}'
+            .'d.items.forEach(function(it){var c=document.createElement("button");c.type="button";var a=st.sel&&st.sel.id===it.id;'
+            .'c.style.cssText="display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:"+(a?"#f0f6fc":"#fff")+";border:1px solid "+(a?"#2271b1":"#e2e4e7")+";border-radius:4px;padding:7px;margin-bottom:6px;cursor:pointer;";'
+            .'var im=it.thumb?"<img src=\""+E(it.thumb)+"\" style=\"width:44px;height:44px;object-fit:cover;border-radius:3px;flex-shrink:0;\">":"<div style=\"width:44px;height:44px;background:#f0f0f1;border-radius:3px;flex-shrink:0;\"></div>";'
+            .'var pr=it.start_price!=null?(E(it.currency)+" "+E(it.start_price)):"—",tt=(it.tour_types||[]).join(", ");'
+            .'c.innerHTML=im+"<div style=\"min-width:0;flex:1;\"><div style=\"font-size:12px;font-weight:600;color:#1d2327;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">"+E(it.title)+"</div><div style=\"font-size:11px;color:#646970;margin-top:2px;\"><span style=\"background:#f0f0f1;padding:0 5px;border-radius:2px;margin-right:4px;\">"+E(it.lang)+" #"+it.id+"</span>"+(tt?E(tt)+" · ":"")+"<strong>"+pr+"</strong></div></div>";'
+            .'c.onclick=function(){pick(it);};b.appendChild(c);});}).catch(function(){$("dd-results-meta").textContent="Search error";});}'
+            .'function pick(it){st.sel=it;$("dd-manual-tour").value=it.id;$("dd-selected-box").innerHTML="<strong style=\"color:#1d2327;font-size:13px;\">"+E(it.title)+"</strong><div>"+E(it.lang)+" #"+it.id+"</div>";'
+            .'var pl=$("dd-pkg-pills");pl.innerHTML="";if(!it.package_levels||!it.package_levels.length){pl.innerHTML="<span style=\"color:#8a2424;font-size:11px;\">No packages assigned.</span>";$("dd-quote-result").innerHTML="";return;}'
+            .'st.pkg=it.package_levels[0].term_id;$("dd-manual-pkg").value=st.pkg;'
+            .'it.package_levels.forEach(function(o){var x=document.createElement("button");x.type="button";x.className="button button-small";x.dataset.ptid=o.term_id;x.textContent=o.name+(!ovM&&o.markup_percent!=null?" (+"+o.markup_percent+"%)":"");if(ovM&&o.markup_percent!=null)x.title="Overridden by latest Tour Type sync (fallback +"+o.markup_percent+"%)";x.onclick=function(){st.pkg=o.term_id;$("dd-manual-pkg").value=o.term_id;hi();calc(it.id,o.term_id);};pl.appendChild(x);});hi();calc(it.id,st.pkg);}'
+            .'function hi(){$("dd-pkg-pills").querySelectorAll("button").forEach(function(x){x.classList.toggle("button-primary",+x.dataset.ptid===+st.pkg);});}'
+            .'function calc(t,p){if(!t||!p)return;$("dd-quote-result").innerHTML="<span style=\"font-size:12px;color:#646970;\">Calculating...</span>";'
+            .'fetch(q(pU,"tour_id="+encodeURIComponent(t)+"&package_term_id="+encodeURIComponent(p)),{headers:{"X-WP-Nonce":nc}}).then(function(r){return r.json();}).then(function(v){'
+            .'var pre=$("dd-raw-json");pre.style.display="block";pre.textContent=JSON.stringify(v,null,2);'
+            .'if(!v||v.code){$("dd-quote-result").innerHTML="<div style=\"background:#fcf0f1;border-left:3px solid #d63638;padding:8px;font-size:12px;\">"+E((v&&v.code)||"error")+"</div>";return;}'
+            .'$("dd-quote-result").innerHTML="<table class=\"widefat striped\" style=\"font-size:12px;\"><tbody><tr><td>Base ("+E(v.source)+")</td><td style=\"text-align:right;\"><strong>"+E(v.currency)+" "+E(v.base_price)+"</strong></td></tr><tr><td>Tour Type: "+E(v.classification.label)+" (+"+E(v.classification.increase_percent)+"%)</td><td style=\"text-align:right;\">"+E(v.currency)+" "+E(v.classification.price_after)+"</td></tr><tr><td>Package Level"+(v.package_level.overridden_by?" <span style=\"color:#8a6d00;font-size:11px;\">(overridden by Tour Type sync)</span>":" (+"+E(v.package_level.increase_percent)+"%)")+"</td><td style=\"text-align:right;\">&times; "+E((v.package_level.factor_percent/100).toFixed(2))+"</td></tr><tr style=\"background:#edfaef;\"><td><strong>Final Preview</strong></td><td style=\"text-align:right;font-size:14px;color:#1e4620;\"><strong>"+E(v.currency)+" "+E(v.final_preview_price)+"</strong></td></tr></tbody></table>";'
+            .'}).catch(function(){$("dd-quote-result").innerHTML="<div style=\"color:#8a2424;font-size:12px;\">Failed.</div>";});}'
+            .'$("dd-search-input").addEventListener("input",function(){clearTimeout(st.tm);st.tm=setTimeout(function(){load(1);},250);});'
+            .'["dd-filter-lang","dd-filter-tt","dd-filter-pl"].forEach(function(i){$(i).addEventListener("change",function(){load(1);});});'
+            .'$("dd-prev-page").onclick=function(){if(st.page>1)load(st.page-1);};$("dd-next-page").onclick=function(){if(st.page<st.pages)load(st.page+1);};'
+            .'$("dd-clear-btn").onclick=function(){$("dd-search-input").value="";$("dd-filter-lang").value="all";$("dd-filter-tt").value="0";$("dd-filter-pl").value="0";load(1);};'
+            .'$("dd-manual-btn").onclick=function(){calc(+$("dd-manual-tour").value,+$("dd-manual-pkg").value);};'
+            .'load(1);if('.(int)$it.'&&'.(int)$ip.')calc('.(int)$it.','.(int)$ip.');})();</script></div>';
     }
 }
 add_action('rest_api_init',['MAD4B_Dynamic_Dimensions_V1','route']);

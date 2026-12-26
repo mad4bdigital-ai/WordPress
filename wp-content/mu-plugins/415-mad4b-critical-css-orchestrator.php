@@ -23,7 +23,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
                 && ( !class_exists('MAD4B_Public_Cookie_Cache_Contract_V1',false)
                     || !MAD4B_Public_Cookie_Cache_Contract_V1::allow(
                         (string)$_SERVER['HTTP_COOKIE'] ) ) )
-            || get_option('litespeed.conf.optm-css_async','0') === '1'
+            || (defined('LSCWP_V') && get_option('litespeed.conf.optm-css_async','0') === '1')
             || is_admin() || wp_doing_ajax() || is_user_logged_in()
             || (defined('REST_REQUEST') && REST_REQUEST)
             || (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET')
@@ -352,6 +352,14 @@ final class MAD4B_Verified_Critical_CSS_V1 {
             || !str_contains($html,'</head>')
             || str_contains($html,'id="mad4b-critical-css-v1"')
             || str_contains($html,'id="mad4b-css-rest-v1"')) return false;
+        // Dynamic native Elementor ATF CSS proof (mad4b-platform MAD4B_ATF_Elementor_CSS_V1):
+        // verified when dynamic ATF <style> is present in <head> with >= 4KB of CSS.
+        if (preg_match('~<style\b[^>]*id="mad4b-atf-elementor-css-v1"[^>]*>(.*?)</style>~si', $html, $atfMatch)) {
+            $atfLen = strlen(trim((string)$atfMatch[1]));
+            if ($atfLen >= 4096) {
+                return true;
+            }
+        }
         preg_match_all('~<link\b[^>]*>~i',$html,$found);
         $candidates=[];
         $site=(string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST);

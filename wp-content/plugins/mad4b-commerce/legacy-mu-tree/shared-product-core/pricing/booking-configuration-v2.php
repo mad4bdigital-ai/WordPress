@@ -333,10 +333,22 @@ function shared_product_booking_v2_preview($payload) {
     $raw=get_post_meta($c['tour_id'],'egyptians_start_price',true);
     $source_currency=get_post_meta($c['tour_id'],'tour_egyptians_currency',true);
   }elseif($c['audience']==='general'){
-    $raw=get_post_meta($c['tour_id'],'start_price',true);
-    $source_currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-     ?MAD4B_Component_Selling_Basis_V1::currency((int)$c['tour_id'])
-     :get_post_meta($c['tour_id'],'tour_base_currency',true);
+    $raw=null;$source_currency=null;$cost_mapped_pkg_applied=false;
+    if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+     $sel_pkg=isset($c['selections']['package_term_id'])?(int)$c['selections']['package_term_id']:0;
+     $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$c['tour_id'],$sel_pkg);
+     if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+      $raw=(float)$mapped['selling_amount'];
+      $source_currency=$mapped['selling_currency'];
+      $cost_mapped_pkg_applied=!empty($mapped['dimensions']['package_level']);
+     }
+    }
+    if($raw===null){
+     $raw=get_post_meta($c['tour_id'],'start_price',true);
+     $source_currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+      ?MAD4B_Component_Selling_Basis_V1::currency((int)$c['tour_id'])
+      :get_post_meta($c['tour_id'],'tour_base_currency',true);
+    }
   }else return new WP_Error('booking_v2_direct_audience_invalid');
   if(!is_scalar($raw)||!is_numeric($raw)||!is_finite((float)$raw)||(float)$raw<=0||
      !is_string($source_currency)||!preg_match('/^[A-Z]{3}$/D',$source_currency))return new WP_Error('booking_v2_direct_price_or_currency_missing');
@@ -366,7 +378,7 @@ function shared_product_booking_v2_preview($payload) {
    $amount=$adjusted;
   }
   if(($c['travel_season']['term_id']??null)!==null)$lines[0]['season']=$c['travel_season'];
-  if($c['package_pricing_apply']){
+  if($c['package_pricing_apply']&&empty($cost_mapped_pkg_applied)){
    $level=shared_product_package_level_preview($c['tour_id'],null,$c['selections']['package_term_id'],$amount);
    if(is_wp_error($level))return $level;
    $total=round($total-$amount+(float)$level['adjusted_amount'],2);

@@ -12154,6 +12154,57 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-v4-reader-contract.py"
       ]
+    },
+    {
+      "id": "pr1345-integration-commerce-platform-scp-and-lcp-slice",
+      "semantic_unit": "PR #1345 commerce/jetengine/dfsb ownership, CCSS Hostinger/Nginx compatibility, dynamic LCP request discovery, and SCP admin/provider UI",
+      "revert_boundary": "Revert pr1345-integration-commerce-platform-scp-and-lcp-slice files independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "mad4b-commerce/mad4b-commerce.php",
+        "mad4b-commerce/modules/commerce/local-tour-public-price-v1.php",
+        "mad4b-commerce/modules/commerce/mad4b-property-cost-sheet-sync-v1.php",
+        "mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-dynamic-dimensions-preview-v1.php",
+        "mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-unified-pricing-policy-registry-v1.php",
+        "mad4b-commerce/modules/presentation/assets/unified-date-v0.4.8.js",
+        "mad4b-commerce/modules/presentation/unified-date-presentation-v1.php",
+        "plugins/mad4b-commerce/mad4b-commerce.php",
+        "plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php",
+        "plugins/mad4b-commerce/modules/commerce/native-pricing-admin/assets/mad4b-pricing-rules-visibility-v1.js",
+        "plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-dynamic-dimensions-preview-v1.php",
+        "plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-pricing-rules-visibility-v1.php",
+        "plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-unified-pricing-policy-registry-v1.php",
+        "plugins/mad4b-jetengine/mad4b-jetengine.php",
+        "plugins/mad4b-jetengine/modules/functional-modes/class-hybrid-pricing-admin.php",
+        "plugins/mad4b-jetengine/modules/functional-modes/class-pricing-workspace.php",
+        "wp-content/plugins/dynamic-filter-seo-bridge/assets/css/admin-alpha13.css",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Admin/OperationalPage.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-tour-cost-composition-v1.php",
+        "wp-content/plugins/mad4b-platform/legacy-mu-tree/440-mad4b-elementor-css-unification-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/critical-css/415-mad4b-critical-css-orchestrator.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-adaptive-media-optimizer-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-atf-elementor-css-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-device-aware-render-guard-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-head-lcp-and-render-optimizer-v1.php",
+        "wp-content/plugins/mad4b-platform/tests/ccss-hostinger-nginx-compat-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/assets/admin-workspace.css",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-admin-ui.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-opt-in.php"
+      ]
+    },
+    {
+      "id": "pr1345-readiness-surface-contract-test-slice",
+      "semantic_unit": "PR #1345 hermetic readiness surface contract test (Python runner)",
+      "revert_boundary": "Revert pr1345-readiness-surface-contract-test-slice independently",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.py"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",

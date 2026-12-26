@@ -921,7 +921,11 @@ final class MAD4B_Tour_Pricing_Control_V1 {
             $auto_html = !empty($meta['dynamic']) ? '<em>Config only (no runner)</em>' : ('Cron: <strong>' . ($cron_on ? 'ON' : 'OFF') . '</strong> · Webhook: <strong>' . ($wh_on ? 'ON' : 'OFF') . '</strong>');
             echo '<tr><td><code>' . esc_html($cpt) . '</code></td><td><small>' . esc_html($src_lbl) . '</small></td><td>' . $sid_html . '</td><td>' . $tab_html . '</td><td>' . $bound . '</td><td><small>' . $auto_html . '</small></td></tr>';
         }
-        echo '</tbody></table></div>';
+        echo '</tbody></table>';
+        if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) {
+            MAD4B_Tour_Cost_Composition_V1::render_governance_banner(0, false);
+        }
+        echo '</div>';
     }
 
     public static function register_admin_page(): void {
@@ -1034,6 +1038,7 @@ final class MAD4B_Tour_Pricing_Control_V1 {
         $cur_method = (string)($comp['method'] ?? 'target_margin_percent');
         $cur_pct = (int)($comp['percent'] ?? 20);
         echo '<div class="wrap"><h1>MAD4B Pricing & Profit Control</h1>' . $notice;
+        if (class_exists('MAD4B_Tour_Cost_Composition_V1', false)) { MAD4B_Tour_Cost_Composition_V1::render_governance_banner(0, false); }
         echo '<h2>Company Global Profit Policy</h2>';
         echo '<form method="post" style="max-width:520px;background:#fff;padding:16px;border:1px solid #ccd0d4;margin-bottom:20px">';
         wp_nonce_field('mad4b_pricing_control_save', 'mad4b_pricing_control_nonce');

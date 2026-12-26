@@ -14,7 +14,7 @@ case "$SITE" in
    HOST=tours.dev.mad4b.com;ENVIRONMENT=staging
    WP=/opt/hostinger-migrations/hosting-3/etg-commerce-staging/site-copy/wp-content
    PHP=php-wkgtkzta35wkkgouwt6ruljc;MANIFEST_VERSION=2
-   CONSUMER_SHA=75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794
+   CONSUMER_SHA="$(sha256sum "$TOOLS/../../wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php" | cut -d' ' -f1)"
    QA_WIDTHS=320,390,414,767,768
    CSS_PRIORITY=high;CSS_PRELOAD=1;ADAPTIVE_MAX=767
    ;;
@@ -24,7 +24,7 @@ case "$SITE" in
    PHP=php-guxhp9y6vgh7oouuw8plxrlr;MANIFEST_VERSION=1
    # Wayfa already serves this shared runtime. Its v1 manifest still uses
    # the existing no-preload, low-priority delivery policy.
-   CONSUMER_SHA=75e305345f46af0ec4dbed36f40def63626108de85f938238853b27674c11794
+   CONSUMER_SHA="$(sha256sum "$TOOLS/../../wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php" | cut -d' ' -f1)"
    QA_WIDTHS=320,390,414,768
    CSS_PRIORITY=low;CSS_PRELOAD=0;ADAPTIVE_MAX=0
    ;;

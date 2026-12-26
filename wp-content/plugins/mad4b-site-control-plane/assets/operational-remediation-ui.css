@@ -27,7 +27,7 @@
 #mad4b-remediation .mad4b-remediation-panel .notice{margin:12px 0;padding:1px 14px;box-shadow:none}
 #mad4b-remediation .mad4b-priority{border-left-color:#2271b1;background:#f3f8fc}
 #mad4b-remediation .mad4b-priority strong{font-size:14px}
-#mad4b-remediation .mad4b-overview-note{border:1px solid #dcdcde;border-left:3px solid #8c8f94;background:#f9fafb;padding:13px 16px;margin:18px 0;border-radius:3px}
+#mad4b-remediation .mad4b-overview-note{border:1px solid #dcdcde;border-inline-start:3px solid #8c8f94;background:#f9fafb;padding:13px 16px;margin:18px 0;border-radius:3px}
 #mad4b-remediation .mad4b-overview-note p{margin:5px 0 0;color:#50575e}
 #mad4b-remediation .card{max-width:none!important;width:100%;box-shadow:none;border:1px solid var(--mad-border);border-radius:4px;background:#fff}
 #mad4b-remediation #mad4b-staging-recovery.card{margin:0 0 20px!important;padding:16px 18px!important}

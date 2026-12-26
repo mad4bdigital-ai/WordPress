@@ -797,7 +797,7 @@ final class MAD4B_SCP_Context_Admin_UI {
 		// Re-read the source of truth on every page load. A plugin update must
 		// never make an unresolved provider OAuth revoke look like stale UI cache.
 		self::render_live_context_reconciliation();
-		self::render_ownership_lifecycle();
+		self::render_ownership_lifecycle( $tab );
 		if ( class_exists( 'MAD4B_SCP_Admin_Experience' ) ) MAD4B_SCP_Admin_Experience::tabs( self::PAGE_SLUG, $tabs, $tab );
 		if ( 'overview' === $tab ) self::render_overview();
 		if ( 'google-drive' === $tab ) self::render_google_drive();
@@ -862,14 +862,15 @@ final class MAD4B_SCP_Context_Admin_UI {
     }
 
     /** Context-wide, actionable read-only status: discover, review, assign, verify. */
-    private static function render_ownership_lifecycle() {
+    private static function render_ownership_lifecycle( $current_tab = '' ) {
         $scope = self::ownership_lifecycle_snapshot();
         if ( ! is_array( $scope ) ) return;
         $pending = 'AWAITING_LEGACY_OWNER_REVIEW' === $scope['state'];
         $recycled = 'RECYCLED_ARCHIVED_OWNER_RECONCILIATION_PENDING' === $scope['state'];
         echo '<section id="mad4b-context-ownership-lifecycle" class="mad4b-scp-panel mad4b-context-ownership-lifecycle" aria-labelledby="mad4b-ownership-title">';
         echo '<h2 id="mad4b-ownership-title">' . esc_html__( 'Source Ownership Lifecycle', 'mad4b-site-control-plane' ) . '</h2>';
-        echo '<p><strong>' . esc_html( $scope['state'] ) . '</strong> · '
+        $badge_class = $pending ? 'is-approval_required' : ( $recycled ? 'is-auto_repaired' : 'is-info' );
+        echo '<p class="mad4b-ownership-summary"><span class="mad4b-action-state ' . esc_attr( $badge_class ) . '">' . esc_html( $scope['state'] ) . '</span> '
             . esc_html( sprintf( __( '%1$d earlier source(s), %2$d asset(s) still in live quarantine.', 'mad4b-site-control-plane' ),
                 $scope['source_count'], $scope['asset_count'] ) ) . '</p>';
         if ($recycled) {
@@ -897,9 +898,15 @@ final class MAD4B_SCP_Context_Admin_UI {
         echo '</ol>';
         if ( $pending ) {
             echo '<p>' . esc_html__( 'Current action: review the existing source lineage. No bulk adoption, deletion, source write or company distribution is authorized by this notice.', 'mad4b-site-control-plane' ) . '</p>';
-            echo '<p><a class="button button-secondary" href="' . esc_url( self::tab_url( 'sources' ) ) . '">'
-                . esc_html__( 'Open Source Ownership Review', 'mad4b-site-control-plane' ) . '</a> '
-                . '<code>context/legacy-owner-transfer-discover</code></p>';
+            echo '<div class="mad4b-context-ownership-actions"><a class="button button-secondary" href="' . esc_url( self::tab_url( 'sources' ) ) . '">'
+                . esc_html__( 'Open Source Ownership Review', 'mad4b-site-control-plane' ) . '</a></div>';
+            echo '<details class="mad4b-tech-details"><summary>' . esc_html__( 'Remote API & Ability references', 'mad4b-site-control-plane' ) . '</summary>'
+                . '<p><code>context/foreign-recycle-plan</code> · <code>context/foreign-recycle-status</code> · <code>context/foreign-recycle-apply</code></p>'
+                . '<p><code>GET /wp-json/mad4b/v1/context/foreign-recycle/plan</code> · <code>POST /wp-json/mad4b/v1/context/foreign-recycle/apply</code></p>'
+                . '</details>';
+            if ( 'sources' !== $current_tab && current_user_can( 'manage_options' ) ) {
+                self::render_foreign_recycle_action( $scope );
+            }
         } elseif ( $recycled ) {
             echo '<p>' . esc_html__( 'Cleanup complete for this Site Profile. The original foreign-owner records remain recoverable in a protected archive; assigning them to their original company is a separate identity-verified process.', 'mad4b-site-control-plane' ) . '</p>';
             echo '<p><a class="button button-secondary" href="' . esc_url(self::tab_url('google-drive')) . '">'
@@ -962,7 +969,7 @@ final class MAD4B_SCP_Context_Admin_UI {
 		$unreadable = ! empty( $google['token_unreadable'] );
 		$quarantine_sources = isset( $context['quarantined_source_record_count'] ) ? (int) $context['quarantined_source_record_count'] : 0;
 		$quarantine_assets = isset( $context['quarantined_asset_record_count'] ) ? (int) $context['quarantined_asset_record_count'] : 0;
-		if ( ! $pending && ! $unreadable && 0 === $quarantine_sources && 0 === $quarantine_assets ) return;
+		if ( ! $pending && ! $unreadable ) return;
 		echo '<div class="notice notice-warning inline mad4b-context-live-reconciliation"><p><strong>'
 			. esc_html__( 'Live post-update reconciliation: action required', 'mad4b-site-control-plane' )
 			. '</strong> ' . esc_html__( 'This panel reads current persisted provider and Context Authority state. Plugin updates never silently reset external OAuth revocation, source ownership, or approvals.', 'mad4b-site-control-plane' ) . '</p>';
@@ -1855,6 +1862,48 @@ final class MAD4B_SCP_Context_Admin_UI {
      * Read-only, authenticated discovery of the quarantined ownership queue.
      * Foreign/conflicting rows are NOT exposed as transfer candidates.
      */
+    private static function render_foreign_recycle_action( array $scope, $expected_sources = null ) {
+        $plan = MAD4B_SCP_Context_Authority::foreign_recycle_plan();
+        if ( is_wp_error( $plan ) ) {
+            echo '<p><code>' . esc_html( $plan->get_error_code() ) . '</code> · '
+                . esc_html( $plan->get_error_message() ) . '</p>';
+            return;
+        }
+        $target_sources = null === $expected_sources ? (int) ( $scope['source_count'] ?? -1 ) : (int) $expected_sources;
+        $target_assets  = (int) ( $scope['asset_count'] ?? -1 );
+        if ( is_array( $plan )
+            && ( $plan['contract'] ?? '' ) === 'mad4b.context-foreign-recycle-plan.v1'
+            && ( $plan['state'] ?? '' ) === 'EXACT_FOREIGN_REFERENCES_READY_FOR_ARCHIVE'
+            && (int) ( $plan['foreign_sources'] ?? -1 ) === $target_sources
+            && (int) ( $plan['foreign_assets'] ?? -1 ) === $target_assets ) {
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+            wp_nonce_field( self::ACTION_RECYCLE_FOREIGN );
+            echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION_RECYCLE_FOREIGN ) . '">';
+            echo '<input type="hidden" name="expected_registry_revision" value="'
+                . esc_attr( (string) $plan['expected_registry_revision'] ) . '">';
+            echo '<input type="hidden" name="expected_inventory_sha256" value="'
+                . esc_attr( (string) $plan['expected_inventory_sha256'] ) . '">';
+            echo '<p><label><input type="checkbox" name="confirm_exact_foreign_recycle" value="1" required> '
+                . esc_html__( 'Archive the verified foreign records and clean only their Site Context registry references. Keep original files and the recovery archive.', 'mad4b-site-control-plane' )
+                . '</label></p>';
+            echo '<p><button type="submit" class="button button-primary">'
+                . esc_html__( 'Recycle verified foreign records', 'mad4b-site-control-plane' )
+                . '</button></p></form>';
+            return;
+        }
+        $detail = sprintf(
+            'plan_state=%s foreign_sources=%s foreign_assets=%s expected_sources=%d expected_assets=%d',
+            is_array( $plan ) ? (string) ( $plan['state'] ?? 'unknown' ) : 'invalid',
+            is_array( $plan ) ? (string) ( $plan['foreign_sources'] ?? -1 ) : '-1',
+            is_array( $plan ) ? (string) ( $plan['foreign_assets'] ?? -1 ) : '-1',
+            $target_sources,
+            $target_assets
+        );
+        echo '<p><code>RECYCLE_EXACT_INVENTORY_PRECHECK_REQUIRED</code> · '
+            . esc_html__( 'Cleanup cannot be offered until the live archive plan matches every foreign source and linked asset.', 'mad4b-site-control-plane' )
+            . ' <code>' . esc_html( $detail ) . '</code></p>';
+    }
+
     private static function render_legacy_source_discovery() {
         $scope = self::ownership_lifecycle_snapshot();
         if ( ! is_array( $scope )
@@ -1882,30 +1931,7 @@ final class MAD4B_SCP_Context_Admin_UI {
             $eligible, $conflicted ) ) . '</strong></p>';
         if ( 0 === $eligible ) {
             echo '<p>' . esc_html__( 'No historical source is eligible for owner transfer. Verified foreign Site/Brand references can instead be archived and cleaned from the current Site Context, without changing the original records or Drive files.', 'mad4b-site-control-plane' ) . '</p>';
-            $plan=MAD4B_SCP_Context_Authority::foreign_recycle_plan();
-            if ( is_array($plan)
-                && ($plan['contract'] ?? '') === 'mad4b.context-foreign-recycle-plan.v1'
-                && ($plan['state'] ?? '') === 'EXACT_FOREIGN_REFERENCES_READY_FOR_ARCHIVE'
-                && (int)($plan['foreign_sources'] ?? -1) === $conflicted
-                && (int)($plan['foreign_assets'] ?? -1) === $scope['asset_count'] ) {
-                echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-                wp_nonce_field(self::ACTION_RECYCLE_FOREIGN);
-                echo '<input type="hidden" name="action" value="' . esc_attr(self::ACTION_RECYCLE_FOREIGN) . '">';
-                echo '<input type="hidden" name="expected_registry_revision" value="'
-                    . esc_attr((string)$plan['expected_registry_revision']) . '">';
-                echo '<input type="hidden" name="expected_inventory_sha256" value="'
-                    . esc_attr((string)$plan['expected_inventory_sha256']) . '">';
-                echo '<p><label><input type="checkbox" name="confirm_exact_foreign_recycle" value="1" required> '
-                    . esc_html__( 'Archive the verified foreign records and clean only their Site Context registry references. Keep original files and the recovery archive.', 'mad4b-site-control-plane')
-                    . '</label></p>';
-                echo '<p><button type="submit" class="button button-secondary">'
-                    . esc_html__( 'Recycle verified foreign records', 'mad4b-site-control-plane')
-                    . '</button></p></form>';
-            } else {
-                echo '<p><code>RECYCLE_EXACT_INVENTORY_PRECHECK_REQUIRED</code> · '
-                    . esc_html__( 'Cleanup cannot be offered until the live archive plan matches every foreign source and linked asset.', 'mad4b-site-control-plane' )
-                    . '</p>';
-            }
+            self::render_foreign_recycle_action( $scope, $conflicted );
         } else {
             echo '<p>' . esc_html__( 'The following source candidates passed preliminary identity checks only. Inspect each original folder and its lineage before any separately authorized transfer.', 'mad4b-site-control-plane' ) . '</p><ul>';
             $items = is_array( $result['eligible_unbound_candidates'] ?? null )
@@ -3204,19 +3230,19 @@ final class MAD4B_SCP_Context_Admin_UI {
 		.mad4b-context-folder:hover{background:#fff;border-color:#72aee6}.mad4b-context-folder .dashicons{color:#dba617}
 		.mad4b-context-source-mode{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0}
 		.mad4b-google-ajax-feedback{margin:12px 0}.mad4b-google-grant-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}.mad4b-google-grant-card{border:1px solid #dcdcde;border-radius:5px;background:#fff;padding:12px}.mad4b-google-grant-card select{width:100%;margin-top:7px}
-		.mad4b-google-primary-signin{border-left:4px solid #4285f4}.mad4b-google-signin-button{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:0 20px!important;background:#fff!important;border:1px solid #dadce0!important;border-radius:4px!important;color:#3c4043!important;font-weight:600;box-shadow:0 1px 2px rgba(60,64,67,.15)!important}.mad4b-google-signin-button:hover{background:#f8faff!important;border-color:#c6dafc!important;color:#202124!important}.mad4b-google-advanced{margin:16px 0}.mad4b-google-advanced>summary{cursor:pointer;padding:12px 14px;border:1px solid #dcdcde;border-radius:5px;background:#f6f7f7}.mad4b-google-advanced[open]>summary{margin-bottom:12px}.mad4b-google-advanced>summary span{color:#646970;font-weight:400;margin-left:6px}
+		.mad4b-google-primary-signin{border-inline-start:4px solid #4285f4}.mad4b-google-signin-button{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:0 20px!important;background:#fff!important;border:1px solid #dadce0!important;border-radius:4px!important;color:#3c4043!important;font-weight:600;box-shadow:0 1px 2px rgba(60,64,67,.15)!important}.mad4b-google-signin-button:hover{background:#f8faff!important;border-color:#c6dafc!important;color:#202124!important}.mad4b-google-advanced{margin:16px 0}.mad4b-google-advanced>summary{cursor:pointer;padding:12px 14px;border:1px solid #dcdcde;border-radius:5px;background:#f6f7f7}.mad4b-google-advanced[open]>summary{margin-bottom:12px}.mad4b-google-advanced>summary span{color:#646970;font-weight:400;margin-inline-start:6px}
 		.mad4b-context-source-mode label{display:block;border:1px solid #dcdcde;border-radius:5px;padding:12px;background:#fff}.mad4b-context-source-mode label span{display:block;margin:5px 0 0 24px;color:#646970}
 		.mad4b-context-badge{display:inline-block;padding:3px 7px;border-radius:12px;background:#f0f0f1;font-size:12px}.mad4b-context-fingerprint{margin:18px 0;color:#646970}
 		.mad4b-context-repair-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.mad4b-context-repair-title h2{margin-top:0}.mad4b-context-repair-count{display:inline-flex;min-width:38px;height:38px;align-items:center;justify-content:center;border-radius:20px;background:#f0f0f1;font-weight:700;font-size:16px}
-		.mad4b-context-repair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}.mad4b-context-repair-card{border:1px solid #dcdcde;border-left-width:4px;border-radius:5px;background:#fff;padding:13px}.mad4b-context-repair-card.is-ready{border-left-color:#00a32a}.mad4b-context-repair-card.is-blocked{border-left-color:#dba617}.mad4b-context-repair-card-head{display:flex;justify-content:space-between;gap:8px}.mad4b-context-repair-card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}.mad4b-context-repair-card dt{font-weight:600}.mad4b-context-repair-card dd{margin:0;min-width:0;overflow-wrap:anywhere}
-		.mad4b-context-governance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}.mad4b-context-governance-cell{border:1px solid #dcdcde;border-radius:5px;padding:12px;background:#fff}.mad4b-context-governance-cell span{display:block;color:#646970;margin-bottom:5px}.mad4b-context-governance-cell strong{display:block}.mad4b-context-governance-cell.is-complete{border-left:4px solid #00a32a}.mad4b-context-governance-cell.is-attention{border-left:4px solid #dba617}.mad4b-context-governance-cell.is-pending{border-left:4px solid #8c8f94}
+		.mad4b-context-repair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}.mad4b-context-repair-card{border:1px solid #dcdcde;border-inline-start-width:4px;border-radius:5px;background:#fff;padding:13px}.mad4b-context-repair-card.is-ready{border-inline-start-color:#00a32a}.mad4b-context-repair-card.is-blocked{border-inline-start-color:#dba617}.mad4b-context-repair-card-head{display:flex;justify-content:space-between;gap:8px}.mad4b-context-repair-card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}.mad4b-context-repair-card dt{font-weight:600}.mad4b-context-repair-card dd{margin:0;min-width:0;overflow-wrap:anywhere}
+		.mad4b-context-governance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}.mad4b-context-governance-cell{border:1px solid #dcdcde;border-radius:5px;padding:12px;background:#fff}.mad4b-context-governance-cell span{display:block;color:#646970;margin-bottom:5px}.mad4b-context-governance-cell strong{display:block}.mad4b-context-governance-cell.is-complete{border-inline-start:4px solid #00a32a}.mad4b-context-governance-cell.is-attention{border-inline-start:4px solid #dba617}.mad4b-context-governance-cell.is-pending{border-inline-start:4px solid #8c8f94}
 		.mad4b-context-review-form{min-width:260px;padding:12px;background:#fff;border:1px solid #dcdcde;margin-top:8px}.mad4b-context-review-form label{display:block;margin:0 0 10px}.mad4b-context-review-form select,.mad4b-context-review-form input[type=number]{display:block;width:100%;margin-top:4px}.mad4b-context-quality-mode{border:0;padding:0;margin:0 0 12px}.mad4b-context-quality-mode label{padding:8px;border:1px solid #dcdcde;border-radius:4px}.mad4b-context-quality-mode label span{display:block;margin:4px 0 0 22px;color:#646970;font-weight:400}
-		.mad4b-context-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 16px}.mad4b-context-intelligence-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0}.mad4b-context-intelligence-card{border:1px solid #dcdcde;border-radius:5px;background:#fff;padding:14px}.mad4b-context-intelligence-card h3{margin-top:0}.mad4b-context-intelligence-card label{display:block;margin:10px 0}.mad4b-context-intelligence-card select,.mad4b-context-intelligence-card input[type=text]{width:100%;margin-top:4px}.mad4b-context-conflict-card{border-left:4px solid #dba617;background:#fff8e5;padding:12px;margin:10px 0}.mad4b-context-folder-jump{margin:14px 0 18px}.mad4b-context-folder-jump label{display:block;margin-bottom:6px}.mad4b-context-filterbar select,.mad4b-context-filterbar input{max-width:220px}.mad4b-context-remove{margin-top:8px}.mad4b-context-remove form{margin-top:8px;max-width:280px}
-		.mad4b-context-review-feedback{margin:12px 0}.mad4b-context-review-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.mad4b-context-review-count{display:inline-flex;min-width:38px;height:38px;align-items:center;justify-content:center;border-radius:20px;background:#fff3cd;font-weight:700}.mad4b-context-review-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.mad4b-context-review-card{display:flex;flex-direction:column;gap:6px;border:1px solid #dcdcde;border-left:4px solid #dba617;border-radius:5px;padding:12px;text-decoration:none;color:#1d2327;background:#fff}.mad4b-context-review-cell{position:sticky;right:0;background:#fff;min-width:190px;box-shadow:-8px 0 12px rgba(0,0,0,.04)}.mad4b-context-review-state{display:block;margin-bottom:7px;font-size:12px;font-weight:600}.mad4b-context-review-state.is-approved{color:#008a20}.mad4b-context-review-evidence{border:1px solid #dcdcde;background:#f6f7f7;padding:10px;margin-bottom:10px}.mad4b-context-review-evidence p{max-width:520px;line-height:1.5}.mad4b-context-review-evidence dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px}.mad4b-context-review-evidence dt{font-weight:600}.mad4b-context-review-evidence dd{margin:0;overflow-wrap:anywhere}.mad4b-context-required-confirm{border-left:3px solid #dba617!important;background:#fff8e5!important}.mad4b-context-review-inline-feedback{margin:8px 0;font-size:12px}.mad4b-context-review-inline-feedback.is-error{color:#b32d2e}.mad4b-context-review-inline-feedback.is-success{color:#008a20}.mad4b-context-review-form textarea{display:block;width:100%;margin-top:4px}.mad4b-context-review-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+		.mad4b-context-filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 16px}.mad4b-context-intelligence-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0}.mad4b-context-intelligence-card{border:1px solid #dcdcde;border-radius:5px;background:#fff;padding:14px}.mad4b-context-intelligence-card h3{margin-top:0}.mad4b-context-intelligence-card label{display:block;margin:10px 0}.mad4b-context-intelligence-card select,.mad4b-context-intelligence-card input[type=text]{width:100%;margin-top:4px}.mad4b-context-conflict-card{border-inline-start:4px solid #dba617;background:#fff8e5;padding:12px;margin:10px 0}.mad4b-context-folder-jump{margin:14px 0 18px}.mad4b-context-folder-jump label{display:block;margin-bottom:6px}.mad4b-context-filterbar select,.mad4b-context-filterbar input{max-width:220px}.mad4b-context-remove{margin-top:8px}.mad4b-context-remove form{margin-top:8px;max-width:280px}
+		.mad4b-context-review-feedback{margin:12px 0}.mad4b-context-review-title{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.mad4b-context-review-count{display:inline-flex;min-width:38px;height:38px;align-items:center;justify-content:center;border-radius:20px;background:#fff3cd;font-weight:700}.mad4b-context-review-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.mad4b-context-review-card{display:flex;flex-direction:column;gap:6px;border:1px solid #dcdcde;border-inline-start:4px solid #dba617;border-radius:5px;padding:12px;text-decoration:none;color:#1d2327;background:#fff}.mad4b-context-review-cell{position:sticky;inset-inline-end:0;background:#fff;min-width:190px;box-shadow:0 0 12px rgba(0,0,0,.06)}.mad4b-context-review-state{display:block;margin-bottom:7px;font-size:12px;font-weight:600}.mad4b-context-review-state.is-approved{color:#008a20}.mad4b-context-review-evidence{border:1px solid #dcdcde;background:#f6f7f7;padding:10px;margin-bottom:10px}.mad4b-context-review-evidence p{max-width:520px;line-height:1.5}.mad4b-context-review-evidence dl{display:grid;grid-template-columns:auto 1fr;gap:4px 8px}.mad4b-context-review-evidence dt{font-weight:600}.mad4b-context-review-evidence dd{margin:0;overflow-wrap:anywhere}.mad4b-context-required-confirm{border-inline-start:3px solid #dba617!important;background:#fff8e5!important}.mad4b-context-review-inline-feedback{margin:8px 0;font-size:12px}.mad4b-context-review-inline-feedback.is-error{color:#b32d2e}.mad4b-context-review-inline-feedback.is-success{color:#008a20}.mad4b-context-review-form textarea{display:block;width:100%;margin-top:4px}.mad4b-context-review-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 		.mad4b-context-review-policy-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.mad4b-context-review-policy-head h2{margin-top:0}.mad4b-context-approval-mode-grid{display:grid;grid-template-columns:repeat(2,minmax(260px,1fr));gap:12px;margin:14px 0}.mad4b-context-approval-mode-card{display:block;border:1px solid #dcdcde;border-radius:6px;background:#fff;padding:14px}.mad4b-context-approval-mode-card strong{font-size:14px}.mad4b-context-approval-mode-card span{display:block;margin:6px 0 0 24px;color:#646970;line-height:1.45}.mad4b-context-ai-review-settings{border-top:1px solid #dcdcde;padding-top:14px}.mad4b-context-ai-review-settings>label{display:block;max-width:720px;margin-bottom:12px}.mad4b-context-ai-review-settings select{display:block;min-width:360px;max-width:100%;margin-top:5px}.mad4b-context-ai-review-status{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0 12px}.mad4b-context-review-policy-feedback{margin:8px 0;font-size:12px}.mad4b-context-review-policy-feedback.is-error{color:#b32d2e}.mad4b-context-review-policy-feedback.is-success{color:#008a20}
 		.mad4b-context-delegation-confirmation.is-hidden{display:none!important}.mad4b-context-advanced-governance{margin:12px 0;padding:10px 12px;border:1px solid #dcdcde;border-radius:5px;background:#f6f7f7}.mad4b-context-advanced-governance summary{cursor:pointer;font-weight:600}.mad4b-context-advanced-governance dl,.mad4b-context-asset-details dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}.mad4b-context-advanced-governance dd,.mad4b-context-asset-details dd{margin:0;overflow-wrap:anywhere}
-		.mad4b-context-readiness-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}.mad4b-context-readiness-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;border:1px solid #dcdcde;border-left-width:4px;border-radius:6px;background:#fff}.mad4b-context-readiness-card.is-attention{border-left-color:#dba617}.mad4b-context-readiness-card.is-complete{border-left-color:#00a32a}.mad4b-context-blocker-details{margin-top:12px}.mad4b-context-source-repair-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.mad4b-context-source-repair-form .submit{margin:0;padding:0}
-		.mad4b-context-inbox-item{border:1px solid #dcdcde;border-left:4px solid #8c8f94;border-radius:6px;padding:14px;margin:12px 0;background:#fff}.mad4b-context-inbox-item.is-required{border-left-color:#dba617}.mad4b-context-inbox-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.mad4b-context-inbox-meta{margin-top:5px;color:#646970}.mad4b-context-inbox-excerpt{max-width:900px;line-height:1.55}.mad4b-context-inbox-review-form{border:0;padding:0;margin-top:10px;min-width:0}.mad4b-context-inbox-note textarea{width:100%;max-width:900px}.mad4b-context-review-governance{margin:10px 0 12px;padding:10px 12px;border:1px solid #dcdcde;border-radius:5px;background:#f6f7f7}.mad4b-context-review-governance>summary{cursor:pointer;font-weight:600}.mad4b-context-review-governance-grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:10px}.mad4b-context-review-governance-grid select{width:100%;margin-top:4px}.mad4b-context-ai-batch{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:12px 14px;background:#f0f6fc;border-left:4px solid #2271b1;margin:12px 0}.mad4b-context-ai-batch p{margin:.35em 0 0;max-width:760px}.mad4b-context-optional-review>summary{cursor:pointer;font-size:14px;padding:4px 0}.mad4b-context-asset-details{margin-top:8px}.mad4b-context-asset-details summary{cursor:pointer}.mad4b-context-assets-panel table td{vertical-align:top}
+		.mad4b-context-readiness-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}.mad4b-context-readiness-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;border:1px solid #dcdcde;border-inline-start-width:4px;border-radius:6px;background:#fff}.mad4b-context-readiness-card.is-attention{border-inline-start-color:#dba617}.mad4b-context-readiness-card.is-complete{border-inline-start-color:#00a32a}.mad4b-context-blocker-details{margin-top:12px}.mad4b-context-source-repair-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.mad4b-context-source-repair-form .submit{margin:0;padding:0}
+		.mad4b-context-inbox-item{border:1px solid #dcdcde;border-inline-start:4px solid #8c8f94;border-radius:6px;padding:14px;margin:12px 0;background:#fff}.mad4b-context-inbox-item.is-required{border-inline-start-color:#dba617}.mad4b-context-inbox-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.mad4b-context-inbox-meta{margin-top:5px;color:#646970}.mad4b-context-inbox-excerpt{max-width:900px;line-height:1.55}.mad4b-context-inbox-review-form{border:0;padding:0;margin-top:10px;min-width:0}.mad4b-context-inbox-note textarea{width:100%;max-width:900px}.mad4b-context-review-governance{margin:10px 0 12px;padding:10px 12px;border:1px solid #dcdcde;border-radius:5px;background:#f6f7f7}.mad4b-context-review-governance>summary{cursor:pointer;font-weight:600}.mad4b-context-review-governance-grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:10px}.mad4b-context-review-governance-grid select{width:100%;margin-top:4px}.mad4b-context-ai-batch{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:12px 14px;background:#f0f6fc;border-inline-start:4px solid #2271b1;margin:12px 0}.mad4b-context-ai-batch p{margin:.35em 0 0;max-width:760px}.mad4b-context-optional-review>summary{cursor:pointer;font-size:14px;padding:4px 0}.mad4b-context-asset-details{margin-top:8px}.mad4b-context-asset-details summary{cursor:pointer}.mad4b-context-assets-panel table td{vertical-align:top}
 		@media(max-width:782px){.mad4b-context-folder-head{align-items:flex-start!important;flex-direction:column}.mad4b-context-approval-mode-grid,.mad4b-context-review-governance-grid{grid-template-columns:1fr}.mad4b-context-review-policy-head,.mad4b-context-ai-batch{flex-direction:column;align-items:flex-start}.mad4b-context-ai-review-settings select{min-width:0;width:100%}}
 		</style>';
 	}

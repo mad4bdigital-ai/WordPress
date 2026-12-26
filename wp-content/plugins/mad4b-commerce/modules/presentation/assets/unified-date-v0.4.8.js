@@ -234,14 +234,42 @@
     });
   }
   let pendingAjaxIntent=null;
+  function resolveUpdateMode(){
+    const qMode=new URL(location.href).searchParams.get('mad4b_update_mode');
+    if(qMode==='page_refresh'||qMode==='adaptive_high_speed_ajax')return qMode;
+    const cMode=String(cfg.update_mode||cfg.date_update_mode||'adaptive_high_speed_ajax');
+    return cMode==='page_refresh'?'page_refresh':'adaptive_high_speed_ajax';
+  }
+  function applyDirectFastAjax(context,candidate,next){
+    // High-speed adaptive AJAX path for tours without a JetSmartFilters rate accordion.
+    history.replaceState(history.state,'',next.toString());
+    copyToState(candidate);
+    stagedRateIntent=null;
+    cfg.request=valid()?{status:'valid',mode:state.mode,from:state.from,to:state.to}:{status:'absent'};
+    markFormDatePending(false);
+    document.querySelectorAll('form.fluent_form_6').forEach(form=>setFluentDateReview(form,''));
+    sync();
+    syncLegacy('apply');
+    fluent(true);
+    rateDraftNote();
+    rewriteContextLinks();
+    if(context==='archive')preserveTourLinks();
+    document.dispatchEvent(new CustomEvent('mad4b:date-intent-applied',{
+      detail:{context,mode:'adaptive_high_speed_ajax',intent:cloneIntent(candidate)}
+    }));
+  }
   function applyDateIntent(context,intentCandidate=null){
     if(ajaxPending)return;
     const candidate=cloneIntent(intentCandidate||state);
     if(candidate.from&&!validIntent(candidate))return;
     const next=params(new URL(location.href),candidate);
+    if(resolveUpdateMode()==='page_refresh'){
+      location.assign(next.toString());return;
+    }
     const provider=context==='rates'?'jet-engine/tour_rates_accordion':'jet-engine/tours_query_archive';
     const group=window.JetSmartFilters?.filterGroups?.[provider];
     if(!group||!window.jQuery){
+      if(context==='rates'){applyDirectFastAjax(context,candidate,next);return;}
       location.assign(next.toString());return;
     }
     ajaxPending=true;
@@ -285,6 +313,7 @@
       rateDraftNote();
       rewriteContextLinks();
       if(context==='archive')preserveTourLinks();
+      document.dispatchEvent(new CustomEvent('mad4b:date-intent-applied',{detail:{context,mode:'adaptive_high_speed_ajax',intent:cloneIntent(candidate)}}));
     };
     const fallback=()=>{
       if(finished)return;
@@ -299,7 +328,10 @@
       group.baseUrlParams=next.search;
       if(context==='rates'){
         const native=group.filters.find(f=>Number(f.filterId)===Number(rateDateControl()?.dataset.filterId));
-        if(!native?.$dateRangeInput?.length){fallback();return;}
+        if(!native?.$dateRangeInput?.length){
+          clearTimeout(timeout);ajaxPending=false;pendingAjaxIntent=null;
+          applyDirectFastAjax(context,candidate,next);return;
+        }
         const dateValue=isoDate=>isoDate.replaceAll('-','.');
         const encoded=validIntent(candidate)
           ?dateValue(candidate.from)+'-'+dateValue(candidate.mode==='flex'?candidate.to:candidate.from):'';

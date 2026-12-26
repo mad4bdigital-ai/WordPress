@@ -154,7 +154,7 @@ final class MAD4B_SCP_Browser_Acceptance_Admin_UI {
 			'site_provider_id' => isset( $_POST['site_provider_id'] ) ? wp_unslash( $_POST['site_provider_id'] ) : '',
 		) );
 		if ( is_wp_error( $value ) ) wp_die( esc_html( $value->get_error_message() ), '', array( 'response' => 400 ) );
-		// A fresh unique revision on every save prevents silent Aâ†’Bâ†’A reuse.
+		// A fresh unique revision on every save prevents silent A→B→A reuse.
 		try { $value['configuration_revision'] = bin2hex( random_bytes( 16 ) ); }
 		catch ( Throwable $error ) { wp_die( 'Secure configuration revision generation failed.', '', array( 'response' => 503 ) ); }
 		if ( 'auto' !== $value['executor'] && (
@@ -224,7 +224,7 @@ final class MAD4B_SCP_Browser_Acceptance_Admin_UI {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( $reasons ) . '</p></div>';
 		}
 		if ( $unmapped ) {
-			echo '<p><strong>Unmapped plugins â€” no inferred browser execution authority:</strong> ';
+			echo '<p><strong>Unmapped plugins — no inferred browser execution authority:</strong> ';
 			foreach ( array_slice( $unmapped, 0, 128 ) as $slug ) echo '<code>' . esc_html( (string) $slug ) . '</code> ';
 			echo '</p>';
 		}
