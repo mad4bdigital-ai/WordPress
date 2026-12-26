@@ -442,10 +442,11 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
             $dyn_commercial = is_array( $dyn ) && ! empty( $dyn['enabled'] ) && ! empty( $dyn['commercial_active'] ) && empty( $dyn['preview_only'] );
             $stay_override  = is_array( $stay ) && ! empty( $stay['enabled'] );
             $warnings = array();
-            if ( $company_rule && $dyn_commercial ) { $warnings[] = 'double_margin_risk: dynamic_dimension_markup_v1 is commercially active alongside company_policy_registry_v2'; }
-            if ( $company_rule && $stay_override )  { $warnings[] = 'stacking_review: accommodation_stay_margin_global_v1 is enabled alongside company_policy_registry_v2'; }
+            $company_pct = ( is_array( $company_rule ) && isset( $company_rule['percent'] ) && is_numeric( $company_rule['percent'] ) ) ? (float) $company_rule['percent'] : 0.0;
+            if ( $company_rule && $company_pct > 0 && $dyn_commercial ) { $warnings[] = 'double_margin_risk: dynamic_dimension_markup_v1 is commercially active alongside company_policy_registry_v2'; }
+            if ( $company_rule && $company_pct > 0 && $stay_override )  { $warnings[] = 'stacking_review: accommodation_stay_margin_global_v1 is enabled alongside company_policy_registry_v2'; }
             return array(
-                'single_margin_owner_safe' => ! $dyn_commercial,
+                'single_margin_owner_safe' => ! ( $dyn_commercial && $company_pct > 0 ),
                 'company_profit_policy' => $company_rule,
                 'dynamic_dimension_markup' => is_array( $dyn ) ? array( 'enabled' => ! empty( $dyn['enabled'] ), 'preview_only' => ! empty( $dyn['preview_only'] ), 'commercial_active' => ! empty( $dyn['commercial_active'] ) ) : null,
                 'accommodation_stay_margin_enabled' => $stay_override,

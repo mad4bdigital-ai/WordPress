@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Destination Demand Order — Shared Presentation Policy
  * Description: Service-Activation-aware, WPML-aware destination demand ranking and native JetEngine Dynamic Visibility condition for standalone service activation.
- * Version: 1.4.1
+ * Version: 1.4.3
  */
 defined('ABSPATH') || exit;
 
@@ -178,10 +178,12 @@ final class MAD4B_Destination_Demand_Rank_V1 {
             if ($cmp === '=') {
                 if (!in_array((string)$val, self::ALLOWED_TYPES, true)) return false;
             } elseif ($cmp === 'IN') {
-                $vals = is_array($val) ? $val : [$val];
+                $vals = is_array($val)
+                    ? $val
+                    : array_filter(array_map('trim', explode(',', (string)$val)), static function ($s) { return $s !== ''; });
                 if (!$vals) return false;
                 foreach ($vals as $v) {
-                    if (!in_array((string)$v, self::ALLOWED_TYPES, true)) return false;
+                    if (!in_array(trim((string)$v), self::ALLOWED_TYPES, true)) return false;
                 }
             } else {
                 return false;
@@ -191,9 +193,25 @@ final class MAD4B_Destination_Demand_Rank_V1 {
     }
 
     public static function sort_query_items($items, $query) {
-        if (!is_array($items) || count($items) < 2 || !self::query_qualifies($query)) return $items;
+        if (!is_array($items) || !self::query_qualifies($query)) return $items;
         $enabled = apply_filters('mad4b/destination_demand_rank/enable', true, (int)($query->id ?? 0), 'jet-query-builder');
-        return $enabled ? self::rank_terms($items) : $items;
+        if (!$enabled) return $items;
+        if (!empty($query->query['hide_empty'])) {
+            $ids = [];
+            foreach ($items as $item) {
+                if ($item instanceof WP_Term && $item->taxonomy === 'destinations') {
+                    $ids[] = (int)$item->term_id;
+                }
+            }
+            $counts = $ids ? self::counts($ids) : null;
+            if (is_array($counts)) {
+                $items = array_values(array_filter($items, static function ($item) use ($counts) {
+                    return !($item instanceof WP_Term) || $item->taxonomy !== 'destinations'
+                        || (($counts[(int)$item->term_id] ?? 0) > 0);
+                }));
+            }
+        }
+        return count($items) >= 2 ? self::rank_terms($items) : $items;
     }
 
     public static function sort_nav_query_args($args, $grid, $settings) {
