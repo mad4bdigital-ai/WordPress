@@ -57,6 +57,12 @@ require(
     "422 must retain litespeed_buffer_finalize filter registration",
 )
 
+
+require(
+    "self::runtime_mode()==='litespeed' && get_option('litespeed.conf.optm-css_async','0')==='1'" in c422_src,
+    "422 must scope optm-css_async check to litespeed mode so legacy QUIC.cloud flags never block VPS Nginx",
+)
+
 # 2. ATF CSS runtime: single native owner, priority < wp_print_styles (8), Theme Builder resolution
 require(
     "public static function inlined_ids(): array" in atf_src,

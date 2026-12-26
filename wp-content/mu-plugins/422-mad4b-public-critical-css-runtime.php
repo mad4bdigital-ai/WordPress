@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Verified Public Page Critical CSS
- * Version: 1.3.1
+ * Version: 1.3.2
  * Description: Apply certified, content-addressed first-paint CSS on exactly matching anonymous public WPML routes.
  */
 defined('ABSPATH') || exit;
@@ -114,7 +114,7 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
             || (defined('REST_REQUEST') && REST_REQUEST)
             || (string)($_SERVER['REQUEST_METHOD']??'GET')!=='GET'
             || !empty($_SERVER['QUERY_STRING'])
-            || get_option('litespeed.conf.optm-css_async','0')==='1')
+            || (self::runtime_mode()==='litespeed' && get_option('litespeed.conf.optm-css_async','0')==='1'))
             return null;
         if (!empty($_SERVER['HTTP_COOKIE'])
             && (!class_exists('MAD4B_Public_Cookie_Cache_Contract_V1',false)
