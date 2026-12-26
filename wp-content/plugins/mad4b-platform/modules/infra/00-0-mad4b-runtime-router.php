@@ -97,7 +97,34 @@ foreach($mad4b_ordered as $mad4b_item){
   $mad4b_original=WPMU_PLUGIN_DIR.'/'.$mad4b_name;
   $mad4b_path=is_file($mad4b_original)?$mad4b_original:WP_CONTENT_DIR.'/plugins/'.$mad4b_relative;
  }
- if(!is_file($mad4b_path))throw new RuntimeException('MAD4B_ORDERED_MODULE_MISSING:'.$mad4b_name);
+ if(!is_file($mad4b_path)){
+  $mad4b_alt=[
+   WP_CONTENT_DIR.'/plugins/mad4b-experience/includes/mu-compat/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-tenant-sync/includes/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-platform/modules/infra/migrated-mu/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-platform/modules/content/migrated-mu/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-platform/modules/media/migrated-mu/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-platform/modules/presentation/migrated-mu/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-commerce/modules/commerce/migrated-mu/'.$mad4b_name,
+   WP_CONTENT_DIR.'/plugins/mad4b-site-control-plane/modules/control/migrated-mu/'.$mad4b_name,
+  ];
+  foreach($mad4b_alt as $mad4b_c){if(is_file($mad4b_c)){$mad4b_path=$mad4b_c;break;}}
+  unset($mad4b_alt,$mad4b_c);
+  if(!is_file($mad4b_path)){$GLOBALS['mad4b_native_migrated_mu_skipped'][]='router-missing/'.$mad4b_name;continue;}
+ }
+ $mad4b_src=@file_get_contents($mad4b_path);
+ $mad4b_dup=false;
+ if(is_string($mad4b_src)){
+  if(preg_match_all('/^\s*(?:final\s+|abstract\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b/m',$mad4b_src,$mad4b_cm)){
+   foreach($mad4b_cm[1] as $mad4b_cn){if(class_exists($mad4b_cn,false)){$mad4b_dup=true;break;}}
+  }
+  if(!$mad4b_dup && preg_match_all('/^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/m',$mad4b_src,$mad4b_fm)){
+   foreach($mad4b_fm[1] as $mad4b_fnm){if(function_exists($mad4b_fnm)){$mad4b_dup=true;break;}}
+  }
+ }
+ unset($mad4b_src,$mad4b_cm,$mad4b_cn,$mad4b_fm,$mad4b_fnm);
+ if($mad4b_dup){$GLOBALS['mad4b_native_migrated_mu_skipped'][]='router/'.$mad4b_name;unset($mad4b_dup);continue;}
+ unset($mad4b_dup);
  require_once $mad4b_path;
 }
 unset($mad4b_file,$mad4b_ordered,$mad4b_item,$mad4b_name,$mad4b_relative,$mad4b_path,$mad4b_original,$mad4b_public_control_slice,$mad4b_public_defer,
