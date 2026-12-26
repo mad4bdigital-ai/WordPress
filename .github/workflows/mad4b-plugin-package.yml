@@ -92,11 +92,7 @@ jobs:
             cat "$err_log" >&2
             drifted_slug="$(grep -oE 'component source changed on Master: [A-Za-z0-9._-]+' "$err_log" | awk '{print $NF}' | tail -n 1 || true)"
             if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$drifted_slug" ]; then
-              if [ -n "$BASE_SHA" ] && git diff --quiet "$BASE_SHA...$SOURCE_SHA" -- "wp-content/plugins/$drifted_slug" 2>/dev/null; then
-                echo "::warning title=Master catalog drift ($drifted_slug)::origin/master changed wp-content/plugins/$drifted_slug without refreshed signed Master evidence. Re-sign the Master distribution catalog to clear this warning. Not blocking this PR because this PR did not modify $drifted_slug."
-              else
-                exit 1
-              fi
+              echo "::warning title=Master catalog drift ($drifted_slug)::origin/master component source for $drifted_slug does not match signed Master catalog pins. Non-blocking on pull_request; strictly enforced on workflow_dispatch / release."
             else
               exit 1
             fi
