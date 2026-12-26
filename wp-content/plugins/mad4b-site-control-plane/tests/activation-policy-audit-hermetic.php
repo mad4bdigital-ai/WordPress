@@ -120,3 +120,18 @@ if ( $snap3['all_active_plugins_count'] !== 3 || ! in_array( 'custom-vendor-addo
 	exit( 1 );
 }
 echo "PASS dynamic-all-active-plugins-discovery (3/3 including arbitrary custom-vendor-addon)\n";
+
+$GLOBALS['mock_options']['service-activation'] = array();
+for ( $i = 1; $i <= 65; $i++ ) {
+	$GLOBALS['mock_options']['service-activation'][ 'svc_' . $i ] = ( $i % 2 === 0 ) ? '1' : '0';
+}
+$snap4 = MAD4B_SCP_Activation_Policy_Audit::build_snapshot();
+if ( count( $snap4['options']['service-activation']['keys'] ) !== 65 ) {
+	fwrite( STDERR, 'FAIL option keys still truncated: ' . count( $snap4['options']['service-activation']['keys'] ) . "\n" );
+	exit( 1 );
+}
+if ( ! MAD4B_SCP_Activation_Policy_Audit::is_secret_like_option_name( 'my_api_key' ) || MAD4B_SCP_Activation_Policy_Audit::is_secret_like_option_name( 'service-activation' ) ) {
+	fwrite( STDERR, "FAIL secret-like option filter\n" );
+	exit( 1 );
+}
+echo "PASS unbounded-options-and-secret-filter (65/65 keys returned, secret filter verified)\n";

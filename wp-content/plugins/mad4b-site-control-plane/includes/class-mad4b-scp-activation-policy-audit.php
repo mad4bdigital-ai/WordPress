@@ -180,6 +180,9 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'plugin_provider_inventory'    => self::collect_plugin_provider_inventory(),
 			'all_active_plugins_count'     => count( $all_plugins = self::discover_all_active_plugins() ),
 			'all_active_plugins'           => $all_plugins,
+			'dynamic_non_secret_options'   => self::discover_non_secret_option_keys(),
+			'registered_post_types'        => function_exists( 'get_post_types' ) ? array_values( get_post_types( array(), 'names' ) ) : array(),
+			'registered_taxonomies'        => function_exists( 'get_taxonomies' ) ? array_values( get_taxonomies( array(), 'names' ) ) : array(),
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
 			'render_guards'            => $render_guards,
 			'warnings'                 => $warnings,
@@ -197,7 +200,7 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'present'    => true,
 			'type'       => gettype( $value ),
 			'keys_count' => is_array( $value ) ? count( $value ) : 0,
-			'keys'       => is_array( $value ) ? array_slice( array_map( 'strval', array_keys( $value ) ), 0, 50 ) : array(),
+			'keys'       => is_array( $value ) ? array_map( 'strval', array_keys( $value ) ) : array(),
 			'sha256'     => hash( 'sha256', $encoded ),
 		);
 	}
@@ -594,5 +597,40 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Dynamically discover non-secret option names across the site (no values returned, no fixed list cap).
+	 * Secret-like names (*secret*, *token*, *key*, *pass*, *auth*, *cred*, *salt*, *nonce*, *private*, *oauth*) are excluded.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function discover_non_secret_option_keys() {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_col' ) ) {
+			return array( 'available' => false, 'count' => 0, 'option_names' => array() );
+		}
+		$rows = $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name NOT LIKE '\_transient\_%' AND option_name NOT LIKE '\_site\_transient\_%' ORDER BY option_name ASC" );
+		$filtered = array();
+		foreach ( (array) $rows as $name ) {
+			if ( ! is_string( $name ) || '' === $name ) {
+				continue;
+			}
+			if ( self::is_secret_like_option_name( $name ) ) {
+				continue;
+			}
+			$filtered[] = $name;
+		}
+		return array( 'available' => true, 'count' => count( $filtered ), 'option_names' => $filtered );
+	}
+
+	/**
+	 * True when an option name resembles credentials, secrets, tokens, or auth keys.
+	 *
+	 * @param string $name
+	 * @return bool
+	 */
+	public static function is_secret_like_option_name( $name ) {
+		return (bool) preg_match( '/(secret|token|api[_-]?key|private[_-]?key|password|passwd|auth|credential|salt|nonce|oauth|hmac|signing)/i', (string) $name );
 	}
 }
