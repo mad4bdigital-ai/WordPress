@@ -30,7 +30,16 @@ try{
   $guard="MAD4B_Platform_Legacy_Owner_V1::{$method}('{$legacy}')";
   check(str_contains($main,'!'.$guard),'actual entrypoint owner guard '.$legacy);
   if($mode!=='native'){
-   if(!$nested)copy(dirname(__DIR__).'/wp-content/mu-plugins/'.$legacy,WPMU_PLUGIN_DIR.'/'.$legacy);
+   if(!$nested){
+    $legacySrc=dirname(__DIR__).'/wp-content/mu-plugins/'.$legacy;
+    if(!is_file($legacySrc)){
+     foreach(['modules/infra/','modules/content/','modules/presentation/'] as $sub){
+      $cand=dirname(__DIR__).'/wp-content/plugins/mad4b-platform/'.$sub.$legacy;
+      if(is_file($cand)){$legacySrc=$cand;break;}
+     }
+    }
+    copy($legacySrc,WPMU_PLUGIN_DIR.'/'.$legacy);
+   }
    else file_put_contents(WPMU_PLUGIN_DIR.'/'.$legacy,"<?php add_action('wp_head',static function(){},90);");
   }
   if($mode==='legacy-loaded')require WPMU_PLUGIN_DIR.'/'.$legacy;
