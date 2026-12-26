@@ -39341,7 +39341,8 @@
         "GOVERNANCE-01",
         "PLATFORM-01"
       ],
-      "review_rationale": "CI-only SCP 0.4.214 version bump on PR #1346; verified by version, catalog, hotpath, orchestration, and full-staging-authority contracts."
+      "review_rationale": "CI-only SCP 0.4.214 version bump on PR #1346; verified by version, catalog, hotpath, orchestration, and full-staging-authority contracts.",
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization"
     }
   ],
   "code_change_rules": {
