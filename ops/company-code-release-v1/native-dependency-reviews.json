@@ -1669,6 +1669,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/authority-inspection-lifecycle-hermetic.php"
     ]
   },
+  "982a528b898671c641995b1c53593b774d17331dbf91aa0ea50adce7a4cd1fa4": {
+    "reason": "Reviewed PR #1346 commit 8ac4adcf24 atomic option lock in class-mad4b-scp-context-authority.php (@file-or-unattributed, class [configuration]). Protects promoted site rebind against concurrent writes without weakening production governance. CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-platform-legacy-owner-hermetic.php"
+    ]
+  },
   "9831f71e186518456f0c2c2a58da910d4655060cfea5c2d95443f8599a9d4542": {
     "reason": "Consolidated PR #1326 review for mad4b_tour_cost_sheet_sync_v1::sync_tour (field_storage)",
     "scope": "shared_runtime",
@@ -2571,6 +2578,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-authority-hermetic.php"
+    ]
+  },
+  "e3622515eca908fb18d5d42aa7841e0fec28b62c4ed12e247f3b90334c827da7": {
+    "reason": "Reviewed PR #1346 commit 8ac4adcf24 mad4b_scp_context_authority::promoted_site_rebind_apply (class-mad4b-scp-context-authority.php, classes [configuration, dynamic_dispatch]). Uses atomic option lock for promoted site context rebind. CI source review only.",
+    "scope": "shared_runtime",
+    "tests": [
+      "tests/mad4b-platform-legacy-owner-hermetic.php"
     ]
   },
   "e45baf627b28bd0d2f864d590bb57171980a322c6e53eab2fedf16c60a78b8e6": {
