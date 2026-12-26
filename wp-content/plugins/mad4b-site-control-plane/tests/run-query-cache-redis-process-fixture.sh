@@ -48,8 +48,8 @@ cp "$s/wp-settings.php" "$t/wp/"
 if [ "$provider" = core-cas ] || [ "$provider" = redis-cas-hold ] || [ "$provider" = memcached-cas-hold ]; then
   cp "$p/tests/core-cas-process-fixture.php" "$t/wp/test.php"
   cp -r "$p/../mad4b-cache-lifecycle" "$t/wp/wp-content/plugins/"
-  cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
-  cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
+  cp "$p/../../plugins/mad4b-site-control-plane/includes/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
+  cp "$p/../../plugins/mad4b-platform/modules/content/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
   cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-policy-v1.json" "$t/wp/"
 elif [ "$provider" = memcached-storage-parity ] || [ "$provider" = memcached-option-writer ] || [ "$provider" = memcached-option-reader ]; then
   cp "$p/tests/memcached-storage-parity-fixture.php" "$t/wp/test.php"
@@ -65,8 +65,8 @@ elif [ "$provider" = native-absence ] || [ "$provider" = native-absence-unqualif
 elif [ "$provider" = owned-evidence ]; then
   cp "$p/tests/owned-evidence-redis-process-fixture.php" "$t/wp/test.php"
   if [ -d "$s/wp-content/plugins/jet-engine" ]; then cp -r "$s/wp-content/plugins/jet-engine" "$t/wp/wp-content/plugins/"; fi
-  cp "$p/../../mu-plugins/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
-  cp "$p/../../mu-plugins/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
+  cp "$p/../../plugins/mad4b-platform/modules/content/mad4b-company-exact-resource-evidence-v1.php" "$t/wp/evidence.php"
+  cp "$p/../../plugins/mad4b-site-control-plane/includes/mad4b-company-executor-time-cas-v1.php" "$t/wp/cas.php"
 elif [ "$provider" = route-delivery ] || [ "$provider" = atomic-route ]; then
   if [ "$provider" = atomic-route ]; then
     cp "$p/tests/atomic-route-redis-process-fixture.php" "$t/wp/test.php"

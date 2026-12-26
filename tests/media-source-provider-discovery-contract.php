@@ -6,7 +6,7 @@ function apply_filters($n,$v,...$a){return $v;}
 function ck($v,$label){if(!$v)throw new RuntimeException($label);echo "PASS $label\n";}
 class MAD4B_SCP_Site_Profile{static function status(){return array_fill_keys(['write_enabled','authority_ready','origin_match','environment_match','deployment_binding_match'],true);}}
 class MAD4B_SCP_Context_Authority{static function ai_review_policy_status(){return ['ready'=>true,'mode'=>'ai_only'];}}
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-unified-media-apply.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php';
 $c=MAD4B_Universal_Media_Apply_V1::class;
 $r=$c::adapters();
 ck(isset($r['licensed_tour_source_image'])&&!$r['licensed_tour_source_image']['signed_write'],'missing bridge never authorizes source import');

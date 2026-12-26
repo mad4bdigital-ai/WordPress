@@ -22,7 +22,7 @@ function shared_product_resolve_price_sources($c,$m){return isset($c['direct'])?
 function pricing_currency_convert($a,$from,$to){throw new RuntimeException('unexpected currency conversion');}
 class MAD4B_Component_Selling_Basis_V1{public static function currency($id){return 'USD';}public static function unit($id){return 'per_person';}}
 require __DIR__.'/../wp-content/mu-plugins/mad4b-tour-price-distribution-v1.php';
-require __DIR__.'/../wp-content/mu-plugins/mad4b-google-things-to-do-readiness.php';
+require __DIR__.'/../wp-content/plugins/mad4b-platform/modules/infra/mad4b-google-things-to-do-readiness.php';
 function check($ok,$n){if(!$ok)throw new RuntimeException($n);echo 'PASS '.$n.PHP_EOL;}
 $p='MAD4B_Tour_Price_Distribution_V1';$g='MAD4B_GTTD_Readiness_V1';
 $s=$p::snapshot(5);$q=$s['quote'];

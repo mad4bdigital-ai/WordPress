@@ -1,7 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PARITY = ROOT / "wp-content/mu-plugins/432-mad4b-rate-price-language-parity-v1.php"
+PARITY = ROOT / "wp-content/plugins/mad4b-commerce/modules/commerce/432-mad4b-rate-price-language-parity-v1.php"
 JOB = ROOT / "ops/runtime/rate-price-language-parity/reconcile.sh"
 
 

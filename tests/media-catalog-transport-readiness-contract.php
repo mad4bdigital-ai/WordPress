@@ -3,7 +3,7 @@
 define('ABSPATH',__DIR__.'/');
 function add_filter(...$a){} function apply_filters($n,$v,...$a){if($n==='mad4b/media/apply/adapters')$v['unknown_custom']=['signed_write'=>true];return $v;}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);echo 'PASS '.$s.PHP_EOL;}
-$root=dirname(__DIR__);$prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';require $root.'/'.$prefix.'wp-content/mu-plugins/mad4b-unified-media-apply.php';
+$root=dirname(__DIR__);$prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';require $root.'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php';
 $c=MAD4B_Universal_Media_Apply_V1::class;$r=$c::adapters();
 ck($r['post_featured_image']['signed_write_declared']===true&&!$r['post_featured_image']['signed_write']&&$r['post_featured_image']['signed_transport_state']==='signed_transport_binding_pending','missing bridge does not advertise ready transport');
 ck($r['tour_association']['signed_transport_state']==='provider_unavailable'&&!$r['tour_association']['signed_write'],'missing tour provider not ready');

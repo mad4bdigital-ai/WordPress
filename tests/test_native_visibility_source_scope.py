@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "ops" / "native-source-publisher-v1" / "catalog"
 REQUIRED = {
-    "wp-content/mu-plugins/mad4b-home-reviews-native-visibility.php",
+    "wp-content/plugins/mad4b-platform/modules/infra/mad4b-home-reviews-native-visibility.php",
     "wp-content/mu-plugins/mad4b-need-help-native-visibility.php",
     "wp-content/mu-plugins/mad4b-single-reviews-native-visibility.php",
 }

@@ -95,14 +95,14 @@ namespace {
         if(!$condition)throw new RuntimeException($message);
         echo "PASS $message\n";
     }
-    require $argv[1]??__DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php';
+    require $argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php';
     $class=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
     if(!isset($argv[1])){
         $owner=(new ReflectionClass($class))->getFileName();
         check(realpath($owner)===realpath(WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php'),'Platform owns CSS lifecycle implementation');
         $registered=count($GLOBALS['registered_actions']);
         require WP_PLUGIN_DIR.'/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php';
-        require __DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php';
+        require __DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php';
         check(count($GLOBALS['registered_actions'])===$registered,'MU compatibility and native owner do not duplicate hooks');
     }
 
@@ -274,7 +274,7 @@ namespace {
     $workers=[];
     foreach(['a','b'] as $char){
         $pipes=[];
-        $proc=proc_open([PHP_BINARY,__FILE__,$argv[1]??__DIR__.'/../wp-content/mu-plugins/mad4b-elementor-widget-css-integrity-v1.php','--atomic-worker',$file,$char],
+        $proc=proc_open([PHP_BINARY,__FILE__,$argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php','--atomic-worker',$file,$char],
             [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
         if(!is_resource($proc))throw new RuntimeException('worker start failed');
         fclose($pipes[0]);$workers[]=[$proc,$pipes];

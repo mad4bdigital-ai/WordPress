@@ -8,7 +8,7 @@ function current_user_can(...$a){return false;}
 function sanitize_text_field($s){return strip_tags($s);}
 function sanitize_textarea_field($s){return strip_tags($s);}
 function get_post_type($id){return $id===1?'transportations':false;}
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-booking-operations-order-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php';
 $c='MAD4B_Booking_Operations_Order_V1';
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 function err($v,$code){return $v instanceof WP_Error&&$v->code===$code;}

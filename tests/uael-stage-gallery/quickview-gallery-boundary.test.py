@@ -26,7 +26,7 @@ assert 'wp_cache_flush' not in php+parent+frame+css
 assert 'litespeed_purge_all' not in php+parent+frame+css
 match={x['id']:x['files'] for x in catalog['components']}
 assert match['mad4b-extra-quick-preview-native-gallery-interop']==[
- 'wp-content/mu-plugins/mad4b-extra-quick-preview-v1.php',
+ 'wp-content/plugins/mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php',
  'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview.js',
  'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview-frame.js',
  'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview.css']

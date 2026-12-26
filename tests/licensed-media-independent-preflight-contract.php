@@ -14,8 +14,8 @@ function add_option(...$a){throw new Exception('unexpected mutation');}
 class MAD4B_SCP_Site_Profile {static $s=[];static function status(){return self::$s;}}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);echo "PASS $s\n";}
 $prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-licensed-term-media-apply-v1.php';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-unified-media-apply.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-site-control-plane/includes/mad4b-licensed-term-media-apply-v1.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php';
 $c=MAD4B_Licensed_Term_Media_Apply_V1::class;
 $good=array_fill_keys(['configured','authority_ready','deployment_binding_match','origin_match','environment_match','same_origin_clone_protection'],true)+['site_uuid'=>'fixture','mutation_pending_audit'=>false];
 $a=['contract'=>$c::CONTRACT,'site_uuid'=>'fixture','taxonomy'=>'destination','term_id'=>7,'expected_featured_image'=>'9','sha256'=>'invalid','local_filename'=>'invalid','source_url'=>'','author'=>'','license_url'=>'','license_label'=>'','subject'=>'','approval_reference'=>''];

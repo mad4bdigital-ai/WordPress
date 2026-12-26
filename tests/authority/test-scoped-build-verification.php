@@ -29,7 +29,7 @@ class MAD4B_SCP_Live_Acceptance_Observer {
  public static function build_provenance_identity_status() { return array( 'identity_ready' => true, 'manifest_valid' => true ); }
  public static function build_provenance_status() { return array( 'manifest_valid' => true, 'runtime_manifest_match' => false, 'stale' => true, 'provenance_mismatch' => array( 'unrelated_css_changed' ) ); }
 }
-require __DIR__ . '/../../wp-content/mu-plugins/530-mad4b-scoped-build-verification.php';
+require __DIR__ . '/../../wp-content/plugins/mad4b-platform/modules/infra/530-mad4b-scoped-build-verification.php';
 function assert_case( $truth, $message ) { if ( ! $truth ) { fwrite( STDERR, "FAIL: $message\n" ); exit( 1 ); } }
 $cls = 'MAD4B_SCP_Scoped_Build_Verification';
 $deps = array();

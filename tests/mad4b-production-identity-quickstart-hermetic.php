@@ -35,7 +35,7 @@ class MAD4B_SCP_Site_Profile {
 }
 class MAD4B_SCP_Site_Profile_Admin {public const ACTION_SAVE='mad4b_site_profile_save';}
 class MAD4B_SCP_Audit {public static function storage_status(){return ['ready'=>$GLOBALS['quickstart']['audit']];}}
-require dirname(__DIR__).'/wp-content/mu-plugins/502-mad4b-production-identity-quickstart.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/infra/502-mad4b-production-identity-quickstart.php';
 $_GET['page']='mad4b-control-plane-site-profile';
 $c='MAD4B_Production_Identity_Quickstart_V1';$passed=0;
 $check=function($test,$message)use(&$passed){if(!$test)throw new RuntimeException($message);$passed++;};

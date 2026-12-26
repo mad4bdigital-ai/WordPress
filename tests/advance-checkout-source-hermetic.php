@@ -32,7 +32,7 @@ namespace {
  function has_action(...$a){return $GLOBALS['mounted'];}
  function remove_action(...$a){$GLOBALS['removed'][]=$a;}
  function ck($v,$s){if(!$v)throw new \RuntimeException($s);echo "PASS $s\n";}
- require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-advance-checkout-ux.php';
+ require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-advance-checkout-ux.php';
  $c='MAD4B_Advance_Checkout_UI';$n='Commerce\Composition\RequestAdvancePayments';
  $GLOBALS['endpoint']=true;$GLOBALS['mounted']=false;$GLOBALS['removed']=[];$GLOBALS['added']=[];
  $o=$GLOBALS['o']=new WC_Order(10,['kind'=>'advance','_request_payment_schedule'=>'full_due_now','_request_form_id'=>6,'_request_submission_id'=>20,'_request_source_id'=>7,'_request_rate_id'=>8,'_mad4b_single_fluent_reference_v1'=>['adapter'=>'server_rate_v1','form_id'=>6,'source'=>7,'rate'=>8,'date'=>'2027-03-05']]);
