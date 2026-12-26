@@ -19,7 +19,19 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 
 	const REST_NAMESPACE = 'mad4b/v1';
 	const REST_ROUTE     = '/activation-policy/audit';
-	const ABILITY_ID     = 'mad4b/activation-policy-audit';
+	const ABILITY_ID      = 'mad4b/activation-policy-audit';
+	const REST_DIFF_ROUTE = '/activation-policy/diff';
+	const TOGGLES_OPTION  = 'mad4b_activation_policy_toggles';
+
+	const DEFAULT_TOGGLES = array(
+		'enable_audit'               => true,
+		'enable_alerts'              => true,
+		'enable_dynamic_discovery'   => true,
+		'enable_diff_and_plan'       => true,
+		'enable_wpcli'               => true,
+		'enable_enforcement'         => false,
+		'enable_staging_remediation' => false,
+	);
 
 	const CORE_OPTIONS = array(
 		'service-activation',
@@ -73,9 +85,16 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 	);
 
 	public static function init() {
+		$toggles = self::get_toggles();
+		if ( ! $toggles['enable_audit'] ) {
+			return;
+		}
 		if ( function_exists( 'add_action' ) ) {
 			add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
 			add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
+		}
+		if ( $toggles['enable_wpcli'] && defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' ) ) {
+			WP_CLI::add_command( 'mad4b activation-policy', __CLASS__ );
 		}
 	}
 
@@ -92,6 +111,17 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 				'permission_callback' => array( __CLASS__, 'can_read' ),
 			)
 		);
+		if ( self::get_toggles()['enable_diff_and_plan'] ) {
+			register_rest_route(
+				self::REST_NAMESPACE,
+				self::REST_DIFF_ROUTE,
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( __CLASS__, 'rest_diff' ),
+					'permission_callback' => array( __CLASS__, 'can_read' ),
+				)
+			);
+		}
 	}
 
 	public static function register_abilities() {
@@ -131,6 +161,7 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 	 * @return array<string,mixed>
 	 */
 	public static function build_snapshot( $args = array() ) {
+		$toggles = self::get_toggles();
 		$options = array();
 		foreach ( self::CORE_OPTIONS as $key ) {
 			$raw = function_exists( 'get_option' ) ? get_option( $key, null ) : null;
@@ -164,7 +195,9 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			$warnings[] = 'activation_flags_present_without_company_country_scope_guard';
 		}
 
-		$alerts = self::build_alerts( $options, $disabled_services, $disabled_destinations, $je_pages, $render_guards );
+		$alerts = $toggles['enable_alerts']
+			? self::build_alerts( $options, $disabled_services, $disabled_destinations, $je_pages, $render_guards )
+			: array();
 		$alert_summary = self::summarize_alerts( $alerts );
 
 		$alert_buckets = self::bucket_alerts( $alerts );
@@ -184,9 +217,9 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'wpml_status'                  => self::collect_wpml_status(),
 			'provider_options'             => self::collect_provider_options(),
 			'plugin_provider_inventory'    => self::collect_plugin_provider_inventory(),
-			'all_active_plugins_count'     => count( $all_plugins = self::discover_all_active_plugins() ),
+			'all_active_plugins_count'     => count( $all_plugins = $toggles['enable_dynamic_discovery'] ? self::discover_all_active_plugins() : array() ),
 			'all_active_plugins'           => $all_plugins,
-			'dynamic_non_secret_options'   => self::discover_non_secret_option_keys(),
+			'dynamic_non_secret_options'   => $toggles['enable_dynamic_discovery'] ? self::discover_non_secret_option_keys() : array(),
 			'registered_post_types'        => function_exists( 'get_post_types' ) ? array_values( get_post_types( array(), 'names' ) ) : array(),
 			'registered_taxonomies'        => function_exists( 'get_taxonomies' ) ? array_values( get_taxonomies( array(), 'names' ) ) : array(),
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
@@ -195,7 +228,16 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'alerts'                   => $alerts,
 			'alert_summary'            => $alert_summary,
 			'alert_taxonomy_buckets'   => $alert_buckets,
+			'governance'               => array(
+				'production_policy'           => 'deny',
+				'owner_attestation_required'  => true,
+				'allow_production_write'      => false,
+				'environment'                 => self::detect_environment(),
+				'staging_remediation_allowed' => self::staging_remediation_allowed(),
+				'toggles'                     => $toggles,
+			),
 			'extensibility_filters'    => array(
+				'mad4b/activation_policy/toggles',
 				'mad4b/activation_policy/core_options',
 				'mad4b/activation_policy/post_condition_meta_keys',
 				'mad4b/activation_policy/term_condition_meta_keys',
@@ -720,5 +762,212 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			);
 		}
 		return $snapshot;
+	}
+
+	/**
+	 * Resolve optional toggles (read-only defaults; production write is hard-locked false).
+	 *
+	 * @return array<string,bool>
+	 */
+	public static function get_toggles() {
+		$stored = function_exists( 'get_option' ) ? get_option( self::TOGGLES_OPTION, array() ) : array();
+		$merged = self::DEFAULT_TOGGLES;
+		if ( is_array( $stored ) ) {
+			foreach ( self::DEFAULT_TOGGLES as $k => $default ) {
+				if ( array_key_exists( $k, $stored ) ) {
+					$merged[ $k ] = (bool) $stored[ $k ];
+				}
+			}
+		}
+		if ( function_exists( 'apply_filters' ) ) {
+			$filtered = apply_filters( 'mad4b/activation_policy/toggles', $merged );
+			if ( is_array( $filtered ) ) {
+				foreach ( self::DEFAULT_TOGGLES as $k => $default ) {
+					if ( array_key_exists( $k, $filtered ) ) {
+						$merged[ $k ] = (bool) $filtered[ $k ];
+					}
+				}
+			}
+		}
+		// Hard-locked non-overridable guardrails.
+		$merged['allow_production_write'] = false;
+		return $merged;
+	}
+
+	public static function detect_environment() {
+		if ( function_exists( 'wp_get_environment_type' ) ) {
+			$env = strtolower( trim( (string) wp_get_environment_type() ) );
+			if ( $env !== '' ) {
+				return $env;
+			}
+		}
+		return 'production';
+	}
+
+	public static function is_production_environment() {
+		$env = self::detect_environment();
+		return ! in_array( $env, array( 'staging', 'development', 'local' ), true );
+	}
+
+	public static function staging_remediation_allowed() {
+		if ( self::is_production_environment() ) {
+			return false;
+		}
+		$toggles = self::get_toggles();
+		return ! empty( $toggles['enable_staging_remediation'] );
+	}
+
+	/**
+	 * Compare a current snapshot against a baseline snapshot.
+	 *
+	 * @param array<string,mixed> $current
+	 * @param array<string,mixed> $baseline
+	 * @return array<string,mixed>
+	 */
+	public static function diff_snapshots( $current, $baseline ) {
+		$opt_drift = array();
+		$cur_opts  = isset( $current['options'] ) && is_array( $current['options'] ) ? $current['options'] : array();
+		$base_opts = isset( $baseline['options'] ) && is_array( $baseline['options'] ) ? $baseline['options'] : array();
+		$keys      = array_unique( array_merge( array_keys( $cur_opts ), array_keys( $base_opts ) ) );
+		sort( $keys );
+		foreach ( $keys as $k ) {
+			$c_sha = (string) ( $cur_opts[ $k ]['sha256'] ?? '' );
+			$b_sha = (string) ( $base_opts[ $k ]['sha256'] ?? '' );
+			if ( $c_sha !== $b_sha ) {
+				$opt_drift[] = array(
+					'key'             => $k,
+					'status'          => ! isset( $cur_opts[ $k ]['present'] ) || ! $cur_opts[ $k ]['present'] ? 'missing' : 'changed',
+					'expected_sha256' => $c_sha,
+					'target_sha256'   => $b_sha,
+				);
+			}
+		}
+
+		$cur_svc  = array_map( 'strval', (array) ( $current['disabled_services'] ?? array() ) );
+		$base_svc = array_map( 'strval', (array) ( $baseline['disabled_services'] ?? array() ) );
+		$cur_dst  = array_map( 'strval', (array) ( $current['disabled_destinations'] ?? array() ) );
+		$base_dst = array_map( 'strval', (array) ( $baseline['disabled_destinations'] ?? array() ) );
+
+		$regressed = array();
+		$cur_g     = (array) ( $current['render_guards'] ?? array() );
+		$base_g    = (array) ( $baseline['render_guards'] ?? array() );
+		foreach ( $base_g as $gk => $gv ) {
+			if ( $gv && empty( $cur_g[ $gk ] ) ) {
+				$regressed[] = (string) $gk;
+			}
+		}
+
+		$svc_added   = array_values( array_diff( $cur_svc, $base_svc ) );
+		$svc_removed = array_values( array_diff( $base_svc, $cur_svc ) );
+		$dst_added   = array_values( array_diff( $cur_dst, $base_dst ) );
+		$dst_removed = array_values( array_diff( $base_dst, $cur_dst ) );
+		$drift_count = count( $opt_drift ) + count( $svc_added ) + count( $svc_removed ) + count( $dst_added ) + count( $dst_removed ) + count( $regressed );
+
+		return array(
+			'has_drift'             => $drift_count > 0,
+			'drift_count'           => $drift_count,
+			'option_drift'          => $opt_drift,
+			'disabled_services'     => array( 'added' => $svc_added, 'removed' => $svc_removed ),
+			'disabled_destinations' => array( 'added' => $dst_added, 'removed' => $dst_removed ),
+			'regressed_guards'      => $regressed,
+		);
+	}
+
+	/**
+	 * Build a fail-closed, Staging-only CAS dry-run remediation plan.
+	 *
+	 * @param array<string,mixed> $diff
+	 * @return array<string,mixed>
+	 */
+	public static function build_remediation_plan( $diff ) {
+		$is_prod = self::is_production_environment();
+		$allowed = self::staging_remediation_allowed();
+		$reason  = '';
+		if ( $is_prod ) {
+			$reason = 'production_denied';
+		} elseif ( ! $allowed ) {
+			$reason = 'staging_remediation_toggle_disabled';
+		}
+
+		$actions = array();
+		foreach ( (array) ( $diff['option_drift'] ?? array() ) as $item ) {
+			$actions[] = array(
+				'action'          => 'cas_sync_option',
+				'key'             => (string) ( $item['key'] ?? '' ),
+				'expected_sha256' => (string) ( $item['expected_sha256'] ?? '' ),
+				'target_sha256'   => (string) ( $item['target_sha256'] ?? '' ),
+				'requires_cas'    => true,
+			);
+		}
+
+		return array(
+			'mode'                       => 'dry_run',
+			'production_policy'          => 'deny',
+			'owner_attestation_required' => true,
+			'environment'                => self::detect_environment(),
+			'apply_allowed'              => $allowed,
+			'blocked_reason'             => $reason,
+			'actions_count'              => count( $actions ),
+			'actions'                    => $actions,
+		);
+	}
+
+	public static function rest_diff( $request = null ) {
+		$baseline = array();
+		if ( is_object( $request ) && method_exists( $request, 'get_json_params' ) ) {
+			$json = $request->get_json_params();
+			if ( is_array( $json ) && isset( $json['baseline'] ) && is_array( $json['baseline'] ) ) {
+				$baseline = $json['baseline'];
+			} elseif ( is_array( $json ) ) {
+				$baseline = $json;
+			}
+		}
+		$current = self::build_snapshot();
+		$diff    = self::diff_snapshots( $current, $baseline );
+		$payload = array(
+			'contract' => 'mad4b.activation-policy-diff.v1',
+			'diff'     => $diff,
+			'plan'     => self::build_remediation_plan( $diff ),
+		);
+		return function_exists( 'rest_ensure_response' ) ? rest_ensure_response( $payload ) : $payload;
+	}
+
+	/**
+	 * WP-CLI: wp mad4b activation-policy audit [--severity=...] [--surface=...]
+	 */
+	public function audit( $args = array(), $assoc_args = array() ) {
+		$snap = self::build_snapshot( is_array( $assoc_args ) ? $assoc_args : array() );
+		if ( class_exists( 'WP_CLI' ) ) {
+			WP_CLI::line( function_exists( 'wp_json_encode' ) ? wp_json_encode( $snap ) : json_encode( $snap ) );
+		}
+	}
+
+	/**
+	 * WP-CLI: wp mad4b activation-policy diff <baseline.json>
+	 */
+	public function diff( $args = array() ) {
+		$file = isset( $args[0] ) ? (string) $args[0] : '';
+		if ( $file === '' || ! is_readable( $file ) ) {
+			if ( class_exists( 'WP_CLI' ) ) {
+				WP_CLI::error( 'Missing or unreadable baseline JSON file.' );
+			}
+			return;
+		}
+		$baseline = json_decode( (string) file_get_contents( $file ), true );
+		if ( ! is_array( $baseline ) ) {
+			if ( class_exists( 'WP_CLI' ) ) {
+				WP_CLI::error( 'Invalid baseline JSON.' );
+			}
+			return;
+		}
+		$diff    = self::diff_snapshots( self::build_snapshot(), $baseline );
+		$payload = array(
+			'contract' => 'mad4b.activation-policy-diff.v1',
+			'diff'     => $diff,
+			'plan'     => self::build_remediation_plan( $diff ),
+		);
+		if ( class_exists( 'WP_CLI' ) ) {
+			WP_CLI::line( function_exists( 'wp_json_encode' ) ? wp_json_encode( $payload ) : json_encode( $payload ) );
+		}
 	}
 }
