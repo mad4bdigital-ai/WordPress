@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts',static function (): void {
     if (is_admin()) return;
     $relative='assets/mad4b-scrolltop-hero-parity.css';
-    $file=WPMU_PLUGIN_DIR.'/'.$relative;
+    $file=is_readable(__DIR__.'/'.$relative)?__DIR__.'/'.$relative:(WPMU_PLUGIN_DIR.'/'.$relative);
     if (!is_readable($file)) return;
     wp_enqueue_style(
         'mad4b-scrolltop-hero-parity',

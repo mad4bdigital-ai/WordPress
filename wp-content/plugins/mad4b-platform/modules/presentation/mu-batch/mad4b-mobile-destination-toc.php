@@ -7,8 +7,7 @@
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', static function (): void {
     if (is_admin() || !is_tax('destinations')) return;
-    $root = WPMU_PLUGIN_DIR . '/assets/';
-    $base = content_url('mu-plugins/assets/');
+    $l = __DIR__ . '/assets/';$root = is_dir($l) ? $l : (WPMU_PLUGIN_DIR . '/assets/');$base = is_dir($l) ? plugins_url('assets/', __FILE__) : content_url('mu-plugins/assets/');
     $css = $root . 'mad4b-mobile-destination-toc.css';
     $js = $root . 'mad4b-mobile-destination-toc.js';
     if (is_readable($css)) wp_enqueue_style('mad4b-mobile-destination-toc', $base . basename($css), [], (string)filemtime($css));

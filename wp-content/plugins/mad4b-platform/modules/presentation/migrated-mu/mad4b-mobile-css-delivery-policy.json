@@ -1,0 +1,12 @@
+{
+  "contract": "mad4b.mobile-css-delivery.v1",
+  "site_host": "wayfatours.com",
+  "enabled": true,
+  "mode": "critical_first_inline_async",
+  "scope": "verified_mobile_css_manifest",
+  "single_css_owner": true,
+  "default_when_missing_verified_critical": "native_stylesheet",
+  "mobile_detection": "MAD4B_TRUSTED_DEVICE_CLASS",
+  "language_scope": "inherited_from_verified_manifest",
+  "cache_scope": "existing_company_device_and_url_vary"
+}

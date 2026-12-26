@@ -63,8 +63,7 @@ add_filter('body_class',static function(array $classes):array {
 function company_brand_presentation_enqueue(): void {
     $context=company_brand_presentation_context();
     if(empty($context['enabled']))return;
-    $file=WPMU_PLUGIN_DIR.'/assets/company-brand-presentation.css';
-    wp_enqueue_style('company-brand-presentation',plugins_url('assets/company-brand-presentation.css',(WPMU_PLUGIN_DIR.'/company-brand-presentation.php')),[],is_file($file)?(string)filemtime($file):'1');
+    $l=__DIR__.'/assets/company-brand-presentation.css';$file=is_file($l)?$l:(WPMU_PLUGIN_DIR.'/assets/company-brand-presentation.css');$u=is_file($l)?plugins_url('assets/company-brand-presentation.css',__FILE__):plugins_url('assets/company-brand-presentation.css',(WPMU_PLUGIN_DIR.'/company-brand-presentation.php'));wp_enqueue_style('company-brand-presentation',$u,[],is_file($file)?(string)filemtime($file):'1');
     $css=company_brand_presentation_css($context);
     if($css!=='')wp_add_inline_style('company-brand-presentation',$css);
 }
