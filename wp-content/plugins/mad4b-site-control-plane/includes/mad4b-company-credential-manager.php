@@ -15,7 +15,7 @@ final class MAD4B_Company_Credential_Manager {
     const MAX=300;
 
     public static function boot():void {
-        add_action('admin_menu',[__CLASS__,'menu'],93);
+        MAD4B_SCP_Admin_Route_Registry::schedule_submenu([__CLASS__,'menu'],93);
         add_action('rest_api_init',[__CLASS__,'routes']);
         add_action('wp_abilities_api_init',[__CLASS__,'abilities'],58);
         add_action('admin_post_mad4b_company_credential_intent',[__CLASS__,'handle_intent']);
@@ -477,8 +477,12 @@ final class MAD4B_Company_Credential_Manager {
     }
     public static function menu():void {
         if(!self::central())return;
-        add_submenu_page('mad4b-control-plane','Company Credentials','Company Credentials',self::CAP,self::MENU,[__CLASS__,'render']);
-        add_submenu_page('mad4b-company','Company Credentials','Company Credentials',self::CAP,'mad4b-company-credential-hub',[__CLASS__,'render']);
+        if(class_exists('MAD4B_SCP_Admin_Route_Registry',false)){
+            MAD4B_SCP_Admin_Route_Registry::register('mad4b-company-credentials','manage_options');
+            MAD4B_SCP_Admin_Route_Registry::register('mad4b-company-credential-hub','manage_options');
+        }
+        add_submenu_page('mad4b-control-plane','Company Credentials','Company Credentials','manage_options','mad4b-company-credentials',[__CLASS__,'render']);
+        add_submenu_page('mad4b-company','Company Credentials','Company Credentials','manage_options','mad4b-company-credential-hub',[__CLASS__,'render']);
     }
     public static function handle_intent():void {
         if(!self::can())wp_die('Forbidden',403);

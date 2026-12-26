@@ -209,8 +209,8 @@ final class MAD4B_Company_Adaptive_Controls {
         return $providers;
     }
     public static function menu(): void {
+        if (class_exists('MAD4B_SCP_Admin_Route_Registry', false) && !MAD4B_SCP_Admin_Route_Registry::register('mad4b-company-adaptive-controls','manage_options')) return;
         add_submenu_page('mad4b-company','MAD4B Company Controls','Adaptive Controls','manage_options','mad4b-company-adaptive-controls',[self::class,'page']);
-        add_submenu_page('options-general.php','MAD4B Company Controls','MAD4B Company Controls','manage_options','mad4b-company-adaptive-controls',[self::class,'page']);
     }
     private static function select(string $field,array $choices,string $selected): void {
         echo '<select name="policy['.esc_attr($field).']" id="'.esc_attr($field).'">';
@@ -308,7 +308,9 @@ final class MAD4B_Company_Adaptive_Controls {
         add_filter('jet-engine/listing/grid/is_lazy_load',[self::class,'preserve_parent_context'],999,2);
         add_filter('jet-engine/listing/grid/lazy-load/options',[self::class,'offset'],90,2);
         add_filter('mad4b_company_reconcile_component_readiness',[self::class,'readiness'],35,1);
-        add_action('admin_menu',[self::class,'menu'],96);
+        if (class_exists('MAD4B_SCP_Admin_Route_Registry', false)) {
+            MAD4B_SCP_Admin_Route_Registry::schedule_submenu([self::class,'menu'],96);
+        }
         add_action('admin_post_mad4b_company_adaptive_save',[self::class,'save_company']);
         add_action('add_meta_boxes',[self::class,'meta_box']);
         add_action('save_post',[self::class,'save_post'],20,1);

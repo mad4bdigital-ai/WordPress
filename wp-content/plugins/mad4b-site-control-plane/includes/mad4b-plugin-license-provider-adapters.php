@@ -260,6 +260,7 @@ final class MAD4B_Plugin_License_Provider_Adapters {
     public static function menu():void {
         if(!class_exists('MAD4B_Company_Credential_Manager') ||
            !MAD4B_Company_Credential_Manager::central())return;
+        if (class_exists('MAD4B_SCP_Admin_Route_Registry', false) && !MAD4B_SCP_Admin_Route_Registry::register('mad4b-plugin-license-readiness','manage_options')) return;
         add_submenu_page('mad4b-company-credentials', 'Plugin License Readiness',
             'Plugin License Readiness','manage_options','mad4b-plugin-license-readiness',
             [__CLASS__,'render_readiness']);
@@ -614,6 +615,8 @@ add_filter('mad4b/company_credentials/local_adapter_qualification',[
     'MAD4B_Plugin_License_Provider_Adapters','extend_qualification'],25);
 
 add_action('wp_abilities_api_init',['MAD4B_Plugin_License_Provider_Adapters','readiness_ability'],68);
-add_action('admin_menu',['MAD4B_Plugin_License_Provider_Adapters','menu'],94);
+if (class_exists('MAD4B_SCP_Admin_Route_Registry', false)) {
+    MAD4B_SCP_Admin_Route_Registry::schedule_submenu(['MAD4B_Plugin_License_Provider_Adapters','menu'],94);
+}
 add_action('admin_post_mad4b_plugin_license_transfer_request',['MAD4B_Plugin_License_Provider_Adapters','handle_transfer_request']);
 add_action('admin_post_mad4b_plugin_remote_activation_preflight',['MAD4B_Plugin_License_Provider_Adapters','handle_remote_activation_preflight']);

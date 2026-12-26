@@ -350,6 +350,7 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
     }
     public static function menu():void {
         if(!self::company())return;
+        if (class_exists('MAD4B_SCP_Admin_Route_Registry', false) && !MAD4B_SCP_Admin_Route_Registry::register(self::PAGE,'manage_options')) return;
         add_submenu_page('mad4b-company-managed-credentials',
             'Plugin License Activation','Plugin License Activation','manage_options',self::PAGE,[__CLASS__,'render']);
     }
@@ -430,7 +431,9 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
         echo '</tbody></table><p>Fluent Forms activation uses its installed licensing API, vendor verification and native storage. Other providers use their own vendor-supported activation interfaces; no plugin is marked active by MAD4B alone.</p></div>';
     }
 }
-add_action('admin_menu',['MAD4B_Company_Native_Plugin_License_Activation','menu'],97);
+if (class_exists('MAD4B_SCP_Admin_Route_Registry', false)) {
+    MAD4B_SCP_Admin_Route_Registry::schedule_submenu(['MAD4B_Company_Native_Plugin_License_Activation','menu'],97);
+}
 add_action('admin_post_mad4b_fluent_forms_native_activation',
     ['MAD4B_Company_Native_Plugin_License_Activation','process']);
 add_action('admin_post_mad4b_wp_all_native_activation',
