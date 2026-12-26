@@ -316,7 +316,7 @@ final class MAD4B_Company_Native_Plugin_License_Activation {
     /** Ephemeral proof displayed once to the same authenticated admin.
      * A ?result=vendor_activated URL alone must never render success.
      */
-    private static function redirect_result(string $provider,array|WP_Error $result):void {
+    private static function redirect_result(string $provider,$result):void {
         $code=is_wp_error($result)?$result->get_error_code():(string)$result['result'];
         $state=sanitize_key($code);
         $token=wp_generate_password(32,false,false);
