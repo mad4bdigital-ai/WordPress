@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.20.3
+ * Version: 1.20.4
  */
 defined('ABSPATH') || exit;
 
@@ -572,7 +572,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * ReferenceError: elementorProFrontend is not defined).
          */
         public static function normalize_elementor_pro_defer_order(string $html): string {
-            if (!preg_match('/<script\b[^>]*\bid\s*=\s*["\']elementor-pro-frontend-js["\'][^>]*\bdefer\b[^>]*>/i', $html)) {
+            if (!preg_match('/<script\b(?=[^>]*\bid\s*=\s*["\']elementor-pro-frontend-js["\'])(?=[^>]*\bdefer\b)[^>]*>/i', $html)) {
                 return $html;
             }
             return (string) preg_replace_callback(
