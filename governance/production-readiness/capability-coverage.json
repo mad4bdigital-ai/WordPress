@@ -38863,6 +38863,99 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Extends read-only readiness scanning discovery to collect optional DFSB publication and field-completion opportunity alerts under existing AI/localization/provider controls; safe no-op when DFSB class is absent.",
       "review_rationale": "Exact-source review for read-only discovery integration with MAD4B_SCP_DFSB_Publication_Alerts::discover (8 lines, 897 total <= 900 budget, zero writes); verified by test_content_readiness_trait_parity.py. CI source review only."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "d4948add6356197da76499676c9b48dc1003135e",
+      "prior_source_blob_sha": "37ed283d686e0110f645b4e5a14304a0f98e2002",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "SECURITY-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover version-only release marker bump 0.4.204 to 0.4.213.",
+      "review_rationale": "CI-only version bump 0.4.204 to 0.4.213 (header Version and MAD4B_SCP_VERSION constant only)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php",
+      "source_blob_sha": "b039b513e5f592c2b0c169f3540aadf8ffca50ca",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Small admin UI presentation update (3 lines changed vs archival ancestor) under existing governance/platform controls.",
+      "review_rationale": "CI-only exact-source review for admin experience UI refinement; no write/auth boundary changes."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/admin-workspace.css",
+      "source_blob_sha": "c50664d287b1c26a090965c3e908411605d7e61b",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Static admin CSS styling addition (30 lines vs archival ancestor) with zero runtime execution authority.",
+      "review_rationale": "CI-only exact-source review for admin-workspace.css styling updates."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/MAD4B-RUNTIME-BUILD.txt",
+      "source_blob_sha": "fb78c510eeafe0398532d60aa8055d14750429e1",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Release build marker text update (release=0.4.213) matching plugin version header.",
+      "review_rationale": "CI-only exact-source review for 1-line release=0.4.213 build evidence marker."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/README.md",
+      "source_blob_sha": "40a0c241a1fa9e4596e49321d954bac1d4aea6c8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01"
+      ],
+      "regression_tests": [
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Documentation-only README update (15 insertions, 1 deletion) with zero executable impact.",
+      "review_rationale": "CI-only exact-source review for README.md documentation update."
     }
   ],
   "code_change_rules": {
