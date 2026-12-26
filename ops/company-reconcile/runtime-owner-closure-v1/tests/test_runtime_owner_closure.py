@@ -425,7 +425,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             if re.fullmatch(r'wp-content/plugins/mad4b-jetengine/modules/[^/]+/module.php',p))
         self.assertEqual(historical_modules,['functional-modes','hub'])
         self.assertEqual([m.parent.name for m in modules],
-                         ['field-edit','functional-modes','hub','term-image-css-bridge'])
+                         ['field-edit','functional-modes','hub','metakey-alias-compat','term-image-css-bridge'])
         self.assertTrue((JET/'core/class-mad4b-jetengine-core.php').is_file())
         self.assertTrue((JET/'modules/functional-modes/class-pricing-workspace.php').is_file())
         self.assertIn("glob($root . '/*/module.php')",

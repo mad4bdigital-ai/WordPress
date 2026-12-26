@@ -8,6 +8,7 @@
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Dynamic_Dimensions_V1', false)) {
 final class MAD4B_Dynamic_Dimensions_V1 {
+    const LEGACY_SHARED_ROWS_OPTION = 'etg-dynamic-pricing-controls_shared_package_pricing_rows';
     const OPTION = 'mad4b_dynamic_dimension_markup_v1';
     const VERSION = 'mad4b.dynamic-dimensions.v1';
 
@@ -278,7 +279,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 if ($ptid > 0) $pkg_markup[$ptid] = round((float)($r['increase_percent'] ?? 0), 2);
             }
         } else {
-            foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', []) as $r) {
+            foreach ((array)get_option(self::LEGACY_SHARED_ROWS_OPTION, []) as $r) {
                 if (!is_array($r) || empty($r['enabled'])) continue;
                 $ptid = (int)($r['package_term_id'] ?? 0);
                 if ($ptid > 0) $pkg_markup[$ptid] = round((float)($r['percent'] ?? 100) - 100.0, 2);
@@ -612,7 +613,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                             'enabled' => !empty($opt['package_rules'][$pidx]['enabled']) ? '1' : '',
                         ];
                     }
-                    $leg = get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', []);
+                    $leg = get_option(self::LEGACY_SHARED_ROWS_OPTION, []);
                     if (is_array($leg)) {
                         foreach ($leg as $li => $lr) {
                             $ltid = (int)($lr['package_term_id'] ?? 0);
@@ -621,7 +622,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                                 $leg[$li]['enabled'] = $mirror_map[$ltid]['enabled'];
                             }
                         }
-                        update_option('etg-dynamic-pricing-controls_shared_package_pricing_rows', $leg, false);
+                        update_option(self::LEGACY_SHARED_ROWS_OPTION, $leg, false);
                     }
                 }
                 $in_prio = isset($_POST['dd_priority']) && is_array($_POST['dd_priority']) ? wp_unslash($_POST['dd_priority']) : [];
@@ -747,7 +748,7 @@ final class MAD4B_Dynamic_Dimensions_V1 {
                 if (!empty($r['enabled'])) $pkg_grouped[$gkey]['enabled'] = true;
             }
         } else {
-            foreach ((array)get_option('etg-dynamic-pricing-controls_shared_package_pricing_rows',[]) as $r) {
+            foreach ((array)get_option(self::LEGACY_SHARED_ROWS_OPTION,[]) as $r) {
                 if (!is_array($r) || empty($r['enabled'])) continue;
                 $tid = (int)($r['package_term_id'] ?? 0);
                 if ($tid <= 0) continue;
