@@ -2890,6 +2890,9 @@
       ],
       "status": "reviewed_for_ci_only",
       "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
       ],
@@ -2899,8 +2902,7 @@
       "new_control_ids": [],
       "production_authorized": false,
       "live_evidence_required": true,
-      "coverage_reuse_rationale": "Existing WordPress Policy/Site Profile user admission, MCP identity and established execution fence apply. This new metadata-only Local pilot never grants OAuth, new provider authority or native write replay. Extra environments need separate certification.",
-      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0"
+      "coverage_reuse_rationale": "Existing WordPress Policy/Site Profile user admission, MCP identity and established execution fence apply. This new metadata-only Local pilot never grants OAuth, new provider authority or native write replay. Extra environments need separate certification."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-interaction-broker.php",
