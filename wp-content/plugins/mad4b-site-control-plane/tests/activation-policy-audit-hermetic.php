@@ -1,0 +1,65 @@
+<?php
+define( 'ABSPATH', __DIR__ );
+
+$GLOBALS['mock_options'] = array(
+	'service-activation' => array(
+		'tours'          => '1',
+		'extra_services' => '0',
+		'transfers'      => 'off',
+		'visas'          => false,
+	),
+	'destination-activation' => array(
+		'egypt'  => true,
+		'jordan' => 'disabled',
+	),
+	'dynamic-pricing-controls' => array(
+		'mode' => 'tiered',
+	),
+	'look-and-feel' => array(
+		'header_style' => 'minimal',
+	),
+);
+
+function get_option( $key, $default = false ) {
+	return array_key_exists( $key, $GLOBALS['mock_options'] ) ? $GLOBALS['mock_options'][ $key ] : $default;
+}
+function current_user_can( $cap ) { return true; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
+function jet_engine() {
+	return (object) array(
+		'options_pages' => new class {
+			public function get_items() {
+				return array(
+					array( 'id' => 1, 'slug' => 'service-activation', 'labels' => array( 'name' => 'Service Activation' ) ),
+					array( 'id' => 2, 'slug' => 'destination-activation', 'labels' => array( 'name' => 'Destination Activation' ) ),
+					array( 'id' => 3, 'slug' => 'dynamic-pricing-controls', 'labels' => array( 'name' => 'Dynamic Pricing Controls' ) ),
+				);
+			}
+		},
+	);
+}
+
+require_once __DIR__ . '/../includes/class-mad4b-scp-activation-policy-audit.php';
+
+$snap = MAD4B_SCP_Activation_Policy_Audit::build_snapshot();
+if ( $snap['contract'] !== 'mad4b.activation-policy-audit.v1' || $snap['authorizing'] !== false || $snap['read_only'] !== true ) {
+	fwrite( STDERR, "FAIL contract/authority\n" );
+	exit( 1 );
+}
+if ( $snap['disabled_services'] !== array( 'extra_services', 'transfers', 'visas' ) ) {
+	fwrite( STDERR, 'FAIL disabled_services: ' . json_encode( $snap['disabled_services'] ) . "\n" );
+	exit( 1 );
+}
+if ( $snap['disabled_destinations'] !== array( 'jordan' ) ) {
+	fwrite( STDERR, 'FAIL disabled_destinations: ' . json_encode( $snap['disabled_destinations'] ) . "\n" );
+	exit( 1 );
+}
+if ( $snap['jetengine_pages_count'] !== 3 ) {
+	fwrite( STDERR, "FAIL jetengine_pages_count\n" );
+	exit( 1 );
+}
+if ( empty( $snap['warnings'] ) ) {
+	fwrite( STDERR, "FAIL expected guard warning when render guards absent\n" );
+	exit( 1 );
+}
+echo "PASS activation-policy-audit-hermetic (5 assertions)\n";
