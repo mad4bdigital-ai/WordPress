@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Tour Order Amendments and Balance (Native Woo)
  * Description: Adds commercial line items and safe balance requests to paid travel orders without rewriting captured Stripe receipts.
- * Version: 0.1.1
+ * Version: 0.1.2
  */
 defined('ABSPATH') || exit;
 
@@ -37,6 +37,10 @@ final class MAD4B_Trip_Order_Amendments_V1 {
         $advance=$order->get_meta('_request_advance_money',true);
         return is_array($advance)&&isset($advance['reference_amount']);
     }
+    public static function canAccessOrder(int $id):bool {
+        return $id>0 && is_user_logged_in() &&
+            current_user_can('manage_woocommerce') && current_user_can('edit_post',$id);
+    }
     private static function canEdit():bool {
         return current_user_can('manage_woocommerce') &&
                current_user_can('commerce_manage_pricing');
@@ -50,11 +54,14 @@ final class MAD4B_Trip_Order_Amendments_V1 {
           'Trip invoice adjustments & remaining balance',
           [self::class,'renderBox'],$screen,'normal','high');
     }
-    private static function children(WC_Order $parent):array {
-        $orders=wc_get_orders(['type'=>'shop_order','limit'=>-1,
-            'meta_key'=>self::PARENT,'meta_value'=>(string)$parent->get_id(),
-            'orderby'=>'date','order'=>'ASC']);
-        return is_array($orders)?$orders:[];
+    private static function children(WC_Order $parent):array|WP_Error {
+        $args=['type'=>'shop_order','limit'=>-1,'orderby'=>'date','order'=>'ASC'];
+        $hpos=class_exists('Automattic\WooCommerce\Utilities\OrderUtil') &&
+            \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+        if($hpos)$args['meta_query']=[['key'=>self::PARENT,'value'=>(string)$parent->get_id(),'compare'=>'=']];
+        else {$args['meta_key']=self::PARENT;$args['meta_value']=(string)$parent->get_id();}
+        $orders=wc_get_orders($args);
+        return is_array($orders)?$orders:new WP_Error('trip_balance_child_query_failed');
     }
     private static function charged(WC_Order $o):float {
         // Verified Woo money only; never count an unpaid or cancelled order.
@@ -114,8 +121,17 @@ final class MAD4B_Trip_Order_Amendments_V1 {
         $gross=round($base+$extrasGross,2);
         $paidOriginal=self::charged($order);
         $children=self::children($order);
+        if(is_wp_error($children))return $children;
+        $seen=[];
         $collected=$paidOriginal;$pending=[];$history=[];
         foreach($children as $child){
+            if(!$child instanceof WC_Order || $child->get_id()===$order->get_id() ||
+               (int)$child->get_meta(self::PARENT,true)!==$order->get_id() ||
+               isset($seen[$child->get_id()]) ||
+               $child->get_created_via()!=='mad4b_trip_balance_v1' ||
+               $child->get_currency()!==$order->get_currency())
+                return new WP_Error('trip_balance_child_identity_or_currency_conflict');
+            $seen[$child->get_id()]=true;
             $received=self::charged($child);
             $collected+=$received;
             $history[]=['id'=>$child->get_id(),'status'=>$child->get_status(),
@@ -177,9 +193,11 @@ final class MAD4B_Trip_Order_Amendments_V1 {
     }
     public static function renderBox($object):void {
         $order=$object instanceof WC_Order?$object:(($object instanceof WP_Post)?wc_get_order($object->ID):null);
+        if(!$order instanceof WC_Order || !self::canAccessOrder($order->get_id()))return;
         if(!self::eligible($order)){echo '<p>Only signed travel request orders are supported.</p>';return;}
         $state=self::statement($order);
         if(is_wp_error($state)){echo '<p>'.esc_html($state->get_error_code()).'</p>';return;}
+        if(!self::canAccessStatement($state))return;
         $id=$order->get_id();$cur=$state['currency'];
         $currency=static fn($n)=>self::fmt($n,$cur);
         $url=admin_url('admin-post.php');$nonce=wp_create_nonce('mad4b_trip_amend_'.$id);
@@ -322,16 +340,42 @@ final class MAD4B_Trip_Order_Amendments_V1 {
         return isset($_POST[$key])&&is_scalar($_POST[$key])?
             sanitize_text_field(wp_unslash((string)$_POST[$key])):'';
     }
+    public static function canAccessStatement(array $state):bool {
+        foreach((array)($state['children']??[]) as $child)
+            if(!self::canAccessOrder((int)($child['id']??0)))return false;
+        return self::canAccessOrder((int)($state['order']??0));
+    }
     public static function handle():void {
-        if(!self::canEdit())wp_die('No financial editing permission',403);
+        if(!self::canEdit())wp_die('No financial editing permission','Denied',['response'=>403]);
         $id=absint(self::readInput('order_id'));
-        $order=wc_get_order($id);
-        if(!self::eligible($order))wp_die('Not an eligible travel order',422);
+        if(!self::canAccessOrder($id))wp_die('Order scope denied','Denied',['response'=>403]);
         check_admin_referer('mad4b_trip_amend_'.$id);
+        global $wpdb;
+        $lock='mad4b_trip_statement_'.substr(hash('sha256',$wpdb->prefix.':'.$id),0,40);
+        if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$lock))!=='1')
+            wp_die('Commercial statement is being updated; reload before retrying','Conflict',['response'=>409]);
+        // Existing redirect and wp_die paths can exit; release on shutdown as well.
+        $released=false;
+        $release=static function()use($wpdb,$lock,&$released){
+            if(!$released){$released=true;$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
+        };
+        register_shutdown_function($release);
+        try {self::handleLocked($id);} finally {$release();}
+    }
+    private static function handleLocked(int $id):void {
+        $order=wc_get_order($id);
+        if($order instanceof WC_Order)$order->read_meta_data(true);
+        if(!self::eligible($order))wp_die('Not an eligible travel order',422);
         if($order->has_status(['refunded','cancelled','failed']))wp_die('Closed orders cannot be amended',422);
         $state=self::statement($order);
         if(is_wp_error($state))wp_die('Unable to verify existing payment state',422);
-        if((int)self::readInput('revision')!==$state['revision'])wp_die('Commercial statement changed; reload the order',409);
+        if(!self::canAccessStatement($state))
+            wp_die('Linked order scope denied','Denied',['response'=>403]);
+        $revision=self::readInput('revision');
+        if(!preg_match('/^(0|[1-9][0-9]*)$/D',$revision) ||
+           filter_var($revision,FILTER_VALIDATE_INT)===false ||
+           (int)$revision!==$state['revision'] || (int)$revision===PHP_INT_MAX)
+            wp_die('Commercial statement changed; reload the order','Conflict',['response'=>409]);
         $op=self::readInput('operation');
         if($op==='send_invoice'){
             self::sendInvoice($order,$state);return;
@@ -418,7 +462,16 @@ final class MAD4B_Trip_Order_Amendments_V1 {
             self::issueInvoice($order,$state);return;
         }else wp_die('Unknown commercial operation',400);
         $order->update_meta_data(self::REV,$state['revision']+1);
-        $order->save();
+        $expected=[];
+        foreach([self::BASE,self::ITEMS,self::AGREED,self::REV] as $key)
+            $expected[$key]=$order->get_meta($key,true);
+        $order->save_meta_data();
+        $order->read_meta_data(true);
+        foreach($expected as $key=>$value){
+            $actual=$order->get_meta($key,true);
+            if($key===self::REV ? (string)$actual!==(string)$value : $actual!==$value)
+                wp_die('Commercial statement persistence could not be verified','Conflict',['response'=>409]);
+        }
         $order->add_order_note('MAD4B trip commercial statement revised by authorized administrator; original payment receipt was not modified.',false);
         self::notice($order,'statement_saved');
     }
@@ -446,6 +499,8 @@ final class MAD4B_Trip_Order_Amendments_V1 {
      * actual collection action. Never posts an order or sends mail here.
      */
     public static function planInvoice(WC_Order $parent,array $s):WC_Order|\WP_Error {
+        if($parent->get_meta('_commerce_composition_execution_gate',true)==='required')
+            return new WP_Error('native_commercial_execution_gate_required');
         if(!self::eligible($parent) || !$s['agreed'] || $s['due']<=0 || !$s['original_paid'])
             return new WP_Error('trip_balance_not_ready');
         $id=$parent->get_id();
@@ -571,7 +626,8 @@ final class MAD4B_Trip_Order_Amendments_V1 {
     private static function sendInvoice(WC_Order $parent,array $state):void {
         if(!self::canEdit()||!$state['pending'])wp_die('No pending balance invoice',422);
         $target=absint(self::readInput('invoice_id'));
-        if(!in_array($target,$state['pending'],true))wp_die('Invoice does not belong to this request',403);
+        if(!in_array($target,$state['pending'],true)||!self::canAccessOrder($target))
+            wp_die('Invoice does not belong to this request or scope','Denied',['response'=>403]);
         $child=wc_get_order($target);
         if(!$child||!$child->has_status('pending')||
             (string)$child->get_meta(self::PARENT)!==(string)$parent->get_id())wp_die('Invalid unpaid invoice',422);
@@ -621,6 +677,8 @@ final class MAD4B_Trip_Order_Amendments_V1 {
         $parent=wc_get_order($parentId);
         if(!self::eligible($parent)||$parent->has_status(['refunded','cancelled','failed']))
             return new WP_Error('original_travel_request_unavailable');
+        if($parent->get_meta('_commerce_composition_execution_gate',true)==='required')
+            return new WP_Error('native_commercial_execution_gate_required');
         if(!$child->needs_payment() || !$child->has_status(['pending','failed']))
             return new WP_Error('balance_invoice_not_payable');
         if($child->get_currency()!==$parent->get_currency())
