@@ -72,7 +72,7 @@ echo "PASS site-promotion-controller-hermetic (4 cases)\n";
 // 5. Hostinger ETG staging -> production path & URL relocation plan
 $p5 = MAD4B_SCP_Site_Promotion_Controller::build_plan( array(
 	'environment' => 'staging',
-	'candidate'   => 'cand-etg-20261226',
+	'candidate'   => 'cand-site-20261226',
 	'build'       => 'build-e3e974a88c',
 	'source_url'  => 'https://staging.egypttourgates.com/',
 	'target_url'  => 'https://egypttourgates.com/',
@@ -87,7 +87,7 @@ assert_true( 4 === count( $p5['checks']['relocation']['dry_run_commands'] ), 'ex
 // 6. Identical source/target URL or path -> blocked
 $p6 = MAD4B_SCP_Site_Promotion_Controller::build_plan( array(
 	'environment' => 'staging',
-	'candidate'   => 'cand-etg-20261226',
+	'candidate'   => 'cand-site-20261226',
 	'build'       => 'build-e3e974a88c',
 	'source_url'  => 'https://staging.egypttourgates.com',
 	'target_url'  => 'https://staging.egypttourgates.com',
