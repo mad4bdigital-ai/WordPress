@@ -36,8 +36,10 @@ final class MAD4B_Mobile_CSS_Inline_Contract_V1 {
         return self::policy() !== []
             && (string) ($_SERVER['MAD4B_TRUSTED_DEVICE_CLASS'] ?? '') === 'mobile'
             && (string) get_option('mad4b_perf_critical_css_v1', 'off') === 'on'
-            && (string) get_option('litespeed.conf.optm-css_async', '0') !== '1'
-            && (string) get_option('litespeed.conf.optm-ucss', '0') !== '1';
+            && (!defined('LSCWP_V') || (
+                (string) get_option('litespeed.conf.optm-css_async', '0') !== '1'
+                && (string) get_option('litespeed.conf.optm-ucss', '0') !== '1'
+            ));
     }
 
     public static function inline_loader(string $id): string {

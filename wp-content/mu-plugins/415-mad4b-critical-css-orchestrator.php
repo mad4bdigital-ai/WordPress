@@ -23,7 +23,7 @@ final class MAD4B_Verified_Critical_CSS_V1 {
                 && ( !class_exists('MAD4B_Public_Cookie_Cache_Contract_V1',false)
                     || !MAD4B_Public_Cookie_Cache_Contract_V1::allow(
                         (string)$_SERVER['HTTP_COOKIE'] ) ) )
-            || get_option('litespeed.conf.optm-css_async','0') === '1'
+            || (defined('LSCWP_V') && get_option('litespeed.conf.optm-css_async','0') === '1')
             || is_admin() || wp_doing_ajax() || is_user_logged_in()
             || (defined('REST_REQUEST') && REST_REQUEST)
             || (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET')

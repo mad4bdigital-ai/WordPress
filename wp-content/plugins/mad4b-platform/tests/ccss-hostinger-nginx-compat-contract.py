@@ -99,6 +99,18 @@ for label, text in (("422", c422_src), ("atf", atf_src), ("lcp", lcp_src)):
     for fid in forbidden_ids:
         require(fid not in text, f"{label} contains forbidden hardcoded ID: {fid}")
 
+
+# 5. Zero unguarded QUIC.cloud/LSCWP option dependencies across CSS mu-plugins
+for rel_path, expected in (
+    ("wp-content/mu-plugins/415-mad4b-critical-css-orchestrator.php", "defined('LSCWP_V') && get_option('litespeed.conf.optm-css_async','0') === '1'"),
+    ("wp-content/mu-plugins/mad4b-mobile-css-async-inline.php", "!defined('LSCWP_V')"),
+    ("wp-content/mu-plugins/mad4b-mobile-external-css-async.php", "defined('LSCWP_V') && ((string)get_option('litespeed.conf.optm-css_async','0') === '1'"),
+):
+    fp = ROOT / rel_path
+    require(fp.is_file(), f"missing CSS mu-plugin: {rel_path}")
+    if fp.is_file():
+        require(expected in fp.read_text(encoding="utf-8"), f"{rel_path} must guard QUIC/LSCWP optm flags behind LSCWP_V")
+
 if errors:
     for e in errors:
         print(f"FAIL: {e}", file=sys.stderr)

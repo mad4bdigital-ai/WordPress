@@ -62,8 +62,8 @@ final class MAD4B_Mobile_External_CSS_Async {
             if ($name!=='wp-wpml_current_language'
                 || !is_string($value) || $value!==$language) return false;
         }
-        if ((string)get_option('litespeed.conf.optm-css_async','0') === '1'
-            || (string)get_option('litespeed.conf.optm-ucss','0') === '1') return false;
+        if (defined('LSCWP_V') && ((string)get_option('litespeed.conf.optm-css_async','0') === '1'
+            || (string)get_option('litespeed.conf.optm-ucss','0') === '1')) return false;
         if ((string)get_option('mad4b_perf_critical_css_v1','off') === 'on'
             || (string)get_option('mad4b_perf_predictive_css_v2','off') === 'on') return false;
         if ((string)get_option('mad4b_mobile_external_css_async_v1','1') === '0') return false;
