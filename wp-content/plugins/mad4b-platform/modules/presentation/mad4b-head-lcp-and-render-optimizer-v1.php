@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.28.0
+ * Version: 1.29.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.28.0';
+        public const VERSION = '1.29.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -1065,7 +1065,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $content_url = rtrim((string) content_url(), '/');
             $content_path = (string) parse_url($content_url, PHP_URL_PATH);
             if ($content_dir === '' || $content_path === '') { return $html; }
-            $max_file = 6144;
+            $max_file = 8192;
             $max_total = 65536;
             $ns_ranges = [];
             if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
@@ -1332,6 +1332,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $head = substr($html, 0, $head_end);
             $body = substr($html, $body_pos);
             $footer_pos = stripos($body, '<footer');
+            $header_end_pos = stripos($body, '</header>');
             $noscript_ranges = [];
             if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
                 foreach ($nsm[0] as $ns) {
@@ -1368,7 +1369,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $rel_pos = (int) $em[0][1];
                 $is_footer = ($footer_pos !== false && $rel_pos >= $footer_pos);
                 $is_deep = ($rel_pos >= 180000);
-                if (!$is_footer && !$is_deep) {
+                $is_hidden_nav_panel = false;
+                if (!$is_footer && !$is_deep && $header_end_pos !== false && $rel_pos < $header_end_pos) {
+                    $ctx_start = max(0, $rel_pos - 240);
+                    $ctx = substr($body, $ctx_start, 480);
+                    if (stripos($ctx, 'elementor-location-header') === false
+                        && (stripos($ctx, 'navigation-editor-panel') !== false
+                            || stripos($ctx, 'e-n-menu-dropdown-') !== false
+                            || stripos($ctx, 'data-elementor-type="jet-listing-items"') !== false)) {
+                        $is_hidden_nav_panel = true;
+                    }
+                }
+                if (!$is_footer && !$is_deep && !$is_hidden_nav_panel) {
                     continue;
                 }
                 $deferred_tag = preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $tag);
