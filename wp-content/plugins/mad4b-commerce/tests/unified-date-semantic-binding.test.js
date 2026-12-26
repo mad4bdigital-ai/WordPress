@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../modules/presentation');
 const js=fs.readFileSync(path.join(root,'assets/unified-date-v0.4.8.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'assets/unified-date-v0.3.18.css'),'utf8');
 const php=fs.readFileSync(path.join(root,'unified-date-presentation-v1.php'),'utf8');
-const marker=fs.readFileSync(path.resolve(__dirname,'../../../mu-plugins/481-mad4b-travel-date-presentation.php'),'utf8');
+const marker=fs.readFileSync(path.resolve(__dirname,'../../../plugins/mad4b-platform/modules/infra/481-mad4b-travel-date-presentation.php'),'utf8');
 const controls=fs.readFileSync(path.join(root,'tour-widget-controls.php'),'utf8');
 let count=0;
 function check(ok,name){assert.ok(ok,name);console.log('PASS '+name);count++;}

@@ -95,7 +95,7 @@ namespace {
         if(!$condition)throw new RuntimeException($message);
         echo "PASS $message\n";
     }
-    require $argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php';
+    require $argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php';
     $class=MAD4B_Elementor_Widget_CSS_Integrity_V1::class;
     if(!isset($argv[1])){
         $owner=(new ReflectionClass($class))->getFileName();
