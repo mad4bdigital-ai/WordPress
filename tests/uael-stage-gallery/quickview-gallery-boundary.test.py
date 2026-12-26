@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 R=Path(__file__).resolve().parents[2]
 root=R/'wp-content/mu-plugins'
-php=(root/'mad4b-extra-quick-preview-v1.php').read_text()
+php=(R/'wp-content/plugins/mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php').read_text()
 parent=(root/'mad4b-extra-quick-preview/quick-preview.js').read_text()
 frame=(root/'mad4b-extra-quick-preview/quick-preview-frame.js').read_text()
 css=(root/'mad4b-extra-quick-preview/quick-preview.css').read_text()
