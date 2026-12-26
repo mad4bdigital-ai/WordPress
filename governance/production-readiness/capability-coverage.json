@@ -2893,8 +2893,7 @@
         "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
       "review_rationale": "Reviewed original bounded checkpoint broker source (actor/site/revision, expiry, no secret storage, typed CSO01 validation and no write replay), 34 original-class positive/negative PHP assertions on both PHP 7.4/8.3, including missing-provider protection and closed Staging/Production pilot. No live certification or credential exchange.",
@@ -11265,8 +11264,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11296,8 +11294,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11327,8 +11324,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11358,8 +11354,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11389,8 +11384,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11420,8 +11414,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11451,8 +11444,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11482,8 +11474,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11513,8 +11504,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11544,8 +11534,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11558,7 +11547,7 @@
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
-      "source_blob_sha": "9f5062d57a9b070ab4270af8b597c80bc4e7080e",
+      "source_blob_sha": "5fbd5a2f0a8f0b8dd4fe3b19743d5f2a8efcd755",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -11575,8 +11564,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11606,8 +11594,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11637,8 +11624,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11668,8 +11654,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11699,8 +11684,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11730,8 +11714,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11761,8 +11744,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11792,8 +11774,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -11823,8 +11804,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -39919,9 +39899,9 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
       "source_blob_sha": "7037aa61029069bb74777bc98eabaaa2607e8cdb",
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php",
         "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -39947,8 +39927,7 @@
         "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -39977,8 +39956,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40007,8 +39985,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40020,7 +39997,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
-      "source_blob_sha": "9f5062d57a9b070ab4270af8b597c80bc4e7080e",
+      "source_blob_sha": "5fbd5a2f0a8f0b8dd4fe3b19743d5f2a8efcd755",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -40037,8 +40014,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40067,8 +40043,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40097,8 +40072,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40127,8 +40101,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40157,8 +40130,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40187,8 +40159,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -40217,8 +40188,7 @@
         "SECURITY-02"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
