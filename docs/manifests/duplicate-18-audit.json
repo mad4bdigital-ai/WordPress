@@ -1,0 +1,50 @@
+[
+  {
+    "file": "090-wayfa-presentation-service-policy.php",
+    "canonical": "mad4b-platform/modules/infra/migrated-mu/090-wayfa-presentation-service-policy.php",
+    "canonical_bytes": 1239,
+    "canonical_sha8": "fd08ddb5",
+    "canonical_guards": 2,
+    "competing": "mad4b-pricing-registry/tests/transport-component-identity-hermetic.php",
+    "competing_bytes": 7332,
+    "competing_sha8": "d5d321db",
+    "competing_guards": 0,
+    "verdict": "CANONICAL_LARGER_OR_SAFER"
+  },
+  {
+    "file": "356-mad4b-brand-pattern-library.php",
+    "canonical": "mad4b-platform/modules/infra/migrated-mu/356-mad4b-brand-pattern-library.php",
+    "canonical_bytes": 6254,
+    "canonical_sha8": "a8c149bc",
+    "canonical_guards": 7,
+    "competing": "mad4b-experience/src/presentation/modules/brand-pattern-library.php",
+    "competing_bytes": 6713,
+    "competing_sha8": "2479db1d",
+    "competing_guards": 9,
+    "verdict": "COMPETING_LARGER_OR_NEWER"
+  },
+  {
+    "file": "mad4b-meta-catalog-adapter.php",
+    "canonical": "mad4b-platform/modules/infra/migrated-mu/mad4b-meta-catalog-adapter.php",
+    "canonical_bytes": 16254,
+    "canonical_sha8": "f7ece071",
+    "canonical_guards": 11,
+    "competing": "mad4b-distribution-connectors/includes/class-mad4b-meta-catalog-adapter.php",
+    "competing_bytes": 15888,
+    "competing_sha8": "40ae7009",
+    "competing_guards": 10,
+    "verdict": "CANONICAL_LARGER_OR_SAFER"
+  },
+  {
+    "file": "357-wayfa-options-source-bridge.php",
+    "canonical": "mad4b-platform/modules/content/migrated-mu/357-wayfa-options-source-bridge.php",
+    "canonical_bytes": 21931,
+    "canonical_sha8": "01cde75d",
+    "canonical_guards": 3,
+    "competing": "mad4b-experience/src/presentation/modules/374-mad4b-tenant-option-canonical-bridge.php",
+    "competing_bytes": 35141,
+    "competing_sha8": "64ccae20",
+    "competing_guards": 7,
+    "verdict": "COMPETING_LARGER_OR_NEWER"
+  }
+]

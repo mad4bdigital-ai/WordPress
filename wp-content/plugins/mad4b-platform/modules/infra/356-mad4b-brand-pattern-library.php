@@ -1,12 +1,19 @@
 <?php
 /**
- * Plugin Name: MAD4B Brand Pattern Library — JetEngine + Elementor
+ * MAD4B Experience — native brand artwork provider
  * Description: Shared Brand Core artwork selector for Elementor container image backgrounds.
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+// An already-loaded MU owner retains sole registration until its migration.
+if (class_exists('MAD4B_Brand_Pattern_Library',false)) return;
+if (!class_exists('MAD4B_Presentation_Experience',false)
+    || !MAD4B_Presentation_Experience::enabled('brand-pattern-library')) return;
 
+
+if (!class_exists('MAD4B_Brand_Pattern_Library',false)) {
 final class MAD4B_Brand_Pattern_Library {
+    private static ?\WeakMap $registered_managers=null;
     public const PAGE = 'look-and-feel';
     public const OPTION = 'company_pattern_library';
 
@@ -23,7 +30,7 @@ final class MAD4B_Brand_Pattern_Library {
         $fields[] = [
             'name'=>self::OPTION, 'title'=>'Brand Core artwork library (shared across languages)',
             'type'=>'repeater', 'object_type'=>'field', 'width'=>'100%',
-            'description'=>'Original approved artwork from Brand Core. Use the Wayfa Brand Pattern dynamic tag in an Elementor Container Background Image and select an artwork key. Editing an image here updates containers that reference that key. Existing default pattern remains independent.',
+            'description'=>'Original approved artwork from Brand Core. Use the MAD4B Brand Pattern dynamic tag in an Elementor Container Background Image and select an artwork key. Editing an image here updates containers that reference that key. Existing default pattern remains independent.',
             'sanitize'=>'default', 'options'=>[], 'options_source'=>'manual',
             'repeater-fields'=>[
                 ['name'=>'key','title'=>'Stable artwork key','type'=>'text','object_type'=>'field','sanitize'=>'default'],
@@ -57,6 +64,10 @@ final class MAD4B_Brand_Pattern_Library {
     }
 
     public static function image(string $key): array {
+        if(preg_match('/^[a-z0-9][a-z0-9-]{1,70}$/D',$key)
+            && is_callable(['MAD4B_Page_Dependency_Cache','depend'])) {
+            MAD4B_Page_Dependency_Cache::depend('brand_pattern:'.$key);
+        }
         $all=self::rows();
         if(!isset($all[$key]))return [];
         $row=$all[$key];
@@ -67,54 +78,52 @@ final class MAD4B_Brand_Pattern_Library {
         if(!class_exists('Elementor\Core\DynamicTags\Data_Tag')
             || !class_exists('Elementor\Modules\DynamicTags\Module')
             || !class_exists('Elementor\Controls_Manager')) return;
+        if(!is_object($manager)||!is_callable([$manager,'register'])||!is_callable([$manager,'register_group']))return;
+        if(self::$registered_managers===null)self::$registered_managers=new \WeakMap();
+        if(isset(self::$registered_managers[$manager]))return;
+        if(!class_exists('MAD4B_Brand_Pattern_Image_Tag',false))require_once __DIR__.'/brand-pattern-library/elementor-tag.php';
+        if(!class_exists('MAD4B_Brand_Pattern_Image_Tag',false))return;
         $manager->register_group('mad4b-brand-patterns',['title'=>'MAD4B · Brand Shapes & Patterns']);
         $manager->register(new MAD4B_Brand_Pattern_Image_Tag());
+        self::$registered_managers[$manager]=true;
     }
+}
 }
 add_filter('jet-engine/options-pages/raw-fields',['MAD4B_Brand_Pattern_Library','raw_fields'],50,2);
 add_action('elementor/dynamic_tags/register',['MAD4B_Brand_Pattern_Library','register_elementor'],50);
 
 
-add_action('elementor/init',static function () {
-    if(!class_exists('Elementor\Core\DynamicTags\Data_Tag'))return;
-    if(class_exists('MAD4B_Brand_Pattern_Image_Tag',false))return;
-    class MAD4B_Brand_Pattern_Image_Tag extends \Elementor\Core\DynamicTags\Data_Tag {
-        public function get_name(){return 'mad4b-brand-pattern-image';}
-        public function get_title(){return 'MAD4B · Brand Pattern / Shape';}
-        public function get_group(){return 'mad4b-brand-patterns';}
-        public function get_categories(){return [\Elementor\Modules\DynamicTags\Module::IMAGE_CATEGORY];}
-        protected function register_controls(){
-            $opts=[''=>'Choose artwork'];
-            foreach(MAD4B_Brand_Pattern_Library::rows() as $key=>$row){
-                $opts[$key]=($row['kind']==='shape'?'Shape':'Pattern').' · '.$row['title'];
-            }
-            $this->add_control('pattern_key',[
-                'label'=>'Brand Core artwork',
-                'type'=>\Elementor\Controls_Manager::SELECT,
-                'options'=>$opts
-            ]);
-        }
-        public function get_value(array $options=[]){
-            return MAD4B_Brand_Pattern_Library::image((string)$this->get_settings('pattern_key'));
-        }
-    }
-},20);
 
 
-/**
- * Refresh Elementor and LiteSpeed only when the shared artwork mapping changes.
- * Backgrounds embedded in multiple templates otherwise remain stale in combined CSS.
- */
-function mad4b_brand_pattern_library_invalidate($old, $new, $option): void {
-    $before=is_array($old)?($old['company_pattern_library']??[]):[];
-    $after=is_array($new)?($new['company_pattern_library']??[]):[];
-    if($before===$after)return;
-    if(class_exists('Elementor\Plugin')) {
-        $instance=\Elementor\Plugin::instance();
-        if(isset($instance->files_manager))$instance->files_manager->clear_cache();
+
+
+/** Publish the precise changed artwork keys to the existing cache lifecycle. */
+if (!function_exists('mad4b_brand_pattern_library_invalidate')) {
+function mad4b_brand_pattern_library_invalidate($old,$new,$option): void {
+    $index=static function($value): array {
+        $out=[];
+        foreach((array)(is_array($value)?($value['company_pattern_library']??[]):[]) as $row) {
+            if(!is_array($row))continue;
+            $key=(string)($row['key']??'');
+            if(!preg_match('/^[a-z0-9][a-z0-9-]{1,70}$/D',$key))continue;
+            $out[$key]=$row;
+        }
+        return $out;
+    };
+    $before=$index($old);$after=$index($new);$changed=[];
+    foreach(array_unique(array_merge(array_keys($before),array_keys($after))) as $key) {
+        if(($before[$key]??null)!==($after[$key]??null))$changed[]=$key;
     }
-    if(has_action('mad4b/public_html/safe_purge_all')) {
-        do_action('mad4b/public_html/safe_purge_all', '356_mad4b_brand_pattern_library');
-    }
+    if(!$changed)return;
+    sort($changed,SORT_STRING);
+    $deps=array_map(static fn($key)=>'brand_pattern:'.$key,$changed);
+    $receipt=is_callable(['MAD4B_Page_Dependency_Cache','invalidate'])
+        ? MAD4B_Page_Dependency_Cache::invalidate($deps,'brand_pattern_changed')
+        : ['status'=>'dependency_provider_unavailable','fallback'=>true];
+    // Page graph receipt alone does not establish generated CSS or full coverage.
+    do_action('mad4b/experience/brand_pattern_invalidation',[
+        'keys'=>$changed,'dependency_receipt'=>$receipt,'generated_css_verified'=>false
+    ]);
 }
 add_action('update_option_look-and-feel','mad4b_brand_pattern_library_invalidate',10,3);
+}
