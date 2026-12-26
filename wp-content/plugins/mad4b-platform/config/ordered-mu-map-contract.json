@@ -5,7 +5,7 @@
     "mad4b-commerce": 59,
     "mad4b-platform": 320
   },
-  "ordered_entries_sha256": "3c7250c152979c3f2edb2db5cdfa931b750fcd70716db06a653b904d8e94f4cd",
+  "ordered_entries_sha256": "2b0094520536501672a580b83ac8a25529843e2818a0540b54ea0a7a0d5fcd2d",
   "ordered_entries": [
     [
       "00-mu-plugins-control.php",
@@ -1521,5 +1521,6 @@
     ]
   ],
   "scope": "staging_runtime_map",
-  "policy": "fail_closed_before_loading_modules_on_missing_or_reordered_mapping"
+  "policy": "fail_closed_before_loading_modules_on_missing_or_reordered_mapping",
+  "ordered_entries_count": 378
 }
