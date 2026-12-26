@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.17.0
+ * Version: 1.18.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.17.0';
+        public const VERSION = '1.18.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -407,10 +407,122 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             echo '<script id="mad4b-cls-probe-v1">' . $js . "</script>\n";
         }
 
+        public const LCP_PROBE_OPTION = 'mad4b_perf_lcp_probe_v1';
+        private static bool $lcp_priority_assigned = false;
+
+        /**
+         * Dynamic LCP image attribute guard: eliminates loading=lazy conflicts on
+         * data-no-lazy / hero LCP images and applies fetchpriority="high" cleanly.
+         * Zero hardcoded element IDs or URLs.
+         */
+        public static function filter_lcp_image_attributes(array $attr, $attachment = null, $size = null): array {
+            if (is_admin() || is_feed() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return $attr;
+            }
+            $is_no_lazy = isset($attr['data-no-lazy']) && (string) $attr['data-no-lazy'] === '1';
+            $src = isset($attr['src']) ? (string) $attr['src'] : '';
+            $matches_lcp = false;
+            if ($src !== '' && self::is_localized_front_page()) {
+                $urls = self::resolve_hero_lcp_urls();
+                foreach (['desktop', 'mobile'] as $k) {
+                    if ($urls[$k] !== '' && ($src === $urls[$k] || basename(parse_url($src, PHP_URL_PATH) ?: '') === basename(parse_url($urls[$k], PHP_URL_PATH) ?: ''))) {
+                        $matches_lcp = true;
+                        break;
+                    }
+                }
+            }
+            if ($matches_lcp || $is_no_lazy) {
+                $attr['loading'] = 'eager';
+                $attr['decoding'] = 'sync';
+                if ($matches_lcp || !self::$lcp_priority_assigned) {
+                    $attr['fetchpriority'] = 'high';
+                    self::$lcp_priority_assigned = true;
+                }
+            }
+            return $attr;
+        }
+
+        /**
+         * Deduplicates conflicting/repeated loading="..." attributes on <img> tags
+         * (e.g. loading="lazy" data-no-lazy="1" loading="lazy") and enforces eager +
+         * fetchpriority="high" on dynamically discovered LCP/no-lazy candidates.
+         */
+        public static function normalize_lcp_img_tag(string $html): string {
+            if ($html === '' || stripos($html, '<img') === false || is_admin()) {
+                return $html;
+            }
+            return (string) preg_replace_callback('/<img\b[^>]*>/i', static function (array $m): string {
+                $tag = $m[0];
+                $is_no_lazy = (bool) preg_match('/\bdata-no-lazy\s*=\s*["\']1["\']/i', $tag);
+                $is_high_prio = (bool) preg_match('/\bfetchpriority\s*=\s*["\']high["\']/i', $tag);
+                if (!$is_no_lazy && !$is_high_prio) {
+                    if (preg_match_all('/\sloading\s*=\s*["\'][^"\']*["\']/i', $tag) > 1) {
+                        $seen = false;
+                        $tag = (string) preg_replace_callback('/\sloading\s*=\s*["\'][^"\']*["\']/i', static function (array $lm) use (&$seen): string {
+                            if ($seen) {
+                                return '';
+                            }
+                            $seen = true;
+                            return $lm[0];
+                        }, $tag);
+                    }
+                    return $tag;
+                }
+                $tag = (string) preg_replace('/\sloading\s*=\s*["\'][^"\']*["\']/i', '', $tag);
+                $tag = (string) preg_replace('/\sdecoding\s*=\s*["\'][^"\']*["\']/i', '', $tag);
+                $inject = ' loading="eager" decoding="sync"';
+                if (!$is_high_prio && !self::$lcp_priority_assigned) {
+                    $inject .= ' fetchpriority="high"';
+                    self::$lcp_priority_assigned = true;
+                }
+                return (string) preg_replace('/<img\b/i', '<img' . $inject, $tag, 1);
+            }, $html);
+        }
+
+        /**
+         * Dynamic LCP request discovery probe (PerformanceObserver largest-contentful-paint).
+         * Gated identically to CLS probe (admin, ?mad4b_lcp_probe=1, X-MAD4B-Trace: 1, or DB option).
+         * Reports selector, url, lazy flag, fetchpriority, and device to Control Plane REST endpoint.
+         */
+        public static function emit_dynamic_lcp_discovery_probe(): void {
+            if (is_admin() || is_feed() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            $probe_opt = function_exists('get_option') ? get_option(self::LCP_PROBE_OPTION, 'off') : 'off';
+            $is_admin_user = function_exists('current_user_can') && current_user_can('manage_options');
+            $has_query = isset($_GET['mad4b_lcp_probe']) && (string) $_GET['mad4b_lcp_probe'] === '1';
+            $has_header = isset($_SERVER['HTTP_X_MAD4B_TRACE']) && (string) $_SERVER['HTTP_X_MAD4B_TRACE'] === '1';
+            if ($probe_opt !== 'on' && !$is_admin_user && !$has_query && !$has_header) {
+                return;
+            }
+            $endpoint = function_exists('rest_url') ? esc_url_raw(rest_url('mad4b/v1/lcp-telemetry')) : '';
+            $can_beacon = ($probe_opt === 'on' || $is_admin_user) && $endpoint !== '';
+            $js = '(function(){if(!("PerformanceObserver"in window))return;var last=null,sent=false;'
+                . 'function sel(el){if(!el||!el.tagName)return"unknown";var id=el.getAttribute&&el.getAttribute("data-id");'
+                . 'if(id)return el.tagName.toLowerCase()+"[data-id=\\""+id+"\\"]";if(el.id)return el.tagName.toLowerCase()+"#"+el.id;'
+                . 'var c=typeof el.className==="string"?el.className.trim().split(/\\s+/).slice(0,3).join("."):"";return c?el.tagName.toLowerCase()+"."+c:el.tagName.toLowerCase();}'
+                . 'function dev(){var w=window.innerWidth||0;return w<=767?"mobile":(w<=1024?"tablet":"desktop");}'
+                . 'try{var po=new PerformanceObserver(function(list){var es=list.getEntries();for(var i=0;i<es.length;i++){var e=es[i];var el=e.element;'
+                . 'var isImg=el&&el.tagName==="IMG";var report={lcp_ms:Math.round(e.startTime),size:Math.round(e.size||0),url:e.url||"",'
+                . 'selector:sel(el),is_lazy:isImg?(el.getAttribute("loading")==="lazy"):false,fetchpriority:isImg?(el.getAttribute("fetchpriority")||""):""'
+                . ',device:dev(),path:location.pathname};last=report;window.__mad4bLcpReport=report;}});'
+                . 'po.observe({type:"largest-contentful-paint",buffered:true});}catch(err){return;}'
+                . ($can_beacon
+                    ? 'function send(){if(sent||!last||!navigator.sendBeacon)return;sent=true;navigator.sendBeacon(' . json_encode($endpoint) . ',new Blob([JSON.stringify(last)],{type:"application/json"}));}'
+                      . 'document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")send();});window.addEventListener("pagehide",send);'
+                    : '')
+                . '})();';
+            echo '<script id="mad4b-lcp-probe-v1">' . $js . "</script>\n";
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
             add_action('wp_head', [__CLASS__, 'emit_dynamic_cls_probe'], 2);
+            add_action('wp_head', [__CLASS__, 'emit_dynamic_lcp_discovery_probe'], 2);
+            add_filter('wp_get_attachment_image_attributes', [__CLASS__, 'filter_lcp_image_attributes'], 999, 3);
+            add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
+            add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
