@@ -1206,13 +1206,20 @@
      response=await fetch(qUrl,qInit);
    }
    const data=await response.json();if(seq!==state.seq)return;
-   if(!response.ok||data.status!=='price_preview_only'){
-
+   const isPartialExtras=response.ok&&
+     data.status==='partial_price_preview_only'&&
+     data.display_kind==='partial_price_excludes_request_only_extras'&&
+     data.checkout_ready===false&&data.order_created===false&&
+     Number.isFinite(Number(data.display_amount))&&Number(data.display_amount)>0&&
+     /^[A-Z]{3}$/.test(data.currency||'');
+   if(!response.ok||(data.status!=='price_preview_only'&&!isPartialExtras)){
      if(seq===state.seq)state.output.textContent=t('priceOnRequest');
      return;
    }
-   showPrice(state,data,Boolean(data.component_adjustments_certified===false));
-   state.panel.dataset.priceScope='nonbinding_tour_estimate';
+   showPrice(state,data,Boolean(isPartialExtras||data.component_adjustments_certified===false));
+   state.panel.dataset.priceScope=isPartialExtras
+     ?'partial_price_excludes_request_only_extras'
+     :'nonbinding_tour_estimate';
    state.lastSettledPriceSignature=state.activePriceSignature;
    // Read-only UI event for the existing Form #6 submission-mode controller.
    // The server still rechecks/signs any submitted financial intent.
