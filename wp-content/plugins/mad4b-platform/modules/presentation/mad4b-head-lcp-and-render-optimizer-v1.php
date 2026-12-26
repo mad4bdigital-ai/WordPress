@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.18.0
+ * Version: 1.19.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.18.0';
+        public const VERSION = '1.19.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -515,6 +515,23 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             echo '<script id="mad4b-lcp-probe-v1">' . $js . "</script>\n";
         }
 
+        /**
+         * Final-pass front-end HTML normalizer: catches duplicate/conflicting loading="lazy"
+         * attributes emitted outside the_content (e.g. JetEngine listing grids, widgets, or
+         * late core/mu injectors) without touching JSON/REST/AJAX/admin responses.
+         */
+        public static function start_lcp_output_buffer(): void {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return;
+            }
+            ob_start(static function (string $html): string {
+                if ($html === '' || stripos($html, '<img') === false || stripos($html, '<html') === false) {
+                    return $html;
+                }
+                return self::normalize_lcp_img_tag($html);
+            });
+        }
+
         public static function boot(): void {
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
@@ -523,6 +540,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('wp_get_attachment_image_attributes', [__CLASS__, 'filter_lcp_image_attributes'], 999, 3);
             add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
+            add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
