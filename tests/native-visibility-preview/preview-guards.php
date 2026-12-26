@@ -45,7 +45,7 @@ namespace {
         ? dirname(__DIR__,2).'/wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/'
         : $root;
     if ($plugin !== 'need-help') {
-        require $root . 'mad4b-home-reviews-native-visibility.php';
+        require dirname(__DIR__, 2) . '/wp-content/plugins/mad4b-platform/modules/infra/mad4b-home-reviews-native-visibility.php';
     }
     if ($plugin === 'need-help') {
         require $owner_root . 'mad4b-need-help-native-visibility.php';
