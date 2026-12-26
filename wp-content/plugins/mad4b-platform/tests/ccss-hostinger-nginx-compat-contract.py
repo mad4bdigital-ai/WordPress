@@ -150,4 +150,15 @@ for tok in (
 ):
     assert tok in LCP.read_text(encoding="utf-8"), f"LCP optimizer missing dynamic ATF media CCSS token: {tok}"
 
+# 8) Render-blocking reduction: viewport media scoping + non-ATF defer + in-place micro-CSS inlining
+for tok in (
+    "MICRO_CSS_OPTION",
+    "scope_responsive_viewport_style_tag",
+    "inline_critical_micro_css",
+    "data-mad4b-micro-css",
+    "(min-width: 768px)",
+    "(max-width: 767px)",
+):
+    assert tok in LCP.read_text(encoding="utf-8"), f"LCP optimizer missing Stage 1/2 token: {tok}"
+
 print("PASS: ccss-hostinger-nginx-compat-contract (422 + ATF + LCP optimizer)")

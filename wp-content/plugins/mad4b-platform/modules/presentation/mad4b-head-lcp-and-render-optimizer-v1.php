@@ -2,18 +2,19 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.21.0
+ * Version: 1.22.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.21.0';
+        public const VERSION = '1.22.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
         public const ZERO_CONST_ANIM_OPTION = 'mad4b_perf_disable_grid_invisible_v1';
         public const ATF_MEDIA_CCSS_OPTION = 'mad4b_perf_atf_media_ccss_v1';
+        public const MICRO_CSS_OPTION = 'mad4b_perf_micro_css_inline_v1';
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -175,49 +176,54 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          */
         public static function is_semantically_deferrable_css(string $handle, string $href): bool {
             $hay = strtolower($handle . ' ' . $href);
-            // Protected critical paint & CLS-sensitive handles — NEVER defer (semantic OR DB override)
-            $protected = [
-                'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
-                'woocommerce-layout', 'woocommerce-smallscreen',
-                'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
-                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'e-shapes', 'widget-nested-tabs',
-            ];
             $is_non_wc_front = self::is_localized_front_page()
                 && !(function_exists('is_woocommerce') && is_woocommerce())
                 && !(function_exists('is_cart') && is_cart())
                 && !(function_exists('is_checkout') && is_checkout())
                 && !(function_exists('is_account_page') && is_account_page());
-            if (!$is_non_wc_front && (strpos($hay, 'woocommerce-general') !== false || strpos($hay, 'woocommerce-grid.min.css') !== false)) {
-                return false;
+            $protected = [
+                'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
+                'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
+                'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
+                'uael-nav-menu', 'hfe-elementor-icons', 'city-geometry-parity',
+                'sticky-header', 'country-switcher', 'nationality-switcher',
+                'widget-animated-headline', 'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
+            ];
+            if (!$is_non_wc_front) {
+                $protected = array_merge($protected, [
+                    'jet-smart-filters', 'jet-tabs', 'widget-nested-tabs',
+                    'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general', 'woocommerce-grid.min.css',
+                ]);
             }
             foreach ($protected as $tok) {
-                if (strpos($hay, $tok) !== false) {
-                    return false;
-                }
+                if (strpos($hay, $tok) !== false) { return false; }
             }
-            // Safe interaction-only / below-the-fold semantic patterns
             $deferrable = [
                 'flatpickr', 'chosen', 'select2', 'mad4b-footer',
                 'cookie', 'social-share', 'teammember-social', 'fluentform', 'fluent-phone',
                 'mad4b-age-fluent', 'woo-product-grid', 'jet-woo-builder-astra',
                 'jet-blog', 'magnific', 'lightbox', 'datepicker', 'tooltip',
                 'shared-social-rail', 'faq-brand-kit', 'faq-elementor-brand-kit', 'sticky-hover-protection',
-                'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
-                'e-popup',
-                'widget-call-to-action', 
+                'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract', 'e-popup', 'widget-call-to-action',
                 'e-transitions', 'conditionals/transitions', 'transitions.min.css', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
-                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider', 'jet-elements.css', 'header-footer-elementor/inc/widgets-css/frontend.css',
+                'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-',
+                'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider', 'jet-elements.css',
+                'header-footer-elementor/inc/widgets-css/frontend.css',
+                'uael-frontend', 'elementor-icons.min.css', 'font-awesome/css/solid.css',
+                'wpml-cms-nav', 'cms-navigation', 'mad4b-consent-gateway', 'consent-gateway',
+                'listing-option-selection-assets/options.css', 'company-listing-card-actions.css',
+                'mad4b-tour-brand', 'tour-brand.css', 'conditionals/shapes.min.css', 'e-shapes',
+                'featured-listing-banner-parity.css', 'featured-listing-parity.css',
+                'mad4b-tour-query-tree.css', 'mad4b-layout-interaction.css',
             ];
             foreach ($deferrable as $tok) {
-                if (strpos($hay, $tok) !== false) {
-                    return true;
-                }
+                if (strpos($hay, $tok) !== false) { return true; }
             }
-            if ($is_non_wc_front && (strpos($hay, 'woocommerce-grid.min.css') !== false || strpos($hay, 'woocommerce-general') !== false)) {
-                return true;
+            if ($is_non_wc_front) {
+                foreach (['woocommerce-grid.min.css', 'woocommerce-general', 'woocommerce-layout', 'woocommerce-smallscreen', 'jet-smart-filters', 'jet-tabs', 'widget-nested-tabs'] as $ft) {
+                    if (strpos($hay, $ft) !== false) { return true; }
+                }
             }
             return false;
         }
@@ -250,12 +256,33 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
         }
 
+        public static function scope_responsive_viewport_style_tag(string $html, string $href, string $media): ?string {
+            $m = strtolower(trim($media));
+            if ($m !== '' && $m !== 'all' && $m !== 'screen') { return null; }
+            $target_media = null;
+            if (preg_match('/(?:^|\/)base-desktop(?:\.min)?\.css(?:[?#]|$)/i', $href)) {
+                $target_media = '(min-width: 768px)';
+            } elseif (preg_match('/(?:^|\/)base-mobile(?:\.min)?\.css(?:[?#]|$)/i', $href)) {
+                $target_media = '(max-width: 767px)';
+            }
+            if ($target_media === null) { return null; }
+            $replaced = 0;
+            $scoped = (string) preg_replace('/\bmedia=(["\'])[^"\']*\1/i', 'media="' . $target_media . '"', $html, 1, $replaced);
+            if ($replaced === 0) {
+                $scoped = (string) preg_replace('/<link\b/i', '<link media="' . $target_media . '"', $html, 1);
+            }
+            return $scoped;
+        }
+
         public static function defer_non_critical_styles(string $html, string $handle, string $href, string $media): string {
             if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || $media === 'print') {
                 return $html;
             }
+            $scoped = self::scope_responsive_viewport_style_tag($html, $href, $media);
+            if ($scoped !== null) {
+                return $scoped;
+            }
             $hay = strtolower($handle . ' ' . $href);
-            // Dynamic CCSS deduplication: if MAD4B_ATF_Elementor_CSS_V1 already inlined post-<ID>.css on this request, defer the duplicate external link
             $is_inlined_atf_post = false;
             if (class_exists('MAD4B_ATF_Elementor_CSS_V1', false) && method_exists('MAD4B_ATF_Elementor_CSS_V1', 'inlined_ids')) {
                 $inlined_atf = MAD4B_ATF_Elementor_CSS_V1::inlined_ids();
@@ -263,28 +290,31 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     $is_inlined_atf_post = in_array((int) $pm[1], $inlined_atf, true);
                 }
             }
+            $explicit = [];
             if (!$is_inlined_atf_post) {
-            $cls_never_defer = [
-                'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-smart-filters', 'jet-tabs', 'jet-search-css', '/jet-search.css', 'jet-blocks',
-                'woocommerce-layout', 'woocommerce-smallscreen',
-                'uael-frontend', 'uael-nav-menu', 'hfe-elementor-icons', 'listing-card-actions',
-                'city-geometry-parity', 'sticky-header', 'mad4b-tour-brand', 'consent-gateway', 'cms-navigation', 'country-switcher', 'nationality-switcher', 'widget-animated-headline', 'swiper', 'mad4b-hero', 'e-shapes', 'widget-nested-tabs',
-            ];
-            $is_non_wc_front = self::is_localized_front_page()
-                && !(function_exists('is_woocommerce') && is_woocommerce())
-                && !(function_exists('is_cart') && is_cart())
-                && !(function_exists('is_checkout') && is_checkout())
-                && !(function_exists('is_account_page') && is_account_page());
-            if (!$is_non_wc_front && (strpos($hay, 'woocommerce-general') !== false || strpos($hay, 'woocommerce-grid.min.css') !== false)) {
-                return $html;
-            }
-            foreach ($cls_never_defer as $tok) {
-                if (strpos($hay, $tok) !== false) {
-                    return $html;
+                $is_non_wc_front = self::is_localized_front_page()
+                    && !(function_exists('is_woocommerce') && is_woocommerce())
+                    && !(function_exists('is_cart') && is_cart())
+                    && !(function_exists('is_checkout') && is_checkout())
+                    && !(function_exists('is_account_page') && is_account_page());
+                $cls_never_defer = [
+                    'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
+                    'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
+                    'uael-nav-menu', 'hfe-elementor-icons', 'city-geometry-parity',
+                    'sticky-header', 'country-switcher', 'nationality-switcher',
+                    'widget-animated-headline', 'swiper', 'mad4b-hero',
+                    'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
+                ];
+                if (!$is_non_wc_front) {
+                    $cls_never_defer = array_merge($cls_never_defer, [
+                        'jet-smart-filters', 'jet-tabs', 'widget-nested-tabs',
+                        'woocommerce-layout', 'woocommerce-smallscreen', 'woocommerce-general', 'woocommerce-grid.min.css',
+                    ]);
                 }
-            }
-            $explicit = self::defer_css_handles();
+                foreach ($cls_never_defer as $tok) {
+                    if (strpos($hay, $tok) !== false) { return $html; }
+                }
+                $explicit = self::defer_css_handles();
             }
             $should_defer = $is_inlined_atf_post || in_array($handle, $explicit, true) || self::is_semantically_deferrable_css($handle, $href);
             if (!$should_defer) {
@@ -949,6 +979,78 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $html;
         }
 
+        public static function inline_critical_micro_css(string $html): string {
+            if (function_exists('get_option') && get_option(self::MICRO_CSS_OPTION, 'on') === 'off') {
+                return $html;
+            }
+            $head_end = stripos($html, '</head>');
+            if ($head_end === false || !defined('WP_CONTENT_DIR') || !function_exists('content_url')) {
+                return $html;
+            }
+            $head = substr($html, 0, $head_end);
+            if (stripos($head, 'stylesheet') === false) {
+                return $html;
+            }
+            $content_dir = rtrim((string) WP_CONTENT_DIR, '/');
+            $content_url = rtrim((string) content_url(), '/');
+            $content_path = (string) parse_url($content_url, PHP_URL_PATH);
+            if ($content_dir === '' || $content_path === '') {
+                return $html;
+            }
+            $max_file = 4096;
+            $max_total = 32768;
+            $total = 0;
+            $new_head = (string) preg_replace_callback(
+                '/<link\b[^>]*\brel\s*=\s*(?:["\']stylesheet["\']|stylesheet)[^>]*>/i',
+                static function (array $m) use ($content_dir, $content_url, $content_path, $max_file, $max_total, &$total): string {
+                    $tag = $m[0];
+                    if ($total >= $max_total || stripos($tag, 'onload=') !== false || stripos($tag, 'data-no-optimize') !== false) {
+                        return $tag;
+                    }
+                    if (preg_match('/\bmedia\s*=\s*["\']([^"\']+)["\']/i', $tag, $mm)) {
+                        $mv = strtolower(trim($mm[1]));
+                        if ($mv !== '' && $mv !== 'all' && $mv !== 'screen') { return $tag; }
+                    }
+                    if (!preg_match('/\bhref\s*=\s*["\']([^"\']+)["\']/i', $tag, $hm)) {
+                        return $tag;
+                    }
+                    $href = html_entity_decode(trim($hm[1]), ENT_QUOTES, 'UTF-8');
+                    $up = (string) parse_url($href, PHP_URL_PATH);
+                    if ($up === '' || strpos($up, '..') !== false || !preg_match('/\.css$/i', $up)) {
+                        return $tag;
+                    }
+                    if (strpos($up, $content_path . '/') !== 0) {
+                        return $tag;
+                    }
+                    $rel = substr($up, strlen($content_path));
+                    $f = $content_dir . $rel;
+                    if (!is_file($f) || !is_readable($f)) { return $tag; }
+                    $sz = @filesize($f);
+                    if ($sz === false || $sz <= 0 || $sz > $max_file || ($total + $sz) > $max_total) { return $tag; }
+                    $css = @file_get_contents($f);
+                    if (!is_string($css) || trim($css) === '' || preg_match('/@(?:import|font-face)\b/i', $css) || stripos($css, '</style') !== false) {
+                        return $tag;
+                    }
+                    $dir_url = rtrim($content_url . dirname($rel), '/') . '/';
+                    $css = (string) preg_replace_callback(
+                        '/url\(\s*(["\']?)([^)"\']+)\1\s*\)/i',
+                        static function (array $um) use ($dir_url): string {
+                            $u = trim($um[2]);
+                            if ($u === '' || preg_match('#^(?:data:|https?:|//|/|\#)#i', $u)) { return $um[0]; }
+                            return 'url(' . $um[1] . $dir_url . $u . $um[1] . ')';
+                        },
+                        $css
+                    );
+                    $css = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('#/\*[^!].*?\*/#s', '', $css)));
+                    if ($css === '') { return $tag; }
+                    $total += strlen($css);
+                    return '<style data-mad4b-micro-css="1" data-no-optimize="1" data-src-base="' . esc_attr(basename($f)) . '">' . $css . '</style>';
+                },
+                $head
+            );
+            return ($new_head !== '' && $new_head !== $head) ? ($new_head . substr($html, $head_end)) : $html;
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
                 return;
@@ -958,6 +1060,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return $html;
                 }
                 $html = self::discover_and_inject_atf_media_ccss($html);
+                $html = self::inline_critical_micro_css($html);
                 if (stripos($html, '<img') !== false) {
                     $html = self::normalize_lcp_img_tag($html);
                 }
