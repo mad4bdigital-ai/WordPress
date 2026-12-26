@@ -39337,9 +39337,14 @@
       "live_evidence_required": true,
       "control_ids": [
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
-      "review_rationale": "CI-only site-promotion controller bootstrap wiring and 0.4.214 bump on PR #1347; verified by hermetic, admin-route, and version contracts."
+      "review_rationale": "CI-only site-promotion controller bootstrap wiring and 0.4.214 bump on PR #1347; verified by hermetic, admin-route, and version contracts. No live certification or Production authorization.",
+      "prior_source_blob_sha": "d4948add6356197da76499676c9b48dc1003135e",
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover non-authorizing site-promotion controller bootstrap wiring and 0.4.213 to 0.4.214 version bump."
     }
   ],
   "code_change_rules": {
