@@ -135,3 +135,19 @@ if ( ! MAD4B_SCP_Activation_Policy_Audit::is_secret_like_option_name( 'my_api_ke
 	exit( 1 );
 }
 echo "PASS unbounded-options-and-secret-filter (65/65 keys returned, secret filter verified)\n";
+
+$crit_only = MAD4B_SCP_Activation_Policy_Audit::build_snapshot( array( 'severity' => 'critical' ) );
+if ( empty( $crit_only['alerts'] ) || $crit_only['alert_summary']['warning'] !== 0 ) {
+	fwrite( STDERR, "FAIL severity filter\n" );
+	exit( 1 );
+}
+$sec_only = MAD4B_SCP_Activation_Policy_Audit::build_snapshot( array( 'section' => 'extensibility_filters' ) );
+if ( ( $sec_only['section'] ?? '' ) !== 'extensibility_filters' || count( $sec_only['data'] ) !== 5 ) {
+	fwrite( STDERR, "FAIL section filter\n" );
+	exit( 1 );
+}
+if ( empty( $snap4['alert_taxonomy_buckets']['by_surface'] ) || empty( $snap4['alert_taxonomy_buckets']['by_category'] ) ) {
+	fwrite( STDERR, "FAIL alert taxonomy buckets\n" );
+	exit( 1 );
+}
+echo "PASS dynamic-filters-and-taxonomy-buckets (severity, section, buckets, 5 extensibility hooks)\n";

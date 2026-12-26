@@ -114,10 +114,15 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		return function_exists( 'current_user_can' ) && current_user_can( 'manage_options' );
 	}
 
-	public static function rest_audit() {
-		return function_exists( 'rest_ensure_response' )
-			? rest_ensure_response( self::build_snapshot() )
-			: self::build_snapshot();
+	public static function rest_audit( $request = null ) {
+		$args = array();
+		if ( is_object( $request ) && method_exists( $request, 'get_params' ) ) {
+			$args = (array) $request->get_params();
+		} elseif ( is_array( $request ) ) {
+			$args = $request;
+		}
+		$snap = self::build_snapshot( $args );
+		return function_exists( 'rest_ensure_response' ) ? rest_ensure_response( $snap ) : $snap;
 	}
 
 	/**
@@ -125,7 +130,7 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 	 *
 	 * @return array<string,mixed>
 	 */
-	public static function build_snapshot() {
+	public static function build_snapshot( $args = array() ) {
 		$options = array();
 		foreach ( self::CORE_OPTIONS as $key ) {
 			$raw = function_exists( 'get_option' ) ? get_option( $key, null ) : null;
@@ -162,7 +167,8 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		$alerts = self::build_alerts( $options, $disabled_services, $disabled_destinations, $je_pages, $render_guards );
 		$alert_summary = self::summarize_alerts( $alerts );
 
-		return array(
+		$alert_buckets = self::bucket_alerts( $alerts );
+		$snapshot = array(
 			'contract'              => 'mad4b.activation-policy-audit.v1',
 			'authorizing'           => false,
 			'read_only'             => true,
@@ -188,7 +194,19 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'warnings'                 => $warnings,
 			'alerts'                   => $alerts,
 			'alert_summary'            => $alert_summary,
+			'alert_taxonomy_buckets'   => $alert_buckets,
+			'extensibility_filters'    => array(
+				'mad4b/activation_policy/core_options',
+				'mad4b/activation_policy/post_condition_meta_keys',
+				'mad4b/activation_policy/term_condition_meta_keys',
+				'mad4b/activation_policy/alerts',
+				'mad4b/activation_policy/snapshot',
+			),
 		);
+		if ( function_exists( 'apply_filters' ) ) {
+			$snapshot = apply_filters( 'mad4b/activation_policy/snapshot', $snapshot );
+		}
+		return ! empty( $args ) ? self::filter_snapshot( $snapshot, $args ) : $snapshot;
 	}
 
 	private static function summarize_option( $value ) {
@@ -632,5 +650,75 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 	 */
 	public static function is_secret_like_option_name( $name ) {
 		return (bool) preg_match( '/(secret|token|api[_-]?key|private[_-]?key|password|passwd|auth|credential|salt|nonce|oauth|hmac|signing)/i', (string) $name );
+	}
+
+	/**
+	 * Dynamic alert classification buckets by severity, surface, and category for scalable UI/automation.
+	 *
+	 * @param array<int,array<string,mixed>> $alerts
+	 * @return array<string,array<string,int>>
+	 */
+	public static function bucket_alerts( $alerts ) {
+		$by_sev = array();
+		$by_cat = array();
+		$by_sur = array();
+		foreach ( $alerts as $a ) {
+			$sev = isset( $a['severity'] ) ? (string) $a['severity'] : 'info';
+			$cat = isset( $a['category'] ) ? (string) $a['category'] : 'general';
+			$by_sev[ $sev ] = ( $by_sev[ $sev ] ?? 0 ) + 1;
+			$by_cat[ $cat ] = ( $by_cat[ $cat ] ?? 0 ) + 1;
+			foreach ( (array) ( $a['surfaces'] ?? array() ) as $s ) {
+				$sk = (string) $s;
+				$by_sur[ $sk ] = ( $by_sur[ $sk ] ?? 0 ) + 1;
+			}
+		}
+		ksort( $by_sev );
+		ksort( $by_cat );
+		ksort( $by_sur );
+		return array( 'by_severity' => $by_sev, 'by_category' => $by_cat, 'by_surface' => $by_sur );
+	}
+
+	/**
+	 * Filter an audit snapshot dynamically by severity, surface, category, section, or search term.
+	 *
+	 * @param array<string,mixed> $snapshot
+	 * @param array<string,mixed> $args
+	 * @return array<string,mixed>
+	 */
+	public static function filter_snapshot( $snapshot, $args ) {
+		$severity = isset( $args['severity'] ) ? strtolower( trim( (string) $args['severity'] ) ) : '';
+		$surface  = isset( $args['surface'] ) ? strtolower( trim( (string) $args['surface'] ) ) : '';
+		$category = isset( $args['category'] ) ? strtolower( trim( (string) $args['category'] ) ) : '';
+		$section  = isset( $args['section'] ) ? trim( (string) $args['section'] ) : '';
+		$search   = isset( $args['search'] ) ? strtolower( trim( (string) $args['search'] ) ) : '';
+
+		if ( isset( $snapshot['alerts'] ) && is_array( $snapshot['alerts'] ) && ( $severity || $surface || $category || $search ) ) {
+			$filtered = array();
+			foreach ( $snapshot['alerts'] as $a ) {
+				if ( $severity && strtolower( (string) ( $a['severity'] ?? '' ) ) !== $severity ) { continue; }
+				if ( $category && strtolower( (string) ( $a['category'] ?? '' ) ) !== $category ) { continue; }
+				if ( $surface ) {
+					$surfaces = array_map( 'strtolower', array_map( 'strval', (array) ( $a['surfaces'] ?? array() ) ) );
+					if ( ! in_array( $surface, $surfaces, true ) ) { continue; }
+				}
+				if ( $search ) {
+					$hay = strtolower( (string) ( $a['id'] ?? '' ) . ' ' . (string) ( $a['message'] ?? '' ) );
+					if ( strpos( $hay, $search ) === false ) { continue; }
+				}
+				$filtered[] = $a;
+			}
+			$snapshot['alerts']                 = $filtered;
+			$snapshot['alert_summary']          = self::summarize_alerts( $filtered );
+			$snapshot['alert_taxonomy_buckets'] = self::bucket_alerts( $filtered );
+		}
+
+		if ( $section && isset( $snapshot[ $section ] ) ) {
+			return array(
+				'contract' => $snapshot['contract'],
+				'section'  => $section,
+				'data'     => $snapshot[ $section ],
+			);
+		}
+		return $snapshot;
 	}
 }
