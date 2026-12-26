@@ -1521,7 +1521,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
             $html = self::inline_critical_micro_css($html);
             $html = self::wrap_pre_jquery_inline_scripts($html);
-            if (stripos($html, '<img') !== false) {
+            if (stripos($html, '<img') !== false && method_exists(__CLASS__, 'inject_hero_lcp_preload_into_html')) {
                 $html = self::inject_hero_lcp_preload_into_html($html);
             }
             return $html;
