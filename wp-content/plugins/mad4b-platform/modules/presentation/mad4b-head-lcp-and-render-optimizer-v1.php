@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.19.0
+ * Version: 1.20.0
  */
 defined('ABSPATH') || exit;
 
@@ -140,7 +140,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|jet-engine-frontend)/i', $h . ' ' . $tag) || in_array($h, ['underscore', 'underscore-js'], true)) {
                 return true;
             }
             return false;
@@ -206,7 +206,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'scrolltop-hero-parity', 'local-a11y', 'accessibility-contract',
                 'e-popup',
                 'widget-call-to-action', 
-                'e-transitions', 'layout-switcher', 'ajax-loading-state',
+                'e-transitions', 'conditionals/transitions', 'transitions.min.css', 'layout-switcher', 'ajax-loading-state',
                 'archive-editorial', 'unified-date', 'hfe-widget-blockquote',
                 'recipe-registry', 'field-recipe', 'e-animation-', 'astra-menu-animation', 'elementor-gf-local-', 'fadein', 'mad4b-sticky-hover', 'widget-spacer', 'widget-divider', 'jet-elements.css', 'header-footer-elementor/inc/widgets-css/frontend.css',
             ];
@@ -520,15 +520,67 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
          * attributes emitted outside the_content (e.g. JetEngine listing grids, widgets, or
          * late core/mu injectors) without touching JSON/REST/AJAX/admin responses.
          */
+        /**
+         * Late-pass HTML guard for conditional non-layout stylesheets (e.g. Elementor Pro
+         * conditionals/transitions.min.css) that may bypass style_loader_tag.
+         * Converts synchronous stylesheet links to print/onload async with <noscript> fallback.
+         */
+        public static function normalize_render_blocking_css_tag(string $html): string {
+            if ($html === '' || stripos($html, '<link') === false) {
+                return $html;
+            }
+            return (string) preg_replace_callback('/<link\b[^>]*>/i', static function (array $m): string {
+                $tag = $m[0];
+                if (stripos($tag, 'stylesheet') === false || stripos($tag, 'onload=') !== false) {
+                    return $tag;
+                }
+                if (preg_match('/\bmedia\s*=\s*["\']print["\']/i', $tag)) {
+                    return $tag;
+                }
+                if (!preg_match('/conditionals\/transitions(?:\.min)?\.css|\/transitions\.min\.css/i', $tag)) {
+                    return $tag;
+                }
+                $media = 'all';
+                if (preg_match('/\bmedia\s*=\s*["\']([^"\']+)["\']/i', $tag, $mm)) {
+                    $media = $mm[1];
+                }
+                $safe_media = function_exists('esc_attr') ? esc_attr($media) : htmlspecialchars($media, ENT_QUOTES, 'UTF-8');
+                $onload = 'this.onload=null;this.media=&#39;' . $safe_media . '&#39;';
+                $replaced = 0;
+                $async = (string) preg_replace(
+                    '/\bmedia\s*=\s*["\'][^"\']*["\']/i',
+                    'media="print" onload="' . $onload . '"',
+                    $tag,
+                    1,
+                    $replaced
+                );
+                if ($replaced === 0) {
+                    $async = (string) preg_replace(
+                        '/<link\b/i',
+                        '<link media="print" onload="' . $onload . '"',
+                        $tag,
+                        1
+                    );
+                }
+                return $async . '<noscript>' . $tag . '</noscript>';
+            }, $html);
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
                 return;
             }
             ob_start(static function (string $html): string {
-                if ($html === '' || stripos($html, '<img') === false || stripos($html, '<html') === false) {
+                if ($html === '' || stripos($html, '<html') === false) {
                     return $html;
                 }
-                return self::normalize_lcp_img_tag($html);
+                if (stripos($html, '<img') !== false) {
+                    $html = self::normalize_lcp_img_tag($html);
+                }
+                if (stripos($html, 'transitions') !== false) {
+                    $html = self::normalize_render_blocking_css_tag($html);
+                }
+                return $html;
             });
         }
 
