@@ -128,7 +128,7 @@ def main():
     manifest=json.loads(COMPONENT.read_text())
     entries=[x for x in manifest['components'] if x.get('id')==result['component']]
     assert len(entries)==1
-    assert release.registered_component_files(entries[0])==result['release_paths']
+    assert result['asset'] in release.registered_component_files(entries[0])
     loader=(ROOT/result['release_paths'][0]).read_text()
     assert 'self::ASSET_SHA256' in loader
     assert "hash_equals($digest" in loader

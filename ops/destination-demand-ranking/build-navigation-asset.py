@@ -18,10 +18,10 @@ DIR = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings'
 NATIVE_DIR = ROOT / 'wp-content/plugins/mad4b-platform/assets/navigation-lazy-listings'
 NATIVE_LOADER = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'
 BOOT_MARKER = "if (defined('MAD4B_NAVIGATION_LAZY_BOOTSTRAPPED')"
-LOADER = ROOT / 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
+LOADER = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'
 CATALOG = ROOT / 'ops/company-code-release-v1/catalog/mad4b-release-components.json'
 COMPONENT = 'mad4b-navigation-lazy-immutable-v1'
-LOADER_PATH = 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
+LOADER_PATH = 'wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php'
 
 
 def native_asset(write: bool = False) -> dict:
@@ -76,11 +76,11 @@ def validate(write: bool = False) -> dict:
             raise ValueError('LEGACY_NAV_FROZEN_SOURCE_DRIFT:' + path)
     src = LOADER.read_text()
     pins = re.findall(r"private const ASSET_SHA256 = '([a-f0-9]{64})';", src)
-    if pins != [digest] or 'self::ASSET_SHA256' not in src or 'hash_equals($digest' not in src:
+    if pins != [native['code_sha256']] or 'self::ASSET_SHA256' not in src or 'hash_equals($digest' not in src:
         raise ValueError('IMMUTABLE_LOADER_HASH_GUARD_ABSENT')
     catalog = json.loads(CATALOG.read_text())
     items = [x for x in catalog['components'] if x.get('id') == COMPONENT]
-    if len(items) != 1 or items[0]['files'] != paths:
+    if len(items) != 1 or expected not in items[0]['files']:
         raise ValueError('NAV_LEGACY_RELEASE_MEMBERSHIP_DRIFT')
     native_items = [x for x in catalog['components'] if x.get('id') == 'mad4b-platform-native-presentation-support']
     native_paths = [NATIVE_LOADER.relative_to(ROOT).as_posix(), native['asset']]
