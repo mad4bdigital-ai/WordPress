@@ -29,8 +29,10 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		'enable_dynamic_discovery'   => true,
 		'enable_diff_and_plan'       => true,
 		'enable_wpcli'               => true,
-		'enable_enforcement'         => false,
-		'enable_staging_remediation' => false,
+		'enable_enforcement'            => false,
+		'enable_staging_remediation'    => false,
+		'enable_production_remediation' => false,
+		'enable_remediation_any_env'    => false,
 	);
 
 	const CORE_OPTIONS = array(
@@ -809,12 +811,51 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		return ! in_array( $env, array( 'staging', 'development', 'local' ), true );
 	}
 
-	public static function staging_remediation_allowed() {
-		if ( self::is_production_environment() ) {
-			return false;
+	/**
+	 * Generalized, fail-closed remediation gate usable across ANY environment.
+	 * Production ALWAYS requires explicit owner attestation matching plan_sha256.
+	 *
+	 * @param string               $plan_sha256
+	 * @param array<string,mixed>  $args
+	 * @return array<string,mixed>
+	 */
+	public static function evaluate_execution_gate( $plan_sha256 = '', $args = array() ) {
+		$env      = isset( $args['environment'] ) && is_string( $args['environment'] ) && $args['environment'] !== ''
+			? strtolower( trim( $args['environment'] ) )
+			: self::detect_environment();
+		$is_prod  = ! in_array( $env, array( 'staging', 'development', 'local' ), true );
+		$toggles  = self::get_toggles();
+		$toggle_ok = $is_prod
+			? ( ! empty( $toggles['enable_production_remediation'] ) || ! empty( $toggles['enable_remediation_any_env'] ) )
+			: ( ! empty( $toggles['enable_staging_remediation'] ) || ! empty( $toggles['enable_remediation_any_env'] ) );
+
+		$attest_required = $is_prod;
+		$attest_given    = isset( $args['owner_attestation_sha256'] ) ? strtolower( trim( (string) $args['owner_attestation_sha256'] ) ) : '';
+		$attest_ok       = ! $attest_required || ( $plan_sha256 !== '' && hash_equals( strtolower( (string) $plan_sha256 ), $attest_given ) );
+
+		$allowed = $toggle_ok && $attest_ok;
+		$reason  = '';
+		if ( ! $toggle_ok ) {
+			$reason = $is_prod ? 'production_remediation_toggle_disabled' : 'remediation_toggle_disabled';
+		} elseif ( ! $attest_ok ) {
+			$reason = 'production_denied_owner_attestation_required';
 		}
-		$toggles = self::get_toggles();
-		return ! empty( $toggles['enable_staging_remediation'] );
+
+		return array(
+			'environment'                => $env,
+			'is_production'              => $is_prod,
+			'production_policy'          => 'deny',
+			'owner_attestation_required' => $attest_required,
+			'owner_attestation_verified' => $attest_required ? $attest_ok : null,
+			'apply_allowed'              => $allowed,
+			'blocked_reason'             => $reason,
+			'plan_sha256'                => (string) $plan_sha256,
+		);
+	}
+
+	public static function staging_remediation_allowed() {
+		$gate = self::evaluate_execution_gate( '', array( 'environment' => self::detect_environment() ) );
+		return ! $gate['is_production'] && ! empty( $gate['apply_allowed'] );
 	}
 
 	/**
@@ -879,16 +920,7 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 	 * @param array<string,mixed> $diff
 	 * @return array<string,mixed>
 	 */
-	public static function build_remediation_plan( $diff ) {
-		$is_prod = self::is_production_environment();
-		$allowed = self::staging_remediation_allowed();
-		$reason  = '';
-		if ( $is_prod ) {
-			$reason = 'production_denied';
-		} elseif ( ! $allowed ) {
-			$reason = 'staging_remediation_toggle_disabled';
-		}
-
+	public static function build_remediation_plan( $diff, $args = array() ) {
 		$actions = array();
 		foreach ( (array) ( $diff['option_drift'] ?? array() ) as $item ) {
 			$actions[] = array(
@@ -899,14 +931,35 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 				'requires_cas'    => true,
 			);
 		}
+		foreach ( (array) ( $diff['disabled_services']['added'] ?? array() ) as $svc ) {
+			$actions[] = array( 'action' => 'review_service_flag', 'key' => (string) $svc, 'change' => 'added', 'requires_cas' => true );
+		}
+		foreach ( (array) ( $diff['disabled_services']['removed'] ?? array() ) as $svc ) {
+			$actions[] = array( 'action' => 'review_service_flag', 'key' => (string) $svc, 'change' => 'removed', 'requires_cas' => true );
+		}
+		foreach ( (array) ( $diff['disabled_destinations']['added'] ?? array() ) as $dst ) {
+			$actions[] = array( 'action' => 'review_destination_flag', 'key' => (string) $dst, 'change' => 'added', 'requires_cas' => true );
+		}
+		foreach ( (array) ( $diff['disabled_destinations']['removed'] ?? array() ) as $dst ) {
+			$actions[] = array( 'action' => 'review_destination_flag', 'key' => (string) $dst, 'change' => 'removed', 'requires_cas' => true );
+		}
+		foreach ( (array) ( $diff['regressed_guards'] ?? array() ) as $guard ) {
+			$actions[] = array( 'action' => 'verify_render_guard', 'key' => (string) $guard, 'requires_cas' => false );
+		}
+
+		$plan_sha256 = hash( 'sha256', (string) json_encode( $actions ) );
+		$gate        = self::evaluate_execution_gate( $plan_sha256, is_array( $args ) ? $args : array() );
 
 		return array(
 			'mode'                       => 'dry_run',
-			'production_policy'          => 'deny',
+			'production_policy'          => $gate['production_policy'],
 			'owner_attestation_required' => true,
-			'environment'                => self::detect_environment(),
-			'apply_allowed'              => $allowed,
-			'blocked_reason'             => $reason,
+			'owner_attestation_verified' => $gate['owner_attestation_verified'],
+			'environment'                => $gate['environment'],
+			'is_production'              => $gate['is_production'],
+			'plan_sha256'                => $plan_sha256,
+			'apply_allowed'              => $gate['apply_allowed'],
+			'blocked_reason'             => $gate['blocked_reason'],
 			'actions_count'              => count( $actions ),
 			'actions'                    => $actions,
 		);
