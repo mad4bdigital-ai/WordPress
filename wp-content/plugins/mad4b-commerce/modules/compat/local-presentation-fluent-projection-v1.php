@@ -349,11 +349,16 @@ add_action('wp_enqueue_scripts',static function():void {
       'es'=>'Elige una tarifa para calcular el precio según la fecha',
       'it'=>'Scegli una tariffa per stimare il prezzo nella data scelta'
     ][(string)apply_filters('wpml_current_language','en')]??'Select a tour rate for an estimate'),
-    'quoteEndpoint'=>rest_url('shared-product/v1/tour-form-price-preview'),
+    'displayCurrency'=>(function_exists('pricing_display_currency')&&preg_match('/^[A-Z]{3}$/D',(string)pricing_display_currency())?strtoupper((string)pricing_display_currency()):null),
+    'quoteEndpoint'=>(function_exists('pricing_display_currency')&&preg_match('/^[A-Z]{3}$/D',(string)pricing_display_currency())
+      ?add_query_arg('wcmlc',strtoupper((string)pricing_display_currency()),rest_url('shared-product/v1/tour-form-price-preview'))
+      :rest_url('shared-product/v1/tour-form-price-preview')),
     'sourceContextEndpoint'=>rest_url('shared-product/v1/tour-form-source-context'),
     'indicativeEndpoint'=>str_starts_with((string)get_post_meta($tour,
        '_booking_experience_qa_pricing_fixture',true),'cart-lab-')
-         ?rest_url('shared-product/v1/tour-form-indicative-qa-preview'):null,
+         ?(function_exists('pricing_display_currency')&&preg_match('/^[A-Z]{3}$/D',(string)pricing_display_currency())
+           ?add_query_arg('wcmlc',strtoupper((string)pricing_display_currency()),rest_url('shared-product/v1/tour-form-indicative-qa-preview'))
+           :rest_url('shared-product/v1/tour-form-indicative-qa-preview')):null,
     'stayOptionsEndpoint'=>rest_url('shared-product/v1/tour-form-stay-options')],JSON_UNESCAPED_SLASHES).';','before');
  wp_enqueue_script($name);
  $styleAsset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-tour-price-first-qa.css');

@@ -10,7 +10,7 @@
  const activeUrlContext=()=>{
   const p=new URLSearchParams(location.search);
   const out={};
-  const wcmlc=(p.get('wcmlc')||'').trim().toUpperCase();
+  const wcmlc=((p.get('wcmlc')||cfg.displayCurrency||'').trim().toUpperCase());
   if(/^[A-Z]{3}$/.test(wcmlc))out.wcmlc=wcmlc;
   const lang=(p.get('lang')||document.documentElement.lang||'').trim().slice(0,2).toLowerCase();
   if(/^[a-z]{2}$/.test(lang))out.lang=lang;
