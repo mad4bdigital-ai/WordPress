@@ -93,13 +93,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 	}
 
 	public function register_abilities() {
-		$this->add_ability(
-			'context/status',
-			'Context Authority Status',
-			'context_status',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/status', 'Context Authority Status', 'context_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/assets',
 			'List Context Assets',
@@ -115,13 +109,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/review-queue',
-			'Context Review Queue',
-			'context_review_queue',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/review-queue', 'Context Review Queue', 'context_review_queue', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/remote-owner-review-plan',
 			'Plan One Exact Remote Owner Context Review',
@@ -145,13 +133,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/brand-core-coverage',
-			'Brand Core Context Coverage',
-			'brand_core_coverage',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/brand-core-coverage', 'Brand Core Context Coverage', 'brand_core_coverage', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/brand-core-convergence-plan',
 			'Plan Brand Core Creation and Convergence',
@@ -164,41 +146,11 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				)
 			)
 		);
-		$this->add_ability(
-			'context/brand-core-control-loop',
-			'Recover and Certify Brand Core from Existing Authority',
-			'brand_core_control_loop',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/legacy-reconciliation-census',
-			'Review Quarantined Legacy Brand Counts',
-			'legacy_reconciliation_census',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/legacy-owner-transfer-discover',
-			'Discover Unbound Legacy Sources Requiring Owner Review',
-			'legacy_owner_transfer_discover',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/foreign-recycle-plan',
-			'Plan Foreign Legacy Context Archive Cleanup',
-			'foreign_recycle_plan',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/foreign-recycle-status',
-			'Foreign Legacy Context Recycle Archive Status',
-			'foreign_recycle_status',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/brand-core-control-loop', 'Recover and Certify Brand Core from Existing Authority', 'brand_core_control_loop', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/legacy-reconciliation-census', 'Review Quarantined Legacy Brand Counts', 'legacy_reconciliation_census', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/legacy-owner-transfer-discover', 'Discover Unbound Legacy Sources Requiring Owner Review', 'legacy_owner_transfer_discover', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/foreign-recycle-plan', 'Plan Foreign Legacy Context Archive Cleanup', 'foreign_recycle_plan', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/foreign-recycle-status', 'Foreign Legacy Context Recycle Archive Status', 'foreign_recycle_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/legacy-owner-transfer-plan',
 			'Plan One Reviewed Unbound Legacy Context Source',
@@ -267,20 +219,8 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 				'source_id' => array( 'type' => 'string', 'maxLength' => 64 ),
 			), array( 'lane' ) )
 		);
-		$this->add_ability(
-			'context/google-drive-status',
-			'Google Drive Context Connection Status',
-			'google_drive_status',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
-		$this->add_ability(
-			'context/runtime-readiness',
-			'Context Runtime Readiness',
-			'context_runtime_readiness',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/google-drive-status', 'Google Drive Context Connection Status', 'google_drive_status', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
+		$this->add_ability( 'context/runtime-readiness', 'Context Runtime Readiness', 'context_runtime_readiness', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 		$this->add_ability(
 			'context/conflicts',
 			'Context Conflict Report',
@@ -336,13 +276,7 @@ final class MAD4B_SCP_Context_Adapter extends MAD4B_SCP_Adapter_Base {
 		);
 
 
-		$this->add_ability(
-			'context/provider-capabilities',
-			'Context Provider Capabilities',
-			'context_provider_capabilities',
-			array( 'MAD4B_SCP_Policy', 'can_read' ),
-			$this->schema( array() )
-		);
+		$this->add_ability( 'context/provider-capabilities', 'Context Provider Capabilities', 'context_provider_capabilities', array( 'MAD4B_SCP_Policy', 'can_read' ), $this->schema( array() ) );
 
 		$this->add_ability(
 			'context/brand-gap-plan',
