@@ -322,6 +322,7 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-navigation-cache-consistency.
 
 // Hash-qualified native presentation migration batch.
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-localized-destination-route.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
+if (!class_exists('MAD4B_Story_Observability_V2', false)) require_once __DIR__.'/modules/operations/mad4b-story-observability.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-gallery-identity-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
 
 // Hash-qualified native presentation migration batch.
