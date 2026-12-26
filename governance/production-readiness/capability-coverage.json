@@ -38823,6 +38823,26 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing manage_options, CAS, dry-run, and audit controls apply.",
       "review_rationale": "Registered pricing-source-mode -> mad4b_pricing_source_mode_v1 under existing domain policy registry (67 domain policies)."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-content-readiness-alerts.php",
+      "source_blob_sha": "d3dc7745699ccf54c8866eaa97deb68f11342b04",
+      "control_ids": [
+        "AI-01",
+        "LOCALIZATION-01",
+        "PROVIDERS-02"
+      ],
+      "regression_tests": [
+        "tests/test_content_readiness_browser_extraction.py",
+        "tests/test_content_readiness_trait_parity.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Adds guarded require_once for optional DFSB publication alerts class without altering existing readiness write/REST boundaries.",
+      "review_rationale": "Exact-source review for guarded require_once of class-mad4b-scp-dfsb-publication-alerts.php; verified by browser extraction byte-parity test (18/18 approved changes). CI source review only."
     }
   ],
   "code_change_rules": {
