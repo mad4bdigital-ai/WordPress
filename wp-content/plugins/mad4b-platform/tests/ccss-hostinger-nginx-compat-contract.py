@@ -132,4 +132,22 @@ if errors:
         print(f"FAIL: {e}", file=sys.stderr)
     sys.exit(1)
 
+
+# 7) Dynamic responsive above-the-fold media & listing/slider CCSS (zero hardcoded IDs)
+for tok in (
+    "ATF_MEDIA_CCSS_OPTION",
+    "parse_responsive_grid_counts",
+    "resolve_local_webp_variant",
+    "demote_hidden_header_menu_images",
+    "discover_and_inject_atf_media_ccss",
+    "mad4b-atf-media-ccss-v1",
+    "data-mad4b-atf-listing",
+    "slidesToShow",
+    "grid-col-mobile-",
+    "grid-col-tablet-",
+    "grid-col-desk-",
+    "--overlay-opacity",
+):
+    assert tok in LCP.read_text(encoding="utf-8"), f"LCP optimizer missing dynamic ATF media CCSS token: {tok}"
+
 print("PASS: ccss-hostinger-nginx-compat-contract (422 + ATF + LCP optimizer)")

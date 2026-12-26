@@ -2,17 +2,18 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.20.4
+ * Version: 1.21.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.19.0';
+        public const VERSION = '1.21.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
         public const ZERO_CONST_ANIM_OPTION = 'mad4b_perf_disable_grid_invisible_v1';
+        public const ATF_MEDIA_CCSS_OPTION = 'mad4b_perf_atf_media_ccss_v1';
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -589,6 +590,365 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             );
         }
 
+        /**
+         * Resolves a same-host upload URL to its smallest verified local WebP derivative
+         * on disk (e.g. .mad4b-640.webp for mobile, .mad4b-768.webp for tablet/desktop, or .webp).
+         * Returns the original URL when no local derivative exists. Zero hardcoded paths.
+         */
+        public static function resolve_local_webp_variant(string $url, bool $mobile = false): string {
+            $url = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\"'");
+            if ($url === '' || !function_exists('wp_parse_url') || !defined('WP_CONTENT_DIR')) {
+                return $url;
+            }
+            $parsed = wp_parse_url($url);
+            $home_host = strtolower((string) wp_parse_url((string) get_option('home', ''), PHP_URL_HOST));
+            if (!is_array($parsed) || strtolower((string) ($parsed['host'] ?? '')) !== $home_host) {
+                return $url;
+            }
+            $path = (string) ($parsed['path'] ?? '');
+            $prefix = '/wp-content/uploads/';
+            if (strpos($path, $prefix) !== 0) {
+                return $url;
+            }
+            $uploads_root = realpath(WP_CONTENT_DIR . '/uploads');
+            if (!$uploads_root) {
+                return $url;
+            }
+            $rel = rawurldecode(substr($path, strlen($prefix)));
+            $origin = realpath($uploads_root . '/' . $rel);
+            if (!$origin || strpos($origin, $uploads_root . DIRECTORY_SEPARATOR) !== 0) {
+                return $url;
+            }
+            if ($mobile && substr($origin, -15) === '.mad4b-768.webp') {
+                $cand640 = substr($origin, 0, -15) . '.mad4b-640.webp';
+                if (is_file($cand640)) {
+                    $cand_rel = substr($cand640, strlen($uploads_root) + 1);
+                    return set_url_scheme(content_url('/uploads/' . str_replace(DIRECTORY_SEPARATOR, '/', $cand_rel)), 'https');
+                }
+            }
+            $suffixes = $mobile
+                ? ['.mad4b-640.webp', '.mad4b-768.webp', '.webp']
+                : ['.mad4b-768.webp', '.webp'];
+            foreach ($suffixes as $suf) {
+                if (substr($origin, -strlen($suf)) === $suf) {
+                    return $url;
+                }
+                $cand = $origin . $suf;
+                if (is_file($cand)) {
+                    $cand_rel = substr($cand, strlen($uploads_root) + 1);
+                    return set_url_scheme(content_url('/uploads/' . str_replace(DIRECTORY_SEPARATOR, '/', $cand_rel)), 'https');
+                }
+            }
+            return $url;
+        }
+
+        /**
+         * Parses responsive visible column/slide counts dynamically from a JetEngine listing grid
+         * or slider chunk (data-slider_options -> data-nav -> grid-col-* classes).
+         *
+         * @return array{mobile:int,tablet:int,desktop:int}
+         */
+        public static function parse_responsive_grid_counts(string $chunk): array {
+            $mobile = 0;
+            $tablet = 0;
+            $desktop = 0;
+
+            if (preg_match('/data-slider_options="([^"]+)"/i', $chunk, $m)) {
+                $decoded = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+                if (is_array($decoded) && isset($decoded['slidesToShow']) && is_array($decoded['slidesToShow'])) {
+                    $sts = $decoded['slidesToShow'];
+                    $mobile  = isset($sts['mobile'])  ? (int) $sts['mobile']  : 0;
+                    $tablet  = isset($sts['tablet'])  ? (int) $sts['tablet']  : 0;
+                    $desktop = isset($sts['desktop']) ? (int) $sts['desktop'] : 0;
+                }
+            }
+
+            if ((!$mobile || !$tablet || !$desktop) && preg_match('/data-nav="([^"]+)"/i', $chunk, $m)) {
+                $decoded = json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+                $ws = (is_array($decoded) && isset($decoded['widget_settings']) && is_array($decoded['widget_settings']))
+                    ? $decoded['widget_settings'] : [];
+                if (!$mobile && !empty($ws['columns_mobile'])) {
+                    $mobile = (int) $ws['columns_mobile'];
+                }
+                if (!$tablet && !empty($ws['columns_tablet'])) {
+                    $tablet = (int) $ws['columns_tablet'];
+                }
+                if (!$desktop && !empty($ws['columns'])) {
+                    $desktop = (int) $ws['columns'];
+                }
+            }
+
+            if (!$mobile && preg_match('/\bgrid-col-mobile-(\d+)\b/', $chunk, $m)) {
+                $mobile = (int) $m[1];
+            }
+            if (!$tablet && preg_match('/\bgrid-col-tablet-(\d+)\b/', $chunk, $m)) {
+                $tablet = (int) $m[1];
+            }
+            if (!$desktop && preg_match('/\bgrid-col-desk-(\d+)\b/', $chunk, $m)) {
+                $desktop = (int) $m[1];
+            }
+
+            $mobile  = max(1, min(6, $mobile ?: 1));
+            $tablet  = max($mobile, min(6, $tablet ?: max(2, $mobile)));
+            $desktop = max($tablet, min(6, $desktop ?: max(3, $tablet)));
+
+            return ['mobile' => $mobile, 'tablet' => $tablet, 'desktop' => $desktop];
+        }
+
+        /**
+         * Demotes eager/high-priority attributes on hidden dropdown / mega-menu listing
+         * thumbnails inside <header>...</header> so off-screen menu items do not compete
+         * with above-the-fold LCP resources. Preserves site brand/logo images untouched.
+         */
+        public static function demote_hidden_header_menu_images(string $html): string {
+            $hdr_start = stripos($html, '<header');
+            $hdr_end   = ($hdr_start !== false) ? stripos($html, '</header>', $hdr_start) : false;
+            if ($hdr_start === false || $hdr_end === false) {
+                return $html;
+            }
+            $hdr_len = ($hdr_end + 9) - $hdr_start;
+            $header  = substr($html, $hdr_start, $hdr_len);
+            if (stripos($header, 'jet-listing-grid') === false) {
+                return $html;
+            }
+            $updated = (string) preg_replace_callback('/<img\b[^>]*>/i', static function (array $m): string {
+                $tag = $m[0];
+                // Never touch brand/logo images
+                if (preg_match('/(custom-logo|company-brands|site-logo|brand-logo)/i', $tag)) {
+                    return $tag;
+                }
+                // Only demote thumbnail-sized menu/mega-menu images that were forced eager
+                if (!preg_match('/\b(?:attachment-thumbnail|size-thumbnail|150x150)\b/i', $tag)) {
+                    return $tag;
+                }
+                $tag = (string) preg_replace('/\s(?:loading|decoding|fetchpriority|data-no-lazy)\s*=\s*["\'][^"\']*["\']/i', '', $tag);
+                return (string) preg_replace('/<img\b/i', '<img loading="lazy" decoding="async" fetchpriority="low"', $tag, 1);
+            }, $header);
+
+            return substr($html, 0, $hdr_start) . $updated . substr($html, $hdr_start + $hdr_len);
+        }
+
+        /**
+         * Self-discovering Above-the-Fold Media & Responsive Listing/Slider CCSS optimizer.
+         * 1) Discovers the first main-content JetEngine listing/slider after </header>, reads
+         *    its dynamic responsive columns (slidesToShow / data-nav / grid-col-*), and injects
+         *    breakpoint-scoped CCSS + responsive <link rel="preload"> for ONLY the initially
+         *    visible items (e.g. 1 on mobile, 2 on tablet, 3 on desktop) using local WebP variants.
+         * 2) Hoists above-the-fold <style id="elementor-post-dynamic-*"> background-image rules
+         *    into <head> CCSS; scopes near-invisible decorative ::before overlays (--overlay-opacity <= 0.08)
+         *    to desktop (>= 768px) so they cannot hijack mobile LCP.
+         * 3) Demotes hidden mega-menu thumbnail images in <header> to loading="lazy" fetchpriority="low".
+         * Zero hardcoded element/post/term IDs. DB-configurable via mad4b_perf_atf_media_ccss_v1.
+         */
+        public static function discover_and_inject_atf_media_ccss(string $html): string {
+            if ($html === '' || stripos($html, '</head>') === false) {
+                return $html;
+            }
+            $cfg = function_exists('get_option') ? get_option(self::ATF_MEDIA_CCSS_OPTION, []) : [];
+            if (is_array($cfg) && array_key_exists('enabled', $cfg) && !$cfg['enabled']) {
+                return $html;
+            }
+
+            // Step 1: Demote hidden mega-menu thumbnails inside <header> before LCP normalization
+            $html = self::demote_hidden_header_menu_images($html);
+
+            $head_pos = stripos($html, '</head>');
+            if ($head_pos === false) {
+                return $html;
+            }
+            $head_html = substr($html, 0, $head_pos);
+
+            // Locate main content start (after </header> when present)
+            $hdr_end = stripos($html, '</header>', $head_pos);
+            $main_offset = ($hdr_end !== false) ? ($hdr_end + 9) : ($head_pos + 7);
+            $main_window = substr($html, $main_offset, 140000);
+
+            $preload_tags = [];
+            $seen_preloads = [];
+            if (preg_match_all('/<link\b[^>]*rel=["\']preload["\'][^>]*href=["\']([^"\']+)["\']/i', $head_html, $epm)) {
+                foreach ($epm[1] as $u) {
+                    $seen_preloads[html_entity_decode($u, ENT_QUOTES | ENT_HTML5, 'UTF-8')] = true;
+                }
+            }
+
+            $ccss_mobile  = [];
+            $ccss_tablet  = [];
+            $ccss_desktop = [];
+            $ccss_dynbg   = [];
+
+            // Step 2: Hoist above-the-fold <style id="elementor-post-dynamic-*"> background-image rules (first-screen 25KB window)
+            $dyn_window = substr($main_window, 0, 25000);
+            if (preg_match_all('/<style\b[^>]*id=["\'](elementor-post-dynamic-\d+)["\'][^>]*>(.*?)<\/style>/is', $dyn_window, $dsm, PREG_SET_ORDER)) {
+                foreach (array_slice($dsm, 0, 3) as $ds) {
+                    $ds_body = trim($ds[2]);
+                    if ($ds_body === '' || stripos($ds_body, 'background-image') === false) {
+                        continue;
+                    }
+                    if (!preg_match('/background-image\s*:\s*url\(([^)]+)\)/i', $ds_body, $bgm)) {
+                        continue;
+                    }
+                    $raw_bg = trim($bgm[1], " \t\n\r\0\x0B\"'");
+                    $opt_bg = self::resolve_local_webp_variant($raw_bg, false);
+                    $is_before_overlay = (strpos($ds_body, '::before') !== false);
+                    $is_low_opacity_overlay = false;
+                    if ($is_before_overlay && preg_match('/elementor-element-([a-f0-9]{5,16})/i', $ds_body, $elm)) {
+                        $el_id = $elm[1];
+                        if (preg_match('/elementor-element-' . preg_quote($el_id, '/') . '[^}]*--overlay-opacity\s*:\s*([0-9.]+)/i', $head_html, $opm)) {
+                            if ((float) $opm[1] <= 0.08) {
+                                $is_low_opacity_overlay = true;
+                            }
+                        }
+                    }
+                    $hoisted_css = ($opt_bg !== $raw_bg) ? str_replace($raw_bg, $opt_bg, $ds_body) : $ds_body;
+                    if ($is_low_opacity_overlay) {
+                        // Decorative ultra-low-opacity ::before texture: keep on tablet/desktop, skip on mobile so it cannot hijack mobile LCP
+                        $ccss_dynbg[] = '@media(min-width:768px){' . $hoisted_css . '}';
+                        // Remove late body style tag so mobile does not fetch the decorative PNG at byte 630KB+
+                        $html = str_replace($ds[0], '', $html);
+                    } else {
+                        $ccss_dynbg[] = $hoisted_css;
+                        $html = str_replace($ds[0], '', $html);
+                        if (!$is_before_overlay && !isset($seen_preloads[$opt_bg])) {
+                            $seen_preloads[$opt_bg] = true;
+                            $preload_tags[] = '<link rel="preload" as="image" href="' . esc_url($opt_bg) . '" data-mad4b-atf-dynbg="1" />';
+                        }
+                    }
+                }
+            }
+
+            // Step 3: Auto-discover first visible JetEngine listing/slider in main content
+            if (preg_match('/<div\b[^>]*class="[^"]*jet-listing-grid[^"]*"[^>]*>/i', $main_window, $gm, PREG_OFFSET_CAPTURE)) {
+                $grid_pos   = (int) $gm[0][1];
+                $grid_chunk = substr($main_window, $grid_pos, 45000);
+                $counts     = self::parse_responsive_grid_counts($grid_chunk);
+                $n_mob      = $counts['mobile'];
+                $n_tab      = $counts['tablet'];
+                $n_desk     = $counts['desktop'];
+                $max_need   = max($n_mob, $n_tab, $n_desk);
+
+                // Extract first $max_need listing items in actual DOM order
+                if (preg_match_all('/<div\b[^>]*class="[^"]*jet-listing-grid__item[^"]*jet-listing-dynamic-post-(\d+)[^"]*"[^>]*>/i', $grid_chunk, $im, PREG_OFFSET_CAPTURE)) {
+                    $discovered = [];
+                    $seen_pids  = [];
+                    $total_items = count($im[0]);
+                    for ($idx = 0; $idx < $total_items && count($discovered) < $max_need; $idx++) {
+                        $pid = (string) $im[1][$idx][0];
+                        if (isset($seen_pids[$pid])) {
+                            continue;
+                        }
+                        $seen_pids[$pid] = true;
+                        $item_start = (int) $im[0][$idx][1];
+                        $item_end   = ($idx + 1 < $total_items) ? (int) $im[0][$idx + 1][1] : min(strlen($grid_chunk), $item_start + 5000);
+                        $item_html  = substr($grid_chunk, $item_start, min(5000, $item_end - $item_start));
+
+                        $bg_url    = '';
+                        $bg_target = '';
+
+                        // 3a) Check coalesced/head dcss or inline style for jet-listing-dynamic-post-<pid>
+                        if (preg_match('/jet-listing-dynamic-post-' . preg_quote($pid, '/') . '[^\{]*?(\.elementor-element-[a-f0-9]{5,16})[^{]*\{[^}]*background-image\s*:\s*url\(([^)]+)\)/i', $head_html . "\n" . $item_html, $bm)) {
+                            $bg_target = $bm[1];
+                            $bg_url    = trim(html_entity_decode($bm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\"'");
+                        } elseif (preg_match('/<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*>/i', $item_html, $imgm)) {
+                            $bg_url = trim(html_entity_decode($imgm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), " \t\n\r\0\x0B\"'");
+                        }
+
+                        if ($bg_url === '' || strpos($bg_url, 'data:') === 0) {
+                            continue;
+                        }
+                        $discovered[] = [
+                            'pos'    => count($discovered) + 1,
+                            'pid'    => $pid,
+                            'target' => $bg_target,
+                            'mob'    => self::resolve_local_webp_variant($bg_url, true),
+                            'desk'   => self::resolve_local_webp_variant($bg_url, false),
+                        ];
+                    }
+
+                    foreach ($discovered as $item) {
+                        $pos = $item['pos'];
+                        $sel = $item['target'] !== ''
+                            ? '.jet-listing-grid__item.jet-listing-dynamic-post-' . $item['pid'] . ' ' . $item['target']
+                            : '';
+
+                        if ($sel !== '') {
+                            if ($pos <= $n_mob) {
+                                $ccss_mobile[] = 'html.mad4b-city-geometry-lazy ' . $sel . ',' . $sel
+                                    . '{background-image:url("' . esc_url($item['mob']) . '") !important;background-position:center;background-size:cover;}';
+                            }
+                            if ($pos <= $n_tab) {
+                                $ccss_tablet[] = 'html.mad4b-city-geometry-lazy ' . $sel . ',' . $sel
+                                    . '{background-image:url("' . esc_url($item['desk']) . '") !important;background-position:center;background-size:cover;}';
+                            }
+                            if ($pos <= $n_desk) {
+                                $ccss_desktop[] = 'html.mad4b-city-geometry-lazy ' . $sel . ',' . $sel
+                                    . '{background-image:url("' . esc_url($item['desk']) . '") !important;background-position:center;background-size:cover;}';
+                            }
+                        }
+
+                        // Responsive <link rel="preload"> aligned with exact mobile/tablet/desktop visible columns
+                        if ($pos <= $n_mob) {
+                            $prio = ($pos === 1) ? ' fetchpriority="high"' : '';
+                            if ($item['mob'] !== $item['desk']) {
+                                if (!isset($seen_preloads[$item['mob']])) {
+                                    $seen_preloads[$item['mob']] = true;
+                                    $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['mob']) . '" media="(max-width: 767px)" data-mad4b-atf-listing="' . $pos . '" />';
+                                }
+                                if (!isset($seen_preloads[$item['desk']])) {
+                                    $seen_preloads[$item['desk']] = true;
+                                    $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['desk']) . '" media="(min-width: 768px)" data-mad4b-atf-listing="' . $pos . '" />';
+                                }
+                            } elseif (!isset($seen_preloads[$item['mob']])) {
+                                $seen_preloads[$item['mob']] = true;
+                                $preload_tags[] = '<link rel="preload" as="image"' . $prio . ' href="' . esc_url($item['mob']) . '" data-mad4b-atf-listing="' . $pos . '" />';
+                            }
+                        } elseif ($pos <= $n_tab) {
+                            if (!isset($seen_preloads[$item['desk']])) {
+                                $seen_preloads[$item['desk']] = true;
+                                $preload_tags[] = '<link rel="preload" as="image" href="' . esc_url($item['desk']) . '" media="(min-width: 768px)" data-mad4b-atf-listing="' . $pos . '" />';
+                            }
+                        } elseif ($pos <= $n_desk) {
+                            if (!isset($seen_preloads[$item['desk']])) {
+                                $seen_preloads[$item['desk']] = true;
+                                $preload_tags[] = '<link rel="preload" as="image" href="' . esc_url($item['desk']) . '" media="(min-width: 1025px)" data-mad4b-atf-listing="' . $pos . '" />';
+                            }
+                        }
+                    }
+                }
+            }
+
+            $inject = '';
+            if (!empty($preload_tags)) {
+                $inject .= implode("\n", $preload_tags) . "\n";
+            }
+            $css_blocks = [];
+            if (!empty($ccss_dynbg)) {
+                $css_blocks[] = implode('', $ccss_dynbg);
+            }
+            if (!empty($ccss_mobile)) {
+                $css_blocks[] = '@media(max-width:767px){' . implode('', $ccss_mobile) . '}';
+            }
+            if (!empty($ccss_tablet)) {
+                $css_blocks[] = '@media(min-width:768px) and (max-width:1024px){' . implode('', $ccss_tablet) . '}';
+            }
+            if (!empty($ccss_desktop)) {
+                $css_blocks[] = '@media(min-width:1025px){' . implode('', $ccss_desktop) . '}';
+            }
+            if (!empty($css_blocks)) {
+                $inject .= '<style id="mad4b-atf-media-ccss-v1" data-no-optimize="1" data-cols="'
+                    . (isset($counts) ? ($counts['mobile'] . ':' . $counts['tablet'] . ':' . $counts['desktop']) : '0:0:0')
+                    . '">' . implode('', $css_blocks) . "</style>\n";
+            }
+
+            if ($inject !== '') {
+                $new_head_pos = stripos($html, '</head>');
+                if ($new_head_pos !== false) {
+                    $html = substr($html, 0, $new_head_pos) . $inject . substr($html, $new_head_pos);
+                }
+            }
+
+            return $html;
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
                 return;
@@ -597,6 +957,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 if ($html === '' || stripos($html, '<html') === false) {
                     return $html;
                 }
+                $html = self::discover_and_inject_atf_media_ccss($html);
                 if (stripos($html, '<img') !== false) {
                     $html = self::normalize_lcp_img_tag($html);
                 }
