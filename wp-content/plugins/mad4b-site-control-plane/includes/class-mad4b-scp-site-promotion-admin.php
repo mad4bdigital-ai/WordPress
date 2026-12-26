@@ -10,7 +10,7 @@ final class MAD4B_SCP_Site_Promotion_Admin {
 	const NOTICE_TRANSIENT   = 'mad4b_scp_site_promotion_last_result';
 
 	public static function boot() {
-		if ( class_exists( 'MAD4B_SCP_Admin_Route_Registry' ) ) { MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ), 30 ); }
+		if ( class_exists( 'MAD4B_SCP_Admin_Route_Registry' ) ) { MAD4B_SCP_Admin_Route_Registry::register( self::PAGE_SLUG, 'manage_options' ); MAD4B_SCP_Admin_Route_Registry::schedule_submenu( array( __CLASS__, 'register_menu' ), 30 ); }
 		add_action( 'admin_post_' . self::ACTION_SAVE_PAIR, array( __CLASS__, 'handle_save_pair' ) );
 		add_action( 'admin_post_' . self::ACTION_PROVENANCE, array( __CLASS__, 'handle_validate_provenance' ) );
 		add_action( 'admin_post_' . self::ACTION_PREFLIGHT, array( __CLASS__, 'handle_run_preflight' ) );
