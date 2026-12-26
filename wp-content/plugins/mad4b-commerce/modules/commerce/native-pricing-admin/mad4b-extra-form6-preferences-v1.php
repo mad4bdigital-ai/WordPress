@@ -149,17 +149,29 @@ final class MAD4B_Extra_Form6_Preferences_V1 {
  public static function assets():void {
   [$tour,$preview]=self::context();if(!$tour)return;
   $allowed=self::allowed($tour,$preview);if(!$allowed)return;
-  $f=__DIR__.'/mad4b-extra-form6/bridge.js';$css=__DIR__.'/mad4b-extra-form6/style.css';
+  $mu=defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR:(WP_CONTENT_DIR.'/mu-plugins');
+  $f=__DIR__.'/mad4b-extra-form6/bridge.js';
+  $f_url=plugins_url('mad4b-extra-form6/bridge.js',__FILE__);
+  if(!is_readable($f)){
+   $f=$mu.'/mad4b-extra-form6/bridge.js';
+   $f_url=content_url('mu-plugins/mad4b-extra-form6/bridge.js');
+  }
+  $css=__DIR__.'/mad4b-extra-form6/style.css';
+  $css_url=plugins_url('mad4b-extra-form6/style.css',__FILE__);
+  if(!is_readable($css)){
+   $css=$mu.'/mad4b-extra-form6/style.css';
+   $css_url=content_url('mu-plugins/mad4b-extra-form6/style.css');
+  }
   if(!is_readable($f)||!is_readable($css))return;
   $deps=[];
   foreach(['mad4b-extra-selection-ui','native-component-selection'] as $h)
     if(wp_script_is($h,'enqueued'))$deps[]=$h;
-  wp_register_script('mad4b-extra-form6-bridge',content_url('mu-plugins/mad4b-extra-form6/bridge.js'),$deps,(string)filemtime($f),true);
+  wp_register_script('mad4b-extra-form6-bridge',$f_url,$deps,(string)filemtime($f),true);
   wp_add_inline_script('mad4b-extra-form6-bridge','window.MAD4BExtraForm6ConfigV1='.
     wp_json_encode(['tourId'=>$tour,'formId'=>self::form_id(),'field'=>self::FIELD,
      'previewOnly'=>$preview,'allowed'=>array_values($allowed)],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG).';','before');
   wp_enqueue_script('mad4b-extra-form6-bridge');
-  wp_enqueue_style('mad4b-extra-form6-style',content_url('mu-plugins/mad4b-extra-form6/style.css'),[],(string)filemtime($css));
+  wp_enqueue_style('mad4b-extra-form6-style',$css_url,[],(string)filemtime($css));
  }
  public static function boot():void {
   add_filter('fluentform/rendering_form',[__CLASS__,'field'],9998,1);

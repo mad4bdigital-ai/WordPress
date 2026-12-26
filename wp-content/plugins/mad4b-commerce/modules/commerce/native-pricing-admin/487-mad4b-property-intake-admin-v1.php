@@ -104,10 +104,29 @@ final class MAD4B_Property_Intake_Admin_V1 {
  }
  public static function assets($hook) {
   if(sanitize_key((string)($_GET['page']??''))!==self::SLUG)return;
+  $scheme=parse_url(home_url(),PHP_URL_SCHEME);
+  $mu=defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR:(WP_CONTENT_DIR.'/mu-plugins');
+  $pl=defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR:(WP_CONTENT_DIR.'/plugins');
   $file=__DIR__.'/assets/property-import-workspace.css';
-  if(is_readable($file))wp_enqueue_style('mad4b-import-workspace',set_url_scheme(plugins_url('assets/property-import-workspace.css',__FILE__),parse_url(home_url(),PHP_URL_SCHEME)),[],(string)filemtime($file));
+  $file_url=plugins_url('assets/property-import-workspace.css',__FILE__);
+  if(!is_readable($file)&&is_readable($mu.'/assets/property-import-workspace.css')){
+   $file=$mu.'/assets/property-import-workspace.css';
+   $file_url=content_url('mu-plugins/assets/property-import-workspace.css');
+  }elseif(!is_readable($file)&&is_readable($pl.'/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.css')){
+   $file=$pl.'/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.css';
+   $file_url=plugins_url('mad4b-platform/legacy-mu-tree/assets/property-import-workspace.css');
+  }
+  if(is_readable($file))wp_enqueue_style('mad4b-import-workspace',set_url_scheme($file_url,$scheme),[],(string)filemtime($file));
   $js=__DIR__.'/assets/property-import-workspace.js';
-  if(is_readable($js))wp_enqueue_script('mad4b-import-workspace',set_url_scheme(plugins_url('assets/property-import-workspace.js',__FILE__),parse_url(home_url(),PHP_URL_SCHEME)),[],(string)filemtime($js),true);
+  $js_url=plugins_url('assets/property-import-workspace.js',__FILE__);
+  if(!is_readable($js)&&is_readable($mu.'/assets/property-import-workspace.js')){
+   $js=$mu.'/assets/property-import-workspace.js';
+   $js_url=content_url('mu-plugins/assets/property-import-workspace.js');
+  }elseif(!is_readable($js)&&is_readable($pl.'/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.js')){
+   $js=$pl.'/mad4b-platform/legacy-mu-tree/assets/property-import-workspace.js';
+   $js_url=plugins_url('mad4b-platform/legacy-mu-tree/assets/property-import-workspace.js');
+  }
+  if(is_readable($js))wp_enqueue_script('mad4b-import-workspace',set_url_scheme($js_url,$scheme),[],(string)filemtime($js),true);
  }
  private static function tabs() {
   return [

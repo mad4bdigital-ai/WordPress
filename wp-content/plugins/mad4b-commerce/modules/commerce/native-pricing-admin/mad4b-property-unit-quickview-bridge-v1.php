@@ -311,20 +311,38 @@ final class MAD4B_Property_Unit_Quickview_Bridge_V1 {
  public static function enqueue():void {
   if(!self::source()||!is_singular('tours-and-activities')||
     (string)($_GET[self::KEY]??'')==='1')return;
+  $mu=defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR:(WP_CONTENT_DIR.'/mu-plugins');
+  $pl=defined('WP_PLUGIN_DIR')?WP_PLUGIN_DIR:(WP_CONTENT_DIR.'/plugins');
   $css=__DIR__.'/mad4b-extra-quick-preview/quick-preview.css';
-  if(is_readable($css))wp_enqueue_style('mad4b-extra-quick-preview',
-   content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.css'),[],(string)filemtime($css));
+  $css_url=plugins_url('mad4b-extra-quick-preview/quick-preview.css',__FILE__);
+  if(!is_readable($css)&&is_readable($mu.'/mad4b-extra-quick-preview/quick-preview.css')){
+   $css=$mu.'/mad4b-extra-quick-preview/quick-preview.css';
+   $css_url=content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.css');
+  }elseif(!is_readable($css)&&is_readable($pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css')){
+   $css=$pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css';
+   $css_url=plugins_url('mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css');
+  }
+  if(is_readable($css))wp_enqueue_style('mad4b-extra-quick-preview',$css_url,[],(string)filemtime($css));
   // Reuse the existing Extra/Transport Quick View dialog controller; do not
   // replace its transport/extra handlers or duplicate their modal implementation.
   $controller=__DIR__.'/mad4b-extra-quick-preview/quick-preview.js';
+  $controller_url=plugins_url('mad4b-extra-quick-preview/quick-preview.js',__FILE__);
+  if(!is_readable($controller)&&is_readable($mu.'/mad4b-extra-quick-preview/quick-preview.js')){
+   $controller=$mu.'/mad4b-extra-quick-preview/quick-preview.js';
+   $controller_url=content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.js');
+  }elseif(!is_readable($controller)&&is_readable($pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js')){
+   $controller=$pl.'/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js';
+   $controller_url=plugins_url('mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js');
+  }
   $actions=__DIR__.'/mad4b-property-units-preview-assets/native-unit-actions.js';
+  $actions_url=plugins_url('mad4b-property-units-preview-assets/native-unit-actions.js',__FILE__);
+  if(!is_readable($actions)&&is_readable($mu.'/mad4b-property-units-preview-assets/native-unit-actions.js')){
+   $actions=$mu.'/mad4b-property-units-preview-assets/native-unit-actions.js';
+   $actions_url=content_url('mu-plugins/mad4b-property-units-preview-assets/native-unit-actions.js');
+  }
   if(is_readable($controller)&&is_readable($actions)){
-   wp_enqueue_script('mad4b-extra-quick-preview',
-    content_url('mu-plugins/mad4b-extra-quick-preview/quick-preview.js'),
-    [],(string)filemtime($controller),true);
-   wp_enqueue_script('mad4b-property-unit-native-actions',
-    content_url('mu-plugins/mad4b-property-units-preview-assets/native-unit-actions.js'),
-    ['mad4b-extra-quick-preview'],(string)filemtime($actions),true);
+   wp_enqueue_script('mad4b-extra-quick-preview',$controller_url,[],(string)filemtime($controller),true);
+   wp_enqueue_script('mad4b-property-unit-native-actions',$actions_url,['mad4b-extra-quick-preview'],(string)filemtime($actions),true);
    wp_add_inline_script('mad4b-property-unit-native-actions',
     'window.MAD4BNativeUnitChoiceConfigV1=Object.freeze('.wp_json_encode([
      'tourId'=>(int)get_queried_object_id(),'sourceOnly'=>true,
