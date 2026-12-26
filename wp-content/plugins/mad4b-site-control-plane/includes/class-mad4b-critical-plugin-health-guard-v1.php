@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
     final class Mad4b_Critical_Plugin_Health_Guard_V1
     {
-        public const VERSION = '1.10.0';
+        public const VERSION = '1.11.0';
         public const ALERT_SOURCE = 'mad4b_critical_plugin_health_guard';
 
         /**
@@ -31,6 +31,26 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 'dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php' => [
                     'label'    => 'Dynamic Filter SEO Bridge (DFSB)',
                     'impact'   => 'SSR archive headings and dynamic filter SEO variables disappear from filtered archive responses.',
+                    'severity' => 'critical',
+                ],
+                'elementor/elementor.php' => [
+                    'label'    => 'Elementor',
+                    'impact'   => 'Pages and homepage templates render raw [elementor-template] shortcodes instead of layout.',
+                    'severity' => 'critical',
+                ],
+                'jet-engine/jet-engine.php' => [
+                    'label'    => 'JetEngine',
+                    'impact'   => 'Dynamic listing grids, custom post types, and options pages stop rendering.',
+                    'severity' => 'critical',
+                ],
+                'mad4b-platform/mad4b-platform.php' => [
+                    'label'    => 'MAD4B Platform',
+                    'impact'   => 'Core presentation, homepage section gating, and operational modules fail to load.',
+                    'severity' => 'critical',
+                ],
+                'mad4b-site-control-plane/mad4b-site-control-plane.php' => [
+                    'label'    => 'MAD4B Site Control Plane',
+                    'impact'   => 'Health alerts, governance checks, and control-plane abilities become unavailable.',
                     'severity' => 'critical',
                 ],
             ];
@@ -397,28 +417,19 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 }
             }
 
-            // Foreign media URLs in wp_termmeta.featured_image (e.g. broken migrated country/destination cards)
+            // Foreign staging URLs in wp_termmeta.featured_image (e.g. broken migrated country/destination cards)
             global $wpdb;
             if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->termmeta) && method_exists($wpdb, 'get_var')) {
-                $local_host = function_exists('home_url') && function_exists('wp_parse_url')
-                    ? strtolower((string) wp_parse_url((string) home_url('/'), PHP_URL_HOST))
-                    : '';
-                if ($local_host !== '' && method_exists($wpdb, 'prepare')) {
-                    $like_local = '%' . $local_host . '%';
-                    $foreign_count = (int) $wpdb->get_var(
-                        $wpdb->prepare(
-                            "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND (meta_value LIKE 'http://%' OR meta_value LIKE 'https://%') AND LOWER(meta_value) NOT LIKE %s",
-                            $like_local
-                        )
-                    );
-                    if ($foreign_count > 0) {
-                        $alerts[] = [
-                            'code'          => 'termmeta_foreign_media_url',
-                            'severity'      => 'warning',
-                            'foreign_count' => $foreign_count,
-                            'remediation'   => 'Replace foreign media host URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
-                        ];
-                    }
+                $foreign_count = (int) $wpdb->get_var(
+                    "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND meta_value LIKE '%staging.egypttourgates.com%'"
+                );
+                if ($foreign_count > 0) {
+                    $alerts[] = [
+                        'code'          => 'termmeta_foreign_media_url',
+                        'severity'      => 'warning',
+                        'foreign_count' => $foreign_count,
+                        'remediation'   => 'Replace foreign staging.egypttourgates.com URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
+                    ];
                 }
             }
 
@@ -794,10 +805,81 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             return $alerts;
         }
 
+
+        /**
+         * Read-only runtime policy & homepage section visibility alerts.
+         * Detects missing wp-config runtime constants, blocked presentation policy,
+         * and look-and-feel enabled homepage sections hidden by policy or empty content.
+         *
+         * @return array<int,array<string,mixed>>
+         */
+        public static function collect_runtime_policy_alerts(): array
+        {
+            $alerts = [];
+            $has_presentation = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+            $has_commerce     = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+            if (!$has_presentation && !$has_commerce) {
+                $alerts[] = [
+                    'code'      => 'runtime_constants_missing',
+                    'source'    => self::ALERT_SOURCE,
+                    'severity'  => 'critical',
+                    'surface'   => 'wp-config',
+                    'message'   => 'Neither MAD4B_PRESENTATION_RUNTIME_ENABLED nor MAD4B_COMMERCE_RUNTIME_ENABLED is defined as true.',
+                    'impact'    => 'Presentation policy blocks offer/archive surfaces (runtime_disabled), hiding homepage tour and day-trip sections.',
+                ];
+            }
+            if (class_exists('Presentation_Policy_Context_v1')) {
+                $decision = Presentation_Policy_Context_v1::decide('tours', 'archive', 'offer');
+                if (($decision['allowed'] ?? false) !== true) {
+                    $alerts[] = [
+                        'code'      => 'presentation_policy_offer_blocked',
+                        'source'    => self::ALERT_SOURCE,
+                        'severity'  => 'critical',
+                        'surface'   => 'tours/archive/offer',
+                        'reason'    => (string) ($decision['reason'] ?? 'unknown'),
+                        'message'   => 'Presentation_Policy_Context_v1 denied tours/archive/offer (' . (string) ($decision['reason'] ?? 'unknown') . ').',
+                        'impact'    => 'Offer-gated homepage sections and tour archive listings are suppressed on the frontend.',
+                    ];
+                }
+            }
+            if (function_exists('get_option') && function_exists('mad4b_home_sections_policy_allows') && function_exists('mad4b_home_sections_has_content')) {
+                $opts = get_option('look-and-feel', []);
+                if (is_array($opts)) {
+                    foreach (['home_section_tours', 'home_section_daytrips', 'home_section_nile', 'home_section_combined'] as $sec_key) {
+                        $raw = $opts[$sec_key] ?? null;
+                        $enabled = ($raw === true || $raw === 'on' || $raw === '1' || $raw === 1 || $raw === 'true');
+                        if (!$enabled) {
+                            continue;
+                        }
+                        if (!mad4b_home_sections_policy_allows($sec_key)) {
+                            $alerts[] = [
+                                'code'      => 'homepage_section_policy_blocked',
+                                'source'    => self::ALERT_SOURCE,
+                                'severity'  => 'critical',
+                                'surface'   => 'homepage/' . $sec_key,
+                                'message'   => "Homepage section {$sec_key} is enabled in look-and-feel but blocked by policy.",
+                                'impact'    => "Elementor template for {$sec_key} is suppressed by should_render filter.",
+                            ];
+                        } elseif (!mad4b_home_sections_has_content($sec_key)) {
+                            $alerts[] = [
+                                'code'      => 'homepage_section_empty_content',
+                                'source'    => self::ALERT_SOURCE,
+                                'severity'  => 'warning',
+                                'surface'   => 'homepage/' . $sec_key,
+                                'message'   => "Homepage section {$sec_key} is enabled and policy-allowed but has no matching published content.",
+                                'impact'    => "Elementor template for {$sec_key} is hidden on the homepage until matching published tours exist.",
+                            ];
+                        }
+                    }
+                }
+            }
+            return $alerts;
+        }
+
         public static function merge_control_plane_alerts($existing): array
         {
             $list = is_array($existing) ? $existing : [];
-            $alerts = array_merge(self::collect_alerts(), self::collect_cache_alerts(), self::collect_css_unification_alerts());
+            $alerts = array_merge(self::collect_alerts(), self::collect_cache_alerts(), self::collect_css_unification_alerts(), self::collect_runtime_policy_alerts());
             if (!$alerts) {
                 return $list;
             }
@@ -836,8 +918,9 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             $plugin_alerts = self::collect_alerts();
             $cache_alerts = self::collect_cache_alerts();
             $css_alerts = self::collect_css_unification_alerts();
-            $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts);
-            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'css_alert_count' => count($css_alerts), 'alerts' => $alerts];
+            $runtime_alerts = self::collect_runtime_policy_alerts();
+            $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts, $runtime_alerts);
+            return ['ok' => count($alerts) === 0, 'version' => self::VERSION, 'required_plugins' => self::required_plugins(), 'alert_count' => count($alerts), 'cache_alert_count' => count($cache_alerts), 'css_alert_count' => count($css_alerts), 'runtime_policy_alert_count' => count($runtime_alerts), 'alerts' => $alerts];
         }
 
         public static function register_rest_routes(): void
@@ -926,15 +1009,17 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
                 WP_CLI::add_command('mad4b plugin-health audit', static function (): void {
                     $plugin_alerts = self::collect_alerts();
                     $cache_alerts  = self::collect_cache_alerts();
-                    $css_alerts    = self::collect_css_unification_alerts();
-                    $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts);
+                    $css_alerts     = self::collect_css_unification_alerts();
+                    $runtime_alerts = self::collect_runtime_policy_alerts();
+                    $alerts = array_merge($plugin_alerts, $cache_alerts, $css_alerts, $runtime_alerts);
                     $payload = [
-                        'ok'                => count($alerts) === 0,
-                        'version'           => self::VERSION,
-                        'alert_count'       => count($alerts),
-                        'cache_alert_count' => count($cache_alerts),
-                        'css_alert_count'   => count($css_alerts),
-                        'alerts'            => $alerts,
+                        'ok'                         => count($alerts) === 0,
+                        'version'                    => self::VERSION,
+                        'alert_count'                => count($alerts),
+                        'cache_alert_count'          => count($cache_alerts),
+                        'css_alert_count'            => count($css_alerts),
+                        'runtime_policy_alert_count' => count($runtime_alerts),
+                        'alerts'                     => $alerts,
                     ];
                     WP_CLI::line(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
                     if ($alerts) {
