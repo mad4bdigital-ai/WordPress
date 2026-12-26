@@ -7,6 +7,9 @@ defined('ABSPATH') || exit;
 
 if (!function_exists('mad4b_boot_native_modules_platform')) {
     function mad4b_boot_native_modules_platform(string $plugin_dir): array {
+        if (!function_exists('add_filter') || !function_exists('add_action')) {
+            return [];
+        }
         $modules = [
         'modules/content/001-wayfa-wpml-language-policy.php',
         'modules/content/015-mad4b-company-content-hub-overview-v1.php',

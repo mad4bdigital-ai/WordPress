@@ -7,6 +7,9 @@ defined('ABSPATH') || exit;
 
 if (!function_exists('mad4b_boot_native_modules_scp')) {
     function mad4b_boot_native_modules_scp(string $plugin_dir): array {
+        if (!function_exists('add_filter') || !function_exists('add_action')) {
+            return [];
+        }
         $modules = [
         'includes/00-mad4b-oauth-private-key-path.php',
         'includes/000-mad4b-chatgpt-root-oauth-compat.php',
