@@ -2835,5 +2835,54 @@
       "wp-content/plugins/mad4b-platform/tests/native-destination-sale-path-hermetic.php",
       "tests/native-destination-hierarchy-hermetic.php"
     ]
+  },
+  "d1f247f230be166fe098568a7e733aa1e9356997630e51b6400242ba157ed4be": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::import_browser_qa in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "a29bb1b5c3c8cddab6fbb7c8ea641848982899faa670ecbaca18c435283afd3f": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::log in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "d6ac89e0406f385fe5f403bf62117df854c0276979eeda371fb50af99187adfc": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::release in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "34a4d72c7f5bad7ea1fc0b0b2219399d7db7994d0ae1ff51d8e6474ec67a9eb4": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::scan in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "db2f765799784cca8847d59dffd0ad8ffc9b535d0deca0530ad6ea77e3357e39": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_story_observability_v2::scan_one in wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
+    ]
+  },
+  "2befd0ad922d08f9bb2d364acd1eaec9d49d69adeac8ec6c795c442b50034ca0": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_scp_site_promotion_admin::handle_save_pair in wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+    ]
+  },
+  "b5d98aa8d121d96b4925bd5a6d5a7bc9b44df0a330f4c0942b6022e7982aabae": {
+    "scope": "shared_runtime",
+    "reason": "PR #1347 CI-only review for mad4b_scp_site_promotion_registry::rest_upsert in wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php with dependency classes ['configuration']. Preserves existing capability, nonce, and configuration boundaries without granting production authorization. Verified by hermetic PHP fixture; CI source review only, no live runtime certification.",
+    "tests": [
+      "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+    ]
   }
 }
