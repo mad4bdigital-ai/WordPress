@@ -11244,7 +11244,68 @@
       "review_rationale": "CI-only review of rest:mad4b/v1/context/status verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.py (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
     }
   ],
-  "lifecycle": [],
+  "lifecycle": [
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/apply",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/plan",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/status",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/profile",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/review-policy",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/review-queue",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources/policy",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources/remove",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    },
+    {
+      "id": "rest:mad4b/v1/context/status",
+      "state": "deprecated",
+      "production_authorized": false,
+      "rationale": "CI-only review: route declaration refactored out of class-mad4b-scp-context-authority.php in PR #1346; non-authorizing and no Production grant."
+    }
+  ],
   "change_impact_notes": "For each newly introduced registry item, registered MAD4B Ability, PHP service or Admin asset, add a reviewed_capabilities entry with exact id, nonempty existing control_ids, a regression test changed in this PR, owner_role, review_rationale, and status 'reviewed_for_ci_only'. CI fails on uncovered introductions; no entry grants Production. Existing runtime/config source additions and modifications require reviewed_changes entries keyed by exact Git blob, impacted control IDs and test changed in the same PR. Every new capability must explicitly decide whether to expand the checklist or reuse existing controls with a rationale. Static REST/AJAX/Cron surface discoveries remain candidates, never runtime certification.",
   "reviewed_changes": [
     {
@@ -39328,11 +39389,7 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
       "source_blob_sha": "3281e7e2b4414d0ce24e5bca2d30ab2410005ed6",
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-catalog-performance-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/chatgpt-refresh-hotpath-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/dynamic-content-orchestration-contract.py",
-        "wp-content/plugins/mad4b-site-control-plane/tests/full-staging-authority-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py"
       ],
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
@@ -39359,8 +39416,7 @@
         "EXECUTION-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/agent-governance-contract.py",
-        "tests/test_abilities_registration_trait_parity.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -39369,6 +39425,56 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing MCP-01, EXECUTION-01, governance, platform, and security controls govern ability category guards and registration.",
       "review_rationale": "CI-only review of guard for ability categories and mad4b-control-plane registration in commit 6a0c667c62 on PR #1346; no execution grant or Production authority added."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+      "source_blob_sha": "88da7fcd8a0f21d08cd0b8834db84955e7974ee2",
+      "prior_source_blob_sha": "b977385495b152a93df35199028f5fd98f3c5bb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing governance, platform, and security controls cover context authority sync and route refactoring.",
+      "review_rationale": "CI-only exact-blob review of class-mad4b-scp-context-authority.php on PR #1346; non-authorizing."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-admin-ui.php",
+      "source_blob_sha": "72389b6adb487f30e60786647ed0565c20795653",
+      "prior_source_blob_sha": "c3cf7a667504a054e03a42fe0bf7eeb6d5822adb",
+      "control_ids": [
+        "ADMIN-01",
+        "AI-01",
+        "BROWSER-01",
+        "EXECUTION-01",
+        "GOVERNANCE-01",
+        "GOVERNANCE-02",
+        "MCP-01",
+        "PLATFORM-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "SECURITY-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover context admin UI rendering.",
+      "review_rationale": "CI-only exact-blob review of class-mad4b-scp-context-admin-ui.php on PR #1346; non-authorizing."
     }
   ],
   "code_change_rules": {
