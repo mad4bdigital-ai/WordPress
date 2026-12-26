@@ -2,19 +2,21 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.23.0
+ * Version: 1.24.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.23.0';
+        public const VERSION = '1.24.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
         public const ZERO_CONST_ANIM_OPTION = 'mad4b_perf_disable_grid_invisible_v1';
         public const ATF_MEDIA_CCSS_OPTION = 'mad4b_perf_atf_media_ccss_v1';
         public const MICRO_CSS_OPTION = 'mad4b_perf_micro_css_inline_v1';
+        public const JQUERY_FOOTER_OPTION = 'mad4b_perf_jquery_footer_v1';
+        public const BELOW_FOLD_POST_CSS_OPTION = 'mad4b_perf_defer_below_fold_post_css_v1';
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -1049,6 +1051,225 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return ($new_head !== '' && $new_head !== $head) ? ($new_head . substr($html, $head_end)) : $html;
         }
 
+
+        public static function is_jquery_footer_enabled(): bool {
+            if (is_admin() || is_feed() || is_preview()
+                || (function_exists('is_customize_preview') && is_customize_preview())
+                || (function_exists('wp_doing_ajax') && wp_doing_ajax())
+                || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return false;
+            }
+            if ((function_exists('is_cart') && is_cart())
+                || (function_exists('is_checkout') && is_checkout())
+                || (function_exists('is_account_page') && is_account_page())) {
+                return false;
+            }
+            $opt = function_exists('get_option') ? get_option(self::JQUERY_FOOTER_OPTION, 'on') : 'on';
+            if ($opt === false || $opt === 0 || $opt === '0' || strtolower(trim((string) $opt)) === 'off' || strtolower(trim((string) $opt)) === 'false') {
+                return false;
+            }
+            return true;
+        }
+
+        public static function move_jquery_to_footer(): void {
+            if (!self::is_jquery_footer_enabled()) {
+                return;
+            }
+            global $wp_scripts;
+            if (!($wp_scripts instanceof \WP_Scripts)) {
+                return;
+            }
+            $jq_handles = ['jquery', 'jquery-core', 'jquery-migrate'];
+            foreach ($jq_handles as $handle) {
+                if (isset($wp_scripts->registered[$handle])) {
+                    $wp_scripts->add_data($handle, 'group', 1);
+                }
+            }
+            // Move defer-strategy head scripts depending on jQuery to footer so WP_Scripts does not pull jQuery back to <head>.
+            foreach ($wp_scripts->registered as $h => $obj) {
+                if (!is_object($obj) || empty($obj->deps) || !is_array($obj->deps)) {
+                    continue;
+                }
+                $strategy = isset($obj->extra['strategy']) ? (string) $obj->extra['strategy'] : '';
+                if ($strategy === 'defer' && array_intersect($jq_handles, $obj->deps)) {
+                    $wp_scripts->add_data($h, 'group', 1);
+                }
+            }
+        }
+
+        public static function wrap_pre_jquery_inline_scripts(string $html): string {
+            if (!self::is_jquery_footer_enabled()) {
+                return $html;
+            }
+            $head_end = stripos($html, '</head>');
+            if ($head_end === false) {
+                return $html;
+            }
+            if (!preg_match('/<script\b[^>]*\bid=["\']jquery-core-js["\'][^>]*>/i', $html, $jqm, PREG_OFFSET_CAPTURE)) {
+                return $html;
+            }
+            $jq_pos = (int) $jqm[0][1];
+            if ($jq_pos < $head_end) {
+                // Fallback relocation when a head-group script pulled jQuery back into <head>.
+                $head = substr($html, 0, $head_end);
+                $head_no_ns = preg_replace('/<noscript\b[^>]*>.*?<\/noscript>/is', '', $head);
+                $other_blocking = false;
+                if (preg_match_all('/<script\b[^>]*\bsrc=[^>]*>/i', (string) $head_no_ns, $hjs)) {
+                    foreach ($hjs[0] as $st) {
+                        if (preg_match('/\bid=["\']jquery-(?:core|migrate)-js["\']/i', $st)) {
+                            continue;
+                        }
+                        if (stripos($st, 'defer') === false && stripos($st, 'async') === false && stripos($st, 'type="module"') === false && stripos($st, "type='module'") === false) {
+                            $other_blocking = true;
+                            break;
+                        }
+                    }
+                }
+                if ($other_blocking) {
+                    return $html;
+                }
+                $moved = [];
+                $head_clean = preg_replace_callback(
+                    '/<script\b[^>]*\bid=["\']jquery-(?:core|migrate)-js["\'][^>]*>\s*<\/script>/i',
+                    static function (array $m) use (&$moved): string {
+                        $moved[] = $m[0];
+                        return '';
+                    },
+                    $head
+                );
+                if (empty($moved) || !is_string($head_clean)) {
+                    return $html;
+                }
+                $rest = substr($html, $head_end);
+                $block = "\n" . implode("\n", $moved) . "\n";
+                $f_end = strripos($rest, '</footer>');
+                if ($f_end !== false) {
+                    $ins = $f_end + strlen('</footer>');
+                    $rest = substr($rest, 0, $ins) . $block . substr($rest, $ins);
+                } else {
+                    $b_end = strripos($rest, '</body>');
+                    if ($b_end === false) {
+                        return $html;
+                    }
+                    $rest = substr($rest, 0, $b_end) . $block . substr($rest, $b_end);
+                }
+                $html = $head_clean . $rest;
+                $head_end = stripos($html, '</head>');
+                if ($head_end === false || !preg_match('/<script\b[^>]*\bid=["\']jquery-core-js["\'][^>]*>/i', $html, $jqm, PREG_OFFSET_CAPTURE)) {
+                    return $html;
+                }
+                $jq_pos = (int) $jqm[0][1];
+                if ($jq_pos < $head_end) {
+                    return $html;
+                }
+            }
+            $prefix = substr($html, 0, $jq_pos);
+            if (!preg_match_all('/<script\b([^>]*)>(.*?)<\/script>/is', $prefix, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+                return $html;
+            }
+            $replacements = [];
+            foreach ($matches as $m) {
+                $full = $m[0][0];
+                $pos = (int) $m[0][1];
+                $attrs = $m[1][0];
+                $body = $m[2][0];
+                if (stripos($attrs, 'src=') !== false || stripos($attrs, 'data-mad4b-jq-defer-wrap') !== false) {
+                    continue;
+                }
+                if (preg_match('/\btype=["\']([^"\']+)["\']/i', $attrs, $tm)) {
+                    $t = strtolower(trim($tm[1]));
+                    if ($t !== 'text/javascript' && $t !== 'application/javascript') {
+                        continue;
+                    }
+                }
+                if (trim($body) === '' || !preg_match('/\bjQuery\b|\$\s*\(\s*(?:document|window|function|[\'"#\.])/', $body)) {
+                    continue;
+                }
+                if (preg_match('/^\s*(?:document|window)\.addEventListener\s*\(\s*[\'"]DOMContentLoaded[\'"]/i', $body)) {
+                    continue;
+                }
+                $wrapped = '<script' . $attrs . ' data-mad4b-jq-defer-wrap="1">document.addEventListener(\'DOMContentLoaded\',function(){' . $body . '});</script>';
+                $replacements[] = [$pos, strlen($full), $wrapped];
+            }
+            if (empty($replacements)) {
+                return $html;
+            }
+            usort($replacements, static fn($a, $b) => $b[0] <=> $a[0]);
+            foreach ($replacements as [$pos, $len, $rep]) {
+                $prefix = substr_replace($prefix, $rep, $pos, $len);
+            }
+            return $prefix . substr($html, $jq_pos);
+        }
+
+        public static function defer_below_fold_elementor_post_css(string $html): string {
+            $opt = function_exists('get_option') ? get_option(self::BELOW_FOLD_POST_CSS_OPTION, 'on') : 'on';
+            if ($opt === false || $opt === 0 || $opt === '0' || strtolower(trim((string) $opt)) === 'off' || strtolower(trim((string) $opt)) === 'false') {
+                return $html;
+            }
+            $head_end = stripos($html, '</head>');
+            if ($head_end === false || !preg_match('/<body\b[^>]*>/i', $html, $bm, PREG_OFFSET_CAPTURE)) {
+                return $html;
+            }
+            $body_pos = (int) $bm[0][1];
+            if ($body_pos < $head_end) {
+                return $html;
+            }
+            $head = substr($html, 0, $head_end);
+            $body = substr($html, $body_pos);
+            $footer_pos = stripos($body, '<footer');
+            $noscript_ranges = [];
+            if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
+                foreach ($nsm[0] as $ns) {
+                    $noscript_ranges[] = [(int) $ns[1], (int) $ns[1] + strlen($ns[0])];
+                }
+            }
+            if (!preg_match_all('/<link\b[^>]*>/i', $head, $links, PREG_OFFSET_CAPTURE)) {
+                return $html;
+            }
+            $replacements = [];
+            foreach ($links[0] as $lk) {
+                $tag = $lk[0];
+                $pos = (int) $lk[1];
+                $in_ns = false;
+                foreach ($noscript_ranges as [$ns_s, $ns_e]) {
+                    if ($pos >= $ns_s && $pos < $ns_e) {
+                        $in_ns = true;
+                        break;
+                    }
+                }
+                if ($in_ns || stripos($tag, 'stylesheet') === false || stripos($tag, 'onload=') !== false || stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false) {
+                    continue;
+                }
+                if (!preg_match('/\bhref=["\'][^"\']*\/elementor\/css\/post-(\d+)\.css[^"\']*["\']/i', $tag, $pm)) {
+                    continue;
+                }
+                $pid = $pm[1];
+                if (stripos($body, 'elementor-kit-' . $pid) !== false) {
+                    continue;
+                }
+                if (!preg_match('/\belementor-' . preg_quote($pid, '/') . '\b/', $body, $em, PREG_OFFSET_CAPTURE)) {
+                    continue;
+                }
+                $rel_pos = (int) $em[0][1];
+                $is_footer = ($footer_pos !== false && $rel_pos >= $footer_pos);
+                $is_deep = ($rel_pos >= 180000);
+                if (!$is_footer && !$is_deep) {
+                    continue;
+                }
+                $deferred_tag = preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $tag);
+                $deferred_tag = preg_replace('/\s*\/?>$/', ' media="print" onload="this.media=\'all\'" data-mad4b-defer-post-css="1" />', $deferred_tag);
+                $replacements[] = [$pos, strlen($tag), $deferred_tag . '<noscript>' . $tag . '</noscript>'];
+            }
+            if (empty($replacements)) {
+                return $html;
+            }
+            usort($replacements, static fn($a, $b) => $b[0] <=> $a[0]);
+            foreach ($replacements as [$pos, $len, $rep]) {
+                $head = substr_replace($head, $rep, $pos, $len);
+            }
+            return $head . substr($html, $head_end);
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
                 return;
@@ -1058,7 +1279,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return $html;
                 }
                 $html = self::discover_and_inject_atf_media_ccss($html);
+                $html = self::defer_below_fold_elementor_post_css($html);
                 $html = self::inline_critical_micro_css($html);
+                $html = self::wrap_pre_jquery_inline_scripts($html);
                 if (stripos($html, '<img') !== false) {
                     $html = self::normalize_lcp_img_tag($html);
                 }
@@ -1081,6 +1304,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'move_jquery_to_footer'], 999);
+            add_action('wp_print_scripts', [__CLASS__, 'move_jquery_to_footer'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
