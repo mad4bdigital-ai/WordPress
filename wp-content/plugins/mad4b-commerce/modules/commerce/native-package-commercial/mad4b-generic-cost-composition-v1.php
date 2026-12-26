@@ -303,7 +303,13 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    if(count($rows)!==1||isset($invalidKeys[$key])){$out['blockers'][]=$key.':duplicate_daily_source_scope';continue;}
    // Never import a native provider-owned field or known retail amount via registry aliases.
    $reserved=['properties','units','property-rates','tour-rates','transportations','transport-rates','attractions','guide-languages'];
-   if(($row['state']??null)!=='reference_calculated'||empty($ref['source_published'])||($ref['role']??null)!=='unverified_cost_reference'||!empty($ref['source_issue'])||!empty($ref['source_provider'])||in_array($ref['source_type']??null,$reserved,true)||preg_match('/(?:start_price|selling|retail|sale_price|^price$|^base_amount$)/i',(string)($ref['amount_field']??''))||!in_array($ref['basis']??null,['per_person','per_group','per_day','per_item'],true)){$out['blockers'][]=$key.':standalone_source_not_eligible';continue;}
+   $sp=(string)($ref['source_provider']??'');
+   $admitted_sp=[''=>true,'company_tour_sheet'=>true,'company_transport_sheet'=>true,'native_cct'=>true,'google_sheets_sync'=>true];
+   if(class_exists('MAD4B_Cost_Source_Registry_V1',false)){
+    foreach(array_keys(MAD4B_Cost_Source_Registry_V1::providers()) as $apk){if($apk!=='company_hotel_sheet')$admitted_sp[$apk]=true;}
+   }
+   $sp_ok=array_key_exists($sp,$admitted_sp);
+   if(($row['state']??null)!=='reference_calculated'||empty($ref['source_published'])||($ref['role']??null)!=='unverified_cost_reference'||!empty($ref['source_issue'])||!$sp_ok||in_array($ref['source_type']??null,$reserved,true)||preg_match('/(?:start_price|selling|retail|sale_price|^price$|^base_amount$)/i',(string)($ref['amount_field']??''))||!in_array($ref['basis']??null,['per_person','per_group','per_day','per_item'],true)){$out['blockers'][]=$key.':standalone_source_not_eligible';continue;}
    $date=class_exists('MAD4B_Entrance_Source_Rates_V1',false)?MAD4B_Entrance_Source_Rates_V1::serviceDate($c['date'],$daily['days'][$row['day_key']]??[]):null;
    if(!$date||!is_int($l['quantity']??null)||!is_string($l['source_currency']??null)){$out['blockers'][]=$key.':daily_reference_missing';continue;}
    $check=self::line('daily:service:'.$key,$l['unit_amount']??null,$l['source_currency'],$l['quantity'],$c['currency'],$fx);

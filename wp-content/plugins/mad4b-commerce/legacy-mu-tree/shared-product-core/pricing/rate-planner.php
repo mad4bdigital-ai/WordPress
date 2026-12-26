@@ -131,10 +131,19 @@ final class MAD4B_Rate_Planner {
   return ['status'=>'resolved','digest'=>$r['policy_digest'],'revision'=>$r['policy_revision'],'effective'=>$r['effective'],'provenance'=>$r['provenance']];
  }
  private static function source(int $tour,array $rates,array $window,int $package):array {
-  $direct=null;$rateChoices=[];$amount=get_post_meta($tour,'start_price',true);
-  $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-    ?MAD4B_Component_Selling_Basis_V1::currency($tour)
-    :(string)get_post_meta($tour,'tour_base_currency',true);
+  $direct=null;$rateChoices=[];$amount=null;$currency='';
+  if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+   $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$tour,(int)$package);
+   if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+    $amount=(float)$mapped['selling_amount'];$currency=$mapped['selling_currency'];
+   }
+  }
+  if($amount===null){
+   $amount=get_post_meta($tour,'start_price',true);
+   $currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+     ?MAD4B_Component_Selling_Basis_V1::currency($tour)
+     :(string)get_post_meta($tour,'tour_base_currency',true);
+  }
   $basis=class_exists('MAD4B_Component_Selling_Basis_V1',false)
     ?MAD4B_Component_Selling_Basis_V1::unit($tour)
     :get_post_meta($tour,'tour_price_unit',true);

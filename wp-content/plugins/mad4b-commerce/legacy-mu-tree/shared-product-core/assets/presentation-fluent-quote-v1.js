@@ -532,11 +532,27 @@
        it:['Subtotale imposte escluse','Totale stimato tasse incluse']
      };
      const labels=terms[language]||terms.en;
-     const values=[
+     const itemTerms={
+       en:['Base tour','Optional extras'],
+       ar:['الرحلة الأساسية','الإضافات الاختيارية'],
+       es:['Tour base','Extras opcionales'],
+       fr:['Circuit de base','Options supplémentaires'],
+       de:['Basistour','Optionale Extras'],
+       it:['Tour base','Extra opzionali']
+     };
+     const itemLabels=itemTerms[language]||itemTerms.en;
+     const linesArr=Array.isArray(data.lines)?data.lines:[];
+     const baseLineAmt=linesArr.filter(l=>l&&l.kind==='base'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const extrasLineAmt=linesArr.filter(l=>l&&l.kind==='extra'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const values=[];
+     if(extrasLineAmt>0&&baseLineAmt>0){
+       values.push([itemLabels[0],baseLineAmt],[itemLabels[1],extrasLineAmt]);
+     }
+     values.push(
        [labels[0],wooTax.subtotal],
        [String(wooTax.label||'Tax'),wooTax.tax_total],
        [labels[1],wooTax.total_with_tax]
-     ];
+     );
      for(const [title,value] of values){
        const line=document.createElement('div');
        line.className='shared-woo-tax-line';
