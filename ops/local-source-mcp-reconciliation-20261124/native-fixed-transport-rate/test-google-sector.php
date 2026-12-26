@@ -8,7 +8,7 @@ function sanitize_text_field($v){return $v;}
 function wp_safe_remote_post($url,$args){$GLOBALS['calls']++;$GLOBALS['payload']=json_decode($args['body'],true);return ['code'=>$GLOBALS['http'],'body'=>json_encode(['routes'=>[['distanceMeters'=>12300,'duration'=>'1800s']]])];}
 function wp_remote_retrieve_response_code($r){return $r['code'];}function wp_remote_retrieve_body($r){return $r['body'];}
 define('MAD4B_GOOGLE_ROUTES_API_KEY',str_repeat('x',30));
-require $base.'transport-distance-time-pricing.php';require $base.'transport-tour-rate-routing.php';require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-google-transport-routes-v1.php';
+require $base.'transport-distance-time-pricing.php';require $base.'transport-tour-rate-routing.php';require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-google-transport-routes-v1.php';
 require $base.'transport-native-cost-inheritance.php';require $base.'transport-cost-bridge.php';
 $c=MAD4B_Transport_Cost_Bridge_V1::class;$g=MAD4B_Google_Transport_Routes_V1::class;$d=MAD4B_Transport_Distance_Time_V1::class;
 $allowed=true;$http=200;$calls=0;$payload=[];$terms=['transportation-types'=>[81=>new WP_Term(81,'street-transport'),82=>new WP_Term(82,'private-car',81)],'destinations'=>[1=>new WP_Term(1,'cairo'),2=>new WP_Term(2,'luxor')]];$vehicles=['h1'];
@@ -51,7 +51,7 @@ $r=$run(['route_line_id'=>51]);ck($r['total_selected_company_cost_egp']===1000.0
 class MAD4B_Guide_Service_Composition_V1 {static function guide(...$a){return $GLOBALS["guideCostFixture"]??new WP_Error("fixture_guide_not_available");}static function source($tour,$program){return ['source_kind'=>'post','source_id'=>$tour,'days'=>['first'=>['number'=>1],'second'=>['number'=>2]],'source_hash'=>$GLOBALS['fixtureItineraryHash']??'fixture-itinerary'];}static function saved($source){return $GLOBALS['fixtureGuideDayRecord']??new WP_Error('fixture_guide_day_record_missing');}}
 function get_ancestors($id,$tax,$type){return $GLOBALS["fixtureDestinationAncestors"][$id]??[];}
 function add_filter(...$a){if($a[0]==='mad4b/package-cost-receipt/verify-authority')$GLOBALS['commercialVerifier']=$a[1];if($a[0]==='mad4b_scp_remote_operation_catalog')$GLOBALS['fixtureRatePlanCatalogFilter']=$a[1];}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-package-transport-needs-v2.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-transport-needs-v2.php';
 $needs=MAD4B_Package_Transport_Needs_V2::class;$terms['package_levels'][90]=new WP_Term(90,'gold-package');
 $meta[70]['itinerary_item']=['first'=>['title'=>'Arrival','mad4b_transport_need_v1'=>'none'],'second'=>['title'=>'Transfer','mad4b_transport_need_v1'=>'required','mad4b_transport_from_term_v1'=>1,'mad4b_transport_to_term_v1'=>2,'mad4b_transport_mode_v1'=>'road','mad4b_transport_service_v1'=>'transfer']];
 $meta[41]['valid_from']='2026-12-13';$meta[41]['valid_to']='2026-12-13';
@@ -63,8 +63,8 @@ $r=$needs::inspect(70,90);ck($r['days'][1]['eligible'][0]['native_fixed_cost_ref
 $meta[20]['related_tour_id']=70;$meta[20]['related_package_term_id']=90;$meta[20]['tour_rate_start_date']=(string)strtotime('2026-12-12 UTC');$r=$needs::ratePreview(20);ck($r['days'][1]['service_date']==='2026-12-13'&&$r['days'][1]['eligible'][0]['route_cost_estimate_egp']===500.0,'existing rate preview uses native saved start date');
 ck($calls===$beforeCalls,'generator discovery does not consume Google quota');
 
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-pdf-vehicle-capacity-policy-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-transport-request-party-context-v1.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-platform/modules/infra/mad4b-pdf-vehicle-capacity-policy-v1.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-request-party-context-v1.php';
 $party=['adults'=>5,'children'=>1,'infants'=>1,'large_bags'=>11];
 $quoteParty=static fn($party,$date='2026-12-12')=>$c::evaluate(['context'=>'planning','travel_date'=>$date,'lines'=>[$input],'party_scenario'=>$party]);
 $r=$quoteParty($party);ck(is_array($r)&&$r['lines'][0]['quantity_vehicles']===3&&$r['total_selected_company_cost_egp']===2550.0,'luggage capacity drives fixed cost quantity');
@@ -171,8 +171,8 @@ $wrong=$demand;$wrong['days'][1]['boundary']['scope']='unknown';ck(!$needs::cove
 $none=$demand;$none['days'][1]['need']='none';$v=$needs::coverage($none,[]);ck($v['declared_requirements_covered']&&$v['required_count']===0,'explicit no transport days require no cost');
 ck(!$needs::coverage($none,$tr)['declared_requirements_covered'],'unrequested saved transport cost remains unmapped');
 
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-property-cruise-runs-v1.php';
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-cruise-price-source-fallback-v1.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-platform/modules/infra/mad4b-property-cruise-runs-v1.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php';
 require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-package-stage-sourcing-v1.php';
 require dirname(__DIR__,3).(($argv[1]??'')==='native'?'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/':'/wp-content/mu-plugins/').'mad4b-transport-start-price-roles-v1.php';
 function wp_strip_all_tags($s){return strip_tags($s);}function get_page_by_path(...$a){return null;}define('OBJECT','OBJECT');
@@ -1281,7 +1281,7 @@ unset($meta[20]['_mad4b_package_market_scope_v1']);
 ck(is_array(shared_product_booking_v2_preview($payload)),'unmarked legacy rate still uses native preview');
 
 function do_action(...$a){}
-require dirname(__DIR__,3).'/wp-content/mu-plugins/mad4b-company-pricing-native-selection-v2.php';
+require dirname(__DIR__,3).'/wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-pricing-native-selection-v2.php';
 $meta[20]['_mad4b_package_market_scope_v1']=$marker;
 $fixtureAutoRateIds=[20];
 $auto=$payload;unset($auto['rate_id']);

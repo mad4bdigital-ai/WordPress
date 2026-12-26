@@ -16,6 +16,7 @@ function fixture_write($path,$bytes){
  if(!in_array($path,$files,true))$files[]=$path;
  file_put_contents($path,$bytes);
 }
+define('WP_CONTENT_DIR',$fixture);
 define('WP_PLUGIN_DIR',$fixture.'/plugins');
 function is_admin(){return false;}
 function jet_engine(){return null;}
