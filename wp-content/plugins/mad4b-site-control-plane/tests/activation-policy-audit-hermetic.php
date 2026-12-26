@@ -97,3 +97,13 @@ foreach ( array( 'elementor.active_kit_missing', 'elementor.theme_builder_condit
 	}
 }
 echo "PASS elementor-theme-builder-and-wpml-audit (3 alerts verified)\n";
+
+if ( count( $snap2['plugin_provider_inventory'] ) !== 15 || count( $snap2['provider_options'] ) !== 12 ) {
+	fwrite( STDERR, "FAIL plugin/provider inventory counts\n" );
+	exit( 1 );
+}
+if ( ! in_array( 'provider.not_detected.mad4b_platform', $ids2, true ) || ! in_array( 'provider.not_detected.elementor', $ids2, true ) ) {
+	fwrite( STDERR, "FAIL missing provider detection alerts\n" );
+	exit( 1 );
+}
+echo "PASS plugin-and-provider-awareness-audit (15 plugins/providers, 12 config options)\n";

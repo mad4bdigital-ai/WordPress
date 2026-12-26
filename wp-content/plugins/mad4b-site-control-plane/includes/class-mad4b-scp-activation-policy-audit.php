@@ -39,6 +39,21 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		'_elementor_data',
 	);
 
+	const PROVIDER_OPTIONS = array(
+		'active_plugins',
+		'woocommerce_currency',
+		'woocommerce_default_customer_address',
+		'litespeed.conf.cache',
+		'litespeed.conf.optm-css_comb',
+		'rank_math_modules',
+		'jet_smart_filters_settings',
+		'jet_engine_modules',
+		'mad4b_sheet_sync_config_v1',
+		'mad4b_cost_source_registry_v1',
+		'mad4b_dynamic_dimension_markup_v1',
+		'mad4b_tour_cost_composition_v1',
+	);
+
 	const POST_CONDITION_META_KEYS = array(
 		'tour_public_status',
 		'tour_mode',
@@ -161,6 +176,8 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'elementor_template_meta_keys' => self::ELEMENTOR_TEMPLATE_META_KEYS,
 			'elementor_status'             => self::collect_elementor_status(),
 			'wpml_status'                  => self::collect_wpml_status(),
+			'provider_options'             => self::collect_provider_options(),
+			'plugin_provider_inventory'    => self::collect_plugin_provider_inventory(),
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
 			'render_guards'            => $render_guards,
 			'warnings'                 => $warnings,
@@ -389,6 +406,20 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 				'remediation' => 'Verify WPML active_languages configuration and icl_sitepress_settings integrity.',
 			);
 		}
+		$providers = self::collect_plugin_provider_inventory();
+		foreach ( array( 'mad4b_platform', 'mad4b_commerce', 'dfsb', 'jet_engine', 'elementor' ) as $req_provider ) {
+			if ( empty( $providers[ $req_provider ]['detected'] ) ) {
+				$alerts[] = array(
+					'id'          => 'provider.not_detected.' . $req_provider,
+					'severity'    => in_array( $req_provider, array( 'mad4b_platform', 'jet_engine' ), true ) ? 'critical' : 'warning',
+					'category'    => 'plugin_provider_awareness',
+					'surfaces'    => array( 'runtime', 'widgets', 'queries', 'listings', 'filters' ),
+					'keys'        => array( $req_provider ),
+					'message'     => 'Expected plugin/provider runtime not detected: ' . $req_provider,
+					'remediation' => 'Verify active_plugins and plugin bootstrap for ' . $req_provider,
+				);
+			}
+		}
 		$key_audit = self::audit_condition_meta_counts();
 		if ( ! empty( $key_audit['available'] ) ) {
 			foreach ( array( '_booking_experience_qa_pricing_fixture', '_mad4b_is_test_data' ) as $test_key ) {
@@ -479,6 +510,45 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'default_language'    => $default,
 			'active_languages'    => $langs,
 			'wpml_filter_present' => function_exists( 'has_filter' ) && (bool) has_filter( 'wpml_current_language' ),
+		);
+	}
+
+	/**
+	 * Read-only presence & digest summary of plugin/provider configuration options (no secret values returned).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function collect_provider_options() {
+		$out = array();
+		foreach ( self::PROVIDER_OPTIONS as $key ) {
+			$raw = function_exists( 'get_option' ) ? get_option( $key, null ) : null;
+			$out[ $key ] = self::summarize_option( $raw );
+		}
+		return $out;
+	}
+
+	/**
+	 * Read-only detection of first-party MAD4B plugins and core third-party providers.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function collect_plugin_provider_inventory() {
+		return array(
+			'mad4b_scp'         => array( 'detected' => defined( 'MAD4B_SCP_VERSION' ), 'version' => defined( 'MAD4B_SCP_VERSION' ) ? (string) MAD4B_SCP_VERSION : '' ),
+			'mad4b_platform'    => array( 'detected' => class_exists( 'MAD4B_Platform' ), 'version' => class_exists( 'MAD4B_Platform' ) && defined( 'MAD4B_Platform::VERSION' ) ? (string) MAD4B_Platform::VERSION : '' ),
+			'mad4b_commerce'    => array( 'detected' => defined( 'MAD4B_COMMERCE_VERSION' ) || class_exists( 'MAD4B_Commerce' ), 'version' => defined( 'MAD4B_COMMERCE_VERSION' ) ? (string) MAD4B_COMMERCE_VERSION : '' ),
+			'mad4b_jetengine'   => array( 'detected' => defined( 'MAD4B_JETENGINE_VERSION' ) || class_exists( 'MAD4B_JetEngine' ), 'version' => defined( 'MAD4B_JETENGINE_VERSION' ) ? (string) MAD4B_JETENGINE_VERSION : '' ),
+			'dfsb'              => array( 'detected' => defined( 'DFSB_VERSION' ) || class_exists( 'DFSB_Plugin' ), 'version' => defined( 'DFSB_VERSION' ) ? (string) DFSB_VERSION : '' ),
+			'jet_engine'        => array( 'detected' => function_exists( 'jet_engine' ), 'version' => defined( 'JET_ENGINE_VERSION' ) ? (string) JET_ENGINE_VERSION : '' ),
+			'jet_smart_filters' => array( 'detected' => function_exists( 'jet_smart_filters' ) || defined( 'JET_SMART_FILTERS_VERSION' ), 'version' => defined( 'JET_SMART_FILTERS_VERSION' ) ? (string) JET_SMART_FILTERS_VERSION : '' ),
+			'elementor'         => array( 'detected' => defined( 'ELEMENTOR_VERSION' ), 'version' => defined( 'ELEMENTOR_VERSION' ) ? (string) ELEMENTOR_VERSION : '' ),
+			'elementor_pro'     => array( 'detected' => defined( 'ELEMENTOR_PRO_VERSION' ), 'version' => defined( 'ELEMENTOR_PRO_VERSION' ) ? (string) ELEMENTOR_PRO_VERSION : '' ),
+			'woocommerce'       => array( 'detected' => class_exists( 'WooCommerce' ) || defined( 'WC_VERSION' ), 'version' => defined( 'WC_VERSION' ) ? (string) WC_VERSION : '' ),
+			'wpml'              => array( 'detected' => defined( 'ICL_SITEPRESS_VERSION' ) || ( function_exists( 'has_filter' ) && (bool) has_filter( 'wpml_current_language' ) ), 'version' => defined( 'ICL_SITEPRESS_VERSION' ) ? (string) ICL_SITEPRESS_VERSION : '' ),
+			'litespeed_cache'   => array( 'detected' => defined( 'LSCWP_V' ), 'version' => defined( 'LSCWP_V' ) ? (string) LSCWP_V : '' ),
+			'redis_object'      => array( 'detected' => defined( 'WP_REDIS_VERSION' ), 'version' => defined( 'WP_REDIS_VERSION' ) ? (string) WP_REDIS_VERSION : '' ),
+			'rank_math'         => array( 'detected' => defined( 'RANK_MATH_VERSION' ), 'version' => defined( 'RANK_MATH_VERSION' ) ? (string) RANK_MATH_VERSION : '' ),
+			'fluent_forms'      => array( 'detected' => defined( 'FLUENTFORM_VERSION' ), 'version' => defined( 'FLUENTFORM_VERSION' ) ? (string) FLUENTFORM_VERSION : '' ),
 		);
 	}
 }
