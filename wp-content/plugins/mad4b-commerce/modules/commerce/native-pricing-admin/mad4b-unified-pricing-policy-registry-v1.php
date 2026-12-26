@@ -17,7 +17,13 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
             $warnings[]=$field.'_native_provider_unavailable';return [];
         }
         $value=shared_product_structured_policy_rows($field);
-        if(is_wp_error($value)||!is_array($value)){
+        if(is_wp_error($value)){
+            if($value->get_error_code()==='policy_not_configured'){
+                return [];
+            }
+            $warnings[]=$field.'_native_source_unverified';return [];
+        }
+        if(!is_array($value)){
             $warnings[]=$field.'_native_source_unverified';return [];
         }
         return $value;
@@ -42,7 +48,7 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
             'id'=>$family.':'.$id,'family'=>$family,'name'=>self::safeName($name),
             'source'=>$source,'dimension'=>$dimension,'status'=>$status,
             'effect'=>$effect,'data'=>$data,
-            'commercial_active'=>false,'authorized_to_change_rate'=>false,
+            'commercial_active'=>($status==='active_commercial'),'authorized_to_change_rate'=>false,
         ];
     }
     /**
@@ -59,10 +65,11 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
 
         // Existing self-contained Tour Type + Package Level preview controller.
         $dynamic=get_option('mad4b_dynamic_dimension_markup_v1',null);
+        $dynCommercial=is_array($dynamic)&&($dynamic['commercial_active']??false)===true&&($dynamic['preview_only']??true)===false;
         $sources['tour_type_markup']=[
             'option'=>'mad4b_dynamic_dimension_markup_v1',
             'configured'=>is_array($dynamic),
-            'source_kind'=>'preview_controller',
+            'source_kind'=>$dynCommercial?'unified_dimension_policy':'preview_controller',
         ];
         if(is_array($dynamic)){
             $valid=($dynamic['schema']??'')==='mad4b.dynamic-dimensions.v1'
@@ -108,12 +115,15 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
             if(!$valid||!$mode_valid)$warnings[]='tour_type_controller_invalid_or_not_preview_only';
         }
 
-        // Native JetEngine Package Levels, canonicalized across WPML language terms.
-        $nativePackage=self::nativeRows('shared_package_pricing_rows',$warnings);
+        // Unified Package Levels: prefer canonical mad4b_dynamic_dimension_markup_v1.package_rules, fallback to native JetEngine rows.
+        $unifiedPkgMode=(is_array($dynamic)&&($dynamic['commercial_active']??false)===true&&($dynamic['preview_only']??true)===false)?'commercial_active':'preview_only';
+        $nativePackage=(is_array($dynamic)&&!empty($dynamic['package_rules'])&&is_array($dynamic['package_rules']))
+            ? array_map(static fn($pr)=>['package_term_id'=>(int)($pr['term_id']??0),'scope'=>'global','tour_id'=>0,'rate_id'=>0,'percent'=>(float)($pr['factor_percent']??(100+(float)($pr['increase_percent']??0))),'enabled'=>!empty($pr['enabled'])], $dynamic['package_rules'])
+            : self::nativeRows('shared_package_pricing_rows',$warnings);
         $sources['package_levels']=[
             'field'=>'shared_package_pricing_rows',
             'configured'=>is_array($nativePackage)&&count($nativePackage)>0,
-            'source_kind'=>'native_jetengine_policy_provider',
+            'source_kind'=>(is_array($dynamic)&&!empty($dynamic['package_rules'])?'unified_dimension_policy':'native_jetengine_policy_provider'),
         ];
         $groups=[];
         foreach((array)(is_array($nativePackage)?$nativePackage:[]) as $i=>$item){
@@ -151,7 +161,7 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
                   (!$termEnabled?'blocked_term_gate':'preview_eligible'));
             $add(self::record('package_level',str_replace(':','_',$key),
                 $term->name,'shared_package_pricing_rows',
-                'taxonomy:package_levels',$state,
+                'taxonomy:package_levels',($state==='preview_eligible'&&$unifiedPkgMode==='commercial_active'?'active_commercial':$state),
                 $valid?'×'.rtrim(rtrim(sprintf('%.3f',(float)$pct/100),'0'),'.'):'invalid',
                 ['term_id'=>(int)$term->term_id,
                 'source_term_ids'=>array_column($items,'source_id'),
@@ -159,7 +169,7 @@ final class MAD4B_Unified_Pricing_Policy_Registry_V1 {
                 'rate_id'=>$first['rate_id'],
                 'percent'=>$valid?(float)$pct:null,
                 'term_enabled'=>$termEnabled,'duplicates_consolidated'=>count($items)>1,
-                'runtime'=>'preview_only']));
+                'runtime'=>$unifiedPkgMode]));
         }
 
         // Actual price-source decisions and Tour Mode rules, not lab strategies.

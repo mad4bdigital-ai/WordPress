@@ -33,6 +33,9 @@
     };
     links.append(link('Pricing Lab',cfg.lab),document.createTextNode(' · '),
       link('Policy Bindings',cfg.bindings));
+    if(cfg.dimensions){
+      links.append(document.createTextNode(' · '),link('Dynamic Dimensions',cfg.dimensions));
+    }
     section.append(heading,details,links);
     launch.insertAdjacentElement('afterend',section);
 
@@ -96,11 +99,14 @@
       if(snap.engine_enabled!==true && snap.engine_enabled!==false)return 'Pricing Engine source is unverified. No activation can be inferred.';
       if(snap.engine_enabled===false)return 'Pricing Engine is OFF. Selecting dimensions does not activate it.';
       const reg=snap.unified_registry;
+      const activeCommercial=reg?.status_counts?.active_commercial||0;
       const previews=reg?.status_counts?.preview_eligible||0;
+      if(activeCommercial>0)
+        return 'The engine is ON with '+activeCommercial+' active commercial Tour Type/Package Level rule'+(activeCommercial===1?'':'s')+' from the unified dimension policy'+(snap.strategy_count>0?' and '+snap.strategy_count+' Pricing Lab draft'+(snap.strategy_count===1?'':'s'):'')+'.';
       if(snap.strategy_count===0 && snap.native_assignments.enabled_approved===0 && previews>0)
         return 'The engine is ON; '+previews+' native Tour Type/Package Level preview rules exist, while Pricing Lab has no saved Strategies. Preview rules are not Checkout or Tour Rate authority.';
       if(snap.strategy_count===0 && snap.native_assignments.enabled_approved===0)
-        return 'The engine is ON, but no native preview pricing rule or saved Pricing Lab Strategy is available. Selected dimensions are not price rules.';
+        return 'The engine is ON, but no active commercial rule, native preview rule, or saved Pricing Lab Strategy is available. Selected dimensions are not price rules.';
       return 'Saved strategies and provider assignments are listed below. A saved Draft or binding alone does not prove a live Rate adjustment.';
     };
     const draw=()=>{
@@ -114,9 +120,12 @@
       const metrics=make('div','mad4b-pricing-rule-metrics');
       const selected=s.dimension_mode==='custom'?s.selected_dimensions.length:'All discovered';
       const registry=s.unified_registry;
+      const activeCommercialCount=registry?.status_counts?.active_commercial||0;
+      const previewCount=registry?.status_counts?.preview_eligible||0;
       metrics.append(
         metric('selected targeting dimensions',selected),
-        metric('native preview rules',registry?.status_counts?.preview_eligible||0),
+        metric('active commercial rules',activeCommercialCount),
+        metric('native preview rules',previewCount),
         metric('Pricing Lab drafts',s.strategy_count),
         metric('approved + enabled native presets',s.native_assignments.enabled_approved),
         metric('published Tour Rates',s.published_tour_rates)
@@ -154,6 +163,8 @@
         brief.append(make('strong','',
           registry.rows.length+' policies · '+registry.source_count+' source families'));
         brief.append(make('span','',
+          (counts.active_commercial||0)+' active commercial · '+
+          (counts.configured_native||0)+' configured native · '+
           (counts.preview_eligible||0)+' preview-only · '+
           (counts.draft||0)+' draft · '+
           (counts.staged||0)+' staged · '+
@@ -224,9 +235,10 @@
           make('strong','','Saved rule state · '+(enabled?'Eligible for targeting':'Not selected for targeting'))
         );
         if(nativeRules.length){
+          const hasCommercial=nativeRules.some(rule=>rule.status==='active_commercial');
           const summary=make('p','',
-            nativeRules.length+' native-source rule'+(nativeRules.length===1?'':'s')+
-            ' found for this dimension. These are not automatically active checkout prices.');
+            nativeRules.length+' unified rule'+(nativeRules.length===1?'':'s')+
+            ' found for this dimension'+(hasCommercial?' (includes active commercial rules managed in Dynamic Dimensions).':'. These are not automatically active checkout prices.'));
           info.append(summary);
           const nativeList=make('ul');
           for(const rule of nativeRules.slice(0,15)){
@@ -246,7 +258,7 @@
           info.append(list);
         } else {
           info.append(make('p','',
-            'No saved Pricing Lab Strategy targets this dimension. The form below creates an inactive Draft; it does not edit the native preview rules listed above.'));
+            'No saved Pricing Lab Strategy targets this dimension. The form below creates an inactive Draft; it does not edit the unified rules listed above.'));
         }
         info.append(link('Inspect all Policy Bindings',cfg.bindings));
         let badge=trigger.querySelector('.mad4b-pricing-rule-inline-badge');

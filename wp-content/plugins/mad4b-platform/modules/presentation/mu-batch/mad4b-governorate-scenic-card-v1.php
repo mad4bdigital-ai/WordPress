@@ -5,6 +5,7 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
+if (class_exists('MAD4B_Scenic_Card_Modes_V1', false)) { return; }
 
 /** CSS only; no new asset request, JS, image preload, or Elementor data rewrite. */
 add_action('wp_head',static function():void {

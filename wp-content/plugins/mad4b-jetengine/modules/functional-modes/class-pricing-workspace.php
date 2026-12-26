@@ -57,6 +57,9 @@ final class MAD4B_Pricing_Workspace_V1 {
         if(self::registered('mad4b-policy-bindings'))
             $items[]=['id'=>'policies','label'=>'Policy Bindings','icon'=>'dashicons-networking',
                 'href'=>admin_url('admin.php?page=mad4b-policy-bindings')];
+        if(self::registered('mad4b-dynamic-dimensions'))
+            $items[]=['id'=>'dimensions','label'=>'Dynamic Dimensions','icon'=>'dashicons-chart-bar',
+                'href'=>admin_url('admin.php?page=mad4b-dynamic-dimensions')];
         if(self::registered('mad4b-pickup-meeting-policy'))
             $items[]=['id'=>'pickup','label'=>'Pickup & Meeting','icon'=>'dashicons-location',
                 'href'=>admin_url('admin.php?page=mad4b-pickup-meeting-policy')];
@@ -91,6 +94,7 @@ final class MAD4B_Pricing_Workspace_V1 {
         if(MAD4B_Pricing_Page_Navigation_V1::matches($slug))return 'controls';
         if($slug==='mad4b-pricing-lab')return 'lab';
         if($slug==='mad4b-policy-bindings')return 'policies';
+        if($slug==='mad4b-dynamic-dimensions')return 'dimensions';
         if($slug==='mad4b-pickup-meeting-policy')return 'pickup';
         // Configuration lives under More tools; no extra primary tab.
         if($slug==='mad4b-pricing-currencies')return 'currencies';
@@ -106,7 +110,12 @@ final class MAD4B_Pricing_Workspace_V1 {
         return in_array($slug,[
             'wayfa-pricing-products','mad4b-pricing-workbench',
             'booking-commercial-tier-presets','booking-experience-market-pricing',
-            'mad4b-age-occupancy','booking-experience-pricing-presets'
+            'mad4b-age-occupancy','booking-experience-pricing-presets',
+            'mad4b-daily-cost-components','mad4b-tour-pricing-breakdown',
+            'mad4b-cost-source-registry','mad4b-product-cost-review',
+            'mad4b-entrance-source-rates','mad4b-stay-price-layers',
+            'mad4b-property-cost-sync','mad4b-tour-cost-sync',
+            'mad4b-tour-cost-composition','mad4b-pricing-control'
         ],true);
     }
     public static function assets():void {
@@ -160,6 +169,7 @@ final class MAD4B_Pricing_Workspace_V1 {
         $url=static fn($slug)=>admin_url('admin.php?page='.$slug);
         echo '<div class="wrap mad4b-pricing-workspace-page"><h1>Pricing Workspace</h1>';
         echo '<p class="description">Use one set of tabs to manage Rate sources, dynamic controls, strategy drafts and policy inheritance. Each tool keeps its original permissions, saves and pricing engine.</p>';
+        do_action('mad4b/pricing-workspace/before-cards');
         echo '<div class="mad4b-pricing-unified-cards">';
         $cards=[
             ['Rate Generator','Create unpublished Tour, accommodation and transport Rate drafts, or inspect a native quote.',self::native_rate_generation()
@@ -176,6 +186,10 @@ final class MAD4B_Pricing_Workspace_V1 {
                 ?$url('mad4b-pricing-lab'):null],
             ['Policy Bindings','Bind draft policies to Term, Tour, Rate or Global scope; set inheritance priority.',self::registered('mad4b-policy-bindings')
                 ?$url('mad4b-policy-bindings'):null],
+            ['Dynamic Dimensions','Manage unified Tour Type & Package Level markups with automatic WPML sibling expansion and live quote preview.',self::registered('mad4b-dynamic-dimensions')
+                ?$url('mad4b-dynamic-dimensions'):null],
+            ['Property & Unit Pricing','Manage accommodation base pricing layers and sync rules under the unified pricing workspace.',self::registered('mad4b-stay-price-layers')
+                ?$url('mad4b-stay-price-layers'):null],
             ['Pickup & Meeting Policy','One source-backed arrival/pickup rule for Tours, Rate programs, Day Tours, cruises and Fluent Form #6. No payment or shipping changes.',
                 self::registered('mad4b-pickup-meeting-policy')?
                     $url('mad4b-pickup-meeting-policy'):null],
