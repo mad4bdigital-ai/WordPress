@@ -1290,7 +1290,20 @@ final class MAD4B_SCP_Context_Authority {
             || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $input['expected_fingerprint'] ) ) {
             return new WP_Error( 'mad4b_rebind_exact_plan_required', 'Exact read-only rebind plan and revision required.' );
         }
-        return self::with_registry_lock( 'promoted_site_rebind', static function () use ( $input ) {
+        $lock_token = wp_generate_uuid4();
+        $lock_payload = array( 'operation' => 'promoted_site_rebind', 'token' => $lock_token, 'expires_at' => time() + self::REGISTRY_LOCK_TTL );
+        if ( ! add_option( self::REGISTRY_LOCK_OPTION, $lock_payload, '', false ) ) {
+            $existing = get_option( self::REGISTRY_LOCK_OPTION, array() );
+            if ( is_array( $existing ) && (int) ( $existing['expires_at'] ?? 0 ) < time() ) {
+                delete_option( self::REGISTRY_LOCK_OPTION );
+                if ( ! add_option( self::REGISTRY_LOCK_OPTION, $lock_payload, '', false ) ) {
+                    return new WP_Error( 'mad4b_rebind_locked', 'Context registry is currently locked by another operation.' );
+                }
+            } else {
+                return new WP_Error( 'mad4b_rebind_locked', 'Context registry is currently locked by another operation.' );
+            }
+        }
+        $run = static function () use ( $input ) {
             $plan = self::promoted_site_rebind_plan();
             if ( is_wp_error( $plan ) ) {
                 return $plan;
@@ -1400,7 +1413,15 @@ final class MAD4B_SCP_Context_Authority {
                 ),
                 'ok'
             );
-        } );
+        };
+        try {
+            return $run();
+        } finally {
+            $held = get_option( self::REGISTRY_LOCK_OPTION, array() );
+            if ( is_array( $held ) && hash_equals( $lock_token, (string) ( $held['token'] ?? '' ) ) ) {
+                delete_option( self::REGISTRY_LOCK_OPTION );
+            }
+        }
     }
 
     private static function foreign_recycle_inventory() {
