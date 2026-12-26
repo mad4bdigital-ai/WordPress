@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Transportation — Request Party Context
  * Description: Strict, read-only passenger counts from original Fluent Form 6 or explicitly linked WooCommerce request Orders.
- * Version: 1.0.1
+ * Version: 1.0.2
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Transport_Request_Party_Context_V1',false)) {
@@ -46,6 +46,13 @@ final class MAD4B_Transport_Request_Party_Context_V1 {
     public static function fromSubmission(int $id,int $tour=0):array|WP_Error {
         if(!self::authorize())return new WP_Error('transport_request_read_permission_denied');
         if($id<=0)return new WP_Error('transport_form6_submission_required');
+        if(!class_exists('FluentForm\App\Modules\Acl\Acl') ||
+           \FluentForm\App\Modules\Acl\Acl::hasPermission('fluentform_entries_viewer',6)!==true)
+            return new WP_Error('transport_form6_scope_denied');
+        return self::readVerifiedSubmission($id,$tour);
+    }
+    // Only reached through native Form 6 ACL or an authorized, verified order link.
+    private static function readVerifiedSubmission(int $id,int $tour):array|WP_Error {
         if(!class_exists('Commerce\Composition\RequestAdvancePayments',false))
             return new WP_Error('transport_native_request_adapter_unavailable');
         $ctx=\Commerce\Composition\RequestAdvancePayments::submissionContext(6,$id);
@@ -102,10 +109,16 @@ final class MAD4B_Transport_Request_Party_Context_V1 {
             return new WP_Error('transport_woocommerce_order_unavailable');
         $order=wc_get_order($id);
         if(!($order instanceof WC_Order))return new WP_Error('transport_order_not_found');
+        if(!current_user_can('edit_post',$order->get_id()))
+            return new WP_Error('transport_order_scope_denied');
         $parent=(int)$order->get_meta('_mad4b_trip_parent_order_id',true);
         if($parent>0){
             $root=wc_get_order($parent);
             if(!($root instanceof WC_Order)||$root->get_id()===$id)
+                return new WP_Error('transport_order_parent_unverified');
+            if(!current_user_can('edit_post',$root->get_id()))
+                return new WP_Error('transport_order_scope_denied');
+            if((int)$root->get_meta('_mad4b_trip_parent_order_id',true)>0)
                 return new WP_Error('transport_order_parent_unverified');
             $order=$root;
         }
@@ -118,7 +131,7 @@ final class MAD4B_Transport_Request_Party_Context_V1 {
         if($fid!==6||$sid<1||$source<1||
            (string)$order->get_meta('_request_advance_source',true)!=='6:'.$sid)
             return new WP_Error('transport_order_form6_link_incomplete');
-        $form=self::fromSubmission($sid,$tour);
+        $form=self::readVerifiedSubmission($sid,$tour);
         if(is_wp_error($form))return $form;
         if((int)$form['source_tour_id']!==$source)
             return new WP_Error('transport_order_source_tour_conflict');
@@ -148,4 +161,3 @@ final class MAD4B_Transport_Request_Party_Context_V1 {
     }
 }
 }
-

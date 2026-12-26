@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Company Exact Resource Evidence
  * Description: Strict read-only, authenticated target resource evidence; no original authority or mutation.
- * Version: 1.0.0
+ * Version: 1.0.8
  */
 defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Company_Exact_Resource_Evidence_V1',false)) {
@@ -73,23 +73,7 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             ||in_array($type,['shop_order','shop_order_refund','shop_coupon',
                 'fluentform','fluentform_submissions','attachment'],true))
             return self::hold('POST_TYPE_NOT_IN_PUBLIC_CONTENT_SCOPE');
-        $postFields=[
-            'id'=>(int)$post->ID,'type'=>$type,'status'=>(string)$post->post_status,
-            'slug'=>(string)$post->post_name,'parent'=>(int)$post->post_parent,
-            'title_sha256'=>hash('sha256',(string)$post->post_title),
-            'body_sha256'=>hash('sha256',(string)$post->post_content),
-            'excerpt_sha256'=>hash('sha256',(string)$post->post_excerpt),
-            'modified_gmt'=>(string)$post->post_modified_gmt
-        ];
         $raw=get_post_meta($post->ID);
-        if(!is_array($raw)||count($raw)>450)return self::hold('POST_METADATA_TOO_LARGE');
-        $meta=[];
-        foreach($raw as $key=>$value) {
-            if(!is_string($key)||strlen($key)>191||!is_array($value))
-                return self::hold('POST_METADATA_UNSTRUCTURED');
-            $meta[$key]=self::hash($value);
-        }
-        ksort($meta,SORT_STRING);
         $taxonomies=get_object_taxonomies($type,'names');
         if(count($taxonomies)>50)return self::hold('POST_TAXONOMY_SET_TOO_LARGE');
         $terms=[];
@@ -100,6 +84,26 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             $ids=array_map('intval',$ids);sort($ids,SORT_NUMERIC);
             $terms[$tax]=$ids;
         }
+        return self::postFacts($post,$raw,$terms);
+    }
+    private static function postFacts(object $post,$raw,array $terms):array {
+        $type=(string)$post->post_type;
+        $postFields=[
+            'id'=>(int)$post->ID,'type'=>$type,'status'=>(string)$post->post_status,
+            'slug'=>(string)$post->post_name,'parent'=>(int)$post->post_parent,
+            'title_sha256'=>hash('sha256',(string)$post->post_title),
+            'body_sha256'=>hash('sha256',(string)$post->post_content),
+            'excerpt_sha256'=>hash('sha256',(string)$post->post_excerpt),
+            'modified_gmt'=>(string)$post->post_modified_gmt
+        ];
+        if(!is_array($raw)||count($raw)>450)return self::hold('POST_METADATA_TOO_LARGE');
+        $meta=[];
+        foreach($raw as $key=>$value) {
+            if(!is_string($key)||strlen($key)>191||!is_array($value))
+                return self::hold('POST_METADATA_UNSTRUCTURED');
+            $meta[$key]=self::hash($value);
+        }
+        ksort($meta,SORT_STRING);
         ksort($terms,SORT_STRING);
         $manifest=['post'=>$postFields,'meta_keys_sha256'=>$meta,'taxonomy_term_ids'=>$terms];
         $before=['post'=>$postFields,'metadata_and_terms_sha256'=>self::hash([
@@ -113,6 +117,248 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             'taxonomy_count'=>count($terms),
         ];
     }
+    /** Exact physical observation, only for an already owned transaction.
+     * No WordPress object-cache reads or writes for resource payloads.
+     * Native filters can change logical semantics: parity must be qualified
+     * separately before an executor is permitted to consume this reader.
+     */
+    private static function ownedPostFacts(string $id):array {
+        global $wpdb;
+        if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return self::hold('POST_ID_NOT_NUMERIC');
+        $post=$wpdb->get_row($wpdb->prepare(
+            "SELECT ID,post_type,post_status,post_name,post_parent,post_title,post_content,post_excerpt,post_modified_gmt FROM {$wpdb->posts} WHERE ID=%d",(int)$id));
+        if($wpdb->last_error||!is_object($post))return self::hold('POST_NOT_FOUND');
+        $type=(string)$post->post_type;$obj=get_post_type_object($type);
+        if(!$obj||!$obj->public||in_array($type,['shop_order','shop_order_refund','shop_coupon','fluentform','fluentform_submissions','attachment'],true))
+            return self::hold('POST_TYPE_NOT_IN_PUBLIC_CONTENT_SCOPE');
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d ORDER BY meta_id LIMIT 451",(int)$id),ARRAY_A);
+        if($wpdb->last_error||!is_array($rows)||count($rows)>450)return self::hold('POST_METADATA_TOO_LARGE_OR_UNAVAILABLE');
+        $raw=[];
+        foreach($rows as $row){
+            if(!is_string($row['meta_key']??null)||!is_string($row['meta_value']??null))
+                return self::hold('POST_METADATA_UNSTRUCTURED');
+            $raw[$row['meta_key']][]=$row['meta_value'];
+        }
+        $taxonomies=get_object_taxonomies($type,'names');
+        if(count($taxonomies)>50)return self::hold('POST_TAXONOMY_SET_TOO_LARGE');
+        $terms=[];foreach($taxonomies as $tax)if(taxonomy_exists($tax))$terms[$tax]=[];
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT tt.taxonomy,t.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id=tr.term_taxonomy_id JOIN {$wpdb->terms} t ON t.term_id=tt.term_id WHERE tr.object_id=%d LIMIT 201",(int)$id),ARRAY_A);
+        if($wpdb->last_error||!is_array($rows)||count($rows)>200)return self::hold('POST_TERM_READBACK_FAILED');
+        foreach($rows as $row)if(array_key_exists($row['taxonomy'],$terms))$terms[$row['taxonomy']][]=(int)$row['term_id'];
+        foreach($terms as &$ids)sort($ids,SORT_NUMERIC);unset($ids);
+        return self::postFacts($post,$raw,$terms);
+    }
+    private static function ownedPreservationDigest():string {
+        global $wpdb;
+        $hashes=[];
+        foreach(['blogname','woocommerce_currency','rank_math_titles_options','sitepress_settings',
+            'mad4b_company_brand_kit','mad4b_age_collection_policy_v1','mad4b_age_occupancy_policy_product_types_v1'] as $key){
+            $rows=$wpdb->get_results($wpdb->prepare(
+                "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s LIMIT 2",$key),ARRAY_A);
+            if($wpdb->last_error||!is_array($rows)||count($rows)>1)throw new RuntimeException('OPTION_READ_FAILED');
+            $v=$rows[0]['option_value']??null;
+            if($v!==null&&!is_string($v))throw new RuntimeException('OPTION_VALUE_INVALID');
+            // Preserve ordinary WP scalar/array option semantics. Reject object
+            // graphs rather than instantiating arbitrary classes from storage.
+            if(is_string($v)&&is_serialized($v)){
+                $v=unserialize(trim($v),['allowed_classes'=>false,'max_depth'=>64]);
+                if($v===false&&trim($rows[0]['option_value'])!=='b:0;')throw new RuntimeException('OPTION_ENCODING_INVALID');
+                $check=static function($x,$depth=0)use(&$check){
+                    if($depth>64||is_object($x)||is_resource($x))throw new RuntimeException('OPTION_ENCODING_UNSUPPORTED');
+                    if(is_array($x))foreach($x as $child)$check($child,$depth+1);
+                };$check($v);
+            }
+            $hashes[$key]=$v===null?null:self::hash($v);
+        }
+        return self::hash($hashes);
+    }
+    public static function inspect_owned_post(string $id,array $lease):array {
+        return self::inspect_owned_resource('wordpress.post',$id,$lease);
+    }
+    private static function inspect_owned_resource(string $type,string $id,array $lease):array {
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!current_user_can('manage_options')||!is_callable([$guard,'observe_owned_transaction'])||
+            is_wp_error($guard::observe_owned_transaction($lease)))return self::hold('OWNED_TRANSACTION_REQUIRED');
+        $identity=self::identity();
+        if(($identity['state']??null)!=='SITE_PROFILE_EXACT_MATCH')return self::hold('EXACT_SITE_IDENTITY_NOT_VERIFIED');
+        try{
+            $preservation=self::ownedPreservationDigest();
+            $read=static fn()=>match($type){'wordpress.post'=>self::ownedPostFacts($id),'wordpress.term'=>self::ownedTermFacts($id),'jetengine.cct'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_cct_row'])?MAD4B_SCP_Resource_Registry::inspect_owned_cct_row($id,$lease):self::hold('CCT_READER_UNAVAILABLE'),'jetengine.relation'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_relation'])?MAD4B_SCP_Resource_Registry::inspect_owned_relation($id,$lease):self::hold('RELATION_READER_UNAVAILABLE'),'jetengine.custom_post_meta'=>is_callable(['MAD4B_SCP_Resource_Registry','inspect_owned_custom_post_meta'])?MAD4B_SCP_Resource_Registry::inspect_owned_custom_post_meta($id,$lease):self::hold('CUSTOM_META_READER_UNAVAILABLE'),default=>self::hold('RESOURCE_TYPE_NOT_DECLARED')};
+            $facts=$read();
+            if(($facts['state']??null)==='EXACT_RESOURCE_READBACK_HOLD')return $facts;
+            $second=$read();
+            if($facts!==$second||$preservation!==self::ownedPreservationDigest()||
+                is_wp_error($guard::observe_owned_transaction($lease)))return self::hold('OWNED_RESOURCE_OR_WRITER_CHANGED');
+        }catch(Throwable $e){return self::hold('OWNED_RESOURCE_READBACK_FAILED');}
+        return ['contract'=>self::CONTRACT,'state'=>'EXACT_RESOURCE_READ_ONLY_OBSERVED',
+            'observation_level'=>'OWNED_TRANSACTION_PHYSICAL_READ_ONLY','site_uuid'=>$identity['site_uuid'],
+            'canonical_origin'=>$identity['canonical_origin'],'environment'=>$identity['environment'],
+            'resource_type'=>$type,'resource_id'=>$id,'resource_key'=>$type.':'.$id,
+            'ownership_scope'=>$facts['ownership_scope'],'before_sha256'=>$facts['before_sha256'],
+            'resource_manifest_sha256'=>$facts['resource_manifest_sha256'],'company_preservation_sha256'=>$preservation,
+            'raw_sensitive_metadata_emitted'=>false,'authorizing'=>false,'mutation_performed'=>false,
+            'original_313_signed'=>false,'original_312_signed'=>false,'native_job_created'=>false,
+            'native_filter_parity_certified'=>false];
+    }
+    /** Observe a committed physical sample using the original reader and
+     * transaction guard. Never reset shared caches or accept a caller lease.
+     */
+    public static function observe_committed_post(string $id):array {
+        $out=['contract'=>'mad4b.resource-committed-post-observation.v1','state'=>'READBACK_UNAVAILABLE',
+            'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!current_user_can('manage_options')||!preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+            !is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true)
+            return $out;
+        $schema='MAD4B_SCP_Schema';
+        if(!is_callable([$schema,'wordpress_resource_storage_status']))return $out;
+        $before=$schema::wordpress_resource_storage_status();
+        if(empty($before['ready']))return $out;
+        $lease=$guard::begin('resource_committed_observation',['outbox'],true);
+        if(is_wp_error($lease))return $out;
+        $facts=null;$closed=false;
+        try{
+            $facts=self::inspect_owned_post($id,$lease);
+            $after=$schema::wordpress_resource_storage_status();
+            if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$facts=null;
+        }catch(Throwable $e){$facts=null;}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+        if(($facts['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return $out;
+        $out['state']='PHYSICAL_SAMPLE_OBSERVED';
+        foreach(['site_uuid','canonical_origin','environment','resource_key','ownership_scope',
+            'before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $key)$out[$key]=$facts[$key];
+        $out['observation_sha256']=self::hash($out);
+        return $out;
+    }
+    /** Bounded repeated physical samples in one original owned transaction.
+     * Not a certified snapshot across isolation modes or ABA changes.
+     */
+    public static function observe_committed_post_set(array $ids):array {
+        $out=['contract'=>'mad4b.resource-committed-post-set-observation.v1','state'=>'READBACK_UNAVAILABLE',
+            'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,'snapshot_certified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+        if(!current_user_can('manage_options')||!array_is_list($ids)||!$ids||count($ids)>20||
+            !is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+            !is_callable([$schema,'wordpress_resource_storage_status']))return $out;
+        foreach($ids as $id)if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return $out;
+        if(count(array_unique($ids))!==count($ids))return $out;
+        sort($ids,SORT_STRING);
+        $before=$schema::wordpress_resource_storage_status();if(empty($before['ready']))return $out;
+        $lease=$guard::begin('resource_committed_set_observation',['outbox'],true);
+        if(is_wp_error($lease))return $out;
+        $rows=[];$closed=false;
+        try{
+            $sample=static function()use($ids,$lease){
+                $rows=[];
+                foreach($ids as $id){
+                    $r=self::inspect_owned_post($id,$lease);
+                    if(($r['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return [];
+                    $rows[]=$r;
+                }
+                return $rows;
+            };
+            $rows=$sample();
+            if($rows!==$sample())$rows=[];
+            foreach($rows as $r)foreach(['site_uuid','canonical_origin','environment','company_preservation_sha256'] as $key)
+                if($r[$key]!==$rows[0][$key]){$rows=[];break 2;}
+            $after=$schema::wordpress_resource_storage_status();
+            if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$rows=[];
+        }catch(Throwable $e){$rows=[];}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+        if(count($rows)!==count($ids))return $out;
+        $out['state']='PHYSICAL_SET_SAMPLE_OBSERVED';$out['resources']=$rows;
+        $out['observation_sha256']=self::hash($out);
+        return $out;
+    }
+    /** Mixed reader dispatch limited to explicitly implemented native types.
+     * The old post-only reader/contract stays unchanged.
+     */
+    public static function observe_committed_resource_set(array $members):array {
+        $out=['contract'=>'mad4b.resource-committed-typed-set-observation.v1','state'=>'READBACK_UNAVAILABLE',
+            'authorizing'=>false,'mutation_performed'=>false,'causal_effect_verified'=>false,'snapshot_certified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';$schema='MAD4B_SCP_Schema';
+        if(!current_user_can('manage_options')||!array_is_list($members)||!$members||count($members)>20||
+            !is_callable([$guard,'assert_no_external_transaction'])||$guard::assert_no_external_transaction()!==true||
+            !is_callable([$schema,'wordpress_term_resource_storage_status']))return $out;
+        $index=[];$hasTerm=false;
+        foreach($members as $m){
+            if(!is_array($m)||count($m)!==2||!in_array($m['resource_type']??null,['wordpress.post','wordpress.term','jetengine.cct','jetengine.relation','jetengine.custom_post_meta'],true)||
+                !is_string($m['resource_id']??null)||!preg_match($m['resource_type']==='jetengine.cct'?'/^[a-z0-9_-]{1,80}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':($m['resource_type']==='jetengine.relation'?'/^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$/D':($m['resource_type']==='jetengine.custom_post_meta'?'/^[a-z0-9_-]{1,20}:[1-9][0-9]{0,9}$/D':'/^[1-9][0-9]{0,9}$/D')),$m['resource_id']))return $out;
+            $key=$m['resource_type'].':'.$m['resource_id'];if(isset($index[$key]))return $out;
+            $index[$key]=$m;$hasTerm=$hasTerm||$m['resource_type']==='wordpress.term';
+        }
+        ksort($index,SORT_STRING);
+        $storage=static fn()=>$hasTerm?$schema::wordpress_term_resource_storage_status():$schema::wordpress_resource_storage_status();
+        $before=$storage();if(empty($before['ready']))return $out;
+        $lease=$guard::begin('resource_committed_typed_set',['outbox'],true);
+        if(is_wp_error($lease))return $out;
+        $rows=[];$closed=false;
+        try{
+            $read=static function()use($index,$lease){
+                $rows=[];
+                foreach($index as $m){
+                    $r=self::inspect_owned_resource($m['resource_type'],$m['resource_id'],$lease);
+                    if(($r['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')return [];
+                    $rows[]=$r;
+                }
+                return $rows;
+            };
+            $rows=$read();if($rows!==$read())$rows=[];
+            foreach($rows as $r)foreach(['site_uuid','canonical_origin','environment','company_preservation_sha256'] as $key)
+                if($r[$key]!==$rows[0][$key]){$rows=[];break 2;}
+            $after=$storage();
+            if(empty($after['ready'])||$before['observation_sha256']!==$after['observation_sha256'])$rows=[];
+        }catch(Throwable $e){$rows=[];}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed){$out['state']='READBACK_TRANSACTION_UNCERTAIN';return $out;}
+        if(count($rows)!==count($index))return $out;
+        $out['state']='PHYSICAL_SET_SAMPLE_OBSERVED';$out['resources']=$rows;
+        $out['observation_sha256']=self::hash($out);return $out;
+    }
+    /** Advisory, request-scoped parity observation. Never use a matching
+     * sample as a grant or as proof that arbitrary filters are invariant.
+     * Native reads occur only outside our transaction, never after a write
+     * in an open transaction. No hooks are removed or replaced.
+     */
+    public static function observe_native_post_parity(string $id):array {
+        $out=['contract'=>'mad4b.resource-native-physical-parity.v1',
+            'resource_id'=>$id,'matched'=>false,'differences'=>[],
+            'authorizing'=>false,'mutation_performed'=>false,
+            'native_filter_parity_certified'=>false];
+        $guard='MAD4B_SCP_Database_Transaction_Guard';
+        if(!current_user_can('manage_options')||!is_callable([$guard,'observe_owned_transaction'])||
+            !preg_match('/^[1-9][0-9]{0,9}$/D',$id)||
+            $guard::assert_no_external_transaction()!==true)
+            return $out+['state'=>'PARITY_PRECONDITION_HOLD'];
+        $native=self::inspect('wordpress.post',$id);
+        if(($native['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_NATIVE_UNAVAILABLE'];
+        $lease=$guard::begin('resource_reader_parity',['outbox'],true);
+        if(is_wp_error($lease))return $out+['state'=>'PARITY_TRANSACTION_UNAVAILABLE'];
+        $physical=null;$closed=false;
+        try{$physical=self::inspect_owned_post($id,$lease);}
+        catch(Throwable $e){}
+        finally{$closed=$guard::rollback($lease)===true;}
+        if(!$closed)return $out+['state'=>'PARITY_TRANSACTION_OUTCOME_UNCERTAIN'];
+        if(($physical['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_PHYSICAL_UNAVAILABLE'];
+        $after=self::inspect('wordpress.post',$id);
+        if(($after['state']??null)!=='EXACT_RESOURCE_READ_ONLY_OBSERVED')
+            return $out+['state'=>'PARITY_NATIVE_UNAVAILABLE'];
+        foreach(['site_uuid','canonical_origin','environment','resource_key','ownership_scope',
+            'before_sha256','resource_manifest_sha256','company_preservation_sha256'] as $key){
+            if(!isset($native[$key],$physical[$key],$after[$key])||
+               $native[$key]!==$physical[$key]||$native[$key]!==$after[$key])$out['differences'][]=$key;
+        }
+        $out['matched']=!$out['differences'];
+        $out['state']=$out['matched']?'OBSERVED_PARITY_SAMPLE_MATCH':'OBSERVED_PARITY_MISMATCH';
+        $out['sample_sha256']=self::hash($out);
+        return $out;
+    }
     private static function termSnapshot(string $id):array {
         if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id))
             return self::hold('TERM_ID_NOT_NUMERIC');
@@ -123,6 +369,26 @@ final class MAD4B_Company_Exact_Resource_Evidence_V1 {
             return self::hold('TAXONOMY_NOT_REGISTERED');
         $raw=get_term_meta($term->term_id);
         if(!is_array($raw)||count($raw)>200)return self::hold('TERM_META_TOO_LARGE');
+        return self::termFacts($term,$raw);
+    }
+    private static function ownedTermFacts(string $id):array {
+        global $wpdb;
+        if(!preg_match('/^[1-9][0-9]{0,9}$/D',$id))return self::hold('TERM_ID_NOT_NUMERIC');
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT t.term_id,t.name,t.slug,tt.taxonomy,tt.parent,tt.description FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} tt ON tt.term_id=t.term_id WHERE t.term_id=%d LIMIT 2",(int)$id));
+        if($wpdb->last_error||!is_array($rows)||count($rows)!==1||!taxonomy_exists($rows[0]->taxonomy))return self::hold('TERM_NOT_UNIQUE_OR_REGISTERED');
+        $term=$rows[0];$term->term_id=(int)$term->term_id;
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT meta_key,meta_value FROM {$wpdb->termmeta} WHERE term_id=%d ORDER BY meta_id LIMIT 201",(int)$id),ARRAY_A);
+        if($wpdb->last_error||!is_array($rows)||count($rows)>200)return self::hold('TERM_META_TOO_LARGE_OR_UNAVAILABLE');
+        $raw=[];
+        foreach($rows as $row){
+            if(!is_string($row['meta_key']??null)||!is_string($row['meta_value']??null))return self::hold('TERM_META_UNSTRUCTURED');
+            $raw[$row['meta_key']][]=$row['meta_value'];
+        }
+        return self::termFacts($term,$raw);
+    }
+    private static function termFacts(object $term,array $raw):array {
         $meta=[];
         foreach($raw as $key=>$value){
             if(!is_string($key)||strlen($key)>191||!is_array($value))

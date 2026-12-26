@@ -61,6 +61,28 @@ final class MAD4B_Unified_Execution_Plan {
         $classification = MAD4B_SCP_Impact_Policy::classify( $ability, $mounted ? $provider : 'core', $operation_input );
         $type = (string) ( $classification['operation_type'] ?? '' );
         $impact = (string) ( $classification['impact'] ?? 'high' );
+        // A registered observation must not be diagnosed as a governed write.
+        // Classification AND original registry metadata must agree. This is
+        // planning only; original read permission remains mandatory.
+        $registered = function_exists( 'wp_get_ability' ) ? wp_get_ability( $ability ) : null;
+        $meta = is_object( $registered ) && is_callable( array( $registered, 'get_meta' ) ) ? $registered->get_meta() : array();
+        if ( 'observe' === $type && ! $mounted && is_array( $meta )
+            && ( $meta['annotations']['readonly'] ?? null ) === true
+            && ( $meta['mcp']['surface'] ?? null ) === 'read' ) {
+            return array(
+                'contract' => self::CONTRACT, 'ability' => $ability,
+                'environment' => class_exists( 'MAD4B_SCP_Site_Profile' ) ? MAD4B_SCP_Site_Profile::current_environment() : 'unknown',
+                'provider' => '', 'tier' => 'routine', 'workflow' => 'original_read_admission',
+                'operation_type' => $type, 'original_impact' => $impact,
+                'original_approval_required' => ! empty( $classification['approval_required'] ),
+                'original_classification_sha256' => (string) ( $classification['classification_sha256'] ?? '' ),
+                'readiness' => array( 'ability_registered' => true, 'write_mounted' => false, 'write_readiness_applicable' => false ),
+                'blockers' => array(), 'next_steps' => array( 'verify_original_read_permission' ),
+                'execution_ready_to_prepare' => false, 'execution_authorized' => false,
+                'approval_granted' => false, 'grant_mutation_performed' => false, 'mutation_performed' => false,
+                'note' => 'Read-only planning does not verify the current caller or authorize execution.',
+            );
+        }
         $sensitive = in_array( $type, array( 'certified_package', 'system_admin', 'exceptional', 'development_source', 'development_promotion', 'governance_decision' ), true )
             || in_array( $ability, array( 'mad4b/database-raw-query', 'mad4b/mutation-undo' ), true )
             || 'exceptional' === $impact || 0 === strpos( $ability, 'mad4b/developer-' );

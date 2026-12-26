@@ -150,6 +150,110 @@ final class MAD4B_Company_Media_MCP_V1 {
                 'meta'=>self::ability_meta(true),
             ]);
     }
+    /** Discover separately registered native media abilities from the canonical
+     * descriptor registry. These are not aliases for signed review/apply. */
+    private static function native_media_transport_snapshot():array {
+        $result=['state'=>'native_catalog_unavailable','abilities'=>[],'count'=>0,
+            'observation_only'=>true,'execution_authorized'=>false,'signed_review_substitution'=>false];
+        $mode='MAD4B_SCP_Delegation_Mode';$registry='MAD4B_SCP_Capability_Descriptor_Registry';
+        if(!is_callable([$mode,'native_write_abilities'])||
+            !is_callable([$registry,'native_principal_observation'])||!function_exists('wp_has_ability'))return $result;
+        try{
+            $names=$mode::native_write_abilities();
+            if(!is_array($names))return $result;
+            foreach($names as $name){
+                if(!is_string($name)||!preg_match('~^media/[a-z0-9][a-z0-9_-]*$~D',$name)||!wp_has_ability($name))continue;
+                $row=$registry::native_principal_observation($name);
+                if(!is_array($row)||($row['provider']??null)!=='wordpress_native_principal'
+                    ||($row['scope']??null)!=='local_wordpress_only'
+                    ||($row['actor_and_operation_revalidation_required']??null)!==true
+                    ||($row['authorizing']??null)!==false)continue;
+                $result['abilities'][$name]=[
+                    'provider'=>'wordpress_native_principal',
+                    'principal_mode'=>($row['principal_mode']??null)==='delegated_user'?'delegated_user':'not_delegated_user',
+                    'scope'=>'local_wordpress_only','actor_and_operation_revalidation_required'=>true,
+                    'execution_authorized'=>false,'signed_review_substitution'=>false];
+            }
+            ksort($result['abilities']);$result['count']=count($result['abilities']);$result['state']='observed';
+            return $result;
+        }catch(Throwable $e){return array_replace($result,['state'=>'native_catalog_observation_failed','abilities'=>[],'count'=>0]);}
+    }
+    /** Exact independent native operation references, not signed adapter aliases.
+     * Consumers must invoke the original registered Ability with its own schema
+     * and permission checks; this projection neither executes nor grants access.
+     */
+    private static function native_route_for_adapter(string $name,array $native):array {
+        $route=['state'=>'no_exact_native_route_observed','ability'=>null,
+            'execution_authorized'=>false,'signed_review_substitution'=>false];
+        if($name!=='post_featured_image')return $route;
+        $ability='media/set-featured';
+        $row=$native['abilities'][$ability]??null;
+        if(($native['state']??null)!=='observed'||!is_array($row)
+            ||($row['provider']??null)!=='wordpress_native_principal'
+            ||($row['scope']??null)!=='local_wordpress_only'
+            ||($row['actor_and_operation_revalidation_required']??null)!==true
+            ||($row['execution_authorized']??null)!==false)return $route;
+        return array_replace($route,['state'=>'independent_native_ability_observed',
+            'ability'=>$ability,'scope'=>'local_wordpress_only',
+            'principal_mode'=>$row['principal_mode'],
+            'original_permission_and_input_schema_required'=>true,
+            'expected_thumbnail_id_cas_required'=>true]);
+    }
+    /** Existing governed acquisition and context-review abilities are separate
+     * from the signed association ledger. Observe canonical bindings only. */
+    private static function original_media_capabilities():array {
+        $result=['state'=>'descriptor_unavailable','abilities'=>[],
+            'observation_only'=>true,'execution_authorized'=>false,'signed_review_substitution'=>false];
+        $registry='MAD4B_SCP_Capability_Descriptor_Registry';
+        if(!is_callable([$registry,'binding'])||!function_exists('wp_has_ability'))return $result;
+        $names=['media/remote-import-plan'=>'acquisition_plan',
+            'media/remote-import-apply'=>'library_acquisition',
+            'media/remote-provenance-get'=>'acquisition_provenance',
+            'mad4b/context-ai-review'=>'context_asset_review'];
+        foreach($names as $name=>$role){
+            try{
+                if(!wp_has_ability($name))continue;
+                $row=$registry::binding($name,'company-media-catalog');
+                if(!is_array($row)||($row['ability_name']??null)!==$name
+                    ||($row['authorizing']??null)!==false
+                    ||($row['authority_revalidation_required']??null)!==true
+                    ||($row['authority_snapshot_is_grant']??null)!==false
+                    ||!is_string($row['descriptor_sha256']??null)
+                    ||!preg_match('/^[a-f0-9]{64}$/D',$row['descriptor_sha256']))continue;
+                $result['abilities'][$name]=['role'=>$role,'descriptor_sha256'=>$row['descriptor_sha256'],
+                    'execution_lane'=>$row['execution_lane']??'none',
+                    'authority_revalidation_required'=>true,'signed_review_substitution'=>false,
+                    'execution_authorized'=>false];
+            }catch(Throwable $e){continue;}
+        }
+        $result['state']='observed';
+        return $result;
+    }
+    /** Observe the existing router; never substitute a binding for request authority. */
+    public static function media_transport_snapshot():array {
+        $result=['state'=>'router_unavailable','adapters'=>[],'count'=>0,
+            'observation_only'=>true,'execution_authorized'=>false,
+            'native_transport'=>self::native_media_transport_snapshot(),
+            'original_capabilities'=>self::original_media_capabilities()];
+        if(!class_exists('MAD4B_Universal_Media_Apply_V1',false)
+            ||!is_callable(['MAD4B_Universal_Media_Apply_V1','adapters']))return $result;
+        try{$rows=MAD4B_Universal_Media_Apply_V1::adapters();}catch(Throwable $e){return array_replace($result,['state'=>'router_observation_failed']);}
+        if(!is_array($rows))return array_replace($result,['state'=>'router_observation_failed']);
+        foreach($rows as $name=>$row){
+            if(!is_string($name)||!preg_match('/^[a-z][a-z0-9_-]{2,63}$/D',$name)||!is_array($row))continue;
+            $observed=array_key_exists('signed_transport_ready',$row)&&is_bool($row['signed_transport_ready']);
+            $state=$row['signed_transport_state']??'';
+            $allowed=['provider_unavailable','policy_or_declaration_pending','signed_transport_binding_pending','binding_observed_request_proof_required'];
+            $result['adapters'][$name]=[
+                'declared'=>($row['signed_write_declared']??$row['signed_write']??null)===true,
+                'binding_observed'=>$observed&&$row['signed_transport_ready']===true&&$state==='binding_observed_request_proof_required',
+                'state'=>$observed&&in_array($state,$allowed,true)?$state:'transport_not_observed',
+                'independent_native_route'=>self::native_route_for_adapter($name,$result['native_transport']),
+                'execution_authorized'=>false];
+        }
+        $result['count']=count($result['adapters']);$result['state']='observed';
+        return $result;
+    }
     public static function state_snapshot():array {
         $effective=MAD4B_Media_Review_Hierarchy_V1::effective();
         $profile=MAD4B_SCP_Site_Profile::status();
@@ -168,6 +272,7 @@ final class MAD4B_Company_Media_MCP_V1 {
             'effective_media_policy'=>$effective,
             'content_jobs'=>MAD4B_Media_Review_Hierarchy_V1::media_queue_snapshot(),
             'media_apply_progress'=>MAD4B_Media_Review_Hierarchy_V1::applied_media_snapshot(),
+            'media_transport'=>self::media_transport_snapshot(),
             'central_policy_mutation_allowed'=>false,
             'company_local_control_supported'=>true,
             'mcp_oauth_write_available'=>!empty($oauth['effective'])
