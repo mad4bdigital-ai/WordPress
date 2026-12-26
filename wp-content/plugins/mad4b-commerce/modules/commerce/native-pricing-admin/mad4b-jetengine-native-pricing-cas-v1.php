@@ -157,7 +157,7 @@ final class MAD4B_JetEngine_Native_Pricing_CAS_V1 {
           !current_user_can((string)($page->page['capability']??'manage_options')) ||
           !current_user_can('commerce_manage_pricing') ||
           !current_user_can('manage_woocommerce'))return;
-        $file=__DIR__.'/assets/mad4b-jetengine-native-pricing-cas-v1.js';
+        $file=is_readable(__DIR__.'/assets/mad4b-jetengine-native-pricing-cas-v1.js')?__DIR__.'/assets/mad4b-jetengine-native-pricing-cas-v1.js':(WPMU_PLUGIN_DIR.'/assets/mad4b-jetengine-native-pricing-cas-v1.js');
         if(!is_readable($file))return;
         $rev=self::source_revision();
         if(is_wp_error($rev))return;
