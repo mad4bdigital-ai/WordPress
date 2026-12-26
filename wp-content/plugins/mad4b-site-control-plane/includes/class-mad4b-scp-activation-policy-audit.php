@@ -27,6 +27,16 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		'dynamic-pricing-controls',
 		'look-and-feel',
 		'product_navigation_sources',
+		'elementor_active_kit',
+		'elementor_pro_theme_builder_conditions',
+		'icl_sitepress_settings',
+	);
+
+	const ELEMENTOR_TEMPLATE_META_KEYS = array(
+		'_elementor_conditions',
+		'_elementor_template_type',
+		'_elementor_page_settings',
+		'_elementor_data',
 	);
 
 	const POST_CONDITION_META_KEYS = array(
@@ -146,8 +156,11 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'disabled_destinations' => $disabled_destinations,
 			'jetengine_pages_count' => count( $je_pages ),
 			'jetengine_pages'       => $je_pages,
-			'post_condition_meta_keys' => self::POST_CONDITION_META_KEYS,
-			'term_condition_meta_keys' => self::TERM_CONDITION_META_KEYS,
+			'post_condition_meta_keys'     => self::POST_CONDITION_META_KEYS,
+			'term_condition_meta_keys'     => self::TERM_CONDITION_META_KEYS,
+			'elementor_template_meta_keys' => self::ELEMENTOR_TEMPLATE_META_KEYS,
+			'elementor_status'             => self::collect_elementor_status(),
+			'wpml_status'                  => self::collect_wpml_status(),
 			'condition_key_audit'      => self::audit_condition_meta_counts(),
 			'render_guards'            => $render_guards,
 			'warnings'                 => $warnings,
@@ -341,6 +354,41 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 				'remediation' => 'Verify mad4b-render-query-governor hooks into jet-engine/query-builder/query/after-query-setup.',
 			);
 		}
+		$el_status = self::collect_elementor_status();
+		if ( empty( $el_status['active_kit_id'] ) ) {
+			$alerts[] = array(
+				'id'          => 'elementor.active_kit_missing',
+				'severity'    => 'warning',
+				'category'    => 'elementor_theme_builder',
+				'surfaces'    => array( 'header_nav', 'widgets', 'listings' ),
+				'keys'        => array( 'elementor_active_kit' ),
+				'message'     => 'elementor_active_kit is missing or zero; global styles and widget bindings may drift.',
+				'remediation' => 'Verify active Elementor Kit ID on the target site.',
+			);
+		}
+		if ( empty( $el_status['theme_builder_conditions_present'] ) ) {
+			$alerts[] = array(
+				'id'          => 'elementor.theme_builder_conditions_missing',
+				'severity'    => 'warning',
+				'category'    => 'elementor_theme_builder',
+				'surfaces'    => array( 'header_nav', 'widgets', 'templates' ),
+				'keys'        => array( 'elementor_pro_theme_builder_conditions', '_elementor_conditions' ),
+				'message'     => 'elementor_pro_theme_builder_conditions option is missing or empty; header/footer/single display rules may be unverified.',
+				'remediation' => 'Inspect Theme Builder templates and _elementor_conditions meta across all active languages.',
+			);
+		}
+		$wpml_status = self::collect_wpml_status();
+		if ( ! empty( $wpml_status['settings_present'] ) && empty( $wpml_status['active_languages'] ) ) {
+			$alerts[] = array(
+				'id'          => 'wpml.active_languages_empty',
+				'severity'    => 'warning',
+				'category'    => 'wpml_multilingual',
+				'surfaces'    => array( 'header_nav', 'queries', 'listings', 'filters', 'templates' ),
+				'keys'        => array( 'icl_sitepress_settings' ),
+				'message'     => 'icl_sitepress_settings is present but active_languages is empty; language-scoped caches and template bindings cannot be validated.',
+				'remediation' => 'Verify WPML active_languages configuration and icl_sitepress_settings integrity.',
+			);
+		}
 		$key_audit = self::audit_condition_meta_counts();
 		if ( ! empty( $key_audit['available'] ) ) {
 			foreach ( array( '_booking_experience_qa_pricing_fixture', '_mad4b_is_test_data' ) as $test_key ) {
@@ -392,5 +440,45 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		$tm = array();
 		foreach ( (array) $tm_rows as $r ) { $tm[ (string) $r['meta_key'] ] = (int) $r['cnt']; }
 		return array( 'available' => true, 'post_meta' => $pm, 'term_meta' => $tm );
+	}
+
+	/**
+	 * Read-only Elementor Theme Builder status.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function collect_elementor_status() {
+		$kit = function_exists( 'get_option' ) ? (int) get_option( 'elementor_active_kit', 0 ) : 0;
+		$tb  = function_exists( 'get_option' ) ? get_option( 'elementor_pro_theme_builder_conditions', null ) : null;
+		return array(
+			'active_kit_id'                    => $kit,
+			'theme_builder_conditions_present' => is_array( $tb ) && ! empty( $tb ),
+			'theme_builder_locations'          => is_array( $tb ) ? array_map( 'strval', array_keys( $tb ) ) : array(),
+		);
+	}
+
+	/**
+	 * Read-only WPML configuration status.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function collect_wpml_status() {
+		$settings = function_exists( 'get_option' ) ? get_option( 'icl_sitepress_settings', null ) : null;
+		$langs    = array();
+		$default  = '';
+		if ( is_array( $settings ) ) {
+			if ( isset( $settings['active_languages'] ) && is_array( $settings['active_languages'] ) ) {
+				$langs = array_values( array_map( 'strval', $settings['active_languages'] ) );
+			}
+			if ( isset( $settings['default_language'] ) ) {
+				$default = (string) $settings['default_language'];
+			}
+		}
+		return array(
+			'settings_present'    => is_array( $settings ),
+			'default_language'    => $default,
+			'active_languages'    => $langs,
+			'wpml_filter_present' => function_exists( 'has_filter' ) && (bool) has_filter( 'wpml_current_language' ),
+		);
 	}
 }

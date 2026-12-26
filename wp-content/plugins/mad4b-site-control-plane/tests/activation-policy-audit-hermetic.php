@@ -86,3 +86,14 @@ if ( ! in_array( 'query.jetengine_after_setup_hook_missing', array_column( $snap
 	exit( 1 );
 }
 echo "PASS condition-meta-and-query-hooks-audit (8 post keys, 4 term keys, query hook alert)\n";
+
+$GLOBALS['mock_options']['icl_sitepress_settings'] = array( 'default_language' => 'en', 'active_languages' => array() );
+$snap2 = MAD4B_SCP_Activation_Policy_Audit::build_snapshot();
+$ids2  = array_column( $snap2['alerts'], 'id' );
+foreach ( array( 'elementor.active_kit_missing', 'elementor.theme_builder_conditions_missing', 'wpml.active_languages_empty' ) as $req ) {
+	if ( ! in_array( $req, $ids2, true ) ) {
+		fwrite( STDERR, "FAIL missing elementor/wpml alert: $req\n" );
+		exit( 1 );
+	}
+}
+echo "PASS elementor-theme-builder-and-wpml-audit (3 alerts verified)\n";
