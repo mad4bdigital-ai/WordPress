@@ -15,7 +15,7 @@ add_action( 'wp_enqueue_scripts', static function () {
 	if ( is_readable( $css_path ) ) {
 		wp_enqueue_style(
 			'destination-carousel-first-paint',
-			content_url( 'mu-plugins/assets/destination-carousel-first-paint.css' ),
+			is_readable(__DIR__ . '/assets/destination-carousel-first-paint.css') ? plugins_url('assets/destination-carousel-first-paint.css', __FILE__) : content_url( 'mu-plugins/assets/destination-carousel-first-paint.css' ),
 			array(),
 			(string) filemtime( $css_path )
 		);
