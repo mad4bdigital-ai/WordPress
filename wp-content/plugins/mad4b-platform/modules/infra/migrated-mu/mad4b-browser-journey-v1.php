@@ -1,7 +1,8 @@
 <?php
 /**
- * Plugin Name: MAD4B Browser Journey Diagnostics (staging)
- * Description: Lightweight staging-only browser journey diagnostics script loader.
+ * Plugin Name: MAD4B Browser Journey Runtime — Staging v1
+ * Description: Browser context hints and on-demand nonce single-flight, without server-side pricing or page prefetch.
+ * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', static function() {
@@ -15,4 +16,4 @@ add_action('wp_enqueue_scripts', static function() {
         (string) filemtime($path),
         true
     );
-}, 20);
+}, 8);
