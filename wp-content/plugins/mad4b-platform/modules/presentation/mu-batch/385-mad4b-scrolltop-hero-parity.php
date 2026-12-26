@@ -13,7 +13,7 @@ add_action('wp_enqueue_scripts',static function (): void {
     if (!is_readable($file)) return;
     wp_enqueue_style(
         'mad4b-scrolltop-hero-parity',
-        content_url('mu-plugins/'.$relative),
+        (is_readable(__DIR__.'/'.$relative)?plugins_url($relative,__FILE__):content_url('mu-plugins/'.$relative)),
         [],
         (string)filemtime($file),
         'all'
