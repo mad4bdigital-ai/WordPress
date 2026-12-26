@@ -11051,6 +11051,197 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "CLS telemetry endpoint inside critical plugin health guard is covered by existing governance, platform, and security controls.",
       "review_rationale": "CI-only review of rest:mad4b/v1/cls-telemetry backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php. No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/apply",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/foreign-recycle/apply verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/plan",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/foreign-recycle/plan verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/foreign-recycle/status",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/foreign-recycle/status verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/profile",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/profile verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/review-policy",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/review-policy verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/review-queue",
+      "control_ids": [
+        "AUTOMATION-01",
+        "PERFORMANCE-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/review-queue verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/sources verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources/policy",
+      "control_ids": [
+        "GOVERNANCE-02",
+        "OAUTH-01",
+        "TICKETS-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/sources/policy verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/sources/remove",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/sources/remove verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "rest:mad4b/v1/context/status",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "new_control_ids": [],
+      "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
+      "review_rationale": "CI-only review of rest:mad4b/v1/context/status verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
     }
   ],
   "lifecycle": [],
@@ -38889,12 +39080,11 @@
       "prior_source_blob_sha": "37ed283d686e0110f645b4e5a14304a0f98e2002",
       "control_ids": [
         "GOVERNANCE-01",
-        "SECURITY-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-01"
       ],
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/g9-delivery-contract.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -38902,17 +39092,20 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover version-only release marker bump 0.4.204 to 0.4.213.",
-      "review_rationale": "CI-only version bump 0.4.204 to 0.4.213 (header Version and MAD4B_SCP_VERSION constant only)."
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php updated with mapped controls and verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php",
       "source_blob_sha": "b039b513e5f592c2b0c169f3540aadf8ffca50ca",
       "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
         "GOVERNANCE-01",
-        "PLATFORM-01"
+        "PLATFORM-01",
+        "SECURITY-02"
       ],
       "regression_tests": [
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/rebind-delivery.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -38920,7 +39113,7 @@
       "live_evidence_required": true,
       "needs_new_control": false,
       "coverage_reuse_rationale": "Small admin UI presentation update (3 lines changed vs archival ancestor) under existing governance/platform controls.",
-      "review_rationale": "CI-only exact-source review for admin experience UI refinement; no write/auth boundary changes."
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-admin-experience.php updated with mapped controls and verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
@@ -38940,6 +39133,196 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Critical plugin health guard changes remain within existing governance, platform, and security controls.",
       "review_rationale": "CI-only exact-source review backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php (CANDIDATE_PASS_REVIEW_REQUIRED 1/1 in CI). No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/admin-workspace.css",
+      "source_blob_sha": "c50664d287b1c26a090965c3e908411605d7e61b",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/assets/admin-workspace.css verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/assets/operational-remediation-ui.css",
+      "source_blob_sha": "cf4943886a459b2f632793d97a23e9e1ae79f1f3",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/assets/operational-remediation-ui.css verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-context-adapter.php",
+      "source_blob_sha": "8e04ba810c2439fee713fbb6454938270aaf49a6",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/adapters/class-mad4b-scp-context-adapter.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-admin-ui.php",
+      "source_blob_sha": "782f869cea33d25f1cce14af6b9063539bbbd932",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-browser-acceptance-admin-ui.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-admin-ui.php",
+      "source_blob_sha": "c3cf7a667504a054e03a42fe0bf7eeb6d5822adb",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-admin-ui.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php",
+      "source_blob_sha": "b977385495b152a93df35199028f5fd98f3c5bb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-runtime-trace.php",
+      "source_blob_sha": "a2160be5aae7dbcb1c8ab74c16548dcfa59139ac",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-elementor-runtime-trace.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php",
+      "source_blob_sha": "b066173d77d6404418fcb62ec395fab25a4b9f1c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-native-render-binding.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-opt-in.php",
+      "source_blob_sha": "26e56c3a6a8fa61dd34b0c67dfdfb632ac21d3dc",
+      "control_ids": [
+        "MCP-01",
+        "PROVIDERS-01",
+        "EXECUTION-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-provider-opt-in.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php",
+      "source_blob_sha": "f6d3353558364491fc8496969f7b747173001db2",
+      "control_ids": [
+        "ADMIN-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
+      "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-profile-admin.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.php. No live certification or Production authorization."
     }
   ],
   "code_change_rules": {
