@@ -45,153 +45,6 @@ final class MAD4B_SCP_Context_Authority {
 		if ( self::$booted ) return;
 		self::$booted = true;
 		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_ability' ), 9 );
-		add_action( 'rest_api_init', array( __CLASS__, 'register_foreign_recycle_rest_routes' ), 30 );
-	}
-
-	/**
-	 * REST endpoints exposing foreign context recycle inspection and cleanup.
-	 */
-	public static function register_foreign_recycle_rest_routes() {
-		if ( ! function_exists( 'register_rest_route' ) ) return;
-		$can_read  = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_read' ) : '__return_false';
-		$can_write = class_exists( 'MAD4B_SCP_Policy' ) ? array( 'MAD4B_SCP_Policy', 'can_write' ) : '__return_false';
-		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/plan', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				$result = self::foreign_recycle_plan();
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/status', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				$result = self::foreign_recycle_archive_status();
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/foreign-recycle/apply', array(
-			'methods'             => 'POST',
-			'permission_callback' => $can_write,
-			'args'                => array(
-				'expected_registry_revision' => array(
-					'required' => true,
-					'type'     => 'integer',
-					'minimum'  => 0,
-				),
-				'expected_inventory_sha256' => array(
-					'required' => true,
-					'type'     => 'string',
-					'pattern'  => '^[a-f0-9]{64}$',
-				),
-			),
-			'callback'            => static function ( $request ) {
-				$payload = array(
-					'expected_registry_revision' => (int) $request->get_param( 'expected_registry_revision' ),
-					'expected_inventory_sha256'  => (string) $request->get_param( 'expected_inventory_sha256' ),
-				);
-				$result = self::foreign_recycle_apply( $payload );
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/sources/policy', array(
-			'methods'             => 'POST',
-			'permission_callback' => $can_write,
-			'args'                => array(
-				'source_id'              => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
-				'write_policy'           => array( 'required' => true, 'type' => 'string', 'enum' => array( 'read_only', 'repair_existing', 'managed_library' ) ),
-				'write_policy_confirmed' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
-			),
-			'callback'            => static function ( $request ) {
-				$result = self::update_source_write_policy(
-					(string) $request->get_param( 'source_id' ),
-					(string) $request->get_param( 'write_policy' ),
-					(bool) $request->get_param( 'write_policy_confirmed' )
-				);
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/sources/remove', array(
-			'methods'             => 'POST',
-			'permission_callback' => $can_write,
-			'args'                => array(
-				'source_id'      => array( 'required' => true, 'type' => 'string', 'pattern' => '^[a-f0-9]{64}$' ),
-				'confirm_remove' => array( 'required' => true, 'type' => 'boolean' ),
-			),
-			'callback'            => static function ( $request ) {
-				if ( true !== (bool) $request->get_param( 'confirm_remove' ) ) {
-					return new WP_Error( 'mad4b_context_source_remove_confirmation_required', 'Confirm source removal first.', array( 'status' => 400 ) );
-				}
-				$result = self::remove_source( (string) $request->get_param( 'source_id' ) );
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				return rest_ensure_response( self::review_policy() );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/review-policy', array(
-			'methods'             => 'POST',
-			'permission_callback' => $can_write,
-			'args'                => array(
-				'review_mode'                  => array( 'required' => true, 'type' => 'string', 'enum' => array( 'human_only', 'ai_assisted', 'ai_only' ) ),
-				'ai_agent_public_id'           => array( 'required' => false, 'type' => 'string', 'default' => '' ),
-				'confirm_ai_review_delegation' => array( 'required' => false, 'type' => 'boolean', 'default' => false ),
-			),
-			'callback'            => static function ( $request ) {
-				$result = self::set_review_policy(
-					(string) $request->get_param( 'review_mode' ),
-					(string) $request->get_param( 'ai_agent_public_id' ),
-					(bool) $request->get_param( 'confirm_ai_review_delegation' )
-				);
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/status', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				return rest_ensure_response( self::status() );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/sources', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				return rest_ensure_response( self::sources() );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/review-queue', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				return rest_ensure_response( self::review_queue() );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/profile', array(
-			'methods'             => 'GET',
-			'permission_callback' => $can_read,
-			'callback'            => static function () {
-				return rest_ensure_response( self::profile() );
-			},
-		) );
-		register_rest_route( 'mad4b/v1', '/context/profile', array(
-			'methods'             => 'POST',
-			'permission_callback' => $can_write,
-			'args'                => array(
-				'brand_name' => array( 'required' => true, 'type' => 'string' ),
-				'options'    => array( 'required' => false, 'type' => 'object', 'default' => array() ),
-			),
-			'callback'            => static function ( $request ) {
-				$opts = $request->get_param( 'options' );
-				$result = self::save_profile( (string) $request->get_param( 'brand_name' ), is_array( $opts ) ? $opts : array() );
-				return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
-			},
-		) );
 	}
 
 	public static function register_ability() {
@@ -1327,6 +1180,229 @@ final class MAD4B_SCP_Context_Authority {
      * into a protected WordPress option; NEVER deleting Google or Media files,
      * changing another company's WordPress, or asserting foreign Brand ownership.
      */
+    /**
+     * Read-only plan for rebinding a self-consistent Brand Context migrated
+     * from an earlier Site UUID (e.g. staging -> production) to the current site.
+     */
+    public static function promoted_site_rebind_plan() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return new WP_Error( 'mad4b_rebind_admin_required', 'Administrator required.' );
+        }
+        $site = self::site_binding();
+        if ( is_wp_error( $site ) ) {
+            return $site;
+        }
+        $new_site_uuid = strtolower( trim( (string) ( $site['site_uuid'] ?? '' ) ) );
+        if ( '' === $new_site_uuid ) {
+            return new WP_Error( 'mad4b_rebind_site_uuid_missing', 'Current Site UUID is missing.' );
+        }
+        $raw_profile = get_option( self::PROFILE_OPTION, null );
+        if ( ! is_array( $raw_profile ) || ! self::valid_profile( $raw_profile ) ) {
+            return array(
+                'contract' => 'mad4b.context-promoted-site-rebind-plan.v1',
+                'plan_ready' => false,
+                'reason' => 'no_migrated_profile',
+            );
+        }
+        $old_site_uuid = strtolower( trim( (string) ( $raw_profile['site_uuid'] ?? '' ) ) );
+        $brand_id = strtolower( trim( (string) ( $raw_profile['brand_id'] ?? '' ) ) );
+        if ( '' === $old_site_uuid || ! preg_match( '/^[a-f0-9]{32}$/D', $brand_id ) ) {
+            return array(
+                'contract' => 'mad4b.context-promoted-site-rebind-plan.v1',
+                'plan_ready' => false,
+                'reason' => 'profile_identity_invalid',
+            );
+        }
+        if ( hash_equals( $old_site_uuid, $new_site_uuid ) ) {
+            return array(
+                'contract' => 'mad4b.context-promoted-site-rebind-plan.v1',
+                'plan_ready' => false,
+                'reason' => 'already_bound_to_current_site',
+            );
+        }
+        $sources = get_option( self::SOURCES_OPTION, array() );
+        $assets = get_option( self::ASSETS_OPTION, array() );
+        if ( ! is_array( $sources ) || ! is_array( $assets )
+            || count( $sources ) > self::MAX_SOURCES || count( $assets ) > self::MAX_ASSETS ) {
+            return new WP_Error( 'mad4b_rebind_registry_malformed', 'Registry shape or capacity invalid.' );
+        }
+        $source_map = array();
+        foreach ( $sources as $key => $source ) {
+            if ( ! self::valid_source( $source )
+                || ! hash_equals( (string) $key, (string) ( $source['source_id'] ?? '' ) )
+                || ! hash_equals( $old_site_uuid, strtolower( trim( (string) ( $source['site_uuid'] ?? '' ) ) ) )
+                || ! hash_equals( $brand_id, strtolower( trim( (string) ( $source['brand_id'] ?? '' ) ) ) ) ) {
+                return new WP_Error( 'mad4b_rebind_source_mismatch', 'Mixed or foreign source owner prevents automatic site rebind.' );
+            }
+            $new_source_id = hash(
+                'sha256',
+                $new_site_uuid . '|' . (string) $source['provider'] . '|' . (string) $source['mode']
+                . '|' . (string) ( $source['external_root_id'] ?? '' ) . '|' . (string) ( $source['task_scope'] ?? '' )
+            );
+            $source_map[ (string) $key ] = $new_source_id;
+        }
+        foreach ( $assets as $key => $asset ) {
+            $old_sid = (string) ( $asset['source_id'] ?? '' );
+            if ( ! self::valid_asset( $asset )
+                || ! hash_equals( (string) $key, (string) ( $asset['asset_id'] ?? '' ) )
+                || ! isset( $source_map[ $old_sid ] )
+                || ! hash_equals( $old_site_uuid, strtolower( trim( (string) ( $asset['site_uuid'] ?? '' ) ) ) )
+                || ! hash_equals( $brand_id, strtolower( trim( (string) ( $asset['brand_id'] ?? '' ) ) ) ) ) {
+                return new WP_Error( 'mad4b_rebind_asset_mismatch', 'Mixed or orphan asset owner prevents automatic site rebind.' );
+            }
+        }
+        $revision = self::registry_revision();
+        $fingerprint = hash( 'sha256', wp_json_encode( array(
+            'op' => 'promoted_site_rebind_v1',
+            'old_site_uuid' => $old_site_uuid,
+            'new_site_uuid' => $new_site_uuid,
+            'brand_id' => $brand_id,
+            'revision' => $revision,
+            'profile' => $raw_profile,
+            'sources' => $sources,
+            'assets' => $assets,
+        ) ) );
+        return array(
+            'contract' => 'mad4b.context-promoted-site-rebind-plan.v1',
+            'plan_ready' => true,
+            'old_site_uuid' => $old_site_uuid,
+            'new_site_uuid' => $new_site_uuid,
+            'brand_id' => $brand_id,
+            'brand_name' => (string) ( $raw_profile['brand_name'] ?? '' ),
+            'environment' => (string) ( $site['environment'] ?? '' ),
+            'source_count' => count( $sources ),
+            'asset_count' => count( $assets ),
+            'expected_registry_revision' => $revision,
+            'expected_fingerprint' => $fingerprint,
+            'read_only' => true,
+            'mutated' => false,
+        );
+    }
+
+    /**
+     * Controller-backed, atomic, reversible rebind of a migrated Brand Context
+     * (profile, sources, assets) to the current site UUID with canonical re-hashing.
+     */
+    public static function promoted_site_rebind_apply( array $input ) {
+        if ( ! isset( $input['expected_registry_revision'], $input['expected_fingerprint'] )
+            || ! is_int( $input['expected_registry_revision'] )
+            || ! is_string( $input['expected_fingerprint'] )
+            || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $input['expected_fingerprint'] ) ) {
+            return new WP_Error( 'mad4b_rebind_exact_plan_required', 'Exact read-only rebind plan and revision required.' );
+        }
+        return self::with_registry_lock( 'promoted_site_rebind', static function () use ( $input ) {
+            $plan = self::promoted_site_rebind_plan();
+            if ( is_wp_error( $plan ) ) {
+                return $plan;
+            }
+            if ( empty( $plan['plan_ready'] ) ) {
+                return new WP_Error( 'mad4b_rebind_not_ready', 'No eligible migrated Brand Context found for rebind.' );
+            }
+            if ( $plan['expected_registry_revision'] !== $input['expected_registry_revision']
+                || ! hash_equals( $plan['expected_fingerprint'], $input['expected_fingerprint'] ) ) {
+                return new WP_Error( 'mad4b_rebind_plan_stale', 'Context registry changed after rebind plan.' );
+            }
+            $audit = self::audit_preflight();
+            if ( is_wp_error( $audit ) ) {
+                return $audit;
+            }
+            $raw_profile = get_option( self::PROFILE_OPTION, array() );
+            $sources = get_option( self::SOURCES_OPTION, array() );
+            $assets = get_option( self::ASSETS_OPTION, array() );
+            $vault = get_option( self::RECYCLE_ARCHIVE_OPTION, null );
+            if ( null === $vault ) {
+                $vault = array( 'contract' => 'mad4b.context-recycle-vault.v1', 'batches' => array() );
+            }
+            if ( ! is_array( $vault ) || ( $vault['contract'] ?? '' ) !== 'mad4b.context-recycle-vault.v1' || ! is_array( $vault['batches'] ?? null ) ) {
+                return new WP_Error( 'mad4b_rebind_vault_corrupt', 'Backup archive vault shape invalid.' );
+            }
+            $key = $plan['expected_fingerprint'];
+            if ( ! isset( $vault['batches'][ $key ] ) ) {
+                $vault['batches'][ $key ] = array(
+                    'contract' => 'mad4b.context-recycle-batch.v1',
+                    'state' => 'BACKED_UP_FOR_PROMOTED_SITE_REBIND',
+                    'created_utc' => gmdate( 'c' ),
+                    'old_site_uuid' => $plan['old_site_uuid'],
+                    'new_site_uuid' => $plan['new_site_uuid'],
+                    'brand_id' => $plan['brand_id'],
+                    'previous_registry_revision' => $plan['expected_registry_revision'],
+                    'snapshot_sha256' => $key,
+                    'sources_sha256' => hash( 'sha256', serialize( $sources ) ),
+                    'assets_sha256' => hash( 'sha256', serialize( $assets ) ),
+                    'source_count' => count( $sources ),
+                    'asset_count' => count( $assets ),
+                    'profile' => $raw_profile,
+                    'sources' => $sources,
+                    'assets' => $assets,
+                );
+            }
+            if ( ! self::write_option( self::RECYCLE_ARCHIVE_OPTION, $vault ) ) {
+                return new WP_Error( 'mad4b_rebind_backup_failed', 'Could not persist backup snapshot before rebind.' );
+            }
+            $now = gmdate( 'c' );
+            $new_site_uuid = $plan['new_site_uuid'];
+            $new_profile = $raw_profile;
+            $new_profile['site_uuid'] = $new_site_uuid;
+            $new_profile['revision'] = (int) ( $raw_profile['revision'] ?? 0 ) + 1;
+            $new_profile['updated_at'] = $now;
+            $new_profile['migrated_from_site_uuid'] = $plan['old_site_uuid'];
+
+            $source_map = array();
+            $new_sources = array();
+            foreach ( $sources as $old_sid => $source ) {
+                $new_sid = hash(
+                    'sha256',
+                    $new_site_uuid . '|' . (string) $source['provider'] . '|' . (string) $source['mode']
+                    . '|' . (string) ( $source['external_root_id'] ?? '' ) . '|' . (string) ( $source['task_scope'] ?? '' )
+                );
+                $source_map[ (string) $old_sid ] = $new_sid;
+                $source['source_id'] = $new_sid;
+                $source['site_uuid'] = $new_site_uuid;
+                $source['updated_at'] = $now;
+                $new_sources[ $new_sid ] = $source;
+            }
+            $new_assets = array();
+            foreach ( $assets as $old_aid => $asset ) {
+                $old_sid = (string) ( $asset['source_id'] ?? '' );
+                $new_sid = $source_map[ $old_sid ];
+                $new_aid = hash( 'sha256', $new_sid . '|' . (string) ( $asset['file_id'] ?? '' ) );
+                $asset['asset_id'] = $new_aid;
+                $asset['source_id'] = $new_sid;
+                $asset['site_uuid'] = $new_site_uuid;
+                $new_assets[ $new_aid ] = $asset;
+            }
+            if ( ! self::write_option( self::PROFILE_OPTION, $new_profile )
+                || ! self::write_option( self::SOURCES_OPTION, $new_sources )
+                || ! self::write_option( self::ASSETS_OPTION, $new_assets ) ) {
+                return new WP_Error( 'mad4b_rebind_write_failed', 'Failed to write rebound Brand Context records.' );
+            }
+            $next_rev = $plan['expected_registry_revision'] + 1;
+            update_option( self::REGISTRY_REVISION_OPTION, $next_rev, false );
+            return self::audited_registry_result(
+                array(
+                    'contract' => 'mad4b.context-promoted-site-rebind-receipt.v1',
+                    'state' => 'REBOUND_TO_CURRENT_SITE',
+                    'old_site_uuid' => $plan['old_site_uuid'],
+                    'new_site_uuid' => $new_site_uuid,
+                    'brand_id' => $plan['brand_id'],
+                    'rebound_sources' => count( $new_sources ),
+                    'rebound_assets' => count( $new_assets ),
+                    'backup_sha256' => $key,
+                    'new_registry_revision' => $next_rev,
+                ),
+                'mad4b/context-promoted-site-rebind',
+                array(
+                    'old_site_uuid' => $plan['old_site_uuid'],
+                    'new_site_uuid' => $new_site_uuid,
+                    'brand_id' => $plan['brand_id'],
+                    'rebound_sources' => count( $new_sources ),
+                    'rebound_assets' => count( $new_assets ),
+                ),
+                'ok'
+            );
+        } );
+    }
+
     private static function foreign_recycle_inventory() {
         if ( ! current_user_can('manage_options') )
             return new WP_Error('mad4b_recycle_admin_required', 'Administrator required.');
