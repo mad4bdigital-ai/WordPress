@@ -124,6 +124,7 @@
     "mad4b-safe-tour-context.php",
     "mad4b-service-inquiry-cta-v1.php",
     "mad4b-single-reviews-native-visibility.php",
+    "mad4b-story-observability.php",
     "mad4b-taxonomy-faq-readiness.php",
     "mad4b-taxonomy-faq-runtime.php",
     "mad4b-taxonomy-faq-settings.php",
@@ -148,5 +149,5 @@
     "mad4b-unified-pricing-policy-registry-v1.php",
     "slider-overflow-guard.php"
   ],
-  "count": 147
+  "count": 148
 }
