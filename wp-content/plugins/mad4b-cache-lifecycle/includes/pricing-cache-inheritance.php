@@ -151,7 +151,7 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
             'scope_explanation'=>$safe && !in_array($surface,
                 ['mode_policy_definition','pricing_source_definition'],true)
                 ?'eligible_policy_only_not_yet_connected_to_renderer'
-                :($safe?'redis_normalized_pricing_policy_definitions':'native_recalculate_each_request'),
+                :($safe?(class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::scope_prefix():'object_cache').'_normalized_pricing_policy_definitions':'native_recalculate_each_request'),
             'ttl_seconds'=>$ttl,
             'inheritance'=>$trace,
             'currency_calculation'=>'native_per_request',
@@ -210,7 +210,7 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         $fingerprint=self::source_fingerprint();
         if (!$fingerprint) {++self::$counters['fail'];return $build();}
         $key='policy-mode-'.substr($fingerprint,0,48);
-        $stored=wp_cache_get($key,self::GROUP);
+        $stored=class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::safe_get($key,self::GROUP):wp_cache_get($key,self::GROUP);
         if (is_array($stored) && ($stored['contract']??'')===self::VERSION
             && ($stored['digest']??'')===$fingerprint && is_array($stored['value']??null)) {
             ++self::$counters['hit'];return $stored['value'];
@@ -224,7 +224,7 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
             if(!is_string($mode)||!preg_match('/^[a-z][a-z0-9_]{1,50}$/D',$mode)
                 || !is_array($rule) || empty($rule['strategy']))return $value;
         }
-        if (wp_cache_set($key,['contract'=>self::VERSION,'digest'=>$fingerprint,'value'=>$value],self::GROUP,$plan['ttl_seconds']))
+        if ((class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::safe_set($key,['contract'=>self::VERSION,'digest'=>$fingerprint,'value'=>$value],self::GROUP,$plan['ttl_seconds']):wp_cache_set($key,['contract'=>self::VERSION,'digest'=>$fingerprint,'value'=>$value],self::GROUP,$plan['ttl_seconds'])))
             ++self::$counters['stored'];
         return $value;
     }
@@ -243,7 +243,7 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         if(!$fingerprint){++self::$counters['fail'];return $build();}
         $digest=hash('sha256',$fingerprint.'|source|'.$mode);
         $key='policy-source-'.substr($digest,0,48);
-        $stored=wp_cache_get($key,self::GROUP);
+        $stored=class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::safe_get($key,self::GROUP):wp_cache_get($key,self::GROUP);
         if(is_array($stored)&&($stored['contract']??'')===self::VERSION
             && ($stored['digest']??'')===$digest && is_array($stored['value']??null)) {
             ++self::$counters['hit'];return $stored['value'];
@@ -259,8 +259,9 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         foreach(['direct_weight','rate_weight'] as $name)
             if(!is_numeric($value[$name])||(float)$value[$name]<0||(float)$value[$name]>1000)
                 return $value;
-        if(wp_cache_set($key,['contract'=>self::VERSION,'digest'=>$digest,'value'=>$value],
-            self::GROUP,$plan['ttl_seconds']))++self::$counters['stored'];
+        if((class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::safe_set($key,['contract'=>self::VERSION,'digest'=>$digest,'value'=>$value],
+            self::GROUP,$plan['ttl_seconds']):wp_cache_set($key,['contract'=>self::VERSION,'digest'=>$digest,'value'=>$value],
+            self::GROUP,$plan['ttl_seconds'])))++self::$counters['stored'];
         return $value;
     }
     public static function metrics(): array {
@@ -393,7 +394,8 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
         if(!current_user_can('manage_options'))return;
         $page=isset($_GET['page'])?sanitize_key((string)wp_unslash($_GET['page'])):'';
         if(!in_array($page,['etg-dynamic-pricing-controls','mad4b-cache-lifecycle'],true))return;
-        echo '<div class="notice notice-info"><p>MAD4B Pricing Cache: policy definitions use scoped Redis caching; amounts, live availability and checkout remain native. ';
+        $oc_label=class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::backend_label():'Object Cache';
+        echo '<div class="notice notice-info"><p>MAD4B Pricing Cache: policy definitions use scoped '.esc_html($oc_label).' caching; amounts, live availability and checkout remain native. ';
         echo '<a href="'.esc_url(admin_url('tools.php?page=mad4b-pricing-cache-inheritance')).'">View inherited cache policies</a></p></div>';
     }
     public static function render(): void {
@@ -403,7 +405,8 @@ final class MAD4B_Pricing_Cache_Inheritance_V1 {
             'tour_mode'=>isset($_GET['tour_mode'])?sanitize_key((string)wp_unslash($_GET['tour_mode'])):''];
         $snapshot=self::overview($ctx);
         echo '<div class="wrap"><h1>Pricing Cache Inheritance</h1>';
-        echo '<p>Policy definitions can reuse Redis blueprints; actual rates, availability and checkout are never shared.</p>';
+        $oc_label=class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)?MAD4B_Object_Cache_Backend_Compat_V1::backend_label():'Object Cache';
+        echo '<p>Policy definitions can reuse '.esc_html($oc_label).' blueprints; actual rates, availability and checkout are never shared.</p>';
         echo '<p><a href="'.esc_url($snapshot['pricing_policy_admin']).'">Pricing Policies</a> | ';
         echo '<a href="'.esc_url($snapshot['cache_lifecycle_admin']).'">Cache Lifecycle</a></p>';
         echo '<table class="widefat striped"><thead><tr><th>Resource</th><th>Class</th><th>Cache</th><th>TTL</th><th>Inheritance</th></tr></thead><tbody>';
