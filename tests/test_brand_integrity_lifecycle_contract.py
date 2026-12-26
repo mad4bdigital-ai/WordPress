@@ -29,7 +29,7 @@ class BrandIntegrityLifecycleContracts(unittest.TestCase):
         assert "trait MAD4B_SCP_Content_Readiness_Scanning_Trait" in cls.readiness_scan
         assert "trait MAD4B_SCP_Content_Readiness_Reconciliation_Trait" in cls.readiness_reconcile
         cls.readiness = cls.readiness_facade + cls.readiness_scan + cls.readiness_reconcile
-        cls.story = (ROOT / "wp-content/mu-plugins/mad4b-story-observability.php").read_text()
+        cls.story = (ROOT / "wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php").read_text()
 
     def test_no_alternate_global_wordpress_writer(self):
         self.assertNotIn("add_action('save_post", self.brand)

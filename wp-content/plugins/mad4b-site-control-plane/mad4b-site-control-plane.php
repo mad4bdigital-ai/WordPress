@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.213
+ * Version: 0.4.214
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -27,7 +27,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.213' );
+define( 'MAD4B_SCP_VERSION', '0.4.214' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
@@ -568,6 +568,15 @@ require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-policy-resolution.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-production-certification.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-workstream-certification.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-production-readiness-evaluator.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-controller.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-activation-policy-audit.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-provenance.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-registry.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-snapshot.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-rewrite.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-smoke.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-admin.php';
+require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-ability-categories.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-operator-control-center.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-request-generation.php';
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-error-contract-registry.php';
@@ -895,6 +904,11 @@ MAD4B_SCP_Dependency_Manager::boot();
 MAD4B_SCP_OAuth_Subject_User_Bridge::boot();
 MAD4B_SCP_Production_Certification::boot();
 MAD4B_SCP_Production_Readiness_Evaluator::boot();
+MAD4B_SCP_Site_Promotion_Controller::boot();
+MAD4B_SCP_Activation_Policy_Audit::init();
+MAD4B_SCP_Site_Promotion_Registry::boot();
+MAD4B_SCP_Ability_Categories::boot();
+MAD4B_SCP_Site_Promotion_Admin::boot();
 MAD4B_SCP_Operator_Control_Center::boot();
 MAD4B_SCP_Automation_SLO::boot();
 MAD4B_SCP_G7_Read_Surfaces::boot();

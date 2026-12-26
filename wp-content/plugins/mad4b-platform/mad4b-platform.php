@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.120
+ * Version: 0.2.121
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.120';
+ public const VERSION='0.2.121';
  public static function installed():bool {return true;}
 }
 
@@ -322,6 +322,7 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-navigation-cache-consistency.
 
 // Hash-qualified native presentation migration batch.
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-localized-destination-route.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-localized-destination-route.php';
+if (!class_exists('MAD4B_Story_Observability_V2', false)) require_once __DIR__.'/modules/operations/mad4b-story-observability.php';
 if (!MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-media-gallery-identity-v1.php')) require_once __DIR__.'/modules/presentation/mu-batch/mad4b-media-gallery-identity-v1.php';
 
 // Hash-qualified native presentation migration batch.
