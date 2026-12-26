@@ -2890,9 +2890,8 @@
       ],
       "status": "reviewed_for_ci_only",
       "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/adaptive-interaction-broker/contract-test.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-policy-operations-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/google-sheets-remote-contract.php"
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
       ],
       "owner_role": "Source/security CI technical review; not Repository/Site Owner attestation",
       "review_rationale": "Reviewed original bounded checkpoint broker source (actor/site/revision, expiry, no secret storage, typed CSO01 validation and no write replay), 34 original-class positive/negative PHP assertions on both PHP 7.4/8.3, including missing-provider protection and closed Staging/Production pilot. No live certification or credential exchange.",
@@ -2900,7 +2899,8 @@
       "new_control_ids": [],
       "production_authorized": false,
       "live_evidence_required": true,
-      "coverage_reuse_rationale": "Existing WordPress Policy/Site Profile user admission, MCP identity and established execution fence apply. This new metadata-only Local pilot never grants OAuth, new provider authority or native write replay. Extra environments need separate certification."
+      "coverage_reuse_rationale": "Existing WordPress Policy/Site Profile user admission, MCP identity and established execution fence apply. This new metadata-only Local pilot never grants OAuth, new provider authority or native write replay. Extra environments need separate certification.",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0"
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-adaptive-interaction-broker.php",
@@ -11242,6 +11242,499 @@
       "new_control_ids": [],
       "coverage_reuse_rationale": "Context authority REST endpoint reuses existing governance, security, automation, and platform controls with explicit permission callbacks.",
       "review_rationale": "CI-only review of rest:mad4b/v1/context/status verified by same-PR hermetic test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.py (no __return_true callbacks, route registered in MAD4B_SCP_Context_Authority). No live certification or Production authorization."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/core_options",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/core_options on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/post_condition_meta_keys",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/post_condition_meta_keys on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/snapshot",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/snapshot on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/term_condition_meta_keys",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/term_condition_meta_keys on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/toggles",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/toggles on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/site-promotion-plan",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+      "source_blob_sha": "c417d1e3df23e854d526b2a24dcd9c7bde8a165c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-plan on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/site-promotion-status",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+      "source_blob_sha": "c417d1e3df23e854d526b2a24dcd9c7bde8a165c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-status on PR #1347."
+    },
+    {
+      "id": "rest:mad4b/v1/site-promotion/pairs",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
+      "source_blob_sha": "a39331dafa19c745b8e2acd8affa9e03e3c497e0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for rest:mad4b/v1/site-promotion/pairs on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php",
+      "source_blob_sha": "33048bf700b5be0f71bd17ef440b2140fe91a3d5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
+      "source_blob_sha": "9f5062d57a9b070ab4270af8b597c80bc4e7080e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+      "source_blob_sha": "c417d1e3df23e854d526b2a24dcd9c7bde8a165c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php",
+      "source_blob_sha": "0b988d25cfe599e8b37e2df31149f109ebc79ee8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
+      "source_blob_sha": "a39331dafa19c745b8e2acd8affa9e03e3c497e0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php",
+      "source_blob_sha": "d213eaf2beafa1240365572525ea9262d4a7f628",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php",
+      "source_blob_sha": "fa7ee29e7ae323836bb6ab64c0872f02e5ce19ff",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php on PR #1347."
+    },
+    {
+      "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php",
+      "source_blob_sha": "1b4086249d024940ff610f4d1c2757cc5ea6aa56",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php on PR #1347."
     }
   ],
   "lifecycle": [],
@@ -39357,9 +39850,7 @@
       ],
       "regression_tests": [
         "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
-        "tests/test_mad4b_plugin_numeric_versions.py"
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
       ],
       "owner_role": "MAD4B exact-source reviewer; CI-only",
       "status": "reviewed_for_ci_only",
@@ -39368,6 +39859,276 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover read-only, non-authorizing activation-policy audit bootstrap wiring.",
       "review_rationale": "CI-only bootstrap wiring of MAD4B_SCP_Activation_Policy_Audit::init() on PR #1347; verified by hermetic audit, promotion, admin-route, and G6 contracts. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php",
+      "source_blob_sha": "33048bf700b5be0f71bd17ef440b2140fe91a3d5",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
+      "source_blob_sha": "9f5062d57a9b070ab4270af8b597c80bc4e7080e",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+      "source_blob_sha": "c417d1e3df23e854d526b2a24dcd9c7bde8a165c",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php",
+      "source_blob_sha": "0b988d25cfe599e8b37e2df31149f109ebc79ee8",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
+      "source_blob_sha": "a39331dafa19c745b8e2acd8affa9e03e3c497e0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php",
+      "source_blob_sha": "d213eaf2beafa1240365572525ea9262d4a7f628",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php",
+      "source_blob_sha": "fa7ee29e7ae323836bb6ab64c0872f02e5ce19ff",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php on PR #1347; production_policy remains deny."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php",
+      "source_blob_sha": "1b4086249d024940ff610f4d1c2757cc5ea6aa56",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern non-authorizing read-only audit, site promotion planning, and fail-closed admin UI.",
+      "review_rationale": "CI-only exact-blob review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php on PR #1347; production_policy remains deny."
     }
   ],
   "code_change_rules": {
