@@ -76,3 +76,13 @@ foreach ( array( 'activation.disabled_services.nav_cache_missing', 'activation.s
 	}
 }
 echo "PASS activation-policy-alerts-extended (" . $snap['alert_summary']['total'] . " alerts: critical=" . $snap['alert_summary']['critical'] . ", warning=" . $snap['alert_summary']['warning'] . ")\n";
+
+if ( count( $snap['post_condition_meta_keys'] ) !== 8 || count( $snap['term_condition_meta_keys'] ) !== 4 ) {
+	fwrite( STDERR, "FAIL condition meta keys inventory count\n" );
+	exit( 1 );
+}
+if ( ! in_array( 'query.jetengine_after_setup_hook_missing', array_column( $snap['alerts'], 'id' ), true ) ) {
+	fwrite( STDERR, "FAIL missing jetengine_after_setup_hook_missing alert\n" );
+	exit( 1 );
+}
+echo "PASS condition-meta-and-query-hooks-audit (8 post keys, 4 term keys, query hook alert)\n";

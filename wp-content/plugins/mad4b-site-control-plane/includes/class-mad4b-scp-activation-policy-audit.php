@@ -29,6 +29,24 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 		'product_navigation_sources',
 	);
 
+	const POST_CONDITION_META_KEYS = array(
+		'tour_public_status',
+		'tour_mode',
+		'tour_extras_status',
+		'tour_optional_extras',
+		'stop_sale',
+		'_booking_experience_qa_pricing_fixture',
+		'_mad4b_is_test_data',
+		'_mad4b_hub_import_owner',
+	);
+
+	const TERM_CONDITION_META_KEYS = array(
+		'is_public',
+		'destination_type',
+		'season_enabled',
+		'_mad4b_station_locality_internal',
+	);
+
 	public static function init() {
 		if ( function_exists( 'add_action' ) ) {
 			add_action( 'rest_api_init', array( __CLASS__, 'register_rest_routes' ) );
@@ -103,6 +121,9 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'nav_fragment_cache'        => class_exists( 'MAD4B_Native_Nav_Fragment_Cache' ) || function_exists( 'mad4b_nav_fragment_cache_version' ),
 			'dynamic_tags_owner'        => function_exists( 'mad4b_company_presentation_service_active' ),
 			'destination_activity_gate' => function_exists( 'mad4b_destination_is_active' ),
+			'extra_trip_visibility_gate' => function_exists( 'mad4b_registry_extra_trip_is_visible' ) || function_exists( 'mad4b_extra_trip_visibility_boot' ),
+			'query_builder_invalidate'  => function_exists( 'mad4b_render_query_invalidate' ),
+			'jetengine_query_hook'      => function_exists( 'has_action' ) && (bool) has_action( 'jet-engine/query-builder/query/after-query-setup' ),
 		);
 
 		$warnings = array();
@@ -125,10 +146,13 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			'disabled_destinations' => $disabled_destinations,
 			'jetengine_pages_count' => count( $je_pages ),
 			'jetengine_pages'       => $je_pages,
-			'render_guards'         => $render_guards,
-			'warnings'              => $warnings,
-			'alerts'                => $alerts,
-			'alert_summary'         => $alert_summary,
+			'post_condition_meta_keys' => self::POST_CONDITION_META_KEYS,
+			'term_condition_meta_keys' => self::TERM_CONDITION_META_KEYS,
+			'condition_key_audit'      => self::audit_condition_meta_counts(),
+			'render_guards'            => $render_guards,
+			'warnings'                 => $warnings,
+			'alerts'                   => $alerts,
+			'alert_summary'            => $alert_summary,
 		);
 	}
 
@@ -306,6 +330,35 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 				);
 			}
 		}
+		if ( empty( $render_guards['jetengine_query_hook'] ) ) {
+			$alerts[] = array(
+				'id'          => 'query.jetengine_after_setup_hook_missing',
+				'severity'    => 'warning',
+				'category'    => 'query_condition_gate',
+				'surfaces'    => array( 'queries', 'listings', 'filters' ),
+				'keys'        => array( 'jet-engine/query-builder/query/after-query-setup' ),
+				'message'     => 'No active listener on jet-engine/query-builder/query/after-query-setup; Query Builder listings may bypass site condition filters.',
+				'remediation' => 'Verify mad4b-render-query-governor hooks into jet-engine/query-builder/query/after-query-setup.',
+			);
+		}
+		$key_audit = self::audit_condition_meta_counts();
+		if ( ! empty( $key_audit['available'] ) ) {
+			foreach ( array( '_booking_experience_qa_pricing_fixture', '_mad4b_is_test_data' ) as $test_key ) {
+				$cnt = isset( $key_audit['post_meta'][ $test_key ] ) ? (int) $key_audit['post_meta'][ $test_key ] : 0;
+				if ( $cnt > 0 ) {
+					$alerts[] = array(
+						'id'          => 'data.test_fixture_meta_present.' . ltrim( $test_key, '_' ),
+						'severity'    => 'critical',
+						'category'    => 'test_data_leak',
+						'surfaces'    => array( 'pricing', 'listings', 'queries' ),
+						'keys'        => array( $test_key ),
+						'count'       => $cnt,
+						'message'     => "Detected {$cnt} postmeta row(s) flagged with {$test_key}.",
+						'remediation' => 'Ensure test/QA fixture rows are excluded from public queries and pricing feeds.',
+					);
+				}
+			}
+		}
 		return $alerts;
 	}
 
@@ -318,5 +371,26 @@ final class MAD4B_SCP_Activation_Policy_Audit {
 			}
 		}
 		return $counts;
+	}
+
+	/**
+	 * Read-only counts for sensitive post/term condition keys (skipped when $wpdb is unavailable).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function audit_condition_meta_counts() {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_results' ) || ! method_exists( $wpdb, 'prepare' ) ) {
+			return array( 'available' => false, 'post_meta' => array(), 'term_meta' => array() );
+		}
+		$pm_placeholders = implode( ',', array_fill( 0, count( self::POST_CONDITION_META_KEYS ), '%s' ) );
+		$tm_placeholders = implode( ',', array_fill( 0, count( self::TERM_CONDITION_META_KEYS ), '%s' ) );
+		$pm_rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, COUNT(*) AS cnt FROM {$wpdb->postmeta} WHERE meta_key IN ($pm_placeholders) GROUP BY meta_key", ...self::POST_CONDITION_META_KEYS ), 'ARRAY_A' );
+		$tm_rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, COUNT(*) AS cnt FROM {$wpdb->termmeta} WHERE meta_key IN ($tm_placeholders) GROUP BY meta_key", ...self::TERM_CONDITION_META_KEYS ), 'ARRAY_A' );
+		$pm = array();
+		foreach ( (array) $pm_rows as $r ) { $pm[ (string) $r['meta_key'] ] = (int) $r['cnt']; }
+		$tm = array();
+		foreach ( (array) $tm_rows as $r ) { $tm[ (string) $r['meta_key'] ] = (int) $r['cnt']; }
+		return array( 'available' => true, 'post_meta' => $pm, 'term_meta' => $tm );
 	}
 }
