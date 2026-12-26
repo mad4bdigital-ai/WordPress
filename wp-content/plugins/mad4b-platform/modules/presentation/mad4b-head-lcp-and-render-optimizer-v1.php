@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.20.1
+ * Version: 1.20.2
  */
 defined('ABSPATH') || exit;
 
@@ -112,7 +112,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             // Critical core/bootstrap scripts stay synchronous to preserve inline dependent snippets
             $protected = [
                 'jquery', 'jquery-core', 'jquery-migrate',
-                'wp-hooks', 'wp-i18n',
+                'wp-hooks', 'wp-i18n', 'underscore', 'underscore-js',
                 'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend',
                 'astra-theme-js',
             ];
@@ -140,7 +140,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|jet-engine-frontend)/i', $h . ' ' . $tag) || in_array($h, ['underscore', 'underscore-js'], true)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|jet-engine-frontend)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
