@@ -244,10 +244,20 @@ function shared_presentation_form6_indicative_qa_rate($raw) {
      $ep->post_password!==''||get_post_meta($extraId,'tour_mode',true)!=='extra_trip'||
      in_array(strtolower((string)get_post_meta($extraId,'stop_sale',true)),['1','yes','true'],true))
    return new WP_Error('indicative_extra_unavailable');
-  $rawAmount=get_post_meta($extraId,'start_price',true);
-  $extraCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-   ?MAD4B_Component_Selling_Basis_V1::currency($extraId)
-   :(string)get_post_meta($extraId,'tour_base_currency',true);
+  $rawAmount=null;$extraCurrency='';
+  if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+   $mappedExtra=mad4b_tour_cost_mapped_selling_price_v1((int)$extraId,0);
+   if(is_array($mappedExtra)&&($mappedExtra['status']??'')==='available'&&is_numeric($mappedExtra['selling_amount']??null)&&(float)$mappedExtra['selling_amount']>0&&is_string($mappedExtra['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mappedExtra['selling_currency'])){
+    $rawAmount=(float)$mappedExtra['selling_amount'];
+    $extraCurrency=$mappedExtra['selling_currency'];
+   }
+  }
+  if($rawAmount===null){
+   $rawAmount=get_post_meta($extraId,'start_price',true);
+   $extraCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::currency($extraId)
+    :(string)get_post_meta($extraId,'tour_base_currency',true);
+  }
   $extraUnit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
    ?MAD4B_Component_Selling_Basis_V1::unit($extraId)
    :(string)get_post_meta($extraId,'tour_price_unit',true);
