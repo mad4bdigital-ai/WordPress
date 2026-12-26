@@ -63,3 +63,16 @@ if ( empty( $snap['warnings'] ) ) {
 	exit( 1 );
 }
 echo "PASS activation-policy-audit-hermetic (5 assertions)\n";
+
+if ( empty( $snap['alerts'] ) || ( $snap['alert_summary']['critical'] ?? 0 ) < 2 ) {
+	fwrite( STDERR, 'FAIL expected critical alerts: ' . json_encode( $snap['alert_summary'] ) . "\n" );
+	exit( 1 );
+}
+$ids = array_column( $snap['alerts'], 'id' );
+foreach ( array( 'activation.disabled_services.nav_cache_missing', 'activation.scope_guard_missing', 'activation.render_query_governor_missing', 'activation.dynamic_tags_owner_missing', 'activation.destination_gate_missing' ) as $req ) {
+	if ( ! in_array( $req, $ids, true ) ) {
+		fwrite( STDERR, "FAIL missing alert id: $req\n" );
+		exit( 1 );
+	}
+}
+echo "PASS activation-policy-alerts-extended (" . $snap['alert_summary']['total'] . " alerts: critical=" . $snap['alert_summary']['critical'] . ", warning=" . $snap['alert_summary']['warning'] . ")\n";
