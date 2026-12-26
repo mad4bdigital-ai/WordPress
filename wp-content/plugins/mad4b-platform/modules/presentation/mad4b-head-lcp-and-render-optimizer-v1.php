@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.27.0
+ * Version: 1.28.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.27.0';
+        public const VERSION = '1.28.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -1146,6 +1146,46 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return true;
         }
 
+        /**
+         * Deduplicate camelCase `imagesLoaded` (e.g. JetSearch) into WordPress core `imagesloaded`
+         * when both resolve to the same `imagesloaded.min.js` asset, avoiding duplicate parse/eval.
+         */
+        public static function dedupe_imagesloaded_script(): void {
+            if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            global $wp_scripts;
+            if (!($wp_scripts instanceof \WP_Scripts)) {
+                return;
+            }
+            if (!isset($wp_scripts->registered['imagesLoaded'], $wp_scripts->registered['imagesloaded'])) {
+                return;
+            }
+            $dup = $wp_scripts->registered['imagesLoaded'];
+            $core = $wp_scripts->registered['imagesloaded'];
+            $dup_src = is_object($dup) ? (string) ($dup->src ?? '') : '';
+            $core_src = is_object($core) ? (string) ($core->src ?? '') : '';
+            if (stripos($dup_src, 'imagesloaded') === false || stripos($core_src, 'imagesloaded') === false) {
+                return;
+            }
+            $was_enqueued = wp_script_is('imagesLoaded', 'enqueued');
+            foreach ($wp_scripts->registered as $obj) {
+                if (!is_object($obj) || empty($obj->deps) || !is_array($obj->deps)) {
+                    continue;
+                }
+                $idx = array_search('imagesLoaded', $obj->deps, true);
+                if ($idx !== false) {
+                    $obj->deps[$idx] = 'imagesloaded';
+                    $obj->deps = array_values(array_unique($obj->deps));
+                }
+            }
+            wp_dequeue_script('imagesLoaded');
+            wp_deregister_script('imagesLoaded');
+            if ($was_enqueued && !wp_script_is('imagesloaded', 'enqueued')) {
+                wp_enqueue_script('imagesloaded');
+            }
+        }
+
         public static function move_jquery_to_footer(): void {
             if (!self::is_jquery_footer_enabled()) {
                 return;
@@ -1380,6 +1420,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 998);
+            add_action('wp_print_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 1);
             add_action('wp_enqueue_scripts', [__CLASS__, 'move_jquery_to_footer'], 999);
             add_action('wp_print_scripts', [__CLASS__, 'move_jquery_to_footer'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
