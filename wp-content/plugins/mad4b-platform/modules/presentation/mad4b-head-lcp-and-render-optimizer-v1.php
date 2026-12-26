@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.30.0
+ * Version: 1.31.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.30.0';
+        public const VERSION = '1.31.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -19,6 +19,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         public const BELOW_FOLD_POST_CSS_OPTION = 'mad4b_perf_defer_below_fold_post_css_v1';
         public const BG_WEBP_OPTION = 'mad4b_perf_inline_bg_webp_v1';
         public const JET_SEARCH_DEFER_OPTION = 'mad4b_perf_defer_jet_search_css_v1';
+        public const LITESPEED_FIRST_OPTION = 'mad4b_perf_litespeed_first_v1';
+        private static bool $lsc_buffer_done = false;
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -1491,8 +1493,66 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $new_head . substr($html, $head_end);
         }
 
+        public static function is_litespeed_cache_active(): bool {
+            if (function_exists('get_option') && get_option(self::LITESPEED_FIRST_OPTION, 'on') === 'off') {
+                return false;
+            }
+            return defined('LSCWP_V') && function_exists('get_option') && (string) get_option('litespeed.conf.cache', '0') === '1';
+        }
+
+        public static function is_litespeed_css_combined_async(): bool {
+            if (!self::is_litespeed_cache_active()) {
+                return false;
+            }
+            return (string) get_option('litespeed.conf.optm-css_comb', '0') === '1'
+                && (string) get_option('litespeed.conf.optm-css_async', '0') === '1';
+        }
+
+        public static function apply_html_optimizations(string $html): string {
+            if (self::$lsc_buffer_done || $html === '' || stripos($html, '</head>') === false) {
+                return $html;
+            }
+            self::$lsc_buffer_done = true;
+            $html = self::discover_and_inject_atf_media_ccss($html);
+            $html = self::optimize_inline_bg_css_webp($html);
+            $html = self::defer_below_fold_elementor_post_css($html);
+            if (!self::is_litespeed_css_combined_async()) {
+                $html = self::split_and_defer_jet_search_css($html);
+            }
+            $html = self::inline_critical_micro_css($html);
+            $html = self::wrap_pre_jquery_inline_scripts($html);
+            if (stripos($html, '<img') !== false) {
+                $html = self::inject_hero_lcp_preload_into_html($html);
+            }
+            return $html;
+        }
+
+        public static function filter_litespeed_css_excludes($excludes) {
+            if (!is_array($excludes)) {
+                $excludes = [];
+            }
+            foreach (['mad4b-jet-search-form-ccss-v1', 'mad4b-critical-micro-css'] as $ex) {
+                if (!in_array($ex, $excludes, true)) {
+                    $excludes[] = $ex;
+                }
+            }
+            return $excludes;
+        }
+
+        public static function filter_litespeed_buffer_finalize(string $html): string {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return $html;
+            }
+            return self::apply_html_optimizations($html);
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return;
+            }
+            if (self::is_litespeed_cache_active()) {
+                add_filter('litespeed_optm_css_exc', [__CLASS__, 'filter_litespeed_css_excludes'], 20);
+                add_filter('litespeed_buffer_finalize', [__CLASS__, 'filter_litespeed_buffer_finalize'], 20);
                 return;
             }
             ob_start(static function (string $html): string {
