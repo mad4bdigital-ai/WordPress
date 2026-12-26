@@ -3,7 +3,7 @@ name: MAD4B Tour Mobile MU Source QA
 on:
   pull_request:
     paths:
-      - 'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/407-mad4b-elementor-sticky-lifecycle-guard.php'
       - 'wp-content/mu-plugins/410-mad4b-tour-rate-lazy-footprint.php'
       - 'wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php'
       - 'wp-content/mu-plugins/428-mad4b-mobile-bottom-action-nav-visibility.php'
@@ -18,7 +18,7 @@ on:
     branches:
       - master
     paths:
-      - 'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/407-mad4b-elementor-sticky-lifecycle-guard.php'
       - 'wp-content/mu-plugins/410-mad4b-tour-rate-lazy-footprint.php'
       - 'wp-content/mu-plugins/411-mad4b-direct-menu-link-contract.php'
       - 'wp-content/mu-plugins/428-mad4b-mobile-bottom-action-nav-visibility.php'
