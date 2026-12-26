@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 if (!class_exists('MAD4B_Pricing_Page_Context_V1', false)) { $m4b_ctx = (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/000-mad4b-pricing-page-context.php'; if (is_file($m4b_ctx)) require_once $m4b_ctx; unset($m4b_ctx); }
 if(!class_exists('MAD4B_Booking_Fulfillment_Policy_V1')){
 final class MAD4B_Booking_Fulfillment_Policy_V1 {
- const OPTION='etg-dynamic-pricing-controls_booking_fulfillment_mode';
+ const OPTION=MAD4B_Pricing_Page_Context_V1::BOOKING_FULFILLMENT_OPTION;
  const META='_mad4b_booking_fulfillment_override_v1';
  const SLUG='mad4b-booking-fulfillment';
  const SAVE='mad4b_booking_fulfillment_save_v1';
