@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Verified Public Page Critical CSS
- * Version: 1.3.0
+ * Version: 1.3.1
  * Description: Apply certified, content-addressed first-paint CSS on exactly matching anonymous public WPML routes.
  */
 defined('ABSPATH') || exit;
@@ -23,15 +23,21 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
         $srv = isset($_SERVER['SERVER_SOFTWARE']) ? (string) $_SERVER['SERVER_SOFTWARE'] : '';
         $is_ls_srv = ($srv !== '' && stripos($srv, 'litespeed') !== false);
         $is_ls_sapi = defined('LITESPEED_SERVER_TYPE')
+            || isset($_SERVER['LITESPEED_SERVER_TYPE'])
+            || getenv('LITESPEED_SERVER_TYPE') !== false
             || isset($_SERVER['LSAPI_CHILDREN'])
             || isset($_SERVER['X-LITESPEED-CACHE'])
             || isset($_SERVER['X_LITESPEED_CACHE'])
+            || isset($_SERVER['HTTP_X_LITESPEED_CACHE'])
             || (function_exists('php_sapi_name') && stripos((string) php_sapi_name(), 'litespeed') !== false);
         $has_ls_bundles = defined('LSCWP_V')
             && function_exists('get_option')
             && (string) get_option('litespeed.conf.cache', '0') === '1'
             && defined('WP_CONTENT_DIR')
             && is_dir(WP_CONTENT_DIR . '/litespeed/css');
+        if ($override === 'nginx') {
+            $override = 'nginx-delegated-to-atf';
+        }
         if ($override === 'litespeed' || $override === 'nginx-delegated-to-atf' || $override === 'disabled') {
             $mode = $override;
         } else {
