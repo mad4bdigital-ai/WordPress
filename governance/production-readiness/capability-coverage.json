@@ -11272,7 +11272,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/core_options on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/core_options on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/activation_policy/post_condition_meta_keys",
@@ -11301,7 +11303,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/post_condition_meta_keys on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/post_condition_meta_keys on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/activation_policy/snapshot",
@@ -11330,7 +11334,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/snapshot on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/snapshot on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/activation_policy/term_condition_meta_keys",
@@ -11359,7 +11365,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/term_condition_meta_keys on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/term_condition_meta_keys on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/activation_policy/toggles",
@@ -11388,7 +11396,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/toggles on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/toggles on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/site-promotion-plan",
@@ -11417,7 +11427,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-plan on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-plan on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "ability:mad4b/site-promotion-status",
@@ -11446,7 +11458,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-status on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/site-promotion-status on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "rest:mad4b/v1/site-promotion/pairs",
@@ -11475,7 +11489,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for rest:mad4b/v1/site-promotion/pairs on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for rest:mad4b/v1/site-promotion/pairs on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php",
@@ -11504,7 +11520,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
@@ -11533,7 +11551,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
@@ -11562,7 +11582,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
@@ -11591,7 +11613,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php",
@@ -11620,7 +11644,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
@@ -11649,7 +11675,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php",
@@ -11678,7 +11706,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php",
@@ -11707,7 +11737,9 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
     },
     {
       "id": "service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php",
@@ -11736,7 +11768,71 @@
       "production_authorized": false,
       "live_evidence_required": true,
       "owner_role": "MAD4B exact-source reviewer; CI-only",
-      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php on PR #1347."
+      "review_rationale": "CI-only non-authorizing coverage for service:wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php on PR #1347.",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit/site-promotion capability on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation-policy-audit",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit capability on PR #1347.",
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation-policy-audit on PR #1347."
+    },
+    {
+      "id": "ability:mad4b/activation_policy/alerts",
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+      "source_blob_sha": "f24e951deb3536f5f6f202ce89832788f565abb0",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01",
+        "MCP-01",
+        "EXECUTION-01",
+        "ADMIN-01",
+        "PROVIDERS-01",
+        "PROVIDERS-02",
+        "RECOVERY-01",
+        "GOVERNANCE-02",
+        "AI-01",
+        "BROWSER-01",
+        "SECURITY-02"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls govern this non-authorizing read-only audit capability on PR #1347.",
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "review_rationale": "CI-only non-authorizing coverage for ability:mad4b/activation_policy/alerts on PR #1347."
     }
   ],
   "lifecycle": [],
