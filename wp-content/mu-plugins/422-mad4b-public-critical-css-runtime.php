@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: MAD4B Verified Public Page Critical CSS
- * Version: 1.2.1
+ * Version: 1.3.0
  * Description: Apply certified, content-addressed first-paint CSS on exactly matching anonymous public WPML routes.
  */
 defined('ABSPATH') || exit;
@@ -11,11 +11,45 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
     private const REL = '/mad4b-public-critical-css-v1';
     private const MAX_CSS = 1048576;
 
-    public static function runtime_mode(): string {
+    /**
+     * Multi-signal, self-discovering environment probe safe across Hostinger
+     * OpenLiteSpeed/LiteSpeed (even behind masked SERVER_SOFTWARE / proxies)
+     * and VPS Nginx + PHP-FPM stacks.
+     *
+     * @return array<string, mixed>
+     */
+    public static function runtime_signals(): array {
+        $override = function_exists('get_option') ? strtolower(trim((string) get_option('mad4b_ccss_runtime_mode_v1', 'auto'))) : 'auto';
         $srv = isset($_SERVER['SERVER_SOFTWARE']) ? (string) $_SERVER['SERVER_SOFTWARE'] : '';
-        return ($srv !== '' && stripos($srv, 'litespeed') !== false)
-            ? 'litespeed'
-            : 'nginx-delegated-to-atf';
+        $is_ls_srv = ($srv !== '' && stripos($srv, 'litespeed') !== false);
+        $is_ls_sapi = defined('LITESPEED_SERVER_TYPE')
+            || isset($_SERVER['LSAPI_CHILDREN'])
+            || isset($_SERVER['X-LITESPEED-CACHE'])
+            || isset($_SERVER['X_LITESPEED_CACHE'])
+            || (function_exists('php_sapi_name') && stripos((string) php_sapi_name(), 'litespeed') !== false);
+        $has_ls_bundles = defined('LSCWP_V')
+            && function_exists('get_option')
+            && (string) get_option('litespeed.conf.cache', '0') === '1'
+            && defined('WP_CONTENT_DIR')
+            && is_dir(WP_CONTENT_DIR . '/litespeed/css');
+        if ($override === 'litespeed' || $override === 'nginx-delegated-to-atf' || $override === 'disabled') {
+            $mode = $override;
+        } else {
+            $mode = ($is_ls_srv || $is_ls_sapi || $has_ls_bundles) ? 'litespeed' : 'nginx-delegated-to-atf';
+        }
+        return [
+            'override'          => $override,
+            'server_software'   => $srv,
+            'is_ls_server'      => $is_ls_srv,
+            'is_ls_sapi'        => $is_ls_sapi,
+            'has_ls_bundles'    => $has_ls_bundles,
+            'mode'              => $mode,
+        ];
+    }
+
+    public static function runtime_mode(): string {
+        $sig = self::runtime_signals();
+        return (string) $sig['mode'];
     }
     private static bool $verified_request = false;
     private static bool $verified_multi_request = false;
@@ -436,7 +470,7 @@ final class MAD4B_Public_Critical_CSS_Runtime_V1 {
         return $html;
     }
     public static function boot(): void {
-        if (self::runtime_mode()==='litespeed') {
+        if (self::runtime_mode()!=='disabled') {
             add_filter('litespeed_buffer_finalize',[__CLASS__,'transform'],1090,1);
         }
         add_filter('litespeed_buffer_finalize',[__CLASS__,'readback'],13100,1);
