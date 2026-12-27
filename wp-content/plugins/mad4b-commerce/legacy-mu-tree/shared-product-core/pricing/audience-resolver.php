@@ -32,5 +32,7 @@ function pricing_audience_display($quote,$role='final',$currency=null){
  if($role==='sale'&&!$quote['discounted']||$role==='previous'&&!$quote['discounted'])return '';
  $amount=$role==='sale'?$quote['sale']:($role==='previous'||$role==='regular'?$quote['regular']:$quote['final']);
  $target=$currency?:pricing_display_currency();$value=pricing_currency_convert($amount,$quote['source_currency'],$target);
- return $value===null?'':wp_kses_post(wc_price($value,['currency'=>$target]));
+ if($value===null)return '';
+ if(function_exists('pricing_apply_charm_if_enabled'))$value=pricing_apply_charm_if_enabled($value,$target,(int)($quote['rate_id']??0));
+ return wp_kses_post(wc_price($value,['currency'=>$target,'decimals'=>0]));
 }
