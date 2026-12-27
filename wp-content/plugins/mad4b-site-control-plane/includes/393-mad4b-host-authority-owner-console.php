@@ -1,7 +1,7 @@
 <?php
 /**
  * Module Name: MAD4B Host Authority — Owner Bootstrap Console
- * Description: Owner-session-only UI for Original305 first Host Anchor request (All Royal Egypt Staging). Never issues host authority.
+ * Description: Owner-session-only UI for Original305 first Host Anchor request (Active Tenant Staging). Never issues host authority.
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
@@ -86,14 +86,14 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
     }
     public static function menu():void {
         add_submenu_page(self::PARENT,
-            'Host Authority — All Royal Egypt / Staging',
+            'Host Authority — Active Tenant / Staging',
             'Host Authority', 'manage_options',
             self::PAGE, array(__CLASS__, 'screen'));
         // The company master_admin role deliberately lacks WP super-admin
         // capabilities. Show a read-only entry under its native Company menu,
         // never grant authority merely because this submenu is visible.
         add_submenu_page('mad4b-company',
-            'Host Authority — All Royal Egypt / Staging',
+            'Host Authority — Active Tenant / Staging',
             'Host Authority', 'mad4b_manage_company_operations',
             self::COMPANY_PAGE, array(__CLASS__, 'screen'));
     }
@@ -479,7 +479,7 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
         @media(max-width:500px){#mad4b-host-authority-app .ha-top{display:block}#mad4b-host-authority-app .ha-top .ha-pill{margin-top:12px}#mad4b-host-authority-app .ha-panel{padding:16px}#mad4b-host-authority-app .ha-progress{grid-template-columns:1fr}}
         </style>';
         echo '<header class="ha-top"><div><h1>Host Authority</h1>'
-            .'<p class="ha-muted">Issue First Host Authority Anchor · All Royal Egypt / Staging</p></div>'
+            .'<p class="ha-muted">Issue First Host Authority Anchor · Active Tenant / Staging</p></div>'
             .'<span class="ha-pill" id="mad4b-ha-overall-state">'.esc_html($headline).'</span></header>';
         echo '<section class="ha-panel" aria-labelledby="mad4b-ha-summary">';
         echo '<h2 id="mad4b-ha-summary">'.esc_html($headline).'</h2>';
@@ -500,7 +500,7 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
                 :'Verify your owner session and active Original328 connection before proceeding.')))))).'</p>';
         echo '<div class="ha-grid">';
         foreach(array(
-            'Company'=>'All Royal Egypt','Environment'=>'Staging','Host'=>'hosting-2',
+            'Company'=>'Active Tenant','Environment'=>'Staging','Host'=>'hosting-2',
             'Original328'=>$s['original328_active']?'Active':'Unavailable',
             'Anchor state'=>$s['anchor_state'],
             'Revision'=>is_int($s['anchor_revision'])?(string)$s['anchor_revision']:'Unknown',
@@ -544,7 +544,7 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
                 'Job ID'=>$s['certificate_job_id'],
                 'Issued'=>wp_date('Y-m-d H:i:s T',
                     $s['certificate_issued_epoch']),
-                'Scope'=>'All Royal Egypt / Staging',
+                'Scope'=>'Active Tenant / Staging',
                 'Host'=>'hosting-2',
                 'Anchor'=>'ACTIVE',
                 'Revision'=>'1'
@@ -566,7 +566,7 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
             echo '<h2>1. Approve Bootstrap Grant</h2>'
                 .'<p class="ha-muted">Create one operation-specific, non-executing Original305 Grant. This does not issue an Anchor.</p>';
             echo '<div class="ha-consent"><input type="checkbox" id="mad4b-ha-owner-confirm">'
-                .'<label for="mad4b-ha-owner-confirm">I approve a first Host Authority Bootstrap Grant for All Royal Egypt / Staging only.</label></div>';
+                .'<label for="mad4b-ha-owner-confirm">I approve a first Host Authority Bootstrap Grant for Active Tenant / Staging only.</label></div>';
             echo '<div class="ha-actions"><button type="button" class="button button-primary"'
                 .' id="mad4b-ha-grant" disabled>Approve Bootstrap Grant</button></div></section>';
 
@@ -593,7 +593,7 @@ final class MAD4B_Host_Authority_Owner_Console_V106 {
             echo '<p><button type="button" class="button" id="mad4b-ha-edit-plan"'
                 .($s['plan_sha256']===''?' hidden':'').'>Use a different verified Root Plan</button></p>';
             echo '<div class="ha-consent"><input type="checkbox" id="mad4b-ha-command-confirm">'
-                .'<label for="mad4b-ha-command-confirm">I authorize submitting this Root Plan as an Owner Request for All Royal Egypt / Staging only.</label></div>';
+                .'<label for="mad4b-ha-command-confirm">I authorize submitting this Root Plan as an Owner Request for Active Tenant / Staging only.</label></div>';
             echo '<div class="ha-actions"><button type="button" class="button button-primary"'
                 .' id="mad4b-ha-command" aria-label="Queue Original305 Owner Request" disabled>'
                 .($expired?'Renew and dispatch Owner Request':'Submit and dispatch Owner Request').'</button></div></section>';

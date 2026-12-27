@@ -73,7 +73,7 @@ final class MAD4B_Private_HTML_CSS_Bundler_V1 {
         // CSS-only optimizer. It must not turn cookie-free archives, tours,
         // destinations or home into a private/no-store PHP response.
         // Signed visitor preferences retain the private CSS-only fallback.
-        if ($raw==='' || ($host==='wayfatours.com' && (is_front_page() || is_home())))
+        if ($raw==='' || (is_front_page() || is_home()))
             return false;
         if ($raw!=='' && !self::trusted_signed_preferences($raw))return false;
         if ((function_exists('is_checkout')&&is_checkout())
@@ -122,7 +122,7 @@ final class MAD4B_Private_HTML_CSS_Bundler_V1 {
      */
     public static function preserve_volatile_tour_css($excludes) {
         if (!self::$active
-            || (string)wp_parse_url(home_url('/'),PHP_URL_HOST)!=='tours.dev.mad4b.com'
+            || !in_array((string)($profile['environment'] ?? ''), ['staging'], true)
             || !is_singular('tours-and-activities'))
             return $excludes;
         $excludes=is_array($excludes)?$excludes:[];

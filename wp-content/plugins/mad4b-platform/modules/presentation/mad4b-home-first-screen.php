@@ -114,13 +114,13 @@ final class MAD4B_Home_First_Screen {
     public static function mobile_style(): void {
         if (!is_front_page()) return;
         echo '<style id="mad4b-home-first-screen-mobile">
-        .home .elementor-41727 .elementor-element-ab47c1d {max-width:760px;margin-left:auto;margin-right:auto}
-        .home .elementor-41727 .elementor-element-ab47c1d .elementor-heading-title {color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.65);font-size:clamp(17px,1.6vw,21px);font-weight:400;line-height:1.45}
+        .home .mad4b-home-hero-section .mad4b-home-hero-subtitle {max-width:760px;margin-left:auto;margin-right:auto}
+        .home .mad4b-home-hero-section .mad4b-home-hero-subtitle .elementor-heading-title {color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.65);font-size:clamp(17px,1.6vw,21px);font-weight:400;line-height:1.45}
         @media(max-width:767px) {
-          .home .elementor-41727 .elementor-element-e991bc9 {padding:24px 0 20px;min-height:270px}
-          .home .elementor-41727 .elementor-element-ea1eb12 .elementor-heading-title {font-size:clamp(26px,7.2vw,34px);line-height:1.16;text-wrap:balance}
-          .home .elementor-41727 .elementor-element-ab47c1d {padding:0 15px}
-          .home .elementor-41727 .elementor-element-ab47c1d .elementor-heading-title {font-size:15.5px;line-height:1.44}
+          .home .mad4b-home-hero-section .mad4b-home-hero-inner {padding:24px 0 20px;min-height:270px}
+          .home .mad4b-home-hero-section .mad4b-home-hero-title .elementor-heading-title {font-size:clamp(26px,7.2vw,34px);line-height:1.16;text-wrap:balance}
+          .home .mad4b-home-hero-section .mad4b-home-hero-subtitle {padding:0 15px}
+          .home .mad4b-home-hero-section .mad4b-home-hero-subtitle .elementor-heading-title {font-size:15.5px;line-height:1.44}
         }
         </style>'."\n";
     }

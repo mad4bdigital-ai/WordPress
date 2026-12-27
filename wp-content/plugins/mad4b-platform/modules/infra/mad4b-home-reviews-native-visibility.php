@@ -20,7 +20,7 @@ final class MAD4B_Home_Reviews_Native_Visibility_V1 {
     private const SOURCE_TEMPLATE = 27219;
     private const SOURCE_HOME = 35138;
     private const REVIEWS_QUERY_ID = 257;
-    private const PUBLIC_HOSTS = ['tours.dev.mad4b.com', 'wayfatours.com', 'www.wayfatours.com'];
+    private const PUBLIC_HOSTS_OPTION = 'mad4b_home_reviews_public_hosts';
 
     public static function boot(): void {
         // Elementor's should_render is post-content. The original Template
@@ -40,7 +40,7 @@ final class MAD4B_Home_Reviews_Native_Visibility_V1 {
 
     private static function permitted_site(): bool {
         $host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
-        return in_array($host, self::PUBLIC_HOSTS, true);
+        $allowed = get_option(self::PUBLIC_HOSTS_OPTION, []); return is_array($allowed) && in_array($host, $allowed, true);
     }
 
     private static function is_elementor_editor(): bool {

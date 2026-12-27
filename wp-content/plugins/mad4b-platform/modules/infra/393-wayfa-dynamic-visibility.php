@@ -12,7 +12,7 @@ function wayfa_visibility_company(): bool {
     // Raw configured home is stable for this company. Avoid repeatedly calling
     // home_url(), which runs WPML language filters for EVERY Elementor element.
     $configured=(string)get_option('home','');
-    return $is_wayfa=(wp_parse_url($configured,PHP_URL_HOST)==='wayfatours.com');
+    return $is_wayfa=(class_exists('MAD4B_Site_Runtime_Context',false)&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_dynamic_visibility_hosts'));
 }
 function wayfa_visibility_editing(): bool {
     try {
@@ -67,7 +67,7 @@ add_action('transition_post_status',static function($to,$from,$post) {
     if(!wayfa_visibility_company()||!$post||$to===$from)return;
     if(!in_array($post->post_type,['tours-and-activities','post'],true))return;
     if($to!=='publish'&&$from!=='publish')return;
-    foreach(['https://wayfatours.com/','https://wayfatours.com/es/pagina-de-inicio/'] as $url) {
+    foreach([home_url('/'),home_url('/es/pagina-de-inicio/')] as $url) {
         if(has_action('litespeed_purge_url'))do_action('litespeed_purge_url',$url);
     }
 },20,3);

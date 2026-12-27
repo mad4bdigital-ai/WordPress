@@ -23,7 +23,7 @@ add_action('wp_enqueue_scripts',static function() {
     wp_enqueue_style('wayfa-seo-hubs',((defined('WPMU_PLUGIN_URL') ? WPMU_PLUGIN_URL : content_url('/mu-plugins')) . '/assets/wayfa-seo-hubs.css'),[],is_file($file)?(string)filemtime($file):'1.0.0');
 },75);
 add_shortcode('wayfa_research_tours',static function($attrs) {
-    if(!is_singular('page')||!wayfa_seo_hub_page_type()||wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com')return '';
+    if(!is_singular('page')||!wayfa_seo_hub_page_type()||!class_exists('MAD4B_Site_Runtime_Context',false)||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_seo_hubs_hosts',false))return '';
     $params=shortcode_atts(['type'=>'packages','limit'=>'9'],$attrs,'wayfa_research_tours');
     $type=$params['type'];
     if(!in_array($type,['packages','nile','nile_packages'],true))return '';
@@ -49,7 +49,7 @@ add_shortcode('wayfa_research_tours',static function($attrs) {
         if($type==='nile_packages' && !preg_match('/nile|nilo|crucero/iu',$title))continue;
         if($type==='packages' && preg_match('/jordan|jordania|dubai|dubái|saudi|arabia saudita/i',$title))continue;
         $url=get_permalink($post->ID);
-        if(!is_string($url)||!str_starts_with($url,'https://wayfatours.com/'))continue;
+        if(!is_string($url)||!str_starts_with($url,untrailingslashit(home_url('/')).'/'))continue;
         if(isset($seen[$url]))continue;
         $seen[$url]=true;
         $image=get_the_post_thumbnail($post->ID,'medium_large',[
@@ -77,7 +77,7 @@ add_shortcode('wayfa_research_tours',static function($attrs) {
  */
 add_action('wp_head',static function() {
     $kind=wayfa_seo_hub_page_type();
-    if(!$kind||wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com')return;
+    if(!$kind||!class_exists('MAD4B_Site_Runtime_Context',false)||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_seo_hubs_hosts',false))return;
     $pair=[
         'packages'=>['en'=>69020,'es'=>69021],
         'nile'=>['en'=>69022,'es'=>69023],
@@ -91,7 +91,7 @@ add_action('wp_head',static function() {
         // WPML can adjust URL to active request language for get_permalink,
         // so use canonical verified permalink for this site's language directory.
         $slug=get_post_field('post_name',$id);
-        $url='https://wayfatours.com/'.($language==='es'?'es/':'').$slug.'/';
+        $url=untrailingslashit(home_url('/')).'/'.($language==='es'?'es/':'').$slug.'/';
         $links[$language]=$url;
     }
     foreach($links as $language=>$url){
@@ -105,7 +105,7 @@ add_action('wp_head',static function() {
 add_action('wp_enqueue_scripts', static function () {
     // wayfa_home_hub_head_css_v1
     if (!is_front_page() || !class_exists('\Elementor\Core\Files\CSS\Post')) return;
-    if (wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'wayfatours.com') return;
+    if (!class_exists('MAD4B_Site_Runtime_Context', false) || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_seo_hubs_hosts', false)) return;
     $lang = (string)apply_filters('wpml_current_language', 'en');
     $tpl_id = ($lang === 'es') ? 68873 : 68807;
     \Elementor\Core\Files\CSS\Post::create($tpl_id)->enqueue();
