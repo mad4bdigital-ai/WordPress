@@ -1593,13 +1593,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         }
 
         public static function rewrite_local_img_to_webp(string $html): string {
-            if ($html === "" || stripos($html, "<img") === false) return $html;
+            if ($html === "" || (stripos($html, "<img") === false && stripos($html, "as=\"image\"") === false)) return $html;
             $uploads = function_exists("wp_upload_dir") ? wp_upload_dir() : [];
             $base_url = isset($uploads["baseurl"]) ? rtrim((string) $uploads["baseurl"], "/") : "";
             $base_dir = isset($uploads["basedir"]) ? rtrim((string) $uploads["basedir"], "/") : "";
             if ($base_url === "" || $base_dir === "") return $html;
             $cache = [];
-            return preg_replace_callback("/(<img\b[^>]*\bsrc=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
+            return preg_replace_callback("/(<(?:img\b[^>]*\bsrc|link\b[^>]*\bas=[\"\']image[\"\'][^>]*\bhref)=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
                 $u = $m[2];
                 if (strpos($u, $base_url) !== 0) return $m[0];
                 if (!array_key_exists($u, $cache)) {
