@@ -42089,6 +42089,25 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Existing mapped controls cover read-only, non-authorizing activation-policy audit bootstrap wiring.",
       "review_rationale": "CI-only bootstrap wiring of MAD4B_SCP_Activation_Policy_Audit::init() on PR #1347; verified by hermetic audit, promotion, admin-route, and G6 contracts. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
+      "source_blob_sha": "bd18b9acf127cd43752fd374ca73a13c238cb967",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "tests/mad4b-critical-plugin-health-guard-hermetic.php"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only, no production authorization",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Critical plugin health guard changes remain within existing governance, platform, and security controls.",
+      "review_rationale": "CI-only exact-source review backed by same-PR passing hermetic test tests/mad4b-critical-plugin-health-guard-hermetic.php (CANDIDATE_PASS_REVIEW_REQUIRED 1/1 in CI). No live certification or Production authorization."
     }
   ],
   "code_change_rules": {
