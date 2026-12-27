@@ -1111,7 +1111,7 @@
     (intent.source==='direct'||(intent.source==='rate'&&asRateId(intent.rate_id))))?
     {...intent,child_ages:minorAges('mad4b_child_ages'),
       infant_ages:minorAges('mad4b_infant_ages'),
-      extras:[],stay_stages:[]}:null;
+      extras:Array.isArray(intent.extras)?intent.extras:[],stay_stages:[]}:null;
   state.intent.value=intent?JSON.stringify(intent):'';
   // A transport-only preference does not change the price inputs.
   // Keep the last source-validated amount instead of blanking it to
@@ -1160,13 +1160,11 @@
        quote.children_count===intent.children&&quote.infants_count===intent.infants&&
        Number.isFinite(Number(quote.display_amount))&&quote.display_amount>0&&
        /^[A-Z]{3}$/.test(quote.currency||'')){
-      const value=document.createElement('span');
-      value.className='shared-price-amount';
-      value.textContent=amount(quote.display_amount,quote.currency);
+      showPrice(state,quote,true);
       const scope=document.createElement('small');
       scope.className='shared-price-scope';
       scope.textContent=t('ageEstimate');
-      state.output.replaceChildren(value,scope);
+      state.output.append(scope);
       state.panel.dataset.priceScope='age_adjusted_nonbinding_estimate';
       state.lastSettledPriceSignature=signature;
     }else if(response.ok&&quote.status==='partial_price_preview_only'&&
@@ -1175,13 +1173,11 @@
        quote.children_count===intent.children&&quote.infants_count===intent.infants&&
        Number.isFinite(Number(quote.display_amount))&&quote.display_amount>0&&
        /^[A-Z]{3}$/.test(quote.currency||'')){
-      const value=document.createElement('span');
-      value.className='shared-price-amount';
-      value.textContent=t('adults')+amount(quote.display_amount,quote.currency);
+      showPrice(state,quote,true);
       const scope=document.createElement('small');
       scope.className='shared-price-scope';
       scope.textContent=t('unpriced');
-      state.output.replaceChildren(value,scope);
+      state.output.append(scope);
       state.panel.dataset.priceScope='adults_only_unpriced_minors';
       state.lastSettledPriceSignature=signature;
     }else{

@@ -979,6 +979,13 @@
       "wp-content/plugins/dynamic-filter-seo-bridge/tests/runtime-inventory-smoke.php"
     ]
   },
+  "5605ef8df927f3a57d0d6d1534a140c194a73a4976079794a3e7ef8881e15c4c": {
+    "reason": "PR #1349 review for mad4b_multi_stage_rate_cost_engine_v1::audit_registry_alerts (configuration, dynamic_dispatch)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/multi-stage-rate-cost-engine-guard-hermetic.php"
+    ]
+  },
   "577f305dad627b84bd48f8d21464c984c257adcd1b257a3da1fba4e33d2a515c": {
     "reason": "Story gallery reads localized native tour and term metadata, restores WPML language and caches presentation only; fixture checks invalid input, language restoration and cache-only behavior.",
     "scope": "shared_runtime",

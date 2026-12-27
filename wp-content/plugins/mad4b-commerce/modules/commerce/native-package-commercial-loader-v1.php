@@ -200,6 +200,11 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/native-package-commercial/mad4b-neutral-option-alias-v1.php';
                 return true;
             },
+            'MAD4B_Multi_Stage_Rate_Cost_Engine_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php';
+                return true;
+            },
             'MAD4B_Pricing_Workbench'=>static function():bool {
                 if(!is_readable(__DIR__.'/370-mad4b-pricing-workbench.php'))return false;
                 require_once __DIR__.'/370-mad4b-pricing-workbench.php';

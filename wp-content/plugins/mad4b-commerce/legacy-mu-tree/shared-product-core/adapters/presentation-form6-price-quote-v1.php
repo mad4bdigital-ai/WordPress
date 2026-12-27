@@ -86,7 +86,9 @@ function shared_presentation_form6_price_quote($raw) {
  foreach($extras as $extra){
   if(!is_array($extra)||array_diff(array_keys($extra),['tour_id','persons']))return new WP_Error('form6_quote_extra_fields');
   $id=absint($extra['tour_id']??0);$count=absint($extra['persons']??$adults);
-  if(!$id||$count<1||$count>$adults)return new WP_Error('form6_quote_extra_invalid');
+  $maxExtra=$hasMinors?($adults+$children):$adults;
+  if(!$id||$count<1||$count>$maxExtra)return new WP_Error('form6_quote_extra_invalid');
+  if($hasMinors&&$count>$adults)$count=$adults;
   $status=class_exists('MAD4B_Package_Rate_Component_Contract_V1',false)
     ? MAD4B_Package_Rate_Component_Contract_V1::optionalPriceStatus($pricingTour,$id)
     : ['status'=>'existing_extra_price_policy'];

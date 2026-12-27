@@ -286,6 +286,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             # Unified cost ledger & pricing coverage audit (PR #1349).
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unified-cost-ledger-v1.php',
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-pricing-coverage-audit-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)

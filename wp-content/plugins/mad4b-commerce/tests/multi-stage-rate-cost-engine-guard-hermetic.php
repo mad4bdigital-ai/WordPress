@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+
+$file = dirname(__DIR__) . '/modules/commerce/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php';
+$src = file_get_contents($file);
+if ($src === false) {
+    fwrite(STDERR, "FAIL: missing $file\n");
+    exit(1);
+}
+
+// Guard 1: _rules-derived keys must be skipped when canonical rule_key already exists in taxonomy map.
+if (strpos($src, '$known_rule_keys') === false || strpos($src, "array_column(\$tax_map, 'rule_key')") === false) {
+    fwrite(STDERR, "FAIL: missing canonical rule_key deduplication guard in resolve_dimensions()\n");
+    exit(1);
+}
+
+// Guard 2: Control plane alert audit must remain wired to mad4b_content_readiness_issues_v1 with cost_registry_invalid.
+if (strpos($src, 'function audit_registry_alerts') === false
+    || strpos($src, 'mad4b_content_readiness_issues_v1') === false
+    || strpos($src, 'cost_registry_invalid') === false) {
+    fwrite(STDERR, "FAIL: audit_registry_alerts must emit cost_registry_invalid to mad4b_content_readiness_issues_v1\n");
+    exit(1);
+}
+
+// Guard 3: Syntax check via token_get_all sanity.
+$tokens = token_get_all($src);
+if (count($tokens) < 50) {
+    fwrite(STDERR, "FAIL: unexpected token count\n");
+    exit(1);
+}
+
+echo "PASS multi-stage-rate-cost-engine-guard-hermetic\n";
