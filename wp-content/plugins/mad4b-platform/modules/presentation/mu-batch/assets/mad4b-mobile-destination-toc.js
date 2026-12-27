@@ -6,7 +6,7 @@
   'use strict';
 
   var MOBILE_QUERY = '(max-width: 767px)';
-  var WIDGET_SELECTOR = 'body.tax-destinations .elementor-45774 .elementor-element-f10db4f';
+  var WIDGET_SELECTOR = 'body.tax-destinations .elementor-widget-table-of-contents';
   var LABELS = {
     en: ['Destination contents', 'Overview & highlights', 'Things to do', 'Places to explore', 'Travel planning'],
     ar: ['محتويات الوجهة', 'نظرة عامة وأهم المميزات', 'أنشطة وتجارب', 'أماكن للاستكشاف', 'تخطيط الرحلة'],
