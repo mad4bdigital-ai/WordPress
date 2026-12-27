@@ -48,8 +48,7 @@ final class MAD4B_UAEL_Carousel_Dependency_Gate_V1 {
         if (is_admin() || wp_doing_ajax() || is_user_logged_in() || is_preview()
             || is_feed() || !is_front_page() ||
             (string)($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return false;
-        $host=(string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST);
-        if (!in_array($host,['wayfatours.com','tours.dev.mad4b.com'],true))return false;
+        // DB-driven via mad4b_perf_uael_carousel_assets_v1; no hardcoded host allowlist.
         $mode=(string)get_option(self::OPTION,'off');
         if ($mode==='on' && (string)($_SERVER['QUERY_STRING']??'')==='')return self::$active=true;
         if ($mode!=='canary')return false;
