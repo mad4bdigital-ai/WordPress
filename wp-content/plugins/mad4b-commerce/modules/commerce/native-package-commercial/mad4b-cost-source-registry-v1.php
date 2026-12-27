@@ -419,7 +419,45 @@ final class MAD4B_Cost_Source_Registry_V1 {
  }
  static function boot():void {
   add_action('admin_post_mad4b_cost_source_registry_save',[self::class,'save']);
-  add_action('admin_menu',static function(){if(self::manageable())add_submenu_page('mad4b-pricing-workspace','Cost Source Registry','Cost Source Registry','manage_options',self::PAGE,[self::class,'page']);},871);
+  add_action('admin_menu',static function(){
+   if(!self::manageable())return;
+   add_submenu_page('mad4b-pricing-workspace','Cost Source Registry','Cost Source Registry','manage_options',self::PAGE,[self::class,'page']);
+   $cpts=[];
+   foreach(self::mappings() as $m){if(($m['kind']??'')==='post_type'&&!empty($m['slug'])&&post_type_exists($m['slug']))$cpts[$m['slug']]=true;}
+   foreach(array_keys($cpts) as $cpt){
+    $slug='mad4b-cost-source-map-'.$cpt;
+    add_submenu_page('edit.php?post_type='.$cpt,'Cost Source Mapping','Cost Source Mapping','manage_options',$slug,static function() use ($cpt){
+     $_GET['source_kind']='post_type';
+     $_GET['source_slug']=$cpt;
+     self::page();
+    });
+   }
+  },871);
+  add_action('add_meta_boxes',static function($post_type,$post){
+   if(!self::manageable()||!($post instanceof WP_Post))return;
+   $matched=[];
+   foreach(self::mappings() as $key=>$m){
+    if(($m['kind']??'')==='post_type'&&($m['slug']??'')===$post_type)$matched[$key]=$m;
+   }
+   if(!$matched)return;
+   add_meta_box('mad4b-cost-source-mapping-box','MAD4B · Cost Source Mapping',static function($p) use ($matched,$post_type){
+    echo '<table class="widefat striped" style="margin-bottom:8px"><thead><tr><th>Component</th><th>Currency / Basis</th><th>Mapped Fields &amp; Values</th><th>Schema</th></tr></thead><tbody>';
+    foreach($matched as $key=>$m){
+     $vals=[];
+     foreach((array)($m['field_map']??[]) as $sem=>$meta){
+      $path=is_array($meta)?(string)($meta['path']??''):(string)$meta;
+      if($path==='')continue;
+      $v=get_post_meta($p->ID,$path,true);
+      if(is_array($v))$v=wp_json_encode($v);
+      $vals[]=esc_html($sem.':'.$path.'='.($v===''?'—':(string)$v));
+     }
+     echo '<tr><td><code>'.esc_html($m['component_key']??$key).'</code></td><td>'.esc_html(($m['currency']??'').' / '.($m['basis']??'')).'</td><td>'.($vals?implode(' · ',$vals):'—').'</td><td><code>'.esc_html(substr((string)($m['schema_fingerprint']??''),0,12)).'</code></td></tr>';
+    }
+    echo '</tbody></table>';
+    $url=admin_url('admin.php?page='.self::PAGE.'&source_kind=post_type&source_slug='.rawurlencode($post_type));
+    echo '<p><a class="button button-small" href="'.esc_url($url).'">Manage in Cost Source Registry</a></p>';
+   },$post_type,'normal','default');
+  },45,2);
   add_action('rest_api_init',[self::class,'register_rest_routes']);
   add_action('wp_abilities_api_init',[self::class,'register_abilities'],46);
   if(defined('WP_CLI')&&WP_CLI)WP_CLI::add_command('mad4b cost-sources',[self::class,'cli_dispatch']);

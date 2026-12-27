@@ -149,7 +149,7 @@ final class MAD4B_Extra_Form6_Preferences_V1 {
  public static function assets():void {
   [$tour,$preview]=self::context();if(!$tour)return;
   $allowed=self::allowed($tour,$preview);if(!$allowed)return;
-  $f=__DIR__.'/mad4b-extra-form6/bridge.js';$css=__DIR__.'/mad4b-extra-form6/style.css';
+  $f=is_readable(__DIR__.'/mad4b-extra-form6/bridge.js')?__DIR__.'/mad4b-extra-form6/bridge.js':(defined('WPMU_PLUGIN_DIR')&&is_readable(WPMU_PLUGIN_DIR.'/mad4b-extra-form6/bridge.js')?WPMU_PLUGIN_DIR.'/mad4b-extra-form6/bridge.js':dirname(__DIR__,3).'/assets/bundled-mu/mad4b-extra-form6/bridge.js');$css=is_readable(__DIR__.'/mad4b-extra-form6/style.css')?__DIR__.'/mad4b-extra-form6/style.css':(defined('WPMU_PLUGIN_DIR')&&is_readable(WPMU_PLUGIN_DIR.'/mad4b-extra-form6/style.css')?WPMU_PLUGIN_DIR.'/mad4b-extra-form6/style.css':dirname(__DIR__,3).'/assets/bundled-mu/mad4b-extra-form6/style.css');
   if(!is_readable($f)||!is_readable($css))return;
   $deps=[];
   foreach(['mad4b-extra-selection-ui','native-component-selection'] as $h)
