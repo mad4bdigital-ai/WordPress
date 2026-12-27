@@ -40684,7 +40684,9 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-abilities.php",
       "source_blob_sha": "f99bff8eb02a2c67cd19fa2ae58f5a0fee53eda0",
       "control_ids": [
+        "EXECUTION-01",
         "GOVERNANCE-01",
+        "MCP-01",
         "PLATFORM-01",
         "SECURITY-01"
       ],

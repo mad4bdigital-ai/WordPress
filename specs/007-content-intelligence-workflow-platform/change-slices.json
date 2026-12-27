@@ -15351,6 +15351,18 @@
       "path_globs": [
         "wp-content/plugins/mad4b-site-control-plane/includes/mad4b-z-company-media-mcp.php"
       ]
+    },
+    {
+      "id": "pr1348-portability-and-ci-evidence",
+      "semantic_unit": "PR #1348 shared runtime context, secondary-lazy source evidence, and CI-only review fixtures",
+      "revert_boundary": "Revert only PR #1348 runtime context helper and its CI-only review fixtures/evidence.",
+      "certification": "exact_head",
+      "path_globs": [
+        "ops/site-company-overlays/wayfatours/performance-runtime/evidence/secondary-native-lazy-tours-dev-original-20261116.php.source",
+        "tests/native-dependency-review-pr1348-hermetic.php",
+        "tests/test_pr1348_scp_surface_contract.py",
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-site-runtime-context.php"
+      ]
     }
   ],
   "source_cohort_review_state": "inventory_only_pending_semantic_and_independent_exact_head_review",
