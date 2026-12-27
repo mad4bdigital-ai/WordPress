@@ -324,6 +324,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         sys.path.insert(0, str(ROOT / 'tools'))
         from reviewed_version_equivalence import replace_version
         normalized = replace_version(actual, b'0.4.214')
+        self.assertIsNotNone(normalized, 'Tenant native ownership bridge version invalid')
         blob = hashlib.sha1(b'blob ' + str(len(normalized)).encode('ascii') + b'\0' + normalized).hexdigest()
         coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
         records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == blob]
