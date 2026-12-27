@@ -23,7 +23,11 @@ class NativeLazyOwner(unittest.TestCase):
   self.assertEqual(newer['historical_tours_dev_sha256'],m['sites']['tours_dev']['sha256'])
   for guard in ('production_authorized','live_source_reverified_after_delta','auto_promote_to_wayfatours','target_company_release_authorized'):
    self.assertFalse(newer[guard])
-  self.assertEqual(newer['candidate_relative_path'],m['sites']['tours_dev']['relative_path'])
+  self.assertTrue(m['sites']['tours_dev']['source_snapshot_is_historical'])
+  self.assertEqual(m['sites']['tours_dev']['source_path_at_observation'],
+                   'wp-content/mu-plugins/mad4b-secondary-listing-lazy.php')
+  self.assertEqual(m['sites']['tours_dev']['relative_path'],
+                   'ops/site-company-overlays/wayfatours/performance-runtime/evidence/secondary-native-lazy-tours-dev-original-20261116.php.source')
   # The forward-port receipt recorded an earlier source candidate. A later
   # reviewed lazy source revision is not allowed to rewrite that receipt.
   # Pin the original bytes in a non-executable historical fixture, verify both
