@@ -305,7 +305,7 @@ final class MAD4B_Generic_Cost_Composition_V1 {
    $reserved=['properties','units','property-rates','tour-rates','transportations','transport-rates','attractions','guide-languages'];
    $sp=(string)($ref['source_provider']??'');
    $admitted_sp=[''=>true,'company_tour_sheet'=>true,'company_transport_sheet'=>true,'native_cct'=>true,'google_sheets_sync'=>true];
-   if(class_exists('MAD4B_Cost_Source_Registry_V1',false)){
+   if(class_exists('MAD4B_Cost_Source_Registry_V1',false)&&method_exists('MAD4B_Cost_Source_Registry_V1','providers')){
     foreach(array_keys(MAD4B_Cost_Source_Registry_V1::providers()) as $apk){if($apk!=='company_hotel_sheet')$admitted_sp[$apk]=true;}
    }
    $sp_ok=array_key_exists($sp,$admitted_sp);

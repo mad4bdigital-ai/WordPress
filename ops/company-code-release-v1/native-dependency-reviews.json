@@ -101,6 +101,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "07069ad7943743f44aaecdcd34af9c4152b1d9dbb4f2e9ae24d070dbf84c8fa2": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::save_rows (actor_context)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
+    ]
+  },
   "072779659216b2debeed083b2ac4d4855eb9dfa16c25443694d6fb0387a80838": {
     "reason": "Extracted admin edit-screen metabox UI and save handler from legacy mu-plugin 490 into booking-experience with class_exists and legacy-ownership guards; preserves identical nonce, capability, and meta key contract.",
     "scope": "shared_runtime",
@@ -151,6 +158,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "0b4f110503ab7f14d3cd92278e1b77378f97eedcd1dd4995d0835efe317ac815": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::seed_from_live_meta (native_schema, taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "0bbf8332033d78a406f444ccf228f4a718c026930c6dbdade922ca75d0289914": {
@@ -682,6 +696,13 @@
       "wp-content/plugins/mad4b-platform/tests/tour-sections-dependency-hermetic.php"
     ]
   },
+  "3e9ece4da72bbc809eadafa06e3d5e93a7c6a060d5f835c4b321c3433d41959b": {
+    "reason": "PR #1349 review for @file-or-unattributed (configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
+    ]
+  },
   "3ee8f9d4979035abdb387eb5d3cc9d2f7ee608595a479fd498c58c4f730cc461": {
     "reason": "Read-only native route graph observation binds exact site, path, language, device, node epoch and verified edge digest. Existing global CSS epoch and emergency guard remain part of qualification revision; incomplete graph does not authorize selective reuse. Fixture exercises scope separation, local and global changes, concurrent drift, corrupt/missing graph and invalid context. No live certification or new authorization.",
     "scope": "shared_runtime",
@@ -759,6 +780,13 @@
       "wp-content/plugins/mad4b-site-control-plane/tests/large-option-store-operations-hermetic.php",
       "wp-content/plugins/mad4b-site-control-plane/tests/options-retention-operations-hermetic.php",
       "tests/company-communication-policy-rest-hermetic.php"
+    ]
+  },
+  "463d05acb7283b94bdec327dd52bd3e766f48f29a5acbf71b0926bd65018ba46": {
+    "reason": "PR #1349 review for mad4b_package_rate_component_contract_v1::savemetabox (actor_context, field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "465dc12a129b63de4b944cc01ad5e9663ef5a2e20775127eee774cd9f4b19b17": {
@@ -1342,6 +1370,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "7b977c05da6dfa68fd43871d51bedd92bfdcf21272ab34d0e6e8338409c20de9": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::save_channel (configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
+    ]
+  },
   "7c012a1869791933a9096292734eeacb738150488b51e5286becf8f5c88124fa": {
     "reason": "Canonical DFSB plugin bootstrap configuration and hook dependencies; neutral option-mirror hermetic regression proves historical storage continuity without publication or mutation.",
     "scope": "shared_runtime",
@@ -1442,6 +1477,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "8949299deb66441e23984d137b90c9e9ab1f53aa15076fea3ce6a007eee8870c": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::ensure_table (configuration)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "89929873df78c8c53152d55c648bd846a7f71bcf82abcd2e05cc4eaafcca84da": {
@@ -1975,6 +2017,13 @@
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
   },
+  "b4179d78e07e78cf0d3521483580d37cc805cd85b53f9a0126b5c24425e90b75": {
+    "reason": "PR #1349 review for mad4b_pricing_coverage_audit_v1::audit (configuration, field_storage, translation)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
+    ]
+  },
   "b44c7e5935b1c41ed17a676f868a59421b8f2005dbaf5bdbde8300de4a44587e": {
     "reason": "Single-tour scan rejects other post types and persists only photo review state; fixture verifies invalid input cannot write.",
     "scope": "shared_runtime",
@@ -2226,6 +2275,13 @@
       "wp-content/plugins/mad4b-platform/tests/native-migrated-dependency-behavior-hermetic.php"
     ]
   },
+  "c90a86b6ef802abef40d53326bd4560913acf6605b2ac2d878e5be4555177e8e": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::import_mapped_records (taxonomy)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
+    ]
+  },
   "c96da0378b6132247ab6e8d498c6b268765ae8ca77d1a29a3ffac681154ee35e": {
     "reason": "Wave 30 pre-rollout hardening: Redis/WP object-cache invalidation on raw wp_options deletes and table-missing fail-safe in large-option-store and options-retention.",
     "scope": "shared_runtime",
@@ -2370,6 +2426,13 @@
     "scope": "shared_runtime",
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-expanded-boundaries-hermetic.php"
+    ]
+  },
+  "d5a23fbe4972ef946012bb63706001fcc9d4500f6cb0a2b3ee4b23e5cb189f91": {
+    "reason": "PR #1349 review for mad4b_unified_cost_ledger_v1::meta_update (field_storage)",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-package-commercial-loader-hermetic.php"
     ]
   },
   "d60b76968cf3108f753dede13c692eb1baa1ee4c649643270b286c48d50efe74": {
