@@ -1,7 +1,7 @@
 <?php
 /** Exercise the original native WPML queue, not a substitute worker. */
 define('ABSPATH',__DIR__);
-define('WP_CONTENT_DIR',dirname(__DIR__,2));
+define('WP_CONTENT_DIR',dirname(__DIR__,3));
 define('WP_PLUGIN_DIR',dirname(__DIR__,2));
 define('WPMU_PLUGIN_DIR',dirname(__DIR__,2).'/fixture-no-mu');
 define('ICL_SITEPRESS_VERSION','fixture');
