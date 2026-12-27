@@ -10,7 +10,7 @@
  const activeUrlContext=()=>{
   const p=new URLSearchParams(location.search);
   const out={};
-  const wcmlc=(p.get('wcmlc')||'').trim().toUpperCase();
+  const wcmlc=((p.get('wcmlc')||cfg.displayCurrency||'').trim().toUpperCase());
   if(/^[A-Z]{3}$/.test(wcmlc))out.wcmlc=wcmlc;
   const lang=(p.get('lang')||document.documentElement.lang||'').trim().slice(0,2).toLowerCase();
   if(/^[a-z]{2}$/.test(lang))out.lang=lang;
@@ -518,7 +518,11 @@
    label.className='shared-price-amount';
    label.setAttribute('dir','auto');
    const wooTax=data.tax?.applied===true ? data.tax : null;
-   label.textContent=amount(wooTax?wooTax.total_with_tax:(data.display_amount??data.total),data.currency);
+   const baseShown=Number(wooTax?wooTax.total_with_tax:(data.display_amount??data.total));
+   state.output.dataset.baseTotal=Number.isFinite(baseShown)?String(baseShown):'';
+   state.output.dataset.currency=String(data.currency||'USD');
+   const sumHotelDelta=Object.values(state.hotelDeltas||{}).reduce((acc,v)=>acc+(Number.isFinite(Number(v))?Number(v):0),0);
+   label.textContent=amount(Number.isFinite(baseShown)?baseShown+sumHotelDelta:(wooTax?wooTax.total_with_tax:(data.display_amount??data.total)),data.currency);
    state.output.append(label);
    if(wooTax){
      const rows=document.createElement('div');
@@ -532,11 +536,27 @@
        it:['Subtotale imposte escluse','Totale stimato tasse incluse']
      };
      const labels=terms[language]||terms.en;
-     const values=[
+     const itemTerms={
+       en:['Base tour','Optional extras'],
+       ar:['الرحلة الأساسية','الإضافات الاختيارية'],
+       es:['Tour base','Extras opcionales'],
+       fr:['Circuit de base','Options supplémentaires'],
+       de:['Basistour','Optionale Extras'],
+       it:['Tour base','Extra opzionali']
+     };
+     const itemLabels=itemTerms[language]||itemTerms.en;
+     const linesArr=Array.isArray(data.lines)?data.lines:[];
+     const baseLineAmt=linesArr.filter(l=>l&&l.kind==='base'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const extrasLineAmt=linesArr.filter(l=>l&&l.kind==='extra'&&Number.isFinite(Number(l.amount))).reduce((s,l)=>s+Number(l.amount),0);
+     const values=[];
+     if(extrasLineAmt>0&&baseLineAmt>0){
+       values.push([itemLabels[0],baseLineAmt],[itemLabels[1],extrasLineAmt]);
+     }
+     values.push(
        [labels[0],wooTax.subtotal],
        [String(wooTax.label||'Tax'),wooTax.tax_total],
        [labels[1],wooTax.total_with_tax]
-     ];
+     );
      for(const [title,value] of values){
        const line=document.createElement('div');
        line.className='shared-woo-tax-line';
@@ -606,6 +626,97 @@
    }catch(error){if(error.name==='AbortError')return true;}
    return false;
  }
+
+ function applyHotelDeltaTotal(state){
+   const baseRaw=state?.output?.dataset?.baseTotal;
+   const cur=state?.output?.dataset?.currency||'USD';
+   if(!baseRaw)return;
+   const baseVal=Number(baseRaw);
+   if(!Number.isFinite(baseVal))return;
+   const delta=Object.values(state.hotelDeltas||{}).reduce((acc,v)=>acc+(Number.isFinite(Number(v))?Number(v):0),0);
+   const el=state.output.querySelector('.shared-price-amount');
+   if(el)el.textContent=amount(baseVal+delta,cur);
+   const note=state.output.querySelector('.shared-price-scope');
+   if(note){
+     if(delta!==0){
+       note.textContent=language==='ar'
+         ?'يشمل فرق الفندق التقديري ('+(delta>0?'+':'')+amount(delta,cur)+') · يخضع للتأكيد'
+         :'Includes est. hotel adjustment ('+(delta>0?'+':'')+amount(delta,cur)+') · subject to confirmation';
+     }else if(state.output.dataset.origScope){
+       note.textContent=state.output.dataset.origScope;
+     }
+   }
+   // Responsive broadcast to Elementor Dynamic Tags, Shortcodes, and JetEngine Listing price targets
+   const adjustedTotal=Number((baseVal+delta).toFixed(2));
+   for(const target of document.querySelectorAll('[data-mad4b-hotel-delta-target],[data-mad4b-base-price],[data-pricing-role="tour_rate_price"]')){
+     if(state.output.contains(target))continue;
+     if(!target.dataset.mad4bBaseAmount){
+       const rawTxt=String(target.dataset.mad4bBasePrice||target.textContent||'').replace(/[^0-9.-]/g,'');
+       const parsed=Number(rawTxt);
+       if(!Number.isFinite(parsed)||parsed<=0)continue;
+       target.dataset.mad4bBaseAmount=String(parsed);
+       target.dataset.mad4bBaseText=target.textContent||'';
+     }
+     const tBase=Number(target.dataset.mad4bBaseAmount);
+     if(!Number.isFinite(tBase))continue;
+     if(delta!==0){
+       target.textContent=amount(tBase+delta,cur);
+       target.dataset.mad4bDeltaApplied=String(delta);
+     }else if(target.dataset.mad4bBaseText!==undefined){
+       target.textContent=target.dataset.mad4bBaseText;
+       target.dataset.mad4bDeltaApplied='0';
+     }
+   }
+   document.dispatchEvent(new CustomEvent('mad4b:hotel-delta-update',{
+     detail:{tourId:Number(cfg.tourId||0),delta,currency:cur,baseTotal:baseVal,adjustedTotal}
+   }));
+ }
+ async function refreshStageHotelDelta(state,stage,values,nextId,hint,labelPolicy,stayHints,adults){
+   state.hotelDeltas=state.hotelDeltas||{};
+   state.hotelDeltaCtrl=state.hotelDeltaCtrl||{};
+   const key=String(stage.key||'simple');
+   if(state.hotelDeltaCtrl[key]){try{state.hotelDeltaCtrl[key].abort();}catch(_){}}
+   const baseId=asRateId(values?.[0]?.id);
+   const baseHint=(stayHints[language]||stayHints.en)[labelPolicy];
+   if(!nextId||!baseId||nextId===baseId){
+     state.hotelDeltas[key]=0;
+     if(hint)hint.textContent=baseHint;
+     applyHotelDeltaTotal(state);
+     return;
+   }
+   const ctrl=new AbortController();
+   state.hotelDeltaCtrl[key]=ctrl;
+   const cur=String(state?.output?.dataset?.currency||cfg.currency||'USD').toUpperCase();
+   const nights=Math.max(1,Number(stage.nights||1));
+   const note=state.output?.querySelector?.('.shared-price-scope');
+   if(note&&!state.output.dataset.origScope)state.output.dataset.origScope=note.textContent||'';
+   try{
+     const res=await fetch('/wp-json/mad4b-pricing/v1/multi-stage-rate-cost/hotel-delta',{
+       method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+       body:JSON.stringify({tour_id:Number(cfg.tourId||0),base_property_id:baseId,selected_property_id:nextId,nights,adults:Math.max(1,Number(adults||2)),currency:cur})
+     });
+     if(!res.ok)throw new Error('http');
+     const d=await res.json();
+     if(d&&d.status==='estimate_preview_only'&&Number.isFinite(Number(d.delta_selling))){
+       const dv=Number(d.delta_selling);
+       state.hotelDeltas[key]=dv;
+       if(hint){
+         const sign=dv>0?'+':'';
+         hint.textContent=dv===0
+           ?(language==='ar'?'ضمن السعر الحالي · يخضع لتأكيد التوفر':'Included in selected rate · subject to availability')
+           :(language==='ar'
+             ?sign+amount(dv,d.currency||cur)+' تقديري مقابل الفندق الأساسي · يخضع للتأكيد'
+             :sign+amount(dv,d.currency||cur)+' est. vs included hotel · subject to confirmation');
+       }
+       applyHotelDeltaTotal(state);
+       return;
+     }
+   }catch(e){if(e&&e.name==='AbortError')return;}
+   state.hotelDeltas[key]=0;
+   if(hint)hint.textContent=baseHint;
+   applyHotelDeltaTotal(state);
+ }
+
  function syncStayOptions(form,state,snap,adults){
   const rate=asRateId(snap.selectedRateId);
   // This is a view of the SAME Presentation Selection broker used by the
@@ -700,6 +811,7 @@
         if(next)document.dispatchEvent(new CustomEvent('booking-option-selection-change',{
           detail:{tourId:Number(cfg.tourId),contextId:rate,stageKey:stage.key,
             optionId:next,selected:true}}));
+        refreshStageHotelDelta(state,stage,values,next,hint,labelPolicy,stayHints,adults);
       });
       row.append(title,select,hint);
       existing.append(row);
@@ -713,6 +825,20 @@
       }));
     }
     if(control && control.value!==current)control.value=current;
+    // Also trigger live hotel-delta when JetEngine Listing (booking-option-selection-change) updates selection programmatically
+    state.lastHotelDeltaProp=state.lastHotelDeltaProp||{};
+    const nextPropId=asRateId(current);
+    const deltaKey=String(rate)+':'+String(stage.key)+':'+String(adults||2);
+    if(state.lastHotelDeltaProp[deltaKey]!==nextPropId){
+      state.lastHotelDeltaProp[deltaKey]=nextPropId;
+      const stageHint=row.querySelector('.shared-stay-source-policy');
+      const lp=['included','additional'].includes(stage.price_policy)?stage.price_policy:'inquiry';
+      const sh={
+        en:{included:'Included by Rate · hotel subject to confirmation',additional:'Additional stay · approved quote required',inquiry:'Hotel preference for review · no extra charge confirmed'},
+        ar:{included:'ضمن سعر الـRate · الفندق يحتاج تأكيدًا',additional:'إقامة إضافية · التكلفة تحتاج اعتمادًا',inquiry:'تفضيل فندق للمراجعة · لا توجد رسوم إضافية معتمدة'}
+      };
+      refreshStageHotelDelta(state,stage,values,nextPropId,stageHint,lp,sh,adults);
+    }
     // A one-property stage is already controlled by the main Select Rate.
     // Do not ask for the same hotel again in Fluent Form #6.
     setVisible(row,values.length!==1);
@@ -1095,7 +1221,7 @@
     (intent.source==='direct'||(intent.source==='rate'&&asRateId(intent.rate_id))))?
     {...intent,child_ages:minorAges('mad4b_child_ages'),
       infant_ages:minorAges('mad4b_infant_ages'),
-      extras:[],stay_stages:[]}:null;
+      extras:Array.isArray(intent.extras)?intent.extras:[],stay_stages:[]}:null;
   state.intent.value=intent?JSON.stringify(intent):'';
   // A transport-only preference does not change the price inputs.
   // Keep the last source-validated amount instead of blanking it to
@@ -1144,13 +1270,11 @@
        quote.children_count===intent.children&&quote.infants_count===intent.infants&&
        Number.isFinite(Number(quote.display_amount))&&quote.display_amount>0&&
        /^[A-Z]{3}$/.test(quote.currency||'')){
-      const value=document.createElement('span');
-      value.className='shared-price-amount';
-      value.textContent=amount(quote.display_amount,quote.currency);
+      showPrice(state,quote,true);
       const scope=document.createElement('small');
       scope.className='shared-price-scope';
       scope.textContent=t('ageEstimate');
-      state.output.replaceChildren(value,scope);
+      state.output.append(scope);
       state.panel.dataset.priceScope='age_adjusted_nonbinding_estimate';
       state.lastSettledPriceSignature=signature;
     }else if(response.ok&&quote.status==='partial_price_preview_only'&&
@@ -1159,13 +1283,11 @@
        quote.children_count===intent.children&&quote.infants_count===intent.infants&&
        Number.isFinite(Number(quote.display_amount))&&quote.display_amount>0&&
        /^[A-Z]{3}$/.test(quote.currency||'')){
-      const value=document.createElement('span');
-      value.className='shared-price-amount';
-      value.textContent=t('adults')+amount(quote.display_amount,quote.currency);
+      showPrice(state,quote,true);
       const scope=document.createElement('small');
       scope.className='shared-price-scope';
       scope.textContent=t('unpriced');
-      state.output.replaceChildren(value,scope);
+      state.output.append(scope);
       state.panel.dataset.priceScope='adults_only_unpriced_minors';
       state.lastSettledPriceSignature=signature;
     }else{
@@ -1206,13 +1328,20 @@
      response=await fetch(qUrl,qInit);
    }
    const data=await response.json();if(seq!==state.seq)return;
-   if(!response.ok||data.status!=='price_preview_only'){
-
+   const isPartialExtras=response.ok&&
+     data.status==='partial_price_preview_only'&&
+     data.display_kind==='partial_price_excludes_request_only_extras'&&
+     data.checkout_ready===false&&data.order_created===false&&
+     Number.isFinite(Number(data.display_amount))&&Number(data.display_amount)>0&&
+     /^[A-Z]{3}$/.test(data.currency||'');
+   if(!response.ok||(data.status!=='price_preview_only'&&!isPartialExtras)){
      if(seq===state.seq)state.output.textContent=t('priceOnRequest');
      return;
    }
-   showPrice(state,data,Boolean(data.component_adjustments_certified===false));
-   state.panel.dataset.priceScope='nonbinding_tour_estimate';
+   showPrice(state,data,Boolean(isPartialExtras||data.component_adjustments_certified===false));
+   state.panel.dataset.priceScope=isPartialExtras
+     ?'partial_price_excludes_request_only_extras'
+     :'nonbinding_tour_estimate';
    state.lastSettledPriceSignature=state.activePriceSignature;
    // Read-only UI event for the existing Form #6 submission-mode controller.
    // The server still rechecks/signs any submitted financial intent.
@@ -1268,7 +1397,7 @@
    option.value=String(rate.id);option.textContent=rate.label.slice(0,160);
    rateSelect.append(option);
   }
-  rateRow.hidden=rateSelect.options.length<=1||
+  rateRow.hidden=cfg.tourRatesAllowedForQuote===false||rateSelect.options.length<=1||
     (cfg.pricingEntryEffectiveMode!=='existing_rates'&&cfg.previewOnly!==true);
   rateRow.append(rateCaption,rateSelect);
   rateSelect.addEventListener('change',()=>{

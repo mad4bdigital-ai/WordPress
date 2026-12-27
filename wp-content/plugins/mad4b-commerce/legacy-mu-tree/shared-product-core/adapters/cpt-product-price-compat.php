@@ -5,10 +5,19 @@ function shared_product_cpt_indicative_price($id) {
  $type=get_post_type($id);
  if($type==='tours-and-activities'){
   $candidates=[];
-  $direct=get_post_meta($id,'start_price',true);
-  $dc=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-   ?MAD4B_Component_Selling_Basis_V1::currency($id)
-   :strtoupper((string)get_post_meta($id,'tour_base_currency',true));
+  $direct=null;$dc='';
+  if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+   $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$id,0);
+   if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+    $direct=(float)$mapped['selling_amount'];$dc=strtoupper($mapped['selling_currency']);
+   }
+  }
+  if($direct===null){
+   $direct=get_post_meta($id,'start_price',true);
+   $dc=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+    ?MAD4B_Component_Selling_Basis_V1::currency($id)
+    :strtoupper((string)get_post_meta($id,'tour_base_currency',true));
+  }
   if(is_numeric($direct)&&is_finite((float)$direct)&&(float)$direct>=0&&preg_match('/^[A-Z]{3}$/D',$dc))
    $candidates['direct']=['amount'=>(float)$direct,'currency'=>$dc];
   $projection=function_exists('pricing_tour_price_projection')?pricing_tour_price_projection($id):['status'=>'unavailable'];

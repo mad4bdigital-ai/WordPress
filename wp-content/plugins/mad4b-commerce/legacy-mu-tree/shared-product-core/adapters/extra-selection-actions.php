@@ -43,7 +43,16 @@ function shared_product_direct_extra_quote($parent_rate_id,$extra_tour_id,$audie
   :(string)get_post_meta($extra_tour_id,'tour_price_unit',true);
  if(!in_array($unit,['per_person','per_trip','per_day','per_room','per_vehicle','per_cabin'],true))return new WP_Error('tour_price_unit_missing');
  if($audience==='egyptians'){$price=get_post_meta($extra_tour_id,'egyptians_start_price',true);$currency=get_post_meta($extra_tour_id,'tour_egyptians_currency',true);}
- elseif($audience==='general'){$price=get_post_meta($extra_tour_id,'start_price',true);$currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)?MAD4B_Component_Selling_Basis_V1::currency((int)$extra_tour_id):get_post_meta($extra_tour_id,'tour_base_currency',true);}
+ elseif($audience==='general'){
+  $price=null;$currency=null;
+  if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+   $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$extra_tour_id,0);
+   if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+    $price=(float)$mapped['selling_amount'];$currency=$mapped['selling_currency'];
+   }
+  }
+  if($price===null){$price=get_post_meta($extra_tour_id,'start_price',true);$currency=class_exists('MAD4B_Component_Selling_Basis_V1',false)?MAD4B_Component_Selling_Basis_V1::currency((int)$extra_tour_id):get_post_meta($extra_tour_id,'tour_base_currency',true);}
+ }
  else return new WP_Error('invalid_audience');
  if(!is_scalar($price)||!is_numeric($price)||(float)$price<0||!is_string($currency)||!preg_match('/^[A-Z]{3}$/D',$currency))return new WP_Error('extra_direct_price_unavailable');
  $result=shared_product_unit_extended_amount($price,$unit,$quantities);if(is_wp_error($result))return $result;

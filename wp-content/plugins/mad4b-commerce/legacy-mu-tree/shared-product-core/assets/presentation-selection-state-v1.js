@@ -51,9 +51,50 @@
   for(const key of ['property_id','package_term_id'])delete visual[key];
   return true;
  }
+ const extrasParam='mad4b_extras';
+ function syncExtrasUrl(){
+  try{
+   const url=new URL(location.href);
+   const list=[...extras].sort();
+   if(list.length)url.searchParams.set(extrasParam,list.join(','));
+   else url.searchParams.delete(extrasParam);
+   const next=url.pathname+url.search+url.hash;
+   if(next!==location.pathname+location.search+location.hash)
+    history.replaceState(history.state,'',next);
+  }catch(_){}
+ }
+ function restoreExtrasFromUrl(){
+  try{
+   const raw=new URL(location.href).searchParams.get(extrasParam)||'';
+   if(!raw)return;
+   let restored=false;
+   for(const part of raw.split(',')){
+    const candidate=id(part.trim());
+    if(candidate&&allowedExtras.has(candidate)&&!extras.has(candidate)){
+     extras.add(candidate);
+     restored=true;
+    }
+   }
+   if(restored){
+    const broadcast=()=>{
+     for(const option of extras){
+      document.dispatchEvent(new CustomEvent('shared-extra-selection-change',{
+       detail:{tourId,extraTourId:Number(option),selected:true,source:'presentation-selection-restore'}
+      }));
+     }
+     notify('extra','presentation-selection-restore');
+    };
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',broadcast,{once:true});
+    else setTimeout(broadcast,0);
+   }
+  }catch(_){}
+ }
+ restoreExtrasFromUrl();
  function setExtra(option,selected,source){
   if(!allowedExtras.has(option)||extras.has(option)===selected)return;
-  selected?extras.add(option):extras.delete(option);notify('extra',source);
+  selected?extras.add(option):extras.delete(option);
+  syncExtrasUrl();
+  notify('extra',source);
  }
  document.addEventListener('booking-option-selection-change',event=>{
   const d=event.detail||{},rate=knownRate(d.contextId),option=id(d.optionId);

@@ -50,9 +50,18 @@ function pricing_post_currency_display($id,$target=null){
 add_shortcode('pricing_currency_price',static function($atts){$a=shortcode_atts(['id'=>0],$atts);return pricing_post_currency_display(absint($a['id'])?:get_the_ID());});
 add_filter('pricing_post_quote', static function($quote,$post) {
  if ($quote!==null || $post->post_type!=='transportations')return $quote;
- $currency=get_post_meta($post->ID,'trans_base_currency',true);
- $regular=get_post_meta($post->ID,'trans_start_price',true);
- $sale=(string)get_post_meta($post->ID,'trans_is_on_sale',true)==='1'?get_post_meta($post->ID,'trans_sale_start_price',true):null;
+ $currency=null;$regular=null;$sale=null;
+ if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+  $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$post->ID,0);
+  if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+   $regular=(float)$mapped['selling_amount'];$currency=$mapped['selling_currency'];
+  }
+ }
+ if($regular===null){
+  $currency=get_post_meta($post->ID,'trans_base_currency',true);
+  $regular=get_post_meta($post->ID,'trans_start_price',true);
+  $sale=(string)get_post_meta($post->ID,'trans_is_on_sale',true)==='1'?get_post_meta($post->ID,'trans_sale_start_price',true):null;
+ }
  if(!preg_match('/^[A-Z]{3}$/',(string)$currency)||!is_numeric($regular)||(float)$regular<=0)return null;
  return ['currency'=>$currency,'regular'=>$regular,'sale'=>$sale];
 },10,2);

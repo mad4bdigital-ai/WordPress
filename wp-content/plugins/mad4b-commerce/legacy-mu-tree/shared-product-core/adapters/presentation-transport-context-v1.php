@@ -9,6 +9,7 @@
 defined('ABSPATH') || exit;
 if (function_exists('wp_get_environment_type') && (defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED)
  && defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED) {
+if (class_exists('Shared_Product_Presentation_Transport_Context_v1', false)) { return; }
 final class Shared_Product_Presentation_Transport_Context_v1 {
  private const VERSION='1.0.0';
  private const CATEGORY=[
