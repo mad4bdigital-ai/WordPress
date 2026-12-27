@@ -13,18 +13,22 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
  private const CATEGORY=[
   'vehicles'=>['slot'=>'tour.transport.vehicles','source'=>'vehicles_transport_services',
     'enabled'=>'tour_vehicles_transport_status','mode_term'=>568,
-    'query_id'=>(int)apply_filters('mad4b_transport_ctx_query_id', 0, 'vehicles'),'provider_id'=>'tours_related_transportations_vehicles',
+    'query_id'=>0,'provider_id'=>'tours_related_transportations_vehicles',
     'widget_id'=>'65f7ea2'],
   'train'=>['slot'=>'tour.transport.train','source'=>'train_transport_services',
     'enabled'=>'tour_train_transport_status','mode_term'=>578,
-    'query_id'=>(int)apply_filters('mad4b_transport_ctx_query_id', 0, 'train'),'provider_id'=>'tours_related_transportations_train',
+    'query_id'=>0,'provider_id'=>'tours_related_transportations_train',
     'widget_id'=>'b86dac4'],
   'air'=>['slot'=>'tour.transport.air','source'=>'air_transport_services',
     'enabled'=>'tour_air_transport_status','mode_term'=>594,
-    'query_id'=>(int)apply_filters('mad4b_transport_ctx_query_id', 0, 'air'),'provider_id'=>'tours_related_transportations_air',
+    'query_id'=>0,'provider_id'=>'tours_related_transportations_air',
     'widget_id'=>'cc64ad7'],
  ];
- public static function categories():array {return self::CATEGORY;}
+ public static function categories():array {
+  $out=self::CATEGORY;
+  foreach($out as $k=>$v){$out[$k]['query_id']=(int)apply_filters('mad4b_transport_ctx_query_id',0,$k);}
+  return $out;
+ }
  public static function binding(string $category):array {
   if(!isset(self::CATEGORY[$category]))return ['ok'=>false,'code'=>'UNKNOWN_PRESENTATION_TRANSPORT_SLOT'];
   static $cache=[];
@@ -75,7 +79,7 @@ final class Shared_Product_Presentation_Transport_Context_v1 {
   if($matching!==1)return ['ok'=>false,'code'=>'NATIVE_TRANSPORT_CONDITIONAL_BRANCH_MISMATCH'];
   $cache[$category]=['ok'=>true,'code'=>'NATIVE_TRANSPORT_BINDING_VERIFIED',
     'slot'=>$c['slot'],'category'=>$category,'template_id'=>(int)apply_filters('mad4b_transport_ctx_template_id', 0),
-    'listing_id'=>(int)apply_filters('mad4b_transport_ctx_listing_id', 0),'widget_id'=>$c['widget_id'],'query_id'=>$c['query_id'],
+    'listing_id'=>(int)apply_filters('mad4b_transport_ctx_listing_id', 0),'widget_id'=>$c['widget_id'],'query_id'=>(int)apply_filters('mad4b_transport_ctx_query_id',0,$category),
     'provider_id'=>'jet-engine/'.$c['provider_id'],'taxonomy'=>'transportation-types',
     'mode_term_id'=>$c['mode_term'],'read_only'=>true];
   return $cache[$category];
