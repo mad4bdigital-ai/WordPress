@@ -21,8 +21,6 @@ final class MAD4B_Package_Ops_Control_V1 {
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
   add_action('package_levels_edit_form_fields', [self::class, 'render_package_level_markup_fields'], 20);
   add_action('edited_package_levels', [self::class, 'save_package_level_markup_fields'], 20);
-  add_action('admin_footer-post.php', [self::class, 'render_editor_overnight_gate']);
-  add_action('admin_footer-post-new.php', [self::class, 'render_editor_overnight_gate']);
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
@@ -52,7 +50,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -739,17 +737,6 @@ final class MAD4B_Package_Ops_Control_V1 {
    } else { $unresolved++; }
   }
   return ['dry_run'=>$dry_run,'wpml_synced'=>$wpml_synced,'heuristic_filled'=>$heuristic_filled,'unresolved'=>$unresolved];
- }
- public static function render_editor_overnight_gate(): void {
-  $scr = function_exists('get_current_screen') ? get_current_screen() : null;
-  if (!$scr || $scr->post_type !== 'tours-and-activities') return;
-  $elig = self::overnight_eligible_tour_types();
-  $terms = get_terms(['taxonomy'=>'tour-types','hide_empty'=>false]);
-  $elig_ids = [];
-  if (!is_wp_error($terms)) {
-   foreach ($terms as $t) { if (in_array($t->slug, $elig, true)) $elig_ids[] = (int)$t->term_id; }
-  }
-  echo '<script>(function(){const E=' . wp_json_encode($elig_ids) . ';function sync(){const box=document.querySelector("#tour-typeschecklist,#taxonomy-tour-types");if(!box)return;const checked=[...box.querySelectorAll("input[type=checkbox]:checked")].map(i=>Number(i.value));const show=checked.length===0||checked.some(v=>E.includes(v));document.querySelectorAll("[data-field-name=\"mad4b_overnight_kind\"],[data-field-name=\"mad4b_overnight_destination\"],.cx-control-mad4b_overnight_kind,.cx-control-mad4b_overnight_destination").forEach(el=>{el.style.display=show?"":"none";});}document.addEventListener("change",e=>{if(e.target&&e.target.closest&&e.target.closest("#tour-typeschecklist,#taxonomy-tour-types"))sync();});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sync);else sync();setTimeout(sync,800);})();</script>';
  }
 }
 }
