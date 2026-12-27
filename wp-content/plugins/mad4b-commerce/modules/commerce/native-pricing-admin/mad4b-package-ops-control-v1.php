@@ -11,29 +11,16 @@ final class MAD4B_Package_Ops_Control_V1 {
  public const REST_NS = 'mad4b-pricing/v1';
  public const DIM_OPTION = 'mad4b_dynamic_dimension_markup_v1';
  public const DIM_BAK = 'mad4b_dynamic_dimension_markup_v1_bak_20261227';
+ public const FORMULA_OPT = 'mad4b_pricing_formula_config_v1';
 
  public static function boot(): void {
   add_action('rest_api_init', [self::class, 'register_rest_routes']);
-  add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
+  add_action('admin_menu', [self::class, 'register_admin_page'], 99);
+  add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
- }
-
- public static function register_abilities(): void {
-  if (!function_exists('wp_register_ability')) return;
-  wp_register_ability('mad4b/package-ops-status', [
-   'label' => 'MAD4B Package Ops Status',
-   'description' => 'Read-only package ops status with dry_run preview semantics.',
-   'permission_callback' => static fn(): bool => current_user_can('manage_options'),
-   'execute_callback' => static function($input = []): array {
-    $args = is_array($input) ? $input : [];
-    $out = self::status();
-    $out['dry_run'] = array_key_exists('dry_run', $args) ? (bool) $args['dry_run'] : true;
-    return $out;
-   },
-  ]);
  }
 
  public static function register_rest_routes(): void {
@@ -46,11 +33,14 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
   ]);
+  register_rest_route(self::REST_NS, '/ops/formulas', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_formulas(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_formulas((array)$q->get_json_params()),200)]]);
+  register_rest_route(self::REST_NS, '/ops/property/resolve-cost', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_property_cost_smart((int)$q->get_param('property_id'),(string)($q->get_param('occupancy')?:'double'),(string)($q->get_param('season_key')?:'')),200)]);
+  register_rest_route(self::REST_NS, '/ops/tour-rate/pricing-mode', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::preview_or_apply_rate_auto_components((int)$q->get_param('rate_id'),(string)($q->get_param('mode')?:''),filter_var($q->get_param('apply'),FILTER_VALIDATE_BOOLEAN)),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -65,6 +55,10 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['name'=>'mad4b_ops_alerts','description'=>'Read control-plane alerts for package_rules fallback, rate properties missing cost, and out-of-sync alternatives.','method'=>'GET','endpoint'=>"$ns/ops/alerts",'inputSchema'=>['type'=>'object','properties'=>['tour_id'=>['type'=>'integer']]]],
    ['name'=>'mad4b_ops_charm_pricing','description'=>'Read global/custom/per-tour charm pricing policy with automatic rate inheritance and live parity check.','method'=>'GET','endpoint'=>"$ns/ops/charm-pricing",'inputSchema'=>['type'=>'object','properties'=>['tour_id'=>['type'=>'integer']]]],
    ['name'=>'mad4b_ops_save_charm_pricing','description'=>'Update global charm pricing settings, custom rules, or per-tour override (inherit|off|mode).','method'=>'POST','endpoint'=>"$ns/ops/charm-pricing",'inputSchema'=>['type'=>'object','properties'=>['enabled'=>['type'=>'boolean'],'mode'=>['type'=>'string'],'egp_step'=>['type'=>'integer'],'respect_min_floor'=>['type'=>'boolean'],'custom_rules'=>['type'=>'array'],'tour_id'=>['type'=>'integer'],'tour_override'=>['type'=>'string']]]],
+   ['name'=>'mad4b_ops_get_formulas','description'=>'Read DB-backed pricing formulas.','method'=>'GET','endpoint'=>"$ns/ops/formulas",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_save_formulas','description'=>'Save DB-backed pricing formulas.','method'=>'POST','endpoint'=>"$ns/ops/formulas",'inputSchema'=>['type'=>'object','properties'=>['hotel_delta_tax_mode'=>['type'=>'string'],'hotel_delta_nights_mode'=>['type'=>'string'],'hotel_delta_markup_source'=>['type'=>'string'],'tour_rate_pricing_mode'=>['type'=>'string']]]],
+   ['name'=>'mad4b_ops_resolve_property_cost','description'=>'Resolve property cost (units->seasonal->native base).','method'=>'POST','endpoint'=>"$ns/ops/property/resolve-cost",'inputSchema'=>['type'=>'object','required'=>['property_id'],'properties'=>['property_id'=>['type'=>'integer'],'occupancy'=>['type'=>'string']]]],
+   ['name'=>'mad4b_ops_rate_pricing_mode','description'=>'Inspect/override manual vs auto_components tour-rate mode.','method'=>'POST','endpoint'=>"$ns/ops/tour-rate/pricing-mode",'inputSchema'=>['type'=>'object','required'=>['rate_id'],'properties'=>['rate_id'=>['type'=>'integer'],'mode'=>['type'=>'string'],'apply'=>['type'=>'boolean']]]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
  }
@@ -82,6 +76,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    'package_rules_count'=>count($pr),'package_rules_enabled_count'=>count($en),
    'manual_fallback_active'=>count($en)===0,'occupancy_policy'=>$occ,
    'charm_pricing'=>self::get_charm_pricing(0)['global']??null,
+   'formulas'=>self::get_formulas(),
    'mcp_tools_count'=>count(apply_filters('mad4b_pricing_ops_mcp_tools',[])),
   ];
  }
@@ -213,8 +208,13 @@ final class MAD4B_Package_Ops_Control_V1 {
     foreach ((array)($row['before_ids'] ?? []) as $pid) {
      $sc = get_post_meta((int)$pid,'property_double_cost',true);
      $ss = get_post_meta((int)$pid,'property_start_cost',true);
-     if ($sc === '' && $ss === '') {
-      $alerts[] = ['code'=>'rate_property_missing_cost','severity'=>'warning','tour_id'=>(int)$tid,'rate_id'=>(int)$row['rate_id'],'property_id'=>(int)$pid,'title'=>get_the_title((int)$pid)];
+     $pt=wp_get_object_terms((int)$pid,'property-types',['fields'=>'slugs']);
+     if(!is_wp_error($pt)&&array_intersect(array_map('strtolower',(array)$pt),['cruise','nile-cruise','dahabiya','boat','vessel'])){
+      $alerts[]=['code'=>'stage_category_mismatch','priority'=>'high','severity'=>'warning','blocks_display'=>false,'tour_id'=>(int)$tid,'rate_id'=>(int)$row['rate_id'],'property_id'=>(int)$pid,'title'=>get_the_title((int)$pid)];
+     }
+     $rc=self::resolve_property_cost_smart((int)$pid,'double');
+     if(empty($rc['available'])){
+      $alerts[]=['code'=>'displayed_item_missing_cost','priority'=>'high','severity'=>'warning','blocks_display'=>false,'tour_id'=>(int)$tid,'rate_id'=>(int)$row['rate_id'],'property_id'=>(int)$pid,'title'=>get_the_title((int)$pid)];
      }
     }
    }
@@ -364,6 +364,120 @@ final class MAD4B_Package_Ops_Control_V1 {
   return ['status'=>'ok','tour_id'=>$tour_id,'rate_id'=>$rate_id,'currency'=>$cur,'fx_usd_to_target'=>$fx,'nights'=>$nights,'adults'=>$adults,'items'=>$items];
  }
 
+ public static function get_formulas(): array {
+  $def=['schema'=>'mad4b.pricing-formula-config.v1','hotel_delta_tax_mode'=>'pre_tax','hotel_delta_nights_mode'=>'first_stage','hotel_delta_markup_source'=>'dynamic_dimension','hotel_delta_custom_markup_percent'=>20.0,'hotel_delta_include_base_zero'=>true,'tour_rate_pricing_mode'=>'manual','property_cost_resolution_chain'=>['units_rooms_cabins','seasonal_costs','native_base_meta_cost']];
+  $cur=get_option(self::FORMULA_OPT,[]);
+  return is_array($cur)?array_merge($def,$cur):$def;
+ }
+ public static function save_formulas(array $in): array {
+  $c=self::get_formulas();
+  foreach(['hotel_delta_tax_mode'=>['pre_tax','post_tax'],'hotel_delta_nights_mode'=>['first_stage','sum_matching_city_stages','explicit'],'hotel_delta_markup_source'=>['dynamic_dimension','custom_percent'],'tour_rate_pricing_mode'=>['manual','auto_components']] as $k=>$ok){
+   if(isset($in[$k])&&in_array($in[$k],$ok,true))$c[$k]=$in[$k];
+  }
+  if(isset($in['hotel_delta_custom_markup_percent'])&&is_numeric($in['hotel_delta_custom_markup_percent']))$c['hotel_delta_custom_markup_percent']=max(0.0,min(300.0,(float)$in['hotel_delta_custom_markup_percent']));
+  if(isset($in['property_cost_resolution_chain'])&&is_array($in['property_cost_resolution_chain'])&&$in['property_cost_resolution_chain'])$c['property_cost_resolution_chain']=array_values($in['property_cost_resolution_chain']);
+  update_option(self::FORMULA_OPT,$c,false);
+  return $c;
+ }
+ public static function resolve_property_cost_smart(int $pid,string $occ='double',string $season=''): array {
+  $occ=in_array($occ,['single','double','triple'],true)?$occ:'double';
+  $cur=strtoupper((string)get_post_meta($pid,'property_cost_currency',true))?:'USD';
+  $u=get_post_meta($pid,'property_room_units',true);
+  if(is_array($u)&&$u){foreach($u as $r){$a=(float)($r[$occ.'_cost']??($r['cost']??0));if($a>0)return['available'=>true,'property_id'=>$pid,'tier_used'=>'units_rooms_cabins','amount'=>$a,'currency'=>$cur,'occupancy'=>$occ,'fallback_applied'=>false];}}
+  $s=get_post_meta($pid,'property_seasonal_costs',true);
+  if(is_array($s)&&$s){foreach($s as $r){if($season!==''&&strtolower((string)($r['season_key']??''))!==strtolower($season))continue;$a=(float)($r[$occ.'_cost']??($r[$occ]??0));if($a>0)return['available'=>true,'property_id'=>$pid,'tier_used'=>'seasonal_costs','season_key'=>(string)($r['season_key']??''),'board_type'=>(string)($r['board_type']??''),'amount'=>$a,'currency'=>strtoupper((string)($r['currency']??$cur))?:$cur,'occupancy'=>$occ,'fallback_applied'=>true];}}
+  $b=(float)get_post_meta($pid,'property_'.$occ.'_cost',true);if($b<=0)$b=(float)get_post_meta($pid,'property_start_cost',true);
+  if($b>0)return['available'=>true,'property_id'=>$pid,'tier_used'=>'native_base_meta_cost','amount'=>$b,'currency'=>$cur,'occupancy'=>$occ,'fallback_applied'=>true];
+  return['available'=>false,'property_id'=>$pid,'tier_used'=>null,'amount'=>null,'currency'=>$cur,'occupancy'=>$occ,'fallback_applied'=>false];
+ }
+ public static function preview_or_apply_rate_auto_components(int $rid,string $mode='',bool $apply=false): array|WP_Error {
+  if($rid<1||get_post_type($rid)!=='tour-rates')return new WP_Error('invalid_rate_id','Invalid rate ID',['status'=>422]);
+  if($mode!==''&&in_array($mode,['inherit','manual','auto_components'],true))update_post_meta($rid,'_mad4b_tour_rate_pricing_mode_v1',$mode);
+  $ovr=(string)get_post_meta($rid,'_mad4b_tour_rate_pricing_mode_v1',true)?:'inherit';
+  $f=self::get_formulas();$eff=$ovr==='inherit'?(string)$f['tour_rate_pricing_mode']:$ovr;
+  $tid=(int)get_post_meta($rid,'related_tour_id',true);$props=(array)get_post_meta($rid,'related_properties_id',true);$bpid=(int)($props[0]??0);
+  $plan=$tid>0?get_post_meta($tid,'_mad4b_package_accommodation_source_plan_v1',true):[];$un=0;
+  foreach((array)($plan['stages']??[]) as $st)if(($st['price_status']??'')==='unpriced')$un++;
+  return['rate_id'=>$rid,'tour_id'=>$tid,'override'=>$ovr,'effective_mode'=>$eff,'current_prices'=>['single'=>(float)get_post_meta($rid,'single_price',true),'double'=>(float)get_post_meta($rid,'double_price',true),'triple'=>(float)get_post_meta($rid,'triple_price',true)],'base_property_cost'=>$bpid>0?self::resolve_property_cost_smart($bpid,'double'):null,'cruise_stage_property_ids'=>get_post_meta($rid,'_mad4b_cruise_stage_property_ids_v1',true)?:[],'unpriced_stages_count'=>$un,'applied'=>false,'apply_blocked_reason'=>($apply&&$eff==='auto_components'&&$un>0)?'incomplete_component_costs':null];
+ }
+ public static function register_admin_page(): void {add_submenu_page('edit.php?post_type=tours-and-activities','Pricing Formulas','Pricing Formulas','manage_options','mad4b-pricing-formulas',[self::class,'render_admin_page']);}
+ public static function render_admin_page(): void {
+  if(!current_user_can('manage_options'))return;
+  if($_SERVER['REQUEST_METHOD']==='POST'&&check_admin_referer('mad4b_formulas_save')){self::save_formulas(['hotel_delta_tax_mode'=>sanitize_key($_POST['hotel_delta_tax_mode']??'pre_tax'),'hotel_delta_nights_mode'=>sanitize_key($_POST['hotel_delta_nights_mode']??'first_stage'),'hotel_delta_markup_source'=>sanitize_key($_POST['hotel_delta_markup_source']??'dynamic_dimension'),'hotel_delta_custom_markup_percent'=>(float)($_POST['hotel_delta_custom_markup_percent']??20),'tour_rate_pricing_mode'=>sanitize_key($_POST['tour_rate_pricing_mode']??'manual')]);echo '<div class="notice notice-success"><p>Saved.</p></div>';}
+  $f=self::get_formulas();echo '<div class="wrap"><h1>Pricing Formulas &amp; Modes</h1><form method="post">';wp_nonce_field('mad4b_formulas_save');
+  echo '<table class="form-table"><tr><th>Tax Mode</th><td><select name="hotel_delta_tax_mode"><option value="pre_tax" '.selected($f['hotel_delta_tax_mode'],'pre_tax',false).'>Pre-tax</option><option value="post_tax" '.selected($f['hotel_delta_tax_mode'],'post_tax',false).'>Post-tax</option></select></td></tr>';
+  echo '<tr><th>Nights Mode</th><td><select name="hotel_delta_nights_mode"><option value="first_stage" '.selected($f['hotel_delta_nights_mode'],'first_stage',false).'>First stage</option><option value="sum_matching_city_stages" '.selected($f['hotel_delta_nights_mode'],'sum_matching_city_stages',false).'>Sum matching city stages</option></select></td></tr>';
+  echo '<tr><th>Markup Source</th><td><select name="hotel_delta_markup_source"><option value="dynamic_dimension" '.selected($f['hotel_delta_markup_source'],'dynamic_dimension',false).'>Dynamic dimension</option><option value="custom_percent" '.selected($f['hotel_delta_markup_source'],'custom_percent',false).'>Custom %</option></select></td></tr>';
+  echo '<tr><th>Custom Markup %</th><td><input type="number" step="0.1" name="hotel_delta_custom_markup_percent" value="'.esc_attr((string)$f['hotel_delta_custom_markup_percent']).'"></td></tr>';
+  echo '<tr><th>Tour Rate Mode</th><td><select name="tour_rate_pricing_mode"><option value="manual" '.selected($f['tour_rate_pricing_mode'],'manual',false).'>Manual</option><option value="auto_components" '.selected($f['tour_rate_pricing_mode'],'auto_components',false).'>Auto components</option></select></td></tr>';
+  echo '<tr><th>Property Fallback</th><td><code>'.esc_html(implode(' -> ',(array)$f['property_cost_resolution_chain'])).'</code></td></tr></table><p class="submit"><button class="button button-primary">Save</button></p></form></div>';
+ }
+ public static function is_cruise_property(int $pid): bool {
+  if ($pid < 1 || get_post_type($pid) !== 'properties') return false;
+  $pt = wp_get_object_terms($pid, 'property-types', ['fields'=>'slugs']);
+  return !is_wp_error($pt) && (bool)array_intersect(array_map('strtolower',(array)$pt), ['cruise','nile-cruise','dahabiya','boat','vessel']);
+ }
+
+ public static function tour_itinerary_context(int $tour_id): array {
+  $has_hotel = false; $has_cruise = false;
+  if ($tour_id > 0) {
+   $plan = get_post_meta($tour_id, '_mad4b_package_accommodation_source_plan_v1', true);
+   foreach ((array)($plan['stages'] ?? []) as $st) {
+    $k = strtolower((string)($st['lodging_kind'] ?? ''));
+    if (in_array($k, ['hotel','resort','lodge','camp'], true)) $has_hotel = true;
+    if (in_array($k, ['cruise','nile_cruise','dahabiya','boat','vessel'], true)) $has_cruise = true;
+   }
+  }
+  $mode = ($has_hotel && $has_cruise) ? 'mixed' : ($has_cruise ? 'cruise_only' : ($has_hotel ? 'hotel_only' : 'unknown'));
+  return ['tour_id'=>$tour_id,'mode'=>$mode,'has_hotel_stage'=>$has_hotel,'has_cruise_stage'=>$has_cruise];
+ }
+
+ public static function sanitize_rate_properties_split(int $rid, $meta_value, ?array $ctx_override = null): array {
+  $tour_id = (int)get_post_meta($rid, 'related_tour_id', true);
+  $ctx = $ctx_override ?: self::tour_itinerary_context($tour_id);
+  $arr = is_array($meta_value) ? $meta_value : (is_string($meta_value)&&$meta_value!=='' ? (array)(maybe_unserialize($meta_value)?:explode(',',$meta_value)) : []);
+  $ids = array_values(array_unique(array_filter(array_map('intval', $arr), static fn($i):bool => $i > 0)));
+  $kept = []; $routed_cruises = []; $rejected = [];
+  foreach ($ids as $pid) {
+   if (get_post_type($pid) !== 'properties' || get_post_status($pid) !== 'publish') { $rejected[] = $pid; continue; }
+   $is_cr = self::is_cruise_property($pid);
+   // Itinerary-aware rule:
+   // - cruise_only or unknown: KEEP cruises inside related_properties_id
+   // - mixed or hotel_only: KEEP hotels inside related_properties_id, ROUTE cruises to cruise stage meta
+   if ($is_cr && in_array($ctx['mode'], ['mixed','hotel_only'], true)) {
+    $routed_cruises[] = $pid;
+    continue;
+   }
+   $kept[] = $pid;
+  }
+  return ['itinerary_context'=>$ctx,'hotels'=>$kept,'cruises'=>$routed_cruises,'rejected'=>$rejected];
+ }
+
+ public static function guard_related_properties_meta($check, $object_id, $meta_key, $meta_value) {
+  static $busy = false;
+  if ($busy || $meta_key !== 'related_properties_id') return $check;
+  $rid = (int)$object_id;
+  if ($rid < 1 || get_post_type($rid) !== 'tour-rates') return $check;
+  $split = self::sanitize_rate_properties_split($rid, $meta_value);
+  if (!$split['cruises'] && !$split['rejected']) return $check;
+  $busy = true;
+  if ($split['cruises']) {
+   $prev = get_post_meta($rid, '_mad4b_cruise_stage_property_ids_v1', true);
+   $prev_ids = is_array($prev) ? array_map('intval', $prev) : [];
+   $merged = array_values(array_unique(array_merge($prev_ids, $split['cruises'])));
+   update_post_meta($rid, '_mad4b_cruise_stage_property_ids_v1', array_map('strval', $merged));
+  }
+  update_post_meta($rid, 'related_properties_id', array_map('strval', $split['hotels']));
+  update_post_meta($rid, '_mad4b_related_properties_guard_log_v1', [
+   'at'=>gmdate('c'),
+   'routed_to_cruise'=>$split['cruises'],
+   'rejected_non_publish'=>$split['rejected'],
+   'kept_hotels'=>$split['hotels'],
+  ]);
+  $busy = false;
+  return true; // short-circuit original write since sanitized array was persisted
+ }
+
  public static function rest_save_package_rules(WP_REST_Request $q): WP_REST_Response {
   $r = $q->get_param('rules'); if (!is_array($r)) return new WP_REST_Response(['error'=>'rules array required'],422);
   $res = self::save_package_rules($r);
@@ -381,6 +495,10 @@ final class MAD4B_Package_Ops_Control_V1 {
   $j=JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES;
   if ($s==='status'){WP_CLI::line(wp_json_encode(self::status(),$j));return;}
   if ($s==='alerts'){WP_CLI::line(wp_json_encode(self::alerts((int)($assoc['tour']??0)),$j));return;}
+  if ($s==='formulas'){if($a==='set'){WP_CLI::line(wp_json_encode(self::save_formulas($assoc),$j));return;}WP_CLI::line(wp_json_encode(self::get_formulas(),$j));return;}
+  if ($s==='property-cost'){WP_CLI::line(wp_json_encode(self::resolve_property_cost_smart((int)($assoc['property']??0),(string)($assoc['occupancy']??'double'),(string)($assoc['season']??'')),$j));return;}
+  if ($s==='rate-mode'){$r=self::preview_or_apply_rate_auto_components((int)($assoc['rate']??0),(string)($assoc['mode']??''),!empty($assoc['apply']));if(is_wp_error($r))WP_CLI::error($r->get_error_message());WP_CLI::line(wp_json_encode($r,$j));return;}
+
   if ($s==='charm-pricing'){
    if ($a==='set'){
     $in=[];

@@ -150,7 +150,6 @@
  }
  function showTierHint(row,form,key){
   clearTierHint(row.closest('.jet-listing-grid__item')||document);
-  if(typeof document.createElement!=='function')return;
   const hint=document.createElement('div');
   hint.className='mad4b-tier-date-hint';
   hint.setAttribute('role','status');
@@ -625,6 +624,7 @@
      const adjSub=baseSub+sumHotelDelta;
      const adjTax=Number((adjSub*taxRate).toFixed(2));
      const adjTot=Number((adjSub+adjTax).toFixed(2));
+     if(baseSub>0)label.textContent=amount(adjTot,data.currency);
      values.push(
        ['subtotal',labels[0],adjSub],
        ['tax',String(wooTax.label||'Tax'),adjTax],
