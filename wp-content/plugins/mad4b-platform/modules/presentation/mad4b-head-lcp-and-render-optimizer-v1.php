@@ -1468,6 +1468,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     $target = ['pos' => $pos, 'len' => strlen($tag), 'tag' => $tag, 'href' => html_entity_decode($hm[1], ENT_QUOTES, 'UTF-8')];
                     break;
                 }
+                if (preg_match('/\bid=["\']jet-search-css["\']/i', $tag) && preg_match('/\bhref=["\']([^"\']+)["\']/i', $tag, $hm)) {
+                    $target = ['pos' => $pos, 'len' => strlen($tag), 'tag' => $tag, 'href' => html_entity_decode($hm[1], ENT_QUOTES, 'UTF-8'), 'fallback_plugin' => true];
+                    break;
+                }
             }
             if ($target === null) {
                 return $html;
@@ -1479,7 +1483,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $rel = substr($up, strlen($content_path));
             $file = $content_dir . $rel;
             if (!is_file($file) || !is_readable($file)) {
-                return $html;
+                $fb = (defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR : $content_dir . '/plugins') . '/jet-search/assets/css/jet-search.css';
+                if (!empty($target['fallback_plugin']) && is_file($fb) && is_readable($fb)) {
+                    $file = $fb;
+                } else {
+                    return $html;
+                }
             }
             $css = @file_get_contents($file);
             if (!is_string($css) || $css === '') {
@@ -1604,6 +1613,27 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         }
 
         public static function rewrite_local_img_to_webp(string $html): string {
+            // Parity (nginx & hcdn/LiteSpeed): strip unused woocommerce-general-inline-css on non-WooCommerce pages.
+            $is_wc_ctx = (function_exists('is_woocommerce') && is_woocommerce())
+                || (function_exists('is_cart') && is_cart())
+                || (function_exists('is_checkout') && is_checkout())
+                || (function_exists('is_account_page') && is_account_page())
+                || (strpos($html, 'add_to_cart_button') !== false)
+                || (strpos($html, 'wc-block-') !== false)
+                || (strpos($html, 'woocommerce-page') !== false);
+            if (!$is_wc_ctx && strpos($html, 'woocommerce-general-inline-css') !== false) {
+                $html = (string) preg_replace('/<style\b[^>]*\bid=(["\'])woocommerce-general-inline-css\1[^>]*>.*?<\/style>/is', '', $html);
+            }
+            // Parity (nginx & hcdn/LiteSpeed): ensure jet-smart-filters-conditions-initial-js is deferred (HEAD_SYNC_JS = 0).
+            if (strpos($html, 'jet-smart-filters-conditions-initial-js') !== false) {
+                $html = (string) preg_replace_callback(
+                    '/<script\b[^>]*\bid=(["\'])jet-smart-filters-conditions-initial-js\1[^>]*>/i',
+                    static function (array $m): string {
+                        return preg_match('/\s(?:defer|async)\b/i', $m[0]) ? $m[0] : (string) preg_replace('/<script\b/i', '<script defer', $m[0], 1);
+                    },
+                    $html
+                );
+            }
             // Deduplicate competing fetchpriority="high" preloads when a hero poster preload exists.
             if (strpos($html, 'data-mad4b-hero-poster=') !== false && strpos($html, 'data-mad4b-static-lcp="1"') !== false) {
                 $html = (string) preg_replace_callback(
