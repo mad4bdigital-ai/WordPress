@@ -21,6 +21,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
   add_action('package_levels_edit_form_fields', [self::class, 'render_package_level_markup_fields'], 20);
   add_action('edited_package_levels', [self::class, 'save_package_level_markup_fields'], 20);
+  add_action('admin_footer-post.php', [self::class, 'render_editor_overnight_gate']);
+  add_action('admin_footer-post-new.php', [self::class, 'render_editor_overnight_gate']);
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
@@ -504,7 +506,7 @@ final class MAD4B_Package_Ops_Control_V1 {
  public static function register_admin_page(): void {add_submenu_page('edit.php?post_type=tours-and-activities','Pricing Formulas','Pricing Formulas','manage_options','mad4b-pricing-formulas',[self::class,'render_admin_page']);}
  public static function render_admin_page(): void {
   if(!current_user_can('manage_options'))return;
-  if($_SERVER['REQUEST_METHOD']==='POST'&&check_admin_referer('mad4b_formulas_save')){self::save_formulas(['hotel_delta_tax_mode'=>sanitize_key($_POST['hotel_delta_tax_mode']??'pre_tax'),'hotel_delta_nights_mode'=>sanitize_key($_POST['hotel_delta_nights_mode']??'first_stage'),'hotel_delta_markup_source'=>sanitize_key($_POST['hotel_delta_markup_source']??'dynamic_dimension'),'hotel_delta_custom_markup_percent'=>(float)($_POST['hotel_delta_custom_markup_percent']??20),'tour_rate_pricing_mode'=>sanitize_key($_POST['tour_rate_pricing_mode']??'manual')]);echo '<div class="notice notice-success"><p>Saved.</p></div>';}
+  if($_SERVER['REQUEST_METHOD']==='POST'&&check_admin_referer('mad4b_formulas_save')){$et=isset($_POST['mad4b_elig_types'])&&is_array($_POST['mad4b_elig_types'])?array_values(array_map('sanitize_key',wp_unslash($_POST['mad4b_elig_types']))):[];$fc=get_option(self::FORMULA_OPT,[]);$fc['overnight_eligible_tour_types']=$et;update_option(self::FORMULA_OPT,$fc,false);self::save_formulas(['hotel_delta_tax_mode'=>sanitize_key($_POST['hotel_delta_tax_mode']??'pre_tax'),'hotel_delta_nights_mode'=>sanitize_key($_POST['hotel_delta_nights_mode']??'first_stage'),'hotel_delta_markup_source'=>sanitize_key($_POST['hotel_delta_markup_source']??'dynamic_dimension'),'hotel_delta_custom_markup_percent'=>(float)($_POST['hotel_delta_custom_markup_percent']??20),'tour_rate_pricing_mode'=>sanitize_key($_POST['tour_rate_pricing_mode']??'manual')]);echo '<div class="notice notice-success"><p>Saved.</p></div>';}
   $f=self::get_formulas();echo '<div class="wrap"><h1>Pricing Formulas &amp; Modes</h1><form method="post">';wp_nonce_field('mad4b_formulas_save');
   echo '<table class="form-table"><tr><th>Tax Mode</th><td><select name="hotel_delta_tax_mode"><option value="pre_tax" '.selected($f['hotel_delta_tax_mode'],'pre_tax',false).'>Pre-tax</option><option value="post_tax" '.selected($f['hotel_delta_tax_mode'],'post_tax',false).'>Post-tax</option></select></td></tr>';
   echo '<tr><th>Nights Mode</th><td><select name="hotel_delta_nights_mode"><option value="first_stage" '.selected($f['hotel_delta_nights_mode'],'first_stage',false).'>First stage</option><option value="sum_matching_city_stages" '.selected($f['hotel_delta_nights_mode'],'sum_matching_city_stages',false).'>Sum matching city stages</option></select></td></tr>';
@@ -737,6 +739,17 @@ final class MAD4B_Package_Ops_Control_V1 {
    } else { $unresolved++; }
   }
   return ['dry_run'=>$dry_run,'wpml_synced'=>$wpml_synced,'heuristic_filled'=>$heuristic_filled,'unresolved'=>$unresolved];
+ }
+ public static function render_editor_overnight_gate(): void {
+  $scr = function_exists('get_current_screen') ? get_current_screen() : null;
+  if (!$scr || $scr->post_type !== 'tours-and-activities') return;
+  $elig = self::overnight_eligible_tour_types();
+  $terms = get_terms(['taxonomy'=>'tour-types','hide_empty'=>false]);
+  $elig_ids = [];
+  if (!is_wp_error($terms)) {
+   foreach ($terms as $t) { if (in_array($t->slug, $elig, true)) $elig_ids[] = (int)$t->term_id; }
+  }
+  echo '<script>(function(){const E=' . wp_json_encode($elig_ids) . ';function sync(){const box=document.querySelector("#tour-typeschecklist,#taxonomy-tour-types");if(!box)return;const checked=[...box.querySelectorAll("input[type=checkbox]:checked")].map(i=>Number(i.value));const show=checked.length===0||checked.some(v=>E.includes(v));document.querySelectorAll("[data-field-name=\"mad4b_overnight_kind\"],[data-field-name=\"mad4b_overnight_destination\"],.cx-control-mad4b_overnight_kind,.cx-control-mad4b_overnight_destination").forEach(el=>{el.style.display=show?"":"none";});}document.addEventListener("change",e=>{if(e.target&&e.target.closest&&e.target.closest("#tour-typeschecklist,#taxonomy-tour-types"))sync();});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sync);else sync();setTimeout(sync,800);})();</script>';
  }
 }
 }
