@@ -1799,7 +1799,67 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return $cache[$u] !== "" ? ($m[1] . $cache[$u] . $m[3]) : $m[0];
             }, $html) ?? $html;
         }
+        public static function prune_inline_css_by_dom(string $html): string {
+            if ($html === '' || (strpos($html, 'astra-theme-css-inline-css') === false && strpos($html, 'mad4b-atf-elementor-css-v1') === false)) {
+                return $html;
+            }
+            $is_wc_view = (bool) preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-cart|woocommerce-checkout|single-product)\b/i', $html);
+            $body_pos = stripos($html, '<body');
+            $body_html = ($body_pos !== false) ? substr($html, $body_pos) : $html;
+            $ast_dom = [];
+            if (preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $body_html, $am)) {
+                $ast_dom = array_flip(array_unique($am[1]));
+            }
+            $elem_dom = [];
+            if (preg_match_all('/\belementor-(\d+)\b/', $body_html, $em)) {
+                $elem_dom = array_flip(array_unique($em[1]));
+            }
+            return (string) preg_replace_callback(
+                '/<style\b([^>]*\bid=(["\'])(astra-theme-css-inline-css|mad4b-atf-elementor-css-v1)\2[^>]*)>(.*?)<\/style>/is',
+                static function (array $sm) use ($is_wc_view, $ast_dom, $elem_dom): string {
+                    $id = $sm[3];
+                    $css = (string) preg_replace('/\/\*[\s\S]*?\*\//', '', $sm[4]);
+                    if ($id === 'astra-theme-css-inline-css') {
+                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm) use ($is_wc_view, $ast_dom): string {
+                            $sel = trim($rm[1]);
+                            if (!$is_wc_view
+                                && preg_match('/(?:^|,|\s)\.(?:woocommerce|wc-block|wp-block)(?:[a-z0-9_-]|\b)/i', $sel)
+                                && !preg_match('/\.(?:elementor|ast-|site-|e-n-)/i', $sel)) {
+                                return '';
+                            }
+                            if (strpos($sel, 'ast-builder-') !== false && strpos($sel, ',') === false
+                                && preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $sel, $sm2)) {
+                                $any_used = false;
+                                foreach ($sm2[1] as $cls) {
+                                    if (isset($ast_dom[$cls])) { $any_used = true; break; }
+                                }
+                                if (!$any_used) { return ''; }
+                            }
+                            return $rm[0];
+                        }, $css);
+                    } elseif ($id === 'mad4b-atf-elementor-css-v1' && !empty($elem_dom)) {
+                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm) use ($elem_dom): string {
+                            $sel = trim($rm[1]);
+                            if (strpos($sel, ',') === false && preg_match_all('/\.elementor-(\d+)\b/', $sel, $pm2)) {
+                                $any_present = false;
+                                foreach ($pm2[1] as $pid) {
+                                    if (isset($elem_dom[$pid])) { $any_present = true; break; }
+                                }
+                                if (!$any_present) { return ''; }
+                            }
+                            return $rm[0];
+                        }, $css);
+                    }
+                    $css = (string) preg_replace('/\s{2,}/', ' ', $css);
+                    $css = (string) preg_replace('/\s*([{}:;,])\s*/', '$1', $css);
+                    return '<style' . $sm[1] . '>' . str_replace(';}', '}', trim($css)) . '</style>';
+                },
+                $html
+            );
+        }
+
         public static function apply_agentic_and_post_css_safe(string $html): string {
+            $html = self::prune_inline_css_by_dom($html);
             if ($html === '' || stripos($html, '</head>') === false) return $html;
             try {
                 if (method_exists(__CLASS__, 'rewrite_local_img_to_webp')) {
