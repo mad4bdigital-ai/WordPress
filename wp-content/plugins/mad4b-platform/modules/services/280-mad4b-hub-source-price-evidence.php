@@ -72,7 +72,7 @@ final class MAD4B_Hub_Source_Price_Evidence_V1 {
             !is_int($r['source_rate_id']??null) || $r['source_rate_id']<1)return false;
         if(!in_array($r['source_rate_type']??null,
             $type==='tours-and-activities'?['tour-rates']:
-                ($type==='transportations'?['jet_cct_transport_rates']:[]),true))return false;
+                ($type==='transportations'?['transport-rates']:[]),true))return false;
         $prices=$type==='tours-and-activities'?
            ['single_price','double_price','triple_price','egyptians_single_price',
             'egyptians_double_price','egyptians_triple_price','single_sale_price',
