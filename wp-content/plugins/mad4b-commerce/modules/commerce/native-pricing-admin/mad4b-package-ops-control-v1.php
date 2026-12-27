@@ -18,6 +18,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
   add_action('admin_menu', [self::class, 'register_admin_page'], 99);
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
+  add_action('package_levels_edit_form_fields', [self::class, 'render_package_level_markup_fields'], 20);
+  add_action('edited_package_levels', [self::class, 'save_package_level_markup_fields'], 20);
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
@@ -133,23 +135,57 @@ final class MAD4B_Package_Ops_Control_V1 {
   return self::get_package_rules();
  }
 
+ public static function render_package_level_markup_fields(WP_Term $term): void {
+  $en = get_term_meta($term->term_id, '_mad4b_package_markup_enabled', true) === '1';
+  $pct = get_term_meta($term->term_id, '_mad4b_package_markup_percent', true);
+  wp_nonce_field('mad4b_pkg_markup_' . $term->term_id, 'mad4b_pkg_markup_nonce');
+  echo '<tr class="form-field"><th scope="row"><label for="mad4b_pkg_markup_enabled">Optional Tier Markup Override</label></th><td>';
+  echo '<label><input type="checkbox" id="mad4b_pkg_markup_enabled" name="mad4b_pkg_markup_enabled" value="1"' . checked($en, true, false) . ' /> Enable custom markup override for this package level</label>';
+  echo '<p class="description">Optional. When disabled, pricing still differs naturally via properties and transportations assigned to this package level.</p></td></tr>';
+  echo '<tr class="form-field"><th scope="row"><label for="mad4b_pkg_markup_percent">Tier Markup Percent (%)</label></th><td>';
+  echo '<input type="number" step="0.01" min="0" max="300" id="mad4b_pkg_markup_percent" name="mad4b_pkg_markup_percent" value="' . esc_attr((string)$pct) . '" style="width:120px" /> %';
+  echo '<p class="description">Overrides Dynamic Pricing Control Workspace rule for this term when enabled above.</p></td></tr>';
+ }
+
+ public static function save_package_level_markup_fields(int $term_id): void {
+  if (!isset($_POST['mad4b_pkg_markup_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mad4b_pkg_markup_nonce'])), 'mad4b_pkg_markup_' . $term_id)) return;
+  if (!current_user_can('manage_categories')) return;
+  $en = !empty($_POST['mad4b_pkg_markup_enabled']) ? '1' : '0';
+  $pct = isset($_POST['mad4b_pkg_markup_percent']) && $_POST['mad4b_pkg_markup_percent'] !== '' ? max(0.0, min(300.0, (float)$_POST['mad4b_pkg_markup_percent'])) : '';
+  update_term_meta($term_id, '_mad4b_package_markup_enabled', $en);
+  update_term_meta($term_id, '_mad4b_package_markup_percent', $pct === '' ? '' : round($pct, 4));
+ }
+
  public static function resolve_package_markup(int $tour_id, int $rate_id = 0, float $base = 0.0): array {
   $dim = get_option(self::DIM_OPTION, []);
   $pkg = $rate_id > 0 ? (int)get_post_meta($rate_id,'related_package_term_id',true) : 0;
   if ($rate_id > 0 && $base <= 0.0) $base = (float)get_post_meta($rate_id,'double_price',true);
-  $out = ['tour_id'=>$tour_id,'rate_id'=>$rate_id,'package_term_id'=>$pkg,'base_amount'=>round($base,2),'adjusted_amount'=>round($base,2),'increase_percent'=>0.0,'factor_percent'=>100.0,'source'=>'manual_fallback','reason'=>'no_enabled_package_rule'];
-  if (!is_array($dim) || empty($dim['enabled']) || empty($dim['commercial_active'])) { $out['reason'] = 'dynamic_policy_disabled'; return $out; }
-  $rules = is_array($dim['package_rules'] ?? null) ? $dim['package_rules'] : [];
-  if (!$rules) { $out['reason'] = 'package_rules_empty'; return $out; }
   $tids = $pkg > 0 ? [$pkg] : (taxonomy_exists('package_levels') ? wp_get_post_terms($tour_id,'package_levels',['fields'=>'ids']) : []);
-  if (is_wp_error($tids) || !is_array($tids) || !$tids) { $out['reason'] = 'no_package_level_term'; return $out; }
-  $tids = array_map('intval', $tids); $best = null;
+  $tids = (!is_wp_error($tids) && is_array($tids)) ? array_map('intval', $tids) : [];
+  $out = ['tour_id'=>$tour_id,'rate_id'=>$rate_id,'package_term_id'=>$pkg,'base_amount'=>round($base,2),'adjusted_amount'=>round($base,2),'increase_percent'=>0.0,'factor_percent'=>100.0,'source'=>'component_qualified','reason'=>'no_term_markup_override_using_component_tier'];
+  foreach ($tids as $tid) {
+   if (get_term_meta($tid, '_mad4b_package_markup_enabled', true) === '1') {
+    $mp = get_term_meta($tid, '_mad4b_package_markup_percent', true);
+    if (is_numeric($mp)) {
+     $pc = max(0.0, min(300.0, (float)$mp));
+     $out['source']='native_term_meta'; $out['reason']='matched_term_meta_override';
+     $out['matched_term_id']=$tid; $out['increase_percent']=round($pc,4); $out['factor_percent']=round(100.0+$pc,4);
+     if ($base > 0.0) $out['adjusted_amount']=round($base*(1.0+($pc/100.0)),2);
+     return $out;
+    }
+   }
+  }
+  if (!is_array($dim) || empty($dim['enabled']) || empty($dim['commercial_active'])) { $out['reason'] = 'dynamic_policy_disabled_using_component_tier'; return $out; }
+  $rules = is_array($dim['package_rules'] ?? null) ? $dim['package_rules'] : [];
+  if (!$rules) { $out['reason'] = 'package_rules_optional_using_component_tier'; return $out; }
+  if (!$tids) { $out['reason'] = 'no_package_level_term'; return $out; }
+  $best = null;
   foreach ($rules as $r) {
    if (!is_array($r) || empty($r['enabled']) || !in_array((int)($r['term_id']??0),$tids,true)) continue;
    $pr = (int)($r['priority']??0); $pc = (float)($r['increase_percent']??0);
    if ($best===null || $pr>(int)($best['priority']??0) || ($pr===(int)($best['priority']??0) && $pc>(float)($best['increase_percent']??0))) $best = $r;
   }
-  if ($best === null) { $out['reason'] = 'no_matching_enabled_package_rule'; return $out; }
+  if ($best === null) { $out['reason'] = 'no_matching_enabled_package_rule_using_component_tier'; return $out; }
   $pc = max(0.0,(float)($best['increase_percent']??0));
   $out['source']='dynamic_package_rule'; $out['reason']='matched_enabled_rule'; $out['matched_rule']=$best;
   $out['increase_percent']=round($pc,4); $out['factor_percent']=round(100.0+$pc,4);
@@ -193,9 +229,6 @@ final class MAD4B_Package_Ops_Control_V1 {
   $st = self::status();
   if (is_array($st['charm_pricing']??null) && empty($st['charm_pricing']['enabled'])) {
    $alerts[] = ['code'=>'charm_pricing_disabled','severity'=>'info','message'=>'Global charm pricing is disabled; all sources display exact rounded integers.'];
-  }
-  if (!empty($st['manual_fallback_active'])) {
-   $alerts[] = ['code'=>'package_rules_unconfigured','severity'=>'warning','message'=>'No enabled package_rules in mad4b_dynamic_dimension_markup_v1; manual_fallback is active.'];
   }
   $tours = $tour_id > 0 ? [$tour_id] : array_map('intval', (array)get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','numberposts'=>20,'meta_key'=>'_mad4b_package_accommodation_source_plan_v1','fields'=>'ids']));
   foreach ($tours as $tid) {
