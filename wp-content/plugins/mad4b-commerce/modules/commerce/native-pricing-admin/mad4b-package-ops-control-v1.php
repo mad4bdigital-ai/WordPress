@@ -15,6 +15,7 @@ final class MAD4B_Package_Ops_Control_V1 {
 
  public static function boot(): void {
   add_action('rest_api_init', [self::class, 'register_rest_routes']);
+  add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
   add_action('admin_menu', [self::class, 'register_admin_page'], 99);
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
@@ -23,6 +24,21 @@ final class MAD4B_Package_Ops_Control_V1 {
   if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
    WP_CLI::add_command('mad4b-ops', [self::class, 'cli']);
   }
+ }
+
+ public static function register_abilities(): void {
+  if (!function_exists('wp_register_ability')) return;
+  wp_register_ability('mad4b/package-ops-status', [
+   'label' => 'MAD4B Package Ops Status',
+   'description' => 'Read-only package ops status with dry_run preview semantics.',
+   'permission_callback' => static fn(): bool => current_user_can('manage_options'),
+   'execute_callback' => static function($input = []): array {
+    $args = is_array($input) ? $input : [];
+    $out = self::status();
+    $out['dry_run'] = array_key_exists('dry_run', $args) ? (bool) $args['dry_run'] : true;
+    return $out;
+   },
+  ]);
  }
 
  public static function register_rest_routes(): void {
@@ -35,7 +51,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
