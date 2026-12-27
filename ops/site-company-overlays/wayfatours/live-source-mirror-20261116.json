@@ -5,7 +5,7 @@
   "source_relationship": "Tours.dev canonical; Wayfatours explicitly independent production overlay",
   "sources": {
     "Tours.dev/current-media-owner": {
-      "relative_path": "wp-content/mu-plugins/mad4b-universal-media-readiness.php",
+      "relative_path": "wp-content/plugins/mad4b-platform/modules/media/mad4b-universal-media-readiness.php",
       "sha256": "6c9886eba4c26cce45951363bf46e3a78da1db6a6c794a7447d096be72c9b4a5",
       "matched_runtime_source_readback": true
     },
