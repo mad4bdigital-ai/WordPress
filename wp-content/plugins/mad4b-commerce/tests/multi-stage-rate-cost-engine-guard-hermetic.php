@@ -22,7 +22,31 @@ if (strpos($src, 'function audit_registry_alerts') === false
     exit(1);
 }
 
-// Guard 3: Syntax check via token_get_all sanity.
+// Guard 3: Single-snapshot FX conversion & fail-closed blocker for unconvertible mixed currencies.
+foreach (['function load_fx_snapshot', 'function convert_line_amount', 'mixed_currency_converted_public_fx', 'mixed_currency_fx_unavailable', 'fx_conversion_required', 'currency_subtotals'] as $needle) {
+    if (strpos($src, $needle) === false) {
+        fwrite(STDERR, "FAIL: missing FX guard symbol: $needle\n");
+        exit(1);
+    }
+}
+
+// Guard 4: Explicit warning when multi-night stage falls back to non-night property_start_cost.
+foreach (['stage_property_start_cost_fallback_basis_mismatch', 'fallback_non_night_basis'] as $needle) {
+    if (strpos($src, $needle) === false) {
+        fwrite(STDERR, "FAIL: missing fallback basis warning symbol: $needle\n");
+        exit(1);
+    }
+}
+
+// Guard 5: Per-company occupancy preference policy & multi-occupancy tiers (single/double/triple + seasonal).
+foreach (['mad4b_accommodation_occupancy_policy_v1', 'function occupancy_policy', 'function read_property_occupancy_tiers', 'occupancy_options', 'available_occupancies', 'stage_occupancy_fallback_used', 'property_seasonal_costs'] as $needle) {
+    if (strpos($src, $needle) === false) {
+        fwrite(STDERR, "FAIL: missing multi-occupancy guard symbol: $needle\n");
+        exit(1);
+    }
+}
+
+// Guard 6: Syntax check via token_get_all sanity.
 $tokens = token_get_all($src);
 if (count($tokens) < 50) {
     fwrite(STDERR, "FAIL: unexpected token count\n");

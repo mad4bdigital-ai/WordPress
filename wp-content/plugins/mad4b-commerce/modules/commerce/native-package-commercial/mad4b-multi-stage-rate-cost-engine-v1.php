@@ -6,8 +6,10 @@
 defined('ABSPATH') || exit;
 
 final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.2.0';
+    public const OCCUPANCY_POLICY_OPTION = 'mad4b_accommodation_occupancy_policy_v1';
     public const REST_NS = 'mad4b-pricing/v1';
+    private const NIGHT_BASES = ['per_person_night', 'per_room_night'];
 
     public static function boot(): void {
         add_action('rest_api_init', [self::class, 'register_routes']);
@@ -21,6 +23,10 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
                 return current_user_can('manage_options');
             },
             'callback' => [self::class, 'rest_preview'],
+        ]);
+        register_rest_route(self::REST_NS, '/multi-stage-rate-cost/occupancy-policy', [
+            ['methods' => WP_REST_Server::READABLE, 'permission_callback' => static fn(): bool => current_user_can('manage_options'), 'callback' => static fn() => new WP_REST_Response(self::occupancy_policy(), 200)],
+            ['methods' => WP_REST_Server::CREATABLE, 'permission_callback' => static fn(): bool => current_user_can('manage_options'), 'callback' => [self::class, 'rest_save_occupancy_policy']],
         ]);
         register_rest_route(self::REST_NS, '/multi-stage-rate-cost/units', [
             'methods' => WP_REST_Server::READABLE,
@@ -44,6 +50,147 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
         return new WP_REST_Response(self::workspace_units_summary($tour_id), 200);
     }
 
+
+    public static function occupancy_policy(): array {
+        $defaults = [
+            'enabled' => true,
+            'preferred_occupancy' => 'double',
+            'show_available_occupancies' => true,
+            'allowed_occupancies' => ['single', 'double', 'triple'],
+            'fallback_order' => ['double', 'triple', 'single'],
+            'field_map' => [
+                'single' => 'property_single_cost',
+                'double' => 'property_double_cost',
+                'triple' => 'property_triple_cost',
+            ],
+            'seasonal_field' => 'property_seasonal_costs',
+            'property_rate_occupancy_field' => '_mad4b_supplier_sheet_occupancy_v1',
+        ];
+        $saved = get_option(self::OCCUPANCY_POLICY_OPTION, []);
+        if (!is_array($saved)) return $defaults;
+        $allowed_valid = ['single', 'double', 'triple', 'quad'];
+        $allowed = array_values(array_intersect(array_map('strtolower', (array)($saved['allowed_occupancies'] ?? $defaults['allowed_occupancies'])), $allowed_valid));
+        if (!$allowed) $allowed = $defaults['allowed_occupancies'];
+        $pref = strtolower(trim((string)($saved['preferred_occupancy'] ?? $defaults['preferred_occupancy'])));
+        if (!in_array($pref, $allowed, true)) $pref = $allowed[0];
+        $fb = array_values(array_intersect(array_map('strtolower', (array)($saved['fallback_order'] ?? $defaults['fallback_order'])), $allowed));
+        foreach ($allowed as $a) { if (!in_array($a, $fb, true)) $fb[] = $a; }
+        $fmap = is_array($saved['field_map'] ?? null) ? array_merge($defaults['field_map'], $saved['field_map']) : $defaults['field_map'];
+        return [
+            'enabled' => !isset($saved['enabled']) || !empty($saved['enabled']),
+            'preferred_occupancy' => $pref,
+            'show_available_occupancies' => !isset($saved['show_available_occupancies']) || !empty($saved['show_available_occupancies']),
+            'allowed_occupancies' => $allowed,
+            'fallback_order' => $fb,
+            'field_map' => $fmap,
+            'seasonal_field' => is_string($saved['seasonal_field'] ?? null) && $saved['seasonal_field'] !== '' ? $saved['seasonal_field'] : $defaults['seasonal_field'],
+            'property_rate_occupancy_field' => is_string($saved['property_rate_occupancy_field'] ?? null) && $saved['property_rate_occupancy_field'] !== '' ? $saved['property_rate_occupancy_field'] : $defaults['property_rate_occupancy_field'],
+        ];
+    }
+
+    public static function rest_save_occupancy_policy(WP_REST_Request $req): WP_REST_Response {
+        $in = $req->get_json_params();
+        if (!is_array($in)) $in = $req->get_params();
+        $cur = self::occupancy_policy();
+        $next = array_merge($cur, array_intersect_key($in, $cur));
+        update_option(self::OCCUPANCY_POLICY_OPTION, $next, false);
+        return new WP_REST_Response(self::occupancy_policy(), 200);
+    }
+
+    private static function read_property_occupancy_tiers(int $property_id, array $prop_map, array $policy, string $season_key = ''): array {
+        $base = self::read_item_cost($prop_map, $property_id);
+        $tiers = [];
+        $allowed = $policy['allowed_occupancies'];
+        $season_norm = strtolower(trim($season_key));
+        if ($season_norm !== '' && !empty($policy['seasonal_field'])) {
+            $rows = get_post_meta($property_id, $policy['seasonal_field'], true);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    if (!is_array($row)) continue;
+                    $rk = strtolower(trim((string)($row['season_key'] ?? '')));
+                    if ($rk !== $season_norm) continue;
+                    $rcur = strtoupper(trim((string)($row['currency'] ?? $base['currency'])));
+                    $rboard = (string)($row['board_type'] ?? '');
+                    foreach ($allowed as $occ) {
+                        $rk_col = $occ . '_cost';
+                        if (isset($row[$rk_col]) && is_numeric($row[$rk_col]) && (float)$row[$rk_col] > 0) {
+                            $tiers[$occ] = [
+                                'occupancy' => $occ, 'amount' => (float)$row[$rk_col],
+                                'currency' => $rcur ?: $base['currency'], 'basis' => $base['basis'],
+                                'source_field' => $policy['seasonal_field'] . '.' . $rk_col,
+                                'season_key' => $rk, 'board_type' => $rboard, 'cost_source_quality' => 'seasonal_occupancy_cost',
+                            ];
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+        foreach ($allowed as $occ) {
+            if (isset($tiers[$occ])) continue;
+            $mf = (string)($policy['field_map'][$occ] ?? ('property_' . $occ . '_cost'));
+            $raw = get_post_meta($property_id, $mf, true);
+            if (is_numeric($raw) && (float)$raw > 0) {
+                $tiers[$occ] = [
+                    'occupancy' => $occ, 'amount' => (float)$raw,
+                    'currency' => $base['currency'], 'basis' => $base['basis'],
+                    'source_field' => $mf, 'season_key' => null, 'board_type' => null,
+                    'cost_source_quality' => 'property_occupancy_cost',
+                ];
+            }
+        }
+        if (!$tiers && $base['amount'] !== null && $base['amount'] > 0) {
+            $tiers[$policy['preferred_occupancy']] = [
+                'occupancy' => $policy['preferred_occupancy'], 'amount' => $base['amount'],
+                'currency' => $base['currency'], 'basis' => $base['basis'],
+                'source_field' => (string)($prop_map['amount_field'] ?? 'property_start_cost'),
+                'season_key' => null, 'board_type' => null, 'cost_source_quality' => 'fallback_property_start_cost',
+            ];
+        }
+        return $tiers;
+    }
+
+    private static function load_fx_snapshot(): ?array {
+        if (class_exists('MAD4B_Generic_Cost_Composition_V1', false) && method_exists('MAD4B_Generic_Cost_Composition_V1', 'fxSnapshot')) {
+            $snap = MAD4B_Generic_Cost_Composition_V1::fxSnapshot();
+            if (is_array($snap)) return $snap;
+        }
+        if (function_exists('pricing_public_fx_snapshot')) {
+            $snap = pricing_public_fx_snapshot();
+            if (is_array($snap)) return $snap;
+        }
+        return null;
+    }
+
+    private static function resolve_fx_rate(string $from, string $to, ?array $fx): ?float {
+        $from = strtoupper(trim($from)); $to = strtoupper(trim($to));
+        if ($from === '' || $to === '') return null;
+        if ($from === $to) return 1.0;
+        if (class_exists('MAD4B_Generic_Cost_Composition_V1', false) && method_exists('MAD4B_Generic_Cost_Composition_V1', 'conversion')) {
+            $r = MAD4B_Generic_Cost_Composition_V1::conversion($from, $to, $fx);
+            if (is_numeric($r) && is_finite((float)$r) && (float)$r > 0) return (float)$r;
+        }
+        if (function_exists('pricing_public_fx_rate')) {
+            $r = pricing_public_fx_rate($from, $to);
+            if (is_numeric($r) && is_finite((float)$r) && (float)$r > 0) return (float)$r;
+        }
+        return null;
+    }
+
+    private static function convert_line_amount(string $source_cur, string $target_cur, float $source_total, ?array $fx): array {
+        $sc = strtoupper(trim($source_cur ?: $target_cur));
+        $tc = strtoupper(trim($target_cur ?: 'USD'));
+        if ($sc === $tc) {
+            return ['source_currency'=>$sc,'target_currency'=>$tc,'fx_rate'=>1.0,'fx_status'=>'same_currency','target_line_total'=>round($source_total,2)];
+        }
+        $r = self::resolve_fx_rate($sc, $tc, $fx);
+        if ($r !== null) {
+            return ['source_currency'=>$sc,'target_currency'=>$tc,'fx_rate'=>round($r,6),'fx_status'=>'public_reference_only','target_line_total'=>round($source_total*$r,2)];
+        }
+        return ['source_currency'=>$sc,'target_currency'=>$tc,'fx_rate'=>null,'fx_status'=>'fx_unavailable','target_line_total'=>null];
+    }
+
+
     public static function workspace_units_summary(int $tour_id = 0): array {
         $raw = get_option('mad4b_cost_source_registry_v1', []);
         $sources = [];
@@ -64,8 +211,13 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
                 ];
             }
         }
+        $fx = self::load_fx_snapshot();
         return [
             'version' => self::VERSION,
+            'fx_ready' => is_array($fx) && !empty($fx['rates']),
+            'fx_base' => is_array($fx) ? (string)($fx['base'] ?? '') : '',
+            'fx_snapshot_fetched_at' => is_array($fx) ? ($fx['fetched_at'] ?? null) : null,
+            'occupancy_policy' => self::occupancy_policy(),
             'supported_bases' => ['per_person','per_person_trip','per_person_night','per_room_night','per_room','per_day','per_vehicle','per_trip','per_group','per_pax_all','per_cabin_trip'],
             'sources' => $sources,
             'dimensions' => self::resolve_dimensions($tour_id, []),
@@ -197,12 +349,15 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
 
     public static function preview(array $ctx): array {
         $tour_id = absint($ctx['tour_id'] ?? 0);
-        $target_cur = strtoupper((string)($ctx['currency'] ?? 'USD'));
+        $target_cur = strtoupper(trim((string)($ctx['currency'] ?? 'USD'))) ?: 'USD';
+        $fx_snapshot = self::load_fx_snapshot();
+        $occ_policy = self::occupancy_policy();
+        $req_occ_global = strtolower(trim((string)($ctx['occupancy'] ?? $occ_policy['preferred_occupancy'])));
+        $season_global = strtolower(trim((string)($ctx['season_key'] ?? '')));
         $mappings = class_exists('MAD4B_Cost_Source_Registry_V1', false) ? MAD4B_Cost_Source_Registry_V1::mappings() : [];
-        $components = [];
-        $missing = [];
-        $stages_out = [];
-        $cost_total = 0.0;
+        $components = []; $missing = []; $warnings = []; $blockers = [];
+        $stages_out = []; $currency_subtotals = []; $cost_total = 0.0; $has_fx_failure = false;
+        $add_sub = static function(array &$b, string $c, float $a): void { $c = strtoupper(trim($c)); $b[$c] = round(($b[$c] ?? 0.0) + $a, 2); };
 
         // 1. Multi-stage accommodation + linked meals/extras
         $stay_stages = is_array($ctx['stay_stages'] ?? null) ? $ctx['stay_stages'] : [];
@@ -225,26 +380,106 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
             $prid = absint($st['property_rate_id'] ?? 0);
             $nights = max(1, (int)($st['nights'] ?? 1));
             $st_ctx = array_merge($ctx, ['nights' => $nights]);
-            $picked = null;
-            $map_used = null;
+            $picked = null; $map_used = null; $used_fallback_prop = false;
+            $stage_req_occ = strtolower(trim((string)($st['occupancy'] ?? $req_occ_global)));
+            $stage_season = strtolower(trim((string)($st['season_key'] ?? $season_global)));
+            $stage_selected_occ = $stage_req_occ;
+            $stage_occ_options = [];
+            $stage_occ_used_fallback = false;
             if ($prid > 0 && $prop_rate_map) {
                 $picked = self::read_item_cost($prop_rate_map, $prid);
+                $pr_occ = strtolower(trim((string)get_post_meta($prid, $occ_policy['property_rate_occupancy_field'], true)));
+                if ($pr_occ !== '') $stage_selected_occ = $pr_occ;
                 $map_used = $prop_rate_map;
+                if ($picked && $picked['amount'] !== null && $picked['amount'] > 0) {
+                    $q_pr = self::qty_for_basis($picked['basis'], $st_ctx);
+                    $l_pr = round($picked['amount'] * $q_pr, 2);
+                    $fx_pr = self::convert_line_amount($picked['currency'], $target_cur, $l_pr, $fx_snapshot);
+                    $stage_occ_options[$stage_selected_occ] = [
+                        'occupancy' => $stage_selected_occ, 'unit_cost' => $picked['amount'],
+                        'currency' => $picked['currency'], 'quantity' => $q_pr, 'line_total' => $l_pr,
+                        'target_currency' => $target_cur, 'target_line_total' => $fx_pr['target_line_total'],
+                        'fx_rate' => $fx_pr['fx_rate'], 'fx_status' => $fx_pr['fx_status'],
+                        'source_field' => (string)($prop_rate_map['amount_field'] ?? 'base_amount'),
+                        'season_key' => $stage_season ?: null, 'cost_source_quality' => 'exact_property_rate',
+                    ];
+                }
             } elseif ($pid > 0 && $prop_map) {
-                $picked = self::read_item_cost($prop_map, $pid);
                 $map_used = $prop_map;
+                $used_fallback_prop = true;
+                $tiers = self::read_property_occupancy_tiers($pid, $prop_map, $occ_policy, $stage_season);
+                foreach ($tiers as $tk => $tv) {
+                    $q_t = self::qty_for_basis($tv['basis'], $st_ctx);
+                    $l_t = round($tv['amount'] * $q_t, 2);
+                    $fx_t = self::convert_line_amount($tv['currency'], $target_cur, $l_t, $fx_snapshot);
+                    $stage_occ_options[$tk] = [
+                        'occupancy' => $tk, 'unit_cost' => $tv['amount'], 'currency' => $tv['currency'],
+                        'quantity' => $q_t, 'line_total' => $l_t, 'target_currency' => $target_cur,
+                        'target_line_total' => $fx_t['target_line_total'], 'fx_rate' => $fx_t['fx_rate'],
+                        'fx_status' => $fx_t['fx_status'], 'source_field' => $tv['source_field'],
+                        'season_key' => $tv['season_key'], 'board_type' => $tv['board_type'],
+                        'cost_source_quality' => $tv['cost_source_quality'],
+                    ];
+                }
+                if (isset($tiers[$stage_req_occ])) {
+                    $picked = $tiers[$stage_req_occ];
+                    $stage_selected_occ = $stage_req_occ;
+                } else {
+                    foreach ($occ_policy['fallback_order'] as $fb_occ) {
+                        if (isset($tiers[$fb_occ])) {
+                            $picked = $tiers[$fb_occ];
+                            $stage_selected_occ = $fb_occ;
+                            $stage_occ_used_fallback = true;
+                            $warnings[] = [
+                                'code' => 'stage_occupancy_fallback_used', 'severity' => 'warning',
+                                'stage_key' => $skey, 'property_id' => $pid,
+                                'requested_occupancy' => $stage_req_occ, 'selected_occupancy' => $fb_occ,
+                            ];
+                            break;
+                        }
+                    }
+                }
             }
-            $stage_sub = 0.0;
+            $stage_sub = 0.0; $stage_sub_cur = []; $stage_fx_ok = true;
             if ($picked && $picked['amount'] !== null && $picked['amount'] > 0) {
                 $qty = self::qty_for_basis($picked['basis'], $st_ctx);
                 $line_amt = round($picked['amount'] * $qty, 2);
-                $stage_sub += $line_amt;
-                $cost_total += $line_amt;
+                $fx_l = self::convert_line_amount($picked['currency'], $target_cur, $line_amt, $fx_snapshot);
+                $add_sub($currency_subtotals, $picked['currency'], $line_amt);
+                $add_sub($stage_sub_cur, $picked['currency'], $line_amt);
+                $quality = 'exact_property_rate';
+                if ($used_fallback_prop) {
+                    $is_night = in_array($picked['basis'], self::NIGHT_BASES, true);
+                    $quality = ($nights > 1 && !$is_night) ? 'fallback_non_night_basis' : 'fallback_property_start_cost';
+                    if ($nights > 1 && !$is_night) {
+                        $warnings[] = [
+                            'code' => 'stage_property_start_cost_fallback_basis_mismatch',
+                            'severity' => 'warning', 'stage_key' => $skey, 'property_id' => $pid,
+                            'nights' => $nights, 'unit_basis' => $picked['basis'],
+                            'preferred_source' => 'property-rates',
+                        ];
+                    }
+                }
+                if ($fx_l['target_line_total'] !== null) {
+                    $stage_sub += $fx_l['target_line_total'];
+                    $cost_total += $fx_l['target_line_total'];
+                } else {
+                    $stage_fx_ok = false; $has_fx_failure = true;
+                    $blockers[] = ['code'=>'mixed_currency_fx_unavailable','severity'=>'blocker','stage_key'=>$skey,'component_key'=>'accommodation','from_currency'=>$picked['currency'],'to_currency'=>$target_cur];
+                }
                 $components[] = [
                     'stage_key' => $skey, 'component_key' => 'accommodation',
                     'object_id' => $prid ?: $pid, 'unit_basis' => $picked['basis'],
                     'unit_cost' => $picked['amount'], 'currency' => $picked['currency'],
-                    'quantity' => $qty, 'line_total' => $line_amt, 'status' => 'priced',
+                    'quantity' => $qty, 'line_total' => $line_amt,
+                    'target_currency' => $target_cur, 'target_line_total' => $fx_l['target_line_total'],
+                    'fx_rate' => $fx_l['fx_rate'], 'fx_status' => $fx_l['fx_status'],
+                    'selected_occupancy' => $stage_selected_occ,
+                    'requested_occupancy' => $stage_req_occ,
+                    'source_field' => (string)($picked['source_field'] ?? ($map_used['amount_field'] ?? '')),
+                    'season_key' => $picked['season_key'] ?? ($stage_season ?: null),
+                    'cost_source_quality' => $quality,
+                    'status' => $fx_l['target_line_total'] !== null ? 'priced' : 'fx_unavailable',
                     'source_slug' => (string)($map_used['slug'] ?? ''),
                 ];
             } else {
@@ -256,22 +491,33 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
                 $e_amt = isset($ex['unit_cost']) && is_numeric($ex['unit_cost']) ? (float)$ex['unit_cost'] : null;
                 $e_basis = (string)($ex['basis'] ?? 'per_person_night');
                 $e_key = (string)($ex['key'] ?? 'stage_extra');
+                $e_cur = strtoupper((string)($ex['currency'] ?? $target_cur));
                 if ($e_amt !== null && $e_amt > 0) {
                     $eqty = self::qty_for_basis($e_basis, $st_ctx);
                     $eline = round($e_amt * $eqty, 2);
-                    $stage_sub += $eline;
-                    $cost_total += $eline;
+                    $efx = self::convert_line_amount($e_cur, $target_cur, $eline, $fx_snapshot);
+                    $add_sub($currency_subtotals, $e_cur, $eline);
+                    $add_sub($stage_sub_cur, $e_cur, $eline);
+                    if ($efx['target_line_total'] !== null) {
+                        $stage_sub += $efx['target_line_total'];
+                        $cost_total += $efx['target_line_total'];
+                    } else {
+                        $stage_fx_ok = false; $has_fx_failure = true;
+                        $blockers[] = ['code'=>'mixed_currency_fx_unavailable','severity'=>'blocker','stage_key'=>$skey,'component_key'=>$e_key,'from_currency'=>$e_cur,'to_currency'=>$target_cur];
+                    }
                     $components[] = [
                         'stage_key' => $skey, 'component_key' => $e_key,
                         'unit_basis' => $e_basis, 'unit_cost' => $e_amt,
-                        'currency' => strtoupper((string)($ex['currency'] ?? $target_cur)),
-                        'quantity' => $eqty, 'line_total' => $eline, 'status' => 'priced',
+                        'currency' => $e_cur, 'quantity' => $eqty, 'line_total' => $eline,
+                        'target_currency' => $target_cur, 'target_line_total' => $efx['target_line_total'],
+                        'fx_rate' => $efx['fx_rate'], 'fx_status' => $efx['fx_status'],
+                        'status' => $efx['target_line_total'] !== null ? 'priced' : 'fx_unavailable',
                     ];
                 } else {
                     $missing[] = ['stage_key' => $skey, 'component_key' => $e_key, 'reason' => 'missing_extra_cost'];
                 }
             }
-            $stages_out[] = ['stage_key' => $skey, 'property_id' => $pid, 'nights' => $nights, 'stage_cost_total' => round($stage_sub, 2)];
+            $stages_out[] = ['stage_key' => $skey, 'property_id' => $pid, 'property_rate_id' => $prid ?: null, 'nights' => $nights, 'season_key' => $stage_season ?: null, 'requested_occupancy' => $stage_req_occ, 'selected_occupancy' => $stage_selected_occ, 'occupancy_fallback_used' => $stage_occ_used_fallback, 'show_available_occupancies' => $occ_policy['show_available_occupancies'], 'available_occupancies' => $occ_policy['show_available_occupancies'] ? $stage_occ_options : (isset($stage_occ_options[$stage_selected_occ]) ? [$stage_selected_occ => $stage_occ_options[$stage_selected_occ]] : []), 'stage_currency_subtotals' => $stage_sub_cur, 'stage_cost_total' => $stage_fx_ok ? round($stage_sub, 2) : null];
         }
 
         // 2. Dynamic registered components (guide, escort, entrance, transport, or any future registered slug)
@@ -292,13 +538,22 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
                 if ($c['amount'] !== null && $c['amount'] > 0) {
                     $qty = self::qty_for_basis($c['basis'], $ctx);
                     $line_amt = round($c['amount'] * $qty, 2);
-                    $cost_total += $line_amt;
+                    $cfx = self::convert_line_amount($c['currency'], $target_cur, $line_amt, $fx_snapshot);
+                    $add_sub($currency_subtotals, $c['currency'], $line_amt);
+                    if ($cfx['target_line_total'] !== null) {
+                        $cost_total += $cfx['target_line_total'];
+                    } else {
+                        $has_fx_failure = true;
+                        $blockers[] = ['code'=>'mixed_currency_fx_unavailable','severity'=>'blocker','stage_key'=>'global','component_key'=>$ckey,'object_id'=>$oid,'from_currency'=>$c['currency'],'to_currency'=>$target_cur];
+                    }
                     $components[] = [
                         'stage_key' => 'global', 'component_key' => $ckey,
                         'source_slug' => $slug, 'object_id' => $oid,
                         'unit_basis' => $c['basis'], 'unit_cost' => $c['amount'],
-                        'currency' => $c['currency'], 'quantity' => $qty,
-                        'line_total' => $line_amt, 'status' => 'priced',
+                        'currency' => $c['currency'], 'quantity' => $qty, 'line_total' => $line_amt,
+                        'target_currency' => $target_cur, 'target_line_total' => $cfx['target_line_total'],
+                        'fx_rate' => $cfx['fx_rate'], 'fx_status' => $cfx['fx_status'],
+                        'status' => $cfx['target_line_total'] !== null ? 'priced' : 'fx_unavailable',
                     ];
                 } else {
                     $missing[] = ['stage_key' => 'global', 'component_key' => $ckey, 'object_id' => $oid, 'reason' => 'missing_cost_value'];
@@ -306,34 +561,79 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
             }
         }
 
+        $has_mixed_currency = count($currency_subtotals) > 1;
+        if ($has_mixed_currency && !$has_fx_failure) {
+            $warnings[] = [
+                'code' => 'mixed_currency_converted_public_fx', 'severity' => 'info',
+                'target_currency' => $target_cur, 'source_currencies' => array_keys($currency_subtotals),
+            ];
+        }
         // 3. Single-margin-owner: global profit policy + all active dimensions
         $profit = function_exists('mad4b_tour_profit_policy_resolve_v1') ? mad4b_tour_profit_policy_resolve_v1($tour_id) : null;
-        $after_profit = $cost_total;
-        if (is_array($profit) && ($profit['percent'] ?? 0) > 0) {
-            $pct = (float)$profit['percent'];
-            if (($profit['kind'] ?? '') === 'target_margin_percent' && $pct < 100) {
-                $after_profit = $cost_total / (1.0 - ($pct / 100.0));
-            } else {
-                $after_profit = $cost_total * (1.0 + ($pct / 100.0));
+        $dims = self::resolve_dimensions($tour_id, $ctx);
+        $final_cost = $has_fx_failure ? null : round($cost_total, 2);
+        $selling = null;
+        if (!$has_fx_failure) {
+            $after_profit = $cost_total;
+            if (is_array($profit) && ($profit['percent'] ?? 0) > 0) {
+                $pct = (float)$profit['percent'];
+                $after_profit = (($profit['kind'] ?? '') === 'target_margin_percent' && $pct < 100)
+                    ? ($cost_total / (1.0 - ($pct / 100.0)))
+                    : ($cost_total * (1.0 + ($pct / 100.0)));
+            }
+            $selling = round($after_profit * (float)$dims['factor'], 2);
+        }
+
+        $calc_sell = static function(float $c) use ($profit, $dims): float {
+            $ap = $c;
+            if (is_array($profit) && ($profit['percent'] ?? 0) > 0) {
+                $pct = (float)$profit['percent'];
+                $ap = (($profit['kind'] ?? '') === 'target_margin_percent' && $pct < 100) ? ($c / (1.0 - ($pct / 100.0))) : ($c * (1.0 + ($pct / 100.0)));
+            }
+            return round($ap * (float)$dims['factor'], 2);
+        };
+        $occ_matrix = [];
+        if ($occ_policy['show_available_occupancies'] && $stages_out) {
+            foreach ($occ_policy['allowed_occupancies'] as $opt_occ) {
+                $sum_t = 0.0; $all_exact = true; $all_fx = true; $sb = [];
+                foreach ($stages_out as $so) {
+                    $opts = $so['available_occupancies'] ?? [];
+                    $pick_o = $opts[$opt_occ] ?? null;
+                    $fb_flag = false;
+                    if ($pick_o === null) {
+                        $all_exact = false;
+                        foreach ($occ_policy['fallback_order'] as $fb_k) {
+                            if (isset($opts[$fb_k])) { $pick_o = $opts[$fb_k]; $fb_flag = true; break; }
+                        }
+                    }
+                    if ($pick_o === null || $pick_o['target_line_total'] === null) { $all_fx = false; continue; }
+                    $sum_t += (float)$pick_o['target_line_total'];
+                    $sb[] = ['stage_key'=>$so['stage_key'],'occupancy_used'=>$pick_o['occupancy'],'fallback'=>$fb_flag,'target_line_total'=>$pick_o['target_line_total']];
+                }
+                $occ_matrix[$opt_occ] = [
+                    'occupancy' => $opt_occ, 'available_for_all_stages' => $all_exact,
+                    'has_fallback' => !$all_exact, 'currency' => $target_cur,
+                    'accommodation_cost_total' => $all_fx ? round($sum_t, 2) : null,
+                    'estimated_selling_accommodation' => $all_fx ? $calc_sell($sum_t) : null,
+                    'stages' => $sb,
+                ];
             }
         }
-        $dims = self::resolve_dimensions($tour_id, $ctx);
-        $selling = round($after_profit * (float)$dims['factor'], 2);
-
         return [
-            'status' => 'preview_only',
-            'version' => self::VERSION,
-            'tour_id' => $tour_id,
-            'currency' => $target_cur,
-            'checkout_ready' => false,
-            'order_created' => false,
-            'single_margin_owner' => true,
-            'stages' => $stages_out,
-            'components' => $components,
-            'missing_components' => $missing,
-            'cost_total' => round($cost_total, 2),
-            'profit_policy' => $profit,
-            'dimensions' => $dims,
+            'status' => $has_fx_failure ? 'fx_conversion_required' : 'preview_only',
+            'occupancy_policy' => ['preferred_occupancy' => $occ_policy['preferred_occupancy'], 'show_available_occupancies' => $occ_policy['show_available_occupancies'], 'allowed_occupancies' => $occ_policy['allowed_occupancies'], 'fallback_order' => $occ_policy['fallback_order']],
+            'occupancy_options' => $occ_matrix,
+            'version' => self::VERSION, 'tour_id' => $tour_id, 'currency' => $target_cur,
+            'has_mixed_currency' => $has_mixed_currency, 'currency_subtotals' => $currency_subtotals,
+            'fx_snapshot' => is_array($fx_snapshot) ? [
+                'source' => $fx_snapshot['source'] ?? null, 'base' => $fx_snapshot['base'] ?? null,
+                'fetched_at' => $fx_snapshot['fetched_at'] ?? null,
+                'sha256' => hash('sha256', wp_json_encode($fx_snapshot)), 'commercially_approved' => false,
+            ] : null,
+            'checkout_ready' => false, 'order_created' => false, 'single_margin_owner' => true,
+            'stages' => $stages_out, 'components' => $components, 'missing_components' => $missing,
+            'warnings' => $warnings, 'blockers' => $blockers,
+            'cost_total' => $final_cost, 'profit_policy' => $profit, 'dimensions' => $dims,
             'estimated_selling_total' => $selling,
         ];
     }
