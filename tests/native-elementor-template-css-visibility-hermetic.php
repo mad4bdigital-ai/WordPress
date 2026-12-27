@@ -274,7 +274,7 @@ namespace {
     $workers=[];
     foreach(['a','b'] as $char){
         $pipes=[];
-        $proc=proc_open([PHP_BINARY,__FILE__,$argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php','--atomic-worker',$file,$char],
+        $proc=proc_open([PHP_BINARY,__FILE__,$argv[1]??__DIR__.'/../wp-content/plugins/mad4b-platform/modules/presentation/native-elementor-css-lifecycle.php','--atomic-worker',$file,$char],
             [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
         if(!is_resource($proc))throw new RuntimeException('worker start failed');
         fclose($pipes[0]);$workers[]=[$proc,$pipes];
