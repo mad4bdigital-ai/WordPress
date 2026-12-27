@@ -1836,6 +1836,19 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     $html
                 );
             }
+            // 1b. Defer heavy non-core frontend plugin scripts (preserves document execution order via HTML5 defer)
+            $defer_js_ids = 'jet-smart-filters-js|swiper-js|jet-tween-js-js|jquery-slick-js|uael-slick-js|uael-frontend-script-js|jquery-ui-datepicker-js|jet-blocks-js|jet-tabs-frontend-js|astra-dom-purify-js|jet-engine-frontend-js|astra-theme-js-js';
+            $html = (string) preg_replace_callback(
+                '/<script\b([^>]*\bid=(["\'])(?:' . $defer_js_ids . ')\2[^>]*)>/i',
+                static function (array $jm): string {
+                    $a = $jm[1];
+                    if (stripos($a, 'src=') === false || preg_match('/\b(?:defer|async)\b/i', $a) || preg_match('/type=["\']litespeed\//i', $a)) {
+                        return $jm[0];
+                    }
+                    return '<script defer' . $a . '>';
+                },
+                $html
+            );
             // 2. Defer below-the-fold Trustindex widget stylesheet (keeps <noscript> fallback)
             if (strpos($html, 'trustindex-tripadvisor-widget.css') !== false) {
                 $html = (string) preg_replace_callback(
