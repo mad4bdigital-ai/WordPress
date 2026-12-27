@@ -1799,7 +1799,71 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return $cache[$u] !== "" ? ($m[1] . $cache[$u] . $m[3]) : $m[0];
             }, $html) ?? $html;
         }
+        private static function split_css_selectors(string $selector): array {
+            $parts = [];
+            $buf = '';
+            $depth = 0;
+            $len = strlen($selector);
+            for ($k = 0; $k < $len; $k++) {
+                $ch = $selector[$k];
+                if ($ch === '(') {
+                    $depth++;
+                } elseif ($ch === ')' && $depth > 0) {
+                    $depth--;
+                } elseif ($ch === ',' && $depth === 0) {
+                    $t = trim($buf);
+                    if ($t !== '') { $parts[] = $t; }
+                    $buf = '';
+                    continue;
+                }
+                $buf .= $ch;
+            }
+            $t = trim($buf);
+            if ($t !== '') { $parts[] = $t; }
+            return $parts;
+        }
+
+        private static function optimize_below_fold_third_party_assets(string $html): string {
+            if ($html === '') { return $html; }
+            // 1. Rewrite oversized TripAdvisor default-avatar 1200x1200 photo-o URLs to photo-l (~6.7 KB vs ~200-350 KB)
+            if (strpos($html, 'dynamic-media-cdn.tripadvisor.com/media/photo-o/') !== false) {
+                $html = (string) preg_replace_callback(
+                    '/https:\/\/dynamic-media-cdn\.tripadvisor\.com\/media\/photo-o\/([^"\'\s,<>]*default-avatar-[^"\'\s,<>]*)/i',
+                    static function (array $m): string {
+                        $path = (string) preg_replace('/([?&]|&#038;)(w|h)=\d+/i', '$1$2=100', $m[1]);
+                        return 'https://dynamic-media-cdn.tripadvisor.com/media/photo-l/' . $path;
+                    },
+                    $html
+                );
+            }
+            // 2. Defer below-the-fold Trustindex widget stylesheet (keeps <noscript> fallback)
+            if (strpos($html, 'trustindex-tripadvisor-widget.css') !== false) {
+                $html = (string) preg_replace_callback(
+                    '/<link\b([^>]*href=["\'][^"\']*trustindex-tripadvisor-widget\.css[^"\']*["\'][^>]*)>/i',
+                    static function (array $m): string {
+                        $tag = $m[0];
+                        $attrs = $m[1];
+                        if (stripos($attrs, 'media="print"') !== false || stripos($attrs, "media='print'") !== false) {
+                            return $tag;
+                        }
+                        if (stripos($attrs, 'rel="stylesheet"') === false && stripos($attrs, "rel='stylesheet'") === false) {
+                            return $tag;
+                        }
+                        $deferred_attrs = (string) preg_replace('/\bmedia=(["\'])[^"\']*\1/i', 'media="print"', $attrs);
+                        if ($deferred_attrs === $attrs) {
+                            $deferred_attrs .= ' media="print"';
+                        }
+                        $deferred_attrs .= ' onload="this.media=\'all\'"';
+                        return '<link' . $deferred_attrs . '><noscript>' . $tag . '</noscript>';
+                    },
+                    $html
+                );
+            }
+            return $html;
+        }
+
         public static function prune_inline_css_by_dom(string $html): string {
+            $html = self::optimize_below_fold_third_party_assets($html);
             if ($html === '' || (strpos($html, 'astra-theme-css-inline-css') === false && strpos($html, 'mad4b-atf-elementor-css-v1') === false)) {
                 return $html;
             }
@@ -1827,29 +1891,46 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                                 && !preg_match('/\.(?:elementor|ast-|site-|e-n-)/i', $sel)) {
                                 return '';
                             }
-                            if (strpos($sel, 'ast-builder-') !== false && strpos($sel, ',') === false
-                                && preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $sel, $sm2)) {
+                            if (strpos($sel, 'ast-builder-') !== false) {
+                                $branches = self::split_css_selectors($sel);
+                                $all_scoped = !empty($branches);
                                 $any_used = false;
-                                foreach ($sm2[1] as $cls) {
-                                    if (isset($ast_dom[$cls])) { $any_used = true; break; }
+                                foreach ($branches as $br) {
+                                    if (!preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $br, $bm)) {
+                                        $all_scoped = false;
+                                        break;
+                                    }
+                                    foreach ($bm[1] as $cls) {
+                                        if (isset($ast_dom[$cls])) { $any_used = true; break; }
+                                    }
                                 }
-                                if (!$any_used) { return ''; }
+                                if ($all_scoped && !$any_used) { return ''; }
                             }
                             return $rm[0];
                         }, $css);
                     } elseif ($id === 'mad4b-atf-elementor-css-v1' && !empty($elem_dom)) {
                         $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm) use ($elem_dom): string {
                             $sel = trim($rm[1]);
-                            if (strpos($sel, ',') === false && preg_match_all('/\.elementor-(\d+)\b/', $sel, $pm2)) {
+                            if (strpos($sel, '.elementor-') !== false) {
+                                $branches = self::split_css_selectors($sel);
+                                $all_scoped = !empty($branches);
                                 $any_present = false;
-                                foreach ($pm2[1] as $pid) {
-                                    if (isset($elem_dom[$pid])) { $any_present = true; break; }
+                                foreach ($branches as $br) {
+                                    if (!preg_match_all('/\.elementor-(\d+)\b/', $br, $bm)) {
+                                        $all_scoped = false;
+                                        break;
+                                    }
+                                    foreach ($bm[1] as $pid) {
+                                        if (isset($elem_dom[$pid])) { $any_present = true; break; }
+                                    }
                                 }
-                                if (!$any_present) { return ''; }
+                                if ($all_scoped && !$any_present) { return ''; }
                             }
                             return $rm[0];
                         }, $css);
                     }
+                    // Strip empty @media blocks left after pruning
+                    $css = (string) preg_replace('/@media[^{]+\{\s*\}/i', '', $css);
                     $css = (string) preg_replace('/\s{2,}/', ' ', $css);
                     $css = (string) preg_replace('/\s*([{}:;,])\s*/', '$1', $css);
                     return '<style' . $sm[1] . '>' . str_replace(';}', '}', trim($css)) . '</style>';
