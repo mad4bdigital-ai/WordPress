@@ -1614,6 +1614,11 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         }
 
         public static function rewrite_local_img_to_webp(string $html): string {
+            // Parity (nginx & hcdn/LiteSpeed): strip ?nocache=1 from jetEngineSettings.ajaxlisting (kills 12s uncached chain).
+            if (strpos($html, '"ajaxlisting"') !== false && strpos($html, 'nocache=1') !== false) {
+                $html = (string) preg_replace('/("ajaxlisting"\s*:\s*"[^"]*?)\?nocache=1(")/', '$1$2', $html);
+                $html = (string) preg_replace('/("ajaxlisting"\s*:\s*"[^"]*?)&(?:amp;)?nocache=1(?=["&])/', '$1', $html);
+            }
             // Parity (nginx & hcdn/LiteSpeed): strip unused woocommerce-general-inline-css on non-WooCommerce pages.
             $is_wc_ctx = (function_exists('is_woocommerce') && is_woocommerce())
                 || (function_exists('is_cart') && is_cart())
