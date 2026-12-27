@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 /**
  * Shared semantic trust boundary: do not treat client-provided currency,
  * country, geo or market headers as verified WCML runtime bindings.
- * Maintains the Wayfatours-owned Query Governor and its policies.
+ * Maintains the site-owned Query Governor and its policies.
  */
 function mad4b_render_query_has_untrusted_market_header(): bool {
     foreach ($_SERVER as $name=>$value) {
@@ -425,7 +425,7 @@ add_action( 'mad4b/render_query/invalidate', 'mad4b_render_query_invalidate' );
 
 /**
  * Read-only dependency graph API from the existing MAD4B Render Query Governor.
- * The source engine already implements this exact contract.  Wayfatours
+ * The source engine already implements this exact contract.  The active site
  * exposes only the inspection method required by Native Rate Lazy; its
  * source-specific Public Fragments render/Redis hooks remain unregistered.
  * Unknown references fail closed. No price/booking HTML is cached.

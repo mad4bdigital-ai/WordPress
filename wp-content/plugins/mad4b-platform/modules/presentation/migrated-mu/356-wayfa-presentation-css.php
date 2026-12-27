@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Wayfa Tours Frontend Presentation Parity
+ * Plugin Name: Site Frontend Presentation Parity
  * Description: Site-isolated Elementor header/featured listing CSS for EN/ES.
  * Version: 1.0.0
  */
