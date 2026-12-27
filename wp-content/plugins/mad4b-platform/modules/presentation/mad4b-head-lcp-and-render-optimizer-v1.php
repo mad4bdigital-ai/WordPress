@@ -1980,6 +1980,20 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
         public static function prune_inline_css_by_dom(string $html): string {
             $html = self::rewrite_css_bg_to_responsive_sibling($html);
+            // Dynamic DOM-verified pruning of unused UAEL mega CSS (737 KB raw) & duplicate uael-slick-js when zero UAEL widgets exist
+            $bp_u = stripos($html, '<body');
+            if ($bp_u !== false) {
+                $bh_u = substr($html, $bp_u);
+                if (strpos($bh_u, 'elementor-widget-uael-') === false && strpos($bh_u, 'uael-modal-content') === false) {
+                    $html = (string) preg_replace('/<noscript>\s*<link[^>]*\bid=(["\'])uael-frontend-css\1[^>]*>\s*<\/noscript>/is', '', $html);
+                    $html = (string) preg_replace('/<link[^>]*\bid=(["\'])uael-frontend-css\1[^>]*>/i', '', $html);
+                    $html = (string) preg_replace('/<script[^>]*\bid=(["\'])uael-slick-js\1[^>]*><\/script>/i', '', $html);
+                    if (stripos($html, 'uael-particle-wrapper') !== false && stripos($html, '</head>') !== false) {
+                        $html = (string) preg_replace('/<\/head>/i', '<style id="mad4b-uael-particle-min">.uael-particle-wrapper{position:absolute;inset:0;z-index:0;pointer-events:none}</style></head>', $html, 1);
+                    }
+                }
+            }
+
             $html = self::optimize_below_fold_third_party_assets($html);
             if ($html === '' || (strpos($html, 'astra-theme-css-inline-css') === false && strpos($html, 'mad4b-atf-elementor-css-v1') === false)) {
                 return $html;
