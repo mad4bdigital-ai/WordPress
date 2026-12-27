@@ -1875,6 +1875,44 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $html;
         }
 
+
+        /**
+         * Dynamic LCP guard: faint decorative Elementor background-overlay pseudo-elements
+         * (--overlay-opacity <= 0.08) are nearly invisible on phones yet paint huge full-container
+         * ::before layers that steal LCP from the real preloaded hero image. Skip their
+         * background-image solely on mobile (<= 767px) without hardcoding post/element IDs.
+         */
+        public static function suppress_faint_overlay_bg_on_mobile(string $html): string {
+            if ($html === '' || strpos($html, '--overlay-opacity') === false || stripos($html, '</head>') === false) {
+                return $html;
+            }
+            $selectors = [];
+            if (preg_match_all('/<style\b[^>]*>(.*?)<\/style>/is', $html, $sm)) {
+                foreach ($sm[1] as $css) {
+                    if (strpos($css, '--overlay-opacity') === false) { continue; }
+                    if (preg_match_all('/([^{}@;]+)\{[^}]*--overlay-opacity\s*:\s*(0?\.\d+|0)\s*(?:;|\})[^}]*\}/i', $css, $rm, PREG_SET_ORDER)) {
+                        foreach ($rm as $m) {
+                            $op = (float) $m[2];
+                            if ($op > 0.08) { continue; }
+                            foreach (explode(',', $m[1]) as $sel) {
+                                $sel = trim(preg_replace('/\s+/', ' ', $sel));
+                                if ($sel === '' || strlen($sel) > 200) { continue; }
+                                if (strpos($sel, '::before') !== false || strpos($sel, ':before') !== false) {
+                                    $selectors[$sel] = true;
+                                } else {
+                                    $selectors[$sel . '::before'] = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (!$selectors) { return $html; }
+            $css_out = '@media (max-width:767px){' . implode(',', array_keys($selectors)) . '{background-image:none!important}}';
+            $tag = '<style id="mad4b-faint-overlay-mobile-lcp-guard" data-no-optimize="1">' . $css_out . '</style>' . "\n";
+            return (string) preg_replace('/<\/head>/i', $tag . '</head>', $html, 1);
+        }
+
         public static function rewrite_css_bg_to_responsive_sibling(string $html): string {
             if ($html === '' || strpos($html, 'uploads/') === false || !function_exists('wp_upload_dir')) {
                 return $html;
@@ -1980,6 +2018,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
         public static function prune_inline_css_by_dom(string $html): string {
             $html = self::rewrite_css_bg_to_responsive_sibling($html);
+            $html = self::suppress_faint_overlay_bg_on_mobile($html);
             // Dynamic DOM-verified pruning of unused UAEL mega CSS (737 KB raw) & duplicate uael-slick-js when zero UAEL widgets exist
             $bp_u = stripos($html, '<body');
             if ($bp_u !== false) {
