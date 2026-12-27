@@ -2735,6 +2735,13 @@
       "wp-content/plugins/mad4b-experience/tests/test-header-context-assets.php"
     ]
   },
+  "ee6f371fbfa13e3faa29befff240fe0d27668cf1e1c38b23c057c02a47520fab": {
+    "reason": "Reviewed native module mad4b-multi-stage-rate-cost-engine-v1.php (mad4b_multi_stage_rate_cost_engine_v1::rest_save_occupancy_policy) with dependency classes [configuration, dynamic_dispatch]. Preserves manage_options capability check for occupancy policy writes (mad4b_accommodation_occupancy_policy_v1), read-only public hotel-delta preview gated by company policy, single-snapshot FX handling, and basis-mismatch warnings. Verified by hermetic guard test and live central (tours.dev.mad4b.com) tour #60623 tests.",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/multi-stage-rate-cost-engine-guard-hermetic.php"
+    ]
+  },
   "eea5cd92abd5569f92fce86efc9e23e8ebf8c4b490159667a5d5364afee05dc4": {
     "reason": "Reviewed mad4b_taxonomy_ancestor_closure_v1::on_set_object_terms (taxonomy, translation). Ensures hierarchical destination term ancestor closure on term assignment; verified by taxonomy ancestor closure hermetic fixture; CI source review only.",
     "scope": "shared_runtime",
