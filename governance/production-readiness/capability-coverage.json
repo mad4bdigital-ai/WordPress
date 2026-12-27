@@ -42173,6 +42173,48 @@
       "needs_new_control": false,
       "coverage_reuse_rationale": "Change remains within existing mapped readiness controls with no new runtime authorization surface.",
       "review_rationale": "CI-only exact-source review of wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-context-authority.php verified by same-PR hermetic contract test wp-content/plugins/mad4b-site-control-plane/tests/pr1345-readiness-surface-contract.py. No live certification or Production authorization."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "7037aa61029069bb74777bc98eabaaa2607e8cdb",
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/admin-route-registry-contract.py",
+        "tests/test_mad4b_plugin_numeric_versions.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
+      ],
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "review_rationale": "CI-only site-promotion controller bootstrap wiring and 0.4.214 bump on PR #1347; verified by hermetic, admin-route, and version contracts. No live certification or Production authorization.",
+      "prior_source_blob_sha": "d4948add6356197da76499676c9b48dc1003135e",
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover non-authorizing site-promotion controller bootstrap wiring and 0.4.213 to 0.4.214 version bump."
+    },
+    {
+      "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
+      "source_blob_sha": "848bc665b6d1c15711f0468e41c8fda26a57b32a",
+      "prior_source_blob_sha": "7037aa61029069bb74777bc98eabaaa2607e8cdb",
+      "control_ids": [
+        "GOVERNANCE-01",
+        "PLATFORM-01",
+        "SECURITY-01"
+      ],
+      "regression_tests": [
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py"
+      ],
+      "owner_role": "MAD4B exact-source reviewer; CI-only",
+      "status": "reviewed_for_ci_only",
+      "production_authorized": false,
+      "live_evidence_required": true,
+      "needs_new_control": false,
+      "coverage_reuse_rationale": "Existing mapped controls cover read-only, non-authorizing activation-policy audit bootstrap wiring.",
+      "review_rationale": "CI-only bootstrap wiring of MAD4B_SCP_Activation_Policy_Audit::init() on PR #1347; verified by hermetic audit, promotion, admin-route, and G6 contracts. No live certification or Production authorization."
     }
   ],
   "code_change_rules": {
