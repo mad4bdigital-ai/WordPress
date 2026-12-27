@@ -1,0 +1,303 @@
+/*
+ * Wayfa Tours / About Us EN + ES — editorial 2.0
+ * Reference cues: All Royal Egypt's dark editorial hero, neutral number cards,
+ * generous story sections and reassuring journey steps.
+ * Native Wayfa colors ONLY; deliberately scoped away from Astra footer, navigation,
+ * other pages and global Elementor tokens.
+ */
+body.wayfa-about-page {
+  --wayfa-about-navy: var(--e-global-color-primary, #102D40);
+  --wayfa-about-teal: var(--e-global-color-secondary, #204C50);
+  --wayfa-about-gold: var(--e-global-color-accent, #B48A46);
+  --wayfa-about-ivory: #F9F7F5; /* Elementor Brand Kit: Warm bg */
+  --wayfa-about-warm: #EDE0CF;  /* Elementor Brand Kit: Warm Shade */
+  --wayfa-about-white: #FFFFFF;
+  --wayfa-about-content: 1240px;
+}
+body.wayfa-about-page .entry-content {
+  color:var(--wayfa-about-navy);
+  font-family:var(--e-global-typography-text-font-family, 'Nunito', sans-serif);
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero,
+body.wayfa-about-page .entry-content .mad4b-about-section,
+body.wayfa-about-page .entry-content .mad4b-about-muted,
+body.wayfa-about-page .entry-content .mad4b-about-cta {box-sizing:border-box;}
+body.wayfa-about-page .entry-content .mad4b-about-section h2,
+body.wayfa-about-page .entry-content .mad4b-about-muted h2,
+body.wayfa-about-page .entry-content .mad4b-about-cta h2 {
+  font-family:inherit; font-weight:700; line-height:1.21; letter-spacing:-.025em;
+}
+body.wayfa-about-page .entry-content .mad4b-about-section p,
+body.wayfa-about-page .entry-content .mad4b-about-muted p,
+body.wayfa-about-page .entry-content .mad4b-about-cta p {line-height:1.75;}
+body.wayfa-about-page .entry-content .mad4b-about-hero {
+  background:var(--wayfa-about-navy);color:#fff;
+  max-width:1340px;width:calc(100% - 40px);
+  margin:28px auto 0 !important; padding:85px 50px 95px;
+  min-height:485px;position:relative;overflow:hidden;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero::before{
+  content:""; position:absolute;left:50%;top:0;transform:translateX(-50%);
+  width:116px;height:4px;background:var(--wayfa-about-gold);
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero > .wp-block-group__inner-container{
+  max-width:1040px;margin:0 auto;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;min-height:300px;text-align:center;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero :is(h1,p) {
+  color:#fff !important;margin:0 auto;font-family:inherit;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero .mad4b-about-eyebrow{
+  color:var(--wayfa-about-warm) !important;font-size:.79rem;letter-spacing:.16em;
+  font-weight:700;text-transform:uppercase;line-height:1.55;margin-bottom:23px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero h1 {
+  font-size:clamp(2.3rem,3.6vw,3.55rem) !important;
+  line-height:1.13;font-weight:700;letter-spacing:-.025em;max-width:940px;
+  text-wrap:balance;margin-bottom:26px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero .mad4b-about-lead{
+  max-width:830px; font-size:clamp(1rem,1.3vw,1.15rem);line-height:1.85;
+  color:#e5eeee !important;
+}
+body.wayfa-about-page .entry-content .mad4b-about-hero .wp-block-buttons{
+  border-top:1px solid rgba(212,180,131,.55);
+  width:100%;padding-top:28px;margin-top:32px;justify-content:center;
+}
+body.wayfa-about-page .entry-content :is(.mad4b-about-hero,.mad4b-about-cta) .wp-block-button__link{
+  background:var(--wayfa-about-gold);color:var(--wayfa-about-navy) !important;
+  font-family:inherit;font-size:.95rem;font-weight:800;letter-spacing:0;
+  padding:14px 27px;border-radius:8px;min-height:48px;text-decoration:none;
+  border:2px solid var(--wayfa-about-gold);box-shadow:none;
+  display:inline-flex;justify-content:center;align-items:center;
+  transition:background .15s ease,border-color .15s ease,transform .15s ease;
+}
+body.wayfa-about-page .entry-content :is(.mad4b-about-hero,.mad4b-about-cta) .wp-block-button__link:hover{
+  background:#D4B483;border-color:#D4B483;color:var(--wayfa-about-navy) !important;
+}
+body.wayfa-about-page .entry-content :is(.mad4b-about-hero,.mad4b-about-cta) .wp-block-button__link:focus-visible{
+  outline:3px solid white;outline-offset:3px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-section{
+  max-width:var(--wayfa-about-content);margin:0 auto !important;
+  padding:90px 34px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-section:has(> .mad4b-about-cards){
+  padding-top:64px;padding-bottom:40px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-section .mad4b-about-cards{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:23px;margin:0;align-items:stretch;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cards > .wp-block-column{
+  margin:0;min-width:0;max-width:none;flex-basis:auto !important;
+}
+body.wayfa-about-page .entry-content .mad4b-about-card{
+  background:var(--wayfa-about-ivory);border:1px solid #efe7da;
+  padding:30px 29px 32px;border-radius:18px;min-height:244px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:0;
+}
+body.wayfa-about-page .entry-content .mad4b-about-card .mad4b-about-number{
+  margin:0 0 24px;font-size:.78rem;font-weight:800;letter-spacing:.14em;
+  color:#8B6D3E;
+}
+body.wayfa-about-page .entry-content .mad4b-about-card h3{
+  color:var(--wayfa-about-navy);font-size:1.38rem;font-weight:750;
+  line-height:1.28;margin:0 0 12px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-card p:not(.mad4b-about-number){
+  color:#3F515C;font-size:1rem;line-height:1.75;margin:0;
+}
+body.wayfa-about-page .entry-content .mad4b-about-story{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  grid-template-rows:repeat(4,auto);gap:0 7%;align-content:center;
+  align-items:center;padding-top:74px;padding-bottom:100px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-story::before{
+  content:"";display:block;grid-column:1;grid-row:1 / span 4;
+  background:var(--wayfa-about-warm) url('https://wayfatours.com/wp-content/uploads/company-brands/wayfa/wayfa-brand-egypt-collage.jpg') center 45% / cover no-repeat;
+  border-radius:18px;min-height:460px;height:100%;width:100%;
+}
+body.wayfa-about-page .entry-content .mad4b-about-story > :is(p,h2){grid-column:2;max-width:100%;margin:0;}
+body.wayfa-about-page .entry-content .mad4b-about-story > p:first-of-type{
+  align-self:end;color:#8B6D3E;font-size:.77rem;letter-spacing:.14em;
+  text-transform:uppercase;font-weight:800;margin-bottom:17px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-story > h2{
+  color:var(--wayfa-about-navy);font-size:clamp(1.85rem,2.6vw,2.7rem);
+  margin-bottom:24px;text-wrap:balance;
+}
+body.wayfa-about-page .entry-content .mad4b-about-story > p:not(:first-of-type){
+  align-self:start;font-size:1.05rem;color:#405561;margin-bottom:18px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted{
+  background:var(--wayfa-about-ivory);padding:78px 30px 86px;
+  margin:0 auto !important;width:100%;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted > .wp-block-group__inner-container{
+  max-width:var(--wayfa-about-content);margin:auto;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted h2{
+  font-size:clamp(1.85rem,2.9vw,2.65rem);
+  text-align:center;color:var(--wayfa-about-navy);margin:0 auto 40px;
+  text-wrap:balance;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted .mad4b-about-cards{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:21px;margin:0;align-items:stretch;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted .wp-block-column{
+  min-width:0;margin:0 !important;background:#fff;border:1px solid #ebdfd0;
+  border-radius:16px;padding:30px 28px 33px;
+  box-shadow:0 5px 24px rgba(16,45,64,.025);
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted .wp-block-column::before{
+  content:"";display:block;width:46px;height:3px;
+  background:var(--wayfa-about-gold);margin-bottom:21px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted h3{
+  color:var(--wayfa-about-navy);font-weight:750;font-size:1.24rem;
+  line-height:1.35;margin:0 0 13px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-muted p{
+  color:#415660;margin:0;font-size:1rem;
+}
+body.wayfa-about-page .entry-content .mad4b-about-process{padding-top:90px;padding-bottom:100px;}
+body.wayfa-about-page .entry-content .mad4b-about-process h2{
+  color:var(--wayfa-about-navy);font-size:clamp(1.85rem,2.8vw,2.55rem);
+  margin:0 0 37px;text-align:center;text-wrap:balance;
+}
+body.wayfa-about-page .entry-content .mad4b-about-process ol{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;
+  padding:0;margin:0;list-style:none;counter-reset:step;
+}
+body.wayfa-about-page .entry-content .mad4b-about-process li{
+  counter-increment:step;background:#fff;
+  border:1px solid #eee4d8;border-top:3px solid var(--wayfa-about-gold);
+  border-radius:10px;padding:30px 23px;min-height:170px;
+  font-size:.97rem;line-height:1.75;color:#415660;
+}
+body.wayfa-about-page .entry-content .mad4b-about-process li::before{
+  content:counter(step,decimal-leading-zero);display:block;
+  font-size:.83rem;font-weight:850;letter-spacing:.10em;
+  color:#8B6D3E;margin:0 0 20px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-process li strong{
+  color:var(--wayfa-about-navy);font-size:1.05rem;display:block;margin-bottom:8px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta{
+  background:var(--wayfa-about-teal);color:white;
+  max-width:1340px;width:calc(100% - 40px);margin:0 auto 60px !important;
+  padding:84px 38px 80px;text-align:center;position:relative;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta > .wp-block-group__inner-container{
+  max-width:850px;margin:0 auto;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta h2{
+  color:white;font-size:clamp(1.9rem,3.1vw,2.95rem);margin:0 0 17px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta p{
+  color:#ECF3F2;font-size:1.08rem;margin:0 0 27px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-buttons{
+  justify-content:center;gap:14px;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-button.is-style-outline .wp-block-button__link{
+  border:1.5px solid #D4B483;color:white !important;background:transparent;
+}
+body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-button.is-style-outline .wp-block-button__link:hover{
+  background:rgba(255,255,255,.1);color:white !important;
+}
+@media (max-width:1024px){
+  body.wayfa-about-page .entry-content .mad4b-about-section{padding:66px 26px;}
+  body.wayfa-about-page .entry-content .mad4b-about-card{padding:25px 22px;min-height:215px;}
+  body.wayfa-about-page .entry-content .mad4b-about-story{grid-template-columns:.95fr 1.05fr;gap:0 5%;}
+  body.wayfa-about-page .entry-content .mad4b-about-story::before{min-height:400px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process ol{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:767px){
+  body.wayfa-about-page .entry-content .mad4b-about-hero{
+    width:calc(100% - 28px);margin:18px auto 0 !important;
+    padding:59px 23px 58px;min-height:auto;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-hero > .wp-block-group__inner-container{min-height:0;}
+  body.wayfa-about-page .entry-content .mad4b-about-hero .mad4b-about-eyebrow{
+    font-size:.68rem;margin-bottom:20px;letter-spacing:.12em;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-hero h1{
+    font-size:clamp(2rem,8.6vw,2.8rem) !important;
+    line-height:1.18;margin-bottom:23px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-hero .mad4b-about-lead{
+    font-size:1rem;line-height:1.75;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-hero .wp-block-buttons{margin-top:28px;padding-top:24px;}
+  body.wayfa-about-page .entry-content .mad4b-about-section{
+    padding:53px 19px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-section:has(> .mad4b-about-cards){
+    padding-top:35px;padding-bottom:15px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-section .mad4b-about-cards,
+  body.wayfa-about-page .entry-content .mad4b-about-muted .mad4b-about-cards{
+    grid-template-columns:minmax(0,1fr);gap:14px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-card{min-height:0;padding:25px 23px 26px;}
+  body.wayfa-about-page .entry-content .mad4b-about-card .mad4b-about-number{margin-bottom:15px;}
+  body.wayfa-about-page .entry-content .mad4b-about-card h3{font-size:1.23rem;}
+  body.wayfa-about-page .entry-content .mad4b-about-story{
+    display:flex;flex-direction:column;align-items:stretch;gap:0;padding-top:45px;padding-bottom:65px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-story::before{
+    display:block;width:100%;height:290px;min-height:0;flex:none;
+    margin:0 0 30px;border-radius:12px;background-position:center 35%;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-story > h2{font-size:1.9rem;margin-bottom:19px;}
+  body.wayfa-about-page .entry-content .mad4b-about-story > p:first-of-type{margin-bottom:12px;}
+  body.wayfa-about-page .entry-content .mad4b-about-story > p:not(:first-of-type){font-size:1rem;}
+  body.wayfa-about-page .entry-content .mad4b-about-muted{padding:57px 20px 63px;}
+  body.wayfa-about-page .entry-content .mad4b-about-muted h2{font-size:1.86rem;margin-bottom:28px;}
+  body.wayfa-about-page .entry-content .mad4b-about-muted .wp-block-column{padding:25px 22px 27px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process{padding-top:65px;padding-bottom:68px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process h2{font-size:1.85rem;margin-bottom:27px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process ol{grid-template-columns:1fr;gap:13px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process li{min-height:0;padding:22px 23px;}
+  body.wayfa-about-page .entry-content .mad4b-about-process li::before{margin-bottom:9px;}
+  body.wayfa-about-page .entry-content .mad4b-about-cta{
+    width:calc(100% - 28px);margin-bottom:35px !important;padding:56px 22px 59px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-cta h2{font-size:1.94rem;}
+  body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-buttons{
+    flex-direction:column;align-items:stretch;gap:11px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-button{width:100%;}
+  body.wayfa-about-page .entry-content .mad4b-about-cta .wp-block-button__link{width:100%;}
+}
+@media (prefers-reduced-motion:reduce){
+  body.wayfa-about-page .entry-content .wp-block-button__link{transition:none;}
+}
+
+/* Finish gate: match the reference's compact gap below navigation. */
+body.wayfa-about-page #main.site-main {padding-top:15px !important;}
+body.wayfa-about-page #main > article.ast-article-single {padding-top:0 !important;}
+
+@media (max-width:767px) {
+  /* Astra's inset content area is only 310px at 390px viewport.
+     Let About sections reach the same 16px edge gutter as the reference. */
+  body.wayfa-about-page .entry-content .mad4b-about-hero,
+  body.wayfa-about-page .entry-content .mad4b-about-cta{
+    width:calc(100vw - 32px);max-width:none;
+    margin-left:50% !important;
+    transform:translateX(-50%);
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-section {
+    width:calc(100vw - 36px);max-width:none;
+    margin-left:50% !important;transform:translateX(-50%);
+    padding-left:16px;padding-right:16px;
+  }
+  body.wayfa-about-page .entry-content .mad4b-about-muted{
+    width:100vw;max-width:none;
+    margin-left:50% !important;transform:translateX(-50%);
+    padding-left:20px;padding-right:20px;
+  }
+}

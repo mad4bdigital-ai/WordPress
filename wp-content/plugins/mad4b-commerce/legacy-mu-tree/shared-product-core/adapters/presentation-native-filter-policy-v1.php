@@ -14,6 +14,7 @@ if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || !MAD4B_COMMERCE_RUNTIME_ENABL
  * native WP_Query so taxonomies, WPML and other source filters still run.
  * No rate/price/booking authorization is implied by discoverability.
  */
+if (!function_exists('shared_presentation_public_tour_query_args_v1')) {
 function shared_presentation_public_tour_query_args_v1(array $args): array {
     $args['post_type']='tours-and-activities';
     $args['post_status']='publish';
@@ -31,6 +32,7 @@ function shared_presentation_public_tour_query_args_v1(array $args): array {
         ],
     ];
     return $args;
+}
 }
 
 function shared_presentation_published_facet_terms_v1(string $postType,string $taxonomy): array {

@@ -2,6 +2,7 @@
 /** Lab only: Elementor global typography and rem-based actions for card and accordion layouts. */
 if (!defined('ABSPATH') || (!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
 add_action('wp_head',static function(){
+ if(is_admin()||!is_singular(['tours-and-activities','properties','transportations']))return;
  if(!class_exists('Elementor\Plugin'))return;
  $manager=\Elementor\Plugin::instance()->kits_manager??null;
  if(!$manager||!is_callable([$manager,'get_active_kit']))return;

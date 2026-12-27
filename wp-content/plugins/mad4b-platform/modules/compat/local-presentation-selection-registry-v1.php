@@ -85,8 +85,7 @@ add_action('wp_enqueue_scripts',static function():void {
  if(is_callable(['MAD4B_Company_Runtime_Capability_Contract_V1','shared_asset'])){
   $asset=MAD4B_Company_Runtime_Capability_Contract_V1::shared_asset('presentation-selection-state-v1.js');
  }else{
-  $path=WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js';
-  $asset=is_file($path)&&is_readable($path)?['url'=>content_url('mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js'),'version'=>(string)filemtime($path)]:null;
+  $l=__DIR__.'/assets/presentation-selection-state-v1.js';$path=is_file($l)&&is_readable($l)?$l:(WPMU_PLUGIN_DIR.'/shared-product-core/assets/presentation-selection-state-v1.js');$u=is_file($l)&&is_readable($l)?plugins_url('assets/presentation-selection-state-v1.js',__FILE__):content_url('mu-plugins/shared-product-core/assets/presentation-selection-state-v1.js');$asset=is_file($path)&&is_readable($path)?['url'=>$u,'version'=>(string)filemtime($path)]:null;
  }
  if($asset===null)return;
  $handle='shared-presentation-selection-v1';

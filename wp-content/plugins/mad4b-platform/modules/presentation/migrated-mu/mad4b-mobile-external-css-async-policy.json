@@ -1,0 +1,14 @@
+{
+  "contract": "mad4b.mobile-external-css-async.v1",
+  "site_host": "wayfatours.com",
+  "environment": "production",
+  "status": "critical_owned",
+  "scope": "homepage_mobile",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "revision": 4,
+  "inline_css_async_lib": false,
+  "owner": "mad4b.mobile-css-delivery.v1"
+}

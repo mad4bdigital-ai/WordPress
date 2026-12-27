@@ -1,0 +1,16 @@
+@media (max-width: 1024px) {
+  body.single-tours-and-activities .elementor-element[data-id="59e3135"] .elementor-button {
+    min-height:44px;
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    padding:.65rem .85rem;
+    touch-action:manipulation;
+    cursor:pointer;
+    position:relative;
+    z-index:1;
+  }
+  body.single-tours-and-activities .elementor-element[data-id="59e3135"] .elementor-button-text {
+    line-height:1.25;
+  }
+}

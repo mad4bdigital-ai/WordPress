@@ -20,11 +20,14 @@ final class MAD4B_Tour_Presentation_Runtime_Data {
         $native = dirname($owner) . '/' . $relative;
         // Preserve existing public URLs and site-specific asset versions during
         // migration. Native-only installations need no MU directory or aliases.
+        $bundled = dirname(__DIR__) . '/assets/bundled-mu/assets/mad4b-tour-visibility-recovery.js';
+        if (is_file($bundled) && is_readable($bundled)) {
+            return ['url' => plugins_url('assets/bundled-mu/assets/mad4b-tour-visibility-recovery.js', dirname(__DIR__) . '/mad4b-platform.php'), 'version' => (string)filemtime($bundled)];
+        }
         if (defined('WPMU_PLUGIN_DIR')) {
             $legacy = WPMU_PLUGIN_DIR . '/assets/mad4b-tour-visibility-recovery.js';
             if (is_file($legacy) && is_readable($legacy)) {
-                return ['url' => content_url('mu-plugins/assets/mad4b-tour-visibility-recovery.js'),
-                        'version' => (string)filemtime($legacy)];
+                return ['url' => content_url('mu-plugins/assets/mad4b-tour-visibility-recovery.js'), 'version' => (string)filemtime($legacy)];
             }
         }
         if (!is_file($native) || !is_readable($native) || is_link($native)) return [];

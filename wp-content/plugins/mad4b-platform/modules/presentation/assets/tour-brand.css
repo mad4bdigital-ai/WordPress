@@ -41,3 +41,7 @@ body .elementor .mad4b-tour-facet-nav .mad4b-tour-tree-link:hover {
  text-decoration:underline;
  text-decoration-color:var(--e-global-color-accent,currentColor);
 }
+
+body .elementor .mad4b-extra-feature-intro .mad4b-extra-select-all-button:is(:hover,[aria-pressed=true]) {
+ color:var(--m4-tour-contrast,var(--m4-tour-ink,white))!important;
+}

@@ -306,7 +306,7 @@ final class MAD4B_Transport_Start_Price_Roles_V1 {
         if(!$screen||$screen->post_type!=='transportations')return;
         $id=absint($_GET['post']??0);
         if(!self::canEdit($id))return;
-        $path=__DIR__.'/assets/mad4b-transport-start-price-roles-v1.js';
+        $path=is_readable(__DIR__.'/assets/mad4b-transport-start-price-roles-v1.js')?__DIR__.'/assets/mad4b-transport-start-price-roles-v1.js':((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/mad4b-transport-start-price-roles-v1.js');
         if(!is_readable($path))return;
         wp_enqueue_script('mad4b-transport-start-price-roles-v1',
           set_url_scheme(plugins_url('assets/mad4b-transport-start-price-roles-v1.js',__FILE__),'https'),
@@ -327,3 +327,4 @@ add_action('wp_ajax_'.MAD4B_Transport_Start_Price_Roles_V1::ACTION,
 add_action('admin_enqueue_scripts',
   [MAD4B_Transport_Start_Price_Roles_V1::class,'adminScript'],75);
 }
+

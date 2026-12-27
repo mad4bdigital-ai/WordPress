@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.123
+ * Version: 0.2.133
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.123';
+ public const VERSION='0.2.133';
  public static function installed():bool {return true;}
 }
 
@@ -392,3 +392,27 @@ if (!MAD4B_Platform_Legacy_Owner_V1::loaded('393-wayfa-dynamic-visibility.php'))
 
 if (file_exists(__DIR__ . '/modules/presentation/mad4b-adaptive-media-optimizer-v1.php')) { require_once __DIR__ . '/modules/presentation/mad4b-adaptive-media-optimizer-v1.php';
 require_once __DIR__ . '/modules/presentation/mad4b-device-aware-render-guard-v1.php'; }
+
+// Native infrastructure-aware cache coherence (LiteSpeed / FastCGI+Redis).
+require_once __DIR__ . '/modules/cache/000-mad4b-elementor-device-mode-cache.php';
+if (!class_exists('MAD4B_Cache_Control_V1', false)) require_once __DIR__ . '/modules/cache/mad4b-cache-control-v1.php';
+require_once __DIR__ . '/modules/cache/mad4b-adaptive-cache-parity-v1.php';
+if (!defined('MAD4B_CACHE_WARM_PROOF_VERSION')) require_once __DIR__ . '/modules/cache/000-mad4b-cache-warm-proof.php';
+
+// Wave 5: Native migrated cache & cookie contracts (guarded against legacy MU owners and duplicate classes).
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/000-mad4b-redis-flush-provenance.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('000-mad4b-redis-flush-provenance.php') && !defined('MAD4B_REDIS_FLUSH_SITE')) require_once __DIR__ . '/modules/infra/migrated-mu/000-mad4b-redis-flush-provenance.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/429-mad4b-signed-home-destination-card-cache-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('429-mad4b-signed-home-destination-card-cache-v1.php') && !class_exists('MAD4B_Signed_Home_Card_Cache_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/429-mad4b-signed-home-destination-card-cache-v1.php';
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('431-mad4b-wayfa-private-signed-home-fastcgi.php') && !class_exists('MAD4B_Wayfa_Signed_Home_FastCGI_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/434-mad4b-jet-query-market-cache-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('434-mad4b-jet-query-market-cache-v1.php') && !class_exists('MAD4B_Wayfa_Jet_Query_Market_Cache_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/434-mad4b-jet-query-market-cache-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/435-mad4b-wayfa-public-jet-term-response-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('435-mad4b-wayfa-public-jet-term-response-cache.php') && !class_exists('MAD4B_Wayfa_Verified_Term_Response_Cache_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/435-mad4b-wayfa-public-jet-term-response-cache.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('449-mad4b-native-nav-fragment-cache.php') && !class_exists('MAD4B_Navigation_Shell_Continuity_V2', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-general-public-page-origin-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-general-public-page-origin-cache.php') && !class_exists('MAD4B_General_Public_Page_Origin_Cache', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-general-public-page-origin-cache.php';
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-safe-public-html-purge-v1.php') && !class_exists('MAD4B_Safe_Public_HTML_Purge_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php';
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wayfa-public-cookie-vary.php') && !class_exists('MAD4B_Wayfa_Public_Cookie_Vary', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-wayfa-public-html-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wayfa-public-html-cache.php')) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-wayfa-public-html-cache.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php') && !class_exists('MAD4B_Extra_Feature_Carousel_Contract_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php';
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php') && !class_exists('MAD4B_Extra_Quick_Preview_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('wayfa-home-attraction-card-cache.php')) require_once __DIR__ . '/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php';
+
+/* MAD4B_NATIVE_MIGRATED_MU_LOADER */
+if (is_readable(__DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php')) { require_once __DIR__ . '/includes/class-mad4b-native-migrated-mu-loader.php'; }

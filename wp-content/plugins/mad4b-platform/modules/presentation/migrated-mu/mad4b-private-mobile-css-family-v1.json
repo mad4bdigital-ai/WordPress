@@ -1,0 +1,39 @@
+{
+  "contract": "mad4b.private-mobile-css-family.v1",
+  "css_epoch": 261,
+  "families": {
+    "en": {
+      "critical_file": "261adac99e983ca3a7d0d882db9d22b16d823a14d2ccd30546b072c1770fb9fe.css",
+      "critical_sha": "261adac99e983ca3a7d0d882db9d22b16d823a14d2ccd30546b072c1770fb9fe",
+      "prefix_sha": "d25fab018e482cbbbcd2cb81d1a076e8ec94e9d91be9dfadaead14dc36292a22",
+      "public_css_file": "4dd71d541c4dbdd12e49f4ef768e14d5.css",
+      "source_sha": "f073a71b30ebab4fe9fa267f0bc65ff779faf33596a893b1276d0b1a71fbdbed"
+    },
+    "es": {
+      "critical_file": "e1694fc7ae8c896ee2e8b25a3ac905e8787da90db06d7f6832bdbf7f1f7889da.css",
+      "critical_sha": "e1694fc7ae8c896ee2e8b25a3ac905e8787da90db06d7f6832bdbf7f1f7889da",
+      "prefix_sha": "af695ed24fcfa7f312de274e5fdc000f3e0bf88046e2b9e92f7b21e4d188289a",
+      "public_css_file": "6657b4cfd9267887166cb09c811dd4c3.css",
+      "source_sha": "3d4ae5e67382fa1605fb430ea48edb97d600114bfe153031f0165d09f77cdf3b"
+    }
+  },
+  "home_dirty_generation": 22,
+  "prefix_bytes": 2500000,
+  "qa_evidence_verified_utc": "2026-11-29T21:05:45.245937+00:00",
+  "qa_report_sha256": "a2a8745978858d6b13bc0a367510edf78900325ddda1a7756aab4557a81e26dc",
+  "qa_scenarios": [
+    "AE:GB",
+    "EG:auto",
+    "US:auto"
+  ],
+  "qa_verified_cases": 24,
+  "qa_viewports": [
+    320,
+    390,
+    414,
+    767
+  ],
+  "require_private_no_store": true,
+  "site_host": "wayfatours.com",
+  "status": "certified"
+}

@@ -64,7 +64,7 @@ final class MAD4B_Public_Cookie_Cache_Contract_V1 {
     }
     public static function allow(string $raw): bool {
         if ($raw === '') return true;
-        $policy=WPMU_PLUGIN_DIR.'/mad4b-public-cookie-cache.policy.json';
+        $policy=__DIR__.'/mad4b-public-cookie-cache.policy.json';
         if (!is_file($policy) || is_link($policy) || @filesize($policy)>2048) return false;
         $p=json_decode((string)file_get_contents($policy),true);
         if (!is_array($p) || ($p['contract']??'')!==self::CONTRACT) return false;

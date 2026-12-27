@@ -307,3 +307,9 @@ add_filter('pre_option_elementor_element_cache_ttl',static function($prior){
        return $prior;
     return 'disable';
 }, 12000, 1);
+
+add_filter('script_loader_tag', static function (string $tag, string $handle): string {
+    if ($handle !== 'mad4b-uael-server-defer') return $tag;
+    if (strpos($tag, 'data-no-optimize=') !== false) return $tag;
+    return (string) preg_replace('/<script\b/i', '<script data-no-optimize="1" data-no-defer="1"', $tag, 1);
+}, 50, 2);

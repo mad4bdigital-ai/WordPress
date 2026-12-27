@@ -184,9 +184,7 @@ final class MAD4B_Tour_Form6_Submission_Mode_V1 {
   $mu_css=defined('WPMU_PLUGIN_DIR')?WPMU_PLUGIN_DIR.'/assets/mad4b-tour-form6-submission-mode-v1.css':'';
   $b_root=dirname(__DIR__,3).'/assets/bundled-mu/assets/';
   $b_base=plugins_url('assets/bundled-mu/assets/',dirname(__DIR__,3).'/mad4b-platform.php');
-  $path=($mu_js!==''&&is_readable($mu_js))?$mu_js:$b_root.'mad4b-tour-form6-submission-mode-v1.js';
-  $js_url=($mu_js!==''&&is_readable($mu_js))?content_url('mu-plugins/assets/mad4b-tour-form6-submission-mode-v1.js'):$b_base.'mad4b-tour-form6-submission-mode-v1.js';
-  $css=($mu_css!==''&&is_readable($mu_css))?$mu_css:$b_root.'mad4b-tour-form6-submission-mode-v1.css';
+  $b_js=$b_root.'mad4b-tour-form6-submission-mode-v1.js';$b_css=$b_root.'mad4b-tour-form6-submission-mode-v1.css';$path=is_readable($b_js)?$b_js:$mu_js;$js_url=is_readable($b_js)?$b_base.'mad4b-tour-form6-submission-mode-v1.js':content_url('mu-plugins/assets/mad4b-tour-form6-submission-mode-v1.js');$css=is_readable($b_css)?$b_css:$mu_css;
   $css_url=($mu_css!==''&&is_readable($mu_css))?content_url('mu-plugins/assets/mad4b-tour-form6-submission-mode-v1.css'):$b_base.'mad4b-tour-form6-submission-mode-v1.css';
   if(!is_readable($path)||!is_readable($css))return;
   $handle='mad4b-tour-form6-submission-mode-v1';

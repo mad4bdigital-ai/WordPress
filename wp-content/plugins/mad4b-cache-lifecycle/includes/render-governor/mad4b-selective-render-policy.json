@@ -1,0 +1,19 @@
+{
+  "contract": "mad4b.render-query.public-fragments.v1",
+  "site_host": "wayfatours.com",
+  "environment": "production",
+  "status": "active",
+  "ttl_seconds": 300,
+  "templates": {
+    "45929": {
+      "elementor_sha256": "822a0e04450c1b46e6c66112d836175ca0e98b69921810c3bf46391e565ebcbf",
+      "taxonomies": [
+        "destinations"
+      ],
+      "tour_public_fragment": true,
+      "tour_css_identity": "jet_term_fallback",
+      "tour_untranslated_fallback": true,
+      "tour_only": true
+    }
+  }
+}

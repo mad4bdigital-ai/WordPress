@@ -30,7 +30,7 @@ function mad4b_etg_nav_label(string $key, string $language): string {
 add_action('wp_enqueue_scripts', static function () {
     $mu_file = defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR . '/360-mad4b-elementor-locale-layout.css' : '';
     $bundled_file = dirname(__DIR__, 2) . '/assets/bundled-mu/360-mad4b-elementor-locale-layout.css';
-    if ($mu_file !== '' && is_file($mu_file)) {
+    if (!is_file($bundled_file) && $mu_file !== '' && is_file($mu_file)) {
         wp_enqueue_style('mad4b-elementor-locale-layout', content_url('mu-plugins/360-mad4b-elementor-locale-layout.css'), [], (string) filemtime($mu_file));
     } elseif (is_file($bundled_file)) {
         wp_enqueue_style('mad4b-elementor-locale-layout', plugins_url('assets/bundled-mu/360-mad4b-elementor-locale-layout.css', dirname(__DIR__, 2) . '/mad4b-platform.php'), [], (string) filemtime($bundled_file));

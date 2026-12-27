@@ -166,7 +166,7 @@ final class MAD4B_Tourism_Workflow_REST {
             preg_match('/^[A-Za-z0-9._~+\/|=-]{20,512}$/D',$s)?$s:'';
     }
     private static function proof(){
-        $p=WPMU_PLUGIN_DIR.'/mad4b-company-launch-source-proof.json';
+        $p=is_file(__DIR__.'/mad4b-company-launch-source-proof.json')?__DIR__.'/mad4b-company-launch-source-proof.json':(WPMU_PLUGIN_DIR.'/mad4b-company-launch-source-proof.json');
         if(!is_file($p)||is_link($p)||!is_readable($p))return array();
         $r=json_decode((string)file_get_contents($p),true);
         return is_array($r)&&($r['contract']??'')==='mad4b.provisioning-source-proof.v1'?$r:array();
