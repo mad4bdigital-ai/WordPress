@@ -40,7 +40,6 @@ final class MAD4B_Native_Pricing_Admin_Loader_V1 {
             'MAD4B_Package_Ops_Control_V1' => 'mad4b-package-ops-control-v1.php',
             'MAD4B_Package_Transport_Signal_Audit_V1' => 'mad4b-package-transport-signal-audit-v1.php',
             'MAD4B_Price_Evaluator_Shadow_V1' => 'mad4b-price-evaluator-shadow-v1.php',
-            'MAD4B_Pricing_Cache_Inheritance_V1' => 'mad4b-pricing-cache-inheritance.php',
             'MAD4B_Pricing_Entity_Picker_V1' => 'mad4b-pricing-entity-picker-v1.php',
             'MAD4B_Pricing_Policy_Write_Preflight_V1' => 'mad4b-pricing-policy-write-preflight-v1.php',
             'MAD4B_Property_Rate_Scope_UI_V1' => 'mad4b-property-rate-scope-ui-v1.php',
