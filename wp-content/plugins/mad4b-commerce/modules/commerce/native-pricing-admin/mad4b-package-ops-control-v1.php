@@ -50,7 +50,7 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/package-rules/resolve', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_resolve_package_markup']]);
   register_rest_route(self::REST_NS, '/ops/rate-properties/sync', ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_sync_rate_properties']]);
   register_rest_route(self::REST_NS, '/ops/alerts', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::alerts(),200)]);
-  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
+  register_rest_route(self::REST_NS, '/ops/hotel-alternatives', ['methods'=>'GET','permission_callback'=>'__return_true','callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::hotel_alternatives_public((int)$q->get_param('tour_id'),(int)$q->get_param('rate_id'),max(1,(int)$q->get_param('adults')),strtoupper((string)$q->get_param('currency'))?:'USD'),200)]);
   register_rest_route(self::REST_NS, '/ops/charm-pricing', [
    ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::get_charm_pricing((int)$q->get_param('tour_id')),200)],
    ['methods'=>'POST','permission_callback'=>$a,'callback'=>[self::class,'rest_save_charm_pricing']],
@@ -633,18 +633,28 @@ final class MAD4B_Package_Ops_Control_V1 {
   WP_CLI::error('Use: status | package-rules (list|set|resolve) | rate-properties sync --tour=<id> [--apply]');
  }
 
+ public static function overnight_eligible_tour_types(): array {
+  $cfg = get_option(self::FORMULA_OPT, []);
+  $def = ['packages','combined-tours','nile-cruises','luxury-nile-cruises','deluxe-nile-cruises','standard-nile-cruises','ultra-deluxe-nile-cruises','dahabiya-nile-cruise','lake-nasser-cruises','felucca-nile-cruise'];
+  $v = is_array($cfg['overnight_eligible_tour_types'] ?? null) ? array_values(array_filter(array_map('sanitize_key', $cfg['overnight_eligible_tour_types']))) : $def;
+  return $v ?: $def;
+ }
+
  public static function itinerary_overnight_status(): array {
+  $elig = self::overnight_eligible_tour_types();
   $all = get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
-  $has_itin = 0; $with = 0; $missing = 0;
+  $elig_total = 0; $elig_with = 0; $elig_miss = 0; $skipped_non_elig = 0;
   foreach ($all as $tid) {
+   $ts = wp_get_object_terms((int)$tid, 'tour-types', ['fields'=>'slugs']);
+   $slugs = (!is_wp_error($ts) && is_array($ts)) ? $ts : [];
+   if (!array_intersect($slugs, $elig)) { $skipped_non_elig++; continue; }
+   $elig_total++;
    $it = get_post_meta((int)$tid, 'itinerary_item', true);
-   if (!is_array($it) || !$it) continue;
-   $has_itin++;
    $ok = false;
-   foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $ok = true; break; } }
-   if ($ok) $with++; else $missing++;
+   if (is_array($it)) { foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $ok = true; break; } } }
+   if ($ok) $elig_with++; else $elig_miss++;
   }
-  return ['total_published'=>count($all),'has_itinerary'=>$has_itin,'with_overnight'=>$with,'missing_overnight'=>$missing];
+  return ['total_published'=>count($all),'eligible_tour_types'=>$elig,'eligible_total'=>$elig_total,'eligible_with_overnight'=>$elig_with,'eligible_missing'=>$elig_miss,'skipped_non_eligible'=>$skipped_non_elig];
  }
 
  private static function classify_day_overnight(string $title, bool $is_last): array {
@@ -675,6 +685,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   // Pass 1: WPML sibling inheritance (zero guesswork)
   foreach ($all as $tid) {
    $tid = (int)$tid;
+   $ts = wp_get_object_terms($tid, 'tour-types', ['fields'=>'slugs']);
+   if (is_wp_error($ts) || !array_intersect((array)$ts, self::overnight_eligible_tour_types())) continue;
    $it = get_post_meta($tid, 'itinerary_item', true);
    if (!is_array($it) || !$it) continue;
    $has = false; foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $has = true; break; } }
@@ -701,6 +713,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   // Pass 2: Deterministic title-based classification for canonical tours (only when every day resolves cleanly)
   foreach ($all as $tid) {
    $tid = (int)$tid;
+   $ts = wp_get_object_terms($tid, 'tour-types', ['fields'=>'slugs']);
+   if (is_wp_error($ts) || !array_intersect((array)$ts, self::overnight_eligible_tour_types())) continue;
    $it = get_post_meta($tid, 'itinerary_item', true);
    if (!is_array($it) || !$it) continue;
    $has = false; foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $has = true; break; } }
