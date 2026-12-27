@@ -1875,7 +1875,111 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $html;
         }
 
+        public static function rewrite_css_bg_to_responsive_sibling(string $html): string {
+            if ($html === '' || strpos($html, 'uploads/') === false || !function_exists('wp_upload_dir')) {
+                return $html;
+            }
+            $up = wp_upload_dir(null, false);
+            $baseurl = isset($up['baseurl']) ? rtrim((string) $up['baseurl'], '/') : '';
+            $basedir = isset($up['basedir']) ? rtrim((string) $up['basedir'], '/\\') : '';
+            if ($baseurl === '' || $basedir === '' || !is_dir($basedir)) {
+                return $html;
+            }
+            // Protect any high-priority preloaded hero/LCP image so preload stays 1:1 with DOM/CSS
+            $protected = [];
+            if (preg_match_all('/<link[^>]+rel=["\']preload["\'][^>]+as=["\']image["\'][^>]+href=["\']([^"\']+)["\']/i', $html, $pm)) {
+                foreach ($pm[1] as $pu) { $protected[$pu] = true; }
+            }
+            if (preg_match_all('/data-mad4b-hero-poster=["\']([^"\']+)["\']/i', $html, $hm)) {
+                foreach ($hm[1] as $hu) { $protected[$hu] = true; }
+            }
+            $baseurl_no_scheme = preg_replace('#^https?:#i', '', $baseurl);
+            $cache = [];
+            $resolve = static function (string $url) use ($baseurl, $baseurl_no_scheme, $basedir, $protected, &$cache): string {
+                if (isset($cache[$url])) { return $cache[$url]; }
+                if (isset($protected[$url])) { return $cache[$url] = $url; }
+                $clean = preg_replace('/[?#].*$/', '', $url);
+                $rel = '';
+                if (strpos($clean, $baseurl . '/') === 0) {
+                    $rel = substr($clean, strlen($baseurl) + 1);
+                } else {
+                    $cns = preg_replace('#^https?:#i', '', $clean);
+                    if ($baseurl_no_scheme !== '' && strpos($cns, $baseurl_no_scheme . '/') === 0) {
+                        $rel = substr($cns, strlen($baseurl_no_scheme) + 1);
+                    }
+                }
+                if ($rel === '' || strpos($rel, '..') !== false) { return $cache[$url] = $url; }
+                $path = $basedir . '/' . rawurldecode($rel);
+                if (!is_file($path)) { return $cache[$url] = $url; }
+                $orig_size = (int) @filesize($path);
+                if ($orig_size < 92160) { return $cache[$url] = $url; } // skip < 90 KB
+                $info = pathinfo($path);
+                $dir = $info['dirname'] ?? '';
+                $ext = strtolower($info['extension'] ?? '');
+                $fname = $info['filename'] ?? '';
+                if ($dir === '' || $fname === '' || !in_array($ext, ['webp', 'avif', 'jpg', 'jpeg', 'png'], true)) {
+                    return $cache[$url] = $url;
+                }
+                // Candidate 1: exact same-size .avif sibling if smaller
+                $best_path = '';
+                $best_size = $orig_size;
+                if ($ext !== 'avif') {
+                    $avif = $dir . '/' . $fname . '.avif';
+                    if (is_file($avif)) {
+                        $asz = (int) @filesize($avif);
+                        if ($asz > 0 && $asz < (int) ($best_size * 0.90)) {
+                            $best_path = $avif;
+                            $best_size = $asz;
+                        }
+                    }
+                }
+                // Candidate 2: responsive 480-768px WP thumbnail sibling (prefer .avif then .webp then same ext)
+                if (!preg_match('/-\d+x\d+$/', $fname)) {
+                    $matches = @glob($dir . '/' . $fname . '-[0-9]*x[0-9]*.*');
+                    if (is_array($matches)) {
+                        foreach ($matches as $cand) {
+                            if (!is_file($cand)) { continue; }
+                            $cb = basename($cand);
+                            if (!preg_match('/^' . preg_quote($fname, '/') . '-(\d+)x(\d+)\.(avif|webp|jpe?g|png)$/i', $cb, $cm)) {
+                                continue;
+                            }
+                            $w = (int) $cm[1];
+                            if ($w < 480 || $w > 768) { continue; }
+                            $csz = (int) @filesize($cand);
+                            if ($csz <= 0 || $csz >= (int) ($orig_size * 0.80)) { continue; }
+                            if ($best_path === '' || $csz < $best_size) {
+                                $best_path = $cand;
+                                $best_size = $csz;
+                            }
+                        }
+                    }
+                }
+                if ($best_path === '') { return $cache[$url] = $url; }
+                $best_rel = ltrim(str_replace($basedir, '', $best_path), '/\\');
+                $best_rel_enc = implode('/', array_map('rawurlencode', explode('/', str_replace('\\', '/', $best_rel))));
+                return $cache[$url] = $baseurl . '/' . $best_rel_enc;
+            };
+            // Rewrite inside inline <style> blocks and style="..." attributes (background-image / background)
+            $html = (string) preg_replace_callback(
+                '/(<style\b[^>]*>)(.*?)(<\/style>)/is',
+                static function (array $sm) use ($resolve): string {
+                    if (strpos($sm[2], 'uploads/') === false) { return $sm[0]; }
+                    $css = (string) preg_replace_callback(
+                        '/(url\(\s*["\']?)(https?:\/\/[^"\'\)\s]+)(["\']?\s*\))/i',
+                        static function (array $um) use ($resolve): string {
+                            return $um[1] . $resolve($um[2]) . $um[3];
+                        },
+                        $sm[2]
+                    );
+                    return $sm[1] . $css . $sm[3];
+                },
+                $html
+            );
+            return $html;
+        }
+
         public static function prune_inline_css_by_dom(string $html): string {
+            $html = self::rewrite_css_bg_to_responsive_sibling($html);
             $html = self::optimize_below_fold_third_party_assets($html);
             if ($html === '' || (strpos($html, 'astra-theme-css-inline-css') === false && strpos($html, 'mad4b-atf-elementor-css-v1') === false)) {
                 return $html;
