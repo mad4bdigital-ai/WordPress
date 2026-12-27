@@ -154,6 +154,13 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return false;
         }
 
+        public static function sync_pro_elements_handlers_defer(string $tag, string $handle): string {
+            if ($handle === 'pro-elements-handlers' && stripos($tag, 'src=') !== false && !preg_match('/\s(defer|async)\b/i', $tag)) {
+                return (string) preg_replace('/<script\b/i', '<script defer', $tag, 1);
+            }
+            return $tag;
+        }
+
         public static function add_defer_to_non_critical_scripts(string $tag, string $handle): string {
             if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
                 return $tag;
@@ -1598,6 +1605,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
             add_action('wp_footer', [__CLASS__, 'emit_carousel_aria_normalizer'], 99);
+            add_filter('script_loader_tag', [__CLASS__, 'sync_pro_elements_handlers_defer'], 9999, 2);
         }
     }
 
