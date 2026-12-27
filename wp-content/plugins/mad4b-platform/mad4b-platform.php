@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B Platform
  * Description: Shared platform services and tenant presentation components; central administration remains separately scoped.
- * Version: 0.2.131
+ * Version: 0.2.132
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
@@ -410,6 +410,8 @@ if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-general-publi
 if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-safe-public-html-purge-v1.php') && !class_exists('MAD4B_Safe_Public_HTML_Purge_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php';
 if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wayfa-public-cookie-vary.php') && !class_exists('MAD4B_Wayfa_Public_Cookie_Vary', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php';
 if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-wayfa-public-html-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('mad4b-wayfa-public-html-cache.php')) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-wayfa-public-html-cache.php';
+if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php') && !class_exists('MAD4B_Extra_Feature_Carousel_Contract_V1', false)) require_once __DIR__ . '/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php';
+if (is_readable(__DIR__ . '/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php') && !class_exists('MAD4B_Extra_Quick_Preview_V1', false)) require_once __DIR__ . '/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php';
 if (is_readable(__DIR__ . '/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php') && !MAD4B_Platform_Legacy_Owner_V1::loaded('wayfa-home-attraction-card-cache.php')) require_once __DIR__ . '/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php';
 
 /* MAD4B_NATIVE_MIGRATED_MU_LOADER */
