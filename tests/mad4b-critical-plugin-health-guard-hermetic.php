@@ -73,7 +73,7 @@ $GLOBALS['__mad4b_test_active_plugins'] = [];
 $merged = Mad4b_Critical_Plugin_Health_Guard_V1::merge_control_plane_alerts([
     ['source' => 'existing', 'code' => 'existing_notice', 'severity' => 'warning'],
 ]);
-assert_same(1 + count($all_required) + 1, count($merged), 'merge_control_plane_alerts must preserve existing alert and append all critical plugin alerts plus css_unification_policy_unconfigured');
+assert_same(1 + count($all_required) + 2, count($merged), 'merge_control_plane_alerts must preserve existing alert and append all critical plugin alerts plus css_unification and runtime policy alerts');
 assert_same('existing_notice', $merged[0]['code'], 'Existing alert must remain intact');
 
 echo "PASS: mad4b-critical-plugin-health-guard-hermetic (4/4 assertions passed)\n";

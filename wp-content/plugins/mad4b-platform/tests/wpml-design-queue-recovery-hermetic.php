@@ -17,6 +17,7 @@ function add_filter(...$args){}
 function add_shortcode($tag,$callback){$GLOBALS['shortcodes'][$tag]=$callback;}
 function wp_get_environment_type(){return $GLOBALS['environment']??'staging';}
 function home_url(){return $GLOBALS['origin']??'https://fixture.invalid';}
+function untrailingslashit($s){return rtrim((string)$s,'/\\');}
 function has_filter($hook){return !in_array($hook,$GLOBALS['missing_hooks']??[],true)?10:false;}
 function current_user_can($cap,...$args){return !empty($GLOBALS['allowed']);}
 function wp_doing_cron(){return !empty($GLOBALS['cron']);}
