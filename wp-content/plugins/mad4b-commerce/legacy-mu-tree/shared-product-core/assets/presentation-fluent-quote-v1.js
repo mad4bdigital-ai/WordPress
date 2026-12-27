@@ -245,7 +245,7 @@
   const originalCardOwnsTier=hasPricingChoice&&nativeTierAvailable(state,rate)&&
     [...forms].filter(x=>states.has(x)&&tierRowVisible(x)&&appliedDateReadyForQuote(x)).length===1&&
     [...forms].filter(x=>states.has(x)&&tierRowVisible(x)).length===1;
-  state.occupancyLabel.hidden=!hasPricingChoice||originalCardOwnsTier;
+  state.occupancyLabel.hidden=!hasPricingChoice;
   if(state.occupancyLabel.hidden)
    state.occupancyLabel.style.setProperty('display','none','important');
   else state.occupancyLabel.style.removeProperty('display');
@@ -1114,8 +1114,7 @@
     // Keep the form selector as a fallback for lazy/absent native cards,
     // and hide it whenever the live query or source context yields 0 rates.
     state.rateRow.hidden=state.sourcePending||
-      sourceMode!=='existing_rates'||enabledRateCount===0||
-      (appliedDateReadyForQuote(form)&&nativeRateButtonsCover(state));
+      sourceMode!=='existing_rates'||enabledRateCount===0;
     if(state.rateRow.hidden)state.rateRow.style.setProperty('display','none','important');
     else state.rateRow.style.removeProperty('display');
   }
