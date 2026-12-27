@@ -949,7 +949,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
 
                         // Responsive <link rel="preload"> aligned with exact mobile/tablet/desktop visible columns
                         if ($pos <= $n_mob) {
-                            $prio = ($pos === 1 && stripos($html, 'data-mad4b-static-lcp="1"') === false) ? ' fetchpriority="high"' : '';
+                            $prio = ($pos === 1) ? ' fetchpriority="high"' : '';
                             if ($item['mob'] !== $item['desk']) {
                                 if (!isset($seen_preloads[$item['mob']])) {
                                     $seen_preloads[$item['mob']] = true;
@@ -1634,6 +1634,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     '/<script\b[^>]*\bid=(["\'])jet-smart-filters-conditions-initial-js\1[^>]*>/i',
                     static function (array $m): string {
                         return preg_match('/\s(?:defer|async)\b/i', $m[0]) ? $m[0] : (string) preg_replace('/<script\b/i', '<script defer', $m[0], 1);
+                    },
+                    $html
+                );
+            }
+            // Dynamic LCP discovery: ensure #1 ATF listing card preload always gets fetchpriority="high"
+            // (matches sites where mobile LCP is the first destination/tour card, e.g. Top Cities).
+            if (strpos($html, 'data-mad4b-atf-listing="1"') !== false) {
+                $html = (string) preg_replace_callback(
+                    '/<link\b[^>]*\bdata-mad4b-atf-listing="1"[^>]*>/i',
+                    static function (array $m): string {
+                        if (stripos($m[0], 'fetchpriority=') !== false) return $m[0];
+                        return (string) preg_replace('/<link\b/i', '<link fetchpriority="high"', $m[0], 1);
                     },
                     $html
                 );
