@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Wayfatours — Anonymous Safe-Cookie Vary Normalizer
+ * Plugin Name: MAD4B Tenant — Anonymous Safe-Cookie Vary Normalizer
  * Description: Prevents per-tracking-value FastCGI cache fragmentation on explicitly public anonymous pages.
  * Version: 1.0.1
  */
@@ -20,7 +20,7 @@ final class MAD4B_Wayfa_Public_Cookie_Vary {
         }
         $cookie=(string)($_SERVER['HTTP_COOKIE']??'');
         if ($cookie==='' || strlen($cookie)>4096)return false;
-        // Exact same allowlist/limits as the Wayfatours Nginx anonymous cookie map.
+        // Exact same allowlist/limits as the Tenant Nginx anonymous cookie map.
         $tracking='(?:_ga(?:_[A-Za-z0-9]+)?|_gid|_gat(?:_[A-Za-z0-9]+)?|_gcl_(?:au|aw|dc|gb)|_fbp|_fbc|_clck|_clsk|sbjs_(?:migrations|current_add|first_add|current|first|udata|session))';
         $pattern='~^(?:(?:'.$tracking.'=[^;\r\n]{0,256}|wp-wpml_current_language=(?:en|es)|mad4b_locale_seen=1)(?:;[ \t]*|$))+$~iD';
         if (!preg_match($pattern,$cookie))return false;

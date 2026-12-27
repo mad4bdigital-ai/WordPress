@@ -158,7 +158,7 @@ final class MAD4B_Unified_Execution_Plan {
     public static function cli_plan( $args, $assoc ) {
         if ( $args || ! is_array( $assoc ) || array_diff( array_keys( $assoc ), array( 'ability', 'post-id' ) )
             || empty( $assoc['ability'] ) ) {
-            WP_CLI::error( 'Usage: wp mad4b execution plan --ability=namespace/name [--post-id=123].' );
+            WP_CLI::error( 'Usage: wp mad4b execution plan --ability=namespace/name [--post-id=<id>].' );
         }
         $input = array( 'ability_name' => $assoc['ability'] );
         if ( isset( $assoc['post-id'] ) ) $input['post_id'] = absint( $assoc['post-id'] );

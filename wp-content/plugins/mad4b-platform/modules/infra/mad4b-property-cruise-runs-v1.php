@@ -11,7 +11,7 @@ final class MAD4B_Property_Cruise_Runs_V1 {
  const RUNS='mad4b_property_cruise_runs_v1';
  const EXCEPTIONS='mad4b_property_cruise_run_exceptions_v1';
  const PROPERTY_TYPES=['cruise','nile-cruise','dahabiya-nile-cruise','lake-nasser-cruises','felucca-nile-cruise','boat'];
- const SOURCE='tours.dev.mad4b.com';
+ const SOURCE='';
  public static function isCruise(int $property):bool {
    if(get_post_type($property)!=='properties')return false;
    $terms=wp_get_object_terms($property,'property-types',['fields'=>'slugs']);

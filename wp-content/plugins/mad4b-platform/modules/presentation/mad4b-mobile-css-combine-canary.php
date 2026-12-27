@@ -12,7 +12,7 @@ final class MAD4B_Mobile_CSS_Combine_Canary {
             || is_user_logged_in() || !empty($_SERVER['PHP_AUTH_USER'])
             || (string)($_GET['mad4b_mobile_css_nocombine'] ?? '') !== '1'
             || (string)($_SERVER['MAD4B_TRUSTED_DEVICE_CLASS'] ?? '') !== 'mobile'
-            || strcasecmp((string)($_SERVER['HTTP_HOST'] ?? ''),'tours.dev.mad4b.com') !== 0) return false;
+            || (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts', false))) return false;
         return true;
     }
     public static function disable($setting) {

@@ -7,7 +7,7 @@
  */
 defined('ABSPATH') || exit;
 add_filter('elementor/widget/render_content', static function ($html, $widget) {
-    if (wp_parse_url(home_url('/'),PHP_URL_HOST) !== 'wayfatours.com')return $html;
+    if (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_header_logo_hosts',false))return $html;
     if (!is_object($widget) || !method_exists($widget,'get_id') ||
         $widget->get_id() !== 'd570071' || !method_exists($widget,'get_name') ||
         $widget->get_name() !== 'image') return $html;

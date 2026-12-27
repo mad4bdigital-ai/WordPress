@@ -74,8 +74,8 @@ final class MAD4B_Host_Performance_Readback {
                 esc_html(self::metric($stats['total_ms']??null,' ms')).'</td></tr>';
         }
         echo '</tbody></table>';
-        $ajax=$d['wayfatours']['visitor_ajax']??[];
-        echo '<h2>Wayfatours — real visitor preference requests</h2>';
+        $ajax=$d['tenant']['visitor_ajax']??[];
+        echo '<h2>Tenant — real visitor preference requests</h2>';
         echo '<p>Aggregated recent traffic, not artificial AJAX tests. A zero sample count means <strong>no measurement</strong>, not instant responses.</p>';
         echo '<table class="widefat striped" style="max-width:960px"><tbody>';
         foreach ([

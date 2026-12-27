@@ -17,7 +17,7 @@ final class MAD4B_Wayfa_Verified_Term_Response_Cache_V1 {
         if($mode==='canary' && (string)($_SERVER['HTTP_X_MAD4B_JET_FRAGMENT_QA']??'')!=='v1')return '';
         if((defined('WP_CLI')&&WP_CLI) || !wp_using_ext_object_cache()
             || is_user_logged_in() || !wp_doing_ajax()
-            || (string)wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com'
+            || !class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_public_jet_term_cache_hosts',false)
             || (string)($_SERVER['REQUEST_METHOD']??'')!=='POST'
             || (string)($_REQUEST['action']??'')!=='jet_engine_ajax'
             || (string)($_REQUEST['handler']??'')!=='get_listing'

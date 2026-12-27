@@ -7,7 +7,7 @@
  */
 defined('ABSPATH')||exit;
 function wayfa_local_webp_batch() {
-    if(wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com')return;
+    if(!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_local_webp_allowed_hosts',false))return;
     if(!has_action('webpc_convert_attachment'))return;
     if(get_transient('wayfa_local_webp_batch_running'))return;
     set_transient('wayfa_local_webp_batch_running',1,6*MINUTE_IN_SECONDS);
@@ -71,7 +71,7 @@ add_filter('cron_schedules',static function($s){
     return $s;
 });
 add_action('init',static function(){
-    if(wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com')return;
+    if(!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_local_webp_allowed_hosts',false))return;
     if(!wp_next_scheduled('wayfa_local_webp_batch')){
         wp_schedule_event(time()+120,'wayfa_local_webp_5min','wayfa_local_webp_batch');
     }

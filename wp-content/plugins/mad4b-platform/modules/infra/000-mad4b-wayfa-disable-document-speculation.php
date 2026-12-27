@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Wayfatours — Disable Unbounded Speculative Document Prefetch
+ * Plugin Name: MAD4B Tenant — Disable Unbounded Speculative Document Prefetch
  * Description: Disables WordPress-generated speculative prefetch rules; preserves ordinary navigation and asset preloads.
  * Version: 1.0.0
  */

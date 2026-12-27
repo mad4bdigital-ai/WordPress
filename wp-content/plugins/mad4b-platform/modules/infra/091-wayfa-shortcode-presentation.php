@@ -4,7 +4,7 @@
  * Description: Never print unpublished global-offer tokens or currency/provider placeholders.
  */
 defined('ABSPATH') || exit;
-if (rtrim((string)home_url('/'),'/') !== 'https://wayfatours.com') return;
+if (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_shortcode_presentation_hosts', false)) return;
 add_action('init',static function(): void {
     // A campaign is not authorized for Wayfa by a source-site offer template.
     foreach (['global_offer_master_top_bar','global_offer_template'] as $name) {

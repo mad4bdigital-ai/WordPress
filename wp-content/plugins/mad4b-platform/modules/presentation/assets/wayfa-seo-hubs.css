@@ -1,4 +1,4 @@
-body.wayfa-seo-hub-page{--wayfa-hub-navy:var(--e-global-color-primary,#102D40);--wayfa-hub-deep:var(--e-global-color-secondary,#204C50);--wayfa-hub-gold:var(--e-global-color-accent,#B48A46);--wayfa-hub-ivory:var(--e-global-color-80789f7,#F9F7F5);--wayfa-hub-shade:var(--e-global-color-272e6c6,#EDE0CF);--wayfa-hub-ink:var(--e-global-color-text,#102D40)}
+body.wayfa-seo-hub-page{--wayfa-hub-navy:var(--mad4b-brand-primary,#102D40);--wayfa-hub-deep:var(--mad4b-brand-secondary,#204C50);--wayfa-hub-gold:var(--e-global-color-accent,#B48A46);--wayfa-hub-ivory:var(--mad4b-brand-accent-1,#F9F7F5);--wayfa-hub-shade:var(--mad4b-brand-accent-2,#EDE0CF);--wayfa-hub-ink:var(--e-global-color-text,#102D40)}
 body.wayfa-seo-hub-page .entry-content{color:var(--wayfa-hub-ink);font-family:var(--e-global-typography-text-font-family,'Nunito',sans-serif)}
 body.wayfa-seo-hub-page .site-content .ast-container{max-width:1360px}
 body.wayfa-seo-hub-page .entry-content .wayfa-hub{max-width:1280px;margin:0 auto 72px;letter-spacing:normal}

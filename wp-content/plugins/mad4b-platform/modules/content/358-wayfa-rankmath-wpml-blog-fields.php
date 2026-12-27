@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 
 function wayfa_rankmath_blog_translated_page_id(): int {
     if (!is_home() || is_front_page()) return 0;
-    if (wp_parse_url(home_url(), PHP_URL_HOST) !== 'wayfatours.com') return 0;
+    if (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_rankmath_wpml_blog_hosts', false)) return 0;
     if (!has_filter('wpml_current_language')) return 0;
     $lang=apply_filters('wpml_current_language', null);
     if ($lang !== 'es') return 0;

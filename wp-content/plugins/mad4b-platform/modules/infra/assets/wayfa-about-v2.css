@@ -1,6 +1,6 @@
 /*
- * Wayfa Tours / About Us EN + ES — editorial 2.0
- * Reference cues: All Royal Egypt's dark editorial hero, neutral number cards,
+ * Tenant / About Us EN + ES — editorial 2.0
+ * Reference cues: dark editorial hero, neutral number cards,
  * generous story sections and reassuring journey steps.
  * Native Wayfa colors ONLY; deliberately scoped away from Astra footer, navigation,
  * other pages and global Elementor tokens.
@@ -115,7 +115,7 @@ body.wayfa-about-page .entry-content .mad4b-about-story{
 }
 body.wayfa-about-page .entry-content .mad4b-about-story::before{
   content:"";display:block;grid-column:1;grid-row:1 / span 4;
-  background:var(--wayfa-about-warm) url('https://wayfatours.com/wp-content/uploads/company-brands/wayfa/wayfa-brand-egypt-collage.jpg') center 45% / cover no-repeat;
+  background:var(--wayfa-about-warm) var(--mad4b-about-hero-image,none) center 45% / cover no-repeat;
   border-radius:18px;min-height:460px;height:100%;width:100%;
 }
 body.wayfa-about-page .entry-content .mad4b-about-story > :is(p,h2){grid-column:2;max-width:100%;margin:0;}

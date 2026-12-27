@@ -1,6 +1,6 @@
 <?php
 /**
- * Wayfatours Presentation Runtime: do not present Tour Duration choices as
+ * Tenant Presentation Runtime: do not present Tour Duration choices as
  * reusable Cruise Programs. This is a widget visibility/filter-option guard,
  * not a Price/Booking authorizer. The canonical Commerce rate-facet engine
  * remains the authority for real customer program choice when activated.

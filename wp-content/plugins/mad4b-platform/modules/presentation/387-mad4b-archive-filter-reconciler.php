@@ -50,14 +50,14 @@ function mad4b_archive_filter_plan_v1(): array {
                 'expected_before'=>(string)$old,'desired'=>$expected];
         }
     }
-    $listing = get_post(35084);
+    $target_id = (int)get_option('mad4b_archive_filter_target_listing_id',0); if ($target_id<=0) { return ['ok'=>false,'reason'=>'target_listing_not_configured']; } $listing = get_post($target_id);
     if (!$listing || $listing->post_type !== 'jet-engine' || $listing->post_status !== 'publish') {
         $plan['errors'][]='listing_35084_missing';
     } else {
         $desired = ['source'=>'posts','post_type'=>'tours-and-activities','tax'=>'category'];
         $old=get_post_meta(35084,'_listing_data',true);
         if ($old === '' || $old === []) {
-            $plan['changes'][]=['post_id'=>35084,'meta_key'=>'_listing_data',
+            $plan['changes'][]=['post_id'=>$target_id,'meta_key'=>'_listing_data',
                 'expected_before'=>'','desired'=>$desired];
         } elseif ($old !== $desired) {
             $plan['errors'][]='unexpected_listing_data_35084';

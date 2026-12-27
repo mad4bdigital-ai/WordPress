@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Wayfa Tours English + Spanish WPML Policy
+ * Plugin Name: Tenant English + Spanish WPML Policy
  * Description: Explicit WPML-native language reconciliation for this isolated Wayfa site.
  * Version: 1.0.0
  */
@@ -8,11 +8,11 @@ defined('ABSPATH') || exit;
 
 final class Wayfa_WPML_Language_Policy {
     const LANGUAGES = array('en','es');
-    const DOMAIN = 'https://wayfatours.com';
+    const DOMAIN = '';
 
     public static function scoped(): bool {
         return defined('MAD4B_TENANT_COMPANY_CODE')
-            && MAD4B_TENANT_COMPANY_CODE === 'wayfatours'
+            && MAD4B_TENANT_COMPANY_CODE !== ''
             && defined('MAD4B_TENANT_ORIGIN')
             && rtrim((string) MAD4B_TENANT_ORIGIN, '/') === self::DOMAIN
             && defined('MAD4B_TENANT_ENVIRONMENT')

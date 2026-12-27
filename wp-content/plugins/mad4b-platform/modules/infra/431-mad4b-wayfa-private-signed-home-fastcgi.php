@@ -56,7 +56,7 @@ final class MAD4B_Wayfa_Signed_Home_FastCGI_V1 {
             || !($front ? is_front_page() : is_post_type_archive())
             || (defined('REST_REQUEST') && REST_REQUEST)
             || (defined('WP_CLI') && WP_CLI)
-            || strtolower((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST))!=='wayfatours.com'
+            || !class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_private_home_fastcgi_hosts')
             || !class_exists('MAD4B_Country_Switcher',false))return false;
         foreach (['HTTP_AUTHORIZATION','HTTP_X_WP_NONCE','HTTP_X_REQUESTED_WITH',
                   'HTTP_X_MAD4B_CURRENCY','HTTP_X_MAD4B_MARKET_CONTEXT',

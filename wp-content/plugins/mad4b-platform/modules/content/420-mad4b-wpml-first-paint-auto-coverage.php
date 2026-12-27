@@ -20,7 +20,7 @@ final class MAD4B_WPML_First_Paint_Languages_V1 {
 
     private static function trusted_site(): bool {
         $host = strtolower((string) wp_parse_url((string) home_url('/'), PHP_URL_HOST));
-        return in_array($host, ['tours.dev.mad4b.com','wayfatours.com'], true);
+        $allowed=(array)get_option('mad4b_wpml_first_paint_allowed_hosts',[]);return in_array($host, array_map('strtolower', array_filter($allowed, 'is_string')), true);
     }
 
     public static function enabled(): bool {

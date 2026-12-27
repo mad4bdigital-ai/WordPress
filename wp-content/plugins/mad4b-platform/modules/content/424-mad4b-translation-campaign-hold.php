@@ -14,7 +14,7 @@ final class MAD4B_Hub_Translation_Campaign_Hold {
  public static function policy():?array {
   if(self::$cache_loaded)return self::$cache;
   self::$cache_loaded=true;
-  if(wp_get_environment_type()!=='staging'||untrailingslashit((string)get_option('home'))!=='https://tours.dev.mad4b.com')return null;
+  if(wp_get_environment_type()!=='staging'||(!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts')))return null;
   $x=get_option(self::OPTION,null);
   if(!is_array($x)||($x['contract']??'')!==self::CONTRACT||($x['site_uuid']??'')!==self::SITE_UUID||
      ($x['mode']??'')!=='notification_only'||($x['resume_requires']??'')!=='explicit_authorized_decision'||

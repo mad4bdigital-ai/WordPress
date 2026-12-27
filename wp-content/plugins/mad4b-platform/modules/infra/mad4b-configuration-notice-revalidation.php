@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Wayfatours Provider-Verified Notice Revalidation
+ * Plugin Name: MAD4B Tenant Provider-Verified Notice Revalidation
  * Description: Keeps historical dashboard observations separate from live plugin state; only corrects a notice with independent provider evidence.
  * Version: 1.1.0
  */
@@ -48,7 +48,7 @@ final class MAD4B_Wayfa_Configuration_Notice_Revalidation_V1 {
     }
 
     public static function recheck(): array {
-        if (strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)) !== 'wayfatours.com')
+        if (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_notice_revalidation_hosts', false))
             return ['contract' => self::CONTRACT, 'status' => 'site_scope_mismatch', 'changed' => 0];
         if (!empty($GLOBALS['mad4b_configuration_discovery_incomplete']))
             return ['contract' => self::CONTRACT, 'status' => 'scan_incomplete', 'changed' => 0];

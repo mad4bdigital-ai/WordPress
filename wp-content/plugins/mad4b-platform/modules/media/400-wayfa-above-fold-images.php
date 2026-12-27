@@ -7,7 +7,7 @@
  */
 defined('ABSPATH') || exit;
 add_filter('litespeed_media_lazy_img_excludes', static function ($patterns) {
-    if (wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'wayfatours.com') {
+    if (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_above_fold_images_hosts', false)) {
         return $patterns;
     }
     if (!is_array($patterns)) $patterns = (array) $patterns;

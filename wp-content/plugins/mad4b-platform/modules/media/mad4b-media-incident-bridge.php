@@ -16,7 +16,7 @@ final class MAD4B_Media_Incident_Bridge {
         return function_exists('wp_get_environment_type')
             && wp_get_environment_type() === 'staging'
             && function_exists('home_url')
-            && wp_parse_url(home_url(), PHP_URL_HOST) === 'tours.dev.mad4b.com';
+            && class_exists('MAD4B_Site_Runtime_Context') && MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts', false);
     }
     // Pure validation: no browser observation can independently become an incident.
     public static function validate_transition(array $e, array $ledger, array $confirmed): bool {
@@ -84,7 +84,7 @@ final class MAD4B_Media_Incident_Bridge {
             $issue=$ledger[$e['issue_id']];
             $transition=[
                 'contract'=>self::CONTRACT,
-                'origin'=>'https://tours.dev.mad4b.com',
+                'origin'=>rtrim((string)get_option('mad4b_central_origin',home_url('/')),'/'),
                 'environment'=>'staging',
                 'issue_id'=>$e['issue_id'],
                 'event_id'=>$eventId,

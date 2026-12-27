@@ -9,7 +9,7 @@ final class MAD4B_Public_Destination_CSS_Source_V1 {
     private static bool $admitted=false;
     public static function admit(): void {
         self::$admitted=false;
-        if ((string)wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com'
+        if (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_public_dest_css_hosts',false)
             || wp_get_environment_type()!=='production'
             || ($_SERVER['REQUEST_METHOD']??'GET')!=='GET'
             || !empty($_SERVER['HTTP_COOKIE'])

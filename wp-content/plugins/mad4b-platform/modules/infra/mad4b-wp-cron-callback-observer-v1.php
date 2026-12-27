@@ -7,7 +7,7 @@
 defined('ABSPATH') || exit;
 if (!defined('DOING_CRON') || DOING_CRON !== true
     || wp_get_environment_type() !== 'staging'
-    || (string) wp_parse_url((string) get_option('home'), PHP_URL_HOST) !== 'tours.dev.mad4b.com') {
+    || (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts'))) {
     return;
 }
 final class MAD4B_WP_Cron_Callback_Observer_V1 {

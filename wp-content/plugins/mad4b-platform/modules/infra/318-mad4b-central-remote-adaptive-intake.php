@@ -15,7 +15,7 @@ final class MAD4B_Central_Remote_Adaptive_Intake_V1 {
     const MAX_FIELDS = 16;
     private static function site_ready() {
         return wp_get_environment_type()==='staging' &&
-            untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com' &&
+            (class_exists('MAD4B_Site_Runtime_Context')&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts',false)) &&
             class_exists('MAD4B_Company_Environment_Registry_V2',false);
     }
     public static function permitted() {

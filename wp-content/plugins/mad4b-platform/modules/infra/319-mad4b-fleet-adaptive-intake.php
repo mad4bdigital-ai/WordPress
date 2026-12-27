@@ -28,7 +28,7 @@ final class MAD4B_Fleet_Adaptive_Intake_V2 {
     private static function binding() {
         $home=untrailingslashit(home_url('/'));
         if(!is_ssl() && !(defined('WP_CLI')&&WP_CLI))return null;
-        if($home==='https://tours.dev.mad4b.com' &&
+        if((class_exists('MAD4B_Site_Runtime_Context')&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts',false)) &&
            class_exists('MAD4B_Company_Environment_Registry_V2',false)) {
             return array('kind'=>'central','company_id'=>'mad4b-central',
               'environment'=>'staging','origin'=>$home,'site_uuid'=>'central');

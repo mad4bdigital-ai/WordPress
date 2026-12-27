@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: Wayfa Tours Frontend Presentation Parity
+ * Plugin Name: Tenant Frontend Presentation Parity
  * Description: Site-isolated Elementor header/featured listing CSS for EN/ES.
  * Version: 1.0.0
  */
@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', static function (): void {
     if (is_admin() || wp_doing_ajax()
         || wp_get_environment_type() !== 'production'
-        || wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'wayfatours.com'
+        || !class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_presentation_css_hosts', false)
         || (defined('MAD4B_TENANT_SITE_UUID') &&
             MAD4B_TENANT_SITE_UUID !== 'a3a7cc36-db7e-4a14-8456-b41857def05c')) {
         return;
@@ -46,7 +46,7 @@ add_action('wp_enqueue_scripts', static function (): void {
         $disabled = [];
         foreach (['properties'=>'fa54a97','transportations'=>'8e57009','visas'=>'82dca7f'] as $svc=>$element) {
             if (!service_channel_allowed($svc,'standalone'))
-                $disabled[] = '.elementor-41727 .elementor-element-'.$element.'{display:none!important}';
+                $doc_id = (int) get_option('mad4b_presentation_template_id', 0); if ($doc_id > 0) { $disabled[] = '.elementor-'.$doc_id.' .elementor-element-'.$element.'{display:none!important}'; }
         }
         if ($disabled) wp_add_inline_style('wayfa-header-controls',implode("
 ",$disabled));

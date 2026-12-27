@@ -11,7 +11,7 @@ if (!function_exists('mad4b_redis_flush_origin_record_v2')) {
  function mad4b_redis_flush_origin_record_v2($result, string $event_kind='cache_flush_result'): void {
   try {
    $site = defined('MAD4B_REDIS_FLUSH_SITE') ? (string)MAD4B_REDIS_FLUSH_SITE : 'unenrolled';
-   if (!in_array($site, ['tours-dev','wayfatours'], true)) return;
+   $allowed = (array)get_option('mad4b_redis_flush_provenance_sites', []); if (!in_array($site, $allowed, true)) return;
    if (!in_array($event_kind, ['cache_flush_result','purge_intent'], true)) return;
    $base = WP_CONTENT_DIR.'/mu-plugins/.mad4b-host-telemetry/redis-flush-events-v2.jsonl';
    if (is_link($base) || !is_file($base)) return;

@@ -20,7 +20,7 @@ function preserve_imported_help_center_route($article, $import, $matched_post) {
         return $article;
     }
 
-    if (rtrim(\home_url('/'), '/') !== 'https://tours.dev.mad4b.com') {
+    if ((!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts', false))) {
         return $article;
     }
 
@@ -53,7 +53,7 @@ function protect_published_help_center_answers($update, $post_id, $source_record
     $curated_ids = [59846, 59847, 59848, 59849, 59850, 59851, 59888, 59889, 59890, 59891,
         59892, 59893, 59930, 59931, 59932, 59933, 59934, 59935];
     if (!in_array((int) $post_id, $curated_ids, true)
-        || rtrim(\home_url('/'), '/') !== 'https://tours.dev.mad4b.com') {
+        || (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts', false))) {
         return $update;
     }
 

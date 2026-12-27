@@ -1,6 +1,6 @@
 <?php
 /**
- * Wayfatours: persistent OAuth key path in existing private host mount.
+ * Tenant: persistent OAuth key path in existing private host mount.
  * No token or key is placed under the HTTP or WordPress document root.
  * The signed Host WP-CLI execution lane is not modified.
  */

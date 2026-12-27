@@ -12,7 +12,7 @@ final class MAD4B_Signed_Home_Card_Cache_V1 {
         $mode=(string)get_option(self::OPTION,'off');
         if ($mode!=='canary' && $mode!=='on')return null;
         if ($mode==='canary' && (string)($_SERVER['HTTP_X_MAD4B_PRIVATE_CARDS']??'')!=='v1')return null;
-        if ((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)!=='wayfatours.com'
+        if (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_signed_home_card_cache_hosts')
             || !in_array((string)($_SERVER['REQUEST_URI']??''),['/','/es/'],true)
             || ($_SERVER['REQUEST_METHOD']??'GET')!=='GET'
             || is_admin() || is_user_logged_in() || is_preview() || wp_doing_ajax()

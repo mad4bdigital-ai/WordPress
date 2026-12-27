@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_Translation_Execution_Governance {
     const OPTION = 'mad4b_translation_execution_policy_v1';
     const SITE_UUID = 'e5e64bca-ed62-48d2-b2b3-dff693cd702a';
-    const ORIGIN = 'https://tours.dev.mad4b.com';
+    const ORIGIN = '';
     const CONTRACT = 'mad4b.translation-execution-governance.v1';
 
     public static function site_is_exact(): bool {

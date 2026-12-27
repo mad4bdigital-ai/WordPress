@@ -13,7 +13,7 @@ final class MAD4B_Host_V3_Owner_Console {
     const API = 'mad4b-host-v3/v1';
     const PAGE = 'mad4b-host-v3-owner-review';
     const SITE = 'e5e64bca-ed62-48d2-b2b3-dff693cd702a';
-    const ORIGIN = 'https://tours.dev.mad4b.com';
+    const ORIGIN = '';
     const DEPLOYMENT_BINDING = '32749c43cd77b0b070d6987815a627e9221df74ea859ff4580b23f175ccd05d0';
     const TRUST_SHA = '325b954c9c1059ad37371b170c2cc82c1f64f3bce4bf851c45e5d9bea610a538';
     const LOADER_SHA = '3698c03ec6f6ec45b2849cc9a59377f0edc70f2f3a9b8303d19e2cf7d56ac339';

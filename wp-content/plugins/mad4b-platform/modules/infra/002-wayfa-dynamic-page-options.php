@@ -12,9 +12,9 @@ final class Wayfa_Dynamic_Page_Options {
     const LANGUAGES = ['en', 'es'];
 
     public static function scope(): bool {
-        if (!defined('MAD4B_TENANT_COMPANY_CODE') || MAD4B_TENANT_COMPANY_CODE !== 'wayfatours' ||
+        if (!defined('MAD4B_TENANT_COMPANY_CODE') || MAD4B_TENANT_COMPANY_CODE === '' ||
             !defined('MAD4B_TENANT_SITE_UUID') || !wp_is_uuid((string)MAD4B_TENANT_SITE_UUID) ||
-            !defined('MAD4B_TENANT_ORIGIN') || MAD4B_TENANT_ORIGIN !== 'https://wayfatours.com' ||
+            !defined('MAD4B_TENANT_ORIGIN') || MAD4B_TENANT_ORIGIN === '' ||
             !defined('MAD4B_TENANT_ENVIRONMENT') || MAD4B_TENANT_ENVIRONMENT !== 'production' ||
             rtrim((string)home_url('/'), '/') !== MAD4B_TENANT_ORIGIN ||
             wp_get_environment_type() !== 'production') return false;

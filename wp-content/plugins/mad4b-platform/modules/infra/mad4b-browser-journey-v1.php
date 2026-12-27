@@ -7,7 +7,7 @@
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts',static function() {
     if (wp_get_environment_type()!=='staging'
-        || wp_parse_url(home_url('/'),PHP_URL_HOST)!=='tours.dev.mad4b.com'
+        || (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts',false))
         || is_admin() || wp_doing_ajax()) return;
     $path=WPMU_PLUGIN_DIR.'/assets/mad4b-browser-journey-v1.js';
     if(!is_file($path)) return;

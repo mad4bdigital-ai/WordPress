@@ -8,7 +8,7 @@
 defined('ABSPATH')||exit;
 function wayfa_no_quic_remote_jobs($event) {
     if(!is_object($event)||!isset($event->hook))return $event;
-    if(wp_parse_url(home_url('/'),PHP_URL_HOST)!=='wayfatours.com')return $event;
+    if(!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_no_quic_hosts',false))return $event;
     static $quicHooks=[
        'litespeed_task_imgoptm_req'=>true,
        'litespeed_task_imgoptm_pull'=>true,

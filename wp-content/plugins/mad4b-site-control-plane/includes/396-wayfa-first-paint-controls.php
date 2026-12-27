@@ -11,7 +11,7 @@ function wayfa_controls_is_site(): bool {
     // Use the canonical WordPress home option, not WPML's dynamically
     // translated home_url() inside Elementor's per-widget render hooks.
     $home=(string)get_option('home','');
-    return $matched=(wp_parse_url($home,PHP_URL_HOST)==='wayfatours.com');
+    return $matched=(class_exists('MAD4B_Site_Runtime_Context')&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_first_paint_controls_hosts'));
 }
 
 /** Register the real share widget's stable presentation class BEFORE

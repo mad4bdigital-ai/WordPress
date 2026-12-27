@@ -61,7 +61,7 @@ final class MAD4B_Wayfa_Jet_Query_Market_Cache_V1 {
             || !method_exists($query,'get_query_type')
             || !in_array((string)$query->get_query_type(),['posts','terms'],true))
             return;
-        if (strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))!=='wayfatours.com')
+        if (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_jet_query_market_cache_hosts',false))
             return;
         if (self::unsafe_request()) {
             $query->cache_query=false;return;

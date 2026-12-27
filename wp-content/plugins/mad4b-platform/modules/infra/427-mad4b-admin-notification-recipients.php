@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 final class MAD4B_Wayfa_Admin_Notification_Recipients {
  const OPTION = 'mad4b_admin_secondary_notification_email_v1';
  public static function scoped():bool {
-  return wp_get_environment_type()==='production' && untrailingslashit((string)get_option('home'))==='https://wayfatours.com';
+  return wp_get_environment_type()==='production' && class_exists('MAD4B_Site_Runtime_Context')&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_admin_notify_hosts');
  }
  public static function extra():string {
   if(!self::scoped())return '';

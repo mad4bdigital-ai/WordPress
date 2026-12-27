@@ -66,8 +66,7 @@ final class MAD4B_Transport_PDF_Central_Alerts_V1 {
             $index[$key][$language][]=$id;
         }
         $host=(string)wp_parse_url(home_url('/'),PHP_URL_HOST);
-        $wanted=$host==='wayfatours.com'?['en','es']:
-           ($host==='tours.dev.mad4b.com'?['en','es','ar','de','fr','it']:[]);
+        $langs=get_option('mad4b_transport_pdf_alert_languages',[]);$wanted=is_array($langs)?($langs[$host]??[]):[];
         if(!$wanted || count($pdf['pdf'])!==51 || count($index)!==51)return [];
         $en=[];
         foreach($pdf['pdf'] as $key=>$row){

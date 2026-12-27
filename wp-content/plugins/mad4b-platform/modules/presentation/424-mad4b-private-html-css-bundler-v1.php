@@ -49,8 +49,7 @@ final class MAD4B_Private_HTML_CSS_Bundler_V1 {
     public static function eligible(): bool {
         $host=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST));
         $environment=(string)wp_get_environment_type();
-        if (!(($host==='tours.dev.mad4b.com' && $environment==='staging')
-              || ($host==='wayfatours.com' && $environment==='production'))
+        $env_hosts=(array)get_option('mad4b_css_bundler_env_hosts',[]);$expected_host=strtolower(trim((string)($env_hosts[$environment]??'')));if (!($expected_host!=='' && $host===$expected_host)
             || get_option('mad4b_private_html_css_bundle_v1','on')!=='on'
             || !defined('LSCWP_V')
             || !empty($_SERVER['HTTP_AUTHORIZATION'])

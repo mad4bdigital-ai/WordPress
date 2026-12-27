@@ -10,7 +10,7 @@ function wayfa_astra_scroll_raf_eligible(): bool {
     if (is_admin() || wp_doing_ajax() || is_preview()) {
         return false;
     }
-    return wp_parse_url(home_url('/'), PHP_URL_HOST) === 'wayfatours.com';
+    return class_exists('MAD4B_Site_Runtime_Context') && MAD4B_Site_Runtime_Context::matches_option_host('mad4b_astra_scroll_raf_hosts', false);
 }
 
 /**

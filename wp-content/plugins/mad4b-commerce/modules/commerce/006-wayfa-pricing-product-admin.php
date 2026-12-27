@@ -5,7 +5,7 @@
  * Version: 1.0.0
  */
 if (!defined('ABSPATH') || !defined('MAD4B_TENANT_ORIGIN') ||
-    MAD4B_TENANT_ORIGIN !== 'https://wayfatours.com' ||
+    MAD4B_TENANT_ORIGIN === '' ||
     wp_get_environment_type() !== 'production') return;
 
 add_action('admin_menu',static function():void {

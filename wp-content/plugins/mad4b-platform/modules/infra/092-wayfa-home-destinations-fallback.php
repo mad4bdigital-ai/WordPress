@@ -4,7 +4,7 @@
  * Description: Restore homepage term context for JetEngine Query Builder #288 without changing shared source data.
  * Version: 1.1.0
  */
-if (!defined('ABSPATH') || rtrim((string)home_url('/'), '/') !== 'https://wayfatours.com') return;
+if (!defined('ABSPATH') || (!class_exists('MAD4B_Site_Runtime_Context') || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_home_destinations_fallback_hosts', false))) return;
 
 // Query #288 uses %queried_term_parent_id%, which has no term context on the home page.
 // Hook the actual Query Builder result filter, not the obsolete listing-grid query hook.

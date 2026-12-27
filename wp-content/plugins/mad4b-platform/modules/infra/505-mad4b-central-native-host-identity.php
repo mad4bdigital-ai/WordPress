@@ -13,7 +13,7 @@ final class MAD4B_Central_Native_Host_Identity_V1 {
             || (string)getenv('MAD4B_CENTRAL_SSH_REGISTRATION')!=='1'
             || !defined('DB_NAME') || DB_NAME!=='etg_commerce_staging'
             || wp_get_environment_type()!=='staging'
-            || untrailingslashit(home_url('/'))!=='https://tours.dev.mad4b.com' )
+            || (!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_central_control_hosts',false)) )
             return new WP_Error('mad4b_central_native_host_admission_denied','Pinned Central Host CLI is required.');
 
         $company=$proof['company']??null;

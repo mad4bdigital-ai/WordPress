@@ -251,7 +251,7 @@ final class MAD4B_Booking_Operations_Order_V1 {
       'program_title'=>$programTerm instanceof WP_Term?$programTerm->name:'',
       'itinerary_source_status'=>$itineraryProof['status'],
       'travel_date'=>$travelDate,
-      'form_id'=>6,'submission_id'=>$submission,
+      'form_id'=>(int)get_option('mad4b_booking_ops_form_id',0),'submission_id'=>$submission,
       'party'=>$party['counts'],
       'itinerary'=>$hints,'native_service_rows'=>$rows,
       'native_service_families'=>$families['source'],

@@ -156,7 +156,7 @@ final class MAD4B_Extra_Feature_Carousel_Contract_V1 {
 
         $lang=(string)apply_filters('wpml_current_language','en');
         if(!preg_match('/^[a-z]{2,5}$/D',$lang))return $nodes;
-        $wayfa=str_contains((string)home_url(),'wayfatours.com');
+        $wayfa=class_exists('MAD4B_Site_Runtime_Context')&&MAD4B_Site_Runtime_Context::matches_option_host('mad4b_extra_carousel_strict_hosts',false);
         // The Tours.dev authored feature is the source-of-truth for design.
         // For Wayfa, use the pinned source fixture rather than turning the
         // old Listing card into a Swiper slide.

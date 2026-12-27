@@ -39,7 +39,7 @@ final class MAD4B_Transport_PDF_Route_Fallback_V1 {
             'margin_already_added_to_cost'=>false,'checkout_authorized'=>false,
             'price_published'=>false];
         $site=(string)wp_parse_url(home_url('/'),PHP_URL_HOST);
-        $expected=['tours.dev.mad4b.com'=>20,'wayfatours.com'=>25];
+        $expected=(array)get_option('mad4b_transport_pdf_expected_routes',[]);
         if(!isset($expected[$site]))return $base+['reason'=>'unknown_company_scope'];
         if(!class_exists('MAD4B_Company_Global_Profit_V1',false))
             return $base+['reason'=>'native_company_profit_policy_missing'];

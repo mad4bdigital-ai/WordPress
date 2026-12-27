@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: MAD4B Wayfatours — Unified Destination Presentation
+ * Plugin Name: MAD4B Tenant — Unified Destination Presentation
  * Description: Read-only portable Elementor + JetEngine destination cards and hierarchy adapter.
  * Version: 0.2.0
  */

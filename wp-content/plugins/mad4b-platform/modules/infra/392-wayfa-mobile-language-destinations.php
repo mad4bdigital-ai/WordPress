@@ -6,7 +6,7 @@
  */
 defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts',static function() {
-    if(wp_parse_url((string)get_option('home',''),PHP_URL_HOST)!=='wayfatours.com')return;
+    if(!class_exists('MAD4B_Site_Runtime_Context')||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_mobile_lang_dest_hosts'))return;
     $base=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/assets/';
     $css=$base.'wayfa-destination-card-links.css';
     $js=$base.'wayfa-destination-card-links.js';
