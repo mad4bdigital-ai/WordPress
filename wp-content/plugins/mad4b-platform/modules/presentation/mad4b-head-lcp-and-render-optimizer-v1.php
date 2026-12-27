@@ -1373,12 +1373,15 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 if (stripos($body, 'elementor-kit-' . $pid) !== false) {
                     continue;
                 }
+                $is_unrendered = false;
+                $rel_pos = -1;
                 if (!preg_match('/\belementor-' . preg_quote($pid, '/') . '\b/', $body, $em, PREG_OFFSET_CAPTURE)) {
-                    continue;
+                    $is_unrendered = true;
+                } else {
+                    $rel_pos = (int) $em[0][1];
                 }
-                $rel_pos = (int) $em[0][1];
-                $is_footer = ($footer_pos !== false && $rel_pos >= $footer_pos);
-                $is_deep = ($rel_pos >= 180000);
+                $is_footer = (!$is_unrendered && $footer_pos !== false && $rel_pos >= $footer_pos);
+                $is_deep = (!$is_unrendered && $rel_pos >= 180000);
                 $is_hidden_nav_panel = false;
                 if (!$is_footer && !$is_deep && $header_end_pos !== false && $rel_pos < $header_end_pos) {
                     $ctx_start = max(0, $rel_pos - 240);
@@ -1390,7 +1393,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                         $is_hidden_nav_panel = true;
                     }
                 }
-                if (!$is_footer && !$is_deep && !$is_hidden_nav_panel) {
+                if (!$is_unrendered && !$is_footer && !$is_deep && !$is_hidden_nav_panel) {
                     continue;
                 }
                 $deferred_tag = preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $tag);
