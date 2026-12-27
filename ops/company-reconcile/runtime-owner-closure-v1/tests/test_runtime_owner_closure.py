@@ -283,6 +283,10 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-tour-pricing-breakdown-v1.php',
             # Hierarchical external/internal pricing source mode resolver & REST/CLI.
             'wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-pricing-source-mode-v1.php',
+            # Unified cost ledger & pricing coverage audit (PR #1349).
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unified-cost-ledger-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-pricing-coverage-audit-v1.php',
+            'wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php',
         }
         self.assertEqual(current_seen-historical_seen,expected_additive)
         self.assertFalse(historical_seen-current_seen)
@@ -425,7 +429,7 @@ echo json_encode(MAD4B_Company_Runtime_Capability_Contract_V1::presentation_ui_l
             if re.fullmatch(r'wp-content/plugins/mad4b-jetengine/modules/[^/]+/module.php',p))
         self.assertEqual(historical_modules,['functional-modes','hub'])
         self.assertEqual([m.parent.name for m in modules],
-                         ['field-edit','functional-modes','hub','term-image-css-bridge'])
+                         ['field-edit','functional-modes','hub','metakey-alias-compat','term-image-css-bridge'])
         self.assertTrue((JET/'core/class-mad4b-jetengine-core.php').is_file())
         self.assertTrue((JET/'modules/functional-modes/class-pricing-workspace.php').is_file())
         self.assertIn("glob($root . '/*/module.php')",

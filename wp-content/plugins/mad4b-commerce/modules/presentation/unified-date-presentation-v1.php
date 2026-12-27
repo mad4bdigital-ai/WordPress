@@ -361,7 +361,10 @@ add_action('wp_enqueue_scripts', static function():void {
     wp_enqueue_script('flatpickr');
     wp_enqueue_style('flatpickr');
     wp_enqueue_style('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.3.18.css',__FILE__),['flatpickr'],'0.3.18.3');
-    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.5',true);
+    wp_enqueue_script('mad4b-unified-date-v1',plugins_url('assets/unified-date-v0.4.8.js',__FILE__),['flatpickr'],'0.4.8.6',true);
+    if (!has_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1')) {
+        add_filter('script_loader_tag', 'mad4b_unified_date_defer_sync_v1', 999, 2);
+    }
     $data=[
         'archiveUrl'=>home_url('/tours-and-activities/'),
         'policy'=>MAD4B_Unified_Date_Intent_V1::settings(is_singular('tours-and-activities')?(int)get_queried_object_id():0),
@@ -426,3 +429,10 @@ add_filter('elementor/widget/render_content',static function($html,$widget){
         .'<span class="mad4b-ud__summary">'.$label.'</span><span aria-hidden="true">⌄</span></button></div>'
         .'<div hidden>'.$html.'</div><noscript>'.$html.'</noscript>';
 },20,2);
+
+if (!function_exists('mad4b_unified_date_defer_sync_v1')) {
+    function mad4b_unified_date_defer_sync_v1(string $tag, string $handle): string {
+        if ($handle !== 'mad4b-unified-date-v1' || stripos($tag, ' defer') !== false || stripos($tag, ' async') !== false) return $tag;
+        return preg_replace('/^<script\b/i', '<script defer', $tag, 1) ?: $tag;
+    }
+}

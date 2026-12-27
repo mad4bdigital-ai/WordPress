@@ -33,8 +33,8 @@
  };
  const lang=String(document.documentElement.lang||'en').split(/[-_]/)[0].toLowerCase();
  const i18n=strings[lang]||strings.en;
- const marker='.elementor-element-a6f421b';
- const unitRowSelector='.elementor-element-e6f341a .jet-listing-grid__item[data-post-id]';
+ const marker='.elementor-element:has(.mad4b-property-units-disclosure)';
+ const unitRowSelector='.elementor-widget-jet-listing-grid .jet-listing-grid__item[data-post-id]';
  const optionsById=(unitId,scope)=>[...(scope?.querySelectorAll(unitRowSelector)||[])]
    .filter(el=>asId(el.dataset.postId)===unitId);
  function itemContext(button) {
@@ -82,7 +82,7 @@
  }
  function status(info,message){
   const card=info.row.querySelector('.mad4b-rate-unit-original-style')||info.row;
-  const actions=card.querySelector('.elementor-element-2bbf4c1');
+  const actions=card.querySelector('.elementor-widget-button');
   if(!actions)return;
   let output=actions.querySelector('.mad4b-unit-selection-status');
   if(!output){output=document.createElement('output');output.className='mad4b-unit-selection-status';
@@ -100,7 +100,7 @@
       if(!/cabin|suite/i.test(name))name+=' Cabin';
       title.textContent=name;
      }
-     const type=row.querySelector('.elementor-element-d712bef .jet-listing-dynamic-field__content');
+     const type=row.querySelector('.jet-listing-dynamic-field__content');
      if(type){
       const raw=type.textContent.trim();
       if(raw==='Twin Room')type.textContent='Twin Cabin';
@@ -201,7 +201,7 @@
  }
  document.addEventListener('click',event=>{
   const clicked=event.target.closest?.(
-   '.elementor-element-a6f421b .elementor-element-2bbf4c1 .elementor-button');
+   '.elementor-element:has(.mad4b-property-units-disclosure) .elementor-widget-button .elementor-button');
   if(!clicked)return;
   if(clicked.closest('.mad4b-rate-unit-preview-btn')){
    const info=itemContext(clicked);if(!info)return;
@@ -224,8 +224,8 @@
  document.addEventListener('jet-engine/listing-grid/after-lazy-load',schedule);
  const observer=new MutationObserver(records=>{
   if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&
-    (node.matches?.('.elementor-element-a6f421b,.elementor-element-2bbf4c1,.jet-listing-grid__item')||
-     node.querySelector?.('.elementor-element-a6f421b,.elementor-element-2bbf4c1')))))schedule();
+    (node.matches?.('.elementor-element:has(.mad4b-property-units-disclosure),.elementor-widget-button,.jet-listing-grid__item')||
+     node.querySelector?.('.elementor-element:has(.mad4b-property-units-disclosure),.elementor-widget-button')))))schedule();
  });
  const observe=()=>document.body&&observer.observe(document.body,{subtree:true,childList:true});
  if(document.body)observe();else document.addEventListener('DOMContentLoaded',observe,{once:true});

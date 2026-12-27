@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.company-live-demo-seed-inventory-summary.v1",
-  "source_origin": "https://tours.dev.mad4b.com",
+  "source_origin": "",
   "source_provider_graph_sha256": "257fbee414d06593d1bbfc87c49f645cac60a59c70dc2fdb74d7e0f8e7a07dc2",
   "bundle_catalog_sha256": "2c873762c33e3b78f51881a82cee6f314d83e07787cbb8d0a4667fe0c4c776fc",
   "classification_counts": {

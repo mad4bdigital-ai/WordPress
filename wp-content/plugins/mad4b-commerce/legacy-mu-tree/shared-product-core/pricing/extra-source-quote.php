@@ -32,10 +32,20 @@ function shared_product_extra_source_quote($parent_tour_id,array $extra,$audienc
   if(!$rate||get_post_type($rate)!=='tour-rates'||get_post_status($rate)!=='publish'||(int)get_post_meta($rate,'related_tour_id',true)!==$tour)return new WP_Error('extra_source_rate_mismatch');
  }
  $candidates=[];$details=[];
- $price=get_post_meta($tour,$audience==='egyptians'?'egyptians_start_price':'start_price',true);
- $source=get_post_meta($tour,$audience==='egyptians'?'tour_egyptians_currency':'tour_base_currency',true);
- if($audience==='general' && class_exists('MAD4B_Component_Selling_Basis_V1',false))
-   $source=MAD4B_Component_Selling_Basis_V1::currency($tour);
+ $price=null;$source=null;
+ if($audience==='general' && function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+   $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$tour,0);
+   if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+     $price=(float)$mapped['selling_amount'];
+     $source=$mapped['selling_currency'];
+   }
+ }
+ if($price===null){
+   $price=get_post_meta($tour,$audience==='egyptians'?'egyptians_start_price':'start_price',true);
+   $source=get_post_meta($tour,$audience==='egyptians'?'tour_egyptians_currency':'tour_base_currency',true);
+   if($audience==='general' && class_exists('MAD4B_Component_Selling_Basis_V1',false))
+     $source=MAD4B_Component_Selling_Basis_V1::currency($tour);
+ }
  $unit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
    ?MAD4B_Component_Selling_Basis_V1::unit($tour)
    :(string)get_post_meta($tour,'tour_price_unit',true);

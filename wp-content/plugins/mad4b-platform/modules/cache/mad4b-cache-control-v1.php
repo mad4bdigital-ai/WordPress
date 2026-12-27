@@ -700,6 +700,49 @@ final class MAD4B_Cache_Control_V1 {
         return $last;
     }
 
+    public static function control_status(array $args = []): array {
+        return [
+            'ok' => true,
+            'version' => self::VERSION,
+            'dry_run' => array_key_exists('dry_run', $args) ? (bool) $args['dry_run'] : true,
+            'mode' => 'preview_only',
+            'max_paths' => self::MAX_PATHS,
+            'ttl' => self::TTL,
+        ];
+    }
+
+    public static function register_rest_routes(): void {
+        if (!function_exists('register_rest_route')) {
+            return;
+        }
+        register_rest_route('mad4b-cache/v1', '/status', [
+            'methods' => 'GET',
+            'permission_callback' => static function(): bool {
+                return current_user_can('manage_options');
+            },
+            'callback' => static function(): array {
+                return self::control_status(['dry_run' => true]);
+            },
+        ]);
+    }
+
+    public static function register_abilities(): void {
+        if (!function_exists('wp_register_ability')) {
+            return;
+        }
+        wp_register_ability('mad4b/cache-control-status', [
+            'label' => 'MAD4B Cache Control Status',
+            'description' => 'Read-only cache control status with dry_run preview semantics.',
+            'permission_callback' => static function(): bool {
+                return current_user_can('manage_options');
+            },
+            'execute_callback' => static function($input = []): array {
+                $args = is_array($input) ? $input : [];
+                return self::control_status($args);
+            },
+        ]);
+    }
+
     public static function boot(): void {
         add_action('admin_menu',static function(): void {
             add_submenu_page('tools.php','MAD4B Cache Control','MAD4B Cache Control',
@@ -707,6 +750,13 @@ final class MAD4B_Cache_Control_V1 {
         });
         add_action('admin_post_mad4b_cache_control_preview',[self::class,'request_preview']);
         add_action('admin_post_mad4b_cache_control_apply',[self::class,'request_apply']);
+        add_action('rest_api_init',[self::class,'register_rest_routes']);
+        add_action('wp_abilities_api_init',[self::class,'register_abilities']);
+        if (defined('WP_CLI') && WP_CLI) {
+            WP_CLI::add_command('mad4b cache-control', static function($args): void {
+                WP_CLI::line(wp_json_encode(self::control_status(['dry_run' => true])));
+            });
+        }
         // Native VPS Nginx purge bridge: when LiteSpeed Cache plugin is absent,
         // route litespeed_purge_url/post calls to the local FastCGI origin socket
         // without requiring LiteSpeed/QUIC.cloud.

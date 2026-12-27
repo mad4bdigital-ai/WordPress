@@ -4,7 +4,7 @@ class WP_Error {function __construct(public string $code){}}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function is_user_logged_in(){return false;}
 function current_user_can(...$a){return false;}
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-transport-request-party-context-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-request-party-context-v1.php';
 $c='MAD4B_Transport_Request_Party_Context_V1';
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 function err($v,$code){return $v instanceof WP_Error&&$v->code===$code;}

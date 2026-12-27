@@ -4,7 +4,7 @@
  * Partial shared-GTM consent must fail closed unless authenticated Google
  * version & public compiled tags exactly match provider-approved consent.
  */
-$source=dirname(__DIR__,3).'/mu-plugins/mad4b-gtm-consent-governance.php';
+$source=dirname(__DIR__,3).'/plugins/mad4b-site-control-plane/includes/mad4b-gtm-consent-governance.php';
 if(!is_file($source)){fwrite(STDERR,"FAIL: shared GTM governance module missing\n");exit(1);}
 $php=file_get_contents($source);
 $need=[

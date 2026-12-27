@@ -1,7 +1,7 @@
 <?php
 if(!defined('ABSPATH'))exit(1);
 if(!class_exists('MAD4B_Tour_Media_Resolution_Engine_V1',false))
- require_once dirname(__DIR__,2).'/wp-content/mu-plugins/mad4b-tour-media-resolution-engine-v1.php';
+ require_once dirname(__DIR__,2).'/wp-content/plugins/mad4b-platform/modules/media/mad4b-tour-media-resolution-engine-v1.php';
 $engine=MAD4B_Tour_Media_Resolution_Engine_V1::class;
 $bindings=$engine::hero_bindings();
 foreach(['image_vertical','grid_image_1_middle_upper','grid_image_2','grid_image_3_middle_bottom','grid_image_4_'] as $slot) {

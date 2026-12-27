@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 /**
  * Shared semantic trust boundary: do not treat client-provided currency,
  * country, geo or market headers as verified WCML runtime bindings.
- * Maintains the Wayfatours-owned Query Governor and its policies.
+ * Maintains the site-owned Query Governor and its policies.
  */
 function mad4b_render_query_has_untrusted_market_header(): bool {
     foreach ($_SERVER as $name=>$value) {
@@ -35,7 +35,7 @@ function mad4b_render_query_signed_market_scope(): string {
     if ($mode==='canary'
         && (string)($_SERVER['HTTP_X_MAD4B_SIGNED_QUERY_CANARY']??'')!=='v1')return '';
     if (defined('WP_CLI') && WP_CLI)return '';
-    if ((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)!=='wayfatours.com'
+    if (!class_exists('MAD4B_Site_Runtime_Context',false)||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_render_query_governor_hosts')
         || !in_array((string)($_SERVER['REQUEST_URI']??''),['/','/es/'],true)
         || (string)($_SERVER['REQUEST_METHOD']??'GET')!=='GET'
         || (string)($_SERVER['QUERY_STRING']??'')!==''
@@ -425,7 +425,7 @@ add_action( 'mad4b/render_query/invalidate', 'mad4b_render_query_invalidate' );
 
 /**
  * Read-only dependency graph API from the existing MAD4B Render Query Governor.
- * The source engine already implements this exact contract.  Wayfatours
+ * The source engine already implements this exact contract.  The active site
  * exposes only the inspection method required by Native Rate Lazy; its
  * source-specific Public Fragments render/Redis hooks remain unregistered.
  * Unknown references fail closed. No price/booking HTML is cached.

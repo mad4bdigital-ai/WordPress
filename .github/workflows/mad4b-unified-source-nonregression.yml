@@ -37,7 +37,7 @@ on:
       - 'wp-content/plugins/mad4b-jetengine/modules/field-edit/**'
       - 'wp-content/plugins/mad4b-jetengine/tests/field-edit-hermetic.php'
       - 'tests/destination-demand-ranking/**'
-      - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mad4b-navigation-lazy-listings.php'
       - 'wp-content/mu-plugins/mad4b-navigation-lazy-listings/**'
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-navigation-lazy-listings.js'
       - 'wp-content/plugins/mad4b-platform/legacy-mu-tree/assets/mad4b-static-js/**'
@@ -57,13 +57,13 @@ on:
       - 'ops/site-company-overlays/wayfatours/media-runtime/**'
       - 'tests/test_secondary_lazy_site_owner_and_ajax_gate.py'
       - 'ops/site-company-overlays/wayfatours/performance-runtime/**'
-      - 'wp-content/mu-plugins/mad4b-secondary-listing-lazy.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mad4b-secondary-listing-lazy.php'
       - 'ops/secondary-native-lazy-parity-20261116/**'
       - 'tests/test_adaptive_asset_canonical_source_parity.py'
       - 'tests/test_origin_gate_wayfa_notice_source_parity.py'
       - 'tests/wayfa-provider-verified-notice-regression.php'
       - 'ops/site-company-overlays/wayfatours/configuration-runtime/**'
-      - 'wp-content/mu-plugins/mad4b-general-public-page-origin-cache.php'
+      - 'wp-content/plugins/mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php'
       - 'tests/composite-media-integrity-gallery-contract.php'
       - 'ops/adaptive-css-dependency-epoch-20261116/**'
       - 'wp-content/plugins/mad4b-adaptive-asset-intelligence/**'
@@ -179,7 +179,7 @@ jobs:
           php -l wp-content/plugins/mad4b-platform/modules/presentation/navigation-lazy-listings.php
           python3 ops/destination-demand-ranking/build-navigation-asset.py --native-check
           php tests/destination-demand-ranking/navigation-asset-owner-hermetic.php native-only
-          php -l wp-content/mu-plugins/mad4b-navigation-lazy-listings.php
+          php -l wp-content/plugins/mad4b-platform/modules/presentation/mad4b-navigation-lazy-listings.php
           node --check "$(find wp-content/mu-plugins/mad4b-navigation-lazy-listings -maxdepth 1 -name 'navigation.*.js' -print -quit)"
           python3 -m unittest discover -s tests -p 'test_tour_highlights_source_delta.py' -v
           python3 -m unittest discover -s tests -p 'test_pr813_destination_additive_reconcile.py' -v
@@ -252,7 +252,7 @@ jobs:
           # segmentation and Wayfatours provider evidence remain isolated.
           python3 ops/adaptive-css-dependency-epoch-20261116/test-nginx-accept-family.py
           python3 -m unittest discover -s tests -p 'test_origin_gate_wayfa_notice_source_parity.py' -q
-          php ops/adaptive-css-dependency-epoch-20261116/test-origin-gate-dynamic.php wp-content/mu-plugins/mad4b-general-public-page-origin-cache.php
+          php ops/adaptive-css-dependency-epoch-20261116/test-origin-gate-dynamic.php wp-content/plugins/mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php
           php tests/wayfa-provider-verified-notice-regression.php
           # Company-owned native SMTP transport and deferred editorial intake.
           python3 -m unittest discover -s tests -p 'test_original305_and_company_source_parity.py' -q
@@ -262,7 +262,7 @@ jobs:
           # Never auto-convert conditional JetEngine grids without current
           # two-band/market/source CSS and signed Ajax SSR parity evidence.
           python3 -m unittest discover -s tests -p 'test_secondary_lazy_site_owner_and_ajax_gate.py' -q
-          php ops/secondary-native-lazy-parity-20261116/tests/test-native-lazy-ajax-parity.php wp-content/mu-plugins/mad4b-secondary-listing-lazy.php
+          php ops/secondary-native-lazy-parity-20261116/tests/test-native-lazy-ajax-parity.php wp-content/plugins/mad4b-platform/modules/presentation/mad4b-secondary-listing-lazy.php
           node --check ops/mobile-critical-css-v1/verify.js
           # Includes SHA-bound V8 root manifest parity and V9 successor candidate.
           # These tests certify only local sources, never the enrolled root index.

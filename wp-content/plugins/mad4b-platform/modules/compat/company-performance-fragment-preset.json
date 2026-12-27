@@ -2,7 +2,7 @@
   "contract": "mad4b.company-performance-fragments.v1",
   "enabled": true,
   "environment": "staging",
-  "site_host": "tours.dev.mad4b.com",
+  "site_host": "",
   "page_paths": [
     "/"
   ],

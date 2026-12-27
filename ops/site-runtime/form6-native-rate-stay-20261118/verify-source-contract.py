@@ -103,7 +103,7 @@ if args.candidate:
     assert active["presentation-pricing-basis-v1.css"] == css
     active_quote = active["presentation-fluent-quote-v1.js"]
     for part in ("renderOriginalPriceChoices", "nativeTierAvailable", "SharedPresentationSelectionV1",
-                 "shared-stay-source-selection", "sole_property_form_projection", "state.occupancy.value=''",
+                 "shared-stay-source-selection", "sole_property_form_projection", "state.occupancy.value=best;",
                  "setVisible(row,values.length!==1)", "setVisible(unitLabel", "setVisible(boardLabel",
                  "setVisible(roomsLabel", "stayOptionsEndpoint", "Number of rooms", "shared.form6.stay-ui.v1",
                  "verified_catalog_only", "const visibleStages=stages.filter(needsStayDetail);",

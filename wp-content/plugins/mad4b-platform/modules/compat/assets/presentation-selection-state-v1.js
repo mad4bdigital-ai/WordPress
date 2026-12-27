@@ -141,7 +141,7 @@
  // Only published Rate->Property classifications authorized by the server are shown.
  const starMatrix=window.SharedPresentationPropertyStarClassificationV1;
  if(starMatrix&&Number(starMatrix.tourId)===tourId&&starMatrix.rates&&typeof starMatrix.rates==='object'){
-  const heroSelector='.elementor-24780 .elementor-element-19c79e4, .elementor-33711 .elementor-element-19c79e4';
+  const heroSelector='.single-tours .mad4b-tour-hero-stars, .single-tours [data-mad4b-property-star]';
   const starAttr='data-mad4b-property-star';
   const number=v=>/^[1-7]$/.test(String(v??''))?Number(v):0;
   const rateClass=()=>{
@@ -211,10 +211,10 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleStars,{once:true});
   else scheduleStars();
   // JetEngine/Elementor may render a lazily loaded original stars widget.
-  const scope=document.querySelector('.elementor-24780,.elementor-33711');
+  const scope=document.querySelector('.single-tours');
   if(scope)new MutationObserver(records=>{
    if(records.some(x=>[...x.addedNodes].some(n=>n.nodeType===1&&
-     (n.matches?.('.elementor-element-19c79e4')||n.querySelector?.('.elementor-element-19c79e4')))))
+     (n.matches?.('.mad4b-tour-hero-stars, [data-mad4b-property-star]')||n.querySelector?.('.mad4b-tour-hero-stars, [data-mad4b-property-star]')))))
      scheduleStars();
   }).observe(scope,{childList:true,subtree:true});
  }

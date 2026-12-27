@@ -153,7 +153,7 @@ class CacheForwardParity(unittest.TestCase):
                 for mode in ('native','legacy'):
                     result=subprocess.run(['php',str(ROOT/'tests/cache-browser-policy-owner-hermetic.php'),mode],cwd=ROOT,capture_output=True,text=True,timeout=45)
                     self.assertEqual(result.returncode,0,result.stdout+'\n'+result.stderr)
-            elif new_version.group(1) in (b'1.0.36',b'1.0.37'):
+            elif new_version.group(1) in (b'1.0.36',b'1.0.37',b'1.0.38'):
                 # Exact merged PR #1312 runtime is the 1.0.35 source baseline;
                 # 1.0.36 may advance only the release marker. The merged source
                 # remains non-authorizing and its renderer CAS behavior is

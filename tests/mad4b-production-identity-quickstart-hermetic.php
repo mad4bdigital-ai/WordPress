@@ -16,7 +16,7 @@ function wp_unslash($x){return $x;}
 function home_url($s='/'){return $GLOBALS['quickstart']['origin'].'/';}
 function site_url($s='/'){return $GLOBALS['quickstart']['siteurl'].'/';}
 function untrailingslashit($x){return rtrim($x,'/');}
-function get_option($x,$d=null){return $GLOBALS['quickstart']['existing'];}
+function get_option($x,$d=null){if($x==='mad4b_production_identity_origins')return ['https://egypttourgates.com','https://tourism.almallahgroup-mg.com'];if($x==='mad4b_production_identity_origin'||$x==='mad4b_central_origin')return '';return $GLOBALS['quickstart']['existing'];}
 function esc_html__($s,$d=''){return htmlspecialchars($s,ENT_QUOTES);}
 function __($s,$d=''){return $s;}
 function esc_url($s){return htmlspecialchars($s,ENT_QUOTES);}
@@ -35,7 +35,7 @@ class MAD4B_SCP_Site_Profile {
 }
 class MAD4B_SCP_Site_Profile_Admin {public const ACTION_SAVE='mad4b_site_profile_save';}
 class MAD4B_SCP_Audit {public static function storage_status(){return ['ready'=>$GLOBALS['quickstart']['audit']];}}
-require dirname(__DIR__).'/wp-content/mu-plugins/502-mad4b-production-identity-quickstart.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/infra/502-mad4b-production-identity-quickstart.php';
 $_GET['page']='mad4b-control-plane-site-profile';
 $c='MAD4B_Production_Identity_Quickstart_V1';$passed=0;
 $check=function($test,$message)use(&$passed){if(!$test)throw new RuntimeException($message);$passed++;};

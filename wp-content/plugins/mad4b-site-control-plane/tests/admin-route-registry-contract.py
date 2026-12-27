@@ -144,6 +144,31 @@ native_menu_guards = {
         "'mad4b_manage_company_operations',self::MENU",
         "current_user_can('manage_options') || current_user_can('mad4b_manage_company_operations')",
     ),
+    '393-mad4b-host-authority-owner-console.php': (
+        "if (is_admin()) add_action('admin_menu',array(__CLASS__,'menu'),35);",
+        "add_submenu_page(self::PARENT,",
+        "'Host Authority', 'manage_options',",
+        "add_submenu_page('mad4b-company',",
+        "'Host Authority', 'mad4b_manage_company_operations',",
+    ),
+    '420-mad4b-host-v3-owner-console.php': (
+        "add_action('admin_menu', array(__CLASS__, 'register_admin'), 99);",
+        "add_submenu_page($parent,'Original Host Authority v3',",
+        "'Host Authority v3','read',self::PAGE,array(__CLASS__,'render_admin'));",
+        "if (!self::can_view() || !self::site_binding_valid())",
+    ),
+    'mad4b-company-credential-received.php': (
+        "const CAP='mad4b_manage_company_operations';",
+        "add_action('admin_menu',[__CLASS__,'menu'],94);",
+        "add_submenu_page('mad4b-company','Managed Credentials','Managed Credentials',",
+        "if(!self::can())wp_die('Forbidden',403);",
+    ),
+    'mad4b-tour-leader-itinerary-audit-v1.php': (
+        "add_action('admin_menu',[self::class,'adminMenu']);",
+        "if(!self::can())return;",
+        "add_submenu_page('woocommerce','Tour Leader — Itinerary Audit',",
+        "'Tour Leader Review','manage_woocommerce',self::SLUG,[self::class,'admin']);",
+    ),
 }
 checked_native = set()
 checked = 0

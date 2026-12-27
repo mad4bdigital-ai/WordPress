@@ -14,7 +14,7 @@ function is_singular(...$a){return false;}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);$GLOBALS['n']++;echo "PASS $s\n";}
 class MAD4B_Experience_Site_Scope_V1{static function bound(){return $GLOBALS['bound'];}}
 $root=dirname(__DIR__).'/wp-content';
-$legacy=$root.'/mu-plugins/mad4b-company-browser-html-policy.php';
+$legacy=$root.'/plugins/mad4b-platform/modules/infra/mad4b-company-browser-html-policy.php';
 if(($argv[1]??'native')==='legacy')require $legacy;
 require $root.'/plugins/mad4b-cache-lifecycle/mad4b-cache-lifecycle.php';
 $c=MAD4B_Company_Browser_HTML_Policy::class;

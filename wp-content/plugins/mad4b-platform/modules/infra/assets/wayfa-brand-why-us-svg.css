@@ -1,0 +1,36 @@
+/* Shared brand-neutral Why Us SVG icon styles.
+ * Icons are embedded natively as inline SVG inside the active template. */
+.mad4b-why-us-section .mad4b-brand-icon {
+  --mad4b-brand-icon-accent: var(--e-global-color-accent, #B48A46);
+  --mad4b-brand-icon-primary: var(--e-global-color-primary, #102D40);
+  display: inline-flex;
+  width: 72px;
+  height: 72px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--mad4b-brand-icon-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--mad4b-brand-icon-primary) 5%, white);
+  color: var(--mad4b-brand-icon-accent);
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.mad4b-why-us-section .mad4b-brand-icon svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.mad4b-why-us-section .mad4b-why-us-card :is(.elementor-widget-heading) .elementor-heading-title {
+  color: var(--e-global-color-accent);
+}
+.mad4b-why-us-section .mad4b-why-us-card .mad4b-why-us-title .elementor-heading-title {
+  color: var(--e-global-color-text);
+}
+.mad4b-why-us-section .mad4b-why-us-card .elementor-widget-text-editor {
+  color: var(--e-global-color-text);
+}
+@media (max-width:767px) {
+  .mad4b-why-us-section .mad4b-brand-icon {width:62px;height:62px;border-radius:15px;}
+  .mad4b-why-us-section .mad4b-brand-icon svg {width:34px;height:34px;}
+}

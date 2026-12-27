@@ -519,7 +519,12 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
                 $ra = MAD4B_Tour_Cost_Composition_V1::audit_cost_source_registry();
                 $reg_stale = (int) ( $ra['stale_count'] ?? 0 ) + (int) ( $ra['error_count'] ?? 0 );
             }
-            $total = $t_err + $p_err + $t_rev + $p_rev + $policy_warn + $reg_stale;
+            $wpml_gap = 0;
+            if ( class_exists( 'MAD4B_Dynamic_Dimensions_V1', false ) && method_exists( 'MAD4B_Dynamic_Dimensions_V1', 'audit_wpml_dimension_parity' ) ) {
+                $wpml_audit = MAD4B_Dynamic_Dimensions_V1::audit_wpml_dimension_parity();
+                $wpml_gap = (int) ( $wpml_audit['issue_count'] ?? 0 );
+            }
+            $total = $t_err + $p_err + $t_rev + $p_rev + $policy_warn + $reg_stale + $wpml_gap;
             $tour_url = admin_url( 'edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-sync' );
             $prop_url = admin_url( 'edit.php?post_type=properties&page=mad4b-property-cost-sync' );
             $comp_url = admin_url( 'edit.php?post_type=tours-and-activities&page=mad4b-tour-cost-composition' );
@@ -528,6 +533,7 @@ if ( ! class_exists( 'MAD4B_Tour_Cost_Sheet_Sync_V1', false ) ) {
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-properties', 'parent' => 'mad4b-pricing-ops', 'title' => 'Property Cost Sync · ' . ( ! empty( $p_rep['at'] ) ? ( $p_upd . ' upd / ' . ( $p_err + $p_rev ) . ' alert' ) : 'not run' ), 'href' => $prop_url ) );
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-composition', 'parent' => 'mad4b-pricing-ops', 'title' => 'Cost Composition & Registry · ' . ( $reg_stale > 0 ? $reg_stale . ' stale' : 'OK' ), 'href' => $comp_url ) );
             $bar->add_node( array( 'id' => 'mad4b-pricing-ops-policy', 'parent' => 'mad4b-pricing-ops', 'title' => 'Policy Guard: ' . ( $policy_warn ? 'WARNING' : 'SAFE' ), 'href' => $prop_url ) );
+            $bar->add_node( array( 'id' => 'mad4b-pricing-ops-wpml-parity', 'parent' => 'mad4b-pricing-ops', 'title' => 'WPML Pricing Parity: ' . ( $wpml_gap > 0 ? $wpml_gap . ' gap(s)' : 'OK' ), 'href' => admin_url( 'admin.php?page=mad4b-dynamic-dimensions' ) ) );
             if ( class_exists( 'MAD4B_Tour_Cost_Composition_V1', false ) ) {
                 $gov_bar = MAD4B_Tour_Cost_Composition_V1::resolve_mode_governance( 0 );
                 $chain_lbl = ! empty( $gov_bar['effective_chain'] ) ? implode( ' → ', $gov_bar['effective_chain'] ) : 'none';

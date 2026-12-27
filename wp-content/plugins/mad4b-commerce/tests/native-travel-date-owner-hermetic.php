@@ -65,7 +65,7 @@ check(mad4b_unified_date_intersect_post_ids_v1([11,12],['post__in'=>[0]])===[0],
 $orMeta=$meta;$orMeta['relation']='OR';
 check(mad4b_unified_date_strip_legacy_archive_meta_v1($orMeta,['from'=>$future->format('Y-m-d'),'to'=>$end->format('Y-m-d')])===$orMeta,'outer_or_not_rewritten');
 
-$mu=dirname(__DIR__,3).'/mu-plugins/481-mad4b-travel-date-presentation.php';
+$mu=dirname(__DIR__,3).'/plugins/mad4b-platform/modules/infra/481-mad4b-travel-date-presentation.php';
 if(is_file($mu)){
  require $mu;
  $legacy=null;

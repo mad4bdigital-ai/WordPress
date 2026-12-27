@@ -205,7 +205,7 @@ $GLOBALS['wpdb']=new FakeDB();
 $keypair=sodium_crypto_sign_keypair();
 $testPub=base64_encode(sodium_crypto_sign_publickey($keypair));
 $secret=sodium_crypto_sign_secretkey($keypair);
-$path=dirname(__DIR__).'/wp-content/mu-plugins/mad4b-company-executor-time-cas-v1.php';
+$path=dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/mad4b-company-executor-time-cas-v1.php';
 $source=file_get_contents($path);
 $pattern="/public const ORIGINAL_305_PUBLIC_B64='[A-Za-z0-9+\\/=]+';/";
 $replace="public const ORIGINAL_305_PUBLIC_B64='".$testPub."';";

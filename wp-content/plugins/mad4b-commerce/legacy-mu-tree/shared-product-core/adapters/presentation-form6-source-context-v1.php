@@ -64,10 +64,19 @@ function shared_form6_source_context_v1(int $tour,string $date) {
  }
  // Direct quotes must use this language Tour, even if a Rate uses a
  // default-language sibling after a verified WPML fallback.
- $directAmount=get_post_meta($tour,'start_price',true);
- $directCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
-  ?MAD4B_Component_Selling_Basis_V1::currency($tour)
-  :strtoupper((string)get_post_meta($tour,'tour_base_currency',true));
+ $directAmount=null;$directCurrency='';
+ if(function_exists('mad4b_tour_cost_mapped_selling_price_v1')){
+  $mapped=mad4b_tour_cost_mapped_selling_price_v1((int)$tour,0);
+  if(is_array($mapped)&&($mapped['status']??'')==='available'&&is_numeric($mapped['selling_amount']??null)&&(float)$mapped['selling_amount']>0&&is_string($mapped['selling_currency']??null)&&preg_match('/^[A-Z]{3}$/D',$mapped['selling_currency'])){
+   $directAmount=(float)$mapped['selling_amount'];$directCurrency=strtoupper($mapped['selling_currency']);
+  }
+ }
+ if($directAmount===null){
+  $directAmount=get_post_meta($tour,'start_price',true);
+  $directCurrency=class_exists('MAD4B_Component_Selling_Basis_V1',false)
+   ?MAD4B_Component_Selling_Basis_V1::currency($tour)
+   :strtoupper((string)get_post_meta($tour,'tour_base_currency',true));
+ }
  $directUnit=class_exists('MAD4B_Component_Selling_Basis_V1',false)
   ?MAD4B_Component_Selling_Basis_V1::unit($tour)
   :(string)get_post_meta($tour,'tour_price_unit',true);

@@ -436,6 +436,7 @@ final class MAD4B_Company_Runtime_Capability_Contract_V1 {
         return [
             ['file'=>'currency-provider.php','symbols'=>['pricing_public_fx_snapshot','pricing_public_fx_rate']],
             ['file'=>'rate-locale-policy.php','symbols'=>['shared_product_rate_locale_decision']],
+            ['file'=>'financial-field-choices-readonly.php','symbols'=>['shared_product_financial_field_choices']],
             ['file'=>'jetengine-policy-provider.php','symbols'=>['shared_product_jet_policy_raw','shared_product_jet_policy_raw_uncached','shared_product_jet_policy_json','shared_product_financial_policies','shared_product_mode_policy_defaults_v1','shared_product_apply_mode_defaults_v1','shared_product_mode_policies','shared_product_mode_policies_uncached','shared_product_structured_policy_rows','shared_product_structured_mode_policies','shared_product_structured_financial_policies','shared_product_validate_policy_contract']],
             ['file'=>'source-resolution-policy.php','symbols'=>['shared_product_price_source_policy','shared_product_price_source_policy_uncached','shared_product_resolve_price_sources']],
             ['file'=>'group-tier-policy.php','symbols'=>['shared_product_group_tier_preview','shared_product_group_tier_from_taxonomy']],

@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'../modules/presentation');
 const js=fs.readFileSync(path.join(root,'assets/unified-date-v0.4.8.js'),'utf8');
 const css=fs.readFileSync(path.join(root,'assets/unified-date-v0.3.18.css'),'utf8');
 const php=fs.readFileSync(path.join(root,'unified-date-presentation-v1.php'),'utf8');
-const marker=fs.readFileSync(path.resolve(__dirname,'../../../mu-plugins/481-mad4b-travel-date-presentation.php'),'utf8');
+const marker=fs.readFileSync(path.resolve(__dirname,'../../../plugins/mad4b-platform/modules/infra/481-mad4b-travel-date-presentation.php'),'utf8');
 const controls=fs.readFileSync(path.join(root,'tour-widget-controls.php'),'utf8');
 let count=0;
 function check(ok,name){assert.ok(ok,name);console.log('PASS '+name);count++;}
@@ -15,7 +15,7 @@ check(!js.includes('46259')&&!js.includes('7631225e'),'no_fixed_filter_or_widget
 check(!css.includes('7631225e')&&css.includes('[data-mad4b-travel-date-search]'),'semantic_search_css');
 check(js.includes('[data-mad4b-travel-date-search]')&&controls.includes("get_settings_for_display()")&&controls.includes("['mad4b_travel_date_enabled']")&&controls.includes("'data-mad4b-travel-date-search','1'"),'search_marker_owner');
 check(controls.includes('mad4b_date_role')&&controls.includes('data-mad4b-date-role'),'date_role_owner');
-check(php.includes("'0.3.18.3'")&&php.includes("'0.4.8.5'"),'asset_cache_versions');
+check(php.includes("'0.3.18.3'")&&php.includes("'0.4.8.6'"),'asset_cache_versions');
 check(css.includes('--e-global-color-primary')&&css.includes('--e-global-color-accent'),'local_kit_colors');
 check(js.includes('...selects.slice(0,2)')&&js.includes('mad4bSelectCount'),'optional_filter_controls');
 const match=js.match(/  function rateDateControl\(\) \{[\s\S]*?\n  \}/);

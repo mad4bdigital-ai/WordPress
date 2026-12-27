@@ -10,7 +10,7 @@ defined('ABSPATH')||exit;
 // order, to preserve authority and inter-module dependencies. This plugin
 // supplies the inventory/Settings surface and the native presentation owners below.
 final class MAD4B_Platform_Modules_V1 {
- public const VERSION='0.2.125';
+ public const VERSION='0.2.133';
  public static function installed():bool {return true;}
 }
 
@@ -395,7 +395,7 @@ require_once __DIR__ . '/modules/presentation/mad4b-device-aware-render-guard-v1
 
 // Native infrastructure-aware cache coherence (LiteSpeed / FastCGI+Redis).
 require_once __DIR__ . '/modules/cache/000-mad4b-elementor-device-mode-cache.php';
-if (!class_exists('MAD4B_Cache_Control_V1', false)) require_once __DIR__ . '/modules/cache/mad4b-cache-control-v1.php';
+if (!class_exists('MAD4B_Cache_Control_V1', false) && is_readable(__DIR__ . '/modules/cache/mad4b-cache-control-v1.php')) require_once __DIR__ . '/modules/cache/mad4b-cache-control-v1.php';
 require_once __DIR__ . '/modules/cache/mad4b-adaptive-cache-parity-v1.php';
 if (!defined('MAD4B_CACHE_WARM_PROOF_VERSION')) require_once __DIR__ . '/modules/cache/000-mad4b-cache-warm-proof.php';
 

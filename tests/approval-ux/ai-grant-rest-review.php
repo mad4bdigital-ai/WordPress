@@ -12,7 +12,7 @@ function add_action(...$a){}
 function admin_url($path){return 'https://fixture.invalid/wp-admin/'.$path;}
 function is_wp_error($v){return $v instanceof WP_Error;}
 function ck($v,$m){if(!$v)throw new Exception($m);echo "PASS $m\n";}
-require dirname(__DIR__,2).'/wp-content/mu-plugins/mad4b-ai-grant-rest-review.php';
+require dirname(__DIR__,2).'/wp-content/plugins/mad4b-platform/modules/infra/mad4b-ai-grant-rest-review.php';
 $c=MAD4B_AI_Grant_REST_Review::class;
 $c::register();
 ck(count($GLOBALS['routes'])===3,'three read/plan routes');

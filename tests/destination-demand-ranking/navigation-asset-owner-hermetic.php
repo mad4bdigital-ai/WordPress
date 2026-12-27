@@ -16,6 +16,7 @@ function fixture_write($path,$bytes){
  if(!in_array($path,$files,true))$files[]=$path;
  file_put_contents($path,$bytes);
 }
+define('WP_CONTENT_DIR',$fixture);
 define('WP_PLUGIN_DIR',$fixture.'/plugins');
 function is_admin(){return false;}
 function jet_engine(){return null;}
@@ -40,7 +41,7 @@ if($mode!=='native-only'){
  $frozenPath=array_values($frozenAssets)[0];
  $frozenBytes=file_get_contents($root.'/'.$frozenPath);
  ck(hash('sha256',$frozenBytes)===$freeze['files'][$frozenPath],'frozen asset digest');
- fixture_write($loader,file_get_contents($root.'/wp-content/mu-plugins/mad4b-navigation-lazy-listings.php'));
+ fixture_write($loader,file_get_contents($root.'/wp-content/plugins/mad4b-platform/modules/presentation/mad4b-navigation-lazy-listings.php'));
  fixture_write($fixture.'/mu-plugins/mad4b-navigation-lazy-listings/'.basename($frozenPath),$frozenBytes);
  if($mode==='legacy'){
   $bytes=$frozenBytes;$filename=basename($frozenPath);

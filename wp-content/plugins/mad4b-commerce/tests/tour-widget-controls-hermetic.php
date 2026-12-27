@@ -28,7 +28,7 @@ namespace {
     function wp_doing_ajax(){return $GLOBALS['fixture_ajax']??false;}
     function check($ok,$name){if(!$ok)throw new RuntimeException($name);echo "PASS $name\n";}
     require dirname(__DIR__).'/modules/presentation/tour-widget-controls.php';
-    require dirname(__DIR__,4).'/wp-content/mu-plugins/481-mad4b-travel-date-presentation.php';
+    require dirname(__DIR__,4).'/wp-content/plugins/mad4b-platform/modules/infra/481-mad4b-travel-date-presentation.php';
     $manager=new class {public array $widgets=[];public function register($w){$this->widgets[$w->get_name()]=$w;}};
     foreach($GLOBALS['hooks']['elementor/widgets/register'] as $fn)$fn($manager);
     check(array_keys($manager->widgets)===['mad4b-extra-all'],'native_registration');

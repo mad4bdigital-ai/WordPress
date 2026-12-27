@@ -1,7 +1,7 @@
 <?php
 /** Read-only projection of existing router metadata. */
 define('ABSPATH',__DIR__.'/');function add_action(...$a){} function ck($v,$s){if(!$v)throw new Exception($s);echo 'PASS '.$s.PHP_EOL;}
-$prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-z-company-media-mcp.php';$c=MAD4B_Company_Media_MCP_V1::class;
+$prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-site-control-plane/includes/mad4b-z-company-media-mcp.php';$c=MAD4B_Company_Media_MCP_V1::class;
 $r=$c::media_transport_snapshot();ck($r['state']==='router_unavailable'&&!$r['execution_authorized'],'missing router');
 if(true){class MAD4B_Universal_Media_Apply_V1{public static $rows=[];public static $throw=false;public static function adapters(){if(self::$throw)throw new Exception('fixture');return self::$rows;}}}
 MAD4B_Universal_Media_Apply_V1::$rows=['legacy'=>['signed_write'=>true],'new_adapter'=>['signed_write_declared'=>true,'signed_transport_ready'=>true,'signed_transport_state'=>'binding_observed_request_proof_required','execution_authorized'=>true],'missing'=>['signed_write_declared'=>true,'signed_transport_ready'=>false,'signed_transport_state'=>'provider_unavailable'],'bad'=>['signed_transport_ready'=>true,'signed_transport_state'=>'untrusted'],'bad name'=>[]];

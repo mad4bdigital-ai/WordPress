@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 add_action('admin_enqueue_scripts', static function () {
     $groups = [
-        'etg-dynamic-pricing-controls' => [
+        'mad4b-dynamic-pricing-controls' => [
             'Price sources'=>['Direct price weight'=>'shared_price_source_direct_weight','Rate weight'=>'shared_price_source_rate_weight','Equal weights'=>'shared_price_source_tie_break'],
             'Product policies'=>['Tour mode'=>'shared_mode_policy_rows','Group tiers'=>'shared_group_tier_pricing_rows','Package levels'=>'shared_package_pricing_rows'],
             'Sale conditions'=>['Availability'=>'require_availability','Legacy lead time (hours)'=>'minimum_booking_lead_hours','Quote lifetime'=>'quote_ttl_minutes'],

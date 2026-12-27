@@ -27,8 +27,26 @@ final class MAD4B_Cost_Source_Registry_V1 {
    ''=>'Generic reference',
    'company_hotel_sheet'=>'Company hotel sheet — verified cost value only',
    'google_sheets_sync'=>'Google Sheets cost sync — reference metadata',
+   'company_tour_sheet'=>'Company tour sheet — dynamic cost + markup',
+   'company_transport_sheet'=>'Company transport sheet — dynamic cost + markup',
+   'native_cct'=>'Native JetEngine CCT — internal cost table',
   ];
+  if(function_exists('get_option')){
+   $opt=get_option('mad4b_cost_source_providers_v1',[]);
+   if(is_array($opt)){
+    foreach($opt as $pk=>$pv){
+     if(!is_string($pk)||($pk!==''&&!preg_match('/^[a-z0-9][a-z0-9_-]{1,63}$/D',$pk)))continue;
+     if(is_array($pv)){
+      if(isset($pv['enabled'])&&!$pv['enabled'])continue;
+      $defaults[$pk]=is_string($pv['label']??null)?$pv['label']:$pk;
+     }elseif(is_string($pv)){
+      $defaults[$pk]=$pv;
+     }
+    }
+   }
+  }
   $filtered=function_exists('apply_filters')?apply_filters('mad4b/cost-source-registry/providers',$defaults):$defaults;
+  if(function_exists('apply_filters'))$filtered=apply_filters('mad4b_cost_source_admitted_providers_v1',$filtered);
   if(!is_array($filtered))return $defaults;
   $out=[''=>'Generic reference'];
   foreach($filtered as $k=>$label){

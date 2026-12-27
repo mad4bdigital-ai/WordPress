@@ -7,7 +7,7 @@
 defined('ABSPATH') || exit;
 if (!function_exists('mad4b_units_preview_is_source')) {
 function mad4b_units_preview_is_source():bool {
- return untrailingslashit(home_url('/'))==='https://tours.dev.mad4b.com';
+ return class_exists('MAD4B_Site_Runtime_Context', false) && MAD4B_Site_Runtime_Context::matches_option_host('mad4b_units_preview_hosts', false);
 }
 function mad4b_units_preview_requested():bool {
  // A Unit Quick View iframe must never emit the enclosing Tour's QA

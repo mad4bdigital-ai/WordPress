@@ -37,19 +37,19 @@ function assert_same($expected, $actual, string $msg): void
     }
 }
 
-// 1. Both active => zero alerts
+$all_required = array_keys(Mad4b_Critical_Plugin_Health_Guard_V1::required_plugins());
+
+// 1. All required active => zero alerts
 $alerts = Mad4b_Critical_Plugin_Health_Guard_V1::collect_alerts(
-    [
-        'jet-smart-filters/jet-smart-filters.php',
-        'dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php',
-    ],
+    $all_required,
     static fn(string $s): bool => true
 );
-assert_same(0, count($alerts), 'Both critical plugins active must emit 0 alerts');
+assert_same(0, count($alerts), 'All critical plugins active must emit 0 alerts');
 
-// 2. Only JetSmartFilters deactivated (today's exact incident) => 1 critical alert
+// 2. Only JetSmartFilters deactivated => 1 critical alert
+$without_jsf = array_values(array_diff($all_required, ['jet-smart-filters/jet-smart-filters.php']));
 $alerts = Mad4b_Critical_Plugin_Health_Guard_V1::collect_alerts(
-    ['dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php'],
+    $without_jsf,
     static fn(string $s): bool => true
 );
 assert_same(1, count($alerts), 'Deactivated JSF must emit exactly 1 alert');
@@ -59,8 +59,9 @@ assert_same('jet-smart-filters/jet-smart-filters.php', $alerts[0]['plugin_slug']
 assert_same(true, $alerts[0]['file_present'], 'file_present must be true');
 
 // 3. Missing plugin file => critical_plugin_file_missing
+$without_dfsb = array_values(array_diff($all_required, ['dynamic-filter-seo-bridge/dynamic-filter-seo-bridge.php']));
 $alerts = Mad4b_Critical_Plugin_Health_Guard_V1::collect_alerts(
-    ['jet-smart-filters/jet-smart-filters.php'],
+    $without_dfsb,
     static fn(string $s): bool => false
 );
 assert_same(1, count($alerts), 'Missing DFSB file must emit 1 alert');
@@ -72,7 +73,7 @@ $GLOBALS['__mad4b_test_active_plugins'] = [];
 $merged = Mad4b_Critical_Plugin_Health_Guard_V1::merge_control_plane_alerts([
     ['source' => 'existing', 'code' => 'existing_notice', 'severity' => 'warning'],
 ]);
-assert_same(4, count($merged), 'merge_control_plane_alerts must preserve existing alert and append 2 critical plugin alerts plus css_unification_policy_unconfigured');
+assert_same(1 + count($all_required) + 2, count($merged), 'merge_control_plane_alerts must preserve existing alert and append all critical plugin alerts plus css_unification and runtime policy alerts');
 assert_same('existing_notice', $merged[0]['code'], 'Existing alert must remain intact');
 
 echo "PASS: mad4b-critical-plugin-health-guard-hermetic (4/4 assertions passed)\n";

@@ -44,7 +44,7 @@ namespace {
  function err($v,$code){return $v instanceof WP_Error&&$v->code===$code;}
  $GLOBALS['options']=['siteurl'=>'https://fixture.invalid'];$GLOBALS['rules']=[];$GLOBALS['caps']=[];$GLOBALS['wpdb']=new DB();
  require dirname(__DIR__).'/wp-content/mu-plugins/003-mad4b-lifecycle-access.php';
- require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-early-payment-benefits-v1.php';
+ require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-early-payment-benefits-v1.php';
  $c='MAD4B_Early_Payment_Benefits_V1';$n='Commerce\Composition\RequestAdvancePayments';
  ck(!MAD4B_Lifecycle_Access::can('commerce_manage_request_tasks'),'native lifecycle denies absent capability');
  ck(MAD4B_Lifecycle_Access::roleSchemaStatus()['wordpress_role_grants_modified']===false,'role schema does not grant capabilities');

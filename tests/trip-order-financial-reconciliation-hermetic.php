@@ -44,8 +44,8 @@ function wp_safe_redirect($x){throw new Denial('redirected');}
 function ck($ok,$m){if(!$ok)throw new \RuntimeException($m);echo "PASS $m\n";}
 function err($r,$code){return $r instanceof WP_Error&&$r->code===$code;}
 function denied($cb,$message){try{$cb();}catch(Denial $e){return $e->getMessage()===$message;}return false;}
-require dirname(__DIR__).'/wp-content/mu-plugins/278-mad4b-trip-order-amendments-v1.php';
-require dirname(__DIR__).'/wp-content/mu-plugins/279-mad4b-trip-order-ui-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/278-mad4b-trip-order-amendments-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/279-mad4b-trip-order-ui-v1.php';
 $c='MAD4B_Trip_Order_Amendments_V1';
 $p=new WC_Order(10);$p->meta=['_request_advance_money'=>['reference_amount'=>200,'mode'=>'percent'],'_mad4b_trip_final_agreed_v1'=>'yes'];
 $x=new WC_Order(11,'USD','pending',100,false);$x->meta=['_mad4b_trip_parent_order_id'=>'10','_mad4b_trip_revision_v1'=>0,'_mad4b_trip_statement_gross_v1'=>'200','_mad4b_trip_advance_credited_v1'=>'100'];

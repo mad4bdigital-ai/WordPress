@@ -1,7 +1,7 @@
 <?php
 /** Exercise the original native WPML queue, not a substitute worker. */
 define('ABSPATH',__DIR__);
-define('WP_CONTENT_DIR',dirname(__DIR__,2));
+define('WP_CONTENT_DIR',dirname(__DIR__,3));
 define('WP_PLUGIN_DIR',dirname(__DIR__,2));
 define('WPMU_PLUGIN_DIR',dirname(__DIR__,2).'/fixture-no-mu');
 define('ICL_SITEPRESS_VERSION','fixture');
@@ -17,6 +17,8 @@ function add_filter(...$args){}
 function add_shortcode($tag,$callback){$GLOBALS['shortcodes'][$tag]=$callback;}
 function wp_get_environment_type(){return $GLOBALS['environment']??'staging';}
 function home_url(){return $GLOBALS['origin']??'https://fixture.invalid';}
+function untrailingslashit($s){return rtrim((string)$s,'/\\');}
+function shortcode_exists($tag){return false;}
 function has_filter($hook){return !in_array($hook,$GLOBALS['missing_hooks']??[],true)?10:false;}
 function current_user_can($cap,...$args){return !empty($GLOBALS['allowed']);}
 function wp_doing_cron(){return !empty($GLOBALS['cron']);}

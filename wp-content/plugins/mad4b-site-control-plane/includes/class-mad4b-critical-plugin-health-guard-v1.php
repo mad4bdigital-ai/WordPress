@@ -421,14 +421,14 @@ if (!class_exists('Mad4b_Critical_Plugin_Health_Guard_V1')) {
             global $wpdb;
             if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->termmeta) && method_exists($wpdb, 'get_var')) {
                 $foreign_count = (int) $wpdb->get_var(
-                    "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND meta_value LIKE '%staging.egypttourgates.com%'"
+                    "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key = 'featured_image' AND meta_value LIKE 'http%' AND meta_value LIKE '%staging.%'"
                 );
                 if ($foreign_count > 0) {
                     $alerts[] = [
                         'code'          => 'termmeta_foreign_media_url',
                         'severity'      => 'warning',
                         'foreign_count' => $foreign_count,
-                        'remediation'   => 'Replace foreign staging.egypttourgates.com URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
+                        'remediation'   => 'Replace foreign-origin URLs in wp_termmeta.featured_image with local wp_get_attachment_url(thumbnail_id).',
                     ];
                 }
             }

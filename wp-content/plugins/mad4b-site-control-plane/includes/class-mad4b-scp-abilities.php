@@ -27,15 +27,22 @@ final class MAD4B_SCP_Abilities {
 		return true;
 	}
 	public function register_categories() {
+		if ( ! function_exists( 'wp_register_ability_category' ) ) {
+			return;
+		}
 		foreach (
 			array(
-				'mad4b-read'       => array( 'label' => 'MAD4B Read', 'description' => 'Read-only discovery and diagnostics.' ),
-				'mad4b-content'    => array( 'label' => 'MAD4B Content', 'description' => 'Governed content editing.' ),
-				'mad4b-write'      => array( 'label' => 'MAD4B Write', 'description' => 'Unified governed write authority abilities.' ),
-				'mad4b-admin'      => array( 'label' => 'MAD4B Admin', 'description' => 'Administrative repair abilities.' ),
-				'mad4b-breakglass' => array( 'label' => 'MAD4B Breakglass', 'description' => 'Exceptional recovery abilities.' ),
+				'mad4b-read'          => array( 'label' => 'MAD4B Read', 'description' => 'Read-only discovery and diagnostics.' ),
+				'mad4b-content'       => array( 'label' => 'MAD4B Content', 'description' => 'Governed content editing.' ),
+				'mad4b-write'         => array( 'label' => 'MAD4B Write', 'description' => 'Unified governed write authority abilities.' ),
+				'mad4b-admin'         => array( 'label' => 'MAD4B Admin', 'description' => 'Administrative repair abilities.' ),
+				'mad4b-breakglass'    => array( 'label' => 'MAD4B Breakglass', 'description' => 'Exceptional recovery abilities.' ),
+				'mad4b-control-plane' => array( 'label' => 'MAD4B Control Plane', 'description' => 'Governed site control plane and remote integration abilities.' ),
 			) as $slug => $args
 		) {
+			if ( function_exists( 'wp_has_ability_category' ) && wp_has_ability_category( $slug ) ) {
+				continue;
+			}
 			wp_register_ability_category( $slug, $args );
 		}
 	}

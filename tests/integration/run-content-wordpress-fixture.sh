@@ -27,6 +27,11 @@ if [ "$scope" = portfolio ]; then
     [[ "$MAD4B_PORTFOLIO_WOOCOMMERCE_SHA256" =~ ^[a-f0-9]{64}$ ]] || exit 2
     test "$(sha256sum "$MAD4B_PORTFOLIO_WOOCOMMERCE_ARCHIVE" | cut -d' ' -f1)" = "$MAD4B_PORTFOLIO_WOOCOMMERCE_SHA256"
     cp "$s/wp-load.php" "$t/wp/"
+    # The native Commerce email module consumes this shared MU source during
+    # activation. Stage only that tracked dependency; do not boot the MU tree.
+    mkdir -p "$t/wp/wp-content/mu-plugins/includes"
+    git -C "$repo" show "HEAD:wp-content/mu-plugins/includes/mad4b-company-email-brand-v1.php" > "$t/wp/wp-content/mu-plugins/includes/mad4b-company-email-brand-v1.php"
+    test -s "$t/wp/wp-content/mu-plugins/includes/mad4b-company-email-brand-v1.php"
     mapfile -t plugins < <(git -C "$repo" ls-tree -d --name-only HEAD:wp-content/plugins | grep '^mad4b-' | sed 's|^|wp-content/plugins/|')
     test "${#plugins[@]}" -gt 0
     git -C "$repo" archive HEAD "${plugins[@]}" | tar -x -C "$t/wp"

@@ -1,4 +1,4 @@
-/* Central Staging: Gutenberg About page, adapting the All Royal Egypt section
+/* Central Staging: Gutenberg About page, adapting the shared section
    structure using the active Elementor/Company Brand Kit tokens. */
 body.page-id-68813 .entry-content{padding-top:0}
 body.page-id-68813 .mad4b-about-hero,
@@ -20,7 +20,7 @@ body.page-id-68813 .mad4b-about-section li,
 body.page-id-68813 .mad4b-about-muted p{line-height:1.75}
 body.page-id-68813 .mad4b-about-cards{gap:24px}
 body.page-id-68813 .mad4b-about-cards>.wp-block-column{min-width:0}
-body.page-id-68813 .mad4b-about-card{padding:30px 25px;min-height:100%;background:var(--e-global-color-2cf2b65,#f6f7f9);border:1px solid rgba(30,60,90,.1);border-radius:12px}
+body.page-id-68813 .mad4b-about-card{padding:30px 25px;min-height:100%;background:var(--mad4b-surface-muted,#f6f7f9);border:1px solid rgba(30,60,90,.1);border-radius:12px}
 body.page-id-68813 .mad4b-about-card h3{font-size:21px;margin:5px 0 12px}
 body.page-id-68813 .mad4b-about-number{font-size:14px;letter-spacing:.16em;color:var(--e-global-color-accent,#b78b50);font-weight:700}
 body.page-id-68813 .mad4b-about-muted{padding:clamp(55px,7vw,90px) 22px;background:#f3f6f8}

@@ -164,6 +164,17 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
                 require_once __DIR__.'/native-package-commercial/mad4b-product-cost-review-ledger-v1.php';
                 return true;
             },
+            'MAD4B_Unified_Cost_Ledger_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-unified-cost-ledger-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-unified-cost-ledger-v1.php';
+                return true;
+            },
+            'MAD4B_Pricing_Coverage_Audit_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-pricing-coverage-audit-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-pricing-coverage-audit-v1.php';
+                if(class_exists('MAD4B_Pricing_Coverage_Audit_V1',false))MAD4B_Pricing_Coverage_Audit_V1::init();
+                return true;
+            },
             'MAD4B_Dynamic_Cost_Alerts_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-dynamic-cost-alerts-v1.php';
@@ -187,6 +198,11 @@ final class MAD4B_Native_Package_Commercial_Loader_V1 {
             'MAD4B_Neutral_Option_Alias_V1'=>static function():bool {
                 if(!is_readable(__DIR__.'/native-package-commercial/mad4b-neutral-option-alias-v1.php'))return false;
                 require_once __DIR__.'/native-package-commercial/mad4b-neutral-option-alias-v1.php';
+                return true;
+            },
+            'MAD4B_Multi_Stage_Rate_Cost_Engine_V1'=>static function():bool {
+                if(!is_readable(__DIR__.'/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php'))return false;
+                require_once __DIR__.'/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php';
                 return true;
             },
             'MAD4B_Pricing_Workbench'=>static function():bool {

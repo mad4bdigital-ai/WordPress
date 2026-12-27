@@ -56,11 +56,15 @@ final class MAD4B_Package_Rate_Component_Contract_V1{
    }
    $scope=[];
    foreach($plan['stages'] as $stage){
-     if(!is_array($stage)||!in_array($stage['lodging_kind']??'',['hotel','resort'],true))continue;
+     if(!is_array($stage)||!in_array($stage['lodging_kind']??'',['hotel','resort','cruise','nile_cruise','dahabiya','boat','vessel'],true))continue;
      $key=(string)($stage['stage_key']??'');
      $where=MAD4B_Package_Stage_Rate_Guard_V1::stageScope($source,$stage);
-     if(($where['status']??'')==='mapped'&&!empty($where['accepted_term_ids']))
+     if(($where['status']??'')==='mapped'&&!empty($where['accepted_term_ids'])){
        $scope[$key]=array_map('intval',(array)$where['accepted_term_ids']);
+     }elseif(in_array($stage['lodging_kind']??'',['cruise','nile_cruise','dahabiya','boat','vessel'],true)){
+       $td=wp_get_object_terms($source,'destinations',['fields'=>'ids']);
+       if(!is_wp_error($td)&&$td)$scope[$key]=self::canonicalDestinations($td);
+     }
    }
    if(!$scope){
      $output['status']='no_mapped_accommodation_stages';

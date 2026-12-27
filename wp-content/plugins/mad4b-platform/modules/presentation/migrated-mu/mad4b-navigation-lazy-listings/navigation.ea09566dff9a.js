@@ -222,7 +222,7 @@
     root.querySelectorAll(SELECTOR).forEach(widget => {
       if (isBranchWidget(widget) || rootActivated.has(widget)) return;
       const grid = widget.querySelector('.jet-listing-grid--lazy-load[data-lazy-load]');
-      if (!grid) return; // Wayfatours pre-rendered grids need no second request.
+      if (!grid) return; // Pre-rendered grids need no second request.
       const bounds = widget.getBoundingClientRect();
       if (bounds.width < 1 || bounds.height < 1) return;
       rootActivated.add(widget);

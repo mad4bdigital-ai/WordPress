@@ -19,7 +19,8 @@ add_action('wp', static function() {
     }
     $doc_id = 25927;
     $widget_id = '78d62e0';
-    $listing_id = 45938;
+    $listing_id = function_exists('get_option') ? (int) get_option('mad4b_home_attraction_card_listing_id', 0) : 0;
+    if ($listing_id <= 0) return;
     $taxonomy = 'destinations';
     $ttl = 30;
     $read = static fn($key) => wp_cache_get($key, 'wayfa_public_term_cards');
