@@ -148,7 +148,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|items-number-switcher)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|items-number-switcher|font-awesome-4-shim|jet-engine-calendar|jet-engine-data-stores|jet-engine-macy|uael-isotope|uael-fancybox|uael-justified|mediaelement-core|mediaelement-migrate|listing-option-selection)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
@@ -1571,6 +1571,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 }
                 $html = self::discover_and_inject_atf_media_ccss($html);
                 $html = self::optimize_inline_bg_css_webp($html);
+                $html = self::rewrite_local_img_to_webp($html);
                 $html = self::defer_below_fold_elementor_post_css($html);
                 $html = self::split_and_defer_jet_search_css($html);
                 $html = self::inline_critical_micro_css($html);
@@ -1588,6 +1589,31 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             });
         }
 
+        public static function rewrite_local_img_to_webp(string $html): string {
+            if ($html === "" || stripos($html, "<img") === false) return $html;
+            $uploads = function_exists("wp_upload_dir") ? wp_upload_dir() : [];
+            $base_url = isset($uploads["baseurl"]) ? rtrim((string) $uploads["baseurl"], "/") : "";
+            $base_dir = isset($uploads["basedir"]) ? rtrim((string) $uploads["basedir"], "/") : "";
+            if ($base_url === "" || $base_dir === "") return $html;
+            $cache = [];
+            return preg_replace_callback("/(<img\b[^>]*\bsrc=[\"'])([^\"']+\.(?:jpe?g|png))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
+                $u = $m[2];
+                if (strpos($u, $base_url) !== 0) return $m[0];
+                if (!array_key_exists($u, $cache)) {
+                    $rel = substr($u, strlen($base_url));
+                    $disk = $base_dir . $rel;
+                    $alt = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $disk);
+                    if (is_file($disk . ".webp")) {
+                        $cache[$u] = $u . ".webp";
+                    } elseif ($alt && $alt !== $disk && is_file($alt)) {
+                        $cache[$u] = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $u);
+                    } else {
+                        $cache[$u] = "";
+                    }
+                }
+                return $cache[$u] !== "" ? ($m[1] . $cache[$u] . $m[3]) : $m[0];
+            }, $html) ?? $html;
+        }
         public static function apply_agentic_and_post_css_safe(string $html): string {
             if ($html === '' || stripos($html, '</head>') === false) return $html;
             try {
