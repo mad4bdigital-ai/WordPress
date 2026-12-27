@@ -4,8 +4,8 @@
   "reviewed_base_sha": "e3e974a88c118b89d4da59f5bd4c3e0edf387948",
   "exact_head_binding": "supplied_by_ci_not_embedded_in_commit",
   "exhaustive_ownership_required": true,
-  "changed_file_count": 399,
-  "changed_paths_sha256": "7f492e8072bdf70b0ba189d2dc86a0635e291001866ea355905b7ced61b529a6",
+  "changed_file_count": 633,
+  "changed_paths_sha256": "524a0beea67e39a93e55166c210caafe793311d6bf4a4a6c80e2201605987aa3",
   "slices": [
     {
       "id": "ai-inference-and-review-lifecycle",
@@ -15362,6 +15362,292 @@
         "tests/native-dependency-review-pr1348-hermetic.php",
         "tests/test_pr1348_scp_surface_contract.py",
         "wp-content/plugins/mad4b-platform/includes/class-mad4b-site-runtime-context.php"
+      ]
+    },
+    {
+      "id": "pr1351-hidden-runtime-gates-audit-01",
+      "semantic_unit": "PR #1351 integration closure ownership for hidden-runtime-gates-audit (part 1/1)",
+      "revert_boundary": "Revert only pr1351-hidden-runtime-gates-audit-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        ".github/workflows/mad4b-hidden-runtime-gates-audit.yml",
+        "governance/hidden-runtime-gates-baseline.json",
+        "tools/audit_hidden_runtime_gates.py"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-cache-lifecycle-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-cache-lifecycle-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-cache-lifecycle-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/mad4b-public-cookie-cache.policy.json",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/object-cache-backend-compat.php",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/pricing-cache-inheritance.php",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/public-cookie-cache-contract.php",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-render-query-governor.php",
+        "wp-content/plugins/mad4b-cache-lifecycle/includes/render-governor/mad4b-selective-render-policy.json"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-commerce-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-commerce-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-commerce-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/assets/mad4b-advance-checkout-ux.css",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/assets/mad4b-early-payment-benefits-v1.css",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/mad4b-advance-checkout-ux.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/migrated-mu/mad4b-early-payment-benefits-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-generic-cost-composition-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-components-editor-context-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-pricing-coverage-audit-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-transport-start-price-roles-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-unified-cost-ledger-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-units-preview-assets/native-unit-actions.js",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-units-preview-assets/preview.css",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-property-units-preview-assets/preview.js",
+        "wp-content/plugins/mad4b-commerce/tests/multi-stage-rate-cost-engine-guard-hermetic.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-assets-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-assets-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-assets-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/assets/bundled-mu/assets/mad4b-tour-visibility-recovery.js"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-cache-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-cache-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-cache-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/cache/000-mad4b-cache-warm-proof.php",
+        "wp-content/plugins/mad4b-platform/modules/cache/000-mad4b-elementor-device-mode-cache.php",
+        "wp-content/plugins/mad4b-platform/modules/cache/mad4b-adaptive-cache-parity-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/cache/mad4b-cache-control-v1.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-compat-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-compat-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-compat-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/accessibility-archive.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/accessibility-contract.css",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/accessibility-gallery.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/accessibility-listing.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/accessibility-swiper.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/catalog-native-filter-state.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/company-brand-presentation.css",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/destination-carousel-first-paint.css",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/jet-listing-slider-layout.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/mad4b-central-about-page.css",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/mad4b-chosen-crawlable.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/presentation-media-visibility-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/assets/presentation-selection-state-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/company-critical-css-preset.json",
+        "wp-content/plugins/mad4b-platform/modules/compat/company-performance-fragment-preset.json",
+        "wp-content/plugins/mad4b-platform/modules/compat/company-seed-inventory-summary.json",
+        "wp-content/plugins/mad4b-platform/modules/compat/mad4b-admin-design-assets/admin-design.css",
+        "wp-content/plugins/mad4b-platform/modules/compat/mad4b-admin-design-assets/admin-design.js",
+        "wp-content/plugins/mad4b-platform/modules/compat/mad4b-company-launch-source-proof.json",
+        "wp-content/plugins/mad4b-platform/modules/compat/mad4b-css-autonomous-policy.json",
+        "wp-content/plugins/mad4b-platform/modules/compat/navigation-design-controls.css"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-includes-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-includes-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-includes-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/includes/class-mad4b-tour-presentation-runtime-data.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-infra-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-infra-bundle (part 1/2)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-infra-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/00-0-mad4b-runtime-router.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/000-mad4b-redis-flush-provenance.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/000-mad4b-visitor-state-fast-bootstrap.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/359-wayfa-about-design.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/392-wayfa-mobile-language-destinations.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/418-mad4b-backup-option-autoload.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/446-mad4b-dropdown-ux-parity.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/447-mad4b-navigation-native-ssr-guard.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/481-mad4b-travel-date-presentation.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-browser-journey-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-company-legal-copy.json",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-company-legal.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-guide-bulk-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-shared-travel-date-v1.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/mad4b-shared-travel-date-v1.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/wayfa-about-v2.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/assets/wayfa-brand-why-us-svg.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/company-settings-navigator.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/company-settings-navigator/panel.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/company-settings-navigator/panel.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-backup-option-autoload.policy.json",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-browser-journey-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-company-legal-documents.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview-frame.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.css",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview/quick-preview.js",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-guide-bulk-classification-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-infra-bundle-02",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-infra-bundle (part 2/2)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-infra-bundle-02 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/infra/migrated-mu/mad4b-wp-cron-callback-observer-v1.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-media-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-media-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-media-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/media/migrated-mu/425-mad4b-uael-gallery-viewport-init.php",
+        "wp-content/plugins/mad4b-platform/modules/media/migrated-mu/mad4b-uael-gallery-viewport/uael-gallery.55d22248ca97.js"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-operations-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-operations-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-operations-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/operations/mad4b-story-observability.php"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-presentation-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-presentation-bundle (part 1/2)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-presentation-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/356-wayfa-presentation-css.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/391-wayfa-seo-hubs.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/407-mad4b-elementor-sticky-lifecycle-guard.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/417-mad4b-native-navigation-compat.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/423-mad4b-private-mobile-css-family.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/424-mad4b-private-html-css-bundler-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/427-mad4b-public-archive-css-source-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/429-mad4b-signed-home-destination-card-cache-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/440-mad4b-elementor-css-unification-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/445-mad4b-below-fold-lazy-grids-skeleton.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/452-mad4b-jetengine-term-css-isolation.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-elementor-sticky-lifecycle-f4c5da1f8939002f.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-jetblog-lazy-mobile.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-navigation-context-layer.20261106.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-navigation-lazy-listings.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-navigation-signed-lazy-listings.20261106.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-elementor-layout.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-featured-listing-parity.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-header-controls.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-home-hub-nav.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-seo-hubs.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-elementor-condition-gate-policy.json",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-elementor-display-conditions-gate.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-extra-feature-contract-v1/feature-root.json",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-jetblog-mobile-lazy-canary.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-css-async-inline.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-css-combine-canary.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-css-delivery-policy.json"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-platform-presentation-bundle-02",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-platform-presentation-bundle (part 2/2)",
+      "revert_boundary": "Revert only pr1351-mad4b-platform-presentation-bundle-02 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-external-css-async-policy.json",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-external-css-async.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-navigation-lazy-listings.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-navigation-lazy-listings/navigation.c9315f96239b.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-navigation-lazy-listings/navigation.ea09566dff9a.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-private-mobile-css-family-v1.json",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-render-query-governor.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-secondary-listing-lazy.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/mad4b-tour-optional-sections-lazy.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/assets/header-context-controls.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/assets/mad4b-destination-first-root-expanded.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/assets/mad4b-mobile-destination-toc.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/assets/mad4b-mobile-destination-toc.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/assets/mad4b-scrolltop-hero-parity.css",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-mobile-popup/click.js",
+        "wp-content/plugins/mad4b-platform/modules/presentation/mu-batch/mad4b-tour-mobile-popup/touch.css"
+      ]
+    },
+    {
+      "id": "pr1351-mad4b-site-control-plane-bundle-01",
+      "semantic_unit": "PR #1351 integration closure ownership for mad4b-site-control-plane-bundle (part 1/1)",
+      "revert_boundary": "Revert only pr1351-mad4b-site-control-plane-bundle-01 files together as a cohesive rollback boundary; non-authorizing CI-only slice.",
+      "certification": "exact_head",
+      "authorizing": false,
+      "production_authorized": false,
+      "path_globs": [
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ability-categories.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-activation-policy-audit.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-admin.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-controller.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-provenance.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-registry.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-rewrite.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-smoke.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-promotion-snapshot.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/trait-mad4b-scp-activation-policy-audit-operations.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/activation-policy-audit-hermetic.php",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1346-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py",
+        "wp-content/plugins/mad4b-site-control-plane/tests/site-promotion-controller-hermetic.php"
       ]
     }
   ],
