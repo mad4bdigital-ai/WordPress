@@ -150,7 +150,6 @@
  }
  function showTierHint(row,form,key){
   clearTierHint(row.closest('.jet-listing-grid__item')||document);
-  if(typeof document.createElement!=='function')return;
   const hint=document.createElement('div');
   hint.className='mad4b-tier-date-hint';
   hint.setAttribute('role','status');
@@ -258,7 +257,26 @@
   }
   if(hasPricingChoice){
    if(state.lastPricingRate!==rate || !available.includes(state.occupancy.value)){
-    state.occupancy.value=''; // never silently select a chargeable price tier
+    const prefOrder=['double','triple','single'];
+    let best='', bestAmt=Infinity;
+    try{
+     const saved=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'null');
+     if(saved&&saved.userPickedOccupancy&&Number(saved.rateId)===Number(rate)&&available.includes(saved.occupancy)){
+      state.occupancy.value=saved.occupancy;
+      state.userPickedOccupancy=true;
+     }
+    }catch(_e){}
+    if(!available.includes(state.occupancy.value)||(!state.userPickedOccupancy&&state.lastPricingRate!==rate)){
+     for(const tier of available){
+      const el=document.querySelector('.mad4b-native-tier-choice.tour-occupancy-'+tier+' [data-mad4b-base-amount],.mad4b-native-tier-choice[data-mad4b-tier="'+tier+'"] [data-mad4b-base-amount]');
+      const amt=el?parseFloat(String(el.getAttribute('data-mad4b-base-amount')||'').replace(/[^0-9.]/g,'')):NaN;
+      if(Number.isFinite(amt)&&amt>0){
+       if(amt<bestAmt||(amt===bestAmt&&prefOrder.indexOf(tier)<prefOrder.indexOf(best))){bestAmt=amt;best=tier;}
+      }
+     }
+     if(!best){best=prefOrder.find(t=>available.includes(t))||available[0]||'';}
+     state.occupancy.value=best;
+    }
    }
   }else{
    // Direct per-person pricing retains its previous neutral server basis.
@@ -961,6 +979,30 @@
       if(!data||!Array.isArray(data.items)||!data.items.length)return;
       stateObj.fxByCur=stateObj.fxByCur||{};
       if(Number(data.fx_usd_to_target)>0)stateObj.fxByCur[dispCur]=Number(data.fx_usd_to_target);
+      const stageWrapParent=document.querySelector('#tour_rates_accordion');
+      if(stageWrapParent&&Array.isArray(data.stages)&&data.stages.length){
+       let sbox=stageWrapParent.querySelector('.mad4b-accom-stages-box');
+       if(!sbox){
+        sbox=document.createElement('div');
+        sbox.className='mad4b-accom-stages-box';
+        sbox.style.cssText='margin:10px 0 12px;padding:10px 12px;border:1px solid #d7e0e8;border-radius:10px;background:#f7f9fc';
+        const anchor=stageWrapParent.querySelector('.jet-listing-grid')||stageWrapParent.firstChild;
+        stageWrapParent.insertBefore(sbox,anchor);
+       }
+       const kindLbl={hotel:'Hotel',cruise:'Nile Cruise',sleeper_train:'Sleeper Train'};
+       const rowsHtml=data.stages.map((st,idx)=>{
+        const k=kindLbl[st.lodging_kind]||st.lodging_kind;
+        const props=(st.properties||[]).map(p=>{
+         const tag=p.category==='cruise'?' (Cabins · Price on request)':'';
+         return '<strong>'+String(p.name||'')+'</strong>'+tag;
+        }).join(', ')||'<em>Provider pending confirmation</em>';
+        const badge=st.board?' · '+st.board:'';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;'+(idx?'border-top:1px solid #e6edf3;':'')+'font-size:12px">'+
+          '<span style="color:#0f2e4a;font-weight:700">Stage '+(idx+1)+': '+String(st.destination||k)+' ('+st.nights+'N'+badge+')</span>'+
+          '<span style="color:#334e68;text-align:right">'+props+'</span></div>';
+       }).join('');
+       sbox.innerHTML='<div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#587188;margin-bottom:4px">Accommodation Stages</div>'+rowsHtml;
+      }
       const byName=new Map(data.items.map(it=>[String(it.name||'').trim().toLowerCase(),it]));
       const byId=new Map(data.items.map(it=>[String(it.property_id),it]));
       const cards=[...document.querySelectorAll('#tour_rates_accordion .jet-listing-grid__item')];
@@ -1619,6 +1661,7 @@
    const current=asRateId(broker.getSnapshot().selectedRateId);
    const requested=asRateId(rateSelect.value);
    if(requested===current)return;
+   try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.rateId=requested||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}
    if(requested){
     document.dispatchEvent(new CustomEvent('rate-selection-request',{
      detail:{tourId:Number(cfg.tourId),rateId:requested,remove:false}
@@ -1642,7 +1685,7 @@
   const helper=document.createElement('small');
   helper.className='shared-pricing-basis-note';
   helper.textContent=pricingText('note');
-  occupancy.addEventListener('change',()=>schedule(form));
+  occupancy.addEventListener('change',ev=>{if(ev&&ev.isTrusted)state.userPickedOccupancy=true;try{const s=JSON.parse(sessionStorage.getItem('mad4b_tour_sel_'+(cfg.tourId||0))||'{}');s.occupancy=occupancy.value;s.userPickedOccupancy=Boolean(state.userPickedOccupancy);s.rateId=asRateId(broker.getSnapshot().selectedRateId)||s.rateId||0;sessionStorage.setItem('mad4b_tour_sel_'+(cfg.tourId||0),JSON.stringify(s));}catch(_e){}schedule(form);});
   label.append(labelText,occupancy,helper);
   const picker=document.createElement('section');picker.className='shared-extra-picker';
   picker.hidden=true;picker.dataset.selectedCount='0';
