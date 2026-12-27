@@ -6,7 +6,7 @@
 defined('ABSPATH') || exit;
 
 final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
-    public const VERSION = '1.2.0';
+    public const VERSION = '1.3.0';
     public const OCCUPANCY_POLICY_OPTION = 'mad4b_accommodation_occupancy_policy_v1';
     public const REST_NS = 'mad4b-pricing/v1';
     private const NIGHT_BASES = ['per_person_night', 'per_room_night'];
@@ -23,6 +23,11 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
                 return current_user_can('manage_options');
             },
             'callback' => [self::class, 'rest_preview'],
+        ]);
+        register_rest_route(self::REST_NS, '/multi-stage-rate-cost/hotel-delta', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'rest_hotel_delta'],
         ]);
         register_rest_route(self::REST_NS, '/multi-stage-rate-cost/occupancy-policy', [
             ['methods' => WP_REST_Server::READABLE, 'permission_callback' => static fn(): bool => current_user_can('manage_options'), 'callback' => static fn() => new WP_REST_Response(self::occupancy_policy(), 200)],
@@ -51,11 +56,67 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
     }
 
 
+
+    public static function rest_hotel_delta(WP_REST_Request $req): WP_REST_Response {
+        $pol = self::occupancy_policy();
+        if (empty($pol['live_hotel_delta_preview'])) {
+            return new WP_REST_Response(['status'=>'disabled_by_policy','delta_selling'=>null,'checkout_ready'=>false], 200);
+        }
+        $in = $req->get_json_params();
+        if (!is_array($in)) $in = $req->get_params();
+        $tour_id = absint($in['tour_id'] ?? 0);
+        $base_pid = absint($in['base_property_id'] ?? 0);
+        $sel_pid = absint($in['selected_property_id'] ?? 0);
+        $nights = max(1, min(30, (int)($in['nights'] ?? 1)));
+        $adults = max(1, min(30, (int)($in['adults'] ?? 2)));
+        $children = max(0, min(30, (int)($in['children'] ?? 0)));
+        $occ = strtolower(trim((string)($in['occupancy'] ?? $pol['preferred_occupancy'])));
+        if (!in_array($occ, $pol['allowed_occupancies'], true)) $occ = $pol['preferred_occupancy'];
+        $season = strtolower(trim(sanitize_key((string)($in['season_key'] ?? ''))));
+        $cur = strtoupper(trim(sanitize_text_field((string)($in['currency'] ?? 'USD'))));
+        if (!preg_match('/^[A-Z]{3}$/', $cur)) $cur = 'USD';
+        if ($sel_pid < 1 || $base_pid < 1) {
+            return new WP_REST_Response(['status'=>'missing_property_ids','delta_selling'=>null,'currency'=>$cur,'checkout_ready'=>false], 200);
+        }
+        if ($sel_pid === $base_pid) {
+            return new WP_REST_Response(['status'=>'included_base','version'=>self::VERSION,'tour_id'=>$tour_id,'base_property_id'=>$base_pid,'selected_property_id'=>$sel_pid,'selected_occupancy'=>$occ,'nights'=>$nights,'currency'=>$cur,'base_selling_total'=>null,'selected_selling_total'=>null,'delta_selling'=>0.0,'checkout_ready'=>false], 200);
+        }
+        $common = ['tour_id'=>$tour_id,'currency'=>$cur,'adults'=>$adults,'children'=>$children,'occupancy'=>$occ,'season_key'=>$season];
+        $base = self::preview($common + ['stay_stages'=>[['stage_key'=>'hotel_compare','property_id'=>$base_pid,'nights'=>$nights]]]);
+        $sel = self::preview($common + ['stay_stages'=>[['stage_key'=>'hotel_compare','property_id'=>$sel_pid,'nights'=>$nights]]]);
+        $bs = $base['estimated_selling_total'] ?? null;
+        $ss = $sel['estimated_selling_total'] ?? null;
+        if (!empty($base['missing_components']) || !empty($sel['missing_components']) || !is_numeric($bs) || !is_numeric($ss)) {
+            return new WP_REST_Response([
+                'status'=>'missing_cost','version'=>self::VERSION,'tour_id'=>$tour_id,
+                'base_property_id'=>$base_pid,'selected_property_id'=>$sel_pid,'selected_occupancy'=>$occ,
+                'nights'=>$nights,'currency'=>$cur,'delta_selling'=>null,
+                'base_missing'=>$base['missing_components']??[],'selected_missing'=>$sel['missing_components']??[],
+                'checkout_ready'=>false,
+            ], 200);
+        }
+        $delta = round((float)$ss - (float)$bs, 2);
+        return new WP_REST_Response([
+            'status'=>'estimate_preview_only','version'=>self::VERSION,'tour_id'=>$tour_id,
+            'base_property_id'=>$base_pid,'selected_property_id'=>$sel_pid,
+            'selected_occupancy'=>$sel['stages'][0]['selected_occupancy'] ?? $occ,
+            'available_occupancies'=>$sel['stages'][0]['available_occupancies'] ?? [],
+            'nights'=>$nights,'currency'=>$cur,
+            'base_selling_total'=>round((float)$bs, 2),
+            'selected_selling_total'=>round((float)$ss, 2),
+            'delta_selling'=>$delta,
+            'warnings'=>array_merge($base['warnings']??[], $sel['warnings']??[]),
+            'disclaimer'=>'Estimated hotel adjustment · subject to availability confirmation',
+            'checkout_ready'=>false,'order_created'=>false,
+        ], 200);
+    }
+
     public static function occupancy_policy(): array {
         $defaults = [
             'enabled' => true,
             'preferred_occupancy' => 'double',
             'show_available_occupancies' => true,
+            'live_hotel_delta_preview' => true,
             'allowed_occupancies' => ['single', 'double', 'triple'],
             'fallback_order' => ['double', 'triple', 'single'],
             'field_map' => [
@@ -80,6 +141,7 @@ final class MAD4B_Multi_Stage_Rate_Cost_Engine_V1 {
             'enabled' => !isset($saved['enabled']) || !empty($saved['enabled']),
             'preferred_occupancy' => $pref,
             'show_available_occupancies' => !isset($saved['show_available_occupancies']) || !empty($saved['show_available_occupancies']),
+            'live_hotel_delta_preview' => !isset($saved['live_hotel_delta_preview']) || !empty($saved['live_hotel_delta_preview']),
             'allowed_occupancies' => $allowed,
             'fallback_order' => $fb,
             'field_map' => $fmap,
