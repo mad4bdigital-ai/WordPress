@@ -1528,8 +1528,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             }
             $html = self::inline_critical_micro_css($html);
             $html = self::wrap_pre_jquery_inline_scripts($html);
-            if (stripos($html, '<img') !== false && method_exists(__CLASS__, 'inject_hero_lcp_preload_into_html')) {
-                $html = self::inject_hero_lcp_preload_into_html($html);
+            if (stripos($html, '<img') !== false) {
+                $html = self::normalize_lcp_img_tag($html);
             }
             if (stripos($html, 'pro-elements-handlers-js') !== false && stripos($html, 'elementor-pro-frontend-js') !== false) {
                 $html = self::normalize_elementor_pro_defer_order($html);
