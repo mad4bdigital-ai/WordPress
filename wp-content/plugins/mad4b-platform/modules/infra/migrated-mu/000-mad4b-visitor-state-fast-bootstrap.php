@@ -32,7 +32,7 @@ $essential = [
     'mad4b-country-switcher/mad4b-country-switcher.php',
     // Canonical MAD4B engine plus read-only legacy activation compatibility.
     'mad4b-traveller-nationality/mad4b-traveller-nationality.php',
-    'etg-traveller-nationality-switcher/etg-traveller-nationality-switcher.php',
+    'mad4b-traveller-nationality-switcher/mad4b-traveller-nationality-switcher.php',
 ];
 add_filter('option_active_plugins', static function($plugins) use ($essential) {
     return is_array($plugins) ? array_values(array_intersect($plugins, $essential)) : $plugins;
