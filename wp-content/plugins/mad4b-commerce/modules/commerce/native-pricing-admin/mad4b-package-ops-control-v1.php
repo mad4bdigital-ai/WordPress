@@ -15,6 +15,7 @@ final class MAD4B_Package_Ops_Control_V1 {
 
  public static function boot(): void {
   add_action('rest_api_init', [self::class, 'register_rest_routes']);
+  add_action('wp_abilities_api_init', [self::class, 'register_abilities']);
   add_filter('mad4b_pricing_ops_mcp_tools', [self::class, 'mcp_tools_manifest']);
   add_action('admin_menu', [self::class, 'register_admin_page'], 99);
   add_filter('update_post_metadata', [self::class, 'guard_related_properties_meta'], 10, 4);
@@ -25,6 +26,20 @@ final class MAD4B_Package_Ops_Control_V1 {
   }
  }
 
+ public static function register_abilities(): void {
+  if (!function_exists('wp_register_ability')) return;
+  wp_register_ability('mad4b/package-ops-status', [
+   'label' => 'MAD4B Package Ops Status',
+   'description' => 'Read-only package ops status with dry_run preview semantics.',
+   'permission_callback' => static fn(): bool => current_user_can('manage_options'),
+   'execute_callback' => static function($input = []): array {
+    $args = is_array($input) ? $input : [];
+    $out = self::status();
+    $out['dry_run'] = array_key_exists('dry_run', $args) ? (bool) $args['dry_run'] : true;
+    return $out;
+   },
+  ]);
+ }
  public static function register_rest_routes(): void {
   $a = static fn(): bool => current_user_can('manage_options');
   register_rest_route(self::REST_NS, '/ops/status', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::status(),200)]);
@@ -43,6 +58,8 @@ final class MAD4B_Package_Ops_Control_V1 {
   register_rest_route(self::REST_NS, '/ops/formulas', [['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::get_formulas(),200)],['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::save_formulas((array)$q->get_json_params()),200)]]);
   register_rest_route(self::REST_NS, '/ops/property/resolve-cost', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::resolve_property_cost_smart((int)$q->get_param('property_id'),(string)($q->get_param('occupancy')?:'double'),(string)($q->get_param('season_key')?:'')),200)]);
   register_rest_route(self::REST_NS, '/ops/tour-rate/pricing-mode', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::preview_or_apply_rate_auto_components((int)$q->get_param('rate_id'),(string)($q->get_param('mode')?:''),filter_var($q->get_param('apply'),FILTER_VALIDATE_BOOLEAN)),200)]);
+  register_rest_route(self::REST_NS, '/ops/itinerary-overnight/status', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(self::itinerary_overnight_status(),200)]);
+  register_rest_route(self::REST_NS, '/ops/itinerary-overnight/backfill', ['methods'=>'POST','permission_callback'=>$a,'callback'=>static fn(WP_REST_Request $q)=>new WP_REST_Response(self::itinerary_overnight_backfill(!filter_var($q->get_param('apply'),FILTER_VALIDATE_BOOLEAN)),200)]);
   register_rest_route(self::REST_NS, '/ops/mcp-tools', ['methods'=>'GET','permission_callback'=>$a,'callback'=>static fn()=>new WP_REST_Response(['version'=>self::VERSION,'namespace'=>self::REST_NS,'tools'=>apply_filters('mad4b_pricing_ops_mcp_tools',[])],200)]);
  }
 
@@ -61,6 +78,8 @@ final class MAD4B_Package_Ops_Control_V1 {
    ['name'=>'mad4b_ops_save_formulas','description'=>'Save DB-backed pricing formulas.','method'=>'POST','endpoint'=>"$ns/ops/formulas",'inputSchema'=>['type'=>'object','properties'=>['hotel_delta_tax_mode'=>['type'=>'string'],'hotel_delta_nights_mode'=>['type'=>'string'],'hotel_delta_markup_source'=>['type'=>'string'],'tour_rate_pricing_mode'=>['type'=>'string']]]],
    ['name'=>'mad4b_ops_resolve_property_cost','description'=>'Resolve property cost (units->seasonal->native base).','method'=>'POST','endpoint'=>"$ns/ops/property/resolve-cost",'inputSchema'=>['type'=>'object','required'=>['property_id'],'properties'=>['property_id'=>['type'=>'integer'],'occupancy'=>['type'=>'string']]]],
    ['name'=>'mad4b_ops_rate_pricing_mode','description'=>'Inspect/override manual vs auto_components tour-rate mode.','method'=>'POST','endpoint'=>"$ns/ops/tour-rate/pricing-mode",'inputSchema'=>['type'=>'object','required'=>['rate_id'],'properties'=>['rate_id'=>['type'=>'integer'],'mode'=>['type'=>'string'],'apply'=>['type'=>'boolean']]]],
+   ['name'=>'mad4b_ops_itinerary_overnight_status','description'=>'Coverage report of native itinerary_item mad4b_overnight_kind across published tours.','method'=>'GET','endpoint'=>"$ns/ops/itinerary-overnight/status",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+   ['name'=>'mad4b_ops_itinerary_overnight_backfill','description'=>'Smart WPML-first + title-based backfill of mad4b_overnight_kind/destination (dry_run by default).','method'=>'POST','endpoint'=>"$ns/ops/itinerary-overnight/backfill",'inputSchema'=>['type'=>'object','properties'=>['apply'=>['type'=>'boolean']]]],
    ['name'=>'mad4b_ops_occupancy_policy','description'=>'Read or save multi-stage occupancy/hotel-delta policy.','method'=>'GET','endpoint'=>"$ns/multi-stage-rate-cost/occupancy-policy",'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
   ]);
  }
@@ -613,6 +632,97 @@ final class MAD4B_Package_Ops_Control_V1 {
   }
   WP_CLI::error('Use: status | package-rules (list|set|resolve) | rate-properties sync --tour=<id> [--apply]');
  }
+
+ public static function itinerary_overnight_status(): array {
+  $all = get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
+  $has_itin = 0; $with = 0; $missing = 0;
+  foreach ($all as $tid) {
+   $it = get_post_meta((int)$tid, 'itinerary_item', true);
+   if (!is_array($it) || !$it) continue;
+   $has_itin++;
+   $ok = false;
+   foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $ok = true; break; } }
+   if ($ok) $with++; else $missing++;
+  }
+  return ['total_published'=>count($all),'has_itinerary'=>$has_itin,'with_overnight'=>$with,'missing_overnight'=>$missing];
+ }
+
+ private static function classify_day_overnight(string $title, bool $is_last): array {
+  if ($is_last) return ['none', 'none'];
+  $t = strtolower(wp_strip_all_tags($title));
+  if (preg_match('/sleeper\s*train|overnight\s*train|night\s*train|tren\s*nocturno|schlafzug|train\s*de\s*nuit|treno\s*notturno/', $t)) return ['sleeper_train', 'train'];
+  if (preg_match('/dahabiya/', $t)) return ['cruise', 'dahabiya'];
+  if (preg_match('/lake\s*nasser|nasser\s*cruise/', $t)) return ['cruise', 'lake_nasser'];
+  if (preg_match('/nile\s*cruise|crucero|nilkreuzfahrt|croisi[eè]re|crociera|embark|edfu|kom\s*ombo/', $t)) return ['cruise', 'nile_cruise'];
+  if (preg_match('/sharm/', $t)) return ['hotel', 'sharm_el_sheikh'];
+  if (preg_match('/hurghada|red\s*sea|mar\s*rojo|mer\s*rouge|rotes\s*meer|mar\s*rosso|el\s*gouna|makadi/', $t)) return ['hotel', 'hurghada'];
+  if (preg_match('/marsa\s*alam/', $t)) return ['hotel', 'marsa_alam'];
+  if (preg_match('/siwa|oasis|bahariya|white\s*desert|camp/', $t)) return ['hotel', 'oasis'];
+  if (preg_match('/alexandria|alejandr|alexandrie/', $t)) return ['hotel', 'alexandria'];
+  if (preg_match('/aswan|asu[aá]n|assouan|assuan/', $t)) return ['hotel', 'aswan'];
+  if (preg_match('/luxor|louxor/', $t)) return ['hotel', 'luxor'];
+  if (preg_match('/dubai|duba[iï]|abu\s*dhabi/', $t)) return ['hotel', 'dubai'];
+  if (preg_match('/amman|petra|jordan|dead\s*sea|wadi\s*rum/', $t)) return ['hotel', 'amman-jordan'];
+  if (preg_match('/istanbul|cappadocia|turkey/', $t)) return ['hotel', 'turkey'];
+  if (preg_match('/cairo|giza|kairo|caire|pyramids|gem/', $t)) return ['hotel', 'cairo'];
+  return ['', ''];
+ }
+
+ public static function itinerary_overnight_backfill(bool $dry_run = true): array {
+  global $wpdb;
+  $all = get_posts(['post_type'=>'tours-and-activities','post_status'=>'publish','numberposts'=>-1,'fields'=>'ids']);
+  $wpml_synced = 0; $heuristic_filled = 0; $unresolved = 0;
+  // Pass 1: WPML sibling inheritance (zero guesswork)
+  foreach ($all as $tid) {
+   $tid = (int)$tid;
+   $it = get_post_meta($tid, 'itinerary_item', true);
+   if (!is_array($it) || !$it) continue;
+   $has = false; foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $has = true; break; } }
+   if ($has) continue;
+   $tr = $wpdb->get_row($wpdb->prepare("SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id=%d AND element_type='post_tours-and-activities'", $tid));
+   if (!$tr) continue;
+   $sibs = $wpdb->get_col($wpdb->prepare("SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND element_id<>%d", $tr->trid, $tid));
+   foreach ($sibs as $sid) {
+    $si = get_post_meta((int)$sid, 'itinerary_item', true);
+    if (!is_array($si) || count($si) !== count($it)) continue;
+    $shas = false; foreach ($si as $sr) { if (!empty($sr['mad4b_overnight_kind'])) { $shas = true; break; } }
+    if (!$shas) continue;
+    $svals = array_values($si); $i = 0; $upd = $it;
+    foreach ($upd as $k => $v) {
+     $upd[$k]['mad4b_overnight_kind'] = (string)($svals[$i]['mad4b_overnight_kind'] ?? '');
+     $upd[$k]['mad4b_overnight_destination'] = (string)($svals[$i]['mad4b_overnight_destination'] ?? '');
+     $i++;
+    }
+    if (!$dry_run) { update_post_meta($tid, 'itinerary_item', $upd); clean_post_cache($tid); }
+    $wpml_synced++;
+    break;
+   }
+  }
+  // Pass 2: Deterministic title-based classification for canonical tours (only when every day resolves cleanly)
+  foreach ($all as $tid) {
+   $tid = (int)$tid;
+   $it = get_post_meta($tid, 'itinerary_item', true);
+   if (!is_array($it) || !$it) continue;
+   $has = false; foreach ($it as $r) { if (!empty($r['mad4b_overnight_kind'])) { $has = true; break; } }
+   if ($has) continue;
+   $cnt = count($it); $i = 0; $upd = $it; $complete = true; $last_kind = ''; $last_dest = '';
+   foreach ($upd as $k => $v) {
+    $is_last = ($cnt > 1 && $i === $cnt - 1);
+    [$kd, $ds] = self::classify_day_overnight((string)($v['title'] ?? ''), $is_last);
+    if ($kd === '') {
+     if ($last_kind !== '' && !$is_last) { $kd = $last_kind; $ds = $last_dest; }
+     else { $complete = false; break; }
+    } else { $last_kind = $kd; $last_dest = $ds; }
+    $upd[$k]['mad4b_overnight_kind'] = $kd;
+    $upd[$k]['mad4b_overnight_destination'] = $ds;
+    $i++;
+   }
+   if ($complete) {
+    if (!$dry_run) { update_post_meta($tid, 'itinerary_item', $upd); clean_post_cache($tid); }
+    $heuristic_filled++;
+   } else { $unresolved++; }
+  }
+  return ['dry_run'=>$dry_run,'wpml_synced'=>$wpml_synced,'heuristic_filled'=>$heuristic_filled,'unresolved'=>$unresolved];
+ }
 }
-MAD4B_Package_Ops_Control_V1::boot();
 }
