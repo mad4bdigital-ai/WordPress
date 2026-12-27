@@ -333,6 +333,55 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         self.assertIs(records[0]['production_authorized'], False)
         return actual.replace(bridge, b'', 1)
 
+    def peel_site_promotion_controller_successor(self, actual):
+        """Reverse only the independently reviewed 0.4.214 site-promotion wiring delta."""
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version, version_spans, version_tuple, version_only_forward
+        parsed = version_spans(actual)
+        if not parsed or version_tuple(parsed[0]) < (0, 4, 214):
+            return actual
+        normalized = replace_version(actual, b'0.4.214')
+        blob = hashlib.sha1(b'blob ' + str(len(normalized)).encode('ascii') + b'\0' + normalized).hexdigest()
+        self.assertEqual(blob, '848bc665b6d1c15711f0468e41c8fda26a57b32a', 'Unexpected site promotion bootstrap bytes')
+        if actual != normalized:
+            self.assertTrue(version_only_forward(normalized, actual))
+        coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+        records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == blob]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'], False)
+        self.assertIs(records[0]['live_evidence_required'], True)
+        self.assertIn(
+            'wp-content/plugins/mad4b-site-control-plane/tests/pr1347-readiness-regression-contract.py',
+            records[0]['regression_tests'],
+        )
+        req_anchor = b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-production-readiness-evaluator.php';\n"
+        req_insertion = (
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-controller.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-activation-policy-audit.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-provenance.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-registry.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-snapshot.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-rewrite.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-smoke.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-site-promotion-admin.php';\n"
+            b"require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-ability-categories.php';\n"
+        )
+        boot_anchor = b"MAD4B_SCP_Production_Readiness_Evaluator::boot();\n"
+        boot_insertion = (
+            b"MAD4B_SCP_Site_Promotion_Controller::boot();\n"
+            b"MAD4B_SCP_Activation_Policy_Audit::init();\n"
+            b"MAD4B_SCP_Site_Promotion_Registry::boot();\n"
+            b"MAD4B_SCP_Ability_Categories::boot();\n"
+            b"MAD4B_SCP_Site_Promotion_Admin::boot();\n"
+        )
+        self.assertEqual(actual.count(req_anchor + req_insertion), 1, 'Site promotion require_once block not exact')
+        self.assertEqual(actual.count(boot_anchor + boot_insertion), 1, 'Site promotion boot block not exact')
+        peeled = actual.replace(req_anchor + req_insertion, req_anchor, 1)
+        peeled = peeled.replace(boot_anchor + boot_insertion, boot_anchor, 1)
+        return peeled
+
     def peel_native_phase_diagnostics_successor(self, actual):
         """Reconstruct only the independently reviewed 0.4.184 bootstrap delta."""
         actual = self.peel_reviewed_tenant_native_ownership_bridge(actual)
@@ -342,6 +391,7 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         parsed=version_spans(actual)
         if not parsed or version_tuple(parsed[0]) < (0,4,184):
             return actual
+        actual = self.peel_site_promotion_controller_successor(actual)
         successor=self.git_source('b0c3bc3a3a72eb5292f4613ac3ed6a82ebe65bd5', MAIN)
         predecessor=self.git_source('1cd06274f45512ed9f7872a7e59596016f59e3f9', MAIN)
         normalized=replace_version(actual,b'0.4.184')
