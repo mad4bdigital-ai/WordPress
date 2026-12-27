@@ -12970,7 +12970,7 @@
   "reviewed_changes": [
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/mad4b-site-control-plane.php",
-      "source_blob_sha": "848bc665b6d1c15711f0468e41c8fda26a57b32a",
+      "source_blob_sha": "0c1a06e175b98166809e6c289017401854a45331",
       "prior_source_blob_sha": "7037aa61029069bb74777bc98eabaaa2607e8cdb",
       "control_ids": [
         "GOVERNANCE-01",
@@ -13060,7 +13060,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
-      "source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",
+      "source_blob_sha": "0650543ad438e95b73480b127dd7fede4b6bcd61",
       "prior_source_blob_sha": "f09c87b5aac7efc540c054331b3588994ab89396",
       "control_ids": [
         "GOVERNANCE-02",
@@ -13176,7 +13176,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
-      "source_blob_sha": "29339706ce3edb878d8904b8de32f7054794596f",
+      "source_blob_sha": "e7f0a0d43c8c6818dea4308a40b8a2b06f9b829f",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -13196,7 +13196,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
-      "source_blob_sha": "dcd0e5d8fe7f217c232ecb1da8a2d72ccb73f5f7",
+      "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -13216,7 +13216,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-optional-governance.php",
-      "source_blob_sha": "a6f1a0de72c019fb51a1b2b22ff15c0ccd22b293",
+      "source_blob_sha": "4fcf4cadf3748e847a810855e2efc21ac023bfcf",
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
@@ -13317,7 +13317,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
-      "source_blob_sha": "5552a467c823fed85fb06f9f1073caffabc7a442",
+      "source_blob_sha": "e51ab85dae88a383588784805407ed09a41ee8bd",
       "control_ids": [
         "MCP-01",
         "PROVIDERS-01",
@@ -14438,7 +14438,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-google-drive-context.php",
-      "source_blob_sha": "9eff11dfa99b8289c55153275efad4d0a6b98cd4",
+      "source_blob_sha": "0005ffcb39e433a4579268b6192fbee17bba7b5f",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
@@ -15702,7 +15702,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-approval-bootstrap.php",
-      "source_blob_sha": "f286da0b8c59b5bc1545e70163929b1c40041184",
+      "source_blob_sha": "03274074ce09b6681eefa1010fb6d4d534816abb",
       "review_rationale": "CI-only direct MCP materialization classification correction. Required transport names come from existing native chatgpt_direct_read_transport_tools and chatgpt_dispatch_transport_tools, while additional reviewed base conveniences, dynamic projections, profile controls and guarded direct step-ups are optional. Missing/malformed required DTOs still fail whole catalog; foreign tools cannot become optional by presence in a request. Both source-runtime negative fixtures assert the boundary; no OAuth client, permission callback, grant, approval or Production authority changes.",
       "owner_role": "Repository code reviewer — source-only optional MCP catalog module extraction",
       "status": "reviewed_for_ci_only",
@@ -16096,7 +16096,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-only-local-activation.php",
-      "source_blob_sha": "56c63b84fbafec406dd7c578c446e80930c79deb",
+      "source_blob_sha": "07569f816afb6553b4d54431755008a4769b0f9c",
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
@@ -16156,7 +16156,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-ai-only-early-auth-guard.php",
-      "source_blob_sha": "b3f5492bc9622552913d5c48686b569c9d95db09",
+      "source_blob_sha": "214fbc291ec919f89a1482fbcf350011f068aca3",
       "control_ids": [
         "GOVERNANCE-01",
         "SECURITY-01",
@@ -20406,7 +20406,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-research-intelligence.php",
-      "source_blob_sha": "68725816145f91d3d21399fd5f1770821be142c7",
+      "source_blob_sha": "3b963463ed3059ac89d131f45a09ce6a6004bfcd",
       "control_ids": [
         "DATABASE-01",
         "PERFORMANCE-01"
@@ -23983,7 +23983,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/tests/admin-pages-wordpress.php",
-      "source_blob_sha": "ec931c8bad1254a210a8642886232b66a76f5613",
+      "source_blob_sha": "d6a5a64827b9098e9e2343a6f241de87ad1979f1",
       "prior_source_blob_sha": "add65e85d921a43bbc5fa9af979258846b34fc93",
       "control_ids": [
         "GOVERNANCE-01",
@@ -24097,7 +24097,7 @@
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-critical-plugin-health-guard-v1.php",
-      "source_blob_sha": "0745fab846ad257c1746ec69cd72f893408ffe34",
+      "source_blob_sha": "7c6ce4059fc042154c425ef472c4ffe5be432961",
       "control_ids": [
         "GOVERNANCE-01",
         "PLATFORM-01",
