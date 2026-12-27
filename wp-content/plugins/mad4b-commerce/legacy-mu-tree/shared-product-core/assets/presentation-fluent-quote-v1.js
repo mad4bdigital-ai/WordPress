@@ -1287,7 +1287,7 @@
    option.value=String(rate.id);option.textContent=rate.label.slice(0,160);
    rateSelect.append(option);
   }
-  rateRow.hidden=rateSelect.options.length<=1||
+  rateRow.hidden=cfg.tourRatesAllowedForQuote===false||rateSelect.options.length<=1||
     (cfg.pricingEntryEffectiveMode!=='existing_rates'&&cfg.previewOnly!==true);
   rateRow.append(rateCaption,rateSelect);
   rateSelect.addEventListener('change',()=>{
