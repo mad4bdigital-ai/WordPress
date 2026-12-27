@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B · Delayed YouTube Hero
  * Description: Local branded poster, then device-specific muted YouTube autoplay. No global LiteSpeed JS delay.
- * Version: 0.5.5
+ * Version: 0.5.6
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;

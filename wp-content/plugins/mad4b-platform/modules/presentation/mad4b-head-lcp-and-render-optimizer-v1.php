@@ -670,6 +670,17 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if (!$origin || strpos($origin, $uploads_root . DIRECTORY_SEPARATOR) !== 0) {
                 return $url;
             }
+            // Prefer native WordPress responsive -768x* sibling (AVIF/WebP) over huge full-size originals for ATF listing preloads.
+            if (preg_match('/^(.*)\.(avif|webp|jpe?g|png)$/i', $origin, $rm) && !preg_match('/-\d+x\d+$/', $rm[1])) {
+                $base = $rm[1];
+                foreach (['avif', 'webp'] as $ext) {
+                    $matches = glob($base . '-768x*.' . $ext);
+                    if (is_array($matches) && !empty($matches) && is_file($matches[0]) && filesize($matches[0]) < filesize($origin)) {
+                        $cand_rel = substr($matches[0], strlen($uploads_root) + 1);
+                        return set_url_scheme(content_url('/uploads/' . str_replace(DIRECTORY_SEPARATOR, '/', $cand_rel)), 'https');
+                    }
+                }
+            }
             if ($mobile && substr($origin, -15) === '.mad4b-768.webp') {
                 $cand640 = substr($origin, 0, -15) . '.mad4b-640.webp';
                 if (is_file($cand640)) {
@@ -1593,6 +1604,16 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         }
 
         public static function rewrite_local_img_to_webp(string $html): string {
+            // Deduplicate competing fetchpriority="high" preloads when a hero poster preload exists.
+            if (strpos($html, 'data-mad4b-hero-poster=') !== false && strpos($html, 'data-mad4b-static-lcp="1"') !== false) {
+                $html = (string) preg_replace_callback(
+                    '/<link\b[^>]*\bdata-mad4b-static-lcp="1"[^>]*>/i',
+                    static function (array $m): string {
+                        return (string) preg_replace('/\s+fetchpriority=(["\'])high\1/i', '', $m[0]);
+                    },
+                    $html
+                );
+            }
             if ($html === "" || (stripos($html, "<img") === false && stripos($html, "as=\"image\"") === false)) return $html;
             $uploads = function_exists("wp_upload_dir") ? wp_upload_dir() : [];
             $base_url = isset($uploads["baseurl"]) ? rtrim((string) $uploads["baseurl"], "/") : "";
