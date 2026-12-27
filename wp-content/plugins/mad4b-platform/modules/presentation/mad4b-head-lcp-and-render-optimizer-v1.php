@@ -148,7 +148,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|items-number-switcher)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
@@ -1619,6 +1619,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $html;
         }
 
+        public static function normalize_jet_blog_ajax_url(string $url): string {
+            return function_exists('remove_query_arg') ? (string) remove_query_arg('nocache', $url) : $url;
+        }
         public static function boot(): void {
             add_action('template_redirect', static function(): void { if (!is_admin() && !is_feed() && !wp_doing_ajax() && !(defined('REST_REQUEST') && REST_REQUEST)) ob_start([__CLASS__, 'apply_agentic_and_post_css_safe']); }, 1);
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
@@ -1637,6 +1640,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
             add_action('wp_footer', [__CLASS__, 'emit_carousel_aria_normalizer'], 99);
+            add_filter('jet-blog/ajax-url', [__CLASS__, 'normalize_jet_blog_ajax_url'], 20);
             add_filter('script_loader_tag', [__CLASS__, 'sync_pro_elements_handlers_defer'], 9999, 2);
         }
     }
