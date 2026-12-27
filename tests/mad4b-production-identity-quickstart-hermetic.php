@@ -16,7 +16,7 @@ function wp_unslash($x){return $x;}
 function home_url($s='/'){return $GLOBALS['quickstart']['origin'].'/';}
 function site_url($s='/'){return $GLOBALS['quickstart']['siteurl'].'/';}
 function untrailingslashit($x){return rtrim($x,'/');}
-function get_option($x,$d=null){return $GLOBALS['quickstart']['existing'];}
+function get_option($x,$d=null){if($x==='mad4b_production_identity_origins')return ['https://egypttourgates.com','https://tourism.almallahgroup-mg.com'];if($x==='mad4b_production_identity_origin'||$x==='mad4b_central_origin')return '';return $GLOBALS['quickstart']['existing'];}
 function esc_html__($s,$d=''){return htmlspecialchars($s,ENT_QUOTES);}
 function __($s,$d=''){return $s;}
 function esc_url($s){return htmlspecialchars($s,ENT_QUOTES);}

@@ -8,7 +8,7 @@ function add_action(...$args){}
 function add_filter(...$args){}
 function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function check($v,$message){global $passes;if(!$v)throw new RuntimeException($message);$passes++;}
-require __DIR__.'/../ops/site-company-overlays/wayfatours/media-runtime/wp-content/plugins/mad4b-platform/modules/media/mad4b-universal-media-readiness.php';
+require __DIR__.'/../ops/site-company-overlays/wayfatours/media-runtime/wp-content/mu-plugins/mad4b-universal-media-readiness.php';
 $cl=MAD4B_Universal_Media_Readiness_V1::class;$method=new ReflectionMethod($cl,'persist_deferred');if(PHP_VERSION_ID<80100)$method->setAccessible(true);
 $passes=0;
 $items=[['identity'=>'term_destinations_2406','kind'=>'term','type'=>'destinations','object_id'=>2406,'priority'=>'P2','reason'=>'noncommercial_media_intake','rights_verified'=>false],
