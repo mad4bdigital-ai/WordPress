@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.render-query.public-fragments.v1",
-  "site_host": "wayfatours.com",
+  "site_host": "",
   "environment": "production",
   "status": "active",
   "ttl_seconds": 300,

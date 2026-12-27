@@ -2,7 +2,7 @@
   "contract": "mad4b.company-critical-css-preset.v1",
   "enabled": true,
   "environment": "staging",
-  "site_host": "tours.dev.mad4b.com",
+  "site_host": "",
   "uael_version": "1.44.3",
   "handles": [
     "uael-frontend"
@@ -11,7 +11,7 @@
     {
       "path": "/",
       "language": "en",
-      "page_id": 35138
+      "page_id": 0
     }
   ],
   "document_guard": {

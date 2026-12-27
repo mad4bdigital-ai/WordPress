@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', static function (): void {
     if (is_admin() || wp_doing_ajax()
         || wp_get_environment_type() !== 'production'
-        || wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'wayfatours.com'
+        || !class_exists('MAD4B_Site_Runtime_Context', false) || !MAD4B_Site_Runtime_Context::matches_option_host('mad4b_presentation_css_hosts', false)
         || (defined('MAD4B_TENANT_SITE_UUID') &&
             MAD4B_TENANT_SITE_UUID !== 'a3a7cc36-db7e-4a14-8456-b41857def05c')) {
         return;
@@ -48,7 +48,8 @@ add_action('wp_enqueue_scripts', static function (): void {
         $disabled = [];
         foreach (['properties'=>'fa54a97','transportations'=>'8e57009','visas'=>'82dca7f'] as $svc=>$element) {
             if (!service_channel_allowed($svc,'standalone'))
-                $disabled[] = '.elementor-41727 .elementor-element-'.$element.'{display:none!important}';
+                $__doc_sel = function_exists('get_option') ? trim((string) get_option('mad4b_presentation_css_doc_selector', '')) : '';
+                if ($__doc_sel !== '') { $disabled[] = $__doc_sel.' .elementor-element-'.$element.'{display:none!important}'; }
         }
         if ($disabled) wp_add_inline_style('wayfa-header-controls',implode("
 ",$disabled));

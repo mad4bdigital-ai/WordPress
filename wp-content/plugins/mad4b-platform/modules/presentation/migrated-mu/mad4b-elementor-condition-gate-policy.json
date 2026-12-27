@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.elementor.display-conditions-gate.v1",
-  "site_host": "wayfatours.com",
+  "site_host": "",
   "environment": "production",
   "languages": [
     "en",
@@ -10,5 +10,5 @@
   "routes": "public",
   "revision": 3,
   "active_route_scope": "front_page_and_public_tours",
-  "company_code": "wayfatours"
+  "company_code": ""
 }

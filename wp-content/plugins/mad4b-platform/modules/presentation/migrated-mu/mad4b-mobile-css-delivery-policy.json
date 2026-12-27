@@ -1,6 +1,6 @@
 {
   "contract": "mad4b.mobile-css-delivery.v1",
-  "site_host": "wayfatours.com",
+  "site_host": "",
   "enabled": true,
   "mode": "critical_first_inline_async",
   "scope": "verified_mobile_css_manifest",

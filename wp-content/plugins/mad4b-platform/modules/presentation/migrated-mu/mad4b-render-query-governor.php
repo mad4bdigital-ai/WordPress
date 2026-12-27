@@ -35,7 +35,7 @@ function mad4b_render_query_signed_market_scope(): string {
     if ($mode==='canary'
         && (string)($_SERVER['HTTP_X_MAD4B_SIGNED_QUERY_CANARY']??'')!=='v1')return '';
     if (defined('WP_CLI') && WP_CLI)return '';
-    if ((string)wp_parse_url((string)get_option('home',''),PHP_URL_HOST)!=='wayfatours.com'
+    if (!class_exists('MAD4B_Site_Runtime_Context',false)||!MAD4B_Site_Runtime_Context::matches_option_host('mad4b_render_query_governor_hosts')
         || !in_array((string)($_SERVER['REQUEST_URI']??''),['/','/es/'],true)
         || (string)($_SERVER['REQUEST_METHOD']??'GET')!=='GET'
         || (string)($_SERVER['QUERY_STRING']??'')!==''
