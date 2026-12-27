@@ -36,4 +36,20 @@ add_action('wp_enqueue_scripts', static function(): void {
     foreach (['wc-single-product','wc-zoom','wc-flexslider','wc-photoswipe','wc-photoswipe-ui-default'] as $handle) {
         wp_dequeue_script($handle);
     }
+    // Avoid jet-woo-product-gallery's Swiper 5.3.6 shadowing Elementor's Swiper v8
+    // on tours without a Woo gallery (JetEngine 3.8 expects the v8 init(swiper) arg).
+    if (wp_script_is('jet-swiper', 'enqueued')) {
+        $scripts = wp_scripts();
+        $jet_swiper_needed = false;
+        foreach ((array)$scripts->queue as $queued_handle) {
+            if ($queued_handle === 'jet-swiper') { continue; }
+            if (in_array('jet-swiper', (array)($scripts->registered[$queued_handle]->deps ?? []), true)) {
+                $jet_swiper_needed = true;
+                break;
+            }
+        }
+        if (!$jet_swiper_needed) {
+            wp_dequeue_script('jet-swiper');
+        }
+    }
 }, 9999);
