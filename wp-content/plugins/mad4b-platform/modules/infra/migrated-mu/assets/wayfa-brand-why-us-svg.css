@@ -1,7 +1,6 @@
-/* Wayfa Why Us template 25921 EN / 25992 ES.
+/* Brand Why Us reusable icon styling.
  * Icons are embedded natively as inline SVG inside the Elementor template. */
-.elementor-25921 .wayfa-brand-icon,
-.elementor-25992 .wayfa-brand-icon {
+.e-con:has(.wayfa-brand-icon) .wayfa-brand-icon {
   --wayfa-brand-icon-accent: var(--e-global-color-accent, #B48A46);
   --wayfa-brand-icon-primary: var(--e-global-color-primary, #102D40);
   display: inline-flex;
@@ -16,28 +15,22 @@
   box-sizing: border-box;
   vertical-align: middle;
 }
-.elementor-25921 .wayfa-brand-icon svg,
-.elementor-25992 .wayfa-brand-icon svg {
+.e-con:has(.wayfa-brand-icon) .wayfa-brand-icon svg {
   display: block;
   width: 38px;
   height: 38px;
   flex: none;
 }
-.elementor-25921 .elementor-element-9e743ac :is(.elementor-widget-heading) .elementor-heading-title,
-.elementor-25992 .elementor-element-9e743ac :is(.elementor-widget-heading) .elementor-heading-title {
+.e-con:has(.wayfa-brand-icon) :is(.elementor-widget-heading) .elementor-heading-title {
   color: var(--e-global-color-accent);
 }
-.elementor-25921 .elementor-element-9e743ac .elementor-element-82d48bd .elementor-heading-title,
-.elementor-25992 .elementor-element-9e743ac .elementor-element-82d48bd .elementor-heading-title {
+.e-con:has(.wayfa-brand-icon) .elementor-widget-heading:not(:first-child) .elementor-heading-title {
   color: var(--e-global-color-text);
 }
-.elementor-25921 .elementor-element-9e743ac .elementor-widget-text-editor,
-.elementor-25992 .elementor-element-9e743ac .elementor-widget-text-editor {
+.e-con:has(.wayfa-brand-icon) .elementor-widget-text-editor {
   color: var(--e-global-color-text);
 }
 @media (max-width:767px) {
-  .elementor-25921 .wayfa-brand-icon,
-  .elementor-25992 .wayfa-brand-icon {width:62px;height:62px;border-radius:15px;}
-  .elementor-25921 .wayfa-brand-icon svg,
-  .elementor-25992 .wayfa-brand-icon svg {width:34px;height:34px;}
+  .e-con:has(.wayfa-brand-icon) .wayfa-brand-icon {width:62px;height:62px;border-radius:15px;}
+  .e-con:has(.wayfa-brand-icon) .wayfa-brand-icon svg {width:34px;height:34px;}
 }
