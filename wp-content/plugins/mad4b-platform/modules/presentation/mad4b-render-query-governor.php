@@ -1316,4 +1316,5 @@ add_filter('get_post_metadata', ['MAD4B_Render_Query_Public_Fragments','inherit_
 }
 
 // Adaptive cost observations use the original Governor lifecycle ring.
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/includes/mad4b-adaptive-render-profile-v1.php';
+$__mad4b_rp=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/includes/mad4b-adaptive-render-profile-v1.php';
+if(is_file($__mad4b_rp))require_once $__mad4b_rp;

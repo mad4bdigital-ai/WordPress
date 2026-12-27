@@ -5,7 +5,8 @@
  * Version: 1.0.0
  */
 defined('ABSPATH') || exit;
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/includes/mad4b-company-email-brand-v1.php';
+$__mad4b_eb=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/includes/mad4b-company-email-brand-v1.php';
+if(is_file($__mad4b_eb))require_once $__mad4b_eb;
 
 final class MAD4B_Company_Email_Experience_Bridge_V1 {
     private static array $formContext=[];

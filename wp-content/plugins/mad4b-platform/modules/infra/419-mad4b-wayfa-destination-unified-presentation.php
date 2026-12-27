@@ -27,6 +27,8 @@ function mad4b_wayfa_destination_unified_enabled(): bool {
         && (string)($_GET['mad4b_destination_canary']??'') === '20261107';
 }
 if (!class_exists('Shared_Product_Destination_Term_Presentation_v1',false)) {
-    require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-destination-unified/presentation-destination-term-v1.php';
+    $__mad4b_dt=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-destination-unified/presentation-destination-term-v1.php';
+    if(is_file($__mad4b_dt))require_once $__mad4b_dt;
 }
-require_once (defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-destination-unified/registry-destination-presentation-ui.php';
+$__mad4b_ui=(defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins') . '/mad4b-destination-unified/registry-destination-presentation-ui.php';
+if(is_file($__mad4b_ui))require_once $__mad4b_ui;
