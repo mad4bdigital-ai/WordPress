@@ -32,7 +32,7 @@ $bytes=file_get_contents($source);
 $filename='navigation.'.substr(hash('sha256',$bytes),0,12).'.js';
 $legacy=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings/'.$filename;
 $native=WP_PLUGIN_DIR.'/mad4b-platform/assets/navigation-lazy-listings/'.$filename;
-$loader=$fixture.'/plugins/mad4b-platform/modules/presentation/mad4b-navigation-lazy-listings.php';
+$loader=$fixture.'/mu-plugins/mad4b-navigation-lazy-listings.php';
 $mode=$argv[1]??'legacy';
 if($mode!=='native-only'){
  $freeze=json_decode(file_get_contents($root.'/ops/destination-demand-ranking/legacy-navigation-freeze.json'),true,512,JSON_THROW_ON_ERROR);
