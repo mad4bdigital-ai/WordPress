@@ -1678,6 +1678,34 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     );
                 }
             }
+            // Shrink oversized inline CSS in <head>: strip unused woocommerce/.wp-block rules from astra-theme-css-inline-css
+            // on non-WC pages and minify comments/whitespace inside mad4b-atf-elementor-css-v1.
+            $is_wc_view = (bool) preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-cart|woocommerce-checkout|single-product)\b/i', $html);
+            $html = (string) preg_replace_callback(
+                '/<style\b([^>]*\bid=(["\'])(astra-theme-css-inline-css|mad4b-atf-elementor-css-v1)\2[^>]*)>(.*?)<\/style>/is',
+                static function (array $sm) use ($is_wc_view): string {
+                    $id = $sm[3];
+                    $css = (string) preg_replace('/\/\*[\s\S]*?\*\//', '', $sm[4]);
+                    if ($id === 'astra-theme-css-inline-css' && !$is_wc_view) {
+                        $css = (string) preg_replace('/[^{}@;]+\{[^{}]*\}/s', '', $css, 0, $noop);
+                        // Re-read raw stripped comments and drop only standalone rules targeting .woocommerce or .wp-block
+                        $raw = (string) preg_replace('/\/\*[\s\S]*?\*\//', '', $sm[4]);
+                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm): string {
+                            $sel = trim($rm[1]);
+                            if (preg_match('/(?:^|,|\s)\.(?:woocommerce|wc-block|wp-block)(?:[a-z0-9_-]|\b)/i', $sel)
+                                && !preg_match('/\.(?:elementor|ast-|site-|e-n-)/i', $sel)) {
+                                return '';
+                            }
+                            return $rm[0];
+                        }, $raw);
+                    }
+                    $css = (string) preg_replace('/\s{2,}/', ' ', $css);
+                    $css = (string) preg_replace('/\s*([{}:;,])\s*/', '$1', $css);
+                    $css = str_replace(';}', '}', trim($css));
+                    return '<style' . $sm[1] . '>' . $css . '</style>';
+                },
+                $html
+            );
             // Defer non-critical below-the-fold/unused stylesheets in <head> (server-mode agnostic).
             if (!preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-cart|woocommerce-checkout|single-product)\b/i', $html)) {
                 $defer_ids = 'woocommerce-layout-css|woocommerce-smallscreen-css|woocommerce-general-css|hfe-woo-product-grid-css|flatpickr-css|jquery-chosen-css|font-awesome-4-shim-css|mad4b-age-fluent-forms-css|mad4b-footer-css|e-animation-fadeInUp-css|e-animation-fadeIn-css|e-animation-shrink-css|hfe-widget-blockquote-css';
