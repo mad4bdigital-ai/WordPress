@@ -1653,6 +1653,55 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     $html
                 );
             }
+            // Dynamic Hero background-image URL sync + drop logo/footer fetchpriority=high.
+            if (strpos($html, 'data-mad4b-hero-poster=') !== false && preg_match('/<link[^>]*\bdata-mad4b-hero-poster=[^>]*\bhref=(["\'])([^"\']+)\1/i', $html, $hp_m)) {
+                $hp_url = $hp_m[2];
+                $hp_stem = (string) preg_replace('/\.(?:avif|webp|jpe?g|png)(?:\?.*)?$/i', '', $hp_url);
+                if ($hp_stem !== '' && $hp_stem !== $hp_url) {
+                    $stem_re = preg_quote($hp_stem, '/');
+                    $html = (string) preg_replace_callback(
+                        '/\bstyle=(["\'])([^"\']*background-image\s*:\s*url\((?:&quot;|["\']?)(' . $stem_re . '\.(?:jpe?g|png|webp)(?:\?[^"\')&]*)?)(?:&quot;|["\']?)\)[^"\']*)\1/i',
+                        static function (array $sm) use ($hp_url): string {
+                            return str_replace($sm[3], $hp_url, $sm[0]);
+                        },
+                        $html
+                    );
+                    $html = (string) preg_replace_callback(
+                        '/<img\b[^>]*\bfetchpriority=(["\'])high\1[^>]*>/i',
+                        static function (array $im): string {
+                            if (preg_match('/logo|footer|payment|visa|mastercard|avatar|badge|icon/i', $im[0])) {
+                                return (string) preg_replace('/\s+fetchpriority=(["\'])high\1/i', '', $im[0]);
+                            }
+                            return $im[0];
+                        },
+                        $html
+                    );
+                }
+            }
+            // Defer non-critical below-the-fold/unused stylesheets in <head> (server-mode agnostic).
+            if (!preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-cart|woocommerce-checkout|single-product)\b/i', $html)) {
+                $defer_ids = 'woocommerce-layout-css|woocommerce-smallscreen-css|woocommerce-general-css|hfe-woo-product-grid-css|flatpickr-css|jquery-chosen-css|font-awesome-4-shim-css|mad4b-age-fluent-forms-css|mad4b-footer-css|e-animation-fadeInUp-css|e-animation-fadeIn-css|e-animation-shrink-css|hfe-widget-blockquote-css';
+                $he = stripos($html, '</head>');
+                if ($he !== false) {
+                    $hd = substr($html, 0, $he);
+                    $hd2 = (string) preg_replace_callback(
+                        '/<link\b[^>]*\brel=(["\'])stylesheet\1[^>]*\bid=(["\'])(?:' . $defer_ids . ')\2[^>]*>/i',
+                        static function (array $lm): string {
+                            $tag = $lm[0];
+                            if (stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false) {
+                                return $tag;
+                            }
+                            $def = (string) preg_replace('/\s+media=(["\'])[^"\']*\1/i', '', $tag);
+                            $def = (string) preg_replace('/\s*\/?>$/', ' media="print" onload="this.onload=null;this.media=\'all\'" />', $def);
+                            return $def . '<noscript>' . $tag . '</noscript>';
+                        },
+                        $hd
+                    );
+                    if ($hd2 !== $hd) {
+                        $html = $hd2 . substr($html, $he);
+                    }
+                }
+            }
             // Deduplicate competing fetchpriority="high" preloads when a hero poster preload exists.
             if (strpos($html, 'data-mad4b-hero-poster=') !== false && strpos($html, 'data-mad4b-static-lcp="1"') !== false) {
                 $html = (string) preg_replace_callback(
