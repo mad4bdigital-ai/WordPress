@@ -1545,6 +1545,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             self::$lsc_buffer_done = true;
             $html = self::discover_and_inject_atf_media_ccss($html);
             $html = self::optimize_inline_bg_css_webp($html);
+            $html = self::rewrite_local_img_to_webp($html);
             $html = self::defer_below_fold_elementor_post_css($html);
             if (!self::is_litespeed_css_combined_async()) {
                 $html = self::split_and_defer_jet_search_css($html);
@@ -1676,8 +1677,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         public static function apply_agentic_and_post_css_safe(string $html): string {
             if ($html === '' || stripos($html, '</head>') === false) return $html;
             try {
+                if (method_exists(__CLASS__, 'rewrite_local_img_to_webp')) {
+                    $html = self::rewrite_local_img_to_webp($html);
+                }
                 if (method_exists(__CLASS__, 'defer_below_fold_elementor_post_css')) {
                     $html = self::defer_below_fold_elementor_post_css($html);
+                }
+                if (strpos($html, 'mad4b-jet-search-form-ccss-v1') === false && method_exists(__CLASS__, 'split_and_defer_jet_search_css')) {
+                    $html = self::split_and_defer_jet_search_css($html);
                 }
                 if (stripos($html, 'data-placeholder=') !== false && stripos($html, '<select') !== false) {
                     $html = preg_replace_callback('/<select\b([^>]*)>/i', static function (array $m): string {
@@ -1726,6 +1733,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
             add_action('wp_footer', [__CLASS__, 'emit_carousel_aria_normalizer'], 99);
             add_filter('jet-blog/ajax-url', [__CLASS__, 'normalize_jet_blog_ajax_url'], 20);
+            add_filter('jet-engine/frontend/localize-data', static function ($data) {
+                if (is_array($data) && !empty($data['ajaxlisting']) && is_string($data['ajaxlisting'])) {
+                    $data['ajaxlisting'] = (string) remove_query_arg('nocache', $data['ajaxlisting']);
+                }
+                return $data;
+            }, 20);
             add_filter('script_loader_tag', [__CLASS__, 'sync_pro_elements_handlers_defer'], 9999, 2);
         }
     }
