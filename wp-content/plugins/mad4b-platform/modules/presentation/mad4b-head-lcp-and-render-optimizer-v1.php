@@ -1618,9 +1618,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 || (function_exists('is_cart') && is_cart())
                 || (function_exists('is_checkout') && is_checkout())
                 || (function_exists('is_account_page') && is_account_page())
-                || (strpos($html, 'add_to_cart_button') !== false)
-                || (strpos($html, 'wc-block-') !== false)
-                || (strpos($html, 'woocommerce-page') !== false);
+                || (preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-shop|single-product)\b/i', $html) === 1);
             if (!$is_wc_ctx && strpos($html, 'woocommerce-general-inline-css') !== false) {
                 $html = (string) preg_replace('/<style\b[^>]*\bid=(["\'])woocommerce-general-inline-css\1[^>]*>.*?<\/style>/is', '', $html);
             }
