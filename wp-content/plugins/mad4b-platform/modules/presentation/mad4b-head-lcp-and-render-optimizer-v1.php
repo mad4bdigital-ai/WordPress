@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.31.1
+ * Version: 1.31.2
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.31.1';
+        public const VERSION = '1.31.2';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -121,7 +121,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $protected = [
                 'jquery', 'jquery-core', 'jquery-migrate',
                 'wp-hooks', 'wp-i18n', 'underscore', 'underscore-js',
-                'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend',
+                'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend', 'jet-engine-frontend',
                 'astra-theme-js',
             ];
             if (in_array($h, $protected, true)) {
@@ -148,7 +148,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|jet-engine-frontend)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
@@ -205,7 +205,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 && !(function_exists('is_account_page') && is_account_page());
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
+                 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
                 'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
                 'sticky-header', 'country-switcher', 'nationality-switcher',
@@ -320,7 +320,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     && !(function_exists('is_account_page') && is_account_page());
                 $cls_never_defer = [
                     'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                    'jet-engine-frontend', 'jet-search-css', '/jet-search.css', 'jet-blocks',
+                     'jet-search-css', '/jet-search.css', 'jet-blocks',
                     'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
                     'sticky-header', 'country-switcher', 'nationality-switcher',
                     'widget-animated-headline', 'swiper', 'mad4b-hero',
