@@ -57,6 +57,9 @@ if ( ! class_exists( 'MAD4B_Property_Cost_Sheet_Sync_V1', false ) ) {
             add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ), 48 );
             if ( defined( 'WP_CLI' ) && WP_CLI ) {
                 WP_CLI::add_command( 'mad4b-property-cost', array( __CLASS__, 'wp_cli_command' ) );
+                WP_CLI::add_command( 'mad4b-commerce audit-policy', static function () {
+                    WP_CLI::line( wp_json_encode( self::audit_profit_policy_interaction() ) );
+                } );
             }
         }
         public static function manageable() {
