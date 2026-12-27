@@ -1681,23 +1681,51 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             // Shrink oversized inline CSS in <head>: strip unused woocommerce/.wp-block rules from astra-theme-css-inline-css
             // on non-WC pages and minify comments/whitespace inside mad4b-atf-elementor-css-v1.
             $is_wc_view = (bool) preg_match('/<body[^>]*class=["\'][^"\']*\b(?:woocommerce-page|woocommerce-cart|woocommerce-checkout|single-product)\b/i', $html);
+            $body_pos = stripos($html, '<body');
+            $body_html = ($body_pos !== false) ? substr($html, $body_pos) : $html;
+            $ast_dom = [];
+            if (preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $body_html, $am)) {
+                $ast_dom = array_flip(array_unique($am[1]));
+            }
+            $elem_dom = [];
+            if (preg_match_all('/\belementor-(\d+)\b/', $body_html, $em)) {
+                $elem_dom = array_flip(array_unique($em[1]));
+            }
             $html = (string) preg_replace_callback(
                 '/<style\b([^>]*\bid=(["\'])(astra-theme-css-inline-css|mad4b-atf-elementor-css-v1)\2[^>]*)>(.*?)<\/style>/is',
-                static function (array $sm) use ($is_wc_view): string {
+                static function (array $sm) use ($is_wc_view, $ast_dom, $elem_dom): string {
                     $id = $sm[3];
                     $css = (string) preg_replace('/\/\*[\s\S]*?\*\//', '', $sm[4]);
-                    if ($id === 'astra-theme-css-inline-css' && !$is_wc_view) {
-                        $css = (string) preg_replace('/[^{}@;]+\{[^{}]*\}/s', '', $css, 0, $noop);
-                        // Re-read raw stripped comments and drop only standalone rules targeting .woocommerce or .wp-block
-                        $raw = (string) preg_replace('/\/\*[\s\S]*?\*\//', '', $sm[4]);
-                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm): string {
+                    if ($id === 'astra-theme-css-inline-css') {
+                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm) use ($is_wc_view, $ast_dom): string {
                             $sel = trim($rm[1]);
-                            if (preg_match('/(?:^|,|\s)\.(?:woocommerce|wc-block|wp-block)(?:[a-z0-9_-]|\b)/i', $sel)
+                            if (!$is_wc_view
+                                && preg_match('/(?:^|,|\s)\.(?:woocommerce|wc-block|wp-block)(?:[a-z0-9_-]|\b)/i', $sel)
                                 && !preg_match('/\.(?:elementor|ast-|site-|e-n-)/i', $sel)) {
                                 return '';
                             }
+                            if (strpos($sel, 'ast-builder-') !== false && strpos($sel, ',') === false
+                                && preg_match_all('/\b(ast-builder-[a-z0-9_-]+)\b/', $sel, $sm2)) {
+                                $any_used = false;
+                                foreach ($sm2[1] as $cls) {
+                                    if (isset($ast_dom[$cls])) { $any_used = true; break; }
+                                }
+                                if (!$any_used) { return ''; }
+                            }
                             return $rm[0];
-                        }, $raw);
+                        }, $css);
+                    } elseif ($id === 'mad4b-atf-elementor-css-v1' && !empty($elem_dom)) {
+                        $css = (string) preg_replace_callback('/([^{}@;]+)\{([^{}]*)\}/s', static function (array $rm) use ($elem_dom): string {
+                            $sel = trim($rm[1]);
+                            if (strpos($sel, ',') === false && preg_match_all('/\.elementor-(\d+)\b/', $sel, $pm2)) {
+                                $any_present = false;
+                                foreach ($pm2[1] as $pid) {
+                                    if (isset($elem_dom[$pid])) { $any_present = true; break; }
+                                }
+                                if (!$any_present) { return ''; }
+                            }
+                            return $rm[0];
+                        }, $css);
                     }
                     $css = (string) preg_replace('/\s{2,}/', ' ', $css);
                     $css = (string) preg_replace('/\s*([{}:;,])\s*/', '$1', $css);
