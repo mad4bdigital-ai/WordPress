@@ -22,6 +22,7 @@ namespace {
     function wp_doing_ajax() { return getenv('MAD4B_TEST_AJAX') === '1'; }
     function is_preview() { return getenv('MAD4B_TEST_PREVIEW') === '1'; }
     function get_option($key, $default = []) {
+        if ($key === 'mad4b_home_reviews_public_hosts') return ['tours.dev.mad4b.com'];
         return $key === 'contact-and-help-info'
             ? ['support_group_url' => getenv('MAD4B_TEST_GROUP_URL') ?: '',
                'support_chat_url' => ''] : $default;
