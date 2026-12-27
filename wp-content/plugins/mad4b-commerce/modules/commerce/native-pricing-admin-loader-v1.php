@@ -37,6 +37,7 @@ final class MAD4B_Native_Pricing_Admin_Loader_V1 {
             'MAD4B_Package_Hotel_Stage_Cost_Preview_V1' => 'mad4b-package-hotel-stage-cost-preview-v1.php',
             'MAD4B_Package_Indicative_Offer_V1' => 'mad4b-package-indicative-offer-v1.php',
             'MAD4B_Package_Rate_Component_Contract_V1' => 'mad4b-package-rate-component-contract-v1.php',
+            'MAD4B_Package_Ops_Control_V1' => 'mad4b-package-ops-control-v1.php',
             'MAD4B_Package_Transport_Signal_Audit_V1' => 'mad4b-package-transport-signal-audit-v1.php',
             'MAD4B_Price_Evaluator_Shadow_V1' => 'mad4b-price-evaluator-shadow-v1.php',
             'MAD4B_Pricing_Cache_Inheritance_V1' => 'mad4b-pricing-cache-inheritance.php',

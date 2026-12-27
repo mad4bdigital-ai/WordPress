@@ -136,6 +136,50 @@
      (language==='ar'?' للفرد':' price per person'));
   }
  }
+ const tierHintCopy={
+  en:{pickDate:'Select a Fixed Arrival Date first to choose this occupancy.',checking:'Checking rate availability for this date…',unavailable:'This rate is not eligible for the selected date.'},
+  ar:{pickDate:'يرجى اختيار تاريخ وصول محدد (Fixed Date) أولاً لتحديد فئة الإشغال.',checking:'جارٍ التحقق من إتاحة هذا السعر للتاريخ المختار…',unavailable:'هذا السعر غير متاح للتاريخ المختار.'},
+  fr:{pickDate:'Choisissez d’abord une date d’arrivée fixe pour sélectionner cette occupation.',checking:'Vérification de la disponibilité pour cette date…',unavailable:'Ce tarif n’est pas disponible pour la date choisie.'},
+  de:{pickDate:'Bitte zuerst ein festes Anreisedatum wählen, um diese Belegung auszuwählen.',checking:'Tarifverfügbarkeit für dieses Datum wird geprüft…',unavailable:'Dieser Tarif ist für das gewählte Datum nicht verfügbar.'},
+  es:{pickDate:'Primero elige una fecha de llegada fija para seleccionar esta ocupación.',checking:'Comprobando la disponibilidad para esta fecha…',unavailable:'Esta tarifa no está disponible para la fecha elegida.'},
+  it:{pickDate:'Seleziona prima una data di arrivo fissa per scegliere questa occupazione.',checking:'Verifica della disponibilità per questa data…',unavailable:'Questa tariffa non è disponibile per la data selezionata.'}
+ };
+ const tierHintText=key=>tierHintCopy[language]?.[key]??tierHintCopy.en[key];
+ function clearTierHint(scopeNode){
+  (scopeNode||document).querySelectorAll?.('.mad4b-tier-date-hint').forEach(el=>el.remove());
+ }
+ function showTierHint(row,form,key){
+  clearTierHint(row.closest('.jet-listing-grid__item')||document);
+  const hint=document.createElement('div');
+  hint.className='mad4b-tier-date-hint';
+  hint.setAttribute('role','status');
+  hint.setAttribute('aria-live','polite');
+  hint.textContent=tierHintText(key);
+  hint.style.cssText='margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.4;color:#6e4f16;background:rgba(181,140,66,.12);border:1px solid rgba(181,140,66,.45);';
+  row.insertAdjacentElement('afterend',hint);
+  setTimeout(()=>{if(hint.isConnected)hint.remove();},6000);
+  if(key==='pickDate'&&form){
+   const raw=form.querySelector('[name="datetime"]');
+   const grp=raw?.closest('.ff-el-group')||raw;
+   if(grp&&typeof grp.scrollIntoView==='function'){
+    grp.scrollIntoView({behavior:'smooth',block:'center'});
+    const prevOutline=grp.style.outline,prevRadius=grp.style.borderRadius,prevOffset=grp.style.outlineOffset;
+    grp.style.outline='2px solid #b58c42';
+    grp.style.outlineOffset='4px';
+    grp.style.borderRadius='8px';
+    setTimeout(()=>{
+     grp.style.outline=prevOutline;
+     grp.style.outlineOffset=prevOffset;
+     grp.style.borderRadius=prevRadius;
+    },2500);
+   }
+   const focusTarget=raw&&(raw.type!=='hidden'&&raw.offsetParent!==null)
+    ?raw:(grp?.querySelector('input:not([type="hidden"]),button,[tabindex="0"]')||null);
+   if(focusTarget&&typeof focusTarget.focus==='function'){
+    try{focusTarget.focus({preventScroll:true});}catch(_){}
+   }
+  }
+ }
  function chooseOriginalPriceTier(node){
   const identity=nativeTierInfo(node);
   if(!identity||!tierRowVisible(node))return;
@@ -144,8 +188,20 @@
   // A card outside a Form 6 cannot unambiguously choose between multiple forms.
   if(candidates.length!==1)return;
   const form=candidates[0],state=states.get(form);
-  if(!eligibleNativeRate(state,identity.rate)||!appliedDateReadyForQuote(form)||
-     effectivePricingMode(state)!=='existing_rates')return;
+  if(!appliedDateReadyForQuote(form)){
+   showTierHint(node,form,'pickDate');
+   return;
+  }
+  if(state.sourcePending){
+   showTierHint(node,form,'checking');
+   return;
+  }
+  if(!eligibleNativeRate(state,identity.rate)||
+     effectivePricingMode(state)!=='existing_rates'){
+   showTierHint(node,form,'unavailable');
+   return;
+  }
+  clearTierHint(node.closest('.jet-listing-grid__item')||document);
   const current=asRateId(broker.getSnapshot().selectedRateId);
   if(current!==identity.rate){
    document.dispatchEvent(new CustomEvent('rate-selection-request',{
