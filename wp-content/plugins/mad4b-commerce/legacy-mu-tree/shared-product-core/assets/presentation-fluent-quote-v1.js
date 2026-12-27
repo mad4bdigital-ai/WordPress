@@ -953,42 +953,7 @@
     if(stateObj.hotelAccLoaded[cacheKey])return;
     stateObj.hotelAccLoaded[cacheKey]=true;
     try{
-      if(!document.getElementById('mad4b-hotel-acc-style')){
-        const st=document.createElement('style');st.id='mad4b-hotel-acc-style';
-        st.textContent=[
-          '.mad4b-hotel-acc-card{border:1px solid #d7e0e8 !important;border-radius:10px !important;background:#fff !important;overflow:hidden !important;margin-bottom:8px !important;transition:border-color .2s ease,box-shadow .2s ease !important}',
-          '.mad4b-hotel-acc-card:hover{border-color:#b8c7d6 !important;box-shadow:0 2px 8px rgba(15,46,74,.06) !important}',
-          '.mad4b-hotel-acc-card.is-selected{border-color:#0f2e4a !important;box-shadow:0 2px 10px rgba(15,46,74,.12) !important}',
-          '.mad4b-hotel-acc-card .elementor-widget-container,.mad4b-hotel-acc-card label,.mad4b-hotel-acc-card .jet-radio-list__label{border:0 !important;box-shadow:none !important;margin:0 !important;border-radius:0 !important}',
-          '.mad4b-hotel-acc-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px 7px;background:#f7f9fc;border-top:1px solid #edf2f7;font-size:11.5px;line-height:1.3}',
-          '.mad4b-hotel-acc-card.is-selected .mad4b-hotel-acc-bar{background:#123454;border-top-color:rgba(255,255,255,.12);color:#edf5fc}',
-          '.mad4b-hotel-acc-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px}',
-          '.mad4b-hotel-delta-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#e8f1f8;color:#12385b;letter-spacing:.01em}',
-          '.mad4b-hotel-delta-badge.is-plus{background:#fff3d6;color:#7a4f00}',
-          '.mad4b-hotel-delta-badge.is-minus{background:#e6f6ec;color:#146c3a}',
-          '.mad4b-hotel-delta-badge.is-missing{background:#eef1f4;color:#5b6b7c}',
-          '.mad4b-hotel-acc-card.is-selected .mad4b-hotel-delta-badge{background:rgba(255,255,255,.16);color:#fff}',
-          '.mad4b-hotel-acc-card.is-selected .mad4b-hotel-delta-badge.is-plus{background:#d5ae75;color:#102a43}',
-          '.mad4b-hotel-star-tag{font-size:10.5px;font-weight:600;color:#8a6a2a;padding:1px 6px;border-radius:999px;background:#fdf7eb;border:1px solid #ead8b1}',
-          '.mad4b-hotel-acc-card.is-selected .mad4b-hotel-star-tag{background:rgba(213,174,117,.18);border-color:rgba(213,174,117,.45);color:#f3ddb3}',
-          'button.mad4b-hotel-acc-toggle{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;font-family:inherit;font-size:11px;font-weight:600;color:#1d4e78;cursor:pointer;padding:2px 8px;border-radius:6px;background:transparent;border:1px solid transparent;transition:background .15s ease,border-color .15s ease}',
-          'button.mad4b-hotel-acc-toggle:hover,button.mad4b-hotel-acc-toggle:focus-visible{background:#e8f1f8;border-color:#c9d8e6;color:#0f2e4a;outline:none}',
-          '.mad4b-hotel-acc-card.is-selected button.mad4b-hotel-acc-toggle{color:#f3ddb3}',
-          '.mad4b-hotel-acc-card.is-selected button.mad4b-hotel-acc-toggle:hover{background:rgba(255,255,255,.12);border-color:rgba(243,221,179,.4)}',
-          '.mad4b-hotel-acc-chevron{display:inline-block;font-size:10px;transition:transform .2s ease}',
-          'button.mad4b-hotel-acc-toggle[aria-expanded="true"] .mad4b-hotel-acc-chevron{transform:rotate(90deg)}',
-          '.mad4b-hotel-acc-panel{padding:9px 12px 11px;background:#fbfcfe;border-top:1px solid #edf2f7;color:#102a43;font-size:11.5px}',
-          '.mad4b-hotel-acc-panel[hidden]{display:none !important}',
-          '.mad4b-hotel-acc-section-title{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#587188;margin:0 0 6px}',
-          '.mad4b-hotel-acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px}',
-          '.mad4b-hotel-acc-unit{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid #e2e8f0;border-radius:7px;background:#fff}',
-          '.mad4b-hotel-acc-unit-name{font-size:11px;font-weight:600;color:#243b53}',
-          '.mad4b-hotel-acc-unit-price{font-size:11px;font-weight:700;color:#0f2e4a;white-space:nowrap}',
-          '.mad4b-hotel-acc-meals{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}',
-          '.mad4b-hotel-acc-meal-pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#6b4e16;background:#fdf7eb;border:1px solid #ead8b1;border-radius:999px;padding:2px 8px}'
-        ].join('');
-        document.head.append(st);
-      }
+      /* Accordion CSS moved natively to JetEngine Listing #46402 custom_css */
       const res=await fetch('/wp-json/mad4b-pricing/v1/ops/hotel-alternatives?tour_id='+encodeURIComponent(cfg.tourId||0)+'&rate_id='+encodeURIComponent(rateId)+'&adults='+encodeURIComponent(adultsNum||2)+'&currency='+encodeURIComponent(dispCur));
       if(!res.ok)return;
       const data=await res.json();
