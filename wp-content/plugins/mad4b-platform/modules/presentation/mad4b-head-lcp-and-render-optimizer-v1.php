@@ -1493,17 +1493,17 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     if ($sel === '' || $body === '' || $sel[0] === '@') {
                         continue;
                     }
-                    if (!preg_match('/\.jet-ajax-search__(?:form|fields-holder|field-wrapper|field|submit)\b/', $sel)) {
+                    if (!preg_match('/\.jet-ajax-search__(?:form|fields-holder|field-wrapper|field|submit|categories|results-area|spinner-holder|message)\b/', $sel)) {
                         continue;
                     }
-                    if (preg_match('/(?:__results|__popup|__spinner|__message|__categories|__item|__title|__content|__price|__rating)/', $sel)) {
+                    if (preg_match('/(?:__popup|__item|__title|__content|__price|__rating|__results-(?:holder|header|list|footer|count|suggestions|item|star))/', $sel)) {
                         continue;
                     }
                     $ccss_rules[] = preg_replace('/\s+/', ' ', $sel) . '{' . preg_replace('/\s+/', ' ', $body) . '}';
                 }
             }
-            $ccss = implode('', $ccss_rules);
-            if (strlen($ccss) > 16384 || stripos($ccss, '</style') !== false) {
+            $ccss = implode('', $ccss_rules) . '.jet-ajax-search__categories{position:relative;display:flex;align-items:center;}.jet-ajax-search__categories-select-icon{display:inline-flex;align-items:center;justify-content:center;pointer-events:none;position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);width:12px;height:12px;line-height:1;}.jet-ajax-search__categories-select-icon svg{width:12px;height:12px;max-width:12px;max-height:12px;display:block;fill:currentColor;}.jet-ajax-search__results-area:not(.show):not(.jet-ajax-search__results-area--open){display:none!important;visibility:hidden;}.jet-ajax-search__spinner-holder:not(.show){display:none!important;}.elementor-shape{overflow:hidden;position:absolute;left:0;right:0;width:100%;line-height:0;direction:ltr;pointer-events:none;}.elementor-shape-top{top:-1px;}.elementor-shape-bottom{bottom:-1px;transform:rotate(180deg);}.elementor-shape svg{display:block;width:calc(100% + 1.3px);position:relative;left:50%;transform:translateX(-50%);}';
+            if (strlen($ccss) > 32768 || stripos($ccss, '</style') !== false) {
                 return $html;
             }
             $deferred_tag = (string) preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $target['tag']);
