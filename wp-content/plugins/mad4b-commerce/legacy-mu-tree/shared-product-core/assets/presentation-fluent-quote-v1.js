@@ -149,6 +149,7 @@
   (scopeNode||document).querySelectorAll?.('.mad4b-tier-date-hint').forEach(el=>el.remove());
  }
  function showTierHint(row,form,key){
+  if(typeof document.createElement!=='function')return;
   clearTierHint(row.closest('.jet-listing-grid__item')||document);
   const hint=document.createElement('div');
   hint.className='mad4b-tier-date-hint';

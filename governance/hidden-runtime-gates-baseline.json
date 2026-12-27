@@ -202,6 +202,15 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_optional_extras_schedule_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-tour-optional-authoring-preview-v1.php"
+      ],
+      "read_file_count": 4
+    },
     "_mad4b_optional_sharm_supplier_qualification_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-tour-optional-authoring-preview-v1.php"
@@ -225,10 +234,11 @@
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/014-mad4b-property-standard-base-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-hotel-stage-cost-preview-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-indicative-offer-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-smart-itinerary-choices-v1.php"
       ],
-      "read_file_count": 11
+      "read_file_count": 12
     },
     "_mad4b_package_hotel_candidate_discovery_v1": {
       "files": [
@@ -748,10 +758,10 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 57,
+    "hidden_postmeta_mad4b_orphans": 58,
     "hidden_postmeta_non_mad4b_orphans": 20,
-    "hidden_postmeta_orphans": 77,
-    "hidden_postmeta_reads": 106,
+    "hidden_postmeta_orphans": 78,
+    "hidden_postmeta_reads": 107,
     "hidden_postmeta_with_scp_ref": 11,
     "hidden_postmeta_with_writer": 19,
     "hidden_termmeta_orphans": 0,

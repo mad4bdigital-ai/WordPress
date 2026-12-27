@@ -228,3 +228,8 @@ if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-composition-v1.php'
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-tour-cost-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-dynamic-cpt-sheet-sync-v1.php'; }
 if (is_readable(__DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php')) { require_once __DIR__ . '/modules/commerce/mad4b-pricing-source-mode-v1.php'; }
+
+$mad4b_pkg_ops_ctl = __DIR__ . '/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php';
+if ( is_readable( $mad4b_pkg_ops_ctl ) ) {
+	require_once $mad4b_pkg_ops_ctl;
+}
