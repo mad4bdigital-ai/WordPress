@@ -25161,28 +25161,6 @@
       "coverage_reuse_rationale": "Existing controls remain binding; no production or live acceptance inferred."
     },
     {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-local-oauth-server.php",
-      "source_blob_sha": "0650543ad438e95b73480b127dd7fede4b6bcd61",
-      "prior_source_blob_sha": "9d19dc6b27143da91e2634a207dcc2900502d847",
-      "control_ids": [
-        "GOVERNANCE-02",
-        "OAUTH-01",
-        "TICKETS-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/oauth-consent-script-syntax.py"
-      ],
-      "owner_role": "Technical CI-only source review",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "review_rationale": "Coalesce visibility resume while a passive read is in flight and replay after settlement, cancel when hidden. Existing nonce, same-origin POST, deduplication, backoff and authorization boundaries unchanged. Exact extracted script test exercises successful and failed reads, hiding and re-showing.",
-      "coverage_reuse_rationale": "Existing OAuth and security controls remain binding; no grant or promotion.",
-      "execution_note": "Deterministic fixture added; final-head CI and real browser qualification required."
-    },
-    {
       "path": "wp-content/plugins/mad4b-site-control-plane/config/cross-plugin-sources.json",
       "source_blob_sha": "243e476ccedf765c92be1a2ae739a46e6ee4933e",
       "prior_source_blob_sha": "3b9bf5ab481977f6cfe1df708444f1ab239d4c2f",
@@ -25288,68 +25266,6 @@
       "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
     },
     {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-staging-write-owner-intent.php",
-      "source_blob_sha": "e7f0a0d43c8c6818dea4308a40b8a2b06f9b829f",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/staging-write-owner-intent-runtime.php"
-      ],
-      "owner_role": "Technical source reviewer (automated assistant) \u2014 nonauthorizing CI source review",
-      "review_rationale": "Enrolled owner diagnostic renders separately validated and escaped worklists without an executable grant plan, owner proof, persisted decision or submit form. Invalid worklist flags are rejected by the changed fixture.",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing mapped controls remain binding; the reviewed diagnostic projection grants no runtime authority or live acceptance.",
-      "execution_note": "Exact source at 418ad5e04f37fae0f5c1fff1216ccc1d86c2c081 inspected against master; named standalone regression passed in isolated VPS checkout. GitHub CI and independent owner decision remain required."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-enrollment-dispatch.php",
-      "source_blob_sha": "07cdd20b8bde142f5cb77a6cbb98d8b9fb8d04cd",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "MCP-01",
-        "EXECUTION-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "tests/native-principal-and-lease-diagnostic-hermetic.php"
-      ],
-      "owner_role": "Technical source reviewer \u2014 CI only; not Owner or Production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing diagnostics, lease and policy controls remain binding.",
-      "review_rationale": "Preserve exact boolean readiness observations and tri-state lease handoff; original execution permission remains independent.",
-      "execution_note": "Existing isolated regression expanded; exact-head execution not yet confirmed."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-optional-governance.php",
-      "source_blob_sha": "4fcf4cadf3748e847a810855e2efc21ac023bfcf",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/optional-governance-runtime.php"
-      ],
-      "owner_role": "Technical source reviewer \u2014 CI only; not Owner or Production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing diagnostics, lease and policy controls remain binding.",
-      "review_rationale": "Explicit null persisted policy fields are invalid rather than absent legacy fields; original degraded warnings remain intact.",
-      "execution_note": "Existing isolated regression expanded; exact-head execution not yet confirmed."
-    },
-    {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-remote-operation-parity.php",
       "source_blob_sha": "cfc0fb3bd947f784550c50b936b7589f2da9b63e",
       "control_ids": [
@@ -25428,29 +25344,6 @@
       "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
       "review_rationale": "Reject missing table, SQL errors, malformed or duplicated column names and unknown agent nullability before typed journal readiness.",
       "execution_note": "Existing hermetic fixture expanded and linked for exact-head execution; runtime result not yet confirmed."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-unified-capability-gateway.php",
-      "source_blob_sha": "e51ab85dae88a383588784805407ed09a41ee8bd",
-      "control_ids": [
-        "GOVERNANCE-01",
-        "PLATFORM-01",
-        "SECURITY-01",
-        "MCP-01",
-        "PROVIDERS-01",
-        "EXECUTION-01"
-      ],
-      "regression_tests": [
-        "wp-content/plugins/mad4b-site-control-plane/tests/native-principal-gateway-route-runtime.php"
-      ],
-      "owner_role": "Technical source reviewer \u2014 CI only; not Owner or Production authorization",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "coverage_reuse_rationale": "Existing identity, journal and canonical gateway controls remain binding. No new grant or live acceptance.",
-      "review_rationale": "Exact descriptor review: native candidate requires observed live contract, delegated principal, exact site binding and canonical dispatcher; provider-specific certification denials and original canonical blockers remain visible, empty provider reason cannot erase a denial. The direct native route regression exercises these positive and negative cases including wrong lane, absent dispatcher, non-enrolled site, unverified provider and no authorization inference. Existing MCP, provider and execution controls govern this descriptor as well as the original security and platform controls.",
-      "execution_note": "21 direct hermetic cases passed in network-disabled VPS PHP 8.5.12 at 4755082dbed40f3b105741ce65c4311b7f82c407; request 476add0d60744840af3f8ec54958c3ef exit 0. Exact source and test blobs unchanged at 2e0c803cd79b34c3a4cf152925d9f847d6b9b12d. CI-only evidence, no live certification."
     },
     {
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-audit.php",
@@ -29404,28 +29297,6 @@
       "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-servers.php",
       "source_blob_sha": "c38a978c98790f6b0aebca84d1e42ff87d1a91b3",
       "review_rationale": "Server registration facade now calls isolated optional catalog helper for approval conveniences and reviewed optional tools, keeping Staging Write-mount protections and reducing legacy facade size below 1050 lines.",
-      "owner_role": "Repository code reviewer \u2014 source-only optional MCP catalog module extraction",
-      "status": "reviewed_for_ci_only",
-      "production_authorized": false,
-      "live_evidence_required": true,
-      "needs_new_control": false,
-      "control_ids": [
-        "MCP-01",
-        "PROVIDERS-01",
-        "SECURITY-01",
-        "EXECUTION-01",
-        "PLATFORM-01"
-      ],
-      "regression_tests": [
-        "tests/remote-execution/chatgpt-optional-catalog-smoke.php"
-      ],
-      "coverage_reuse_rationale": "Required MCP dispatch remains separate; existing enrolled Staging Site Profile, Write-mount check, OAuth visibility, deterministic optional classification and per-site budget guards are preserved.",
-      "execution_note": "PHP Staging denial tests pass isolated; exact integrated OAuth and MCP runtime tests, signed build provenance and Production authorization remain separate."
-    },
-    {
-      "path": "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-chatgpt-approval-bootstrap.php",
-      "source_blob_sha": "03274074ce09b6681eefa1010fb6d4d534816abb",
-      "review_rationale": "New optional catalog helper retains deterministic optional priority, excludes nonreviewed tools, blocks Production, unmounted and read-only-tagged approval capabilities, without authorizing calls.",
       "owner_role": "Repository code reviewer \u2014 source-only optional MCP catalog module extraction",
       "status": "reviewed_for_ci_only",
       "production_authorized": false,
