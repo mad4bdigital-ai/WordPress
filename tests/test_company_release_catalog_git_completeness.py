@@ -29,9 +29,9 @@ def test_catalog_files_have_one_tracked_source():
             line=git('ls-files','--stage','--',path).strip()
             assert line.startswith(('100644 ','100755 ')),f'UNTRACKED_CATALOG_SOURCE:{path}'
     assert len(seen)>0
-    assert 'wp-content/mu-plugins/mad4b-unified-media-apply.php' in seen
+    assert 'wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php' in seen
     assert 'wp-content/mu-plugins/mad4b-media-composite-integrity.php' in seen
-    assert seen['wp-content/mu-plugins/mad4b-media-rights-extraction-intake.php']=='mad4b-media-rights-intake'
+    assert seen['wp-content/plugins/mad4b-platform/modules/media/mad4b-media-rights-extraction-intake.php']=='mad4b-media-rights-intake'
 
 
 if __name__=='__main__':

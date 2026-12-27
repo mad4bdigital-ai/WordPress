@@ -39,8 +39,8 @@ function sanitize_textarea_field($v){return $v;}
 function wp_json_encode($v){return json_encode($v);}
 function ck($ok,$msg){if(!$ok)throw new \RuntimeException($msg);echo "PASS $msg\n";}
 function err($v,$code){return $v instanceof WP_Error && $v->code===$code;}
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-transport-request-party-context-v1.php';
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-booking-operations-order-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-request-party-context-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php';
 $c='MAD4B_Booking_Operations_Order_V1';
 $GLOBALS['wpdb']=new DB();$GLOBALS['order']=new WC_Order();$GLOBALS['permit']=true;$GLOBALS['order_status']='pending';
 $o=$GLOBALS['order'];$db=$GLOBALS['wpdb'];

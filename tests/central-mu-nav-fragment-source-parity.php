@@ -6,7 +6,7 @@ function add_filter($hook,$callback,$priority=10,$argc=1){$GLOBALS['filters'][]=
 function wp_get_environment_type(){return 'production';}
 function get_option($key,$default=null){return $default;}
 function wp_cache_get_last_changed($group){return 'epoch-'.$group;}
-require dirname(__DIR__).'/wp-content/mu-plugins/449-mad4b-native-nav-fragment-cache.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/presentation/449-mad4b-native-nav-fragment-cache.php';
 if (count($GLOBALS['filters'])!==1 || $GLOBALS['filters'][0][0]!=='pre_do_shortcode_tag'
     || $GLOBALS['filters'][0][2]!==50 || $GLOBALS['filters'][0][3]!==4) throw new RuntimeException('filter_contract_drift');
 if (MAD4B_Navigation_Shell_Continuity_V2::canary())throw new RuntimeException('canary_enabled_outside_staging');

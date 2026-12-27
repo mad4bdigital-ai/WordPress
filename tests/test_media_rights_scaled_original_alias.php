@@ -76,7 +76,7 @@ namespace {
  file_put_contents($GLOBALS['dir'].'/other-scaled.jpg','a-different-scaled-file-must-not-get-rights');
  $sourceSha=hash_file('sha256',$GLOBALS['dir'].'/photo.jpg');$renderedSha=hash_file('sha256',$GLOBALS['dir'].'/photo-scaled.jpg');
  $GLOBALS['case']=['source_sha'=>$sourceSha,'published'=>true];
- $source=getenv('MAD4B_RIGHTS_TEST_SOURCE')?:dirname(__DIR__).'/wp-content/mu-plugins/mad4b-media-rights-extraction-intake.php';
+ $source=getenv('MAD4B_RIGHTS_TEST_SOURCE')?:dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/media/mad4b-media-rights-extraction-intake.php';
  require $source;
  $class=\MAD4B_Media_Rights_Extraction_Intake_V1::class;
  try {

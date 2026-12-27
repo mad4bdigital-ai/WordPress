@@ -5,7 +5,7 @@ import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGIN = ROOT / 'wp-content/mu-plugins/mad4b-general-public-page-origin-cache.php'
+ORIGIN = ROOT / 'wp-content/plugins/mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php'
 WAYFA = ROOT / 'ops/site-company-overlays/wayfatours/configuration-runtime/wp-content/mu-plugins/mad4b-configuration-notice-revalidation.php'
 MANIFEST = ROOT / 'ops/site-company-overlays/wayfatours/configuration-runtime/manifest.json'
 SHA_ORIGIN = '3fa6cffb25dfb315133caef1716f285427c2a2749c3e6c57d2a9c665e7bb73d7'

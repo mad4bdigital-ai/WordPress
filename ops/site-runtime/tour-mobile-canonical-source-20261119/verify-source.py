@@ -216,7 +216,7 @@ for name, marker in (
     assert public.stdout.count(marker)>=1, name
     assert not admin.stdout, name
 # Verify the standalone compatibility body against its exact original.
-bridge_path=ROOT/'wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php'
+bridge_path=ROOT/'wp-content/plugins/mad4b-platform/modules/presentation/407-mad4b-elementor-sticky-lifecycle-guard.php'
 bridge=bridge_path.read_text()
 historical=files[bridge_path.name]
 fallback_marker="if (!function_exists('mad4b_tour_sticky_guard_asset') && !function_exists('mad4b_tour_sticky_guard_register')) {"

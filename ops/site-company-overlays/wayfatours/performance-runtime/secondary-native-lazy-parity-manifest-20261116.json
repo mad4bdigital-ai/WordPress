@@ -8,8 +8,10 @@
   "public_lazy_missing_ajax_proof_defaults_to_full_ssr": true,
   "sites": {
     "tours_dev": {
-      "relative_path": "wp-content/mu-plugins/mad4b-secondary-listing-lazy.php",
+      "relative_path": "ops/site-company-overlays/wayfatours/performance-runtime/evidence/secondary-native-lazy-tours-dev-original-20261116.php.source",
       "sha256": "6eb39cfb618a4583eb3ab5796a714de1f54a055d9b4b4b226c51cdf4c37bb3a4",
+      "source_path_at_observation": "wp-content/mu-plugins/mad4b-secondary-listing-lazy.php",
+      "source_snapshot_is_historical": true,
       "matched_live_source": true
     },
     "wayfatours": {

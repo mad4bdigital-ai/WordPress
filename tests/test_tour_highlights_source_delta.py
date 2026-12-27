@@ -302,8 +302,40 @@ class TourHighlightsReviewedSource(unittest.TestCase):
         )
         return actual
 
+    def peel_reviewed_tenant_native_ownership_bridge(self, actual):
+        """Peel only the CI-reviewed 0.4.214 tenant native ownership bridge."""
+        bridge = (
+            b"\n/* MAD4B_TENANT_NATIVE_OWNERSHIP_BRIDGE */\n"
+            b"foreach (['mad4b-commerce', 'mad4b-platform'] as $mad4b_owner_slug) {\n"
+            b"    $mad4b_owner_dir = dirname(__DIR__) . '/' . $mad4b_owner_slug;\n"
+            b"    foreach (['class-mad4b-native-migrated-mu-loader.php', 'class-mad4b-explicit-shim-registry.php'] as $mad4b_inc) {\n"
+            b"        $mad4b_inc_path = $mad4b_owner_dir . '/includes/' . $mad4b_inc;\n"
+            b"        if (is_file($mad4b_inc_path) && is_readable($mad4b_inc_path)) {\n"
+            b"            require_once $mad4b_inc_path;\n"
+            b"        }\n"
+            b"    }\n"
+            b"}\n"
+            b"unset($mad4b_owner_slug, $mad4b_owner_dir, $mad4b_inc, $mad4b_inc_path);\n"
+        )
+        if bridge not in actual:
+            return actual
+        self.assertEqual(actual.count(bridge), 1, 'Tenant native ownership bridge count invalid')
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        from reviewed_version_equivalence import replace_version
+        normalized = replace_version(actual, b'0.4.214')
+        self.assertIsNotNone(normalized, 'Tenant native ownership bridge version invalid')
+        blob = hashlib.sha1(b'blob ' + str(len(normalized)).encode('ascii') + b'\0' + normalized).hexdigest()
+        coverage = json.loads((ROOT / 'governance/production-readiness/capability-coverage.json').read_text())
+        records = [r for r in coverage['reviewed_changes'] if r['path'] == MAIN and r['source_blob_sha'] == blob]
+        self.assertEqual(len(records), 1, 'Tenant native ownership bridge lacks exact-source CI review')
+        self.assertEqual(records[0]['status'], 'reviewed_for_ci_only')
+        self.assertIs(records[0]['production_authorized'], False)
+        return actual.replace(bridge, b'', 1)
+
     def peel_native_phase_diagnostics_successor(self, actual):
         """Reconstruct only the independently reviewed 0.4.184 bootstrap delta."""
+        actual = self.peel_reviewed_tenant_native_ownership_bridge(actual)
         import sys
         sys.path.insert(0, str(ROOT / 'tools'))
         from reviewed_version_equivalence import replace_version, version_spans, version_tuple, version_only_forward

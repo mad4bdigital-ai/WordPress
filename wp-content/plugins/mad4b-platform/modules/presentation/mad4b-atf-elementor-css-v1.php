@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Dynamic ATF Elementor CSS Engine
  * Description: Dynamically discovers above-the-fold Elementor templates and JetEngine listings on the localized front page (zero hardcoded IDs), promotes their native Elementor CSS into <head>, and suppresses duplicate late <body> stylesheet links.
- * Version: 1.3.1
+ * Version: 1.3.2
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
     final class MAD4B_ATF_Elementor_CSS_V1 {
-        public const VERSION = '1.3.1';
+        public const VERSION = '1.3.2';
         public const POLICY_OPTION = 'mad4b_atf_css_policy_v1';
 
         /** @var int[] */
@@ -95,7 +95,10 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 }
 
                 if (!empty($el['elements']) && is_array($el['elements'])) {
-                    self::extract_refs($el['elements'], $found, $depth + 1);
+                    // For nested-tabs widgets, only the initially active (first) tab is visible above the fold;
+                    // inactive tab templates keep their normal deferred/body CSS without bloating <head>.
+                    $children = ($wt === 'nested-tabs') ? array_slice($el['elements'], 0, 1) : $el['elements'];
+                    self::extract_refs($children, $found, $depth + 1);
                 }
             }
         }
@@ -116,7 +119,7 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 return [];
             }
             $hash = substr(hash('sha256', $raw . '|' . $policy['top_sections'] . '|' . $policy['max_templates']), 0, 16);
-            $cache_key = 'mad4b_atf_css_map_v2_' . $front_id . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $lang);
+            $cache_key = 'mad4b_atf_css_map_v4_' . $front_id . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $lang);
             $cached = get_transient($cache_key);
             if (is_array($cached) && ($cached['hash'] ?? '') === $hash && isset($cached['ids']) && is_array($cached['ids'])) {
                 return array_map('intval', $cached['ids']);
@@ -127,8 +130,18 @@ if (!class_exists('MAD4B_ATF_Elementor_CSS_V1', false)) {
                 return [];
             }
 
-            // 0 = inspect all top-level sections dynamically; >0 = slice first N above-the-fold sections
-            $slice = $policy['top_sections'] > 0 ? array_slice($data, 0, $policy['top_sections']) : $data;
+            // 0 = inspect all top-level sections dynamically; >0 = slice first N above-the-fold sections.
+            // When an Elementor Flexbox page wraps all sections inside a single root container,
+            // unwrap its direct children so below-the-fold containers are not all inlined into <head>.
+            $sections = $data;
+            $slice_limit = (int) $policy['top_sections'];
+            if ($slice_limit > 0 && count($sections) === 1 && !empty($sections[0]['elements']) && is_array($sections[0]['elements']) && count($sections[0]['elements']) > 1) {
+                $sections = $sections[0]['elements'];
+                if ($slice_limit < 3) {
+                    $slice_limit = 3;
+                }
+            }
+            $slice = $slice_limit > 0 ? array_slice($sections, 0, $slice_limit) : $sections;
             $queue = [];
             self::extract_refs($slice, $queue, 0);
 

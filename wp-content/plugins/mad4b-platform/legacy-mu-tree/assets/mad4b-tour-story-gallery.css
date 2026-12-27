@@ -4,8 +4,8 @@ body.single-tours-and-activities .elementor-popup-modal .mad4b-story-gallery{pad
 .mad4b-story-gallery-heading h2{font-size:clamp(20px,2vw,28px);font-weight:700;margin:4px 0 6px;color:#153547;line-height:1.3}
 .mad4b-story-gallery-heading p{font-size:14px;color:#5d6b74;margin:0 0 18px}
 .mad4b-story-gallery-navigation{display:flex;gap:8px;overflow:auto;white-space:nowrap;scrollbar-width:thin;position:sticky;top:0;z-index:4;background:#fff;padding:10px 0 14px;border-bottom:1px solid #e4e7eb;margin-bottom:22px}
-.mad4b-story-gallery-tab{flex:none;border:1px solid #cad5d8;background:#fff;border-radius:8px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.5;color:#174453;cursor:pointer}
-.mad4b-story-gallery-tab:hover,.mad4b-story-gallery-tab:focus-visible{border-color:#a98741;background:#fcf7ef;outline-offset:2px}
+body.single-tours-and-activities .elementor-popup-modal .mad4b-story-gallery button.mad4b-story-gallery-tab,.mad4b-story-gallery button.mad4b-story-gallery-tab{flex:none;border:1px solid #cad5d8;background:#fff;background-color:#fff;border-radius:8px;padding:8px 12px;margin:0;font-family:inherit;font-size:13px;font-weight:600;line-height:1.4;color:#174453;cursor:pointer;text-transform:none;letter-spacing:0;box-shadow:none;min-height:0;height:auto;width:auto}
+body.single-tours-and-activities .elementor-popup-modal .mad4b-story-gallery button.mad4b-story-gallery-tab:hover,body.single-tours-and-activities .elementor-popup-modal .mad4b-story-gallery button.mad4b-story-gallery-tab:focus-visible,.mad4b-story-gallery button.mad4b-story-gallery-tab:hover,.mad4b-story-gallery button.mad4b-story-gallery-tab:focus-visible{border-color:#a98741;background:#fcf7ef;background-color:#fcf7ef;color:#174453;outline-offset:2px}
 .mad4b-story-gallery-chapter{scroll-margin-top:82px;margin:0 0 26px}
 .mad4b-story-gallery-section-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px}
 .mad4b-story-gallery-section-header h3{font-size:19px;font-weight:700;line-height:1.35;margin:0;color:#153547}

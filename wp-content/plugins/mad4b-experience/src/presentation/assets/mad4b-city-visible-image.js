@@ -7,15 +7,16 @@
   if(root)root.classList.remove('mad4b-city-geometry-lazy');
   return;
  }
- var queued=false,mutationObserver=null,intersectionObserver=null;
- var observedCards=new WeakSet(),observedSwipers=new WeakSet();
- var stats={version:'2.2.1',revealed:0,swipers:0,swiperEvents:0,ajaxCards:0,fallbacks:0,intentWarm:0,idleWarm:0,navigationWarm:0};
+ var queued=false,mutTimer=0,mutationObserver=null,intersectionObserver=null;
+ var observedCards=new WeakSet(),observedSwipers=new WeakSet(),observedSliderEls=new WeakSet();
+ var stats={version:'2.3.0',revealed:0,swipers:0,swiperEvents:0,ajaxCards:0,fallbacks:0,intentWarm:0,idleWarm:0,navigationWarm:0};
  window.mad4bCityImageStats=stats;
  function cards(){return document.querySelectorAll(selector);}
- function near(card,sliderRects){
-  var r=card.getBoundingClientRect();
+ function viewport(){return {w:window.innerWidth||root.clientWidth,h:window.innerHeight||root.clientHeight};}
+ function near(card,sliderRects,vp,preRect){
+  var r=preRect||card.getBoundingClientRect();
   if(r.width<1 || r.height<1)return false;
-  var sw=window.innerWidth||root.clientWidth,sh=window.innerHeight||root.clientHeight;
+  var sw=vp.w,sh=vp.h;
   if(r.bottom < -650 || r.top>sh+800)return false;
   var slider=card.closest('.swiper,.jet-listing-grid__slider');
   var left=-260,right=sw+260;
@@ -32,15 +33,11 @@
   if(!card.classList.contains(visibleClass)){
    card.classList.add(visibleClass);stats.revealed++;
   }
-  // The separate card-background gate must not hide a card that has
-  // already become visible in a moving Swiper or an AJAX-inserted grid.
   var item=card.closest('.jet-listing-grid__item');
   if(item && !item.hasAttribute('data-mad4b-card-bg-ready'))
    item.setAttribute('data-mad4b-card-bg-ready','1');
   if(intersectionObserver)intersectionObserver.unobserve(card);
  }
- // Explicitly warmed *only* following user intent. Nothing is preloaded in
- // <head>, and this block does not request images during initial page load.
  var finishedLoad=document.readyState==='complete';
  var cityIntent=false,idleWarmUsed=false,idleWarmQueued=false;
  var touchStartX=null,touchStartY=null,touchSlider=null;
@@ -73,8 +70,6 @@
    }
   }
   if(first<0)return false;
-  // Prefer a not-yet-revealed adjacent card. Already-visible cards were
-  // requested by the existing geometry gate, so do not fetch them again.
   var start=direction<0?first:last;
   for(var step=1;step<=Math.min(2,slides.length-1);step++){
    var index=(start+(direction<0?-step:step)+slides.length)%slides.length;
@@ -85,17 +80,12 @@
    if(reason==='idle')stats.idleWarm++;
    if(reason==='navigation'){
     stats.navigationWarm++;
-    // The deliberate navigation warm already used the single speculative
-    // slot. Do not also request another background through idle warming.
     idleWarmUsed=true;
    }
    return true;
   }
   return false;
  }
- // Reveal at most two adjacent *already-referenced* CSS backgrounds for
- // explicit user navigation, without inserting image tags or <link preload>.
- // A slow/data-saving connection retains the one-image policy.
  function warmNavigation(slider,direction){
   if(!sliderNearby(slider))return 0;
   var warmed=warmAdjacent(slider,direction,'navigation')?1:0;
@@ -116,7 +106,6 @@
   var cb=function(){
    idleWarmQueued=false;
    if(finishedLoad && cityIntent && !idleWarmUsed && sliderNearby(homeSlider())){
-    // At most ONE additional background is activated by the idle path.
     if(warmAdjacent(homeSlider(),1,'idle'))idleWarmUsed=true;
    }
   };
@@ -152,7 +141,6 @@
   schedule();
   window.setTimeout(schedule,90);
   window.setTimeout(schedule,310);
-  // Resize/update/loopFix must not speculate about additional images.
   if(isNavigationEvent && cityIntent && sw && sw.el && fromTarget(sw.el)){
    warmAdjacent(homeSlider(),1,'navigation');
    queueIdleWarm();
@@ -162,9 +150,12 @@
   var list=document.querySelectorAll('.swiper,.jet-listing-grid__slider');
   for(var i=0;i<list.length;i++){
    var slider=list[i];
-   if(!slider.querySelector(selector))continue;
    var sw=slider.swiper;
    if(!sw || !sw.on || observedSwipers.has(sw))continue;
+   if(!observedSliderEls.has(slider)){
+    if(!slider.querySelector(selector))continue;
+    observedSliderEls.add(slider);
+   }
    observedSwipers.add(sw);stats.swipers++;
    ['slideChange','slideChangeTransitionStart','slideChangeTransitionEnd',
     'transitionStart','transitionEnd']
@@ -176,45 +167,66 @@
  function scan(){
   queued=false;
   bindSwipers();
-  var list=cards(),toReveal=[],sliderRects=new WeakMap();
-  // Read all geometry before changing classes and data attributes.
-  // This avoids synchronous style/layout recalculation for every card.
+  var list=cards();
+  if(!list.length)return;
+  var toReveal=[],sliderRects=new WeakMap(),vp=null;
   for(var i=0;i<list.length;i++){
    var card=list[i];
+   if(card.classList.contains(visibleClass))continue;
    if(!observedCards.has(card)){
     observedCards.add(card);stats.ajaxCards++;
     if(intersectionObserver)intersectionObserver.observe(card);
    }
-   if(near(card,sliderRects))toReveal.push(card);
+   if(!vp)vp=viewport();
+   if(near(card,sliderRects,vp,null))toReveal.push(card);
   }
   for(var j=0;j<toReveal.length;j++)reveal(toReveal[j]);
  }
  function schedule(){if(queued)return;queued=true;window.requestAnimationFrame(scan);}
+ function scheduleDebounced(){
+  if(mutTimer)return;
+  mutTimer=window.setTimeout(function(){mutTimer=0;schedule();},120);
+ }
+ function mutationRelevant(mutations){
+  for(var i=0;i<mutations.length;i++){
+   var added=mutations[i].addedNodes;
+   for(var j=0;j<added.length;j++){
+    var n=added[j];
+    if(!n || n.nodeType!==1)continue;
+    if((n.matches && (n.matches(selector) || n.matches('.swiper,.jet-listing-grid__slider'))) ||
+       (n.querySelector && (n.querySelector(selector) || n.querySelector('.swiper,.jet-listing-grid__slider')))){
+     return true;
+    }
+   }
+  }
+  return false;
+ }
  function fallback(){
   if(document.hidden)return;
-  // Observe slide movement even if a theme replaces the Swiper instance or
-  // fails to dispatch events.  No network work is performed by this check.
-  var list=cards(),sliderRects=new WeakMap();
+  bindSwipers();
+  var list=cards(),sliderRects=new WeakMap(),vp=null;
   for(var i=0;i<list.length;i++){
-   if(!list[i].classList.contains(visibleClass) && near(list[i],sliderRects)){
+   if(list[i].classList.contains(visibleClass))continue;
+   if(!vp)vp=viewport();
+   if(near(list[i],sliderRects,vp,null)){
     stats.fallbacks++;schedule();return;
    }
   }
-  bindSwipers();
  }
  try{
   if('IntersectionObserver' in window){
    intersectionObserver=new IntersectionObserver(function(entries){
-    var toReveal=[],sliderRects=new WeakMap();
-    for(var i=0;i<entries.length;i++)
-     if(entries[i].isIntersecting && near(entries[i].target,sliderRects))toReveal.push(entries[i].target);
+    var toReveal=[],sliderRects=new WeakMap(),vp=null;
+    for(var i=0;i<entries.length;i++){
+     var e=entries[i];
+     if(!e.isIntersecting || e.target.classList.contains(visibleClass))continue;
+     if(!vp)vp=viewport();
+     if(near(e.target,sliderRects,vp,e.boundingClientRect))toReveal.push(e.target);
+    }
     for(var j=0;j<toReveal.length;j++)reveal(toReveal[j]);
    },{rootMargin:'650px 260px 800px 260px',threshold:0.01});
   }
   window.addEventListener('scroll',schedule,{passive:true});
-  // Browser-generated scroll/pointerover events during RTL layout or scroll
-  // restoration are NOT proof of user intent. Only input-device events can
-  // unlock post-load warming.
   window.addEventListener('wheel',function(event){
    if(event.isTrusted && sliderNearby(homeSlider()))cityUserIntent();
   },{passive:true});
@@ -261,21 +273,22 @@
    window.visualViewport.addEventListener('scroll',schedule,{passive:true});
   }
   if('MutationObserver' in window){
-   mutationObserver=new MutationObserver(schedule);
+   mutationObserver=new MutationObserver(function(mutations){
+    if(mutationRelevant(mutations))scheduleDebounced();
+   });
    mutationObserver.observe(document.body||root,{childList:true,subtree:true});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
+  else schedule();
   window.addEventListener('load',function(){
    finishedLoad=true;
    schedule();
    queueIdleWarm();
+   if('requestIdleCallback' in window)requestIdleCallback(fallback,{timeout:1500});
+   else window.setTimeout(fallback,1200);
   },{once:true});
   window.mad4bCityVisibleReady=true;
-  schedule();
-  window.setTimeout(schedule,250);
-  window.setTimeout(schedule,1000);
-  window.setTimeout(schedule,2300);
-  window.setInterval(fallback,1100);
+  window.setInterval(fallback,3000);
  }catch(e){
   root.classList.remove('mad4b-city-geometry-lazy');
   if(mutationObserver)mutationObserver.disconnect();

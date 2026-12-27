@@ -40,7 +40,7 @@ class MAD4B_SCP_Site_Profile{
   'site_uuid'=>'a3a7cc36-db7e-4a14-8456-b41857def05c'
  ];}
 }
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-company-exact-resource-evidence-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/content/mad4b-company-exact-resource-evidence-v1.php';
 $class='MAD4B_Company_Exact_Resource_Evidence_V1';
 $tests=[];$test=static function($label,$ok)use(&$tests){$tests[$label]=(bool)$ok;};
 $good=$class::inspect('wordpress.post','61152');

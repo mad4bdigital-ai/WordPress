@@ -189,9 +189,10 @@ final class MAD4B_Consent_Gateway {
             .' data-mad4b-open-consent="1">'.esc_html($t['manage']).'</a></p>';
     }
     public static function assets():void {
-        if(is_admin()||!self::id())return;
+        $config=class_exists('MAD4B_Consent_Settings')?MAD4B_Consent_Settings::settings():[];
+        if(is_admin()||(!self::id()&&empty($config['ga4_id'])&&empty($config['ads_id'])))return;
         $css=dirname(__DIR__, 2) . '/legacy-mu-tree/assets/mad4b-consent-gateway.css';
-        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',plugins_url('legacy-mu-tree/assets/mad4b-consent-gateway.css', dirname(__DIR__, 2) . '/mad4b-platform.php'),[],(string)filemtime($css));
+        if(is_file($css))wp_enqueue_style('mad4b-consent-gateway',add_query_arg('cb','20261224',plugins_url('legacy-mu-tree/assets/mad4b-consent-gateway.css', dirname(__DIR__, 2) . '/mad4b-platform.php')),[],(string)filemtime($css).'.2');
 
     }
     public static function boot():void {

@@ -5,6 +5,7 @@
  * Version: 0.1.0
  */
 defined('ABSPATH') || exit;
+if (class_exists('MAD4B_Brand_Pattern_Library', false)) { return; }
 // An already-loaded MU owner retains sole registration until its migration.
 if (class_exists('MAD4B_Brand_Pattern_Library',false)) return;
 if (!class_exists('MAD4B_Presentation_Experience',false)

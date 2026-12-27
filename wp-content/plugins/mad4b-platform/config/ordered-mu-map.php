@@ -238,7 +238,6 @@ return [
  ['377-mad4b-rail-commercial-handoff.php','mad4b-platform/modules/services/377-mad4b-rail-commercial-handoff.php'],
  ['378-mad4b-pricing-simulation-presets.php','mad4b-commerce/modules/commerce/378-mad4b-pricing-simulation-presets.php'],
  ['378-mad4b-rail-source-monitor.php','mad4b-platform/modules/diagnostics/378-mad4b-rail-source-monitor.php'],
- ['378-mad4b-tour-single-css-stability.php','mad4b-commerce/modules/commerce/378-mad4b-tour-single-css-stability.php'],
  ['379-mad4b-elementor-visual-css-owner.php','mad4b-platform/modules/operations/379-mad4b-elementor-visual-css-owner.php'],
  ['379-mad4b-ground-provider-core.php','mad4b-platform/modules/integrations/379-mad4b-ground-provider-core.php'],
  ['380-mad4b-elementor-css-native-reconcile.php','mad4b-platform/modules/presentation/380-mad4b-elementor-css-native-reconcile.php'],

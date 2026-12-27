@@ -9,7 +9,7 @@ function is_admin():bool { return false; }
 function wp_doing_ajax():bool { return false; }
 function is_preview():bool { return false; }
 $_SERVER['REQUEST_METHOD']='GET';
-require __DIR__.'/../../wp-content/mu-plugins/447-mad4b-navigation-native-ssr-guard.php';
+require __DIR__.'/../../wp-content/plugins/mad4b-platform/modules/infra/447-mad4b-navigation-native-ssr-guard.php';
 function check(bool $ok,string $label):void {
  if (!$ok) {fwrite(STDERR,"FAIL $label\n");exit(1);}
  echo "PASS $label\n";

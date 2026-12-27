@@ -191,12 +191,48 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
     $dimensions['tour_type'] = $rule + ['price_after' => $selling];
    }
   }
-  $stack_mode = (string)($dim_opt['stack_mode'] ?? 'latest_sync_override');
-  $skip_pkg_stack = ($stack_mode === 'latest_sync_override' && is_array($dimensions['tour_type']));
-  if ($skip_pkg_stack && $package_term_id !== null && $package_term_id > 0) {
-   $dimensions['package_level'] = ['term_id' => $package_term_id, 'factor_percent' => 100.0, 'adjusted_amount' => $selling, 'overridden_by' => 'tour_type_latest_sync'];
+  // Unified single-source Package Level lookup: read canonical package_rules from mad4b_dynamic_dimension_markup_v1 first.
+  $pkg_rules_by_term = [];
+  if (!empty($dim_opt['package_rules']) && is_array($dim_opt['package_rules'])) {
+   foreach ($dim_opt['package_rules'] as $pr) {
+    $ptid = (int)($pr['term_id'] ?? 0);
+    $ppct = $pr['increase_percent'] ?? null;
+    if ($ptid > 0 && !empty($pr['enabled']) && is_numeric($ppct) && (float)$ppct >= 0 && (float)$ppct <= 300) {
+     $pkg_rules_by_term[$ptid] = (float)$ppct;
+    }
+   }
   }
-  if (!$skip_pkg_stack && function_exists('shared_product_package_level_preview')) {
+  if ($pkg_rules_by_term) {
+   $pkg_candidates = ($package_term_id !== null && $package_term_id > 0) ? [$package_term_id] : [];
+   if (!$pkg_candidates) {
+    global $wpdb;
+    $pkg_candidates = array_values(array_unique(array_map('intval', (array)$wpdb->get_col($wpdb->prepare(
+     "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id=tt.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy='package_levels' ORDER BY tt.term_id",
+     $tour_id
+    )))));
+   }
+   $best_pkg = null;
+   foreach ($pkg_candidates as $pid) {
+    $inc = null;
+    if (isset($pkg_rules_by_term[$pid])) {
+     $inc = $pkg_rules_by_term[$pid];
+    } else {
+     $en_pid = apply_filters('wpml_object_id', $pid, 'package_levels', false, 'en');
+     if (is_numeric($en_pid) && isset($pkg_rules_by_term[(int)$en_pid])) {
+      $inc = $pkg_rules_by_term[(int)$en_pid];
+     }
+    }
+    if ($inc === null || $inc <= 0) continue;
+    $adj = round($selling * (1 + $inc / 100), 2);
+    if ($adj > 0 && ($best_pkg === null || $adj < $best_pkg['adjusted_amount'])) {
+     $best_pkg = ['term_id' => $pid, 'factor_percent' => round(100.0 + $inc, 4), 'adjusted_amount' => $adj];
+    }
+   }
+   if ($best_pkg !== null) {
+    $selling = $best_pkg['adjusted_amount'];
+    $dimensions['package_level'] = $best_pkg;
+   }
+  } elseif (function_exists('shared_product_package_level_preview')) {
    $pkg_candidates = [];
    if ($package_term_id !== null && $package_term_id > 0) {
     $pkg_candidates = [$package_term_id];

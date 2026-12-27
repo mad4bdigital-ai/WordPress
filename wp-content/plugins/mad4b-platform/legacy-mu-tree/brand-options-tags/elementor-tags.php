@@ -25,7 +25,7 @@ defined('ABSPATH')||exit;
     }
     public function render(){echo wp_kses_post((string)$this->get_value());}
  }
- class MAD4B_JetEngine_Option_Image_Tag extends \Elementor\Core\DynamicTags\Tag {
+ class MAD4B_JetEngine_Option_Image_Tag extends \Elementor\Core\DynamicTags\Data_Tag {
     public function get_name(){return 'mad4b-jetengine-option-image';}
     public function get_title(){return 'MAD4B · JetEngine Option Image';}
     public function get_group(){return 'mad4b-jetengine-options';}

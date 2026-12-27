@@ -19,7 +19,7 @@ namespace {
  function wc_get_order($id){return $GLOBALS['orders'][$id]??false;}
  function get_post_type($id){return in_array($id,[7,8],true)?'tours-and-activities':false;}
  function apply_filters($n,$v,...$args){return $v;}
- require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-transport-request-party-context-v1.php';
+ require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-request-party-context-v1.php';
  $c='MAD4B_Transport_Request_Party_Context_V1';
  $a='FluentForm\App\Modules\Acl\Acl';$n='Commerce\Composition\RequestAdvancePayments';
  $GLOBALS['orders']=[10=>new WC_Order(10,['_request_form_id'=>6,'_request_submission_id'=>20,'_request_source_id'=>7,'_request_advance_source'=>'6:20','_request_collection_kind'=>'advance']),11=>new WC_Order(11,['_mad4b_trip_parent_order_id'=>10]),12=>new WC_Order(12,['_mad4b_trip_parent_order_id'=>11])];

@@ -13,6 +13,7 @@
  * branding are transferred or changed by this module.
  */
 defined('ABSPATH') || exit;
+if (class_exists('MAD4B_Tenant_Option_Canonical_Bridge_V1', false)) { return; }
 
 class MAD4B_Tenant_Option_Canonical_Bridge_V1 {
     public const CONTRACT = 'mad4b.tenant-option-canonical-bridge.v1';

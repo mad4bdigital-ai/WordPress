@@ -27,8 +27,8 @@ function add_option(...$a){throw new Exception('unexpected ledger write');}
 function update_option(...$a){throw new Exception('unexpected ledger write');}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);echo "PASS $s\n";}
 $prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-patch.php';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-adapter.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-composite-media-patch.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-composite-media-adapter.php';
 $c=MAD4B_Composite_Media_Adapter_V1::class;
 $good=array_fill_keys(['configured','authority_ready','deployment_binding_match','origin_match','environment_match','same_origin_clone_protection'],true)+['site_uuid'=>'fixture','mutation_pending_audit'=>false];
 MAD4B_SCP_Site_Profile::$s=$good;

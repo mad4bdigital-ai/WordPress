@@ -14,17 +14,6 @@ final class MAD4B_City_Geometry_Viewport_V1 {
   $css=$dir.'mad4b-city-geometry-and-intro.css';
   $jsName='mad4b-city-visible-image.js';
   $js=$dir.$jsName;
-  // Content-addressed read-only release. The previous verified script remains
-  // the safe fallback if the candidate asset is missing, modified or unreadable.
-  // The filename changes on every new release to bypass cached HTML asset URLs
-  // without globally purging or rewriting third-party LiteSpeed bundles.
-  $candidateName='mad4b-city-visible-image.339807974258.js';
-  $candidate=$dir.$candidateName;
-  if(is_file($candidate) && !is_link($candidate) && filesize($candidate)<16384
-      && hash_file('sha256',$candidate)==='339807974258b258c6bdfce6ae36d43d1b3526db46a63544628782eb86850de3'){
-   $js=$candidate;
-   $jsName=$candidateName;
-  }
   if(is_file($css))
    wp_enqueue_style('mad4b-city-geometry-parity',MAD4B_Presentation_Experience::asset_url('mad4b-city-geometry-and-intro.css'),[],(string)filemtime($css));
   if(is_file($js))

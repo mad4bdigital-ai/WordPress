@@ -3,7 +3,7 @@
  * Plugin Name: MAD4B Site Control Plane
  * Plugin URI: https://github.com/mad4bdigital-ai/WordPress
  * Description: Governed WordPress Abilities and MCP control surfaces for site, content, plugins, filesystem, database, diagnostics, adapters, and breakglass recovery.
- * Version: 0.4.213
+ * Version: 0.4.214
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * Author: MAD4B
@@ -12,6 +12,18 @@
  */
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+/* MAD4B_TENANT_NATIVE_OWNERSHIP_BRIDGE */
+foreach (['mad4b-commerce', 'mad4b-platform'] as $mad4b_owner_slug) {
+    $mad4b_owner_dir = dirname(__DIR__) . '/' . $mad4b_owner_slug;
+    foreach (['class-mad4b-native-migrated-mu-loader.php', 'class-mad4b-explicit-shim-registry.php'] as $mad4b_inc) {
+        $mad4b_inc_path = $mad4b_owner_dir . '/includes/' . $mad4b_inc;
+        if (is_file($mad4b_inc_path) && is_readable($mad4b_inc_path)) {
+            require_once $mad4b_inc_path;
+        }
+    }
+}
+unset($mad4b_owner_slug, $mad4b_owner_dir, $mad4b_inc, $mad4b_inc_path);
 // Always register the managed AI credential fence before the foreign REST
 // zero-touch return. Missing/revoked enrollment must fail closed on every site.
 require_once __DIR__ . '/includes/class-mad4b-scp-ai-only-early-auth-guard.php';
@@ -27,7 +39,7 @@ require_once __DIR__ . '/bootstrap/mad4b-fluent-native-abilities.php';
 // attribution; this does not claim to measure other plugins or proxy latency.
 if ( ! defined( 'MAD4B_SCP_BOOT_START_AT' ) ) define( 'MAD4B_SCP_BOOT_START_AT', microtime( true ) );
 
-define( 'MAD4B_SCP_VERSION', '0.4.213' );
+define( 'MAD4B_SCP_VERSION', '0.4.214' );
 define( 'MAD4B_SCP_FILE', __FILE__ );
 define( 'MAD4B_SCP_DIR', plugin_dir_path( __FILE__ ) );
 require_once MAD4B_SCP_DIR . 'includes/class-mad4b-scp-runtime-phase-diagnostics.php';
