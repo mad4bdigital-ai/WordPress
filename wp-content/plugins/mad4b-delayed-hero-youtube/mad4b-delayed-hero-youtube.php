@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MAD4B · Delayed YouTube Hero
  * Description: Local branded poster, then device-specific muted YouTube autoplay. No global LiteSpeed JS delay.
- * Version: 0.5.6
+ * Version: 0.5.7
  * Requires PHP: 7.4
  */
 defined('ABSPATH') || exit;
@@ -285,7 +285,7 @@ final class MAD4B_Delayed_Hero_YT {
   if($sources && $poster===$sources['wide']){
    $el->add_render_attribute('_wrapper','data-mad4b-lcp-responsive','1');
    $image='var(--mad4b-lcp-image)';
-  }else $image='url('.wp_json_encode($poster,JSON_UNESCAPED_SLASHES).')';
+  }else{$pu=wp_upload_dir();$pb=rtrim($pu['baseurl']??'','/');$pd=rtrim($pu['basedir']??'','/');if($pb&&$pd&&strpos($poster,$pb)===0){$ps=preg_replace('/\.(?:jpe?g|png|webp)$/i','',substr($poster,strlen($pb)));foreach(['.avif','.webp']as$pe){if($ps&&is_file($pd.$ps.$pe)){$poster=$pb.$ps.$pe;break;}}}$image='url('.wp_json_encode($poster,JSON_UNESCAPED_SLASHES).')';}
   $el->add_render_attribute('_wrapper','style','background-image:'.$gradient.$image.' !important;background-size:cover;background-position:center;');
  }
  public static function assets():void {
