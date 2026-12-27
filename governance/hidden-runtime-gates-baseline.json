@@ -12,38 +12,17 @@
       ],
       "read_file_count": 1
     },
-    "_booking_experience_qa_pricing_fixture": {
-      "files": [
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/cart-variations-lab-assets/hybrid-native-selection.inc.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-price-quote-v1.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-source-context-v1.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/adapters/presentation-form6-stay-options-v1.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/accommodation-assignment.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/extra-source-quote.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
-        "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/strategy-evaluators.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/extra-tour-price-tags.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-pricing-lab-readiness-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-stage-sourcing-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/007-mad4b-stay-price-layers-admin.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-accommodation-weight-policies-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-hotel-stage-cost-preview-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/transport-component-price-tags.php",
-        "wp-content/plugins/mad4b-commerce/modules/compat/local-presentation-fluent-projection-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/presentation/shared-selection-view-owner-v1.php"
-      ],
-      "read_file_count": 18
-    },
     "_booking_experience_stay_stages_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/contracts/tour-stay-commercial-readiness-v1.php",
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/accommodation-assignment.php",
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-generation.php",
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-multi-stage-rate-cost-engine-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-nile-cruise-readiness-native-v1.php"
       ],
-      "read_file_count": 5
+      "read_file_count": 7
     },
     "_date_format": {
       "files": [
@@ -86,11 +65,12 @@
     },
     "_mad4b_company_sheet_property_cost_sources_v1": {
       "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-company-hotel-source-offer-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-overnight-source-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-smart-itinerary-choices-v1.php"
       ],
-      "read_file_count": 3
+      "read_file_count": 4
     },
     "_mad4b_cruise_identity_review_v1": {
       "files": [
@@ -119,6 +99,18 @@
     "_mad4b_ground_provider_id": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/381-mad4b-ground-provider-woo-guard.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_guide_day_coverage_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_guide_rate_inclusion_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php"
       ],
       "read_file_count": 1
     },
@@ -210,13 +202,6 @@
       ],
       "read_file_count": 1
     },
-    "_mad4b_optional_extras_schedule_v1": {
-      "files": [
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php",
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-tour-optional-authoring-preview-v1.php"
-      ],
-      "read_file_count": 2
-    },
     "_mad4b_optional_sharm_supplier_qualification_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-tour-optional-authoring-preview-v1.php"
@@ -231,6 +216,7 @@
     },
     "_mad4b_package_accommodation_source_plan_v1": {
       "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-generic-cost-composition-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-stage-sourcing-v1.php",
@@ -242,7 +228,7 @@
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-smart-itinerary-choices-v1.php"
       ],
-      "read_file_count": 10
+      "read_file_count": 11
     },
     "_mad4b_package_hotel_candidate_discovery_v1": {
       "files": [
@@ -259,13 +245,14 @@
     },
     "_mad4b_package_stay_verified_room_program_links_v1": {
       "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-commercial-cost-preflight-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-package-stage-sourcing-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-product-cost-review-ledger-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-hotel-stage-cost-preview-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-smart-itinerary-choices-v1.php"
       ],
-      "read_file_count": 5
+      "read_file_count": 6
     },
     "_mad4b_pdf_route_destination_term_id_v1": {
       "files": [
@@ -357,15 +344,17 @@
     },
     "_mad4b_supplier_sheet_occupancy_v1": {
       "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/008-mad4b-stay-pricing-controls-panel.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-price-source-fallback-v1.php"
       ],
-      "read_file_count": 3
+      "read_file_count": 4
     },
     "_mad4b_supplier_sheet_proposal_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-company-cost-source-admission-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-hotel-nightly-cost-basis-v1.php",
@@ -375,17 +364,18 @@
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-hotel-stage-cost-preview-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-price-source-fallback-v1.php"
       ],
-      "read_file_count": 9
+      "read_file_count": 10
     },
     "_mad4b_supplier_sheet_quote_unapproved_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/package-stage-rate-guard-v1.php",
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/pricing/rate-planner.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/006-mad4b-accommodation-layered-pricing.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/007-mad4b-stay-price-layers-admin.php",
         "wp-content/plugins/mad4b-commerce/modules/presentation/native-cruise-price-source-fallback-v1.php"
       ],
-      "read_file_count": 5
+      "read_file_count": 6
     },
     "_mad4b_supplier_sheet_season_anchor_year_v1": {
       "files": [
@@ -411,11 +401,47 @@
       ],
       "read_file_count": 1
     },
-    "_mad4b_transport_stages_v1": {
+    "_mad4b_transfer_pdf_2026_editorial_language": {
       "files": [
-        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php"
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
+      ],
+      "read_file_count": 2
+    },
+    "_mad4b_transfer_pdf_2026_provider_id": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
+      ],
+      "read_file_count": 2
+    },
+    "_mad4b_transfer_pdf_2026_raw_vehicles": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
       ],
       "read_file_count": 1
+    },
+    "_mad4b_transfer_pdf_2026_source_key": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-itinerary-transport-sourcing-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
+      ],
+      "read_file_count": 3
+    },
+    "_mad4b_transport_media_review_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-gallery-integrity-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "_mad4b_transport_stages_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-itinerary-transport-sourcing-v1.php",
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-rate-component-contract-v1.php"
+      ],
+      "read_file_count": 3
     },
     "_qa_disallow_public_checkout": {
       "files": [
@@ -538,6 +564,12 @@
       ],
       "read_file_count": 1
     },
+    "mad4b_booking_ops_form_id": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "mad4b_commercial_admin_audit_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/compat/company-commercial-admin-rest-v1.php"
@@ -553,6 +585,12 @@
     "mad4b_company_hotels_uniform_template_nightly_basis_20261122_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-company-hotel-source-offer-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_cost_source_providers_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-package-commercial/mad4b-cost-source-registry-v1.php"
       ],
       "read_file_count": 1
     },
@@ -646,6 +684,18 @@
       ],
       "read_file_count": 1
     },
+    "mad4b_transport_pdf_alert_languages": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_transport_pdf_expected_routes": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "mad4b_unified_date_enabled_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/unified-date-presentation-v1.php"
@@ -655,6 +705,18 @@
     "mad4b_unified_date_mobile_popup_id": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/presentation/unified-date-presentation-v1.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_woocommerce_public_experience_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-woocommerce-shop-visibility.php"
+      ],
+      "read_file_count": 1
+    },
+    "mad4b_woocommerce_shop_public_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-woocommerce-shop-visibility.php"
       ],
       "read_file_count": 1
     },
@@ -686,17 +748,17 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 51,
-    "hidden_postmeta_non_mad4b_orphans": 21,
-    "hidden_postmeta_orphans": 72,
-    "hidden_postmeta_reads": 99,
-    "hidden_postmeta_with_scp_ref": 10,
-    "hidden_postmeta_with_writer": 18,
+    "hidden_postmeta_mad4b_orphans": 57,
+    "hidden_postmeta_non_mad4b_orphans": 20,
+    "hidden_postmeta_orphans": 77,
+    "hidden_postmeta_reads": 106,
+    "hidden_postmeta_with_scp_ref": 11,
+    "hidden_postmeta_with_writer": 19,
     "hidden_termmeta_orphans": 0,
     "hidden_termmeta_reads": 0,
-    "option_orphans": 27,
-    "option_reads": 50,
-    "option_with_scp_ref": 14,
-    "option_with_writer": 11
+    "option_orphans": 33,
+    "option_reads": 57,
+    "option_with_scp_ref": 15,
+    "option_with_writer": 12
   }
 }
