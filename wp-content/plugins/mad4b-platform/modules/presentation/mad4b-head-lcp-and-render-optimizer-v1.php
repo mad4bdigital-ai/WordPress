@@ -1588,7 +1588,39 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             });
         }
 
+        public static function apply_agentic_and_post_css_safe(string $html): string {
+            if ($html === '' || stripos($html, '</head>') === false) return $html;
+            try {
+                if (method_exists(__CLASS__, 'defer_below_fold_elementor_post_css')) {
+                    $html = self::defer_below_fold_elementor_post_css($html);
+                }
+                if (stripos($html, 'data-placeholder=') !== false && stripos($html, '<select') !== false) {
+                    $html = preg_replace_callback('/<select\b([^>]*)>/i', static function (array $m): string {
+                        $a = $m[1];
+                        if (preg_match('/\baria-label(?:ledby)?\s*=/i', $a)) return $m[0];
+                        if (!preg_match('/\bdata-placeholder\s*=\s*(["\'])([^"\']+)\1/i', $a, $p)) return $m[0];
+                        $l = trim(html_entity_decode($p[2], ENT_QUOTES, 'UTF-8'));
+                        return $l === '' ? $m[0] : '<select aria-label="' . esc_attr($l) . '"' . $a . '>';
+                    }, $html) ?? $html;
+                }
+                if (stripos($html, '<img') !== false) {
+                    $html = preg_replace_callback('/<img\b([^>]*)>/i', static function (array $m): string {
+                        $a = $m[1];
+                        $hw = preg_match('/\bwidth\s*=\s*["\']?\d+/i', $a);
+                        $hh = preg_match('/\bheight\s*=\s*["\']?\d+/i', $a);
+                        if ($hw && $hh) return $m[0];
+                        if (!preg_match('/\bsrc\s*=\s*["\'][^"\']*[?&]w=(\d{2,4})(?:&amp;|&#038;|&)h=(\d{2,4})\b/i', $a, $d)) return $m[0];
+                        return '<img' . ($hw ? '' : ' width="' . (int) $d[1] . '"') . ($hh ? '' : ' height="' . (int) $d[2] . '"') . $a . '>';
+                    }, $html) ?? $html;
+                }
+            } catch (\Throwable $e) {
+                return $html;
+            }
+            return $html;
+        }
+
         public static function boot(): void {
+            add_action('template_redirect', static function(): void { if (!is_admin() && !is_feed() && !wp_doing_ajax() && !(defined('REST_REQUEST') && REST_REQUEST)) ob_start([__CLASS__, 'apply_agentic_and_post_css_safe']); }, 1);
             add_action('wp_head', [__CLASS__, 'emit_static_lcp_preload'], 1);
             add_action('wp_head', [__CLASS__, 'emit_below_fold_content_visibility'], 4);
             add_action('wp_head', [__CLASS__, 'emit_dynamic_cls_probe'], 2);
