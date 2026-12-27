@@ -33,7 +33,7 @@ class FakeDB {
 }
 const ARRAY_A='ARRAY_A';
 $wpdb=new FakeDB();
-require getenv('MAD4B_SCOPE_TEST_FILE') ?: __DIR__.'/../../wp-content/mu-plugins/020-mad4b-company-country-operating-scope-v1.php';
+require getenv('MAD4B_SCOPE_TEST_FILE') ?: __DIR__.'/../../wp-content/plugins/mad4b-platform/modules/infra/020-mad4b-company-country-operating-scope-v1.php';
 for($i=0;$i<6;$i++){
  $id=MAD4B_Company_Country_Operating_Scope_V1::canonical_country(100);
  if($id!==100){fwrite(STDERR,"BAD_CANONICAL_COUNTRY\n");exit(3);}

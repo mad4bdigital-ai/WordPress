@@ -132,10 +132,7 @@ final class MAD4B_Native_Pricing_Save_Proof_V1 {
     public static function admin_assets(): void {
         if (!is_admin() || !self::authorized() ||
             !in_array((string)($_GET['page']??''),[self::PAGE,'dynamic-pricing-controls'],true))return;
-        $file=__DIR__.'/assets/mad4b-native-pricing-stale-probe-v1.js';
-        if (!is_readable($file))return;
-        wp_enqueue_script('mad4b-native-pricing-stale-probe-v1',
-            content_url('mu-plugins/assets/mad4b-native-pricing-stale-probe-v1.js'),
+        $l=__DIR__.'/assets/mad4b-native-pricing-stale-probe-v1.js';$file=is_readable($l)?$l:(WPMU_PLUGIN_DIR.'/assets/mad4b-native-pricing-stale-probe-v1.js');$u=is_readable($l)?plugins_url('assets/mad4b-native-pricing-stale-probe-v1.js',__FILE__):content_url('mu-plugins/assets/mad4b-native-pricing-stale-probe-v1.js');if (!is_readable($file))return;wp_enqueue_script('mad4b-native-pricing-stale-probe-v1',$u,
             ['mad4b-jetengine-native-pricing-cas-v1'],
             (string)filemtime($file),true);
     }

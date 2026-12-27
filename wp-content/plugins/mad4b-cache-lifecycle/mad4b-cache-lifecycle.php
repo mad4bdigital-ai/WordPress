@@ -2,12 +2,16 @@
 /**
  * Plugin Name: MAD4B Cache Lifecycle
  * Description: Tenant-local targeted invalidation, cache freshness and context isolation, coordinated by the existing Company Manager.
- * Version: 1.0.37
+ * Version: 1.0.38
  * Requires PHP: 8.0
  */
 defined('ABSPATH')||exit;
 require_once __DIR__.'/includes/runtime.php';
 require_once __DIR__.'/includes/litespeed-guest-error-handling.php';
+if(!class_exists('MAD4B_Object_Cache_Backend_Compat_V1',false)){
+    require_once __DIR__.'/includes/object-cache-backend-compat.php';
+}
+MAD4B_Object_Cache_Backend_Compat_V1::boot();
 // Original conservative cookie policy; preserve an existing early MU owner.
 if(!class_exists('MAD4B_Public_Cookie_Cache_Contract_V1',false)){
     require_once __DIR__.'/includes/public-cookie-cache-contract.php';

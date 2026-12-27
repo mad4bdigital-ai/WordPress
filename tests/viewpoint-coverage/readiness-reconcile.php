@@ -3,7 +3,7 @@ declare(strict_types=1);
 if(!defined('ABSPATH'))define('ABSPATH','/');
 if(!function_exists('add_filter')){function add_filter(...$unused):void{}}
 if(!function_exists('add_action')){function add_action(...$unused):void{}}
-require_once __DIR__.'/../../wp-content/mu-plugins/mad4b-tour-viewpoint-discovery-loop-v1.php';
+require_once __DIR__.'/../../wp-content/plugins/mad4b-platform/modules/content/mad4b-tour-viewpoint-discovery-loop-v1.php';
 $old=[
   ['source'=>'mad4b-tour-photo-quality','code'=>'media_viewpoint_grid_portrait_cover_risk','object_id'=>7],
   ['source'=>'mad4b-tour-photo-quality','code'=>'media_gallery_original_duplicate','object_id'=>7],

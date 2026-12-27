@@ -17,7 +17,7 @@ function check_rights($ok,$reason){
   if(!$ok){fwrite(STDERR,"FAIL: $reason\n");exit(1);}
   $GLOBALS['n']=($GLOBALS['n']??0)+1;
 }
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-media-attribution-registry.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/media/mad4b-media-attribution-registry.php';
 $hooks=$GLOBALS['registered_hooks'];
 check_rights(!isset($hooks['jet-engine/custom-content-types/update-item/media_rights']),
  'Pre-commit JetEngine hook must not purge cache before CCT persistence');

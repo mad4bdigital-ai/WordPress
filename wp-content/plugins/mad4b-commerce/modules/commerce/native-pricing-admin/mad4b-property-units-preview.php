@@ -7,7 +7,7 @@
 defined('ABSPATH') || exit;
 if (!function_exists('mad4b_units_preview_is_source')) {
 function mad4b_units_preview_is_source():bool {
- return untrailingslashit(home_url('/'))===home_url();
+ return class_exists('MAD4B_Site_Runtime_Context', false) && MAD4B_Site_Runtime_Context::matches_option_host('mad4b_units_preview_hosts', false);
 }
 function mad4b_units_preview_requested():bool {
  // A Unit Quick View iframe must never emit the enclosing Tour's QA
@@ -95,8 +95,7 @@ add_action('template_redirect',static function():void{
 add_action('wp_enqueue_scripts',static function():void{
  if(!mad4b_units_preview_is_source()||!is_singular('tours-and-activities')||
    (string)($_GET['mad4b_unit_quickview']??'')==='1')return;
- $path=__DIR__.'/mad4b-property-units-preview-assets/';
- $url=content_url('mu-plugins/mad4b-property-units-preview-assets/');
+ $l=__DIR__.'/mad4b-property-units-preview-assets/';$path=is_dir($l)?$l:((defined('WPMU_PLUGIN_DIR') ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins').'/mad4b-property-units-preview-assets/');$url=is_dir($l)?plugins_url('mad4b-property-units-preview-assets/',__FILE__):content_url('mu-plugins/mad4b-property-units-preview-assets/');
  wp_enqueue_style('mad4b-staging-property-units',$url.'preview.css',[],(string)filemtime($path.'preview.css'));
  wp_enqueue_script('mad4b-staging-property-units',$url.'preview.js',[],(string)filemtime($path.'preview.js'),true);
  if(mad4b_units_preview_requested()){

@@ -18,7 +18,7 @@ if (!function_exists('mad4b_company_critical_css_context')) {
         static $reviewed = null;
         if ($reviewed !== null) return $reviewed;
         $reviewed = [];
-        $file=WPMU_PLUGIN_DIR.'/company-critical-css-preset.json';
+        $file=is_readable(__DIR__.'/company-critical-css-preset.json')?__DIR__.'/company-critical-css-preset.json':(WPMU_PLUGIN_DIR.'/company-critical-css-preset.json');
         if (!is_readable($file)) return [];
         $cfg=json_decode((string)@file_get_contents($file),true);
         if (!is_array($cfg)

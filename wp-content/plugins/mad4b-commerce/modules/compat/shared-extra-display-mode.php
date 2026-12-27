@@ -26,8 +26,12 @@ if (!function_exists('mad4b_shared_extra_locale_value_v1')) {
  * Preserve that gate for all remaining Commerce operations below.
  */
 require_once __DIR__.'/tour-content-layout-control.php';
-if ((!defined('MAD4B_COMMERCE_RUNTIME_ENABLED') || MAD4B_COMMERCE_RUNTIME_ENABLED!==true)) return;
-require_once __DIR__.'/tour-rate-language-policy.php';
+$mad4b_commerce_runtime = defined('MAD4B_COMMERCE_RUNTIME_ENABLED') && MAD4B_COMMERCE_RUNTIME_ENABLED === true;
+$mad4b_presentation_runtime = defined('MAD4B_PRESENTATION_RUNTIME_ENABLED') && MAD4B_PRESENTATION_RUNTIME_ENABLED === true;
+if ($mad4b_commerce_runtime) {
+ require_once __DIR__.'/tour-rate-language-policy.php';
+}
+if (!$mad4b_commerce_runtime && !$mad4b_presentation_runtime) return;
 if(!function_exists('mad4b_shared_extra_tour_v1')){
  function mad4b_shared_extra_tour_v1():?WP_Post {
   $tour=function_exists('shared_presentation_primary_tour_post_v1')?shared_presentation_primary_tour_post_v1():null;

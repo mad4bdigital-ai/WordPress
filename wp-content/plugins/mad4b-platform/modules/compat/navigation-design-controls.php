@@ -61,6 +61,5 @@ add_action('elementor/element/container/section_layout_container/after_section_e
 });
 
 add_action('wp_enqueue_scripts',static function(){
- $file=WPMU_PLUGIN_DIR.'/navigation-design-controls.css';
- wp_enqueue_style('native-navigation-design-controls',plugins_url('navigation-design-controls.css',(WPMU_PLUGIN_DIR.'/navigation-design-controls.php')),[],(string)filemtime($file));
+ $l=__DIR__.'/navigation-design-controls.css';$file=is_file($l)?$l:(WPMU_PLUGIN_DIR.'/navigation-design-controls.css');$u=is_file($l)?plugins_url('navigation-design-controls.css',__FILE__):plugins_url('navigation-design-controls.css',(WPMU_PLUGIN_DIR.'/navigation-design-controls.php'));if(is_file($file))wp_enqueue_style('native-navigation-design-controls',$u,[],(string)filemtime($file));
 },100);

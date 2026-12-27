@@ -5,8 +5,8 @@ function is_wp_error($v){return $v instanceof WP_Error;}
 function add_filter(...$a){}
 function ck($v,$s){if(!$v)throw new RuntimeException($s);echo "PASS $s\n";}
 $prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-unified-media-apply.php';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-adapter.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-composite-media-adapter.php';
 $c=MAD4B_Universal_Media_Apply_V1::class;$m=new ReflectionMethod(MAD4B_Composite_Media_Adapter_V1::class,'actor');
 ck($c::signed_media_reviewer()->code==='mad4b_media_signed_host_required','missing signed provider denied');
 ck($m->invoke(null)->code==='mad4b_composite_signed_host_required','composite missing provider denied');

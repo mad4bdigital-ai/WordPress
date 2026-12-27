@@ -8,7 +8,7 @@ on:
       - 'ops/original318-signed-anchor-candidate-v82/**'
       - 'ops/host-v2-signed-identity-runtime-v1/**'
       - 'ops/original305-incident-reconciliation-v1/**'
-      - 'wp-content/mu-plugins/502-mad4b-production-identity-quickstart.php'
+      - 'wp-content/plugins/mad4b-platform/modules/infra/502-mad4b-production-identity-quickstart.php'
       - 'tests/mad4b-production-identity-quickstart-hermetic.php'
       - '.github/workflows/mad4b-company-reconcile-production-admission.yml'
   workflow_dispatch:
@@ -56,7 +56,7 @@ jobs:
       - name: Validate one-click Site Profile and all denial cases
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src php:${{ matrix.php }}-cli sh -euc '
-            php -l wp-content/mu-plugins/502-mad4b-production-identity-quickstart.php
+            php -l wp-content/plugins/mad4b-platform/modules/infra/502-mad4b-production-identity-quickstart.php
             php -l tests/mad4b-production-identity-quickstart-hermetic.php
             php tests/mad4b-production-identity-quickstart-hermetic.php
           '

@@ -191,12 +191,48 @@ function mad4b_tour_cost_mapped_selling_price_v1(int $tour_id, ?int $package_ter
     $dimensions['tour_type'] = $rule + ['price_after' => $selling];
    }
   }
-  $stack_mode = (string)($dim_opt['stack_mode'] ?? 'latest_sync_override');
-  $skip_pkg_stack = ($stack_mode === 'latest_sync_override' && is_array($dimensions['tour_type']));
-  if ($skip_pkg_stack && $package_term_id !== null && $package_term_id > 0) {
-   $dimensions['package_level'] = ['term_id' => $package_term_id, 'factor_percent' => 100.0, 'adjusted_amount' => $selling, 'overridden_by' => 'tour_type_latest_sync'];
+  // Unified single-source Package Level lookup: read canonical package_rules from mad4b_dynamic_dimension_markup_v1 first.
+  $pkg_rules_by_term = [];
+  if (!empty($dim_opt['package_rules']) && is_array($dim_opt['package_rules'])) {
+   foreach ($dim_opt['package_rules'] as $pr) {
+    $ptid = (int)($pr['term_id'] ?? 0);
+    $ppct = $pr['increase_percent'] ?? null;
+    if ($ptid > 0 && !empty($pr['enabled']) && is_numeric($ppct) && (float)$ppct >= 0 && (float)$ppct <= 300) {
+     $pkg_rules_by_term[$ptid] = (float)$ppct;
+    }
+   }
   }
-  if (!$skip_pkg_stack && function_exists('shared_product_package_level_preview')) {
+  if ($pkg_rules_by_term) {
+   $pkg_candidates = ($package_term_id !== null && $package_term_id > 0) ? [$package_term_id] : [];
+   if (!$pkg_candidates) {
+    global $wpdb;
+    $pkg_candidates = array_values(array_unique(array_map('intval', (array)$wpdb->get_col($wpdb->prepare(
+     "SELECT tt.term_id FROM {$wpdb->term_relationships} tr JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id=tt.term_taxonomy_id WHERE tr.object_id=%d AND tt.taxonomy='package_levels' ORDER BY tt.term_id",
+     $tour_id
+    )))));
+   }
+   $best_pkg = null;
+   foreach ($pkg_candidates as $pid) {
+    $inc = null;
+    if (isset($pkg_rules_by_term[$pid])) {
+     $inc = $pkg_rules_by_term[$pid];
+    } else {
+     $en_pid = apply_filters('wpml_object_id', $pid, 'package_levels', false, 'en');
+     if (is_numeric($en_pid) && isset($pkg_rules_by_term[(int)$en_pid])) {
+      $inc = $pkg_rules_by_term[(int)$en_pid];
+     }
+    }
+    if ($inc === null || $inc <= 0) continue;
+    $adj = round($selling * (1 + $inc / 100), 2);
+    if ($adj > 0 && ($best_pkg === null || $adj < $best_pkg['adjusted_amount'])) {
+     $best_pkg = ['term_id' => $pid, 'factor_percent' => round(100.0 + $inc, 4), 'adjusted_amount' => $adj];
+    }
+   }
+   if ($best_pkg !== null) {
+    $selling = $best_pkg['adjusted_amount'];
+    $dimensions['package_level'] = $best_pkg;
+   }
+  } elseif (function_exists('shared_product_package_level_preview')) {
    $pkg_candidates = [];
    if ($package_term_id !== null && $package_term_id > 0) {
     $pkg_candidates = [$package_term_id];
@@ -609,11 +645,11 @@ body.single-tours-and-activities .elementor-location-single .tour-price-inquiry:
 </style>
  <?php
 },45);
-add_action('wp_head',static function() use ($mad4b_public_price_owns_shortcode){
- if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
+add_action('wp_head',static function(){
+ if(is_admin())return;
  echo '<style id="lab-tour-price-card-contrast">.jet-listing-grid__item .etg-price-native,body.single-tours-and-activities .elementor-location-single .etg-price-native[data-price-surface="light"],.etg-price-native[data-price-surface="light"]{color:#294d6f}.jet-listing-grid__item .etg-price-native .etg-price-number,.etg-price-native[data-price-surface="light"] .etg-price-number{color:#225e91}.jet-listing-grid__item .etg-price-native .etg-price-code,.etg-price-native[data-price-surface="light"] .etg-price-code{color:#587188}.jet-listing-grid__item .etg-price-native .etg-price-icon,.etg-price-native[data-price-surface="light"] .etg-price-icon{color:#315e86}.jet-listing-grid__item .tour-price-inquiry{margin:0!important;color:#294d6f;font-size:13px;font-weight:600}.jet-listing-grid__item .tour-price-inquiry::before{background-color:#315e86}body.single-tours-and-activities .elementor-location-single .etg-price-native[data-price-surface="dark"],.etg-price-native[data-price-surface="dark"]{color:#edf5fc}.etg-price-native[data-price-surface="dark"] .etg-price-number{color:#fff}.etg-price-native[data-price-surface="dark"] .etg-price-code{color:#e2c18d}.etg-price-native[data-price-surface="dark"] .etg-price-icon{color:#d5ae75}</style>';
 },46);
-add_action('wp_footer',static function() use ($mad4b_public_price_owns_shortcode){
- if(is_admin()||!$mad4b_public_price_owns_shortcode())return;
+add_action('wp_footer',static function(){
+ if(is_admin())return;
  echo '<script id="lab-tour-price-dynamic-contrast">(function(){var t=null;function p(c){var m=/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i.exec(c||"");if(!m)return null;var a=m[4]===undefined?1:parseFloat(m[4]);return a<0.15?null:[+m[1],+m[2],+m[3]];}function s(el){var cur=el,rgb=null;while(cur&&cur.nodeType===1){rgb=p(getComputedStyle(cur).backgroundColor);if(rgb)break;cur=cur.parentElement;}if(!rgb)rgb=[255,255,255];var y=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000;var v=y>=150?"light":"dark";if(el.getAttribute("data-price-surface")!==v)el.setAttribute("data-price-surface",v);}function run(){document.querySelectorAll(".etg-price-native").forEach(s);}function sched(){if(t)return;t=setTimeout(function(){t=null;run();},60);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run,{once:true});}else{run();}window.addEventListener("load",run,{once:true});document.addEventListener("jet-filter-content-rendered",sched);if(typeof MutationObserver==="function"&&document.documentElement){new MutationObserver(sched).observe(document.documentElement,{childList:true,subtree:true});}})();</script>';
 },95);

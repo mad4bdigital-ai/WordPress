@@ -1,0 +1,139 @@
+/* Tours.dev: presentation-only skin for the native Property Units listing. */
+.elementor-element:has(.mad4b-property-units-disclosure) {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin-block-start:12px;
+  border:1px solid #e2e7e8;
+  border-radius:10px;
+  background:#fbfcfc;
+  overflow:hidden;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[hidden],
+.elementor-element:has(.mad4b-property-units-disclosure):not(:has(.jet-listing-grid__item)) {display:none!important}
+.mad4b-property-units-disclosure {width:100%;min-width:0;margin:0}
+.mad4b-property-units-summary {
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:12px 15px;background:#edf4f4;color:#0d4854;
+  font-weight:700;line-height:1.4;cursor:pointer;list-style:none;
+}
+.mad4b-property-units-summary::-webkit-details-marker {display:none}
+.mad4b-property-units-summary::after {content:"+";font-size:19px;font-weight:400}
+.mad4b-property-units-disclosure[open] .mad4b-property-units-summary::after {content:"−"}
+.mad4b-property-units-summary:focus-visible {outline:3px solid #e3ab23;outline-offset:-3px}
+.mad4b-property-units-count {font-size:12px;color:#567783;font-weight:500}
+.mad4b-property-units-body {padding:12px;min-width:0;overflow:hidden}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__items {max-width:100%}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__item {min-width:0}
+/* Unit cards have legacy nested price queries whose empty labels do not belong in Rate exploration. */
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-not-found {display:none!important}
+/* No duplicate booking CTA: Unit detail exploration only. */
+.elementor-element:has(.mad4b-property-units-disclosure) .elementor-widget-button {display:none!important}
+@media(max-width:767px){
+ .mad4b-property-units-summary{padding:10px 12px}
+ .mad4b-property-units-body{padding:8px 0 2px}
+}
+/* JetEngine Swiper inside Elementor nested accordion: stop min-content propagation. */
+.elementor-element:has(.mad4b-property-units-disclosure),
+.elementor-element:has(.mad4b-property-units-disclosure) .elementor-widget-jet-listing-grid,
+.elementor-element:has(.mad4b-property-units-disclosure) .elementor-widget-container,
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid,
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider {
+ width:100%!important; max-width:100%!important; min-width:0!important;
+ box-sizing:border-box;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider {overflow:hidden!important}
+.elementor-element:has(.mad4b-property-units-disclosure) .swiper-slide {min-width:0;max-width:100%}
+/* Keep original JetEngine navigation, but move it below the single Unit card. */
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid {
+ position:relative!important;
+ padding-bottom:42px!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider-icon {
+ top:auto!important;bottom:0!important;
+ width:34px!important;height:34px!important;
+ min-width:34px!important;max-width:34px!important;
+ margin:0!important;border-radius:50%!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider-icon.prev-arrow {
+ left:auto!important;right:44px!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider-icon.next-arrow {
+ left:auto!important;right:2px!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider-icon svg {
+ width:20px!important;height:20px!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure) .jet-listing-grid__slider-icon.swiper-button-disabled {
+ opacity:.35!important;pointer-events:none!important;
+}
+
+/* Unit action buttons remain inside the selected Property's native listing. */
+.mad4b-property-units-body .mad4b-unit-selection-status {
+ display:block;margin:7px 0 0;font-size:12px;line-height:1.4;color:#4a6d73;
+}
+.mad4b-property-units-body .mad4b-rate-unit-original-style.is-selected {
+ outline:2px solid var(--e-global-color-accent,#b68d52)!important;
+ outline-offset:-2px;
+}
+.mad4b-property-units-body .mad4b-rate-unit-original-style .elementor-widget-button {
+ position:relative;z-index:1;
+}
+
+/* Only the guarded Tour preview. The room section lives INSIDE the original
+ * Property option rather than as a second QA property card. */
+.jet-listing-dynamic-post-61070 .booking-choice-item:has(.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"]){
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ padding:12px!important;gap:0!important;
+ border:1px solid #dee5e7!important;border-radius:10px!important;
+ background:#fff!important;box-sizing:border-box!important;
+}
+.jet-listing-dynamic-post-61070 .booking-choice-item:has([data-mad4b-unit-preview="1"]) .elementor-widget-heading{
+ width:100%!important;min-width:0!important;flex:0 0 auto!important;
+ padding:0!important;margin:0!important;
+}
+.jet-listing-dynamic-post-61070 .booking-choice-item:has([data-mad4b-unit-preview="1"]) .elementor-widget-heading h5{
+ font-size:14px!important;line-height:1.4!important;font-weight:700!important;
+ color:var(--e-global-color-primary,#164a53)!important;
+ white-space:normal!important;overflow-wrap:anywhere;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"]{
+ display:block!important;width:100%!important;min-width:0!important;
+ max-width:100%!important;flex:0 0 auto!important;
+ border:0!important;border-top:1px solid #e6e9ec!important;
+ border-radius:0!important;margin:11px 0 0!important;
+ padding:10px 0 0!important;background:transparent!important;overflow:visible!important;
+ box-sizing:border-box!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-property-units-summary{
+ padding:9px 0!important;background:transparent!important;
+ border:0!important;color:var(--e-global-color-primary,#164a53)!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-property-units-count{
+ font-size:11px!important;color:var(--e-global-color-text,#567783)!important;
+ white-space:nowrap!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-cabin-preview-note{
+ order:2;margin:8px 0 0!important;font-size:11px!important;line-height:1.5!important;
+ color:var(--e-global-color-text,#60767a)!important;font-weight:400!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-property-units-body{
+ padding:6px 0 4px!important;width:100%!important;min-width:0!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-rate-unit-original-style{
+ max-width:100%!important;min-width:0!important;
+ border:1px solid #e4e9ec!important;border-radius:10px!important;
+ box-shadow:none!important;
+}
+.elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-rate-unit-original-style.is-selected{
+ border-color:var(--e-global-color-accent,#b68d52)!important;
+}
+@media(max-width:390px){
+ .jet-listing-dynamic-post-61070 .booking-choice-item:has([data-mad4b-unit-preview="1"]){
+  padding:8px!important;
+ }
+ .elementor-element:has(.mad4b-property-units-disclosure)[data-mad4b-unit-preview="1"] .mad4b-property-units-count{
+  font-size:10px!important;
+ }
+}

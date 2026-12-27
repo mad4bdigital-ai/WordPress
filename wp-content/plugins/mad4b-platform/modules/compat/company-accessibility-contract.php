@@ -37,7 +37,7 @@ add_filter('style_loader_src', $local_public_asset_scheme, 999);
 
 add_action('wp_enqueue_scripts', static function () {
     if (is_admin()) return;
-    $base = content_url('/mu-plugins/assets/');
+    $base = is_readable(__DIR__ . '/assets/accessibility-contract.css') ? plugins_url('assets/', __FILE__) : content_url('/mu-plugins/assets/');
     wp_enqueue_style('mad4b-local-a11y', $base . 'accessibility-contract.css', [], '20261028-a11y-12');
     wp_enqueue_script('mad4b-local-gallery-a11y', $base . 'accessibility-gallery.js', [], '20261028-a11y-12', true);
     wp_enqueue_script('mad4b-local-listing-a11y', $base . 'accessibility-listing.js', [], '20261031-a11y-layout-14', true);

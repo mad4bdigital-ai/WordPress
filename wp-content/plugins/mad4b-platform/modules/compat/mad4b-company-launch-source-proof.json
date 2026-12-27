@@ -1,0 +1,11 @@
+{
+  "contract": "mad4b.provisioning-source-proof.v1",
+  "source_site": "",
+  "release_id": "wplab-code-f5cfdb063c26060f1a26",
+  "source_sha256": "f5cfdb063c26060f1a264011e9356aa2f9fb2e745ce63df8bae9d0d982787270",
+  "file_count": 36223,
+  "code_only": true,
+  "staging_compatibility_review_complete": false,
+  "approved_for_new_tenant": false,
+  "github_dependency": false
+}

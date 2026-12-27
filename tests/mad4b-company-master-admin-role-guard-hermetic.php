@@ -20,7 +20,7 @@ function untrailingslashit($value){return rtrim($value,'/');}
 function wp_is_uuid($value){return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D',$value);}
 function get_role($name){return $name==='master_admin'?$GLOBALS['master']:null;}
 class MAD4B_SCP_Site_Profile { public static function status(){return $GLOBALS['site'];}}
-require dirname(__DIR__).'/wp-content/mu-plugins/501-mad4b-company-role-reduction-guard.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/501-mad4b-company-role-reduction-guard.php';
 $c='MAD4B_Company_Role_Reduction_Guard_V1';$passed=0;
 $assert=function($ok,$msg)use(&$passed){if(!$ok)throw new RuntimeException('FAIL '.$msg);$passed++;};
 $x=$c::enforce_denied_master_caps();

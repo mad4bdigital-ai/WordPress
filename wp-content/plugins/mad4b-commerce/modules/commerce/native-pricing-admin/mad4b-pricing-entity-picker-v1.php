@@ -93,10 +93,7 @@ final class MAD4B_Pricing_Entity_Picker_V1 {
             !in_array($page,['dynamic-pricing-controls',
                 'etg-dynamic-pricing-controls'],true))return;
         if(!wp_script_is('mad4b-jetengine-functional-modes','registered'))return;
-        $file=__DIR__.'/assets/mad4b-pricing-entity-picker-v1.js';
-        if(!is_readable($file))return;
-        wp_enqueue_script('mad4b-pricing-entity-picker-v1',
-            content_url('mu-plugins/assets/mad4b-pricing-entity-picker-v1.js'),
+        $l=__DIR__.'/assets/mad4b-pricing-entity-picker-v1.js';$file=is_readable($l)?$l:(WPMU_PLUGIN_DIR.'/assets/mad4b-pricing-entity-picker-v1.js');$u=is_readable($l)?plugins_url('assets/mad4b-pricing-entity-picker-v1.js',__FILE__):content_url('mu-plugins/assets/mad4b-pricing-entity-picker-v1.js');if(!is_readable($file))return;wp_enqueue_script('mad4b-pricing-entity-picker-v1',$u,
             ['mad4b-jetengine-functional-modes'],(string)filemtime($file),true);
         wp_add_inline_style('mad4b-jetengine-functional-modes', '
           .mad4b-native-entity-picker{margin:8px 0;padding:6px 9px;border:1px solid #dcdcde;border-radius:6px;background:#f9fafb;max-width:100%;box-sizing:border-box}
@@ -111,10 +108,7 @@ final class MAD4B_Pricing_Entity_Picker_V1 {
           .mad4b-native-picker-choice:hover,.mad4b-native-picker-choice:focus-visible{border-color:#2271b1;outline:2px solid #2271b1;outline-offset:1px}
           @media(max-width:600px){.mad4b-native-picker-results{grid-template-columns:1fr}.mad4b-native-entity-picker-panel>input[type=search]{width:100%}}
         ');
-        $conditionalFile=__DIR__.'/assets/mad4b-pricing-mode-conditional-v1.js';
-        if(is_readable($conditionalFile)){
-            wp_enqueue_script('mad4b-pricing-mode-conditional-v1',
-                content_url('mu-plugins/assets/mad4b-pricing-mode-conditional-v1.js'),
+        $cl=__DIR__.'/assets/mad4b-pricing-mode-conditional-v1.js';$conditionalFile=is_readable($cl)?$cl:(WPMU_PLUGIN_DIR.'/assets/mad4b-pricing-mode-conditional-v1.js');$cu=is_readable($cl)?plugins_url('assets/mad4b-pricing-mode-conditional-v1.js',__FILE__):content_url('mu-plugins/assets/mad4b-pricing-mode-conditional-v1.js');if(is_readable($conditionalFile)){wp_enqueue_script('mad4b-pricing-mode-conditional-v1',$cu,
                 ['mad4b-jetengine-functional-modes'],
                 (string)filemtime($conditionalFile),true);
             wp_add_inline_style('mad4b-jetengine-functional-modes', '

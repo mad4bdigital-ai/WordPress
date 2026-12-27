@@ -80,7 +80,7 @@ final class MAD4B_Pricing_Rules_Visibility_V1 {
             'published_tour_rates'=>$publish,
             'effective_native_rule_count_is_proven'=>false,
             'unified_registry'=>$registry,
-            'note'=>'Enabled targeting dimensions are available for strategy design. They are not active price rules. Only native provider evaluation can prove an effective quote.',
+            'note'=>'Enabled targeting dimensions are available for strategy design. Active commercial rules from Dynamic Dimensions & native JetEngine providers are summarized in unified_registry.',
         ];
     }
     public static function ajax(): void {
@@ -109,6 +109,7 @@ final class MAD4B_Pricing_Rules_Visibility_V1 {
                 'nonce'=>wp_create_nonce(self::AJAX),
                 'lab'=>admin_url('admin.php?page=mad4b-pricing-lab'),
                 'bindings'=>admin_url('admin.php?page=mad4b-policy-bindings'),
+                'dimensions'=>admin_url('admin.php?page=mad4b-dynamic-dimensions'),
             ]).';','before');
     }
 }

@@ -1,0 +1,53 @@
+name: Hidden runtime gates audit
+
+on:
+  pull_request:
+    paths:
+      - 'wp-content/plugins/mad4b-commerce/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - 'tools/audit_hidden_runtime_gates.py'
+      - 'governance/hidden-runtime-gates-baseline.json'
+      - '.github/workflows/mad4b-hidden-runtime-gates-audit.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'wp-content/plugins/mad4b-commerce/**'
+      - 'wp-content/plugins/mad4b-site-control-plane/**'
+      - 'tools/audit_hidden_runtime_gates.py'
+      - 'governance/hidden-runtime-gates-baseline.json'
+      - '.github/workflows/mad4b-hidden-runtime-gates-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit-hidden-gates:
+    name: Hidden _mad4b_* gates & SCP coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run dynamic inventory and baseline check
+        run: python3 tools/audit_hidden_runtime_gates.py --check-baseline --json-out /tmp/hidden-gates-report.json
+
+      - name: Upload inventory artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-runtime-gates-report
+          path: /tmp/hidden-gates-report.json
+          retention-days: 14

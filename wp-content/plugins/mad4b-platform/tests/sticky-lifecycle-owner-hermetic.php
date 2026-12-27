@@ -29,7 +29,7 @@ $GLOBALS['registrations']=[];
 $plugin=WP_PLUGIN_DIR.'/mad4b-platform';
 $module=$plugin.'/modules/presentation/elementor-sticky-lifecycle.php';
 fixture_write($module,file_get_contents($root.'/modules/presentation/elementor-sticky-lifecycle.php'));
-$bridge=$repo.'/wp-content/mu-plugins/407-mad4b-elementor-sticky-lifecycle-guard.php';
+$bridge=$repo.'/wp-content/plugins/mad4b-platform/modules/presentation/407-mad4b-elementor-sticky-lifecycle-guard.php';
 if($GLOBALS['mode']==='legacy'){
  require $repo.'/ops/site-runtime/tour-mobile-canonical-source-20261119/archive/407-mad4b-elementor-sticky-lifecycle-guard.php';
  $old=(new ReflectionFunction('mad4b_tour_sticky_guard_asset'))->getFileName();

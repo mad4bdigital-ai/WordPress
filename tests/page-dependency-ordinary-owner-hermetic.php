@@ -2,7 +2,7 @@
 /** Transitional packaging contract: legacy and ordinary owners must not diverge. */
 define('ABSPATH',__DIR__.'/');
 $root=dirname(__DIR__);
-$legacy=$root.'/wp-content/mu-plugins/mad4b-page-dependency-cache.php';
+$legacy=$root.'/wp-content/plugins/mad4b-platform/modules/presentation/mad4b-page-dependency-cache.php';
 $ordinary=$root.'/wp-content/plugins/mad4b-cache-lifecycle/includes/page-dependency-cache.php';
 $bootstrap=$root.'/wp-content/plugins/mad4b-cache-lifecycle/mad4b-cache-lifecycle.php';
 function pd_check($ok,$message){if(!$ok)throw new RuntimeException($message);}

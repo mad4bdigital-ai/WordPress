@@ -37,7 +37,7 @@ $meta=[
 'related_properties_id'=>[3], '_mad4b_guide_rate_inclusion_v1'=>['state'=>'review']]
 ];
 $order_meta=['_mad4b_trip_amendments_v1'=>[['id'=>'existing','kind'=>'transport','source_id'=>6,'label'=>'Existing line']]];
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-booking-operations-source-families-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php';
 $c='MAD4B_Booking_Operations_Source_Families_V1';
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 ck($c::search('',1) instanceof WP_Error,'unauthenticated catalog denied');

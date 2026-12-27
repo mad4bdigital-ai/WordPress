@@ -1,0 +1,1643 @@
+{
+  "schema": "mad4b.single-owner-module-map.v1",
+  "total_entries": 272,
+  "by_owner": {
+    "mad4b-commerce": 25,
+    "mad4b-platform": 222,
+    "mad4b-site-control-plane": 25
+  },
+  "entries": [
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/006-wayfa-pricing-product-admin.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/006-wayfa-pricing-product-admin.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/127-portable-tour-transport-visibility.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/127-portable-tour-transport-visibility.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/128-presentation-transport-context.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/128-presentation-transport-context.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/278-mad4b-trip-order-amendments-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/278-mad4b-trip-order-amendments-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/279-mad4b-trip-order-ui-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/279-mad4b-trip-order-ui-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/395-wayfa-js-dependency-order.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/395-wayfa-js-dependency-order.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/432-mad4b-rate-price-language-parity-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/432-mad4b-rate-price-language-parity-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/489-mad4b-booking-fulfillment-policy-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/489-mad4b-booking-fulfillment-policy-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/490-mad4b-unified-booking-fulfillment-v2.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/490-mad4b-unified-booking-fulfillment-v2.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-advance-checkout-ux.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-advance-checkout-ux.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-booking-operations-order-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-booking-operations-order-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-booking-operations-source-families-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-cruise-price-source-fallback-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-cruise-price-source-fallback-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-early-payment-benefits-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-early-payment-benefits-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-google-transport-routes-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-google-transport-routes-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-itinerary-transport-conditional-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-itinerary-transport-conditional-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-itinerary-transport-sourcing-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-itinerary-transport-sourcing-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-request-woocommerce-email-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-request-woocommerce-email-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-transport-gallery-integrity-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-transport-gallery-integrity-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-transport-pdf-central-alerts-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-transport-pdf-central-alerts-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-transport-pdf-route-fallback-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-transport-pdf-route-fallback-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-transport-request-party-context-v1.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-transport-request-party-context-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/mad4b-woocommerce-shop-visibility.php",
+      "canonical_path": "mad4b-commerce/modules/commerce/mad4b-woocommerce-shop-visibility.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/assets/mad4b-advance-checkout-ux.css",
+      "canonical_path": "mad4b-commerce/modules/commerce/assets/mad4b-advance-checkout-ux.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-commerce",
+      "current_path": "mad4b-commerce/modules/commerce/migrated-mu/assets/mad4b-early-payment-benefits-v1.css",
+      "canonical_path": "mad4b-commerce/modules/commerce/assets/mad4b-early-payment-benefits-v1.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/400-wayfa-above-fold-images.php",
+      "canonical_path": "mad4b-platform/modules/media/400-wayfa-above-fold-images.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/425-mad4b-uael-gallery-viewport-init.php",
+      "canonical_path": "mad4b-platform/modules/media/425-mad4b-uael-gallery-viewport-init.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-adaptive-media.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-adaptive-media.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-composite-media-adapter.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-composite-media-adapter.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-composite-media-patch.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-composite-media-patch.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-home-image-eligibility.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-home-image-eligibility.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-association-v1.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-association-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-attribution-registry.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-attribution-registry.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-incident-bridge.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-incident-bridge.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-library-discovery-v1.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-library-discovery-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-origin-integrity.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-origin-integrity.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-review-hierarchy.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-review-hierarchy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-media-rights-extraction-intake.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-media-rights-extraction-intake.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-responsive-media-on-demand-v1.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-responsive-media-on-demand-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-gallery-source-repair.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-gallery-source-repair.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-media-governed-apply.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-media-governed-apply.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-media-portrait-derivative.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-media-portrait-derivative.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-media-reconcile.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-media-reconcile.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-media-resolution-engine-v1.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-media-resolution-engine-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-tour-watermark-catalog.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-tour-watermark-catalog.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-unified-media-apply.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-unified-media-apply.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-universal-media-readiness.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-universal-media-readiness.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/mad4b-watermark-visual-fingerprint-v1.php",
+      "canonical_path": "mad4b-platform/modules/media/mad4b-watermark-visual-fingerprint-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/assets/mad4b-company-media-control.css",
+      "canonical_path": "mad4b-platform/modules/media/assets/mad4b-company-media-control.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/media/migrated-mu/assets/mad4b-company-media-control.js",
+      "canonical_path": "mad4b-platform/modules/media/assets/mad4b-company-media-control.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/004-wayfa-service-visibility-elementor.php",
+      "canonical_path": "mad4b-platform/modules/presentation/004-wayfa-service-visibility-elementor.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/215-mad4b-wpml-native-term-filter-lifecycle.php",
+      "canonical_path": "mad4b-platform/modules/presentation/215-mad4b-wpml-native-term-filter-lifecycle.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/356-wayfa-presentation-css.php",
+      "canonical_path": "mad4b-platform/modules/presentation/356-wayfa-presentation-css.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/360-wayfa-rankmath-primary-archives.php",
+      "canonical_path": "mad4b-platform/modules/presentation/360-wayfa-rankmath-primary-archives.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/387-mad4b-archive-filter-reconciler.php",
+      "canonical_path": "mad4b-platform/modules/presentation/387-mad4b-archive-filter-reconciler.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/391-wayfa-seo-hubs.php",
+      "canonical_path": "mad4b-platform/modules/presentation/391-wayfa-seo-hubs.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/401-wayfa-elementor-css-fingerprint.php",
+      "canonical_path": "mad4b-platform/modules/presentation/401-wayfa-elementor-css-fingerprint.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/402-wayfa-header-logo-delivery.php",
+      "canonical_path": "mad4b-platform/modules/presentation/402-wayfa-header-logo-delivery.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/404-wayfa-astra-scroll-raf.php",
+      "canonical_path": "mad4b-platform/modules/presentation/404-wayfa-astra-scroll-raf.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/407-mad4b-elementor-sticky-lifecycle-guard.php",
+      "canonical_path": "mad4b-platform/modules/presentation/407-mad4b-elementor-sticky-lifecycle-guard.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/416-mad4b-destination-cards.php",
+      "canonical_path": "mad4b-platform/modules/presentation/416-mad4b-destination-cards.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/417-mad4b-native-navigation-compat.php",
+      "canonical_path": "mad4b-platform/modules/presentation/417-mad4b-native-navigation-compat.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/419-mad4b-city-card-shape-policy.php",
+      "canonical_path": "mad4b-platform/modules/presentation/419-mad4b-city-card-shape-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/423-mad4b-private-mobile-css-family.php",
+      "canonical_path": "mad4b-platform/modules/presentation/423-mad4b-private-mobile-css-family.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/424-mad4b-private-html-css-bundler-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/424-mad4b-private-html-css-bundler-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/427-mad4b-public-archive-css-source-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/427-mad4b-public-archive-css-source-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/428-mad4b-public-destination-css-source-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/428-mad4b-public-destination-css-source-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/429-mad4b-css-wpcron-dispatch-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/429-mad4b-css-wpcron-dispatch-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/429-mad4b-signed-home-destination-card-cache-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/429-mad4b-signed-home-destination-card-cache-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/434-mad4b-jet-query-market-cache-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/434-mad4b-jet-query-market-cache-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/435-mad4b-source-verified-home-term-cards-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/435-mad4b-source-verified-home-term-cards-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/435-mad4b-wayfa-public-jet-term-response-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/435-mad4b-wayfa-public-jet-term-response-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/436-mad4b-private-session-critical-css-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/436-mad4b-private-session-critical-css-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/436-mad4b-scoped-layout-epoch-renewal-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/436-mad4b-scoped-layout-epoch-renewal-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/438-mad4b-adaptive-css-rum-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/438-mad4b-adaptive-css-rum-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/440-mad4b-elementor-css-unification-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/440-mad4b-elementor-css-unification-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/445-mad4b-below-fold-lazy-grids-skeleton.php",
+      "canonical_path": "mad4b-platform/modules/presentation/445-mad4b-below-fold-lazy-grids-skeleton.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/449-mad4b-native-nav-fragment-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/449-mad4b-native-nav-fragment-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/452-mad4b-jetengine-term-css-isolation.php",
+      "canonical_path": "mad4b-platform/modules/presentation/452-mad4b-jetengine-term-css-isolation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-css-demand-gate.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-css-demand-gate.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-destination-card-readiness.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-destination-card-readiness.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-elementor-display-conditions-gate.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-elementor-display-conditions-gate.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-elementor-widget-css-integrity-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-elementor-widget-css-integrity-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-extra-feature-carousel-contract-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-extra-feature-carousel-contract-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-general-public-page-origin-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-general-public-page-origin-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-home-first-screen.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-home-first-screen.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-home-seo-translation-priority.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-home-seo-translation-priority.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-home-tours-only-filter.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-home-tours-only-filter.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-host-performance-readback.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-host-performance-readback.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-jetblog-mobile-lazy-canary.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-jetblog-mobile-lazy-canary.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-css-async-inline.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-mobile-css-async-inline.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-css-combine-canary.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-mobile-css-combine-canary.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-mobile-external-css-async.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-mobile-external-css-async.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-native-page-modes.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-native-page-modes.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-navigation-lazy-listings.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-navigation-lazy-listings.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-page-dependency-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-page-dependency-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-render-query-governor.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-render-query-governor.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-scenic-card-modes-v1.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-scenic-card-modes-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-secondary-listing-lazy.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-secondary-listing-lazy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-tour-optional-sections-lazy.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-tour-optional-sections-lazy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/mad4b-wayfa-public-html-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/mad4b-wayfa-public-html-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/wayfa-home-attraction-card-cache.php",
+      "canonical_path": "mad4b-platform/modules/presentation/wayfa-home-attraction-card-cache.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-navigation-lazy-listings.js",
+      "canonical_path": "mad4b-platform/modules/presentation/assets/mad4b-navigation-lazy-listings.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-navigation-signed-lazy-listings.20261106.js",
+      "canonical_path": "mad4b-platform/modules/presentation/assets/mad4b-navigation-signed-lazy-listings.20261106.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/assets/mad4b-secondary-inner-native-v1.js",
+      "canonical_path": "mad4b-platform/modules/presentation/assets/mad4b-secondary-inner-native-v1.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-header-controls.css",
+      "canonical_path": "mad4b-platform/modules/presentation/assets/wayfa-header-controls.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/presentation/migrated-mu/assets/wayfa-seo-hubs.css",
+      "canonical_path": "mad4b-platform/modules/presentation/assets/wayfa-seo-hubs.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/001-wayfa-wpml-language-policy.php",
+      "canonical_path": "mad4b-platform/modules/content/001-wayfa-wpml-language-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/015-mad4b-company-content-hub-overview-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/015-mad4b-company-content-hub-overview-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/016-mad4b-company-content-job-draft-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/016-mad4b-company-content-job-draft-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/126-primary-tour-query-context.php",
+      "canonical_path": "mad4b-platform/modules/content/126-primary-tour-query-context.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/357-wayfa-options-source-bridge.php",
+      "canonical_path": "mad4b-platform/modules/content/357-wayfa-options-source-bridge.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/358-wayfa-rankmath-wpml-blog-fields.php",
+      "canonical_path": "mad4b-platform/modules/content/358-wayfa-rankmath-wpml-blog-fields.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/403-wayfa-tour-first-paint.php",
+      "canonical_path": "mad4b-platform/modules/content/403-wayfa-tour-first-paint.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/420-mad4b-wpml-first-paint-auto-coverage.php",
+      "canonical_path": "mad4b-platform/modules/content/420-mad4b-wpml-first-paint-auto-coverage.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/424-mad4b-translation-campaign-hold.php",
+      "canonical_path": "mad4b-platform/modules/content/424-mad4b-translation-campaign-hold.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/453-mad4b-compiled-tour-family-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/453-mad4b-compiled-tour-family-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/532-mad4b-release-source-admission.php",
+      "canonical_path": "mad4b-platform/modules/content/532-mad4b-release-source-admission.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/992-mad4b-source-tour-materialize-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/992-mad4b-source-tour-materialize-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/993-mad4b-scraping-source-profiles-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/993-mad4b-scraping-source-profiles-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/994-mad4b-tour-archetype-property-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/994-mad4b-tour-archetype-property-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/995-mad4b-tour-archetype-registry-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/995-mad4b-tour-archetype-registry-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-central-help-center-import-route-guard.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-central-help-center-import-route-guard.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-company-exact-resource-evidence-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-company-exact-resource-evidence-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-destination-contents-widget.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-destination-contents-widget.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-source-preflight-ui.js",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-source-preflight-ui.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-tour-cruise-property-field-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-tour-cruise-property-field-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-tour-destination-structured-data.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-tour-destination-structured-data.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-tour-share-dropbar-first-paint.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-tour-share-dropbar-first-paint.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-tour-viewpoint-discovery-loop-v1.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-tour-viewpoint-discovery-loop-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/content/migrated-mu/mad4b-wpml-attachment-family-readback.php",
+      "canonical_path": "mad4b-platform/modules/content/mad4b-wpml-attachment-family-readback.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/00-0-mad4b-runtime-router.php",
+      "canonical_path": "mad4b-platform/modules/infra/00-0-mad4b-runtime-router.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/000-mad4b-dfsb-edge-attested.php",
+      "canonical_path": "mad4b-platform/modules/infra/000-mad4b-dfsb-edge-attested.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/000-mad4b-native-mail.php",
+      "canonical_path": "mad4b-platform/modules/infra/000-mad4b-native-mail.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/000-mad4b-redis-flush-provenance.php",
+      "canonical_path": "mad4b-platform/modules/infra/000-mad4b-redis-flush-provenance.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/000-mad4b-visitor-state-fast-bootstrap.php",
+      "canonical_path": "mad4b-platform/modules/infra/000-mad4b-visitor-state-fast-bootstrap.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/000-mad4b-wayfa-disable-document-speculation.php",
+      "canonical_path": "mad4b-platform/modules/infra/000-mad4b-wayfa-disable-document-speculation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/001-mad4b-service-tenant-boundary-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/001-mad4b-service-tenant-boundary-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/002-wayfa-dynamic-page-options.php",
+      "canonical_path": "mad4b-platform/modules/infra/002-wayfa-dynamic-page-options.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/003-wayfa-service-channel-policy.php",
+      "canonical_path": "mad4b-platform/modules/infra/003-wayfa-service-channel-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/005-wayfa-destination-activation.php",
+      "canonical_path": "mad4b-platform/modules/infra/005-wayfa-destination-activation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/009-mad4b-company-workspaces-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/009-mad4b-company-workspaces-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/010-mad4b-company-scoped-staff-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/010-mad4b-company-scoped-staff-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/012-mad4b-admin-surface-registry-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/012-mad4b-admin-surface-registry-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/014-mad4b-fluent-forms-scoped-menus-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/014-mad4b-fluent-forms-scoped-menus-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/020-mad4b-company-country-operating-scope-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/020-mad4b-company-country-operating-scope-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/041-mad4b-company-home-sections-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/041-mad4b-company-home-sections-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/090-wayfa-presentation-service-policy.php",
+      "canonical_path": "mad4b-platform/modules/infra/090-wayfa-presentation-service-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/091-mad4b-shortcode-presentation-compat.php",
+      "canonical_path": "mad4b-platform/modules/infra/091-mad4b-shortcode-presentation-compat.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/091-wayfa-shortcode-presentation.php",
+      "canonical_path": "mad4b-platform/modules/infra/091-wayfa-shortcode-presentation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/092-wayfa-home-destinations-fallback.php",
+      "canonical_path": "mad4b-platform/modules/infra/092-wayfa-home-destinations-fallback.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/146-mad4b-settings-alignment.php",
+      "canonical_path": "mad4b-platform/modules/infra/146-mad4b-settings-alignment.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/179-wayfa-program-select-scope.php",
+      "canonical_path": "mad4b-platform/modules/infra/179-wayfa-program-select-scope.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/275-mad4b-native-scheduling-runtime.php",
+      "canonical_path": "mad4b-platform/modules/infra/275-mad4b-native-scheduling-runtime.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/276-mad4b-native-signed-schedule-bridge.php",
+      "canonical_path": "mad4b-platform/modules/infra/276-mad4b-native-signed-schedule-bridge.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/316-mad4b-company-hostinger-cdn-operations.php",
+      "canonical_path": "mad4b-platform/modules/infra/316-mad4b-company-hostinger-cdn-operations.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/318-mad4b-central-remote-adaptive-intake.php",
+      "canonical_path": "mad4b-platform/modules/infra/318-mad4b-central-remote-adaptive-intake.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/319-mad4b-fleet-adaptive-intake.php",
+      "canonical_path": "mad4b-platform/modules/infra/319-mad4b-fleet-adaptive-intake.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/321-mad4b-central-preferred-route.php",
+      "canonical_path": "mad4b-platform/modules/infra/321-mad4b-central-preferred-route.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/354-company-location-term-tools.php",
+      "canonical_path": "mad4b-platform/modules/infra/354-company-location-term-tools.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/356-mad4b-brand-pattern-library.php",
+      "canonical_path": "mad4b-platform/modules/infra/356-mad4b-brand-pattern-library.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/359-wayfa-about-design.php",
+      "canonical_path": "mad4b-platform/modules/infra/359-wayfa-about-design.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/388-mad4b-live-semantic-discovery.php",
+      "canonical_path": "mad4b-platform/modules/infra/388-mad4b-live-semantic-discovery.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/391-jetengine-carousel-unique-slides.php",
+      "canonical_path": "mad4b-platform/modules/infra/391-jetengine-carousel-unique-slides.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/392-wayfa-mobile-language-destinations.php",
+      "canonical_path": "mad4b-platform/modules/infra/392-wayfa-mobile-language-destinations.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/393-wayfa-dynamic-visibility.php",
+      "canonical_path": "mad4b-platform/modules/infra/393-wayfa-dynamic-visibility.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/394-wayfa-brand-why-us-svg.php",
+      "canonical_path": "mad4b-platform/modules/infra/394-wayfa-brand-why-us-svg.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/398-wayfa-no-quic-runtime.php",
+      "canonical_path": "mad4b-platform/modules/infra/398-wayfa-no-quic-runtime.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/399-wayfa-local-webp-batch.php",
+      "canonical_path": "mad4b-platform/modules/infra/399-wayfa-local-webp-batch.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/407-mad4b-lsc-asset-coherence.php",
+      "canonical_path": "mad4b-platform/modules/infra/407-mad4b-lsc-asset-coherence.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/410-mad4b-original318-v3-readback.php",
+      "canonical_path": "mad4b-platform/modules/infra/410-mad4b-original318-v3-readback.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/410-mad4b-recovery-brand-export.php",
+      "canonical_path": "mad4b-platform/modules/infra/410-mad4b-recovery-brand-export.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/417-mad4b-public-cookie-contract.php",
+      "canonical_path": "mad4b-platform/modules/infra/417-mad4b-public-cookie-contract.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/418-mad4b-backup-option-autoload.php",
+      "canonical_path": "mad4b-platform/modules/infra/418-mad4b-backup-option-autoload.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/419-mad4b-wayfa-destination-unified-presentation.php",
+      "canonical_path": "mad4b-platform/modules/infra/419-mad4b-wayfa-destination-unified-presentation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/426-mad4b-contact-form-delivery.php",
+      "canonical_path": "mad4b-platform/modules/infra/426-mad4b-contact-form-delivery.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/427-mad4b-admin-notification-recipients.php",
+      "canonical_path": "mad4b-platform/modules/infra/427-mad4b-admin-notification-recipients.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/429-mad4b-company-mail-readiness.php",
+      "canonical_path": "mad4b-platform/modules/infra/429-mad4b-company-mail-readiness.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/431-mad4b-contact-premium-fields.php",
+      "canonical_path": "mad4b-platform/modules/infra/431-mad4b-contact-premium-fields.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/431-mad4b-wayfa-private-signed-home-fastcgi.php",
+      "canonical_path": "mad4b-platform/modules/infra/431-mad4b-wayfa-private-signed-home-fastcgi.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/433-mad4b-cart-island-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/433-mad4b-cart-island-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/446-mad4b-dropdown-ux-parity.php",
+      "canonical_path": "mad4b-platform/modules/infra/446-mad4b-dropdown-ux-parity.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/447-mad4b-navigation-native-ssr-guard.php",
+      "canonical_path": "mad4b-platform/modules/infra/447-mad4b-navigation-native-ssr-guard.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/454-mad4b-mixed-family-public-islands.php",
+      "canonical_path": "mad4b-platform/modules/infra/454-mad4b-mixed-family-public-islands.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/455-mad4b-auto-public-family-certifier.php",
+      "canonical_path": "mad4b-platform/modules/infra/455-mad4b-auto-public-family-certifier.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/456-mad4b-auto-family-recertification.php",
+      "canonical_path": "mad4b-platform/modules/infra/456-mad4b-auto-family-recertification.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/480-mad4b-shared-last-minute.php",
+      "canonical_path": "mad4b-platform/modules/infra/480-mad4b-shared-last-minute.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/481-mad4b-travel-date-presentation.php",
+      "canonical_path": "mad4b-platform/modules/infra/481-mad4b-travel-date-presentation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/502-mad4b-production-identity-quickstart.php",
+      "canonical_path": "mad4b-platform/modules/infra/502-mad4b-production-identity-quickstart.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/505-mad4b-central-native-host-identity.php",
+      "canonical_path": "mad4b-platform/modules/infra/505-mad4b-central-native-host-identity.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/529-mad4b-unified-execution-plan.php",
+      "canonical_path": "mad4b-platform/modules/infra/529-mad4b-unified-execution-plan.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/530-mad4b-scoped-build-verification.php",
+      "canonical_path": "mad4b-platform/modules/infra/530-mad4b-scoped-build-verification.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/class-mad4b-original318-host-v3-reader.php",
+      "canonical_path": "mad4b-platform/modules/infra/class-mad4b-original318-host-v3-reader.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/company-settings-navigator.php",
+      "canonical_path": "mad4b-platform/modules/infra/company-settings-navigator.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-ai-grant-rest-review.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-ai-grant-rest-review.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-browser-journey-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-browser-journey-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-checkout-wp-deps-exclusions.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-checkout-wp-deps-exclusions.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-company-browser-html-policy.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-company-browser-html-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-company-email-experience-bridge-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-company-email-experience-bridge-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-company-legal-documents.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-company-legal-documents.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-company-policy-intelligence-v2.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-company-policy-intelligence-v2.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-company-reconcile-target-evidence-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-company-reconcile-target-evidence-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-configuration-fleet.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-configuration-fleet.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-configuration-notice-revalidation.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-configuration-notice-revalidation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-cruise-program-composer-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-cruise-program-composer-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-cruise-program-resolver-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-cruise-program-resolver-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-destination-term-alerts.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-destination-term-alerts.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-destination-term-save-preflight.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-destination-term-save-preflight.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-extra-quick-preview-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-fluent-smtp-sandbox-validator.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-fluent-smtp-sandbox-validator.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-google-things-to-do-readiness.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-google-things-to-do-readiness.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-guide-bulk-classification-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-guide-bulk-classification-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-guide-governed-automation-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-guide-governed-automation-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-guide-jetengine-inner-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-guide-jetengine-inner-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-home-reviews-native-visibility.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-home-reviews-native-visibility.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-jet-editor-draft-selector-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-jet-editor-draft-selector-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-jetengine-workspace-shell-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-jetengine-workspace-shell-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-jetsearch-chosen-semantics.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-jetsearch-chosen-semantics.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-legacy-attachment-lookup-memo.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-legacy-attachment-lookup-memo.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-meta-catalog-adapter.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-meta-catalog-adapter.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-network-dependency-policy.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-network-dependency-policy.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-nile-program-first-editor-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-nile-program-first-editor-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-operational-services-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-operational-services-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-options-live-readback-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-options-live-readback-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-pdf-vehicle-capacity-policy-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-pdf-vehicle-capacity-policy-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-property-cruise-runs-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-property-cruise-runs-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-safe-public-html-purge-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-safe-public-html-purge-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-service-activation-live-readback-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-service-activation-live-readback-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-service-public-entry-guard-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-service-public-entry-guard-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-site-local-cron-runtime-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-site-local-cron-runtime-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-small-static-home-styles.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-small-static-home-styles.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-structural-first-paint.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-structural-first-paint.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-taxonomy-ancestor-closure-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-taxonomy-ancestor-closure-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-tenant-presentation-adapter-loader-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-tenant-presentation-adapter-loader-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-tour60623-operations-board-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-tour60623-operations-board-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-wayfa-public-cookie-vary.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-wayfa-public-cookie-vary.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-wp-all-data-exchange-addon-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-wp-all-data-exchange-addon-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/mad4b-wp-cron-callback-observer-v1.php",
+      "canonical_path": "mad4b-platform/modules/infra/mad4b-wp-cron-callback-observer-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/mad4b-browser-journey-v1.js",
+      "canonical_path": "mad4b-platform/modules/infra/assets/mad4b-browser-journey-v1.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/mad4b-company-legal.css",
+      "canonical_path": "mad4b-platform/modules/infra/assets/mad4b-company-legal.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/mad4b-guide-bulk-v1.js",
+      "canonical_path": "mad4b-platform/modules/infra/assets/mad4b-guide-bulk-v1.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/mad4b-shared-travel-date-v1.css",
+      "canonical_path": "mad4b-platform/modules/infra/assets/mad4b-shared-travel-date-v1.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/mad4b-shared-travel-date-v1.js",
+      "canonical_path": "mad4b-platform/modules/infra/assets/mad4b-shared-travel-date-v1.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/wayfa-about-v2.css",
+      "canonical_path": "mad4b-platform/modules/infra/assets/wayfa-about-v2.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/assets/wayfa-brand-why-us-svg.css",
+      "canonical_path": "mad4b-platform/modules/infra/assets/wayfa-brand-why-us-svg.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/company-settings-navigator/panel.css",
+      "canonical_path": "mad4b-platform/modules/infra/company-settings-navigator/panel.css",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-platform",
+      "current_path": "mad4b-platform/modules/infra/migrated-mu/company-settings-navigator/panel.js",
+      "canonical_path": "mad4b-platform/modules/infra/company-settings-navigator/panel.js",
+      "type": "asset"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/00-mad4b-oauth-private-key-path.php",
+      "canonical_path": "mad4b-site-control-plane/includes/00-mad4b-oauth-private-key-path.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/000-mad4b-chatgpt-root-oauth-compat.php",
+      "canonical_path": "mad4b-site-control-plane/includes/000-mad4b-chatgpt-root-oauth-compat.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/322-mad4b-optional-company-authorization-center.php",
+      "canonical_path": "mad4b-site-control-plane/includes/322-mad4b-optional-company-authorization-center.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/393-mad4b-host-authority-owner-console.php",
+      "canonical_path": "mad4b-site-control-plane/includes/393-mad4b-host-authority-owner-console.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/396-wayfa-first-paint-controls.php",
+      "canonical_path": "mad4b-site-control-plane/includes/396-wayfa-first-paint-controls.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/420-mad4b-host-v3-owner-console.php",
+      "canonical_path": "mad4b-site-control-plane/includes/420-mad4b-host-v3-owner-console.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/423-mad4b-translation-execution-governance.php",
+      "canonical_path": "mad4b-site-control-plane/includes/423-mad4b-translation-execution-governance.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/501-mad4b-company-role-reduction-guard.php",
+      "canonical_path": "mad4b-site-control-plane/includes/501-mad4b-company-role-reduction-guard.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-company-adaptive-controls.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-company-adaptive-controls.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-company-credential-manager.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-company-credential-manager.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-company-credential-received.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-company-credential-received.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-company-executor-time-cas-v1.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-company-executor-time-cas-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-configuration-jobs.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-configuration-jobs.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-credential-provider-adapters.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-credential-provider-adapters.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-gtm-consent-governance.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-gtm-consent-governance.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-jetsearch-accessible-labels.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-jetsearch-accessible-labels.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-licensed-term-media-apply-v1.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-licensed-term-media-apply-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-mcp-entity-labels-v1.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-mcp-entity-labels-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-plugin-license-provider-adapters.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-plugin-license-provider-adapters.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-plugin-native-license-activation.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-plugin-native-license-activation.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-secure-credential-envelope.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-secure-credential-envelope.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-story-observability.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-story-observability.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-tour-leader-itinerary-audit-v1.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-tour-leader-itinerary-audit-v1.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/mad4b-z-company-media-mcp.php",
+      "canonical_path": "mad4b-site-control-plane/includes/mad4b-z-company-media-mcp.php",
+      "type": "module"
+    },
+    {
+      "owner": "mad4b-site-control-plane",
+      "current_path": "mad4b-site-control-plane/includes/migrated-mu/assets/mad4b-tour-story-gallery.css",
+      "canonical_path": "mad4b-site-control-plane/includes/assets/mad4b-tour-story-gallery.css",
+      "type": "asset"
+    }
+  ]
+}

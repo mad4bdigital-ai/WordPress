@@ -9,8 +9,7 @@ add_action('wp_enqueue_scripts',static function(){
     $expected=[];
     foreach($context['facets']as$taxonomy=>$slugs)foreach((array)$slugs as$slug)$expected[]=['taxonomy'=>$taxonomy,'slug'=>$slug];
     $contract=shared_presentation_catalog_contract_v1();
-    $handle='catalog-native-filter-state';$file=WPMU_PLUGIN_DIR.'/assets/catalog-native-filter-state.js';
-    wp_enqueue_script($handle,content_url('/mu-plugins/assets/catalog-native-filter-state.js'),['jquery'],(string)filemtime($file),true);
+    $handle='catalog-native-filter-state';$l=__DIR__.'/assets/catalog-native-filter-state.js';$file=is_file($l)?$l:(WPMU_PLUGIN_DIR.'/assets/catalog-native-filter-state.js');$u=is_file($l)?plugins_url('assets/catalog-native-filter-state.js',__FILE__):content_url('/mu-plugins/assets/catalog-native-filter-state.js');if(is_file($file))wp_enqueue_script($handle,$u,['jquery'],(string)filemtime($file),true);
     wp_add_inline_script($handle,'window.CatalogNativeFilterState='.wp_json_encode(['provider'=>$contract['provider'],'expected'=>$expected]).';','before');
 },90);
 // Diagnostic preview panels must not become storefront content when moving environments.

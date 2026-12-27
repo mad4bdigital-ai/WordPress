@@ -1,8 +1,15 @@
 /* MAD4B Unified Date V1: Flatpickr, JetSearch/JetSmartFilters and Fluent Forms bridges. */
 (() => {
   'use strict';
+  function _mad4bUnifiedDateBoot(attempt) {
+  if (window.__mad4bUnifiedDateBooted) return;
   const cfg = window.MAD4BUnifiedDateV1;
-  if (!cfg || typeof window.flatpickr !== 'function') return;
+  if (!cfg) return;
+  if (typeof window.flatpickr !== 'function') {
+    if (attempt < 50) { setTimeout(() => _mad4bUnifiedDateBoot(attempt + 1), 100); }
+    return;
+  }
+  window.__mad4bUnifiedDateBooted = true;
   const current = cfg.request?.status === 'valid' ? cfg.request : {};
   const state = {mode: current.mode === 'fixed' ? 'fixed' : 'flex', from: current.from || '', to: current.to || ''};
   const instances = [];
@@ -156,7 +163,7 @@
   function rewriteContextLinks(){
     const selectedCurrency=new URL(location.href).searchParams.get('wcmlc')
       ||[...document.querySelectorAll('select.pricing-currency-select')]
-        .find(el=>!!el.getClientRects().length)?.value;
+        .find(el=>!el.hidden&&!el.disabled&&(!el.closest||!el.closest('[hidden]')))?.value;
     document.querySelectorAll('a.wpml-ls-link, a.wpml-ls-item-toggle').forEach(anchor=>{
       const href=anchor.getAttribute('href');
       if(!href||href.startsWith('#'))return;
@@ -1299,4 +1306,11 @@
     pending=true;
     setTimeout(()=>{pending=false;mount();},120);
   }).observe(document.documentElement,{childList:true,subtree:true});
+  }
+  if (typeof window.flatpickr === 'function') _mad4bUnifiedDateBoot(0);
+  else {
+    document.addEventListener('DOMContentLoaded', () => _mad4bUnifiedDateBoot(0), {once:true});
+    window.addEventListener('load', () => { if (!document.querySelector('.mad4b-ud-mounted')) _mad4bUnifiedDateBoot(0); }, {once:true});
+    _mad4bUnifiedDateBoot(0);
+  }
 })();

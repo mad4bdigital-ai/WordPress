@@ -21,7 +21,7 @@ add_filter('style_loader_tag', static function ($tag, $handle) {
     // Some asset optimizers strip the WordPress ?ver= parameter. Restore a
     // site-local filemtime key after style URL processing so browser cache
     // revalidation is deterministic on each future header CSS change.
-    $css_path = WPMU_PLUGIN_DIR . '/assets/header-context-controls.css';
+    $css_path = is_file(__DIR__ . '/assets/header-context-controls.css') ? __DIR__ . '/assets/header-context-controls.css' : WPMU_PLUGIN_DIR . '/assets/header-context-controls.css';
     if (is_file($css_path)) {
         $stamp = (int) filemtime($css_path);
         $tag = preg_replace('~(header-context-controls\.css)(?=[\x22\x27\s>])~', '$1?mad4b_asset_v=' . $stamp, $tag, 1) ?: $tag;

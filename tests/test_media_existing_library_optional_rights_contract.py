@@ -1,8 +1,8 @@
 """Original media workflow: missing license details may not block existing WP images."""
 from pathlib import Path
 R=Path(__file__).resolve().parents[1]
-rights=(R/'wp-content/mu-plugins/mad4b-media-rights-extraction-intake.php').read_text()
-common=(R/'wp-content/mu-plugins/mad4b-unified-media-apply.php').read_text()
+rights=(R/'wp-content/plugins/mad4b-platform/modules/media/mad4b-media-rights-extraction-intake.php').read_text()
+common=(R/'wp-content/plugins/mad4b-platform/modules/media/mad4b-unified-media-apply.php').read_text()
 assert 'public static function existing_library_publication_policy(' in rights
 assert "'metadata_pending_nonblocking'" in rights
 assert "'published_credit_verified'" in rights

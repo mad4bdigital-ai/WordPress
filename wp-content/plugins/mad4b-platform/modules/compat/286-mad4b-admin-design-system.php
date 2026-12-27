@@ -51,8 +51,7 @@ final class MAD4B_Staging_Admin_Design {
     }
     public static function enqueue(): void {
         if (!self::allowed()) return;
-        $root = WPMU_PLUGIN_DIR . '/mad4b-admin-design-assets/';
-        $base = content_url('mu-plugins/mad4b-admin-design-assets/');
+        $l = __DIR__ . '/mad4b-admin-design-assets/';$root = is_dir($l) ? $l : (WPMU_PLUGIN_DIR . '/mad4b-admin-design-assets/');$base = is_dir($l) ? plugins_url('mad4b-admin-design-assets/', __FILE__) : content_url('mu-plugins/mad4b-admin-design-assets/');
         $scheme = (string)wp_parse_url(home_url('/'), PHP_URL_SCHEME);
         foreach (array('css','js') as $extension) {
             $name = 'admin-design.' . $extension;

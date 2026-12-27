@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.25.0
+ * Version: 1.31.2
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.25.0';
+        public const VERSION = '1.31.2';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -17,6 +17,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
         public const MICRO_CSS_OPTION = 'mad4b_perf_micro_css_inline_v1';
         public const JQUERY_FOOTER_OPTION = 'mad4b_perf_jquery_footer_v1';
         public const BELOW_FOLD_POST_CSS_OPTION = 'mad4b_perf_defer_below_fold_post_css_v1';
+        public const BG_WEBP_OPTION = 'mad4b_perf_inline_bg_webp_v1';
+        public const JET_SEARCH_DEFER_OPTION = 'mad4b_perf_defer_jet_search_css_v1';
+        public const LITESPEED_FIRST_OPTION = 'mad4b_perf_litespeed_first_v1';
+        private static bool $lsc_buffer_done = false;
 
         private static function is_localized_front_page(): bool {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
@@ -117,7 +121,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $protected = [
                 'jquery', 'jquery-core', 'jquery-migrate',
                 'wp-hooks', 'wp-i18n', 'underscore', 'underscore-js',
-                'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend',
+                'elementor-webpack-runtime', 'elementor-frontend-modules', 'elementor-frontend', 'jet-engine-frontend',
                 'astra-theme-js',
             ];
             if (in_array($h, $protected, true)) {
@@ -144,10 +148,17 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             // Safe semantic non-layout plugin/UI/attribution/bridge/footer/accessibility scripts
-            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings|jet-engine-frontend)/i', $h . ' ' . $tag)) {
+            if (preg_match('/(sourcebuster|order-attribution|attribution|flatpickr|fluentform|fluent-form|accessibility-|footer|popup|notification|nationality|accommodation|recipe|dfsb-|archive-editorial|unified-date|container-dynamic|site-shell|chosen|jet-blog|jet-menu|jet-woo|wpml-legacy|wcml|mad4b-navigation-lazy-listings)/i', $h . ' ' . $tag)) {
                 return true;
             }
             return false;
+        }
+
+        public static function sync_pro_elements_handlers_defer(string $tag, string $handle): string {
+            if ($handle === 'pro-elements-handlers' && stripos($tag, 'src=') !== false && !preg_match('/\s(defer|async)\b/i', $tag)) {
+                return (string) preg_replace('/<script\b/i', '<script defer', $tag, 1);
+            }
+            return $tag;
         }
 
         public static function add_defer_to_non_critical_scripts(string $tag, string $handle): string {
@@ -194,10 +205,10 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 && !(function_exists('is_account_page') && is_account_page());
             $protected = [
                 'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                'jet-engine-frontend', 'jet-blocks',
+                 'jet-search-css', '/jet-search.css', 'jet-blocks',
                 'swiper', 'mad4b-hero', 'base-desktop', 'base-mobile',
-                'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs',
-                'sticky-header', 'country-switcher',
+                'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
+                'sticky-header', 'country-switcher', 'nationality-switcher',
                 'widget-animated-headline', 'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
             ];
             if (!$is_non_wc_front) {
@@ -226,8 +237,6 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 'mad4b-tour-brand', 'tour-brand.css',
                 'featured-listing-banner-parity.css', 'featured-listing-parity.css',
                 'mad4b-tour-query-tree.css', 'mad4b-layout-interaction.css',
-                'jet-search.css', 'jet-search-css', 'mad4b-consent-gateway', 'consent-gateway',
-                'nationality.css', 'preferences.css', 'product-navigation.css',
             ];
             foreach ($deferrable as $tok) {
                 if (strpos($hay, $tok) !== false) { return true; }
@@ -311,9 +320,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     && !(function_exists('is_account_page') && is_account_page());
                 $cls_never_defer = [
                     'elementor-frontend', 'elementor-post-', 'astra-theme', 'mad4b-atf',
-                    'jet-engine-frontend', 'jet-blocks',
-                    'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs',
-                    'sticky-header', 'country-switcher',
+                     'jet-search-css', '/jet-search.css', 'jet-blocks',
+                    'uael-nav-menu', 'city-geometry-parity', 'conditionals/shapes.min.css', 'e-shapes', 'widget-nested-tabs', 'mad4b-consent-gateway', 'consent-gateway',
+                    'sticky-header', 'country-switcher', 'nationality-switcher',
                     'widget-animated-headline', 'swiper', 'mad4b-hero',
                     'header-context-controls', 'wayfa-header-controls', 'mobile-native-navigation',
                 ];
@@ -991,6 +1000,71 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $html;
         }
 
+        /**
+         * Rewrites raw local .jpg/.jpeg/.png background-image URLs inside inline <style> blocks
+         * (such as coalesced JetEngine dynamic CSS) to existing local .mad4b-768.webp / .mad4b-640.webp
+         * variants so off-screen CSS backgrounds do not starve mobile 4G LCP bandwidth.
+         */
+        public static function optimize_inline_bg_css_webp(string $html): string {
+            if (function_exists('get_option') && get_option(self::BG_WEBP_OPTION, 'on') === 'off') {
+                return $html;
+            }
+            if (!defined('WP_CONTENT_DIR') || stripos($html, 'background-image') === false || stripos($html, '/wp-content/uploads/') === false) {
+                return $html;
+            }
+            $uploads_dir = rtrim((string) WP_CONTENT_DIR, '/') . '/uploads/';
+            $cache = [];
+            $out = preg_replace_callback(
+                '/<style\b([^>]*)>(.*?)<\/style>/is',
+                static function (array $m) use ($uploads_dir, &$cache): string {
+                    $attrs = $m[1];
+                    $css   = $m[2];
+                    if (stripos($attrs, 'mad4b-atf-media-ccss-v1') !== false || stripos($attrs, 'mad4b-lcp-responsive-v1') !== false) {
+                        return $m[0];
+                    }
+                    if (stripos($css, 'background-image') === false || stripos($css, '/wp-content/uploads/') === false) {
+                        return $m[0];
+                    }
+                    $changed = false;
+                    $new_css = preg_replace_callback(
+                        '/url\((["\']?)(https?:\/\/[^"\'\)\s]+\/wp-content\/uploads\/([^"\'\)\s]+\.(?:jpe?g|png)))\1\)/i',
+                        static function (array $um) use ($uploads_dir, &$cache, &$changed): string {
+                            $q   = $um[1];
+                            $url = $um[2];
+                            $rel = rawurldecode($um[3]);
+                            if ($rel === '' || strpos($rel, '..') !== false || strpos($rel, '\0') !== false) {
+                                return $um[0];
+                            }
+                            if (!array_key_exists($rel, $cache)) {
+                                $base = $uploads_dir . ltrim($rel, '/');
+                                $rep = '';
+                                foreach (['.mad4b-768.webp', '.mad4b-640.webp', '.webp'] as $sfx) {
+                                    $cand = $base . $sfx;
+                                    if (!is_link($cand) && is_file($cand) && @filesize($cand) > 0) {
+                                        $rep = $sfx;
+                                        break;
+                                    }
+                                }
+                                $cache[$rel] = $rep;
+                            }
+                            if ($cache[$rel] === '') {
+                                return $um[0];
+                            }
+                            $changed = true;
+                            return 'url(' . $q . $url . $cache[$rel] . $q . ')';
+                        },
+                        $css
+                    );
+                    if (!$changed || !is_string($new_css)) {
+                        return $m[0];
+                    }
+                    return '<style' . $attrs . '>' . $new_css . '</style>';
+                },
+                $html
+            );
+            return is_string($out) ? $out : $html;
+        }
+
         public static function inline_critical_micro_css(string $html): string {
             if (function_exists('get_option') && get_option(self::MICRO_CSS_OPTION, 'on') === 'off') { return $html; }
             $head_end = stripos($html, '</head>');
@@ -1001,8 +1075,8 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $content_url = rtrim((string) content_url(), '/');
             $content_path = (string) parse_url($content_url, PHP_URL_PATH);
             if ($content_dir === '' || $content_path === '') { return $html; }
-            $max_file = 3072;
-            $max_total = 20480;
+            $max_file = 8192;
+            $max_total = 65536;
             $ns_ranges = [];
             if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
                 foreach ($nsm[0] as $e) { $ns_ranges[] = [(int) $e[1], (int) $e[1] + strlen($e[0])]; }
@@ -1013,9 +1087,14 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $tag = $e[0]; $pos = (int) $e[1]; $in_ns = false;
                 foreach ($ns_ranges as $r) { if ($pos >= $r[0] && $pos < $r[1]) { $in_ns = true; break; } }
                 if ($in_ns || stripos($tag, 'onload=') !== false || stripos($tag, 'data-no-optimize') !== false) { continue; }
+                $media_attr = '';
                 if (preg_match('/\bmedia\s*=\s*["\']([^"\']+)["\']/i', $tag, $mm)) {
-                    $mv = strtolower(trim($mm[1]));
-                    if ($mv !== '' && $mv !== 'all' && $mv !== 'screen') { continue; }
+                    $mv_raw = trim($mm[1]);
+                    $mv = strtolower($mv_raw);
+                    if ($mv === 'print' || $mv === 'not all') { continue; }
+                    if ($mv !== '' && $mv !== 'all' && $mv !== 'screen') {
+                        $media_attr = ' media="' . esc_attr($mv_raw) . '"';
+                    }
                 }
                 if (!preg_match('/\bhref\s*=\s*["\']([^"\']+)["\']/i', $tag, $hm)) { continue; }
                 $href = html_entity_decode(trim($hm[1]), ENT_QUOTES, 'UTF-8');
@@ -1035,8 +1114,12 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return 'url(' . $um[1] . $dir_url . $u . $um[1] . ')';
                 }, $css);
                 $css = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('#/\*[^!].*?\*/#s', '', $css)));
-                if ($css === '') { continue; }
-                $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => strlen($css), 'rep' => '<style data-mad4b-micro-css="1" data-no-optimize="1" data-src-base="' . esc_attr(basename($f)) . '">' . $css . '</style>'];
+                if ($css === '') {
+                    // Comment-only anchor stylesheet (0 CSS rules): eliminate the pointless render-blocking HTTP request.
+                    $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => 0, 'rep' => ''];
+                    continue;
+                }
+                $cands[] = ['pos' => $pos, 'len' => strlen($tag), 'size' => strlen($css), 'rep' => '<style' . $media_attr . ' data-mad4b-micro-css="1" data-no-optimize="1" data-src-base="' . esc_attr(basename($f)) . '">' . $css . '</style>'];
             }
             if (!$cands) { return $html; }
             usort($cands, static function (array $a, array $b): int { return ($a['size'] <=> $b['size']) ?: ($a['pos'] <=> $b['pos']); });
@@ -1071,6 +1154,46 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 return false;
             }
             return true;
+        }
+
+        /**
+         * Deduplicate camelCase `imagesLoaded` (e.g. JetSearch) into WordPress core `imagesloaded`
+         * when both resolve to the same `imagesloaded.min.js` asset, avoiding duplicate parse/eval.
+         */
+        public static function dedupe_imagesloaded_script(): void {
+            if (is_admin() || (function_exists('wp_doing_ajax') && wp_doing_ajax())) {
+                return;
+            }
+            global $wp_scripts;
+            if (!($wp_scripts instanceof \WP_Scripts)) {
+                return;
+            }
+            if (!isset($wp_scripts->registered['imagesLoaded'], $wp_scripts->registered['imagesloaded'])) {
+                return;
+            }
+            $dup = $wp_scripts->registered['imagesLoaded'];
+            $core = $wp_scripts->registered['imagesloaded'];
+            $dup_src = is_object($dup) ? (string) ($dup->src ?? '') : '';
+            $core_src = is_object($core) ? (string) ($core->src ?? '') : '';
+            if (stripos($dup_src, 'imagesloaded') === false || stripos($core_src, 'imagesloaded') === false) {
+                return;
+            }
+            $was_enqueued = wp_script_is('imagesLoaded', 'enqueued');
+            foreach ($wp_scripts->registered as $obj) {
+                if (!is_object($obj) || empty($obj->deps) || !is_array($obj->deps)) {
+                    continue;
+                }
+                $idx = array_search('imagesLoaded', $obj->deps, true);
+                if ($idx !== false) {
+                    $obj->deps[$idx] = 'imagesloaded';
+                    $obj->deps = array_values(array_unique($obj->deps));
+                }
+            }
+            wp_dequeue_script('imagesLoaded');
+            wp_deregister_script('imagesLoaded');
+            if ($was_enqueued && !wp_script_is('imagesloaded', 'enqueued')) {
+                wp_enqueue_script('imagesloaded');
+            }
         }
 
         public static function move_jquery_to_footer(): void {
@@ -1219,6 +1342,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $head = substr($html, 0, $head_end);
             $body = substr($html, $body_pos);
             $footer_pos = stripos($body, '<footer');
+            $header_end_pos = stripos($body, '</header>');
             $noscript_ranges = [];
             if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
                 foreach ($nsm[0] as $ns) {
@@ -1255,7 +1379,18 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 $rel_pos = (int) $em[0][1];
                 $is_footer = ($footer_pos !== false && $rel_pos >= $footer_pos);
                 $is_deep = ($rel_pos >= 180000);
-                if (!$is_footer && !$is_deep) {
+                $is_hidden_nav_panel = false;
+                if (!$is_footer && !$is_deep && $header_end_pos !== false && $rel_pos < $header_end_pos) {
+                    $ctx_start = max(0, $rel_pos - 240);
+                    $ctx = substr($body, $ctx_start, 480);
+                    if (stripos($ctx, 'elementor-location-header') === false
+                        && (stripos($ctx, 'navigation-editor-panel') !== false
+                            || stripos($ctx, 'e-n-menu-dropdown-') !== false
+                            || stripos($ctx, 'data-elementor-type="jet-listing-items"') !== false)) {
+                        $is_hidden_nav_panel = true;
+                    }
+                }
+                if (!$is_footer && !$is_deep && !$is_hidden_nav_panel) {
                     continue;
                 }
                 $deferred_tag = preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $tag);
@@ -1272,8 +1407,162 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             return $head . substr($html, $head_end);
         }
 
+        /**
+         * Splits jet-search.css (~150KB raw / 11.6KB gz) by inlining only its initial
+         * search-form layout rules and deferring the full stylesheet (results/popup CSS)
+         * via media="print" onload with <noscript> fallback. Zero hardcoded CSS rules.
+         */
+        public static function split_and_defer_jet_search_css(string $html): string {
+            if (function_exists('get_option') && get_option(self::JET_SEARCH_DEFER_OPTION, 'on') === 'off') {
+                return $html;
+            }
+            $head_end = stripos($html, '</head>');
+            if ($head_end === false || !defined('WP_CONTENT_DIR') || !function_exists('content_url')) {
+                return $html;
+            }
+            $head = substr($html, 0, $head_end);
+            if (stripos($head, 'jet-search.css') === false) {
+                return $html;
+            }
+            $content_dir = rtrim((string) WP_CONTENT_DIR, '/');
+            $content_url = rtrim((string) content_url(), '/');
+            $content_path = (string) parse_url($content_url, PHP_URL_PATH);
+            if ($content_dir === '' || $content_path === '') {
+                return $html;
+            }
+            $noscript_ranges = [];
+            if (preg_match_all('/<noscript\b[^>]*>.*?<\/noscript>/is', $head, $nsm, PREG_OFFSET_CAPTURE)) {
+                foreach ($nsm[0] as $ns) {
+                    $noscript_ranges[] = [(int) $ns[1], (int) $ns[1] + strlen($ns[0])];
+                }
+            }
+            if (!preg_match_all('/<link\b[^>]*>/i', $head, $links, PREG_OFFSET_CAPTURE)) {
+                return $html;
+            }
+            $target = null;
+            foreach ($links[0] as $lk) {
+                $tag = $lk[0];
+                $pos = (int) $lk[1];
+                $in_ns = false;
+                foreach ($noscript_ranges as [$ns_s, $ns_e]) {
+                    if ($pos >= $ns_s && $pos < $ns_e) { $in_ns = true; break; }
+                }
+                if ($in_ns || stripos($tag, 'stylesheet') === false || stripos($tag, 'onload=') !== false || stripos($tag, 'media="print"') !== false || stripos($tag, "media='print'") !== false) {
+                    continue;
+                }
+                if (preg_match('/\bhref=["\']([^"\']*\/jet-search\.css[^"\']*)["\']/i', $tag, $hm)) {
+                    $target = ['pos' => $pos, 'len' => strlen($tag), 'tag' => $tag, 'href' => html_entity_decode($hm[1], ENT_QUOTES, 'UTF-8')];
+                    break;
+                }
+            }
+            if ($target === null) {
+                return $html;
+            }
+            $up = (string) parse_url($target['href'], PHP_URL_PATH);
+            if ($up === '' || strpos($up, '..') !== false || strpos($up, $content_path . '/') !== 0) {
+                return $html;
+            }
+            $rel = substr($up, strlen($content_path));
+            $file = $content_dir . $rel;
+            if (!is_file($file) || !is_readable($file)) {
+                return $html;
+            }
+            $css = @file_get_contents($file);
+            if (!is_string($css) || $css === '') {
+                return $html;
+            }
+            $ccss_rules = [];
+            if (preg_match_all('/([^{}]+)\{([^{}]*)\}/s', $css, $rm, PREG_SET_ORDER)) {
+                foreach ($rm as $r) {
+                    $sel = trim($r[1]);
+                    $body = trim($r[2]);
+                    if ($sel === '' || $body === '' || $sel[0] === '@') {
+                        continue;
+                    }
+                    if (!preg_match('/\.jet-ajax-search__(?:form|fields-holder|field-wrapper|field|submit)\b/', $sel)) {
+                        continue;
+                    }
+                    if (preg_match('/(?:__results|__popup|__spinner|__message|__categories|__item|__title|__content|__price|__rating)/', $sel)) {
+                        continue;
+                    }
+                    $ccss_rules[] = preg_replace('/\s+/', ' ', $sel) . '{' . preg_replace('/\s+/', ' ', $body) . '}';
+                }
+            }
+            $ccss = implode('', $ccss_rules);
+            if (strlen($ccss) > 16384 || stripos($ccss, '</style') !== false) {
+                return $html;
+            }
+            $deferred_tag = (string) preg_replace('/\s+media=["\'][^"\']*["\']/i', '', $target['tag']);
+            $deferred_tag = (string) preg_replace('/\s*\/?>$/', ' media="print" onload="this.onload=null;this.media=\'all\'" data-mad4b-defer-jet-search="1" />', $deferred_tag);
+            $style_tag = $ccss !== '' ? '<style id="mad4b-jet-search-form-ccss-v1" data-no-optimize="1">' . $ccss . '</style>' : '';
+            $rep = $style_tag . $deferred_tag . '<noscript>' . $target['tag'] . '</noscript>';
+            $new_head = substr_replace($head, $rep, $target['pos'], $target['len']);
+            return $new_head . substr($html, $head_end);
+        }
+
+        public static function is_litespeed_cache_active(): bool {
+            if (function_exists('get_option') && get_option(self::LITESPEED_FIRST_OPTION, 'on') === 'off') {
+                return false;
+            }
+            return defined('LSCWP_V') && function_exists('get_option') && (string) get_option('litespeed.conf.cache', '0') === '1';
+        }
+
+        public static function is_litespeed_css_combined_async(): bool {
+            if (!self::is_litespeed_cache_active()) {
+                return false;
+            }
+            return (string) get_option('litespeed.conf.optm-css_comb', '0') === '1'
+                && (string) get_option('litespeed.conf.optm-css_async', '0') === '1';
+        }
+
+        public static function apply_html_optimizations(string $html): string {
+            if (self::$lsc_buffer_done || $html === '' || stripos($html, '</head>') === false) {
+                return $html;
+            }
+            self::$lsc_buffer_done = true;
+            $html = self::discover_and_inject_atf_media_ccss($html);
+            $html = self::optimize_inline_bg_css_webp($html);
+            $html = self::defer_below_fold_elementor_post_css($html);
+            if (!self::is_litespeed_css_combined_async()) {
+                $html = self::split_and_defer_jet_search_css($html);
+            }
+            $html = self::inline_critical_micro_css($html);
+            $html = self::wrap_pre_jquery_inline_scripts($html);
+            if (stripos($html, '<img') !== false && method_exists(__CLASS__, 'inject_hero_lcp_preload_into_html')) {
+                $html = self::inject_hero_lcp_preload_into_html($html);
+            }
+            if (stripos($html, 'pro-elements-handlers-js') !== false && stripos($html, 'elementor-pro-frontend-js') !== false) {
+                $html = self::normalize_elementor_pro_defer_order($html);
+            }
+            return $html;
+        }
+
+        public static function filter_litespeed_css_excludes($excludes) {
+            if (!is_array($excludes)) {
+                $excludes = [];
+            }
+            foreach (['mad4b-jet-search-form-ccss-v1', 'mad4b-critical-micro-css'] as $ex) {
+                if (!in_array($ex, $excludes, true)) {
+                    $excludes[] = $ex;
+                }
+            }
+            return $excludes;
+        }
+
+        public static function filter_litespeed_buffer_finalize(string $html): string {
+            if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return $html;
+            }
+            return self::apply_html_optimizations($html);
+        }
+
         public static function start_lcp_output_buffer(): void {
             if (is_admin() || is_feed() || is_preview() || (function_exists('wp_doing_ajax') && wp_doing_ajax()) || (defined('REST_REQUEST') && REST_REQUEST)) {
+                return;
+            }
+            if (self::is_litespeed_cache_active()) {
+                add_filter('litespeed_optm_css_exc', [__CLASS__, 'filter_litespeed_css_excludes'], 20);
+                add_filter('litespeed_buffer_finalize', [__CLASS__, 'filter_litespeed_buffer_finalize'], 20);
                 return;
             }
             ob_start(static function (string $html): string {
@@ -1281,7 +1570,9 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                     return $html;
                 }
                 $html = self::discover_and_inject_atf_media_ccss($html);
+                $html = self::optimize_inline_bg_css_webp($html);
                 $html = self::defer_below_fold_elementor_post_css($html);
+                $html = self::split_and_defer_jet_search_css($html);
                 $html = self::inline_critical_micro_css($html);
                 $html = self::wrap_pre_jquery_inline_scripts($html);
                 if (stripos($html, '<img') !== false) {
@@ -1306,12 +1597,15 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             add_filter('wp_content_img_tag', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_filter('post_thumbnail_html', [__CLASS__, 'normalize_lcp_img_tag'], 999, 1);
             add_action('template_redirect', [__CLASS__, 'start_lcp_output_buffer'], 0);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 998);
+            add_action('wp_print_scripts', [__CLASS__, 'dedupe_imagesloaded_script'], 1);
             add_action('wp_enqueue_scripts', [__CLASS__, 'move_jquery_to_footer'], 999);
             add_action('wp_print_scripts', [__CLASS__, 'move_jquery_to_footer'], 1);
             add_filter('script_loader_tag', [__CLASS__, 'add_defer_to_non_critical_scripts'], 20, 2);
             add_filter('style_loader_tag', [__CLASS__, 'defer_non_critical_styles'], 30, 4);
             add_action('elementor/frontend/before_render', [__CLASS__, 'strip_blocking_entrance_animation'], 20, 1);
             add_action('wp_footer', [__CLASS__, 'emit_carousel_aria_normalizer'], 99);
+            add_filter('script_loader_tag', [__CLASS__, 'sync_pro_elements_handlers_defer'], 9999, 2);
         }
     }
 

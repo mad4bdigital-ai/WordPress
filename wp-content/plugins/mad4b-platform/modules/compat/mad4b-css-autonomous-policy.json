@@ -1,0 +1,2430 @@
+{
+  "contract": "mad4b.dynamic-css.local.v1",
+  "routes": {
+    "16f703656fcc338dbcbc8cf242c3a2a5850f5020f43c67093068f969f63ad517": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793767441,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793767602,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793583941,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793767603,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793850230,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793936630,
+          "guest_mode": "1",
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True",
+                "multi_navigation_guest_reload_True",
+                "new_page_js_errors_True"
+              ],
+              "measured": 1793677590,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "de",
+      "path": "/de/"
+    },
+    "29c6ff4e2ee290b4eb65ec3e31b1f4b7ff53da46ac216df1218aff2ef4d74a2b": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            }
+          },
+          "created": 1793720642,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793720741,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "missing_network_timing_False",
+            "multi_navigation_guest_reload_False"
+          ],
+          "source_digest": "02dd6773d652e5951a94bfe212ebf270310dd7ef09e9e8fa4e8c1e362747f6a0",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793551563,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "missing_network_timing_False",
+                "multi_navigation_guest_reload_False"
+              ],
+              "measured": 1793720742,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793810634,
+          "device": "mobile",
+          "epoch": 17,
+          "expires": 1793810747,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_True",
+            "guest_mode_vary_before_measurement_True",
+            "missing_candidate_css_True",
+            "missing_network_timing_True"
+          ],
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793627165,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793810748,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/tours-and-activities/"
+    },
+    "38844ee6283ebee61e9bb4112826d67edf64b5cb033dcf5363cf48ecaf97f87a": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            }
+          },
+          "created": 1793663066,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793663157,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "00a7b8bebf2944af9a2b3563abf19fd7f7d54a254f1090dfe666e74867c77879",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793615288,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793663158,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793749438,
+          "device": "mobile",
+          "epoch": 15,
+          "expires": 1793749522,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_True",
+            "guest_mode_vary_before_measurement_True",
+            "missing_network_timing_True",
+            "multi_navigation_guest_reload_True"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793615556,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_network_timing_True",
+                "multi_navigation_guest_reload_True"
+              ],
+              "measured": 1793749523,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/about-us/"
+    },
+    "41ddad64b91a7825258c78719dfb86aec65ae146d43c0e9bb54c48c18dd61ef4": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793731452,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793817852,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793558751,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793821467,
+          "device": "mobile",
+          "epoch": 20,
+          "expires": 1793907867,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793645174,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "de",
+      "path": "/de/tours-and-activities/"
+    },
+    "4df16d423aec5b231c985216eff3ad664c83a12648e0b6dc0ca35c4224972d5b": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793745841,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793745956,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False",
+            "server_ttfb_unbalanced_False"
+          ],
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "cls_gate_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793569576,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793745957,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793832242,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793918642,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793659563,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "it",
+      "path": "/it/tours-and-activities/"
+    },
+    "5667197d7fbcb9765002a7afd613577ac3c4b50082a894fe72737021afe2a3ba": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            }
+          },
+          "created": 1793706233,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793706311,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "00a7b8bebf2944af9a2b3563abf19fd7f7d54a254f1090dfe666e74867c77879",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793612731,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793706312,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793796253,
+          "device": "mobile",
+          "epoch": 15,
+          "expires": 1793796336,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_True",
+            "multi_navigation_guest_reload_True",
+            "no_material_render_benefit_True"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793616316,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793796337,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/tourism-esmerada-nile-source/"
+    },
+    "5d2d43331cf8ee51c693b7abb457cf0b2de87e5fa75a37ebe6522eac2e444b58": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793771038,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793771168,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "new_page_js_errors_False",
+                "no_material_render_benefit_False",
+                "raw_regression_fcp_False",
+                "raw_regression_lcp_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793587563,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793771169,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793853838,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793940238,
+          "guest_mode": "1",
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793681207,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "es",
+      "path": "/es/"
+    },
+    "60ae619b79aa86660cc374ad4fe626f0aa5c7d09d701edaefd60b9ce18180c3d": {
+      "assets": {
+        "fluentform-elementor-widget": {
+          "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+          "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+          "tier": "idle"
+        }
+      },
+      "created": 1793548412,
+      "devices": {
+        "desktop": {
+          "assets": {
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793739089,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793886237,
+          "guest_mode": "1",
+          "issues": [
+            "all_candidate_subsets_failed"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "historical_no_material_post_ttfb_gain",
+                "historical_desktop_ttfb_confounded"
+              ],
+              "measured": 1793548748,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            },
+            {
+              "from": "previous_three_paired_browser_rounds",
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "historical_combined_2_styles_regression_desktop"
+              ],
+              "measured": 1793545137,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "raw_regression_fcp_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793552287,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "new_page_js_errors_False",
+                "no_material_render_benefit_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793738397,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            },
+            {
+              "handles": [
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "cls_gate_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793738783,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            },
+            {
+              "handles": [
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "new_page_js_errors_False",
+                "no_material_render_benefit_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793739220,
+              "result": "HOLD",
+              "source_hashes": {
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793807070,
+          "device": "mobile",
+          "epoch": 17,
+          "expires": 1793830882,
+          "guest_mode": "1",
+          "issues": [
+            "all_candidate_subsets_failed"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "historical_no_material_post_ttfb_gain",
+                "historical_mobile_raw_lcp_fcp_regression"
+              ],
+              "measured": 1793548748,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            },
+            {
+              "from": "previous_three_paired_browser_rounds",
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "historical_combined_2_styles_regression_mobile"
+              ],
+              "measured": 1793545137,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793552606,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793740181,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            },
+            {
+              "handles": [
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793800161,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            },
+            {
+              "handles": [
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793807233,
+              "result": "HOLD",
+              "source_hashes": {
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        }
+      },
+      "epoch": 3,
+      "expires": 1793548751,
+      "issues": [
+        "no_material_render_benefit_False",
+        "no_material_render_benefit_True",
+        "raw_regression_fcp_True",
+        "raw_regression_lcp_True",
+        "server_ttfb_unbalanced_False",
+        "server_ttfb_unbalanced_True"
+      ],
+      "locale": "en",
+      "path": "/",
+      "source_digest": "00a7b8bebf2944af9a2b3563abf19fd7f7d54a254f1090dfe666e74867c77879",
+      "source_version": "4.3.5/7.9.2",
+      "status": "hold",
+      "trials": [
+        {
+          "handles": [
+            "fluentform-elementor-widget",
+            "hfe-woo-product-grid"
+          ],
+          "issues": [
+            "cls_gate_True",
+            "regression_fcp_False",
+            "regression_lcp_False"
+          ],
+          "result": "HOLD"
+        },
+        {
+          "handles": [
+            "fluentform-elementor-widget"
+          ],
+          "issues": [],
+          "measured": 1793547853,
+          "result": "PASS"
+        },
+        {
+          "handles": [
+            "fluentform-elementor-widget"
+          ],
+          "issues": [
+            "no_material_render_benefit_False",
+            "no_material_render_benefit_True",
+            "raw_regression_fcp_True",
+            "raw_regression_lcp_True",
+            "server_ttfb_unbalanced_False",
+            "server_ttfb_unbalanced_True"
+          ],
+          "measured": 1793548752,
+          "result": "HOLD"
+        }
+      ]
+    },
+    "71a828d4b279ddd585d927d65cff444890441a383632c73faf116f3c0ead26c0": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793742235,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793742331,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "missing_candidate_css_False",
+            "missing_network_timing_False",
+            "multi_navigation_guest_reload_False"
+          ],
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "missing_candidate_css_False",
+                "missing_network_timing_False",
+                "multi_navigation_guest_reload_False"
+              ],
+              "measured": 1793742332,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793828634,
+          "device": "mobile",
+          "epoch": 20,
+          "expires": 1793915034,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793655981,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "fr",
+      "path": "/fr/tours-and-activities/"
+    },
+    "889efc244917d59de3bea7f0501c1715ab624641c069855e92ae3d88e6d03a01": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793781836,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793781961,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "new_page_js_errors_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "raw_regression_fcp_False",
+                "raw_regression_lcp_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793598372,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "new_page_js_errors_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793781962,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            }
+          },
+          "created": 1793691835,
+          "device": "mobile",
+          "epoch": 14,
+          "expires": 1793691957,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_True",
+            "guest_mode_vary_before_measurement_True",
+            "missing_candidate_css_True",
+            "missing_network_timing_True"
+          ],
+          "source_digest": "abe44a257b3abe65f41c6f84f89329f9cc9a622c7e991061f6958c010bee195d",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793691958,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "it",
+      "path": "/it/"
+    },
+    "93cc2ff4b855a3ebac46fd65bc11467092ac66ad0a1779ffd6b7958b3f0d34cc": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793735043,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793735154,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False"
+          ],
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793562324,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False"
+              ],
+              "measured": 1793735155,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793825050,
+          "device": "mobile",
+          "epoch": 20,
+          "expires": 1793911450,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793648810,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "es",
+      "path": "/es/tours-and-activities/"
+    },
+    "947d7a4d68e3982aaf73ce0b2dd64f4b0f0f8b0e570e10d3776165e44486251f": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793792633,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793792722,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False",
+                "raw_regression_fcp_False",
+                "raw_regression_lcp_False"
+              ],
+              "measured": 1793609117,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793792723,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            }
+          },
+          "created": 1793702658,
+          "device": "mobile",
+          "epoch": 14,
+          "expires": 1793702736,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_True",
+            "multi_navigation_guest_reload_True",
+            "no_material_render_benefit_True",
+            "raw_regression_fcp_True",
+            "raw_regression_lcp_True"
+          ],
+          "source_digest": "00a7b8bebf2944af9a2b3563abf19fd7f7d54a254f1090dfe666e74867c77879",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True",
+                "raw_regression_fcp_True",
+                "raw_regression_lcp_True"
+              ],
+              "measured": 1793702737,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/shop/"
+    },
+    "a1c7f1d1fe9d9cfc279ca100f33d807b1f50c54466b10bae3ae4153cf1e8f1d7": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793760256,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793760443,
+          "guest_mode": "1",
+          "issues": [
+            "cls_gate_False",
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False",
+            "new_page_js_errors_False",
+            "server_ttfb_unbalanced_False"
+          ],
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793576752,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "cls_gate_False",
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "new_page_js_errors_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793760444,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793843034,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793929434,
+          "guest_mode": "1",
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True",
+                "new_page_js_errors_True"
+              ],
+              "measured": 1793670417,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "ar",
+      "path": "/ar/"
+    },
+    "a9812e63e440a6da5263dc99489204a975a1b36beddfa806ba240fa68fcba4f1": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            }
+          },
+          "created": 1793724234,
+          "device": "desktop",
+          "epoch": 14,
+          "expires": 1793724349,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "02dd6773d652e5951a94bfe212ebf270310dd7ef09e9e8fa4e8c1e362747f6a0",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793555129,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793724350,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793817846,
+          "device": "mobile",
+          "epoch": 17,
+          "expires": 1793904246,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True"
+              ],
+              "measured": 1793634463,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "ar",
+      "path": "/ar/tours-and-activities/"
+    },
+    "b999ce6d75862879e6c2f4f6483b8c1d52e69b4bd0f7832f78bc9cf09e7c0519": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793763834,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793763941,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793580343,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793763942,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "below-fold"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793846653,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793933053,
+          "guest_mode": "1",
+          "source_digest": "cd5661dcc53941ffacf652ecca6772eb8e2e07d49776a3f7c76607711dc67bf5",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True",
+                "multi_navigation_guest_reload_True"
+              ],
+              "measured": 1793673953,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/blog/"
+    },
+    "c6fb5ee7b62a9ad84d2b43ae48faa50bec0bc45a3986e479dc43e3c8c87f9f0c": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793774649,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793774776,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "server_ttfb_unbalanced_False"
+          ],
+          "source_digest": "72a008757f1670dc7660c21f7ed891b43213a8c444ae20860f5193eead14f341",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793591112,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "server_ttfb_unbalanced_False"
+              ],
+              "measured": 1793774777,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            }
+          },
+          "created": 1793684628,
+          "device": "mobile",
+          "epoch": 14,
+          "expires": 1793684719,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_True",
+            "multi_navigation_guest_reload_True",
+            "no_material_render_benefit_True"
+          ],
+          "source_digest": "00a7b8bebf2944af9a2b3563abf19fd7f7d54a254f1090dfe666e74867c77879",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793684720,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/favourites/"
+    },
+    "ca357c843f0d09ab2a077189b3cb3339219901cb50dde0e90a93748159a7421f": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793785477,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793785565,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_False",
+            "no_material_render_benefit_False"
+          ],
+          "source_digest": "a9fe8265a17920dad78e2ff91d10ea50f171d489c2cd29832c7db3e4ef6500b8",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793601916,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "hfe-woo-product-grid",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793785566,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            }
+          },
+          "created": 1793695436,
+          "device": "mobile",
+          "epoch": 14,
+          "expires": 1793695524,
+          "guest_mode": "1",
+          "issues": [
+            "guest_mode_vary_before_measurement_True",
+            "multi_navigation_guest_reload_True",
+            "no_material_render_benefit_True"
+          ],
+          "source_digest": "11caf499868c22d3387c9375ecde334210df7bdeaa1736a4104f59fe354a9017",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "guest_mode_vary_before_measurement_True",
+                "multi_navigation_guest_reload_True",
+                "no_material_render_benefit_True"
+              ],
+              "measured": 1793695525,
+              "result": "HOLD",
+              "source_hashes": {
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "en",
+      "path": "/plan-a-trip/"
+    },
+    "f6da8113cff47d258966dd107422a77387c52512944119a681aab11de9b74efb": {
+      "devices": {
+        "desktop": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793778263,
+          "device": "desktop",
+          "epoch": 15,
+          "expires": 1793778400,
+          "guest_mode": "1",
+          "issues": [
+            "failed_http_or_styles_False",
+            "guest_mode_vary_before_measurement_False"
+          ],
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "hold",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False",
+                "no_material_render_benefit_False"
+              ],
+              "measured": 1793594763,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1"
+              }
+            },
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster",
+                "mad4b-layout-interaction"
+              ],
+              "issues": [
+                "failed_http_or_styles_False",
+                "guest_mode_vary_before_measurement_False"
+              ],
+              "measured": 1793778401,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+                "mad4b-layout-interaction": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a"
+              }
+            }
+          ]
+        },
+        "mobile": {
+          "assets": {
+            "fluentform-elementor-widget": {
+              "relpath": "/wp-content/plugins/fluentform/assets/css/fluent-forms-elementor-widget.css",
+              "sha256": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+              "tier": "idle"
+            },
+            "hfe-woo-product-grid": {
+              "relpath": "/wp-content/plugins/header-footer-elementor/inc/widgets-css/woo-products.css",
+              "sha256": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+              "tier": "idle"
+            },
+            "mad4b-hero-poster": {
+              "relpath": "/wp-content/plugins/mad4b-delayed-hero-youtube/assets/hero.css",
+              "sha256": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e",
+              "tier": "idle"
+            },
+            "mad4b-layout-interaction": {
+              "relpath": "/wp-content/plugins/mad4b-experience/src/presentation/assets/mad4b-layout-interaction.css",
+              "sha256": "e83ae751d6b13e83a6d4ac3e56f93bdd13f4eb27005601c2a1820bdabe26cd1a",
+              "tier": "idle"
+            }
+          },
+          "created": 1793861034,
+          "device": "mobile",
+          "epoch": 21,
+          "expires": 1793947434,
+          "guest_mode": "1",
+          "source_digest": "7b7ea3435c03dd9191f7e616b793d1dc79aa9495dce3e1df4ae271252b790999",
+          "source_version": "4.3.5/7.9.2",
+          "status": "candidate",
+          "trials": [
+            {
+              "handles": [
+                "fluentform-elementor-widget",
+                "hfe-woo-product-grid",
+                "mad4b-hero-poster"
+              ],
+              "issues": [
+                "failed_http_or_styles_True",
+                "guest_mode_vary_before_measurement_True",
+                "missing_candidate_css_True",
+                "missing_network_timing_True",
+                "multi_navigation_guest_reload_True",
+                "new_page_js_errors_True"
+              ],
+              "measured": 1793688346,
+              "result": "HOLD",
+              "source_hashes": {
+                "fluentform-elementor-widget": "9f9a2460f9858396264d4054ca4af0b2eb21353518a912cdb44371e7302837cc",
+                "hfe-woo-product-grid": "943e9862a310a924e7ae15e805489328201e2604f6b54362ebf9b7c432622bc1",
+                "mad4b-hero-poster": "47d4669a350eed39b5765c5ea286c1adb0e3d1ffe3b420ded72d161e00dbe35e"
+              }
+            }
+          ]
+        }
+      },
+      "locale": "fr",
+      "path": "/fr/"
+    }
+  },
+  "site_host": "",
+  "site_uuid": "e5e64bca-ed62-48d2-b2b3-dff693cd702a"
+}

@@ -10,7 +10,7 @@ $GLOBALS['wpdb']=new class {
  function get_results($sql,$format){return $this->rows;}
 };
 $prefix=($argv[1]??'')==='overlay'?'ops/site-company-overlays/wayfatours/media-runtime/':'';
-require dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-adapter.php';
+require dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-composite-media-adapter.php';
 $c=MAD4B_Composite_Media_Adapter_V1::class;
 $m=new ReflectionMethod($c,'exact_readback');
 if(PHP_VERSION_ID<80100)$m->setAccessible(true);
@@ -31,6 +31,6 @@ foreach(['post','term'] as $kind){
  }
  ck(str_contains($GLOBALS['wpdb']->last[0],$kind==='term'?'wp_termmeta':'wp_postmeta')&&$GLOBALS['wpdb']->last[1]===[7,'gallery'],$kind.' exact target lookup');
 }
-$source=file_get_contents(dirname(__DIR__).'/'.$prefix.'wp-content/mu-plugins/mad4b-composite-media-adapter.php');
+$source=file_get_contents(dirname(__DIR__).'/'.$prefix.'wp-content/plugins/mad4b-platform/modules/media/mad4b-composite-media-adapter.php');
 ck(substr_count($source,'self::exact_readback(')===5,'preflight apply revoke and both rollback paths verify exact bytes');
 ck(str_contains($source,"MAD4B_Universal_Media_Apply_V1::signed_media_reviewer()"),'shared original signed admission retained');

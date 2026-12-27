@@ -31,7 +31,7 @@ $shortcode_tags=['elementor-element'=>function($attrs)use(&$callbackCalls,$senti
    return ($GLOBALS['dataKind']??'normal')==='sensitive'
        ? $sentinel.'nonce' : $sentinel;
 }];
-require getenv('MAD4B_NAV_TEST_FILE')?:dirname(__DIR__,2).'/wp-content/mu-plugins/449-mad4b-native-nav-fragment-cache.php';
+require getenv('MAD4B_NAV_TEST_FILE')?:dirname(__DIR__,2).'/wp-content/plugins/mad4b-platform/modules/presentation/449-mad4b-native-nav-fragment-cache.php';
 function check($ok,$name){if(!$ok)throw new RuntimeException('FAILED '.$name);echo 'PASS '.$name."\n";}
 $cb=$GLOBALS['hooks']['pre_do_shortcode_tag']??null;
 check(is_callable($cb),'hook installed');

@@ -12,7 +12,7 @@ if (!function_exists('mad4b_company_fragment_preset_config')) {
     if (!did_action('init')) return [];
     if ($cfg !== null) return $cfg;
     $cfg = [];
-    $path = WPMU_PLUGIN_DIR . '/company-performance-fragment-preset.json';
+    $path = is_readable(__DIR__ . '/company-performance-fragment-preset.json') ? __DIR__ . '/company-performance-fragment-preset.json' : (WPMU_PLUGIN_DIR . '/company-performance-fragment-preset.json');
     if (!is_readable($path)) return [];
     $data = json_decode((string) @file_get_contents($path), true);
     if (!is_array($data)

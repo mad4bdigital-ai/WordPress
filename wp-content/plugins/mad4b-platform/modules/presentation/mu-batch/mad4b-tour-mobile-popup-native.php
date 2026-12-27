@@ -14,13 +14,13 @@ add_action('elementor/frontend/before_enqueue_scripts',static function(){
  if(!mad4b_tour_mobile_popup_main_request_v1() || !class_exists('ElementorPro\\Plugin',false))return;
  if(!wp_script_is('elementor-pro-frontend','registered'))return;
  wp_enqueue_script('elementor-pro-frontend');
- $file=WPMU_PLUGIN_DIR.'/mad4b-tour-mobile-popup/click.js';
+ $file=is_readable(__DIR__.'/mad4b-tour-mobile-popup/click.js')?__DIR__.'/mad4b-tour-mobile-popup/click.js':(WPMU_PLUGIN_DIR.'/mad4b-tour-mobile-popup/click.js');
  $js=is_readable($file)?file_get_contents($file):false;
  if(is_string($js)&&$js!=='')wp_add_inline_script('elementor-pro-frontend',$js,'after');
 },30);
 add_action('wp_enqueue_scripts',static function(){
  if(!mad4b_tour_mobile_popup_main_request_v1())return;
- $file=WPMU_PLUGIN_DIR.'/mad4b-tour-mobile-popup/touch.css';
+ $file=is_readable(__DIR__.'/mad4b-tour-mobile-popup/touch.css')?__DIR__.'/mad4b-tour-mobile-popup/touch.css':(WPMU_PLUGIN_DIR.'/mad4b-tour-mobile-popup/touch.css');
  if(!is_readable($file))return;
  wp_register_style('mad4b-tour-mobile-popup-touch',false,[], '1.0.0');
  wp_enqueue_style('mad4b-tour-mobile-popup-touch');

@@ -62,14 +62,13 @@ final class MAD4B_Public_Catalog_First_Render_V1 {
     }
     public static function discover_ard():void {
         if(!self::bound()||is_admin()||is_feed())return;
-        echo '<link rel="ard" type="application/ard+json" href="'.esc_url('https://tours.dev.mad4b.com/.well-known/ard.json').'" />' . "
+        echo '<link rel="ard" type="application/ard+json" href="'.esc_url(home_url('/.well-known/ard.json')).'" />' . "
 ";        echo '<link rel="ai-catalog" type="application/json" href="'.esc_url('https://tours.dev.mad4b.com/.well-known/ai-catalog.json').'" />' . "
 ";
     }
     public static function chosen_script():void {
         if(!self::bound()||is_admin()||!is_front_page())return;
-        $f=WPMU_PLUGIN_DIR.'/assets/mad4b-chosen-crawlable.js';
-        wp_enqueue_script('mad4b-chosen-crawlable',content_url('/mu-plugins/assets/mad4b-chosen-crawlable.js'),[],is_file($f)?(string)filemtime($f):'20261101',true);
+        $l=__DIR__.'/assets/mad4b-chosen-crawlable.js';$f=is_file($l)?$l:(WPMU_PLUGIN_DIR.'/assets/mad4b-chosen-crawlable.js');$u=is_file($l)?plugins_url('assets/mad4b-chosen-crawlable.js',__FILE__):content_url('/mu-plugins/assets/mad4b-chosen-crawlable.js');wp_enqueue_script('mad4b-chosen-crawlable',$u,[],is_file($f)?(string)filemtime($f):'20261101',true);
     }
     public static function public_home_cache():void {
         if(!self::bound()||(!is_front_page()&&!self::is_archive())||is_admin()||is_preview()||wp_doing_ajax()||is_user_logged_in())return;

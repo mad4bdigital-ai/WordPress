@@ -1,5 +1,5 @@
-/* Staging ETG: width parity for the shared Elementor header, all WPML languages. */
-.elementor-location-header .elementor-widget-wpml-language-switcher {
+/* Shared theme: locale-safe Elementor header and archive layout parity. */
+.elementor-location-header .e-con:has(.header-context-controls-mobile) {
   --width: 100%;
   --content-width: 100%;
   width: 100% !important;

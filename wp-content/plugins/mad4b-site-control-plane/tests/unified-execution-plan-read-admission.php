@@ -4,7 +4,7 @@ class FixtureAbility{private string $name; function __construct(string $name){$t
 class MAD4B_SCP_Impact_Policy{static function classify(...$a){return ['operation_type'=>$GLOBALS['type'],'impact'=>'low'];}}
 class MAD4B_SCP_Servers{static function provider_for_ability(...$a){return $GLOBALS['provider'];}}
 class MAD4B_SCP_Staging_Write_Authority{static function current_status(){return [];}static function effective(){return false;}static function reconciliation_plan(){return ['exact_grants_missing_count'=>1];}static function candidate_binding_status(){return [];}}
-require dirname(__DIR__,3).'/mu-plugins/529-mad4b-unified-execution-plan.php';
+require dirname(__DIR__,3).'/plugins/mad4b-platform/modules/infra/529-mad4b-unified-execution-plan.php';
 function ck($ok,$label){if(!$ok)throw new Exception($label);echo "PASS $label\n";}
 function plan(){return MAD4B_Unified_Execution_Plan::plan(['ability_name'=>'mad4b/fixture']);}
 $GLOBALS['type']='observe';$GLOBALS['provider']=null;$GLOBALS['meta']=['annotations'=>['readonly'=>true],'mcp'=>['surface'=>'read']];

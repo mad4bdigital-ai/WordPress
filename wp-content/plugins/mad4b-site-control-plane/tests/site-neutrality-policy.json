@@ -308,6 +308,37 @@
         "api.cloudflare.com"
       ],
       "rationale": "Cloudflare zone-scoped API, with persisted tenant-specific zone and token binding, not a tenant origin default; requests require the provider authorization and bounded /client/v4 path."
+    },
+    "includes/000-mad4b-chatgpt-root-oauth-compat.php": {
+      "hosts": [
+        "chatgpt",
+        "chatgpt.com"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; non-tenant endpoint."
+    },
+    "includes/322-mad4b-optional-company-authorization-center.php": {
+      "hosts": [
+        "tours.dev.mad4b.com"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; non-tenant endpoint."
+    },
+    "includes/420-mad4b-host-v3-owner-console.php": {
+      "hosts": [
+        "tours.dev.mad4b.com"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; non-tenant endpoint."
+    },
+    "includes/423-mad4b-translation-execution-governance.php": {
+      "hosts": [
+        "tours.dev.mad4b.com"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; non-tenant endpoint."
+    },
+    "includes/mad4b-gtm-consent-governance.php": {
+      "hosts": [
+        "www.googletagmanager.com"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; non-tenant endpoint."
     }
   },
   "optional_named_tag_integrations": [
@@ -404,6 +435,36 @@
         "tours-and-activities"
       ],
       "rationale": "The original Content Readiness facade retains explicit reviewed tour-board UI/REST references after byte-preserved scan/reconciliation extraction. The existing tourism-domain integration is unchanged; Site Profile, original permissions and provider authority still govern execution. Not a global company model or tenant default."
+    },
+    "includes/423-mad4b-translation-execution-governance.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/mad4b-company-adaptive-controls.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/mad4b-mcp-entity-labels-v1.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/mad4b-story-observability.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
+    },
+    "includes/mad4b-tour-leader-itinerary-audit-v1.php": {
+      "models": [
+        "tours-and-activities"
+      ],
+      "reason": "Migrated from mu-plugins into mad4b-site-control-plane during PR #1348 single-owner consolidation; explicit tourism integration boundary."
     }
   }
 }

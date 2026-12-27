@@ -23,11 +23,16 @@ final class MAD4B_Tour_Presentation_Runtime_Data {
         if (defined('WPMU_PLUGIN_DIR')) {
             $legacy = WPMU_PLUGIN_DIR . '/assets/mad4b-tour-visibility-recovery.js';
             if (is_file($legacy) && is_readable($legacy)) {
-                return ['url' => content_url('mu-plugins/assets/mad4b-tour-visibility-recovery.js'),
-                        'version' => (string)filemtime($legacy)];
+                return ['url' => content_url('mu-plugins/assets/mad4b-tour-visibility-recovery.js'), 'version' => (string)filemtime($legacy)];
             }
         }
-        if (!is_file($native) || !is_readable($native) || is_link($native)) return [];
+        if (!is_file($native) || !is_readable($native) || is_link($native)) {
+            $bundled = dirname(__DIR__) . '/assets/bundled-mu/assets/mad4b-tour-visibility-recovery.js';
+            if (is_file($bundled) && is_readable($bundled)) {
+                return ['url' => plugins_url('assets/bundled-mu/assets/mad4b-tour-visibility-recovery.js', dirname(__DIR__) . '/mad4b-platform.php'), 'version' => (string)filemtime($bundled)];
+            }
+            return [];
+        }
         $digest = hash_file('sha256', $native);
         if (!is_string($digest)) return [];
         return ['url' => plugins_url($relative, $owner), 'version' => substr($digest, 0, 16)];

@@ -1,0 +1,36 @@
+/* Brand Why Us reusable icon styling.
+ * Icons are embedded natively as inline SVG inside the Elementor template. */
+.e-con:has(.wayfa-brand-icon) .wayfa-brand-icon {
+  --wayfa-brand-icon-accent: var(--e-global-color-accent, #B48A46);
+  --wayfa-brand-icon-primary: var(--e-global-color-primary, #102D40);
+  display: inline-flex;
+  width: 72px;
+  height: 72px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--wayfa-brand-icon-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--wayfa-brand-icon-primary) 5%, white);
+  color: var(--wayfa-brand-icon-accent);
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.e-con:has(.wayfa-brand-icon) .wayfa-brand-icon svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.e-con:has(.wayfa-brand-icon) :is(.elementor-widget-heading) .elementor-heading-title {
+  color: var(--e-global-color-accent);
+}
+.e-con:has(.wayfa-brand-icon) .elementor-widget-heading:not(:first-child) .elementor-heading-title {
+  color: var(--e-global-color-text);
+}
+.e-con:has(.wayfa-brand-icon) .elementor-widget-text-editor {
+  color: var(--e-global-color-text);
+}
+@media (max-width:767px) {
+  .e-con:has(.wayfa-brand-icon) .wayfa-brand-icon {width:62px;height:62px;border-radius:15px;}
+  .e-con:has(.wayfa-brand-icon) .wayfa-brand-icon svg {width:34px;height:34px;}
+}

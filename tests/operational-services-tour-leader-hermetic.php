@@ -33,8 +33,8 @@ $meta=[101=>['_mad4b_os_supplier_mode'=>'external','_mad4b_os_supplier_id'=>'','
  'departure'=>['title'=>'Airport departure','description'=>'Our representative will assist with departure.']
 ]]];
 $guide_source=['source_id'=>1,'source_kind'=>'post','source_hash'=>str_repeat('a',64),'day_unit_basis'=>'explicit_one_day_aggregated_stages'];
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-operational-services-v1.php';
-require dirname(__DIR__).'/wp-content/mu-plugins/mad4b-tour-leader-itinerary-audit-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-platform/modules/infra/mad4b-operational-services-v1.php';
+require dirname(__DIR__).'/wp-content/plugins/mad4b-site-control-plane/includes/mad4b-tour-leader-itinerary-audit-v1.php';
 $c='MAD4B_Operational_Services_V1';$t='MAD4B_Tour_Leader_Itinerary_Audit_V1';
 function ck($v,$m){if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 $c::register();

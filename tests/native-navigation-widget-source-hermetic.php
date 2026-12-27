@@ -27,7 +27,7 @@ function get_queried_object(){return new WP_Post();}
 function check($ok,$name){if(!$ok)throw new \RuntimeException($name);echo "PASS $name\n";}
 require WPMU_PLUGIN_DIR.'/mad4b-safe-tour-context.php';
 require WPMU_PLUGIN_DIR.'/mad4b-tour-contents-widget.php';
-require WPMU_PLUGIN_DIR.'/mad4b-destination-contents-widget.php';
+require WP_CONTENT_DIR.'/plugins/mad4b-platform/modules/content/mad4b-destination-contents-widget.php';
 require WPMU_PLUGIN_DIR.'/mad4b-itinerary-route-navigator-v1.php';
 $m=new class {public array $names=[];function register($w){$this->names[]=$w->get_name();}};
 foreach($GLOBALS['actions']['elementor/widgets/register'] as $cb)$cb($m);

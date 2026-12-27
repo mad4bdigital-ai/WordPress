@@ -729,7 +729,7 @@ final class MAD4B_Render_Query_Public_Fragments {
         static $policy = null;
         if ($policy !== null) return $policy;
         $policy = [];
-        $file = WPMU_PLUGIN_DIR . '/mad4b-selective-render-policy.json';
+        $file = is_readable(__DIR__ . '/mad4b-selective-render-policy.json') ? __DIR__ . '/mad4b-selective-render-policy.json' : WPMU_PLUGIN_DIR . '/mad4b-selective-render-policy.json';
         if (!is_readable($file) || is_link($file)) return [];
         $cfg = json_decode((string) @file_get_contents($file), true);
         if (!is_array($cfg) || ($cfg['contract'] ?? '') !== 'mad4b.render-query.public-fragments.v1'

@@ -38,5 +38,6 @@ add_shortcode('header_market_preferences', static function() {
 add_action('wp_enqueue_scripts', static function() {
  $base=content_url('mu-plugins/header-market-preferences/assets/');
  wp_enqueue_style('header-market-preferences-ui',$base.'preferences.css',[],'1.2.1');
- wp_enqueue_script('header-market-preferences-ui',$base.'preferences.js',['mad4b-browser-journey-v1'],'1.2.2',true);
+ $deps=wp_script_is('mad4b-browser-journey-v1','registered')?['mad4b-browser-journey-v1']:[];
+ wp_enqueue_script('header-market-preferences-ui',$base.'preferences.js',$deps,'1.2.2',true);
 });

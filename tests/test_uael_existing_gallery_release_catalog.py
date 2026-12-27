@@ -77,7 +77,7 @@ class ExactGalleryReleaseCAS(unittest.TestCase):
 
     def test_shared_native_visibility_uses_one_independent_catalog_component(self):
         files=[
-            'wp-content/mu-plugins/mad4b-home-reviews-native-visibility.php',
+            'wp-content/plugins/mad4b-platform/modules/infra/mad4b-home-reviews-native-visibility.php',
             'wp-content/mu-plugins/mad4b-need-help-native-visibility.php',
             'wp-content/mu-plugins/mad4b-single-reviews-native-visibility.php',
         ]
@@ -105,7 +105,7 @@ class ExactGalleryReleaseCAS(unittest.TestCase):
             core.confirm_plan(plan,self.policy,expect_preimage=False)
 
     def test_component_owns_nested_js_and_css_under_matching_mu_php_loader(self):
-        files=['wp-content/mu-plugins/mad4b-extra-quick-preview-v1.php',
+        files=['wp-content/plugins/mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php',
                'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview.js',
                'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview-frame.js',
                'wp-content/mu-plugins/mad4b-extra-quick-preview/quick-preview.css']
@@ -135,13 +135,13 @@ class ExactGalleryReleaseCAS(unittest.TestCase):
 
     def test_nested_asset_denied_if_different_component_loader(self):
         component={'id':'mad4b-gallery-test','files':[
-            'wp-content/mu-plugins/mad4b-extra-quick-preview-v1.php',
+            'wp-content/plugins/mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php',
             'wp-content/mu-plugins/mad4b-other-addon/javascript.js']}
         with self.assertRaises(core.Denied):
             core.registered_component_files(component)
 
     def test_nested_unapproved_extension_and_deep_subfolder_denied(self):
-        loader='wp-content/mu-plugins/mad4b-extra-quick-preview-v1.php'
+        loader='wp-content/plugins/mad4b-platform/modules/infra/mad4b-extra-quick-preview-v1.php'
         for bad in (
             'wp-content/mu-plugins/mad4b-extra-quick-preview/evil.php',
             'wp-content/mu-plugins/mad4b-extra-quick-preview/rules.json',
