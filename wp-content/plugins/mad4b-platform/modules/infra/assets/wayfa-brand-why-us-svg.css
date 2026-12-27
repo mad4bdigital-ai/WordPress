@@ -1,43 +1,36 @@
-/* Wayfa Why Us template 25921 EN / 25992 ES.
- * Icons are embedded natively as inline SVG inside the Elementor template. */
-.elementor-25921 .wayfa-brand-icon,
-.elementor-25992 .wayfa-brand-icon {
-  --wayfa-brand-icon-accent: var(--e-global-color-accent, #B48A46);
-  --wayfa-brand-icon-primary: var(--e-global-color-primary, #102D40);
+/* Shared brand-neutral Why Us SVG icon styles.
+ * Icons are embedded natively as inline SVG inside the active template. */
+.mad4b-why-us-section .mad4b-brand-icon {
+  --mad4b-brand-icon-accent: var(--e-global-color-accent, #B48A46);
+  --mad4b-brand-icon-primary: var(--e-global-color-primary, #102D40);
   display: inline-flex;
   width: 72px;
   height: 72px;
   align-items: center;
   justify-content: center;
   border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--wayfa-brand-icon-accent) 35%, transparent);
-  background: color-mix(in srgb, var(--wayfa-brand-icon-primary) 5%, white);
-  color: var(--wayfa-brand-icon-accent);
+  border: 1px solid color-mix(in srgb, var(--mad4b-brand-icon-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--mad4b-brand-icon-primary) 5%, white);
+  color: var(--mad4b-brand-icon-accent);
   box-sizing: border-box;
   vertical-align: middle;
 }
-.elementor-25921 .wayfa-brand-icon svg,
-.elementor-25992 .wayfa-brand-icon svg {
+.mad4b-why-us-section .mad4b-brand-icon svg {
   display: block;
   width: 38px;
   height: 38px;
   flex: none;
 }
-.elementor-25921 .elementor-element-9e743ac :is(.elementor-widget-heading) .elementor-heading-title,
-.elementor-25992 .elementor-element-9e743ac :is(.elementor-widget-heading) .elementor-heading-title {
+.mad4b-why-us-section .mad4b-why-us-card :is(.elementor-widget-heading) .elementor-heading-title {
   color: var(--e-global-color-accent);
 }
-.elementor-25921 .elementor-element-9e743ac .elementor-element-82d48bd .elementor-heading-title,
-.elementor-25992 .elementor-element-9e743ac .elementor-element-82d48bd .elementor-heading-title {
+.mad4b-why-us-section .mad4b-why-us-card .mad4b-why-us-title .elementor-heading-title {
   color: var(--e-global-color-text);
 }
-.elementor-25921 .elementor-element-9e743ac .elementor-widget-text-editor,
-.elementor-25992 .elementor-element-9e743ac .elementor-widget-text-editor {
+.mad4b-why-us-section .mad4b-why-us-card .elementor-widget-text-editor {
   color: var(--e-global-color-text);
 }
 @media (max-width:767px) {
-  .elementor-25921 .wayfa-brand-icon,
-  .elementor-25992 .wayfa-brand-icon {width:62px;height:62px;border-radius:15px;}
-  .elementor-25921 .wayfa-brand-icon svg,
-  .elementor-25992 .wayfa-brand-icon svg {width:34px;height:34px;}
+  .mad4b-why-us-section .mad4b-brand-icon {width:62px;height:62px;border-radius:15px;}
+  .mad4b-why-us-section .mad4b-brand-icon svg {width:34px;height:34px;}
 }
