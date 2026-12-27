@@ -1,5 +1,5 @@
-.wayfa-home-hub-links{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 10px;padding-top:18px;border-top:1px solid var(--e-global-color-272e6c6,#EDE0CF);font-family:var(--e-global-typography-text-font-family,'Nunito',sans-serif)}
+.wayfa-home-hub-links{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:22px 0 10px;padding-top:18px;border-top:1px solid var(--mad4b-border-soft,#EDE0CF);font-family:var(--e-global-typography-text-font-family,'Nunito',sans-serif)}
 .wayfa-home-hub-links__label{display:block;width:100%;font-size:.82rem;font-weight:800;letter-spacing:.08em;color:var(--e-global-color-primary,#102D40)}
-.wayfa-home-hub-links a{display:inline-flex;align-items:center;min-height:40px;padding:10px 14px;border:1px solid var(--e-global-color-272e6c6,#EDE0CF);background:var(--e-global-color-80789f7,#F9F7F5);border-radius:8px;color:var(--e-global-color-secondary,#204C50);font-size:.95rem;font-weight:800;line-height:1.4;text-decoration:none}
+.wayfa-home-hub-links a{display:inline-flex;align-items:center;min-height:40px;padding:10px 14px;border:1px solid var(--mad4b-border-soft,#EDE0CF);background:var(--mad4b-surface-ivory,#F9F7F5);border-radius:8px;color:var(--e-global-color-secondary,#204C50);font-size:.95rem;font-weight:800;line-height:1.4;text-decoration:none}
 @media(max-width:650px){.wayfa-home-hub-links{padding:18px 0 2px}
 .wayfa-home-hub-links a{flex:1 1 100%;justify-content:flex-start}}

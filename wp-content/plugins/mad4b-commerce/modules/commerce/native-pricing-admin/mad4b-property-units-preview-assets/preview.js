@@ -23,8 +23,8 @@
     note:'Disposizioni indicative; categoria, nave e disponibilità da confermare.'}
  };
  const t=copy[lang]||copy.en;
- const nativeClass='.elementor-element-a6f421b';
- const gridClass='.elementor-element-e6f341a';
+ const nativeClass='.elementor-element:has(.mad4b-property-units-disclosure)';
+ const gridClass='.elementor-widget-jet-listing-grid';
  function nestDemoInActualProperty(){
   const sample=document.getElementById('mad4b-staging-units-sample');
   if(!sample)return;
