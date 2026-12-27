@@ -1596,16 +1596,23 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             $base_dir = isset($uploads["basedir"]) ? rtrim((string) $uploads["basedir"], "/") : "";
             if ($base_url === "" || $base_dir === "") return $html;
             $cache = [];
-            return preg_replace_callback("/(<img\b[^>]*\bsrc=[\"'])([^\"']+\.(?:jpe?g|png))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
+            return preg_replace_callback("/(<img\b[^>]*\bsrc=[\"'])([^\"']+\.(?:jpe?g|png|webp))((?:\?[^\"']*)?[\"'])/i", static function (array $m) use ($base_url, $base_dir, &$cache): string {
                 $u = $m[2];
                 if (strpos($u, $base_url) !== 0) return $m[0];
                 if (!array_key_exists($u, $cache)) {
                     $rel = substr($u, strlen($base_url));
                     $disk = $base_dir . $rel;
-                    $alt = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $disk);
-                    if (is_file($disk . ".webp")) {
+                    $stem = preg_replace("/\.(?:jpe?g|png|webp)$/i", "", $disk);
+                    $ext = strtolower(pathinfo($disk, PATHINFO_EXTENSION));
+                    $avif_alt = $stem . ".avif";
+                    $webp_alt = $stem . ".webp";
+                    if (is_file($disk . ".avif")) {
+                        $cache[$u] = $u . ".avif";
+                    } elseif ($avif_alt !== $disk && is_file($avif_alt)) {
+                        $cache[$u] = preg_replace("/\.(?:jpe?g|png|webp)$/i", ".avif", $u);
+                    } elseif ($ext !== "webp" && is_file($disk . ".webp")) {
                         $cache[$u] = $u . ".webp";
-                    } elseif ($alt && $alt !== $disk && is_file($alt)) {
+                    } elseif ($ext !== "webp" && $webp_alt !== $disk && is_file($webp_alt)) {
                         $cache[$u] = preg_replace("/\.(?:jpe?g|png)$/i", ".webp", $u);
                     } else {
                         $cache[$u] = "";
