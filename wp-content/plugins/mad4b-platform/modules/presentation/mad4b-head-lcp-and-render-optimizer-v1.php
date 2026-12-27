@@ -1890,6 +1890,7 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
             if (preg_match_all('/<style\b[^>]*>(.*?)<\/style>/is', $html, $sm)) {
                 foreach ($sm[1] as $css) {
                     if (strpos($css, '--overlay-opacity') === false) { continue; }
+                    $css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
                     if (preg_match_all('/([^{}@;]+)\{[^}]*--overlay-opacity\s*:\s*(0?\.\d+|0)\s*(?:;|\})[^}]*\}/i', $css, $rm, PREG_SET_ORDER)) {
                         foreach ($rm as $m) {
                             $op = (float) $m[2];
