@@ -1,12 +1,15 @@
 /* The FF select remains the original required, submitted, translatable field. */
-body.single-tours-and-activities form.fluent_form_6 select[name="dropdown_1"].mad4b-passport-native-hidden,
-body.single-tours-and-activities form.fluent_form_6 .ff-el-input--content:has(> .mad4b-passport-inline:not([hidden])) > select[name="dropdown_1"],
+form.fluent_form_6 select[name="dropdown_1"].mad4b-passport-native-hidden,
+form.fluent_form_6 [data-mad4b-passport-mode="modern"] > select[name="dropdown_1"],
+form.fluent_form_6 .ff-el-input--content:has(> .mad4b-passport-inline:not([hidden])) > select[name="dropdown_1"],
 body.single-tours-and-activities form.fluent_form_6 .mad4b-passport-native-hidden {
- position:absolute!important;left:-9999px!important;top:0!important;
- width:1px!important;height:1px!important;min-height:0!important;max-height:1px!important;
+ position:fixed!important;left:-9999px!important;top:-9999px!important;
+ width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;
+ max-width:1px!important;max-height:1px!important;
  padding:0!important;margin:0!important;border:0!important;
  overflow:hidden!important;opacity:0!important;pointer-events:none!important;
  clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;
+ appearance:none!important;-webkit-appearance:none!important;
 }
 body.single-tours-and-activities form.fluent_form_6 .mad4b-passport-inline {
  position:relative;width:100%;min-width:0;margin:0;

@@ -27,7 +27,7 @@
     return node;
   };
   function setup(field) {
-    if (field.dataset.mad4bPassportAjaxReady === 'v1.4' ||
+    if (field.dataset.mad4bPassportAjaxReady === 'v1.5' ||
         field.options.length !== 196 || !field.options[1]?.dataset.passportIso ||
         !field.closest('form.fluent_form_6')) return;
     const wrapper=field.parentElement;
@@ -75,12 +75,30 @@
     dropdown.append(search,results,status,actions);
     box.append(trigger,dropdown);
     field.insertAdjacentElement('afterend',box);
-    field.dataset.mad4bPassportAjaxReady='v1.4';
+    const HIDE_PROPS=[
+      ['position','fixed'],['left','-9999px'],['top','-9999px'],
+      ['width','1px'],['height','1px'],['min-width','0'],['min-height','0'],
+      ['max-width','1px'],['max-height','1px'],['padding','0'],['margin','0'],
+      ['border','0'],['overflow','hidden'],['opacity','0'],
+      ['pointer-events','none'],['clip','rect(0,0,0,0)'],
+      ['clip-path','inset(50%)'],['appearance','none'],['-webkit-appearance','none']
+    ];
+    const applyHide=()=>{
+      HIDE_PROPS.forEach(([k,v])=>field.style.setProperty(k,v,'important'));
+      field.classList.add('mad4b-passport-native-hidden');
+      field.setAttribute('aria-hidden','true');
+      field.tabIndex=-1;
+    };
+    const removeHide=()=>{
+      HIDE_PROPS.forEach(([k])=>field.style.removeProperty(k));
+      field.classList.remove('mad4b-passport-native-hidden');
+      field.removeAttribute('aria-hidden');
+      field.tabIndex=0;
+    };
+    field.dataset.mad4bPassportAjaxReady='v1.5';
     box.hidden=false;
     wrapper.dataset.mad4bPassportMode='modern';
-    field.classList.add('mad4b-passport-native-hidden');
-    field.setAttribute('aria-hidden','true');
-    field.tabIndex=-1;
+    applyHide();
     let controller=null, seq=0, timer=null, focused=-1, hits=[];
     // All 195 original options already contain the correctly translated label
     // and the original saved value. Index once, then render searches instantly
@@ -260,8 +278,7 @@
       }
     });
     fallback.addEventListener('click',()=>{
-      close();field.classList.remove('mad4b-passport-native-hidden');
-      field.removeAttribute('aria-hidden');field.tabIndex=0;
+      close();removeHide();
       wrapper.dataset.mad4bPassportMode='fallback';
       box.hidden=true;field.focus();
     });
@@ -279,6 +296,11 @@
     document.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!dropdown.hidden){event.preventDefault();close(true);}
     });
+    new MutationObserver(()=>{
+      if(wrapper.dataset.mad4bPassportMode==='modern' && !box.hidden){
+        if(field.style.getPropertyValue('width')!=='1px' || field.style.getPropertyPriority('width')!=='important')applyHide();
+      }
+    }).observe(field,{attributes:true,attributeFilter:['style','class']});
     updateButton();
   }
   function mount() {
