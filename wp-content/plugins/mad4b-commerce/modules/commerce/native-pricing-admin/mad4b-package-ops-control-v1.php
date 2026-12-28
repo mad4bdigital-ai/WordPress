@@ -1102,10 +1102,19 @@ final class MAD4B_Package_Ops_Control_V1 {
    ? (float)$frame_override
    : (float)$prof['target_aspect_ratio'];
 
-  $shared_count = (int)$wpdb->get_var($wpdb->prepare(
-   "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_thumbnail_id' AND pm.meta_value=%d WHERE p.post_type IN ('tours-and-activities','properties','units','transportations') AND p.post_status IN ('publish','draft')",
-   $attachment_id
-  ));
+  $icl_tbl = $wpdb->prefix . 'icl_translations';
+  $has_icl = ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $icl_tbl)) === $icl_tbl);
+  if ($has_icl) {
+   $shared_count = (int)$wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(DISTINCT COALESCE(NULLIF(it.trid,0), p.ID)) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_thumbnail_id' AND pm.meta_value=%d LEFT JOIN {$icl_tbl} it ON it.element_id=p.ID AND it.element_type=CONCAT('post_', p.post_type) WHERE p.post_type IN ('tours-and-activities','properties','units','transportations') AND p.post_status IN ('publish','draft')",
+    $attachment_id
+   ));
+  } else {
+   $shared_count = (int)$wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} pm ON pm.post_id=p.ID AND pm.meta_key='_thumbnail_id' AND pm.meta_value=%d WHERE p.post_type IN ('tours-and-activities','properties','units','transportations') AND p.post_status IN ('publish','draft')",
+    $attachment_id
+   ));
+  }
 
   $blockers = [];
   $score = 100;
@@ -1165,20 +1174,34 @@ final class MAD4B_Package_Ops_Control_V1 {
    if (in_array('missing_attachment_dimensions', $ev['blockers'], true)) $missing_dim++;
   }
 
-  $dups = [];
-  foreach ($by_aid as $aid => $pids) {
-   $uniq = array_values(array_unique($pids));
-   if (count($uniq) > 1) {
-    $dups[] = ['attachment_id'=>$aid,'title'=>get_the_title($aid),'shared_count'=>count($uniq),'sample_post_ids'=>array_slice($uniq, 0, 8)];
+  $icl_tbl = $wpdb->prefix . 'icl_translations';
+  $has_icl = ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $icl_tbl)) === $icl_tbl);
+  $trid_map = [];
+  if ($has_icl) {
+   foreach ((array)$wpdb->get_results("SELECT element_id, trid FROM {$icl_tbl} WHERE element_type IN ('post_tours-and-activities','post_properties','post_units','post_transportations')", ARRAY_A) as $tr) {
+    if (!empty($tr['trid'])) $trid_map[(int)$tr['element_id']] = 'trid:' . (int)$tr['trid'];
    }
   }
-  usort($dups, static fn($a, $b) => $b['shared_count'] <=> $a['shared_count']);
+  $dups = [];
+  $wpml_trid_excluded = 0;
+  foreach ($by_aid as $aid => $pids) {
+   $uniq = array_values(array_unique($pids));
+   if (count($uniq) <= 1) continue;
+   $logical = [];
+   foreach ($uniq as $uid) {
+    $logical[$trid_map[$uid] ?? ('post:' . $uid)] = true;
+   }
+   if (count($logical) <= 1) { $wpml_trid_excluded++; continue; }
+   $dups[] = ['attachment_id'=>$aid,'title'=>get_the_title($aid),'shared_logical_entities'=>count($logical),'shared_raw_posts'=>count($uniq),'sample_post_ids'=>array_slice($uniq, 0, 8)];
+  }
+  usort($dups, static fn($a, $b) => $b['shared_logical_entities'] <=> $a['shared_logical_entities']);
 
   $out = [
    'updated_at' => gmdate('c'),
    'scanned_thumbnails' => count($rows),
    'unique_attachments' => count($by_aid),
    'duplicate_attachment_groups' => count($dups),
+   'wpml_same_trid_excluded_groups' => $wpml_trid_excluded,
    'top_duplicates' => array_slice($dups, 0, 10),
    'passed_all_gates' => $passed,
    'low_resolution_count' => $low_res,
