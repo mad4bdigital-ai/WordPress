@@ -4942,5 +4942,19 @@
     "tests": [
       "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
     ]
+  },
+  "425080c0ac617eec9298517d344f1a4ec7d4a7850dc18a5c0645e11f0276179f": {
+    "reason": "PR #1352 DFSB 0.4.40 version bump and dynamic term meta mapping feed bootstrap",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
+  },
+  "0f7507cf5ca0ab942ad1b3b27c893769be72692438c799bc03f565fb15667177": {
+    "reason": "PR #1352 DFSB 0.4.40 DynamicContentPage neutral dfsb_save_term_meta_mapping CRUD handler with manage_options capability check, nonce check, and OptionMutationGate lease",
+    "scope": "shared_runtime",
+    "tests": [
+      "wp-content/plugins/mad4b-commerce/tests/native-pricing-admin-loader-hermetic.php"
+    ]
   }
 }

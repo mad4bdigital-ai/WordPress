@@ -15666,16 +15666,18 @@
         "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/admin/rate-generation.php",
         "packages/mad4b-shared-product-core/mu-plugins/shared-product-core/pricing/rate-generation.php",
         "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/g8-delivery.json",
+        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ui-delivery.json",
         "tools/audit_perf_parity_guards.py",
+        "wp-content/plugins/dynamic-filter-seo-bridge/includes/Admin/DynamicContentPage.php",
         "wp-content/plugins/mad4b-commerce/includes/class-mad4b-explicit-shim-registry.php",
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-itinerary-stay-conditions.php",
         "wp-content/plugins/mad4b-platform/modules/presentation/listing-media/runtime.js",
         "wp-content/plugins/mad4b-platform/modules/presentation/mad4b-agentic-discovery-v1.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-agentic-discovery-alerts.php",
+        "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-dfsb-publication-alerts.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-perf-parity-audit.php",
         "wp-content/plugins/mad4b-site-control-plane/includes/class-mad4b-scp-site-optimization-planner.php",
-        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py",
-        "specs/007-content-intelligence-workflow-platform/extensions/competitive-experience/ui-delivery.json"
+        "wp-content/plugins/mad4b-site-control-plane/tests/pr1352-readiness-regression-contract.py"
       ]
     }
   ],
