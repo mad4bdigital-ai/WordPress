@@ -73,6 +73,12 @@
       ],
       "read_file_count": 4
     },
+    "_mad4b_content_job_id": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_mad4b_cruise_identity_review_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-cruise-operations-workspace-v1.php"
@@ -811,6 +817,12 @@
       ],
       "read_file_count": 1
     },
+    "mad4b_wpml_content_job_map_v1": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "shared_lab_inferred_mode_policy_pending_approval_20261024": {
       "files": [
         "wp-content/plugins/mad4b-commerce/legacy-mu-tree/shared-product-core/admin/pricing-policy-readiness.php",
@@ -839,17 +851,17 @@
   },
   "schema": "mad4b.hidden_runtime_gates.v2",
   "summary": {
-    "hidden_postmeta_mad4b_orphans": 70,
+    "hidden_postmeta_mad4b_orphans": 71,
     "hidden_postmeta_non_mad4b_orphans": 20,
-    "hidden_postmeta_orphans": 90,
-    "hidden_postmeta_reads": 130,
+    "hidden_postmeta_orphans": 91,
+    "hidden_postmeta_reads": 131,
     "hidden_postmeta_with_scp_ref": 11,
     "hidden_postmeta_with_writer": 30,
     "hidden_termmeta_orphans": 0,
     "hidden_termmeta_reads": 2,
-    "option_orphans": 34,
-    "option_reads": 59,
-    "option_with_scp_ref": 15,
+    "option_orphans": 35,
+    "option_reads": 61,
+    "option_with_scp_ref": 16,
     "option_with_writer": 13
   }
 }
