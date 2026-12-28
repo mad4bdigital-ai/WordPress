@@ -1675,6 +1675,7 @@ final class MAD4B_Package_Ops_Control_V1 {
    $pinned = ($k === 'cruise') ? $rate_cruises : ($k === 'hotel' ? $rate_hotels : []);
    $qualified_ids = self::qualify_stage_properties($k, $dest, $pkg_term_id, $pinned);
    $opts_html = '';
+   $stage_has_sleeping = false; $stage_has_seated = false; $stage_has_flight = false;
    if ($k === 'sleeper_train') {
     $t_ids = self::qualify_stage_transportations($stage_key, (int)$idx, $pkg_term_id, $k);
     if (empty($t_ids)) {
@@ -1688,7 +1689,13 @@ final class MAD4B_Package_Ops_Control_V1 {
       $ttitle = html_entity_decode(get_the_title($tid), ENT_QUOTES, 'UTF-8');
       $ttypes = wp_get_object_terms($tid, 'transportation-types', ['fields' => 'slugs']);
       $is_fl = is_array($ttypes) && in_array('domestic-flight', $ttypes, true);
-      $mode_lbl = $is_fl ? 'Domestic Flight · No Overnight Alt' : (is_array($ttypes) && in_array('talgo', $ttypes, true) ? 'Talgo Train' : (is_array($ttypes) && in_array('vip', $ttypes, true) ? 'VIP Train' : 'Sleeping Train'));
+      $is_talgo = is_array($ttypes) && in_array('talgo', $ttypes, true);
+      $is_vip = is_array($ttypes) && in_array('vip', $ttypes, true);
+      $is_sleep = (is_array($ttypes) && in_array('sleeping', $ttypes, true)) || (stripos($ttitle, 'sleeping') !== false) || (stripos($ttitle, 'sleeper') !== false);
+      if ($is_fl) $stage_has_flight = true;
+      if ($is_talgo || $is_vip) $stage_has_seated = true;
+      if ($is_sleep && !$is_fl && !$is_talgo && !$is_vip) $stage_has_sleeping = true;
+      $mode_lbl = $is_fl ? 'Domestic Flight · No Overnight Alt' : ($is_talgo ? 'Talgo Train' : ($is_vip ? 'VIP Train' : 'Sleeping Train'));
       $op = trim((string)get_post_meta($tid, 'trans_train_operator', true));
       $dep = trim((string)get_post_meta($tid, 'trans_departure_time', true));
       $arr = trim((string)get_post_meta($tid, 'trans_arrival_time', true));
@@ -1936,10 +1943,24 @@ final class MAD4B_Package_Ops_Control_V1 {
    $body_html = ($opt_count > 0)
     ? '<div class="mad4b-stage-options-slider">' . $opts_html . '</div>'
     : $opts_html;
-   $rows .= '<div class="mad4b-stage-group ' . $kind_cls . '" data-stage-key="' . esc_attr($stage_key) . '" data-lodging-kind="' . esc_attr($k) . '">'
+   $disp_kind_attr = $k;
+   $disp_kind_cls = $kind_cls;
+   $disp_badge = $kind_lbl[$k] ?? $k;
+   $disp_title = 'Stage ' . ($idx + 1) . ': ' . esc_html($dest) . ' (' . $nights . 'N' . $board . ')';
+   if ($k === 'sleeper_train' && $opt_count > 0) {
+    if (!$stage_has_sleeping) {
+     $disp_kind_attr = ($stage_has_flight && !$stage_has_seated) ? 'domestic_flight' : 'train_transport';
+     $disp_kind_cls = ($stage_has_flight && !$stage_has_seated) ? 'is-flight' : 'is-road_transfer';
+     $disp_badge = ($stage_has_flight && !$stage_has_seated) ? 'Domestic Flight' : (($stage_has_seated && $stage_has_flight) ? 'Train / Flight' : 'Seated Train');
+     $disp_title = 'Stage ' . ($idx + 1) . ': ' . esc_html($dest) . ' · Transport Only (No Overnight)';
+    } elseif ($stage_has_flight || $stage_has_seated) {
+     $disp_badge = $stage_has_flight ? 'Sleeper Train / Flight Alt' : 'Sleeper / Seated Train';
+    }
+   }
+   $rows .= '<div class="mad4b-stage-group ' . $disp_kind_cls . '" data-stage-key="' . esc_attr($stage_key) . '" data-lodging-kind="' . esc_attr($disp_kind_attr) . '">'
     . '<div class="mad4b-stage-group-head">'
-    . '<span class="mad4b-stage-group-title">Stage ' . ($idx + 1) . ': ' . esc_html($dest) . ' (' . $nights . 'N' . $board . ')</span>'
-    . '<span class="mad4b-stage-group-right">' . ($opt_count > 0 ? '<span class="mad4b-stage-count">' . $opt_count . ' opt</span>' : '') . '<span class="mad4b-stage-group-kind ' . $kind_cls . '">' . esc_html($kind_lbl[$k] ?? $k) . '</span>' . $nav_html . '</span></div>'
+    . '<span class="mad4b-stage-group-title">' . $disp_title . '</span>'
+    . '<span class="mad4b-stage-group-right">' . ($opt_count > 0 ? '<span class="mad4b-stage-count">' . $opt_count . ' opt</span>' : '') . '<span class="mad4b-stage-group-kind ' . $disp_kind_cls . '">' . esc_html($disp_badge) . '</span>' . $nav_html . '</span></div>'
     . $body_html . '</div>';
   }
   static $style_printed = false;
