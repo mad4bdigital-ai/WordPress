@@ -2,13 +2,13 @@
 /**
  * Plugin Name: MAD4B Head LCP Preload & Render Optimizer
  * Description: Emits static responsive HTML <link rel="preload" as="image" fetchpriority="high"> for the front-page Hero LCP image (so the preload scanner sees it before JS executes) and safely defers configurable non-critical <head> scripts across VPS Nginx and Hostinger LiteSpeed environments.
- * Version: 1.36.0
+ * Version: 1.37.0
  */
 defined('ABSPATH') || exit;
 
 if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
     final class MAD4B_Head_LCP_And_Render_Optimizer_V1 {
-        public const VERSION = '1.36.0';
+        public const VERSION = '1.37.0';
         public const LCP_OPTION = 'mad4b_hero_lcp_preload_v1';
         public const DEFER_OPTION = 'mad4b_head_defer_handles_v1';
         public const DEFER_CSS_OPTION = 'mad4b_head_defer_css_handles_v1';
@@ -400,21 +400,25 @@ if (!class_exists('MAD4B_Head_LCP_And_Render_Optimizer_V1', false)) {
                 . '@media (max-width:1024px){.elementor-widget-n-menu .e-n-menu:not([data-layout])>.e-n-menu-toggle[aria-expanded="false"]+.e-n-menu-wrapper{--n-menu-wrapper-display:none;display:none;}}'
                 . '@media (min-width:768px) and (max-width:1024px){header .elementor-icon-list--layout-inline .elementor-icon-list-items,[data-elementor-type="header"] .elementor-icon-list--layout-inline .elementor-icon-list-items{flex-wrap:nowrap;}header .elementor-icon-list--layout-inline .elementor-icon-list-item,[data-elementor-type="header"] .elementor-icon-list--layout-inline .elementor-icon-list-item{white-space:nowrap;}}';
             $css = $global_guards;
-            if (self::is_localized_front_page()) {
-                $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
-                if (!is_array($cfg) || !array_key_exists('enabled', $cfg) || $cfg['enabled']) {
-                    $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(5, (int) $cfg['skip_top_sections']) : 6;
-                    $nth  = $skip + 1;
-                    $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
-                    $css .= '[data-elementor-type="wp-page"] .jet-listing-grid__item{contain:layout style;}'
-                        . '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}'
-                        . '[data-elementor-type="wp-page"] > .e-con.e-parent:nth-child(n+' . $nth . '),'
-                        . '[data-elementor-type="footer"]'
-                        . '{content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
-                        . '[data-elementor-type="wp-page"] .swiper-wrapper > .swiper-slide:nth-child(n+5)'
-                        . '{content-visibility:auto;contain-intrinsic-size:auto 320px;}'
-                        . '[data-elementor-type="wp-page"]>[data-elementor-type="section"],[data-elementor-type="wp-page"] .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}';
+            $cfg = function_exists('get_option') ? get_option('mad4b_perf_content_visibility_v1', []) : [];
+            if (!is_array($cfg) || !array_key_exists('enabled', $cfg) || $cfg['enabled']) {
+                $skip = (is_array($cfg) && isset($cfg['skip_top_sections'])) ? max(5, (int) $cfg['skip_top_sections']) : 6;
+                $nth  = $skip + 1;
+                $ih   = (is_array($cfg) && isset($cfg['intrinsic_height'])) ? max(400, (int) $cfg['intrinsic_height']) : 900;
+                $is_front = self::is_localized_front_page();
+                $types = $is_front
+                    ? ['[data-elementor-type="wp-page"]']
+                    : ['[data-elementor-type="wp-page"]', '[data-elementor-type="single-post"]', '[data-elementor-type="archive"]'];
+                foreach ($types as $t) {
+                    $css .= $t . ' .jet-listing-grid__item{contain:layout style;}'
+                        . $t . ' > .e-con.e-parent:nth-child(n+' . $nth . '):not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}'
+                        . $t . ' .swiper-wrapper > .swiper-slide:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 320px;}'
+                        . $t . '>[data-elementor-type="section"],' . $t . ' .elementor-template>[data-elementor-type="section"]>.e-con.e-parent{content-visibility:visible;}';
                 }
+                if ($is_front) {
+                    $css .= '[data-elementor-type="wp-page"] > .e-con.e-parent{contain:layout style;}';
+                }
+                $css .= '[data-elementor-type="footer"]:not(:has(.mad4b-mobile-cta-dock)){content-visibility:auto;contain-intrinsic-size:auto ' . $ih . 'px;}';
             }
             echo '<style id="mad4b-cv-below-fold-v1">' . $css . "</style>\n";
         }

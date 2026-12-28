@@ -324,6 +324,55 @@ final class MAD4B_SCP_Perf_Parity_Audit {
 			'hardcoded_overrides'      => $hardcoded_overrides,
 			'runtime_guards'           => $runtime_guards,
 		);
+
+		// 13. Cross-Site Perf Feature Parity (guards versions of core defer/cache/lazy modules & all-template content-visibility).
+		$min_versions = array(
+			'mad4b-head-lcp-and-render-optimizer-v1.php' => '1.37.0',
+			'mad4b-atf-elementor-css-v1.php'             => '1.3.3',
+			'secondary-listing-lazy.php'                 => '1.0.16',
+			'native-listing-background-lazy.php'         => '1.1.0',
+		);
+		$parity_modules = array();
+		$parity_drift   = array();
+		$cv_all_templates = false;
+		foreach ( $min_versions as $mfile => $min_ver ) {
+			$found_path = '';
+			foreach ( $search_dirs as $dir ) {
+				if ( is_file( $dir . '/' . $mfile ) ) {
+					$found_path = $dir . '/' . $mfile;
+					break;
+				}
+			}
+			$cur_ver = '';
+			if ( $found_path !== '' ) {
+				$head = (string) @file_get_contents( $found_path, false, null, 0, 2000 );
+				if ( preg_match( '/(?:\*\s*Version:\s*|const\s+VERSION\s*=\s*[\'"])([0-9][0-9a-zA-Z.\-]*)/', $head, $vm ) ) {
+					$cur_ver = $vm[1];
+				}
+				if ( $mfile === 'mad4b-head-lcp-and-render-optimizer-v1.php' ) {
+					$full_opt = (string) @file_get_contents( $found_path );
+					$cv_all_templates = ( strpos( $full_opt, '[data-elementor-type="single-post"]' ) !== false );
+				}
+			}
+			$mod_ok = ( $cur_ver !== '' && version_compare( $cur_ver, $min_ver, '>=' ) );
+			$parity_modules[ $mfile ] = array(
+				'version'     => $cur_ver !== '' ? $cur_ver : 'missing',
+				'min_version' => $min_ver,
+				'ok'          => $mod_ok,
+			);
+			if ( ! $mod_ok ) {
+				$parity_drift[] = $mfile . ':' . ( $cur_ver !== '' ? $cur_ver : 'missing' ) . '<' . $min_ver;
+			}
+		}
+		if ( ! $cv_all_templates ) {
+			$parity_drift[] = 'content_visibility_missing_single_post_archive';
+		}
+		$checks['cross_site_perf_feature_parity'] = array(
+			'ok'               => ( empty( $parity_drift ) && $cv_all_templates ),
+			'cv_all_templates' => $cv_all_templates,
+			'drift'            => $parity_drift,
+			'modules'          => $parity_modules,
+		);
 		$alerts = array();
 		foreach ( $checks as $k => $c ) {
 			if ( empty( $c['ok'] ) ) {
