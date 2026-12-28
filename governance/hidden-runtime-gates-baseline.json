@@ -226,6 +226,12 @@
       ],
       "read_file_count": 1
     },
+    "_mad4b_os_tier_": {
+      "files": [
+        "wp-content/plugins/mad4b-commerce/modules/commerce/native-pricing-admin/mad4b-package-ops-control-v1.php"
+      ],
+      "read_file_count": 1
+    },
     "_mad4b_package_accommodation_source_plan_v1": {
       "files": [
         "wp-content/plugins/mad4b-commerce/modules/commerce/mad4b-booking-operations-source-families-v1.php",
