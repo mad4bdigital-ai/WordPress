@@ -662,7 +662,7 @@ final class MAD4B_Package_Ops_Control_V1 {
     'auto_qualify_from_itinerary' => true,
     'service_map' => ['arrival_airport'=>78076,'departure_airport'=>78078,'train_station'=>78080,'cruise_embark'=>78081,'hotel_checkin'=>78082],
    ],
-   'road_transfers' => ['enabled' => true, 'auto_qualify_from_itinerary' => true],
+   'road_transfers' => ['enabled' => true, 'auto_qualify_from_itinerary' => true, 'enable_governorate_fallback' => true, 'governorate_fallback_max_results' => 3],
    'tier_inclusions' => [
     'silver'   => ['op_arrival_airport'=>'optional','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'optional','entry_visa'=>'optional'],
     'gold'     => ['op_arrival_airport'=>'included','op_train_station'=>'optional','op_cruise_embark'=>'optional','op_departure_airport'=>'included','entry_visa'=>'optional'],
@@ -700,20 +700,88 @@ final class MAD4B_Package_Ops_Control_V1 {
   return $cur;
  }
 
- public static function find_road_transfers_by_city(string $type_slug, string $city_kw): array {
+ public static function resolve_governorate_term_for_city(string $city_kw) {
+  $kw = strtolower(trim($city_kw));
+  if ($kw === '') return null;
+  $slug_try = sanitize_title($kw);
+  $term = get_term_by('slug', $slug_try, 'destinations');
+  if (!$term || is_wp_error($term)) {
+   $term = get_term_by('slug', $slug_try . '-gov', 'destinations');
+  }
+  if (!$term || is_wp_error($term)) {
+   $term = get_term_by('name', $city_kw, 'destinations');
+  }
+  if (!$term || is_wp_error($term)) {
+   $all = get_terms(['taxonomy'=>'destinations','hide_empty'=>false,'name__like'=>$city_kw]);
+   if (is_array($all) && !empty($all)) $term = $all[0];
+  }
+  if (!$term || is_wp_error($term)) return null;
+  // Climb up to the governorate level (direct child of country root e.g. egypt #665)
+  $seen_ids = [];
+  $cur = $term;
+  for ($i = 0; $i < 6; $i++) {
+   $pid = (int)($cur->parent ?? 0);
+   if ($pid <= 0 || isset($seen_ids[$pid])) break;
+   $parent = get_term($pid, 'destinations');
+   if (!$parent || is_wp_error($parent)) break;
+   if (strtolower((string)$parent->slug) === 'egypt' || (int)$parent->term_id === 665) break;
+   $seen_ids[$pid] = true;
+   $cur = $parent;
+  }
+  return $cur;
+ }
+
+ public static function find_road_transfers_by_city(string $type_slug, string $city_kw, ?bool $gov_fallback = null): array {
+  $pol = self::get_optional_services_policy();
+  $rt_pol = is_array($pol['road_transfers'] ?? null) ? $pol['road_transfers'] : [];
+  $use_gov = ($gov_fallback !== null) ? $gov_fallback : !empty($rt_pol['enable_governorate_fallback']);
+  $gov_max = max(1, (int)($rt_pol['governorate_fallback_max_results'] ?? 3));
   $posts = get_posts(['post_type'=>'transportations','post_status'=>'publish','numberposts'=>200,'suppress_filters'=>true,'tax_query'=>[['taxonomy'=>'transportation-types','field'=>'slug','terms'=>[$type_slug]]]]);
-  $out = []; $seen = [];
+  $en_posts = [];
   foreach ((array)$posts as $p) {
    $lang = apply_filters('wpml_post_language_details', null, $p->ID)['language_code'] ?? 'en';
    if ($lang !== 'en' && $lang !== '') continue;
+   $en_posts[] = $p;
+  }
+  $out = []; $seen = [];
+  // Step 1: exact city-level match
+  foreach ($en_posts as $p) {
    $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
    $orig = strtolower((string)get_post_meta($p->ID, '_mad4b_pdf_route_origin_slug_v1', true));
    if ($city_kw !== '' && stripos($title, $city_kw) === false && strpos($orig, strtolower($city_kw)) === false) continue;
    if (isset($seen[$p->ID])) continue;
    $seen[$p->ID] = true;
-   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug];
+   $out[] = ['transport_id'=>(int)$p->ID,'title'=>$title,'type'=>$type_slug,'match_level'=>'city'];
   }
-  return array_slice($out, 0, 3);
+  if (!empty($out)) return array_slice($out, 0, 3);
+  // Step 2: optional governorate-level fallback controlled by dynamic policy
+  if (!$use_gov || $city_kw === '') return [];
+  $gov = self::resolve_governorate_term_for_city($city_kw);
+  if (!$gov || is_wp_error($gov)) return [];
+  $gov_id = (int)$gov->term_id;
+  $gov_slug = strtolower((string)$gov->slug);
+  $gov_name = strtolower(trim(preg_replace('/-gov$/', '', $gov_slug)));
+  foreach ($en_posts as $p) {
+   if (isset($seen[$p->ID])) continue;
+   $title = html_entity_decode((string)$p->post_title, ENT_QUOTES, 'UTF-8');
+   $orig = strtolower((string)get_post_meta($p->ID, '_mad4b_pdf_route_origin_slug_v1', true));
+   $orig_tid = (int)get_post_meta($p->ID, '_mad4b_pdf_route_origin_term_id_v1', true);
+   $hit = ($orig_tid > 0 && $orig_tid === $gov_id)
+    || ($orig !== '' && ($orig === $gov_slug || ($gov_name !== '' && strpos($orig, $gov_name) !== false)))
+    || has_term($gov_id, 'destinations', $p->ID)
+    || ($gov_name !== '' && stripos($title, $gov_name) !== false);
+   if (!$hit) continue;
+   $seen[$p->ID] = true;
+   $out[] = [
+    'transport_id' => (int)$p->ID,
+    'title' => $title,
+    'type' => $type_slug,
+    'match_level' => 'governorate_fallback',
+    'governorate_slug' => $gov_slug,
+    'governorate_term_id' => $gov_id,
+   ];
+  }
+  return array_slice($out, 0, $gov_max);
  }
 
  public static function operational_services_audit(): array {
