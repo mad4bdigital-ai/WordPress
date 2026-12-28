@@ -751,7 +751,9 @@
         const vh=window.innerHeight||document.documentElement.clientHeight||640;
         const isRtl=(getComputedStyle(wrap).direction==='rtl');
         const pw=Math.min(290,Math.max(220,vw-16));
-        panel.style.position='fixed';
+        const sx=window.pageXOffset||document.documentElement.scrollLeft||0;
+        const sy=window.pageYOffset||document.documentElement.scrollTop||0;
+        panel.style.position='absolute';
         panel.style.zIndex='2147483002';
         panel.style.width=pw+'px';
         panel.style.maxWidth=(vw-16)+'px';
@@ -760,7 +762,7 @@
         panel.style.bottom='auto';
         let left=isRtl?(r.right-pw):r.left;
         left=Math.max(8,Math.min(left,vw-pw-8));
-        panel.style.left=Math.round(left)+'px';
+        panel.style.left=Math.round(sx+left)+'px';
         const spaceBelow=vh-r.bottom-12;
         const spaceAbove=r.top-12;
         const flipUp=(spaceBelow<220&&spaceAbove>spaceBelow);
@@ -768,9 +770,9 @@
         list.style.maxHeight=Math.min(240,Math.max(96,avail-96))+'px';
         if(flipUp){
           const ph=panel.offsetHeight||280;
-          panel.style.top=Math.max(8,Math.round(r.top-ph-8))+'px';
+          panel.style.top=Math.max(8,Math.round(sy+r.top-ph-8))+'px';
         }else{
-          panel.style.top=Math.max(8,Math.round(r.bottom+8))+'px';
+          panel.style.top=Math.max(8,Math.round(sy+r.bottom+8))+'px';
         }
       };
       const onPortalMove=()=>{if(!panel.hidden)posPanel();};
@@ -780,7 +782,7 @@
         panel.style.position='';panel.style.zIndex='';panel.style.width='';panel.style.maxWidth='';
         panel.style.margin='';panel.style.left='';panel.style.right='';panel.style.top='';panel.style.bottom='';
         list.style.maxHeight='';
-        window.removeEventListener('scroll',onPortalMove,true);
+        
         window.removeEventListener('resize',onPortalMove);
         btn.setAttribute('aria-expanded','false');
         if(wrap.isConnected&&panel.parentNode!==wrap)wrap.appendChild(panel);
@@ -813,6 +815,7 @@
               });
             };
             toggleKids(String(it.id),closing);
+            if(!isPopupDest)posPanel();
           });
           row.appendChild(exp);
         }else{
@@ -829,13 +832,28 @@
       };
       const renderTree=()=>{
         list.innerHTML='';
-        const roots=byParent['0']||destItems;
-        roots.forEach(r=>{
-          list.appendChild(makeRow(r,0,false));
-          (byParent[String(r.id)]||[]).forEach(ch=>{
-            const cr=makeRow(ch,1,false);cr.dataset.parent=String(r.id);cr.hidden=true;list.appendChild(cr);
+        let roots=(byParent['0']||[]).slice();
+        const seen=new Set();
+        while(roots.length===1){
+          const onlyId=String(roots[0].id);
+          if(seen.has(onlyId))break;
+          seen.add(onlyId);
+          const next=byParent[onlyId]||[];
+          if(!next.length)break;
+          roots=next;
+        }
+        if(!roots.length)roots=destItems;
+        const appendBranch=(items,depth,parentId,hidden)=>{
+          items.forEach(it=>{
+            const row=makeRow(it,depth,false);
+            if(parentId!==null)row.dataset.parent=parentId;
+            if(hidden)row.hidden=true;
+            list.appendChild(row);
+            const kids=byParent[String(it.id)]||[];
+            if(kids.length)appendBranch(kids,depth+1,String(it.id),true);
           });
-        });
+        };
+        appendBranch(roots,0,null,false);
         if(!roots.length)list.innerHTML='<div class="mad4b-ud-dest__empty">No destinations found</div>';
       };
       const renderAjax=items=>{
@@ -864,7 +882,7 @@
         else{panel.classList.add('mad4b-ud-dest__panel--portal');document.body.appendChild(panel);}
         panel.hidden=false;btn.setAttribute('aria-expanded','true');
         search.value='';renderTree();
-        if(!isPopupDest){posPanel();requestAnimationFrame(posPanel);window.addEventListener('scroll',onPortalMove,true);window.addEventListener('resize',onPortalMove);}
+        if(!isPopupDest){posPanel();requestAnimationFrame(posPanel);window.addEventListener('resize',onPortalMove);}
         setTimeout(()=>search.focus({preventScroll:true}),20);
       });
       panel.addEventListener('click',e=>e.stopPropagation());
